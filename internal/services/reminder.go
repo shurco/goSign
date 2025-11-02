@@ -1,4 +1,4 @@
-package reminder
+package services
 
 import (
 	"context"
@@ -9,27 +9,27 @@ import (
 	"github.com/shurco/gosign/pkg/notification"
 )
 
-// Repository represents database operations for reminders
-type Repository interface {
+// ReminderRepository represents database operations for reminders
+type ReminderRepository interface {
 	GetSubmitters(ctx context.Context, submissionID string) ([]*models.Submitter, error)
 }
 
-// Service manages reminders for submitters
-type Service struct {
+// ReminderService manages reminders for submitters
+type ReminderService struct {
 	notificationSvc *notification.Service
-	repo            Repository
+	repo            ReminderRepository
 }
 
-// NewService creates a new reminder service
-func NewService(notificationSvc *notification.Service, repo Repository) *Service {
-	return &Service{
+// NewReminderService creates a new reminder service
+func NewReminderService(notificationSvc *notification.Service, repo ReminderRepository) *ReminderService {
+	return &ReminderService{
 		notificationSvc: notificationSvc,
 		repo:            repo,
 	}
 }
 
 // ScheduleReminders schedules reminders for submission according to settings
-func (s *Service) ScheduleReminders(ctx context.Context, submission *models.Submission, template *models.Template) error {
+func (s *ReminderService) ScheduleReminders(ctx context.Context, submission *models.Submission, template *models.Template) error {
 	if template.Settings == nil || !template.Settings.ReminderEnabled {
 		return nil // Reminders disabled
 	}
@@ -87,7 +87,7 @@ func (s *Service) ScheduleReminders(ctx context.Context, submission *models.Subm
 }
 
 // SendImmediate sends a reminder immediately (on user request)
-func (s *Service) SendImmediate(submitter *models.Submitter, submissionTitle string) error {
+func (s *ReminderService) SendImmediate(submitter *models.Submitter, submissionTitle string) error {
 	notif := &models.Notification{
 		Type:      models.NotificationTypeEmail,
 		Recipient: submitter.Email,
@@ -106,12 +106,12 @@ func (s *Service) SendImmediate(submitter *models.Submitter, submissionTitle str
 }
 
 // CancelReminders cancels all scheduled reminders for submission
-func (s *Service) CancelReminders(submissionID string) error {
+func (s *ReminderService) CancelReminders(submissionID string) error {
 	return s.notificationSvc.CancelScheduled(submissionID)
 }
 
 // ProcessScheduled processes all scheduled notifications (called by worker)
-func (s *Service) ProcessScheduled() error {
+func (s *ReminderService) ProcessScheduled() error {
 	// Get all pending notifications with scheduledAt <= now
 	notifications, err := s.notificationSvc.GetScheduledReady()
 	if err != nil {

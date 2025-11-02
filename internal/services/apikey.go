@@ -1,4 +1,4 @@
-package apikey
+package services
 
 import (
 	"crypto/rand"
@@ -10,8 +10,8 @@ import (
 	"github.com/shurco/gosign/internal/models"
 )
 
-// Repository defines interface for API key storage operations
-type Repository interface {
+// APIKeyRepository defines interface for API key storage operations
+type APIKeyRepository interface {
 	GetByKeyHash(keyHash string) (*models.APIKey, error)
 	UpdateLastUsed(keyID string, lastUsed time.Time) error
 	Create(apiKey *models.APIKey) error
@@ -20,28 +20,28 @@ type Repository interface {
 	ListByAccount(accountID string) ([]*models.APIKey, error)
 }
 
-// Service handles API key operations
-type Service struct {
-	repo Repository
+// APIKeyService handles API key operations
+type APIKeyService struct {
+	repo APIKeyRepository
 }
 
-// NewService creates new API key service
-func NewService(repo Repository) *Service {
-	return &Service{repo: repo}
+// NewAPIKeyService creates new API key service
+func NewAPIKeyService(repo APIKeyRepository) *APIKeyService {
+	return &APIKeyService{repo: repo}
 }
 
 // ValidateAPIKey validates API key and returns key model
-func (s *Service) ValidateAPIKey(keyHash string) (*models.APIKey, error) {
+func (s *APIKeyService) ValidateAPIKey(keyHash string) (*models.APIKey, error) {
 	return s.repo.GetByKeyHash(keyHash)
 }
 
 // UpdateLastUsed updates last used timestamp for API key
-func (s *Service) UpdateLastUsed(keyID string) error {
+func (s *APIKeyService) UpdateLastUsed(keyID string) error {
 	return s.repo.UpdateLastUsed(keyID, time.Now())
 }
 
 // GenerateKey generates new random API key (32 bytes = 43 chars base64)
-func GenerateKey() (string, error) {
+func GenerateAPIKey() (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -50,9 +50,9 @@ func GenerateKey() (string, error) {
 }
 
 // CreateAPIKey creates new API key for account
-func (s *Service) CreateAPIKey(accountID, name string, expiresAt *time.Time) (string, *models.APIKey, error) {
+func (s *APIKeyService) CreateAPIKey(accountID, name string, expiresAt *time.Time) (string, *models.APIKey, error) {
 	// Generate random key
-	key, err := GenerateKey()
+	key, err := GenerateAPIKey()
 	if err != nil {
 		return "", nil, err
 	}
@@ -79,7 +79,7 @@ func (s *Service) CreateAPIKey(accountID, name string, expiresAt *time.Time) (st
 }
 
 // EnableKey enables API key
-func (s *Service) EnableKey(keyID string) error {
+func (s *APIKeyService) EnableKey(keyID string) error {
 	apiKey, err := s.repo.GetByKeyHash(keyID)
 	if err != nil {
 		return err
@@ -94,7 +94,7 @@ func (s *Service) EnableKey(keyID string) error {
 }
 
 // DisableKey disables API key
-func (s *Service) DisableKey(keyID string) error {
+func (s *APIKeyService) DisableKey(keyID string) error {
 	apiKey, err := s.repo.GetByKeyHash(keyID)
 	if err != nil {
 		return err
@@ -109,12 +109,12 @@ func (s *Service) DisableKey(keyID string) error {
 }
 
 // DeleteKey deletes API key
-func (s *Service) DeleteKey(keyID string) error {
+func (s *APIKeyService) DeleteKey(keyID string) error {
 	return s.repo.Delete(keyID)
 }
 
 // ListAccountKeys lists all API keys for account
-func (s *Service) ListAccountKeys(accountID string) ([]*models.APIKey, error) {
+func (s *APIKeyService) ListAccountKeys(accountID string) ([]*models.APIKey, error) {
 	return s.repo.ListByAccount(accountID)
 }
 
