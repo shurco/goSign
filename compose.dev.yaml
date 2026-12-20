@@ -34,7 +34,7 @@ x-resources:
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     container_name: service.postgres
     restart: "no"
     ports:
@@ -46,7 +46,7 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-goSign}"]
       interval: 10s
@@ -133,7 +133,7 @@ services:
   # Start: docker compose -f compose.dev.yaml up -d pgtestdb
   # Tests connect to localhost:5453, user=postgres password=password
   pgtestdb:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: "no"
     ports:
       - "5453:5432"

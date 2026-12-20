@@ -38,7 +38,7 @@ Start it locally with Docker:
 docker run -d --name gosign-test-db \
   -e POSTGRES_USER=postgres \
   -e POSTGRES_PASSWORD=password \
-  -p 5453:5432 postgres:17-alpine
+  -p 5453:5432 postgres:18-alpine
 ```
 
 Each test gets its own database clone with:

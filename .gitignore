@@ -55,3 +55,4 @@ gosign.toml
 bin/
 .playwright-mcp/
 graphify-out/
+docs/research/
