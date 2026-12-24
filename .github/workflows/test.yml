@@ -38,6 +38,9 @@ jobs:
         with:
           version: v2.12
 
+      - name: Install pdftotext
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
       - name: Test
         run: go test ./...
 
