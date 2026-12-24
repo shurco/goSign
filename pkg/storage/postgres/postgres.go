@@ -23,7 +23,10 @@ func New(ctx context.Context, conf Config) (*pgxpool.Pool, error) {
 	// ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	// defer cancel()
 
-	config, _ := pgxpool.ParseConfig(conf.URL)
+	config, err := pgxpool.ParseConfig(conf.URL)
+	if err != nil {
+		return nil, fmt.Errorf("could not parse database URL: %w", err)
+	}
 	// config.MaxConnLifetime = time.Duration(conf.MaxLifetimeConn) * time.Second
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)

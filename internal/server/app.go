@@ -1,0 +1,126 @@
+package server
+
+import (
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/handlers/api"
+	public "github.com/shurco/gosign/internal/handlers/public"
+	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/routes"
+	"github.com/shurco/gosign/internal/rpc/workerclient"
+	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
+	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/internal/services/submission"
+	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/gosign/pkg/webhook"
+)
+
+// deps is what the app needs from outside. Run fills it from the environment,
+// tests from a test database.
+type deps struct {
+	cfg       *config.Config
+	pool      *pgxpool.Pool
+	worker    workerv1.WorkerServiceClient // nil disables worker-backed features
+	assetsDir string                       // fonts and images for certificate rendering
+}
+
+// newApp builds the HTTP app with its middleware and routes. It does not listen.
+func newApp(d deps) *fiber.App {
+	queries.New(d.pool)
+
+	// Initialize query services
+	templateQueries := &queries.TemplateQueries{Pool: d.pool}
+	organizationQueries := queries.NewOrganizationQueries(d.pool)
+	userQueries := queries.NewUserQueries(d.pool)
+	accountQueries := queries.NewAccountQueries(d.pool)
+	settingQueries := queries.NewSettingQueries(d.pool)
+
+	// Create template repository (for now using a simple implementation)
+	templateRepo := &simpleTemplateRepository{
+		templateQueries: templateQueries,
+	}
+
+	// Initialize submission repository and service
+	submissionRepo := queries.NewSubmissionRepository(d.pool)
+	submissionRepoImpl := &simpleSubmissionRepository{
+		submissionRepo: submissionRepo,
+	}
+
+	notificationService := initNotificationService(settingQueries)
+	public.SetAuthMailer(services.NewAuthMailer(notificationService, d.cfg.AppURL))
+
+	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
+	webhookQueries := queries.NewWebhookQueries(d.pool)
+	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second))
+
+	submissionService := submission.NewService(submissionRepo, notificationService, webhookNotifier)
+
+	// web init
+	app := fiber.New(fiber.Config{
+		BodyLimit:    50 * 1024 * 1024,
+		ErrorHandler: webutil.ErrorHandler,
+	})
+
+	middleware.Fiber(app, logging.Log, d.cfg)
+	routes.SiteRoutes(app, public.NewHealthHandler(d.worker))
+	app.Use("/drive/pages", static.New(appdir.LcPages()))
+	app.Use("/drive/signed", static.New(appdir.LcSigned()))
+	app.Use("/drive/uploads", static.New(appdir.LcUploads()))
+
+	// Completed document builder (filesystem-backed cache).
+	completedDoc := &services.CompletedDocumentBuilder{
+		Pool:            d.pool,
+		TemplateQueries: templateQueries,
+		PagesDir:        appdir.LcPages(),
+		SignedDir:       appdir.LcSigned(),
+		AssetsDir:       d.assetsDir,
+	}
+
+	// Geolocation lookups go through the worker over gRPC (best-effort):
+	// the worker owns the GeoLite2 database, the server never touches it.
+	geoLocator := workerclient.NewGeoLocator(d.worker)
+
+	// Initialize API key repository and service
+	apiKeyRepo := queries.NewAPIKeyRepository(d.pool)
+	apiKeyService := services.NewAPIKeyService(apiKeyRepo)
+	// Required for X-API-Key authentication in middleware.Protected().
+	middleware.SetAPIKeyValidator(apiKeyService)
+
+	// Initialize email template queries
+	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: d.pool}
+
+	// Initialize API handlers
+	apiHandlers := &routes.APIHandlers{
+		Submissions:    api.NewSubmissionHandler(submissionRepoImpl, submissionService),
+		Submitters:     api.NewSubmitterHandler(queries.NewSubmitterResourceRepository(d.pool), submissionService),
+		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
+		Templates:      api.NewTemplateHandler(templateRepo, templateQueries),
+		Webhooks:       api.NewWebhookHandler(webhookQueries),
+		Settings:       api.NewSettingsHandler(notificationService, accountQueries, userQueries, d.worker, settingQueries),
+		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
+		Stats:          api.NewStatsHandler(d.pool),
+		Events:         api.NewEventHandler(d.pool),
+		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
+		Members:        api.NewMemberHandler(organizationQueries, userQueries),
+		Invitations:    api.NewInvitationHandler(organizationQueries),
+		Users:          api.NewUserHandler(userQueries),
+		I18n:           api.NewI18nHandler(userQueries, accountQueries),
+		Branding:       api.NewBrandingHandler(accountQueries),
+		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries, userQueries),
+		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, userQueries, notificationService, completedDoc, geoLocator, webhookNotifier),
+		Embed:          public.NewEmbedHandler(submissionRepo),
+	}
+
+	routes.APIRoutes(app, apiHandlers)
+	routes.NotFoundRoute(app)
+
+	return app
+}
