@@ -109,7 +109,7 @@ func TestTenant_AllCases(t *testing.T) {
 	})
 
 	db.down()
-	db.assertPairs("schema after down", schema, schemaObjects)
+	db.assertOldSchema(schema)
 	db.assertCounts(counts, map[string]string{
 		"account":                 "6", // the personal organization of carol, an owner for "robotic"
 		"organization_member":     "3", // "no members" got its owner, the robot in "robotic" is gone
@@ -164,6 +164,11 @@ func TestTenantDown_RoundTrip(t *testing.T) {
 	db.exec(`INSERT INTO organization (id, name) VALUES ($1, 'acme')`, db.id("acme"))
 	db.exec(`INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'owner')`,
 		db.id("acme"), db.id("alice"), bob.ID)
+	db.exec(`INSERT INTO organization (id, name) VALUES ($1, 'beta')`, db.id("beta"))
+	db.exec(`INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, 'owner')`, db.id("beta"), bob.ID)
+	// Every organization may have an email template with the same name, and the name of a system one.
+	db.exec(`INSERT INTO email_template (organization_id, name, content)
+		SELECT o.id, n, 'text' FROM organization o, unnest(ARRAY['welcome', 'invitation']) AS n`)
 	add := func(name, organization, folder any) {
 		db.exec(`INSERT INTO template (id, name, slug, source, organization_id, folder_id) VALUES ($1, $2, $2, 'web', $3, $4)`,
 			db.id(name.(string)), name, organization, folder)
@@ -180,12 +185,15 @@ func TestTenantDown_RoundTrip(t *testing.T) {
 
 	db.down()
 
-	db.assertPairs("schema", schema, schemaObjects)
+	db.assertOldSchema(schema)
 	db.assertPairs("accounts of users", map[string]string{"alice": "alice's account", "bob": "bob's organization"},
 		`SELECT id::text, account_id::text FROM "user"`)
-	db.assertPairs("organizations", map[string]string{"acme": "bob's organization"}, `SELECT id::text, owner_id::text FROM organization`)
+	db.assertPairs("organizations", map[string]string{"acme": "bob's organization", "beta": "bob's organization"},
+		`SELECT id::text, owner_id::text FROM organization`)
 	db.assertPairs("members", map[string]string{"alice's account": "admin", "bob's organization": "owner"},
-		`SELECT user_id::text, role FROM organization_member`)
+		`SELECT user_id::text, role FROM organization_member WHERE organization_id = $1`, db.id("acme"))
+	db.assertPairs("email templates", map[string]string{"alice's account": "2", "bob's organization": "2", "acme": "2", "beta": "2"},
+		`SELECT COALESCE(account_id, organization_id)::text, count(*)::text FROM email_template WHERE NOT is_system GROUP BY 1`)
 	// A template without a folder and an organization was visible to everyone.
 	db.assertPairs("templates", map[string]string{
 		"old": "alice's account: contracts", "of bob": "bob's organization: Restored",
@@ -201,7 +209,7 @@ func TestTenantDown_RoundTrip(t *testing.T) {
 	counts := db.pairs(countRows)
 	db.up()
 	db.down()
-	db.assertPairs("schema after the second round", schema, schemaObjects)
+	db.assertOldSchema(schema)
 	db.assertCounts(counts, nil)
 }
 
@@ -218,4 +226,38 @@ func TestTenantDown_FormerMember(t *testing.T) {
 
 	db.assertPairs("accounts of users", map[string]string{"bob": "team", "carol": "carol Test"},
 		`SELECT u.id::text, a.name FROM "user" u JOIN account a ON a.id = u.account_id`)
+}
+
+// What the old schema cannot hold is counted in the log.
+func TestTenantDown_Warning(t *testing.T) {
+	db := newOldDB(t)
+	db.person("alice")
+	db.person("bob")
+	db.webhook("own hook", "alice's account")
+	db.apiKey("own key", "alice's account")
+	db.org("acme", "alice's account")
+	db.org("beta", "alice's account")
+	db.up()
+	db.warnings = nil
+
+	db.down()
+	if len(db.warnings) > 0 {
+		t.Errorf("warnings without a loss: %q", db.warnings)
+	}
+
+	db.up()
+	db.exec(`UPDATE organization SET locale = 'ru' WHERE id = $1`, db.id("acme"))
+	db.exec(`INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, 'member')`, db.id("alice's account"), db.id("bob"))
+	db.exec(`INSERT INTO brand (organization_id) VALUES ($1)`, db.id("beta"))
+	db.exec(`INSERT INTO webhook (organization_id, url, secret, enabled) VALUES ($1, 'a', 's', true), ($1, 'b', 's', true), ($1, 'c', 's', false)`, db.id("acme"))
+	db.exec(`INSERT INTO api_key (organization_id, name, key_hash) VALUES ($1, 'key', 'hash')`, db.id("beta"))
+	db.warnings = nil
+
+	db.down()
+	want := "tenant rollback: no place in the old schema for 1 member(s) and 0 invitation(s) of personal organizations, " +
+		"1 brand(s) of organizations and the timezone, locale or settings of 1 organization(s); " +
+		"2 webhook(s) and 1 key(s) of organizations switched off"
+	if len(db.warnings) != 1 || db.warnings[0] != want {
+		t.Errorf("warnings = %q, want %q", db.warnings, want)
+	}
 }

@@ -2,6 +2,7 @@ package webutil
 
 import (
 	"errors"
+	"regexp"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -60,6 +61,14 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 		return Response(c, fiberErr.Code, fiberErr.Message, nil)
 	}
 
-	logging.Log.Err(err).Str("method", c.Method()).Str("path", c.Path()).Msg("unhandled request error")
+	logging.Log.Err(err).Str("method", c.Method()).Str("path", LogPath(c)).Msg("unhandled request error")
 	return Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+}
+
+var invitationPath = regexp.MustCompile(`(?i)^(/v1/invitations/)[^/]+`)
+
+// LogPath is the path of the request without the token of an invitation link: who has the
+// token can enter the organization.
+func LogPath(c fiber.Ctx) string {
+	return invitationPath.ReplaceAllString(c.Path(), "${1}***")
 }
