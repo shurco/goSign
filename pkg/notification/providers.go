@@ -100,8 +100,10 @@ func (p *EmailProvider) Type() models.NotificationType {
 }
 
 // Enabled reports whether this provider is usable (configured).
+// Send always logs in, so the user and the password are required.
 func (p *EmailProvider) Enabled() bool {
-	return p.config.Host != "" && p.config.Port > 0 && p.config.FromEmail != ""
+	return p.config.Host != "" && p.config.Port > 0 && p.config.FromEmail != "" &&
+		p.config.User != "" && p.config.Password != ""
 }
 
 // TwilioConfig contains Twilio API configuration
