@@ -25,7 +25,6 @@ import (
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/field"
-	"github.com/shurco/gosign/internal/services/formula"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/pdf"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -1199,35 +1198,6 @@ func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Conditions valid", nil)
 }
 
-// ValidateFormulaRequest request body for validating formula
-type ValidateFormulaRequest struct {
-	Formula string         `json:"formula" validate:"required"`
-	Fields  []models.Field `json:"fields" validate:"required"`
-}
-
-// ValidateFormula validates formula syntax
-// @Summary Validate formula
-// @Description Validates formula syntax and field references
-// @Tags templates
-// @Accept json
-// @Produce json
-// @Param body body ValidateFormulaRequest true "Formula validation request"
-// @Success 200 {object} map[string]any
-// @Failure 400 {object} map[string]any
-// @Router /v1/formulas/validate [post]
-func (h *TemplateHandler) ValidateFormula(c fiber.Ctx) error {
-	var req ValidateFormulaRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if err := formula.ValidateFormula(req.Formula, req.Fields); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "Formula valid", nil)
-}
-
 // UpdateTemplate handles partial updates for template editor.
 // This endpoint exists because the generic CRUD update cannot distinguish
 // between "field not provided" and "provided empty/null", which is required
@@ -1354,9 +1324,6 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 
 	// Condition validation (must be before /:id)
 	router.Post("/:template_id/conditions/validate", h.ValidateConditions)
-
-	// Formula validation (public endpoint, no template ID needed)
-	router.Post("/formulas/validate", h.ValidateFormula)
 
 	// Template movement (specific pattern before /:id)
 	router.Put("/:template_id/move", h.MoveTemplate)

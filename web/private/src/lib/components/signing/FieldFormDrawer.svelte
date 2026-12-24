@@ -15,7 +15,6 @@
     filledFieldIds: string[];
     fieldStates: Record<string, { visible?: boolean; required?: boolean; disabled?: boolean }>;
     fieldErrors: Record<string, string>;
-    calculatedValues: Record<string, number | undefined>;
     signatureIds: Record<string, string>;
     getFieldLabel: (field: Field) => string;
     getCellCount: (field: Field) => number;
@@ -46,7 +45,6 @@
     filledFieldIds,
     fieldStates,
     fieldErrors,
-    calculatedValues,
     signatureIds,
     getFieldLabel,
     getCellCount,
@@ -77,10 +75,6 @@
       });
     }
   });
-
-  function getCalculationType(fieldItem: Field): "number" | "currency" | undefined {
-    return (fieldItem as { calculationType?: "number" | "currency" }).calculationType;
-  }
 
   function handleClose(): void {
     onClose?.();
@@ -150,9 +144,6 @@
                       options={field.options}
                       placeholder={getFieldLabel(field)}
                       error={fieldErrors[field.id]}
-                      formula={(field as { formula?: string }).formula ?? field.preferences?.formula}
-                      calculationType={getCalculationType(field)}
-                      calculatedValue={calculatedValues[field.id]}
                       cellCount={getCellCount(field)}
                       price={field.preferences?.price}
                       currency={field.preferences?.currency}

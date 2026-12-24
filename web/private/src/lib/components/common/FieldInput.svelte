@@ -21,9 +21,6 @@
     disabled?: boolean;
     options?: Option[];
     error?: string;
-    formula?: string;
-    calculationType?: "number" | "currency";
-    calculatedValue?: number;
     cellCount?: number;
     price?: number;
     currency?: string;
@@ -51,9 +48,6 @@
     disabled = false,
     options = [],
     error = "",
-    formula,
-    calculationType,
-    calculatedValue,
     cellCount = 6,
     price = 0,
     currency = "USD",
@@ -90,24 +84,7 @@
 
   const isSelectType = $derived(["select", "radio", "checkbox", "multiple", "multi_select"].includes(type));
 
-  const isCalculated = $derived(!!formula);
-
   const isSignatureType = $derived(["signature", "initials"].includes(type));
-
-  function formatCalculated(val: number | undefined): string {
-    if (val === undefined || val === null) {
-      return "";
-    }
-
-    if (calculationType === "currency") {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD"
-      }).format(val);
-    }
-
-    return val.toFixed(2);
-  }
 
   function formatPaymentPrice(paymentPrice: number | undefined, paymentCurrency: string | undefined): string {
     return new Intl.NumberFormat("en-US", {
@@ -116,30 +93,13 @@
     }).format(paymentPrice ?? 0);
   }
 
-  // Watch calculatedValue to update display for calculated fields
-  // Note: For calculated fields, the value is displayed directly from calculatedValue prop
-  // No need to update localValue as it's read-only
-
   function handleUpdate(newValue: string | boolean | string[]): void {
     localValue = newValue;
     value = newValue;
   }
 </script>
 
-<!-- Calculated field (read-only) -->
-{#if isCalculated}
-  <TextInput
-    bind:value={() => formatCalculated(calculatedValue), () => {}}
-    type="text"
-    {placeholder}
-    {required}
-    readonly
-    {disabled}
-    {error}
-    class="calculated-field"
-    onBlur={() => onBlur?.()}
-  />
-{:else if isTextType}
+{#if isTextType}
   <TextInput
     bind:value={() => stringValue, (v) => handleUpdate(v)}
     {type}

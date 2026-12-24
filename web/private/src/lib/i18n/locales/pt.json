@@ -121,17 +121,6 @@
       "addCondition": "Adicionar condição",
       "addGroup": "Adicionar grupo"
     },
-    "formula": {
-      "title": "Fórmula",
-      "description": "Use IDs de campos e operadores para calcular. Clique em campos e funções abaixo para inserir.",
-      "expression": "Fórmula",
-      "placeholder": "Digite a fórmula (ex.: field_1 + field_2)",
-      "preview": "Visualizar",
-      "insertField": "Inserir campo",
-      "functions": "Funções",
-      "examples": "Exemplos",
-      "noFields": "Nenhum campo número ou texto disponível."
-    },
     "type_value": "Digite o valor"
   },
   "signing": {

@@ -9,7 +9,6 @@
   import Modal from "@/components/ui/Modal.svelte";
   // Public signer-facing endpoints do not require authentication.
   import { useConditions } from "@/composables/useConditions.svelte";
-  import { useFormulas } from "@/composables/useFormulas.svelte";
   import type { Field } from "@/models/template";
   import { t, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import { fieldIcons, fieldNames, subNames } from "@/components/field/constants";
@@ -133,12 +132,6 @@
 
   // Use conditions composable
   const { fieldStates } = useConditions(
-    () => template?.fields || [],
-    () => formData
-  );
-
-  // Use formulas composable
-  const { calculatedValues } = useFormulas(
     () => template?.fields || [],
     () => formData
   );
@@ -1438,7 +1431,6 @@
           {filledFieldIds}
           {fieldStates}
           {fieldErrors}
-          {calculatedValues}
           {signatureIds}
           {getFieldLabel}
           {getCellCount}

@@ -121,17 +121,6 @@
       "addCondition": "Bedingung hinzufügen",
       "addGroup": "Gruppe hinzufügen"
     },
-    "formula": {
-      "title": "Formel",
-      "description": "Nutzen Sie Feld-IDs und Operatoren für die Berechnung. Klicken Sie auf Felder und Funktionen unten zum Einfügen.",
-      "expression": "Formel",
-      "placeholder": "Formel eingeben (z.B. field_1 + field_2)",
-      "preview": "Vorschau",
-      "insertField": "Feld einfügen",
-      "functions": "Funktionen",
-      "examples": "Beispiele",
-      "noFields": "Keine Zahl- oder Textfelder verfügbar."
-    },
     "type_value": "Wert eingeben"
   },
   "signing": {

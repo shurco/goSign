@@ -12,7 +12,6 @@
     min?: number | string;
     max?: number | string;
     step?: string;
-    class?: string;
     onBlur?: () => void;
   }
 
@@ -27,7 +26,6 @@
     min,
     max,
     step,
-    class: className = "",
     onBlur
   }: Props = $props();
 
@@ -46,7 +44,7 @@
   }
 </script>
 
-<div class="field-input-wrapper {className}">
+<div class="field-input-wrapper">
   <Input
     bind:value
     type={inputType}
