@@ -24,13 +24,14 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 ### Runtime stage
 FROM alpine:3.21
 
-RUN apk add --no-cache ca-certificates tzdata poppler-utils && \
+# font-liberation: without it pdftoppm drops text set in fonts a PDF does not embed.
+RUN apk add --no-cache ca-certificates tzdata poppler-utils font-liberation && \
     addgroup -S gosign && adduser -S -G gosign gosign
 
 WORKDIR /app
 
 COPY --from=builder /out/gosign-server /app/gosign-server
-COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/gosign/
+COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt /usr/share/licenses/gosign/
 
 # Volume mount points must exist here: Docker copies their owner into a new
 # named volume, and a missing path becomes a root-owned volume.
