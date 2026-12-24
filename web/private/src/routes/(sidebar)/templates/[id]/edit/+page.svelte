@@ -29,7 +29,6 @@
 
   let selectedSubmitter = $state<any>();
   let selectedAreaRef = $state<any>();
-  let editable = $state(true); // or whatever the initial value should be
   let dragField = $state<any>();
 
   let onSave = $state<((tpl: any) => void) | undefined>();
@@ -43,6 +42,8 @@
   let templateFileInput = $state<HTMLInputElement | null>(null);
   let selectedFile = $state<File | null>(null);
   let uploading = $state(false);
+  // The upload reply replaces the template, so an edit made meanwhile would be lost
+  const editable = $derived(!uploading);
   let uploadError = $state<string | null>(null);
   let loadingTemplate = $state(true);
 
@@ -319,13 +320,17 @@
     } catch (err: any) {
       lastSaveError = err?.message || "Failed to save";
       isDirty = true;
-      throw err;
+      // A queued save retries, and then its result is the one that counts
+      if (!saveQueued) {
+        throw err;
+      }
     } finally {
       isSaving = false;
-      if (saveQueued) {
-        saveQueued = false;
-        await flushSave({ keepalive: false });
-      }
+    }
+
+    if (saveQueued) {
+      saveQueued = false;
+      await flushSave({ keepalive: false });
     }
   }
 
@@ -352,7 +357,7 @@
   }
 
   function undo(): void {
-    if (undoStack.length > 1) {
+    if (editable && undoStack.length > 1) {
       undoStack.pop();
       const stringData = undoStack[undoStack.length - 1];
       const currentStringData = JSON.stringify(template);
@@ -367,6 +372,9 @@
   }
 
   function redo(): void {
+    if (!editable) {
+      return;
+    }
     const stringData = redoStack.pop();
     lastRedoData = stringData;
     const currentStringData: any = JSON.stringify(template);
@@ -424,16 +432,14 @@
   }
 
   function onKeyUp(e: KeyboardEvent): void {
+    if (!editable) {
+      return;
+    }
     if (e.code === "Escape") {
       clearDrawField();
       selectedAreaRef = null;
     }
-    if (
-      editable &&
-      ["Backspace", "Delete"].includes(e.key) &&
-      selectedAreaRef &&
-      document.activeElement === document.body
-    ) {
+    if (["Backspace", "Delete"].includes(e.key) && selectedAreaRef && document.activeElement === document.body) {
       removeArea(selectedAreaRef);
       selectedAreaRef = null;
     }
@@ -1163,6 +1169,9 @@
     submitText={t("templates.addPagesButton")}
     onSubmit={handleAddPagesSubmit}
     onCancel={resetAddPagesSelection}
+    closeButton={!uploading}
+    closeOnEscape={!uploading}
+    closeOnOutsideClick={!uploading}
   >
     <div class="space-y-3">
       <div class="text-sm text-gray-600">{t("templates.addPagesHint")}</div>

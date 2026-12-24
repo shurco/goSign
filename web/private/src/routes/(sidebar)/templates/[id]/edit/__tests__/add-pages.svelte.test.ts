@@ -28,13 +28,22 @@ const template = () => ({
 
 vi.mock("@/services/api", () => ({
   apiGet: async () => ({ data: template() }),
-  apiPost: async () => {
+  apiPost: () => {
     calls.push("POST");
-    return { data: template() };
+    return new Promise(() => {}); // the upload is still running when a test ends
   },
   apiUrl: (path: string) => path,
   extractErrorMessage: (data: { message: string }) => data.message
 }));
+
+const fieldRows = () => document.querySelectorAll("[data-uuid]").length;
+
+function press(init: KeyboardEventInit): void {
+  for (const type of ["keydown", "keyup"]) {
+    document.body.dispatchEvent(new KeyboardEvent(type, { bubbles: true, ...init }));
+  }
+  flushSync();
+}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -97,6 +106,54 @@ describe("template editor: add pages", () => {
     await settle();
     expect(calls).toEqual(["PUT", "PUT"]);
 
+    answerSave(new Response("{}"));
+    await vi.waitFor(() => expect(calls).toEqual(["PUT", "PUT", "POST"]));
+  });
+
+  it.each(["PUT", "POST"])("ignores edits while the %s is running", async (running) => {
+    // something to redo, and a field waiting to be drawn
+    click("Number");
+    press({ key: "z", ctrlKey: true });
+    document.querySelector<HTMLButtonElement>('button[title="Draw"]')!.click();
+    flushSync();
+
+    await submitAddPages();
+    if (running === "POST") {
+      answerSave(new Response("{}"));
+      await vi.waitFor(() => expect(calls).toEqual(["PUT", "POST"]));
+    }
+
+    press({ key: "z", metaKey: true, shiftKey: true }); // redo
+    expect(fieldRows()).toBe(1);
+    press({ key: "Escape", code: "Escape" }); // cancels drawing, which removes the field
+    expect(fieldRows()).toBe(1);
+    press({ key: "z", ctrlKey: true }); // undo
+    expect(fieldRows()).toBe(1);
+    // no field palette to click
+    expect([...document.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Number");
+  });
+
+  it("cannot be closed during the upload", async () => {
+    await submitAddPages();
+
+    expect(document.querySelector('[aria-label="Close"]')).toBeNull();
+    press({ key: "Escape" });
+    document.querySelector<HTMLElement>(".modal-overlay")!.click();
+    flushSync();
+    // an open modal locks the page scroll
+    expect(document.body.style.overflow).toBe("hidden");
+
+    answerSave(new Response('{"message":"template is locked"}', { status: 409 }));
+    await vi.waitFor(() => expect(document.querySelector('[aria-label="Close"]')).not.toBeNull());
+  });
+
+  it("uploads when a queued save makes up for a failed one", async () => {
+    click("Save");
+    click("Number");
+    await submitAddPages();
+
+    answerSave(new Response('{"message":"try again"}', { status: 500 }));
+    await vi.waitFor(() => expect(calls).toEqual(["PUT", "PUT"]));
     answerSave(new Response("{}"));
     await vi.waitFor(() => expect(calls).toEqual(["PUT", "PUT", "POST"]));
   });
