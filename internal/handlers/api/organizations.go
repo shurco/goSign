@@ -42,7 +42,7 @@ func NewOrganizationHandler(organizationQueries *queries.OrganizationQueries, us
 // @Failure 500 {object} map[string]any
 // @Router /v1/company [post]
 func (h *OrganizationHandler) CreateOrganization(c fiber.Ctx) error {
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	userID, err := GetUserID(c)
 	if err != nil {
 		return err
 	}
@@ -72,25 +72,11 @@ func (h *OrganizationHandler) CreateOrganization(c fiber.Ctx) error {
 		ID:          uuid.New().String(),
 		Name:        req.Name,
 		Description: req.Description,
-		OwnerID:     accountID, // Use account_id instead of user_id
 	}
 
-	if err := h.organizationQueries.CreateOrganization(c.Context(), org); err != nil {
+	if err := h.organizationQueries.CreateOrganization(c.Context(), org, userID); err != nil {
 		log.Error().Err(err).Msg("Failed to create organization")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create organization", nil)
-	}
-
-	// Add creator as owner member
-	ownerMember := &models.OrganizationMember{
-		ID:             uuid.New().String(),
-		OrganizationID: org.ID,
-		UserID:         accountID, // Use account_id instead of user_id
-		Role:           models.OrganizationRoleOwner,
-	}
-
-	if err := h.organizationQueries.AddOrganizationMember(c.Context(), ownerMember); err != nil {
-		log.Error().Err(err).Msg("Failed to add owner member")
-		// Don't return error as organization was created successfully
 	}
 
 	return webutil.Response(c, fiber.StatusCreated, "Organization created successfully", map[string]any{
@@ -108,13 +94,13 @@ func (h *OrganizationHandler) CreateOrganization(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company [get]
 func (h *OrganizationHandler) GetUserOrganizations(c fiber.Ctx) error {
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	userID, err := GetUserID(c)
 	if err != nil {
 		return err
 	}
 
 	// Get organizations
-	organizations, err := h.organizationQueries.GetUserOrganizations(c.Context(), accountID)
+	organizations, err := h.organizationQueries.GetUserOrganizations(c.Context(), userID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get user organizations")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get organizations", nil)
@@ -155,9 +141,9 @@ func (h *OrganizationHandler) GetOrganization(c fiber.Ctx) error {
 	}
 
 	// Check if user has permission to view this organization
-	accountID, resolveErr := ResolveAccountID(c, h.userQueries)
+	userID, resolveErr := GetUserID(c)
 	if resolveErr == nil {
-		member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
+		member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to check organization membership")
 			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
@@ -216,12 +202,12 @@ func (h *OrganizationHandler) UpdateOrganization(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Organization description too long", nil)
 	}
 
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	userID, err := GetUserID(c)
 	if err != nil {
 		return err
 	}
 
-	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
+	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to check organization membership")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
@@ -273,12 +259,12 @@ func (h *OrganizationHandler) DeleteOrganization(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
 	}
 
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	userID, err := GetUserID(c)
 	if err != nil {
 		return err
 	}
 
-	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
+	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to check organization membership")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
@@ -350,12 +336,7 @@ func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
 	}
 
-	accountID, err := ResolveAccountID(c, h.userQueries)
-	if err != nil {
-		return err
-	}
-
-	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
+	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userIDStr)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to check organization membership")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check membership", nil)

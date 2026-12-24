@@ -10,15 +10,15 @@ import (
 
 // I18nHandler handles i18n-related API requests
 type I18nHandler struct {
-	userQueries    *queries.UserQueries
-	accountQueries *queries.AccountQueries
+	userQueries         *queries.UserQueries
+	organizationQueries *queries.OrganizationQueries
 }
 
 // NewI18nHandler creates a new i18n handler
-func NewI18nHandler(userQueries *queries.UserQueries, accountQueries *queries.AccountQueries) *I18nHandler {
+func NewI18nHandler(userQueries *queries.UserQueries, organizationQueries *queries.OrganizationQueries) *I18nHandler {
 	return &I18nHandler{
-		userQueries:    userQueries,
-		accountQueries: accountQueries,
+		userQueries:         userQueries,
+		organizationQueries: organizationQueries,
 	}
 }
 
@@ -155,7 +155,7 @@ func (h *I18nHandler) UpdateAccountLocale(c fiber.Ctx) error {
 	}
 
 	// Update account locale
-	if err := h.accountQueries.UpdateAccountLocale(c.Context(), accountID, req.Locale); err != nil {
+	if err := h.organizationQueries.UpdateOrganizationLocale(c.Context(), accountID, req.Locale); err != nil {
 		log.Error().Err(err).Str("account_id", accountID).Str("locale", req.Locale).Msg("Failed to update account locale")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update locale", nil)
 	}

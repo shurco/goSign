@@ -5,7 +5,7 @@ import "time"
 // APIKey represents an API key for authentication
 type APIKey struct {
 	ID         string     `json:"id" db:"id"`
-	AccountID  string     `json:"account_id" db:"account_id"`
+	AccountID  string     `json:"account_id" db:"organization_id"`
 	Name       string     `json:"name" db:"name"`
 	KeyHash    string     `json:"-" db:"key_hash"` // not exported to JSON
 	Enabled    bool       `json:"enabled" db:"enabled"`

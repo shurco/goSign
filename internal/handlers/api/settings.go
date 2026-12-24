@@ -26,7 +26,7 @@ import (
 // gRPC; the server process never touches the database file itself.
 type SettingsHandler struct {
 	notificationSvc *notification.Service
-	accountQueries  *queries.AccountQueries
+	brandQueries    *queries.BrandQueries
 	userQueries     *queries.UserQueries
 	worker          workerv1.WorkerServiceClient
 	settingQueries  *queries.SettingQueries
@@ -34,10 +34,10 @@ type SettingsHandler struct {
 
 // NewSettingsHandler creates new handler; worker may be nil (GeoLite2
 // download endpoints respond 503 until workers are reachable).
-func NewSettingsHandler(notificationSvc *notification.Service, accountQueries *queries.AccountQueries, userQueries *queries.UserQueries, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
+func NewSettingsHandler(notificationSvc *notification.Service, brandQueries *queries.BrandQueries, userQueries *queries.UserQueries, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
 	return &SettingsHandler{
 		notificationSvc: notificationSvc,
-		accountQueries:  accountQueries,
+		brandQueries:    brandQueries,
 		userQueries:     userQueries,
 		worker:          worker,
 		settingQueries:  settingQueries,
@@ -46,7 +46,7 @@ func NewSettingsHandler(notificationSvc *notification.Service, accountQueries *q
 
 // Get returns current settings
 // @Summary Get settings
-// @Description Returns current application settings (global settings from DB, organization settings from account.settings)
+// @Description Returns current application settings (global settings from DB, branding of the organization)
 // @Tags settings
 // @Produce json
 // @Success 200 {object} map[string]any
@@ -140,32 +140,11 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		}
 	}
 
-	// Get organization-specific settings from account.settings (webhooks, branding, etc.)
+	// Branding of the organization
 	accountID, err := ResolveAccountID(c, h.userQueries)
-	if err == nil && h.accountQueries != nil && accountID != "" {
-		accountSettings, err := h.accountQueries.GetAccountSettings(c.Context(), accountID)
-		if err == nil {
-			// Webhook settings (organization-level)
-			if webhook, ok := accountSettings["webhook"].(map[string]any); ok {
-				safSettings["webhook"] = webhook
-			}
-
-			// Branding settings (organization-level)
-			if branding, ok := accountSettings["branding"].(map[string]any); ok {
-				safSettings["branding"] = branding
-			}
-
-			// Merge geolocation last update info from account (set after download from URL/MaxMind)
-			if geolocAccount, ok := accountSettings["geolocation"].(map[string]any); ok {
-				if g, ok := safSettings["geolocation"].(map[string]any); ok {
-					if v := utils.GetStringFromMap(geolocAccount, "last_updated_at", ""); v != "" {
-						g["last_updated_at"] = v
-					}
-					if v := utils.GetStringFromMap(geolocAccount, "last_updated_source", ""); v != "" {
-						g["last_updated_source"] = v
-					}
-				}
-			}
+	if err == nil && h.brandQueries != nil {
+		if branding, err := h.brandQueries.GetBrand(c.Context(), accountID); err == nil && branding != nil {
+			safSettings["branding"] = branding
 		}
 	}
 
@@ -783,18 +762,6 @@ func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Field 'url' is required for method 'url'", nil)
 	}
 
-	accountID := ""
-	if id, err := ResolveAccountID(c, h.userQueries); err == nil {
-		accountID = id
-	}
-
-	// Keep the per-account license key resolution on the API side; the
-	// worker falls back to globally saved settings otherwise.
-	licenseKey := strings.TrimSpace(req.LicenseKey)
-	if method == "maxmind" && licenseKey == "" && h.accountQueries != nil && accountID != "" {
-		licenseKey, _ = h.accountQueries.GetAccountGeolocationLicenseKey(c.Context(), accountID)
-	}
-
 	ctx, cancel := context.WithTimeout(c.Context(), geoLite2SyncTimeout)
 	defer cancel()
 
@@ -802,8 +769,7 @@ func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 		Force:      req.Force,
 		Method:     method,
 		Url:        req.URL,
-		LicenseKey: licenseKey,
-		AccountId:  accountID,
+		LicenseKey: strings.TrimSpace(req.LicenseKey), // empty: the worker takes the saved one
 	})
 	if err != nil {
 		log.Error().Err(err).Str("method", method).Msg("GeoLite2 download via worker failed")
@@ -831,17 +797,13 @@ func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 	}
 }
 
-// DeleteGeolocationMaxMindKey removes the saved MaxMind license key from account settings.
+// DeleteGeolocationMaxMindKey removes the saved MaxMind license key.
 func (h *SettingsHandler) DeleteGeolocationMaxMindKey(c fiber.Ctx) error {
-	accountID, err := ResolveAccountID(c, h.userQueries)
-	if err != nil {
-		return err
-	}
-	if accountID == "" || h.accountQueries == nil {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
+	if h.settingQueries == nil {
+		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
 	}
 
-	if err := h.accountQueries.DeleteAccountGeolocationMaxMindLicenseKey(c.Context(), accountID); err != nil {
+	if err := h.settingQueries.DeleteGeolocationLicenseKey(c.Context()); err != nil {
 		log.Error().Err(err).Msg("Failed to delete MaxMind license key")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete key", nil)
 	}

@@ -16,14 +16,12 @@ import (
 // MemberHandler handles organization member-related requests
 type MemberHandler struct {
 	organizationQueries *queries.OrganizationQueries
-	userQueries         *queries.UserQueries
 }
 
 // NewMemberHandler creates a new member handler
-func NewMemberHandler(organizationQueries *queries.OrganizationQueries, userQueries *queries.UserQueries) *MemberHandler {
+func NewMemberHandler(organizationQueries *queries.OrganizationQueries) *MemberHandler {
 	return &MemberHandler{
 		organizationQueries: organizationQueries,
-		userQueries:         userQueries,
 	}
 }
 
@@ -108,12 +106,12 @@ func (h *MemberHandler) UpdateMemberRole(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid role", nil)
 	}
 
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	userID, err := GetUserID(c)
 	if err != nil {
 		return err
 	}
 
-	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
+	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to check user membership")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
@@ -195,12 +193,12 @@ func (h *MemberHandler) RemoveOrganizationMember(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID and Member ID are required", nil)
 	}
 
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	userID, err := GetUserID(c)
 	if err != nil {
 		return err
 	}
 
-	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
+	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to check user membership")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
@@ -235,7 +233,7 @@ func (h *MemberHandler) RemoveOrganizationMember(c fiber.Ctx) error {
 	}
 
 	// Cannot remove self
-	if targetMember.UserID == accountID {
+	if targetMember.UserID == userID {
 		return webutil.Response(c, fiber.StatusForbidden, "Cannot remove yourself from organization", nil)
 	}
 
@@ -333,12 +331,12 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid role", nil)
 	}
 
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	userID, err := GetUserID(c)
 	if err != nil {
 		return err
 	}
 
-	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
+	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to check user membership")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
@@ -387,7 +385,7 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 		Role:           role,
 		Token:          uuid.New().String(),                // In production, use crypto/rand
 		ExpiresAt:      time.Now().Add(7 * 24 * time.Hour), // 7 days
-		InvitedByID:    accountID,                          // Use account_id, not user_id
+		InvitedByID:    userID,
 		CreatedAt:      time.Now(),
 	}
 

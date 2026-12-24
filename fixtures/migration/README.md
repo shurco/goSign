@@ -10,28 +10,28 @@ The following test users are created by the migration `20241030000001_test_users
 - **Email**: `admin@gosign.local`
 - **Password**: `admin123`
 - **Role**: Admin (3)
-- **Account**: Admin Account
+- **Personal organization**: Admin Account
 - **Email Verified**: Yes
 
 ### User 1
 - **Email**: `user1@gosign.local`
 - **Password**: `user123`
 - **Role**: User (1)
-- **Account**: User1 Account
+- **Personal organization**: User1 Account
 - **Email Verified**: Yes
 
 ### User 2
 - **Email**: `user2@gosign.local`
 - **Password**: `user234`
 - **Role**: User (1)
-- **Account**: User2 Account
+- **Personal organization**: User2 Account
 - **Email Verified**: Yes
 
 ### Company user
 - **Email**: `company@gosign.local`
 - **Password**: none, this user cannot sign in
 - **Role**: Admin (3)
-- **Account**: CompanyName
+- **Personal organization**: CompanyName
 - **Email Verified**: No
 
 ## User Roles
@@ -44,5 +44,5 @@ The following test users are created by the migration `20241030000001_test_users
 
 These test users are automatically created when running migrations in the fixtures directory. They are intended for development and testing purposes only.
 
-**Note**: Each user has their own account and default template folder.
+**Note**: Each user has a personal organization with a default template folder. The example template belongs to the administrator.
 

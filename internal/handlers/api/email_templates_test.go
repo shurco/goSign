@@ -145,9 +145,8 @@ func foreignAccountTemplate(t *testing.T) (*fiber.App, *EmailTemplateHandler, *q
 	emailQ := &queries.EmailTemplateQueries{Pool: pool}
 	h := NewEmailTemplateHandler(emailQ, queries.NewUserQueries(pool))
 
-	tpl := &models.EmailTemplate{Name: "foreign-account", Subject: "original", Content: "<p>original</p>"}
-	accountID := testutil.User1.AccountID
-	if err := emailQ.CreateEmailTemplate(t.Context(), &accountID, nil, tpl); err != nil {
+	tpl := &models.EmailTemplate{OrganizationID: &testutil.User1.AccountID, Name: "foreign-account", Subject: "original", Content: "<p>original</p>"}
+	if err := emailQ.CreateEmailTemplate(t.Context(), tpl); err != nil {
 		t.Fatalf("create template: %v", err)
 	}
 

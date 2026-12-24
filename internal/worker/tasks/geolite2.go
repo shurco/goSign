@@ -12,7 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
@@ -28,7 +27,7 @@ func SyncGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) 
 	_, statErr := os.Stat(dbPath)
 	missing := statErr != nil
 
-	accountID, method, licenseKey, downloadURL, lastUpdatedAt := pickGeoLite2Settings(ctx, pool)
+	method, licenseKey, downloadURL, lastUpdatedAt := pickGeoLite2Settings(ctx, pool)
 	if method == "" {
 		// Not configured; nothing to do.
 		return
@@ -38,7 +37,7 @@ func SyncGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) 
 		return
 	}
 
-	if err := downloadGeoLite2(ctx, pool, log, licenseKey, downloadURL, method, accountID); err != nil {
+	if err := downloadGeoLite2(ctx, pool, log, licenseKey, downloadURL, method); err != nil {
 		log.Warn().Err(err).Msg("GeoLite2 update failed")
 	}
 }
@@ -79,7 +78,6 @@ type SyncParams struct {
 	Method     string // "", "url" or "maxmind"
 	URL        string
 	LicenseKey string
-	AccountID  string // account to record the last-update timestamp for
 }
 
 // SyncGeoLite2OnDemand downloads the database using explicit params, falling
@@ -95,7 +93,6 @@ func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, log *logging.
 	method := p.Method
 	licenseKey := p.LicenseKey
 	downloadURL := p.URL
-	accountID := p.AccountID
 
 	switch method {
 	case "url":
@@ -104,26 +101,23 @@ func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, log *logging.
 		}
 	case "maxmind":
 		if licenseKey == "" {
-			_, _, settingsKey, _, _ := pickGeoLite2Settings(ctx, pool)
+			_, settingsKey, _, _ := pickGeoLite2Settings(ctx, pool)
 			licenseKey = settingsKey
 		}
 		if licenseKey == "" {
 			return 0, fmt.Errorf("maxmind license key is not provided and not configured")
 		}
 	case "":
-		settingsAccountID, settingsMethod, settingsKey, settingsURL, _ := pickGeoLite2Settings(ctx, pool)
+		settingsMethod, settingsKey, settingsURL, _ := pickGeoLite2Settings(ctx, pool)
 		if settingsMethod == "" {
 			return 0, fmt.Errorf("geolocation download is not configured")
 		}
 		method, licenseKey, downloadURL = settingsMethod, settingsKey, settingsURL
-		if accountID == "" {
-			accountID = settingsAccountID
-		}
 	default:
 		return 0, fmt.Errorf("unknown geolocation download method: %s", method)
 	}
 
-	if err := downloadGeoLite2(ctx, pool, log, licenseKey, downloadURL, method, accountID); err != nil {
+	if err := downloadGeoLite2(ctx, pool, log, licenseKey, downloadURL, method); err != nil {
 		return 0, err
 	}
 	return SyncOutcomeSuccess, nil
@@ -142,68 +136,30 @@ func updateGlobalGeolocationLastUpdate(ctx context.Context, pool *pgxpool.Pool, 
 	}
 }
 
-// pickGeoLite2Settings selects one account's geolocation settings.
-// Priority: MaxMind key first, then URL, then the global setting table.
-func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (accountID, method, licenseKey, downloadURL, lastUpdatedAt string) {
-	// MaxMind key first.
-	{
-		row := pool.QueryRow(ctx, `
-			SELECT
-				id,
-				COALESCE(settings->'geolocation'->>'maxmind_license_key', ''),
-				COALESCE(settings->'geolocation'->>'last_updated_at', '')
-			FROM account
-			WHERE COALESCE(settings->'geolocation'->>'maxmind_license_key', '') <> ''
-			LIMIT 1
-		`)
-		var id, key, last string
-		if scanErr := row.Scan(&id, &key, &last); scanErr == nil && key != "" {
-			return id, "maxmind", key, "", last
-		}
+// pickGeoLite2Settings reads the global geolocation settings. A MaxMind key wins over a URL.
+func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (method, licenseKey, downloadURL, lastUpdatedAt string) {
+	err := pool.QueryRow(ctx, `
+		SELECT COALESCE(value->>'maxmind_license_key', ''), COALESCE(value->>'download_url', ''), COALESCE(value->>'last_updated_at', '')
+		FROM setting
+		WHERE key = 'geolocation'
+	`).Scan(&licenseKey, &downloadURL, &lastUpdatedAt)
+	if err != nil {
+		return "", "", "", ""
 	}
 
-	// Fallback: URL from account.
-	{
-		row := pool.QueryRow(ctx, `
-			SELECT
-				id,
-				COALESCE(settings->'geolocation'->>'download_url', ''),
-				COALESCE(settings->'geolocation'->>'last_updated_at', '')
-			FROM account
-			WHERE COALESCE(settings->'geolocation'->>'download_url', '') <> ''
-			LIMIT 1
-		`)
-		var id, url, last string
-		if scanErr := row.Scan(&id, &url, &last); scanErr == nil && url != "" {
-			return id, "url", "", strings.TrimSpace(url), last
-		}
+	licenseKey = strings.TrimSpace(licenseKey)
+	downloadURL = strings.TrimSpace(downloadURL)
+	switch {
+	case licenseKey != "":
+		return "maxmind", licenseKey, "", lastUpdatedAt
+	case downloadURL != "":
+		return "url", "", downloadURL, lastUpdatedAt
+	default:
+		return "", "", "", ""
 	}
-
-	// Fallback: global setting table (key = 'geolocation')
-	{
-		row := pool.QueryRow(ctx, `
-			SELECT COALESCE(value->>'maxmind_license_key', ''), COALESCE(value->>'download_url', ''), COALESCE(value->>'last_updated_at', '')
-			FROM setting
-			WHERE key = 'geolocation'
-			LIMIT 1
-		`)
-		var globalKey, globalURL, globalLast string
-		if scanErr := row.Scan(&globalKey, &globalURL, &globalLast); scanErr == nil {
-			globalKey = strings.TrimSpace(globalKey)
-			globalURL = strings.TrimSpace(globalURL)
-			if globalKey != "" {
-				return "", "maxmind", globalKey, "", globalLast
-			}
-			if globalURL != "" {
-				return "", "url", "", globalURL, globalLast
-			}
-		}
-	}
-
-	return "", "", "", "", ""
 }
 
-func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger, licenseKey, downloadURL, method, settingsAccountID string) error {
+func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger, licenseKey, downloadURL, method string) error {
 	baseDir := appdir.Base()
 	dbPath := appdir.GeoLite2()
 
@@ -231,11 +187,7 @@ func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logg
 		return err
 	}
 
-	if settingsAccountID != "" {
-		_ = queries.NewAccountQueries(pool).UpdateAccountGeolocationLastUpdate(ctx, settingsAccountID, time.Now(), method)
-	} else {
-		updateGlobalGeolocationLastUpdate(ctx, pool, time.Now(), method)
-	}
+	updateGlobalGeolocationLastUpdate(ctx, pool, time.Now(), method)
 	return nil
 }
 

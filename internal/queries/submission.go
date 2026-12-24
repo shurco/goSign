@@ -110,6 +110,25 @@ func (r *SubmissionRepository) CreateEvent(ctx context.Context, event *models.Ev
 	return nil
 }
 
+// SubmissionOrganization returns the organization of a new submission: the one of the template
+// if the author is a member of it or unknown (empty userID), else the one the author works in.
+func SubmissionOrganization(ctx context.Context, pool *pgxpool.Pool, templateID, userID string) (string, error) {
+	var organizationID string
+	err := pool.QueryRow(ctx, `
+		SELECT COALESCE(
+			(SELECT t.organization_id WHERE $2::text = '' OR EXISTS (
+				SELECT 1 FROM organization_member m
+				WHERE m.organization_id = t.organization_id AND m.user_id = NULLIF($2::text, '')::uuid)),
+			(SELECT `+homeOrganizationSQL+` FROM "user" u WHERE u.id = NULLIF($2::text, '')::uuid))
+		FROM template t
+		WHERE t.id = $1
+	`, templateID, userID).Scan(&organizationID)
+	if err != nil {
+		return "", fmt.Errorf("failed to find the organization of the submission: %w", err)
+	}
+	return organizationID, nil
+}
+
 // CreateSubmission inserts a new submission row
 func (r *SubmissionRepository) CreateSubmission(ctx context.Context, sub *models.Submission) error {
 	signingMode := sub.SigningMode
@@ -124,18 +143,23 @@ func (r *SubmissionRepository) CreateSubmission(ctx context.Context, sub *models
 		return fmt.Errorf("queries: create submission: %w", err)
 	}
 
+	organizationID, err := SubmissionOrganization(ctx, r.pool, sub.TemplateID, sub.CreatedByID)
+	if err != nil {
+		return fmt.Errorf("queries: create submission: %w", err)
+	}
+
 	slug := uuid.New().String()
 
 	_, err = r.pool.Exec(ctx, `
 		INSERT INTO submission (
 			id, template_id, created_by_user_id, slug, source, submitters_order,
-			locale, preferences, created_at, updated_at
+			locale, preferences, created_at, updated_at, organization_id
 		)
 		VALUES (
 			$1, $2, NULLIF($3, '')::uuid, $4, 'api', '0',
-			NULLIF($5, ''), $6::jsonb, $7, $8
+			NULLIF($5, ''), $6::jsonb, $7, $8, $9
 		)
-	`, sub.ID, sub.TemplateID, sub.CreatedByID, slug, sub.Locale, string(preferencesJSON), sub.CreatedAt, sub.UpdatedAt)
+	`, sub.ID, sub.TemplateID, sub.CreatedByID, slug, sub.Locale, string(preferencesJSON), sub.CreatedAt, sub.UpdatedAt, organizationID)
 	if err != nil {
 		return fmt.Errorf("queries: create submission: %w", err)
 	}
@@ -144,7 +168,7 @@ func (r *SubmissionRepository) CreateSubmission(ctx context.Context, sub *models
 }
 
 // GetSubmission returns a submission with derived status and signing mode.
-// AccountID is resolved through the creating user or the template folder.
+// AccountID is the organization of the submission.
 func (r *SubmissionRepository) GetSubmission(ctx context.Context, id string) (*models.Submission, error) {
 	var (
 		sub         models.Submission
@@ -156,7 +180,7 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, id string) (*m
 			sub.id,
 			sub.template_id,
 			COALESCE(sub.created_by_user_id::text, ''),
-			COALESCE(u.account_id::text, tf.account_id::text, ''),
+			sub.organization_id,
 			COALESCE(sub.locale, ''),
 			COALESCE(sub.preferences->>'signing_mode', 'sequential'),
 			sub.created_at,
@@ -172,13 +196,9 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, id string) (*m
 				ELSE 'pending'
 			END AS status
 		FROM submission sub
-		LEFT JOIN "user" u ON u.id = sub.created_by_user_id
-		LEFT JOIN template t ON t.id = sub.template_id
-		LEFT JOIN template_folder tf ON tf.id = t.folder_id
 		LEFT JOIN submitter s ON s.submission_id = sub.id
 		WHERE sub.id = $1
-		GROUP BY sub.id, sub.template_id, sub.created_by_user_id, u.account_id, tf.account_id,
-			sub.locale, sub.preferences, sub.created_at, sub.updated_at, sub.archived_at
+		GROUP BY sub.id
 	`, id).Scan(
 		&sub.ID,
 		&sub.TemplateID,

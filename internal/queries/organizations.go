@@ -2,6 +2,8 @@ package queries
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -25,12 +27,17 @@ func NewOrganizationQueries(pool *pgxpool.Pool) *OrganizationQueries {
 	}
 }
 
-// CreateOrganization creates a new organization
-func (q *OrganizationQueries) CreateOrganization(ctx context.Context, org *models.Organization) error {
+// CreateOrganization creates a new organization and makes the user its owner
+func (q *OrganizationQueries) CreateOrganization(ctx context.Context, org *models.Organization, ownerID string) error {
 	query := `
-		INSERT INTO "organization" (
-			"id", "name", "description", "owner_id", "created_at", "updated_at"
-		) VALUES ($1, $2, $3, $4, $5, $6)
+		WITH org AS (
+			INSERT INTO "organization" (
+				"id", "name", "description", "created_at", "updated_at"
+			) VALUES ($1, $2, $3, $4, $5)
+			RETURNING id
+		)
+		INSERT INTO "organization_member" ("organization_id", "user_id", "role")
+		SELECT id, $6, 'owner' FROM org
 	`
 
 	now := time.Now()
@@ -45,9 +52,9 @@ func (q *OrganizationQueries) CreateOrganization(ctx context.Context, org *model
 		org.ID,
 		org.Name,
 		org.Description,
-		org.OwnerID,
 		org.CreatedAt,
 		org.UpdatedAt,
+		ownerID,
 	)
 
 	return err
@@ -56,7 +63,7 @@ func (q *OrganizationQueries) CreateOrganization(ctx context.Context, org *model
 // GetOrganization retrieves an organization by ID
 func (q *OrganizationQueries) GetOrganization(ctx context.Context, id string) (*models.Organization, error) {
 	query := `
-		SELECT id, name, description, owner_id, created_at, updated_at
+		SELECT id, name, COALESCE(description, ''), created_at, updated_at
 		FROM "organization"
 		WHERE id = $1
 	`
@@ -66,7 +73,6 @@ func (q *OrganizationQueries) GetOrganization(ctx context.Context, id string) (*
 		&org.ID,
 		&org.Name,
 		&org.Description,
-		&org.OwnerID,
 		&org.CreatedAt,
 		&org.UpdatedAt,
 	)
@@ -82,7 +88,7 @@ func (q *OrganizationQueries) GetOrganization(ctx context.Context, id string) (*
 // GetUserOrganizations retrieves all organizations where the user is a member
 func (q *OrganizationQueries) GetUserOrganizations(ctx context.Context, userID string) ([]models.Organization, error) {
 	query := `
-		SELECT DISTINCT o.id, o.name, o.description, o.owner_id, o.created_at, o.updated_at
+		SELECT DISTINCT o.id, o.name, COALESCE(o.description, ''), o.created_at, o.updated_at
 		FROM "organization" o
 		INNER JOIN "organization_member" om ON o.id = om.organization_id
 		WHERE om.user_id = $1
@@ -102,7 +108,6 @@ func (q *OrganizationQueries) GetUserOrganizations(ctx context.Context, userID s
 			&org.ID,
 			&org.Name,
 			&org.Description,
-			&org.OwnerID,
 			&org.CreatedAt,
 			&org.UpdatedAt,
 		)
@@ -135,6 +140,15 @@ func (q *OrganizationQueries) UpdateOrganization(ctx context.Context, id string,
 		// Error returned to handler for logging with context
 		return err
 
+	}
+	return nil
+}
+
+// UpdateOrganizationLocale updates the locale of an organization
+func (q *OrganizationQueries) UpdateOrganizationLocale(ctx context.Context, orgID, locale string) error {
+	_, err := q.Exec(ctx, `UPDATE "organization" SET locale = $2 WHERE id = $1`, orgID, locale)
+	if err != nil {
+		return fmt.Errorf("failed to update organization locale: %w", err)
 	}
 	return nil
 }
@@ -223,13 +237,12 @@ func (q *OrganizationQueries) GetOrganizationMember(ctx context.Context, orgID, 
 func (q *OrganizationQueries) GetOrganizationMembers(ctx context.Context, orgID string) ([]models.OrganizationMember, error) {
 	query := `
 		SELECT om.id, om.organization_id, om.user_id, om.role, om.joined_at, om.updated_at,
-		       a.name as user_name, a.timezone, a.locale,
-		       COALESCE(u.email, '') as user_email,
+		       concat_ws(' ', u.first_name, u.last_name) as user_name,
+		       u.email,
 		       COALESCE(u.first_name, '') as first_name,
 		       COALESCE(u.last_name, '') as last_name
 		FROM "organization_member" om
-		INNER JOIN "account" a ON om.user_id = a.id
-		LEFT JOIN "user" u ON u.account_id = a.id
+		INNER JOIN "user" u ON om.user_id = u.id
 		WHERE om.organization_id = $1
 		ORDER BY om.joined_at ASC
 	`
@@ -243,7 +256,7 @@ func (q *OrganizationQueries) GetOrganizationMembers(ctx context.Context, orgID 
 	var members []models.OrganizationMember
 	for rows.Next() {
 		var member models.OrganizationMember
-		var userName, timezone, locale, userEmail, firstName, lastName string
+		var userName, userEmail, firstName, lastName string
 		err := rows.Scan(
 			&member.ID,
 			&member.OrganizationID,
@@ -252,8 +265,6 @@ func (q *OrganizationQueries) GetOrganizationMembers(ctx context.Context, orgID 
 			&member.JoinedAt,
 			&member.UpdatedAt,
 			&userName,
-			&timezone,
-			&locale,
 			&userEmail,
 			&firstName,
 			&lastName,
@@ -305,11 +316,17 @@ func (q *OrganizationQueries) RemoveOrganizationMember(ctx context.Context, orgI
 	return nil
 }
 
+// hashInvitationToken returns what the database keeps of an invitation token
+func hashInvitationToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
 // CreateOrganizationInvitation creates a new invitation
 func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, invitation *models.OrganizationInvitation) error {
 	query := `
 		INSERT INTO "organization_invitation" (
-			"id", "organization_id", "email", "role", "token", "expires_at",
+			"id", "organization_id", "email", "role", "token_hash", "expires_at",
 			"invited_by_id", "created_at", "accepted_at"
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	`
@@ -323,7 +340,7 @@ func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, 
 		invitation.OrganizationID,
 		invitation.Email,
 		invitation.Role,
-		invitation.Token,
+		hashInvitationToken(invitation.Token),
 		invitation.ExpiresAt,
 		invitation.InvitedByID,
 		invitation.CreatedAt,
@@ -341,19 +358,18 @@ func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, 
 // GetOrganizationInvitation retrieves an invitation by token
 func (q *OrganizationQueries) GetOrganizationInvitation(ctx context.Context, token string) (*models.OrganizationInvitation, error) {
 	query := `
-		SELECT id, organization_id, email, role, token, expires_at,
+		SELECT id, organization_id, email, role, expires_at,
 		       invited_by_id, created_at, accepted_at
 		FROM "organization_invitation"
-		WHERE token = $1 AND expires_at > $2 AND accepted_at IS NULL
+		WHERE token_hash = $1 AND expires_at > $2 AND accepted_at IS NULL
 	`
 
 	var invitation models.OrganizationInvitation
-	err := q.QueryRow(ctx, query, token, time.Now()).Scan(
+	err := q.QueryRow(ctx, query, hashInvitationToken(token), time.Now()).Scan(
 		&invitation.ID,
 		&invitation.OrganizationID,
 		&invitation.Email,
 		&invitation.Role,
-		&invitation.Token,
 		&invitation.ExpiresAt,
 		&invitation.InvitedByID,
 		&invitation.CreatedAt,
@@ -387,10 +403,10 @@ func (q *OrganizationQueries) AcceptOrganizationInvitation(ctx context.Context, 
 	query := `
 		UPDATE "organization_invitation"
 		SET accepted_at = $2
-		WHERE token = $1
+		WHERE id = $1
 	`
 
-	_, err = q.Exec(ctx, query, token, time.Now())
+	_, err = q.Exec(ctx, query, invitation.ID, time.Now())
 	if err != nil {
 		// Error returned to handler for logging with context
 		return err
@@ -411,7 +427,7 @@ func (q *OrganizationQueries) AcceptOrganizationInvitation(ctx context.Context, 
 // GetOrganizationInvitations retrieves all pending invitations for an organization
 func (q *OrganizationQueries) GetOrganizationInvitations(ctx context.Context, orgID string) ([]models.OrganizationInvitation, error) {
 	query := `
-		SELECT id, organization_id, email, role, token, expires_at,
+		SELECT id, organization_id, email, role, expires_at,
 		       invited_by_id, created_at, accepted_at
 		FROM "organization_invitation"
 		WHERE organization_id = $1 AND accepted_at IS NULL AND expires_at > $2
@@ -434,7 +450,6 @@ func (q *OrganizationQueries) GetOrganizationInvitations(ctx context.Context, or
 			&invitation.OrganizationID,
 			&invitation.Email,
 			&invitation.Role,
-			&invitation.Token,
 			&invitation.ExpiresAt,
 			&invitation.InvitedByID,
 			&invitation.CreatedAt,

@@ -1,11 +1,11 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -19,58 +19,31 @@ import (
 func TestInvitationHandler(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	orgQ := queries.NewOrganizationQueries(pool)
-	userQ := queries.NewUserQueries(pool)
 
 	invH := NewInvitationHandler(orgQ)
-	memberH := NewMemberHandler(orgQ, userQ)
 
 	ctx := context.Background()
 
 	orgID := uuid.New().String()
-	org := &models.Organization{
-		ID:      orgID,
-		Name:    "Test Org",
-		OwnerID: testutil.User1.AccountID,
-	}
-	if err := orgQ.CreateOrganization(ctx, org); err != nil {
+	org := &models.Organization{ID: orgID, Name: "Test Org"}
+	if err := orgQ.CreateOrganization(ctx, org, testutil.User1.ID); err != nil {
 		t.Fatalf("CreateOrganization: %v", err)
 	}
-	ownerMember := &models.OrganizationMember{
-		ID:             uuid.New().String(),
+
+	// The database keeps only a hash of the token, so the test makes its own.
+	token := uuid.NewString()
+	invitation := &models.OrganizationInvitation{
+		ID:             uuid.NewString(),
 		OrganizationID: orgID,
-		UserID:         testutil.User1.AccountID,
-		Role:           models.OrganizationRoleOwner,
+		Email:          testutil.User2.Email,
+		Role:           models.OrganizationRoleMember,
+		Token:          token,
+		ExpiresAt:      time.Now().Add(time.Hour),
+		InvitedByID:    testutil.User1.ID,
 	}
-	if err := orgQ.AddOrganizationMember(ctx, ownerMember); err != nil {
-		t.Fatalf("AddOrganizationMember: %v", err)
+	if err := orgQ.CreateOrganizationInvitation(ctx, invitation); err != nil {
+		t.Fatalf("CreateOrganizationInvitation: %v", err)
 	}
-
-	// Create invitation via MemberHandler (so we get a valid token in DB).
-	inviteApp := fiber.New()
-	inviteApp.Use(testutil.AuthMiddleware(testutil.User1))
-	inviteApp.Post("/company/:organization_id/members/invite", memberH.InviteMember)
-	inviteReq := httptest.NewRequest(
-		http.MethodPost,
-		"/company/"+orgID+"/members/invite",
-		bytes.NewReader([]byte(`{"email":"user2@gosign.local","role":"member"}`)),
-	)
-	inviteReq.Header.Set("Content-Type", "application/json")
-	inviteResp, err := inviteApp.Test(inviteReq)
-	if err != nil {
-		t.Fatalf("invite app.Test: %v", err)
-	}
-	if inviteResp.StatusCode != http.StatusCreated {
-		t.Fatalf("invite status = %d, want %d", inviteResp.StatusCode, http.StatusCreated)
-	}
-
-	invitations, err := orgQ.GetOrganizationInvitations(ctx, orgID)
-	if err != nil {
-		t.Fatalf("GetOrganizationInvitations: %v", err)
-	}
-	if len(invitations) == 0 {
-		t.Fatalf("expected at least one invitation")
-	}
-	token := invitations[0].Token
 
 	setupInvRoutes := func(app *fiber.App) {
 		invH.RegisterRoutes(app.Group("/invitations"))

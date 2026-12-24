@@ -4,44 +4,6 @@
 // source: account.go
 
 /**
- * AccountSettings contains account settings
- */
-export interface AccountSettings {
-  email: EmailSettings;
-  storage: StorageSettings;
-  webhook: WebhookSettings;
-  branding: BrandingSettings;
-}
-/**
- * EmailSettings email configuration
- */
-export interface EmailSettings {
-  provider: string; // smtp, sendgrid, mailgun, ses
-  smtp_host?: string;
-  smtp_port?: number /* int */;
-  smtp_user?: string;
-  smtp_pass?: string;
-  from_email: string;
-  from_name: string;
-}
-/**
- * StorageSettings storage configuration
- */
-export interface StorageSettings {
-  provider: string; // local, s3, gcs, azure
-  bucket?: string;
-  region?: string;
-  config?: { [key: string]: string }; // additional settings
-}
-/**
- * WebhookSettings webhook configuration
- */
-export interface WebhookSettings {
-  enabled: boolean;
-  max_retries: number /* int */;
-  timeout: number /* int */; // in seconds
-}
-/**
  * BrandingSettings branding configuration
  */
 export interface BrandingSettings {
@@ -49,12 +11,6 @@ export interface BrandingSettings {
   primary_color?: string;
   company_name?: string;
 }
-/**
- * AccountType represents the type of account
- */
-export type AccountType = string;
-export const AccountTypePersonal: AccountType = "personal";
-export const AccountTypeOrganization: AccountType = "organization";
 /**
  * OrganizationRole represents the role of a user in an organization
  */
@@ -64,26 +20,12 @@ export const OrganizationRoleAdmin: OrganizationRole = "admin";
 export const OrganizationRoleMember: OrganizationRole = "member";
 export const OrganizationRoleViewer: OrganizationRole = "viewer";
 /**
- * Account represents an account
- */
-export interface Account {
-  id: string;
-  type: AccountType;
-  name: string;
-  timezone: string;
-  locale: string;
-  settings?: AccountSettings;
-  created_at: any /* time.Time */;
-  updated_at: any /* time.Time */;
-}
-/**
  * Organization represents an organization
  */
 export interface Organization {
   id: string;
   name: string;
   description?: string;
-  owner_id: string;
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
 }
@@ -110,7 +52,6 @@ export interface OrganizationInvitation {
   organization_id: string;
   email: string;
   role: OrganizationRole;
-  token: string;
   expires_at: any /* time.Time */;
   invited_by_id: string;
   created_at: any /* time.Time */;

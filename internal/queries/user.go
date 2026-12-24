@@ -3,7 +3,6 @@ package queries
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"encoding/hex"
 	"fmt"
 	"time"
@@ -32,7 +31,7 @@ type UserRecord struct {
 	LastName        string
 	Email           string
 	Password        string
-	AccountID       string
+	AccountID       string // the organization the user opens after signing in
 	Role            int
 	EmailVerified   bool
 	EmailVerifiedAt *time.Time
@@ -42,13 +41,11 @@ type UserRecord struct {
 	UpdatedAt       time.Time
 }
 
-// AccountRecord represents an account record from database
-type AccountRecord struct {
-	ID       string
-	Name     string
-	Timezone string
-	Locale   string
-}
+// homeOrganizationSQL gives the organization that "user" u opens after signing in: the last
+// one while u is a member of it, else the personal one.
+const homeOrganizationSQL = `COALESCE(
+	(SELECT m.organization_id FROM organization_member m WHERE m.organization_id = u.last_organization_id AND m.user_id = u.id),
+	(SELECT o.id FROM organization o WHERE o.personal_user_id = u.id))`
 
 const hasUsersSQL = `SELECT EXISTS (SELECT 1 FROM "user")`
 
@@ -61,7 +58,7 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 	return exists, nil
 }
 
-// CreateUser creates a new user with account.
+// CreateUser creates a new user who owns a personal organization.
 // The first user becomes the server admin with a verified email.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
 	// The first-user check below needs a fresh snapshot after the lock.
@@ -84,28 +81,30 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 		role, verified = models.UserRoleAdmin, true
 	}
 
-	// Create account first
-	accountID := uuid.New().String()
-	accountName := fmt.Sprintf("%s %s", firstName, lastName)
-
-	_, err = tx.Exec(ctx, `
-		INSERT INTO account (id, name, timezone, locale, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, NOW(), NOW())
-	`, accountID, accountName, "UTC", "en")
-	if err != nil {
-		return nil, fmt.Errorf("failed to create account: %w", err)
-	}
-
-	// Create user
 	userID := uuid.New().String()
 	var verifiedAt *time.Time
 	err = tx.QueryRow(ctx, `
-		INSERT INTO "user" (id, first_name, last_name, email, password, account_id, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 THEN NOW() END, $9, NOW(), NOW())
+		INSERT INTO "user" (id, first_name, last_name, email, password, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
 		RETURNING email_verified_at
-	`, userID, firstName, lastName, email, password, accountID, role, verified, false).Scan(&verifiedAt)
+	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
+	}
+
+	var organizationID string
+	err = tx.QueryRow(ctx, `
+		WITH personal AS (
+			INSERT INTO organization (name, personal_user_id)
+			VALUES (left(COALESCE(NULLIF(btrim(concat_ws(' ', $2::text, $3::text)), ''), $4::text), 255), $1)
+			RETURNING id
+		)
+		INSERT INTO organization_member (organization_id, user_id, role)
+		SELECT id, $1, 'owner' FROM personal
+		RETURNING organization_id
+	`, userID, firstName, lastName, email).Scan(&organizationID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create personal organization: %w", err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -118,7 +117,7 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 		LastName:        lastName,
 		Email:           email,
 		Password:        password,
-		AccountID:       accountID,
+		AccountID:       organizationID,
 		Role:            int(role),
 		EmailVerified:   verified,
 		EmailVerifiedAt: verifiedAt,
@@ -132,10 +131,10 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, first_name, last_name, email, password, account_id, role, 
+		SELECT id, first_name, last_name, email, password, `+homeOrganizationSQL+`, role,
 		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret, 
 		       otp_enabled, created_at, updated_at
-		FROM "user"
+		FROM "user" u
 		WHERE email = $1 AND archived_at IS NULL
 	`, email).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
@@ -152,10 +151,10 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, first_name, last_name, email, password, account_id, role, 
+		SELECT id, first_name, last_name, email, password, `+homeOrganizationSQL+`, role,
 		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret,
 		       otp_enabled, created_at, updated_at
-		FROM "user"
+		FROM "user" u
 		WHERE id = $1 AND archived_at IS NULL
 	`, userID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
@@ -394,22 +393,14 @@ func (q *UserQueries) UpdateUserLocale(ctx context.Context, userID, locale strin
 	return nil
 }
 
-// GetUserAccountID retrieves account ID for a user
-// Returns empty string if account_id is NULL
-func (q *UserQueries) GetUserAccountID(ctx context.Context, userID string) (string, error) {
-	var accountID sql.NullString
-	err := q.pool.QueryRow(ctx, `
-		SELECT account_id
-		FROM "user"
-		WHERE id = $1
-	`, userID).Scan(&accountID)
+// GetUserHomeOrganizationID returns the organization the user opens after signing in.
+func (q *UserQueries) GetUserHomeOrganizationID(ctx context.Context, userID string) (string, error) {
+	var organizationID string
+	err := q.pool.QueryRow(ctx, `SELECT `+homeOrganizationSQL+` FROM "user" u WHERE u.id = $1`, userID).Scan(&organizationID)
 	if err != nil {
-		return "", fmt.Errorf("failed to get user account: %w", err)
+		return "", fmt.Errorf("failed to get user organization: %w", err)
 	}
-	if accountID.Valid {
-		return accountID.String, nil
-	}
-	return "", nil // Return empty string if account_id is NULL
+	return organizationID, nil
 }
 
 // Disable2FA disables 2FA for user
@@ -468,7 +459,7 @@ func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, pr
 func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, providerUserID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT u.id, u.first_name, u.last_name, u.email, u.password, u.account_id, u.role,
+		SELECT u.id, u.first_name, u.last_name, u.email, u.password, `+homeOrganizationSQL+`, u.role,
 		       u.email_verified, u.email_verified_at, COALESCE((u.otp_secret->>'secret')::text, '') as otp_secret,
 		       u.otp_enabled, u.created_at, u.updated_at
 		FROM "user" u

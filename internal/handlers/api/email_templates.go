@@ -23,54 +23,29 @@ func NewEmailTemplateHandler(emailTemplateQueries *queries.EmailTemplateQueries,
 	}
 }
 
-// verifyTemplateOwnership ensures the template belongs to the current scope (organization or account)
+// verifyTemplateOwnership ensures the template belongs to the organization of the request
 func (h *EmailTemplateHandler) verifyTemplateOwnership(c fiber.Ctx, existing *models.EmailTemplate) error {
-	orgID, _ := GetOrganizationID(c)
-	if existing.OrganizationID != nil && *existing.OrganizationID != "" {
-		if orgID != *existing.OrganizationID {
-			return fiber.NewError(fiber.StatusForbidden, "Template does not belong to current organization")
-		}
-		return nil
+	if existing.OrganizationID == nil {
+		return fiber.NewError(fiber.StatusForbidden, "Cannot modify this template")
 	}
-	if existing.AccountID != nil && *existing.AccountID != "" {
-		userID, err := GetUserID(c)
-		if err != nil {
-			return err
-		}
-		accountID, err := h.userQueries.GetUserAccountID(c.Context(), userID)
-		if err != nil || accountID != *existing.AccountID {
-			return fiber.NewError(fiber.StatusForbidden, "Template does not belong to current account")
-		}
-		return nil
+	orgID, err := h.templateOrganization(c)
+	if err != nil || orgID != *existing.OrganizationID {
+		return fiber.NewError(fiber.StatusForbidden, "Template does not belong to current organization")
 	}
-	return fiber.NewError(fiber.StatusForbidden, "Cannot modify this template")
+	return nil
 }
 
-// getEmailTemplateScope returns accountID and organizationID for the current request.
-// When user is in organization context (JWT has organization_id), organizationID is set and accountID is nil for scoping.
-func (h *EmailTemplateHandler) getEmailTemplateScope(c fiber.Ctx) (accountIDPtr *string, organizationIDPtr *string, err error) {
-	orgID, _ := GetOrganizationID(c)
-	if orgID != "" {
-		return nil, &orgID, nil
+// templateOrganization returns the organization the user has switched to, else the one the user opens after signing in.
+func (h *EmailTemplateHandler) templateOrganization(c fiber.Ctx) (string, error) {
+	if orgID := GetOrganizationIDFromLocals(c); orgID != "" {
+		return orgID, nil
 	}
-	userID, err := GetUserID(c)
-	if err != nil {
-		return nil, nil, err
-	}
-	accountID, err := h.userQueries.GetUserAccountID(c.Context(), userID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to get user account ID")
-		return nil, nil, err
-	}
-	if accountID != "" {
-		return &accountID, nil, nil
-	}
-	return nil, nil, nil
+	return ResolveAccountID(c, h.userQueries)
 }
 
-// GetAllEmailTemplates retrieves all email templates for the current scope (organization or account)
+// GetAllEmailTemplates retrieves all email templates for the current organization
 // @Summary Get all email templates
-// @Description Returns all email templates for the current organization or account (and system templates)
+// @Description Returns all email templates for the current organization (and system templates)
 // @Tags email-templates
 // @Produce json
 // @Success 200 {object} map[string]any
@@ -78,7 +53,7 @@ func (h *EmailTemplateHandler) getEmailTemplateScope(c fiber.Ctx) (accountIDPtr 
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/email/templates [get]
 func (h *EmailTemplateHandler) GetAllEmailTemplates(c fiber.Ctx) error {
-	accountIDPtr, organizationIDPtr, err := h.getEmailTemplateScope(c)
+	organizationID, err := h.templateOrganization(c)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resolve scope", nil)
 	}
@@ -89,7 +64,7 @@ func (h *EmailTemplateHandler) GetAllEmailTemplates(c fiber.Ctx) error {
 		localePtr = &locale
 	}
 
-	templates, err := h.emailTemplateQueries.GetAllEmailTemplates(c.Context(), accountIDPtr, organizationIDPtr, localePtr)
+	templates, err := h.emailTemplateQueries.GetAllEmailTemplates(c.Context(), organizationID, localePtr)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get email templates")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get email templates", map[string]any{
@@ -106,7 +81,7 @@ func (h *EmailTemplateHandler) GetAllEmailTemplates(c fiber.Ctx) error {
 
 // GetEmailTemplate retrieves a specific email template by name
 // @Summary Get email template
-// @Description Returns a specific email template by name for current organization or account
+// @Description Returns a specific email template by name for current organization
 // @Tags email-templates
 // @Produce json
 // @Param name path string true "Template name"
@@ -121,13 +96,13 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template name is required", nil)
 	}
 
-	accountIDPtr, organizationIDPtr, err := h.getEmailTemplateScope(c)
+	organizationID, err := h.templateOrganization(c)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resolve scope", nil)
 	}
 
 	locale := c.Query("locale", "en")
-	template, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), templateName, locale, accountIDPtr, organizationIDPtr)
+	template, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), templateName, locale, organizationID)
 	if err != nil {
 		log.Debug().Err(err).Str("template_name", templateName).Str("locale", locale).Msg("Email template not found")
 		return webutil.Response(c, fiber.StatusNotFound, "Email template not found", nil)
@@ -138,9 +113,9 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 	})
 }
 
-// CreateEmailTemplate creates a new email template for the current organization or account
+// CreateEmailTemplate creates a new email template for the current organization
 // @Summary Create email template
-// @Description Creates a new email template for the current organization or account
+// @Description Creates a new email template for the current organization
 // @Tags email-templates
 // @Accept json
 // @Produce json
@@ -151,7 +126,7 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/email/templates [post]
 func (h *EmailTemplateHandler) CreateEmailTemplate(c fiber.Ctx) error {
-	accountIDPtr, organizationIDPtr, err := h.getEmailTemplateScope(c)
+	organizationID, err := h.templateOrganization(c)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resolve scope", nil)
 	}
@@ -174,21 +149,21 @@ func (h *EmailTemplateHandler) CreateEmailTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template content is required", nil)
 	}
 
-	existing, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), req.Name, req.Locale, accountIDPtr, organizationIDPtr)
+	existing, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), req.Name, req.Locale, organizationID)
 	if err == nil && existing != nil {
 		return webutil.Response(c, fiber.StatusConflict, "Template with this name and locale already exists", nil)
 	}
 
 	template := &models.EmailTemplate{
-		Name:      req.Name,
-		Locale:    req.Locale,
-		Subject:   req.Subject,
-		Content:   req.Content,
-		IsSystem:  false,
-		AccountID: accountIDPtr,
+		Name:           req.Name,
+		Locale:         req.Locale,
+		Subject:        req.Subject,
+		Content:        req.Content,
+		IsSystem:       false,
+		OrganizationID: &organizationID,
 	}
 
-	if err := h.emailTemplateQueries.CreateEmailTemplate(c.Context(), accountIDPtr, organizationIDPtr, template); err != nil {
+	if err := h.emailTemplateQueries.CreateEmailTemplate(c.Context(), template); err != nil {
 		log.Error().Err(err).Msg("Failed to create email template")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create email template", nil)
 	}

@@ -10,7 +10,7 @@ import (
 // FixtureUser describes an authenticated fixture principal.
 type FixtureUser struct {
 	ID             string
-	AccountID      string
+	AccountID      string // the personal organization
 	OrganizationID string
 	Email          string
 	Name           string

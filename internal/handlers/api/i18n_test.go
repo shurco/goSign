@@ -77,8 +77,7 @@ func TestI18nHandler_GetLocales(t *testing.T) {
 func TestI18nHandler_UpdateUserLocale(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	userQ := queries.NewUserQueries(pool)
-	accountQ := queries.NewAccountQueries(pool)
-	h := NewI18nHandler(userQ, accountQ)
+	h := NewI18nHandler(userQ, queries.NewOrganizationQueries(pool))
 
 	tests := []struct {
 		name       string
@@ -144,8 +143,7 @@ func TestI18nHandler_UpdateUserLocale(t *testing.T) {
 func TestI18nHandler_UpdateAccountLocale(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	userQ := queries.NewUserQueries(pool)
-	accountQ := queries.NewAccountQueries(pool)
-	h := NewI18nHandler(userQ, accountQ)
+	h := NewI18nHandler(userQ, queries.NewOrganizationQueries(pool))
 
 	tests := []struct {
 		name       string

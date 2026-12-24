@@ -192,13 +192,9 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	orgQ := queries.NewOrganizationQueries(pool)
 	h := NewOrganizationHandler(orgQ, queries.NewUserQueries(pool))
 	admin := testutil.AdminUser
-	org := &models.Organization{ID: uuid.NewString(), Name: "Switch Org", OwnerID: admin.AccountID}
-	if err := orgQ.CreateOrganization(t.Context(), org); err != nil {
+	org := &models.Organization{ID: uuid.NewString(), Name: "Switch Org"}
+	if err := orgQ.CreateOrganization(t.Context(), org, admin.ID); err != nil {
 		t.Fatalf("create organization: %v", err)
-	}
-	member := &models.OrganizationMember{ID: uuid.NewString(), OrganizationID: org.ID, UserID: admin.AccountID, Role: models.OrganizationRoleOwner}
-	if err := orgQ.AddOrganizationMember(t.Context(), member); err != nil {
-		t.Fatalf("add member: %v", err)
 	}
 	token, err := middleware.CreateTokenWithOrg(&models.User{ID: admin.ID, AccountID: admin.AccountID}, "")
 	if err != nil {

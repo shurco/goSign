@@ -38,7 +38,8 @@ func GetOrganizationID(c fiber.Ctx) (string, error) {
 	return orgIDStr, nil
 }
 
-// GetAccountID extracts account ID from request context or user's account
+// GetAccountID extracts account ID from request context. An account is the organization
+// that the user opens after signing in, or the one of the API key.
 func GetAccountID(c fiber.Ctx) (string, error) {
 	// Try to get from context first
 	accountID := c.Locals("account_id")
@@ -49,14 +50,11 @@ func GetAccountID(c fiber.Ctx) (string, error) {
 		}
 	}
 
-	// Fallback: get from user's account_id via database
-	// This requires UserQueries, so we'll handle it in the handler
-	// For now, return error - middleware should set account_id
 	return "", fiber.NewError(fiber.StatusUnauthorized, "Account not found in context")
 }
 
-// ResolveAccountID extracts user_id from context and resolves account_id via DB.
-// Eliminates the repeated GetUserID → GetUserAccountID pattern across handlers.
+// ResolveAccountID extracts user_id from context and finds the organization the user
+// opens after signing in.
 func ResolveAccountID(c fiber.Ctx, uq *queries.UserQueries) (string, error) {
 	if uq == nil {
 		return "", fiber.NewError(fiber.StatusInternalServerError, "User queries not initialized")
@@ -65,7 +63,7 @@ func ResolveAccountID(c fiber.Ctx, uq *queries.UserQueries) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	accountID, err := uq.GetUserAccountID(c.Context(), userID)
+	accountID, err := uq.GetUserHomeOrganizationID(c.Context(), userID)
 	if err != nil {
 		return "", fiber.NewError(fiber.StatusInternalServerError, "Failed to resolve account")
 	}
@@ -84,4 +82,13 @@ func GetOrganizationIDFromLocals(c fiber.Ctx) string {
 		}
 	}
 	return ""
+}
+
+// activeOrganizationID returns the organization the request works in: the one the user has
+// switched to, else the account.
+func activeOrganizationID(c fiber.Ctx) (string, error) {
+	if orgID := GetOrganizationIDFromLocals(c); orgID != "" {
+		return orgID, nil
+	}
+	return GetAccountID(c)
 }
