@@ -111,12 +111,12 @@ func TestCertificate_LongTextStaysClearOfSignature(t *testing.T) {
 
 // Shrinking stops at 5 pt: a value still too wide there is cut with an ellipsis.
 func TestCertificate_HugeNameIsCut(t *testing.T) {
-	bbox := certificateText(t, SignatureCertificateSigner{Name: strings.Repeat("Abcdefghi ", 30) + "Endmarker"}, "-bbox")
+	bbox := certificateText(t, SignatureCertificateSigner{Name: strings.Repeat("Абвгдежзи ", 30) + "Endmarker"}, "-bbox")
 
 	if strings.Contains(bbox, "Endmarker") {
 		t.Errorf("a 300 character name was printed in full")
 	}
-	cut := regexp.MustCompile(`yMin="([0-9.]+)" xMax="([0-9.]+)" yMax="([0-9.]+)">[^<]*…<`).FindStringSubmatch(bbox)
+	cut := regexp.MustCompile(`yMin="([0-9.]+)" xMax="([0-9.]+)" yMax="([0-9.]+)">\p{Cyrillic}+…<`).FindStringSubmatch(bbox)
 	if cut == nil {
 		t.Fatalf("no ellipsis in the certificate:\n%s", bbox)
 	}

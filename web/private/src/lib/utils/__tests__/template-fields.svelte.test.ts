@@ -112,4 +112,9 @@ describe("removeOptionAreas", () => {
   it("keeps areas without option_id when the option has no id", () => {
     expect(removeOptionAreas(areas, undefined)).toEqual(areas);
   });
+
+  // The server omits an empty list, so a loaded field may have no `areas` at all.
+  it("accepts a field without areas", () => {
+    expect(removeOptionAreas(undefined, "one")).toEqual([]);
+  });
 });

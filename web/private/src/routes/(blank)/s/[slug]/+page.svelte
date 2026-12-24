@@ -700,7 +700,8 @@
           const allowedIds = new Set(myFields.map((f) => f.id));
           Object.keys(draft).forEach((id) => {
             if (allowedIds.has(id) && draft[id] !== undefined) {
-              formData[id] = draft[id];
+              // older drafts hold numbers (former formula fields), which the inputs show as empty
+              formData[id] = typeof draft[id] === "number" ? String(draft[id]) : draft[id];
             }
           });
         }

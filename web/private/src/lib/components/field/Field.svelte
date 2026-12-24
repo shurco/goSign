@@ -357,7 +357,6 @@
   }
 
   function maybeFocusOnOptionArea(option: Record<string, unknown>): void {
-    const areas = field.areas as Record<string, unknown>[];
     const area = areas.find((a) => a.option_id === option.id);
     if (area) {
       selectedAreaRef.value = area;

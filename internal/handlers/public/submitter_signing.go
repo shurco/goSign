@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog/log"
 
@@ -660,14 +661,16 @@ func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissi
 	if err != nil {
 		return
 	}
-	defer rows.Close()
+	// Collect first: an open result set holds a pool connection, and sending is slow.
+	recipients, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Email, Phone, Slug string }])
+	if err != nil {
+		log.Warn().Err(err).Str("submission_id", submissionID).Msg("Failed to read completion recipients")
+		return
+	}
 
 	baseURL = strings.TrimRight(baseURL, "/")
-	for rows.Next() {
-		var email, phone, slug string
-		if err := rows.Scan(&email, &phone, &slug); err != nil {
-			continue
-		}
+	for _, r := range recipients {
+		email, phone, slug := r.Email, r.Phone, r.Slug
 		downloadURL := fmt.Sprintf("%s/public/sign/%s/document", baseURL, slug)
 
 		if strings.TrimSpace(email) != "" && h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeEmail) {

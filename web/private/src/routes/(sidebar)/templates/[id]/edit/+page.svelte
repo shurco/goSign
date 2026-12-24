@@ -77,6 +77,8 @@
   let isDirty = $state(false);
   let lastSaveError = $state<string | null>(null);
   let lastSavedAt = $state<number | null>(null);
+  // Settles when the running save and the ones queued behind it are done
+  let pendingSave: Promise<void> = Promise.resolve();
 
   let documentsEl = $state<HTMLElement | null>(null);
 
@@ -161,6 +163,9 @@
     uploadError = null;
 
     try {
+      // The reply replaces the template, so unsaved edits must reach the server first
+      await flushSave({ keepalive: false });
+
       const base64 = await fileToBase64Payload(file);
       if (!base64) {
         throw new Error("Failed to read file");
@@ -281,27 +286,33 @@
     }
   }
 
-  async function flushSave({ keepalive } = { keepalive: false }): Promise<void> {
+  function flushSave({ keepalive } = { keepalive: false }): Promise<void> {
     if (!template) {
-      return;
+      return Promise.resolve();
     }
 
     if (isSaving) {
       saveQueued = true;
-      return;
+      return pendingSave;
     }
 
     // Nothing to do
     if (!isDirty && !saveQueued) {
-      return;
+      return Promise.resolve();
     }
 
+    pendingSave = sendSave(keepalive);
+    return pendingSave;
+  }
+
+  async function sendSave(keepalive: boolean): Promise<void> {
     isSaving = true;
     lastSaveError = null;
+    // Cleared before the request, so an edit made while it runs marks the template dirty again
+    isDirty = false;
     try {
       await putTemplateUpdate(buildUpdatePayload(), { keepalive });
       lastSavedAt = Date.now();
-      isDirty = false;
       if (onSave) {
         onSave(template);
       }
@@ -943,7 +954,7 @@
           type="button"
           class="edit-save-btn"
           class:is-error={lastSaveError}
-          class:is-saved={!isDirty && lastSavedAt && !lastSaveError}
+          class:is-saved={!isSaving && !isDirty && lastSavedAt && !lastSaveError}
           disabled={uploading || isSaving || (!isDirty && !lastSaveError)}
           title={lastSaveError || ""}
           onclick={() => save({ force: true })}
