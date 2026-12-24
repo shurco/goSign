@@ -204,6 +204,158 @@ describe("refresh answered with 200", () => {
   });
 });
 
+// Bob signs in in another tab while requests of Ann are on their way.
+describe("requests of two users", () => {
+  const reload = vi.fn();
+  const navigate = vi.fn();
+  let auth: typeof import("../auth");
+  let store: Map<string, string>;
+  let sentBy: (string | null)[];
+  /** Resolves the oldest request that waits for an answer. */
+  let answers: ((response: Response) => void)[];
+
+  const signIn = (user: string, id = "1") => {
+    store.set("access_token", tokenOf(user, `access ${id}`));
+    store.set("refresh_token", tokenOf(user, `refresh ${id}`));
+  };
+  const answer = async (status: number, data?: object) => {
+    answers.shift()!(new Response(JSON.stringify({ data }), { status }));
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  const userOf = (authorization: string | null) => authorization && JSON.parse(atob(authorization.split(".")[1])).sub;
+  const post = () => auth.fetchWithAuth("/v1/templates", { method: "POST", body: "{}" });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    auth = await import("../auth");
+    auth.setAuthNavigate(navigate);
+    store = new Map();
+    sentBy = [];
+    answers = [];
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
+    });
+    vi.stubGlobal("window", { location: { pathname: "/dashboard", reload }, dispatchEvent: vi.fn() });
+    vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+      if (url === "/v1/auth/signout") {
+        return Promise.resolve(new Response("{}"));
+      }
+      if (url === "/v1/templates") {
+        sentBy.push(userOf(new Headers(options.headers).get("Authorization")));
+      }
+      return new Promise((resolve) => answers.push(resolve));
+    });
+    signIn("ann");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    reload.mockReset();
+    navigate.mockReset();
+  });
+
+  it("repeats parallel requests with one refresh", async () => {
+    const [first, second] = [post(), post()];
+    await answer(401);
+    await answer(401);
+    await answer(200, { access_token: tokenOf("ann", "access 2"), refresh_token: tokenOf("ann", "refresh 2") });
+    await answer(200);
+    await answer(200);
+
+    expect([(await first).status, (await second).status]).toEqual([200, 200]);
+    expect(sentBy).toEqual(["ann", "ann", "ann", "ann"]);
+  });
+
+  it("does not repeat parallel requests as Bob who signs in during the refresh", async () => {
+    const [first, second] = [post(), post()];
+    await answer(401);
+    await answer(401);
+    signIn("bob");
+    await answer(200, { access_token: tokenOf("ann", "access 2"), refresh_token: tokenOf("ann", "refresh 2") });
+
+    expect(sentBy).toEqual(["ann", "ann"]);
+    expect([(await first).status, (await second).status]).toEqual([401, 401]);
+    expect(store.get("refresh_token")).toBe(tokenOf("bob", "refresh 1"));
+  });
+
+  it("does not repeat a request as Bob who has signed in before it is refused", async () => {
+    const first = post();
+    signIn("bob");
+    await answer(401);
+    // The refresh is for the pair of Bob and keeps his session alive.
+    await answer(200, { access_token: tokenOf("bob", "access 2"), refresh_token: tokenOf("bob", "refresh 2") });
+
+    expect(sentBy).toEqual(["ann"]);
+    expect((await first).status).toBe(401);
+    expect(store.get("refresh_token")).toBe(tokenOf("bob", "refresh 2"));
+  });
+
+  it("does not take the token of Bob after a refresh without an access token", async () => {
+    const first = post();
+    await answer(200);
+    await first;
+    store.delete("access_token");
+
+    const second = post();
+    signIn("bob");
+    await answer(200, { access_token: tokenOf("ann", "access 2"), refresh_token: tokenOf("ann", "refresh 2") });
+
+    expect((await second).status).toBe(401);
+    expect(sentBy).toEqual(["ann"]);
+  });
+
+  it("reloads instead of sending as Bob before the storage event arrives", async () => {
+    const first = post();
+    await answer(200);
+    await first;
+    signIn("bob");
+
+    const second = post();
+    expect(sentBy).toEqual(["ann"]);
+    expect((await second).status).toBe(401);
+    expect(reload).toHaveBeenCalledOnce();
+    // The tab is still the one of Ann, so the late event is noticed too.
+    const event = new StorageEvent("storage", { key: "access_token", newValue: store.get("access_token") });
+    expect(auth.userChanged(event)).toBe(true);
+  });
+
+  it("lets Bob sign in in the same tab after Ann has signed out", async () => {
+    const first = post();
+    await answer(200);
+    await first;
+    await auth.logout();
+    signIn("bob");
+
+    const second = post();
+    await answer(200);
+
+    expect((await second).status).toBe(200);
+    expect(sentBy).toEqual(["ann", "bob"]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("lets Bob sign in in the same tab after the session of Ann has ended", async () => {
+    const first = post();
+    await answer(401);
+    await answer(401);
+    await vi.advanceTimersByTimeAsync(1100); // no other tab stores a new pair
+    expect((await first).status).toBe(401);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin");
+    signIn("bob");
+
+    const second = post();
+    await answer(200);
+
+    expect((await second).status).toBe(200);
+    expect(sentBy).toEqual(["ann", "bob"]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
 describe("userChanged", () => {
   const event = (key: string, newValue: string | null) => new StorageEvent("storage", { key, newValue });
 

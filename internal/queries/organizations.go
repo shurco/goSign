@@ -85,6 +85,16 @@ func (q *OrganizationQueries) GetOrganization(ctx context.Context, id string) (*
 	return &org, nil
 }
 
+// PersonalOrganization returns the id of the personal organization of the user
+func (q *OrganizationQueries) PersonalOrganization(ctx context.Context, userID string) (string, error) {
+	var id string
+	err := q.QueryRow(ctx, `SELECT id FROM "organization" WHERE personal_user_id = $1`, userID).Scan(&id)
+	if err != nil {
+		return "", fmt.Errorf("failed to get personal organization: %w", err)
+	}
+	return id, nil
+}
+
 // GetUserOrganizations retrieves all organizations where the user is a member
 func (q *OrganizationQueries) GetUserOrganizations(ctx context.Context, userID string) ([]models.Organization, error) {
 	query := `

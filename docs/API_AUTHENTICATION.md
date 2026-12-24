@@ -351,7 +351,7 @@ Content-Type: application/json
 }
 ```
 
-The answer has the same fields as sign-in. The old tokens no longer work, so use the new ones from here on. A wrong current password answers 400 with the code `current_password_invalid`.
+The answer has the same fields as sign-in. The old tokens and the unused password reset links of the user no longer work. A wrong current password answers 400 with the code `current_password_invalid`.
 
 ## Error Codes
 
