@@ -1,596 +1,417 @@
 # goSign
 
-✍️ **Sign documents without stress**
+A self-hosted server for filling in and signing PDF documents through a link. The API is written in Go, the web app in SvelteKit.
 
-A modern, full-featured document signing platform with multi-signer workflows, email notifications, and a comprehensive REST API. Built with Go and SvelteKit, goSign provides enterprise-grade capabilities for secure digital document signing.
+## Status: before 1.0
 
-## ✨ Key Features
+goSign is under development. Read this before you put real documents into it:
 
-### 🔐 Core Signing
+- The final PDF has no cryptographic signature. It contains the filled fields, pictures of the signatures and a page that lists the signers. PDF readers will not show it as signed.
+- Different companies must not share one server. Any signed-in user who knows its id can open another user's template or submission. Template search shows the templates of all users, and anyone can change them.
 
-- 🔐 Digital signatures with X.509 certificates (PKCS7/CMS, PAdES)
-- ✅ Document verification with full certificate chain validation
-- 🎨 Visual signature placement and customizable appearance
-- 📜 Certificate management: generate, manage, revoke (CRL)
-- 🔄 Automatic trust certificate updates every 12 hours
+Other limits you will meet:
 
-### 📜 Document Workflow
+- goSign does not email signing invitations. You copy the links and send them yourself.
+- The signing order is saved but not enforced, and a signer who declined can still sign.
+- An edit to a template also changes documents that were already sent for signing.
+- Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
+- The download link in the completion notice (email or SMS) is broken, and so is the QR code on the page with the signers.
+- PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
+- An API key can read and edit templates, but it cannot create signing links.
 
-- 👥 Multi-signer workflow: sequential or parallel signing with state machine
-- 📧 Email notifications: invitations, reminders, status updates
-- 📱 SMS notifications (optional)
-- ⏰ Configurable reminder scheduling
-- 📊 Real-time submission and signer status tracking
+The [roadmap](#roadmap) lists what is planned.
 
-### 🔑 API & Integration
+## What works
 
-- 🔑 JWT tokens and API keys with rate limiting
-- 📚 OpenAPI (swag) annotations for API documentation
-- 🔗 Webhook support for real-time event notifications
-- 🖼️ Embedded signing via JavaScript SDK (iframe)
-- 📦 Bulk operations: CSV/XLSX import for mass submissions
-- 🧾 Signing links (direct signing without email)
+- Templates: upload a PDF, place fields on the pages, sort templates into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
+- Signing links: one link per signer, with no account needed. Signers can fill in, sign or decline in any order.
+- Conditional fields: show, hide, require or disable a field depending on other fields. The rules run in the browser and the server does not check them. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
+- Final document: the filled PDF with a page of signer names, emails, times and IP addresses.
+- Dashboard with submission status and recent events.
+- Webhooks for the `submission.completed` event, signed with HMAC-SHA256.
+- Completion notice by SMS through Twilio (see the broken link above).
+- Accounts: email verification and password reset, once email is configured.
+- Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
+- REST API with JWT or API keys, limited to 100 requests per minute per user and 10 per minute for settings.
 
-### 🏢 Enterprise Features
+## Quick start with Docker
 
-- 🏢 Organizations and teams: multi-tenant management
-- 👥 Role-based access control: Owner, Admin, Member, Viewer
-- 🔐 Organization context in JWT tokens
-- 📧 Team invitations via email
-- 🗂️ Organization-scoped templates
-- 🌐 Multilingual (i18n): 7 UI languages, 14 signing portal languages, RTL support
-- 🧩 Conditional fields: show/hide fields based on dynamic conditions
-- 🧮 Formula engine: dynamic field calculations
-- 🎨 White-label branding: custom logos, colors, fonts, themes
-- ✉️ Customizable email templates per organization
-
-### 🛡️ Security
-
-- 🔑 JWT access tokens (15 min) + refresh tokens (7 days)
-- 🧾 Two-factor authentication (TOTP with QR codes)
-- 🌐 OAuth integration: Google and GitHub
-- ✅ Email verification and password reset
-- 🔒 bcrypt password hashing
-- 🚦 Rate limiting: 100 req/min standard, 10 req/min for sensitive endpoints
-
-## 🛠️ Tech Stack
-
-### ⚙️ Backend
-
-- **Language**: Go 1.27+
-- **Framework**: Fiber v3
-- **Database**: PostgreSQL 14+ with JSONB
-- **Cache**: Redis 6+
-- **Migrations**: goose
-- **Authentication**: JWT + API keys
-- **Email**: SMTP (go-mail)
-- **Storage**: Local filesystem, S3-compatible
-- **PDF**: digitorus/pdf (signing/verification), signintech/gopdf (creation)
-- **Formula engine**: expr-lang/expr
-- **Logging**: zerolog
-- **API docs**: OpenAPI annotations (swag)
-
-### 🖥️ Frontend
-
-- **Framework**: Svelte 5 + SvelteKit 2
-- **State management**: Svelte runes
-- **Routing**: SvelteKit filesystem routing
-- **Styling**: Tailwind CSS v4
-- **Build tool**: Vite
-- **Package manager**: Bun
-- **i18n**: custom lightweight i18n module
-
-## 🏗️ Architecture
-
-The application ships as independent services, each with its own binary and Dockerfile:
-
-- **`gosign-server`** (`cmd/server`, `docker/Dockerfile.server`) — stateless HTTP API (Fiber). Scales horizontally. Serves everything under `/v1` plus `/drive` (files), `/embed` (iframe page) and `/health`.
-- **`gosign-worker`** (`cmd/worker`, `docker/Dockerfile.worker`) — background maintenance: Adobe trust list updates and GeoLite2 database downloads. Runs as a single instance; shares the `base` volume with the API, which picks up refreshed GeoLite2 files automatically. Communicates with the API only through the shared database and volume — no RPC layer is needed.
-- **`migrate`** (`docker/Dockerfile.migrate`) — self-contained migration image: goose + SQL migrations baked in. Runs once and exits.
-- **`frontend`** (`docker/Dockerfile.frontend`) — SvelteKit SPA served by unprivileged nginx.
-
-In the Docker Compose stack the services are split across two domains behind the `nginx` edge proxy:
-
-- **`api.<domain>`** → API server (`/v1/...`, `/drive/...`, `/embed/{slug}`)
-- **`app.<domain>`** → web app SPA
-
-Domains are configured via `API_DOMAIN` / `APP_DOMAIN` in `.env` (defaults `api.localhost` / `app.localhost` work in browsers out of the box). The API allows CORS from the app origin, and `GOSIGN_APP_URL` tells the backend where the web app lives (signing links in emails, OAuth redirects, the `/embed` iframe). A future admin panel and marketing site can be added as separate services on their own domains without touching the API.
-
-Database migrations are **not** embedded in the server: they are applied externally — locally via `./scripts/migration`, in Docker via the `migrate` service. Both server and worker verify at startup that the schema is initialized and exit with a clear error otherwise.
-
-## 🗺️ Project Structure
-
-```
-goSign/
-├── cmd/
-│   ├── server/              # API server entrypoint
-│   └── worker/              # Background worker entrypoint
-├── exp/
-│   ├── cert/                # Experiments: certificate utilities
-│   └── pdf-cert/            # Experiments: PDF certificate utilities
-├── internal/
-│   ├── config/              # Configuration (env vars)
-│   ├── server/              # HTTP API bootstrap
-│   ├── worker/              # Background worker bootstrap and tasks
-│   ├── handlers/
-│   │   ├── api/             # REST API v1 handlers
-│   │   └── public/          # Public and auth endpoints
-│   ├── middleware/          # JWT, rate limiting, CORS
-│   ├── models/              # Data models
-│   ├── queries/             # Database repositories
-│   ├── routes/              # Route registration
-│   ├── services/            # Business logic
-│   │   ├── submission/      # Multi-signer workflow state machine
-│   │   ├── field/           # Field validation
-│   │   └── formula/         # Formula evaluation
-│   └── trust/               # Trust certificate management
-├── pkg/
-│   ├── pdf/
-│   │   ├── sign/            # Digital signing
-│   │   ├── verify/          # Signature verification
-│   │   ├── fill/            # PDF form filling
-│   │   └── revocation/      # CRL management
-│   ├── notification/        # Email/SMS service
-│   ├── webhook/             # Webhook dispatcher
-│   ├── storage/             # Storage abstraction (local, S3)
-│   ├── security/
-│   │   ├── cert/            # Certificate operations
-│   │   └── password/        # Hashing and validation
-│   ├── appdir/              # Application data directories
-│   ├── geolocation/         # GeoIP lookups
-│   ├── logging/             # Logger setup
-│   └── utils/               # Helper functions
-├── web/
-│   ├── private/             # Active frontend application (Svelte 5 + SvelteKit)
-│   │   └── src/
-│   │       ├── lib/
-│   │       │   ├── components/ # Reusable UI and domain components
-│   │       │   ├── composables/ # Runes-based shared logic
-│   │       │   ├── i18n/      # Translations (7 UI languages)
-│   │       │   ├── layouts/   # Application layouts
-│   │       │   ├── models/    # TypeScript interfaces
-│   │       │   └── pages/     # Page components
-│   │       └── routes/        # SvelteKit filesystem routes
-├── migrations/              # SQL migrations (goose, applied externally)
-├── fixtures/                # Test/development data
-├── docker/                  # Dockerfiles and nginx config
-├── compose.yaml             # Docker Compose (all services)
-└── scripts/                 # Utility scripts
-```
-
-## 🚀 Installation
-
-### ✅ Prerequisites
-
-- Go 1.27+
-- PostgreSQL 14+
-- Redis 6+
-- Bun (or Node.js 18+ as alternative)
-- `pdftoppm` from **poppler-utils** — required for PDF preview generation when creating templates from PDF files
-
-
-| OS              | Package         | Install                          |
-| --------------- | --------------- | -------------------------------- |
-| Debian / Ubuntu | `poppler-utils` | `sudo apt install poppler-utils` |
-| RHEL / Fedora   | `poppler-utils` | `sudo dnf install poppler-utils` |
-| Alpine          | `poppler-utils` | `apk add poppler-utils`          |
-| Arch            | `poppler`       | `pacman -S poppler`              |
-| macOS           | `poppler`       | `brew install poppler`           |
-
-
-### Backend Setup
-
-1. Clone the repository:
+No release has been published yet, so build the images first:
 
 ```bash
 git clone https://github.com/shurco/gosign.git
 cd gosign
-```
 
-2. Install Go dependencies:
-
-```bash
-go mod download
-```
-
-3. Configure environment variables (see `.env.example`):
-
-```bash
-cp .env.example .env
-# Set GOSIGN_JWT_SECRET (required); adjust GOSIGN_POSTGRES_URL, GOSIGN_REDIS_ADDRESS if needed
-```
-
-4. Run database migrations:
-
-```bash
-./scripts/migration up
-```
-
-5. (Optional) Load development fixtures with test data:
-
-```bash
-./scripts/migration dev up
-```
-
-Test users created by fixtures:
-
-- **Admin**: `admin@gosign.local` / `admin123`
-- **User 1**: `user1@gosign.local` / `user123`
-- **User 2**: `user2@gosign.local` / `user234`
-
-### Frontend Setup
-
-```bash
-cd web/private
-bun install
-bun run dev
-```
-
-### Common commands
-
-```bash
-go build -o bin/gosign-server ./cmd/server   # build the API server
-go build -o bin/gosign-worker ./cmd/worker   # build the background worker
-go run ./cmd/server                          # start the API server locally
-go run ./cmd/worker                          # start the background worker
-go test ./...                                # Go tests (DB tests auto-skip without test DB)
-go vet ./...                                 # go vet
-golangci-lint run ./...                      # linter
-
-cd web/private && bun run dev                   # frontend dev server
-cd web/private && bun run check                 # Svelte typecheck
-cd web/private && bun run test                  # Vitest suite
-cd web/private && bun run lint                  # ESLint
-```
-
-## 🧭 Usage
-
-### ▶️ Starting the Application
-
-```bash
-go run ./cmd/server           # HTTP API on http://localhost:8088
-go run ./cmd/worker           # background maintenance tasks
-cd web/private && bun run dev # frontend dev server on http://localhost:5173
-```
-
-The API server exposes:
-
-
-| Interface    | URL                             |
-| ------------ | ------------------------------- |
-| REST API     | `http://localhost:8088/v1/` |
-| Health check | `http://localhost:8088/health`  |
-
-
-### 🔗 API Endpoints
-
-#### Authentication (`/v1/auth`)
-
-
-| Method | Path                    | Description                         |
-| ------ | ----------------------- | ----------------------------------- |
-| POST   | `/v1/auth/signup`          | Register new user                   |
-| POST   | `/v1/auth/signin`          | Login (returns JWT + refresh token) |
-| POST   | `/v1/auth/refresh`         | Refresh access token                |
-| POST   | `/v1/auth/signout`         | Logout                              |
-| GET    | `/v1/auth/verify-email`    | Verify email address                |
-| POST   | `/v1/auth/password/forgot` | Request password reset              |
-| POST   | `/v1/auth/password/reset`  | Reset password                      |
-| POST   | `/v1/auth/2fa/enable`      | Enable 2FA                          |
-| POST   | `/v1/auth/2fa/verify`      | Verify 2FA code                     |
-| POST   | `/v1/auth/2fa/disable`     | Disable 2FA                         |
-| GET    | `/v1/auth/oauth/google`    | Google OAuth                        |
-| GET    | `/v1/auth/oauth/github`    | GitHub OAuth                        |
-
-
-#### Public
-
-
-| Method | Path                  | Description                        |
-| ------ | --------------------- | ---------------------------------- |
-| POST   | `/v1/verify/pdf`         | Verify signed document             |
-| GET    | `/s/:slug`            | Submitter signing portal (SPA)     |
-| GET    | `/embed/:slug`        | Embeddable signing page (iframe)   |
-| GET    | `/embed/:slug/config` | Embed configuration                |
-| GET    | `/health`             | Health check                       |
-
-
-#### API v1 (requires JWT or API key)
-
-**📝 Submissions**
-
-
-| Method | Path                       | Description               |
-| ------ | -------------------------- | ------------------------- |
-| GET    | `/v1/submissions`      | List submissions          |
-| POST   | `/v1/submissions`      | Create submission         |
-| GET    | `/v1/submissions/:id`  | Get submission            |
-| PUT    | `/v1/submissions/:id`  | Update submission         |
-| DELETE | `/v1/submissions/:id`  | Delete submission         |
-| POST   | `/v1/submissions/send` | Send to signers           |
-| POST   | `/v1/submissions/bulk` | Bulk import from CSV/XLSX |
-
-
-**👤 Submitters**
-
-
-| Method | Path                          | Description       |
-| ------ | ----------------------------- | ----------------- |
-| GET    | `/v1/submitters`          | List submitters   |
-| GET    | `/v1/submitters/:id`      | Get submitter     |
-| POST   | `/v1/submitters/resend`   | Resend invitation |
-| POST   | `/v1/submitters/complete` | Complete signing  |
-| POST   | `/v1/submitters/decline`  | Decline signing   |
-
-
-**📄 Templates**
-
-
-| Method | Path                                        | Description         |
-| ------ | ------------------------------------------- | ------------------- |
-| GET    | `/v1/templates`                         | List templates      |
-| POST   | `/v1/templates`                         | Create template     |
-| GET    | `/v1/templates/:id`                     | Get template        |
-| PUT    | `/v1/templates/:id`                     | Update template     |
-| DELETE | `/v1/templates/:id`                     | Delete template     |
-| POST   | `/v1/templates/clone`                   | Clone template      |
-| POST   | `/v1/templates/from-file`               | Create from PDF     |
-| POST   | `/v1/templates/formulas/validate`       | Validate formula    |
-| POST   | `/v1/templates/:id/conditions/validate` | Validate conditions |
-
-
-**🔗 Signing Links** (direct signing without email)
-
-
-| Method | Path                                            | Description                 |
-| ------ | ----------------------------------------------- | --------------------------- |
-| GET    | `/v1/signing-links`                         | List signing links          |
-| POST   | `/v1/signing-links`                         | Create signing link         |
-| GET    | `/v1/signing-links/:submission_id`          | Get signing link            |
-| GET    | `/v1/signing-links/:submission_id/document` | Download completed document |
-
-
-**🏢 Company**
-
-
-| Method | Path                               | Description                              |
-| ------ | ---------------------------------- | ---------------------------------------- |
-| GET    | `/v1/company`                      | List organizations                       |
-| POST   | `/v1/company`                      | Create organization                      |
-| GET    | `/v1/company/:id`                  | Get organization                         |
-| PUT    | `/v1/company/:id`                  | Update organization                      |
-| DELETE | `/v1/company/:id`                  | Delete organization                      |
-| POST   | `/v1/company/:id/switch`           | Switch organization context (admin only) |
-| POST   | `/v1/company/switch`               | Exit organization context                |
-
-
-**👥 Company Members**
-
-
-| Method | Path                                                | Description        |
-| ------ | --------------------------------------------------- | ------------------ |
-| GET    | `/v1/company/:id/members`                           | List members       |
-| POST   | `/v1/company/:id/members/invite`                    | Invite member      |
-| PUT    | `/v1/company/:id/members/:member_id/role`           | Update member role |
-| DELETE | `/v1/company/:id/members/:member_id`                | Remove member      |
-
-
-**✉️ Invitations**
-
-
-| Method | Path                                                   | Description               |
-| ------ | ------------------------------------------------------ | ------------------------- |
-| GET    | `/v1/company/:id/invitations`                          | List invitations          |
-| DELETE | `/v1/company/:id/invitations/:invitation_id`           | Revoke invitation         |
-| GET    | `/v1/invitations/:token`                               | Invitation details        |
-| POST   | `/v1/invitations/:token/accept`                        | Accept invitation         |
-
-
-**🔑 API Keys**
-
-
-| Method | Path                          | Description                            |
-| ------ | ----------------------------- | -------------------------------------- |
-| GET    | `/v1/settings/api`            | List API keys                          |
-| POST   | `/v1/settings/api`            | Create API key                         |
-| PATCH  | `/v1/settings/api/:id`        | Enable/disable key (`{enabled: bool}`) |
-| DELETE | `/v1/settings/api/:id`        | Revoke key                             |
-
-
-**🪝 Webhooks**
-
-
-| Method | Path                           | Description    |
-| ------ | ------------------------------ | -------------- |
-| GET    | `/v1/settings/webhooks`        | List webhooks  |
-| POST   | `/v1/settings/webhooks`          | Create webhook |
-| PUT    | `/v1/settings/webhooks/:id`      | Update webhook |
-| DELETE | `/v1/settings/webhooks/:id`      | Delete webhook |
-
-
-**⚙️ Settings**
-
-
-| Method | Path                        | Description           |
-| ------ | --------------------------- | --------------------- |
-| GET    | `/v1/settings`              | Get settings          |
-| PUT    | `/v1/settings/email`        | Update email config   |
-| PUT    | `/v1/settings/sms`          | Update SMS config     |
-| PUT    | `/v1/settings/storage`      | Update storage config |
-| PUT    | `/v1/settings/geolocation`  | Update GeoIP config   |
-
-
-**🎨 Branding & i18n**
-
-
-| Method | Path                                | Description            |
-| ------ | ----------------------------------- | ---------------------- |
-| GET    | `/v1/settings/branding`             | Get branding settings  |
-| PUT    | `/v1/settings/branding`             | Update branding        |
-| GET    | `/v1/settings/i18n/locales`           | List available locales |
-| PUT    | `/v1/settings/i18n/user/locale`       | Update user locale     |
-| PUT    | `/v1/settings/i18n/account/locale`    | Update account locale  |
-
-
-**✉️ Email Templates**
-
-
-| Method | Path                                    | Description     |
-| ------ | --------------------------------------- | --------------- |
-| GET    | `/v1/settings/email/templates`          | List templates  |
-| POST   | `/v1/settings/email/templates`          | Create template |
-| PUT    | `/v1/settings/email/templates/:id`      | Update template |
-
-
-**📊 Events & Stats**
-
-
-| Method | Path             | Description             |
-| ------ | ---------------- | ----------------------- |
-| GET    | `/v1/events` | List events (audit log) |
-| GET    | `/v1/stats`  | Get statistics          |
-
-
-> Authoritative route list: `internal/routes/api_routes.go` and handler `RegisterRoutes` methods · OpenAPI generation: [docs/SWAGGER.md](docs/SWAGGER.md)
-
-## Configuration
-
-All configuration is via environment variables with the `GOSIGN_` prefix. Infrastructure settings are read at startup; application settings (SMTP, storage, branding) are managed in the database via Admin UI.
-
-
-| Variable                      | Default          | Description                             |
-| ----------------------------- | ---------------- | --------------------------------------- |
-| `GOSIGN_JWT_SECRET`           | — (**required**) | Secret for signing JWT tokens           |
-| `GOSIGN_HTTP_ADDR`            | `0.0.0.0:8088`   | HTTP server address                     |
-| `GOSIGN_DEV_MODE`             | `false`          | Development mode (relaxed CORS)         |
-| `GOSIGN_POSTGRES_URL`         | —                | PostgreSQL connection URL               |
-| `GOSIGN_REDIS_ADDRESS`        | `localhost:6379` | Redis address                           |
-| `GOSIGN_REDIS_PASSWORD`       | —                | Redis password                          |
-| `GOSIGN_CORS_ALLOWED_ORIGINS` | —                | Comma-separated allowed origins         |
-| `GOSIGN_APP_URL`              | —                | Public URL of the web app (emails, OAuth redirects, /embed iframe); empty = same origin, but sign-up and password reset emails need it set |
-| `GOSIGN_DATA_DIR`             | executable dir   | Data directory for `lc_*` folders       |
-
-
-## Development
-
-### Running Tests
-
-```bash
-# All tests (DB-backed tests auto-skip when the test DB is down)
-go test ./...
-
-# With coverage
-go test -cover ./...
-
-# Specific package
-go test ./pkg/pdf/sign/...
-```
-
-Database-backed tests need a dedicated PostgreSQL at `localhost:5453` — see [docs/TESTING.md](docs/TESTING.md).
-
-### Building for Production
-
-```bash
-# Backend
-go build -o bin/gosign-server ./cmd/server
-go build -o bin/gosign-worker ./cmd/worker
-
-# Frontend
-cd web/private && bun run build
-```
-
-### Docker
-
-```bash
-cp .env.example .env   # set GOSIGN_JWT_SECRET (and domains if needed)
-docker compose up -d
-```
-
-By default the stack is available at `http://app.localhost` (web app) and `http://api.localhost` (API). Override with `API_DOMAIN` / `APP_DOMAIN` / `PUBLIC_SCHEME` in `.env`.
-
-Compose uses prebuilt images from GitHub Container Registry (`ghcr.io/shurco/gosign-*:latest`, published by the `docker` workflow on each release):
-
-- `migrate` — `ghcr.io/shurco/gosign-migrate` — self-contained goose image with `migrations/` baked in; runs and exits (API waits for it)
-- `gosign` — `ghcr.io/shurco/gosign-server` — HTTP API
-- `worker` — `ghcr.io/shurco/gosign-worker` — background tasks, shares the `base` volume with the API
-- `frontend` — `ghcr.io/shurco/gosign-frontend` — SvelteKit SPA served by unprivileged nginx; the API base URL is injected at container start via `GOSIGN_API_URL` (no rebuild needed per domain)
-- `nginx` — edge proxy on port 80: `api.<domain>` -> backend, `app.<domain>` -> frontend
-- `postgres`, `redis` — infrastructure
-
-To build the images locally instead of pulling from ghcr (Dockerfiles live in `docker/`):
-
-```bash
 docker build -t ghcr.io/shurco/gosign-server:latest   -f docker/Dockerfile.server .
 docker build -t ghcr.io/shurco/gosign-worker:latest   -f docker/Dockerfile.worker .
 docker build -t ghcr.io/shurco/gosign-migrate:latest  -f docker/Dockerfile.migrate .
 docker build -t ghcr.io/shurco/gosign-frontend:latest -f docker/Dockerfile.frontend .
 ```
 
-Re-run migrations manually:
+`compose.yaml` uses these image names. After the first release, `docker compose pull` will download them from GitHub Container Registry and replace your local builds.
+
+Create the configuration and replace every `change_me_in_production` in it. `openssl rand -hex 32` makes a suitable value. The PostgreSQL password goes into a URL, so use only letters and digits.
+
+```bash
+cp .env.example .env
+```
+
+Start the stack:
+
+```bash
+docker compose up -d
+```
+
+The web app is at `http://app.localhost` and the API at `http://api.localhost`. The stack serves plain HTTP on port 80. For a public server, set `API_DOMAIN` and `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`.
+
+### First user and administrators
+
+The first user who registers becomes the server administrator, with the email already verified. Register right after the first start, before anyone else can.
+
+To make another existing user an administrator:
+
+```bash
+docker compose exec gosign /app/gosign-server make-admin user@example.com
+```
+
+That user must sign in again. The address is case-sensitive.
+
+### Email
+
+Everyone after the first user has to verify their email address. Until email is configured, sign-up and password reset answer `503`. You need both of these:
+
+- `GOSIGN_APP_URL`, the public address of the web app. The links in the emails start with it. `compose.yaml` builds it from `PUBLIC_SCHEME` and `APP_DOMAIN`.
+- SMTP settings, entered by an administrator at `/admin/settings/smtp`: host, port, user, password and sender address.
+
+The SMTP server must support STARTTLS (usually port 587), have a certificate the system trusts, and accept a user name and password with PLAIN authentication. Implicit TLS on port 465 does not work. The **Encryption** choice on the settings page has no effect yet, and neither does **Test connection**.
+
+### Services
+
+| Service | Image | Purpose |
+| --- | --- | --- |
+| `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
+| `worker` | `ghcr.io/shurco/gosign-worker` | Background maintenance |
+| `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
+| `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
+| `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
+| `postgres` | `postgres:18-alpine` | Database |
+| `redis` | `redis:7-alpine` | Refresh tokens |
+
+Migrations run on every start. To run them by hand:
 
 ```bash
 docker compose run --rm migrate                       # up
 GOOSE_COMMAND=status docker compose run --rm migrate  # status
 ```
 
-## Scripts
+## Upgrading
 
-Located in `scripts/`:
-
-
-| Script                  | Description                                 |
-| ----------------------- | ------------------------------------------- |
-| `migration`             | Database migration management (wraps goose) |
-| `migration dev up/down` | Load/unload development fixtures            |
-| `clean`                 | Clean build artifacts                       |
-| `key`                   | Generate cryptographic keys                 |
-| `models`                | Generate data models                        |
-| `tools`                 | Development tools                           |
-
-
-Migration commands:
+Back up the database and the volumes first. The commands below assume the names from `.env.example`: project `gosign`, database and user `goSign`. Get the new code, build the images as in the quick start, go through the sections that apply to you, and then run:
 
 ```bash
-./scripts/migration up        # Apply all pending migrations
-./scripts/migration up1       # Apply one migration
-./scripts/migration down      # Roll back all migrations
-./scripts/migration down1     # Roll back one migration
-./scripts/migration status    # Show migration status
-./scripts/migration create    # Create new migration file
+docker compose up -d --remove-orphans
+```
+
+`--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
+
+`GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
+
+Only administrators can open the server settings now. An installation that already has users does not get an administrator automatically, so use [`make-admin`](#first-user-and-administrators).
+
+### PostgreSQL 17 to 18
+
+Commit `13d6bff` moved the database from PostgreSQL 17 to 18 and changed the volume mount from `/var/lib/postgresql/data` to `/var/lib/postgresql`. PostgreSQL 18 does not open the old files: the container stops with an error and leaves them as they are. Move the data with a dump.
+
+Stop the stack and dump the old database with PostgreSQL 17:
+
+```bash
+docker compose down
+docker run -d --name gosign-pg17 -v gosign_postgres_data:/var/lib/postgresql/data postgres:17-alpine
+until docker exec gosign-pg17 pg_isready -U goSign; do sleep 1; done
+docker exec gosign-pg17 pg_dump -U goSign goSign > gosign.sql
+docker stop gosign-pg17
+docker rm gosign-pg17
+```
+
+Check that `gosign.sql` is not empty. Copy the old volume, then delete the original so that PostgreSQL 18 starts with an empty one:
+
+```bash
+docker volume create gosign_postgres_data_17
+docker run --rm -v gosign_postgres_data:/from:ro -v gosign_postgres_data_17:/to postgres:17-alpine cp -a /from/. /to/
+docker volume rm gosign_postgres_data
+```
+
+Restore the dump before the other services start:
+
+```bash
+docker compose up -d --wait postgres
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U goSign -d goSign < gosign.sql
+docker compose up -d --remove-orphans
+```
+
+Sign in and open a few documents. When everything is there, delete `gosign.sql` and the `gosign_postgres_data_17` volume.
+
+### Volumes owned by root
+
+Images built before commit `259da59` ran as root, so root owns the files in their volumes. The current images run as the user `gosign` and cannot write there, so uploads fail. Change the owner once:
+
+```bash
+docker compose stop gosign worker
+docker compose run --rm --no-deps --user root --entrypoint chown gosign \
+  -R gosign:gosign /app/lc_pages /app/lc_signed /app/lc_uploads /app/lc_tmp /app/base /app/assets
+docker compose up -d
+```
+
+## Development
+
+You need:
+
+- Go 1.27
+- [Bun](https://bun.sh) 1.3
+- Docker, for PostgreSQL 18 and Redis 7
+- [goose](https://github.com/pressly/goose), for migrations. `./scripts/tools` installs it.
+- `pdftoppm` from poppler. Without it, templates have no page images. Install `poppler-utils` with apt or apk, or `poppler` with Homebrew.
+
+### Backend
+
+```bash
+cp .env.example .env
+docker compose -f compose.dev.yaml up -d postgres redis
+./scripts/migration up
+
+set -a; . ./.env; set +a        # the binaries do not read .env themselves
+go build -o bin/gosign-server ./cmd/server
+./bin/gosign-server             # http://localhost:8088
+```
+
+The server keeps uploaded and finished files next to its binary, so here they are in `bin/`. With `go run`, that is a temporary folder: set `GOSIGN_DATA_DIR` to an absolute path if you prefer `go run`.
+
+The worker is optional. Build it with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment. Without it, goSign cannot tell a signer's location from the IP address.
+
+`compose.dev.yaml` also has Mailpit, but goSign cannot send mail to it: Mailpit runs there without TLS.
+
+### Frontend
+
+```bash
+cd web/private
+bun install
+bun run dev                     # http://localhost:5173
+```
+
+The dev server sends `/v1`, `/drive` and `/embed` to `http://localhost:8088`.
+
+### Test data
+
+```bash
+./scripts/migration dev up
+```
+
+This adds three users for local work. Never load it on a public server.
+
+| User | Password | Role |
+| --- | --- | --- |
+| `admin@gosign.local` | `admin123` | Administrator |
+| `user1@gosign.local` | `user123` | User |
+| `user2@gosign.local` | `user234` | User |
+
+### Checks
+
+```bash
+go build ./... && go vet ./...
+golangci-lint run
+go test ./...
+
+cd web/private
+bun run check
+bun run lint
+bun run test
+bun run build
+```
+
+Tests that use the database are skipped unless PostgreSQL runs on `localhost:5453`. See [docs/TESTING.md](docs/TESTING.md).
+
+### Scripts
+
+| Script | What it does |
+| --- | --- |
+| `scripts/migration up`, `up1` | Apply all migrations, or one |
+| `scripts/migration down`, `down1` | Roll back all migrations, or one |
+| `scripts/migration status` | Show the state of the migrations |
+| `scripts/migration create` | Create an empty migration file |
+| `scripts/migration dev up`, `dev down` | Load the test data, or roll back the whole database and delete the local documents |
+| `scripts/tools` | Install goose and tygo |
+| `scripts/models` | Generate TypeScript types from the Go models (needs tygo) |
+| `scripts/proto` | Generate the gRPC code (needs protoc and its Go plugins) |
+| `scripts/key postgres` | Create a self-signed key pair in `docker/core/`. The compose files do not use it. |
+| `scripts/kill` | Stop the local server and worker |
+| `scripts/clean` | Delete the frontend build and the data folders in `cmd/server` (needs Bash 4 or newer) |
+
+## Configuration
+
+The server and the worker read environment variables at startup. SMTP, SMS and geolocation are stored in the database, and administrators edit them under `/admin/settings`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
+| `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
+| `GOSIGN_APP_URL` | empty | Public address of the web app, used in signing links and emails. Sign-up and password reset need it. |
+| `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
+| `GOSIGN_DEV_MODE` | `false` | If no origins are set, allow the usual localhost ports |
+| `GOSIGN_POSTGRES_URL` | `postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10` | PostgreSQL connection |
+| `GOSIGN_REDIS_ADDRESS` | `localhost:6379` | Redis address |
+| `GOSIGN_REDIS_PASSWORD` | `redisPassword` | Redis password |
+| `GOSIGN_WORKER_GRPC_ADDR` | `127.0.0.1:8089` | The worker listens here and the server connects to it. Do not expose it to the internet. |
+| `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
+| `GOSIGN_DATA_DIR` | folder of the binary | Where documents and the GeoLite2 database are stored |
+
+`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_WORKER_GRPC_TOKEN`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+
+## API
+
+Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). The tables list the endpoints that work today. The code registers more routes in `internal/routes/api_routes.go`, and some of them always return an error.
+
+### Accounts
+
+| Method | Path | Description |
+| --- | --- | --- |
+| POST | `/v1/auth/signup` | Register |
+| POST | `/v1/auth/signin` | Sign in, returns an access and a refresh token |
+| POST | `/v1/auth/refresh` | Get a new pair of tokens |
+| POST | `/v1/auth/signout` | Revoke the refresh token |
+| GET | `/v1/auth/verify-email` | Confirm the email address |
+| POST | `/v1/auth/password/forgot` | Send a password reset link |
+| POST | `/v1/auth/password/reset` | Set a new password |
+| GET | `/v1/users/me` | Current user |
+| PUT | `/v1/settings/i18n/user/locale` | Set the user's language |
+
+### Templates
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/v1/templates` | List templates |
+| GET | `/v1/templates/search` | Search templates |
+| POST | `/v1/templates/from-file` | Create a template from a PDF (base64 in JSON) |
+| POST | `/v1/templates/empty` | Create an empty template |
+| POST | `/v1/templates/:id/from-file` | Add PDF pages to a template |
+| GET | `/v1/templates/:id` | Get a template |
+| PUT | `/v1/templates/:id` | Update a template |
+| PUT | `/v1/templates/:id/move` | Move a template to a folder |
+| POST | `/v1/templates/:id/conditions/validate` | Check conditional rules |
+| GET, POST | `/v1/templates/folders` | List or create folders |
+| PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename or delete a folder |
+
+### Signing links
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/v1/signing-links` | List your submissions with their links |
+| POST | `/v1/signing-links` | Create a submission and one link per signer |
+| GET | `/v1/signing-links/:submission_id` | Status and event history |
+| GET | `/v1/signing-links/:submission_id/document` | Download the finished document |
+
+### Signer, no account needed
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/v1/public/sign/:slug` | Document and signer data |
+| POST | `/v1/public/sign/:slug/open` | Mark the document as opened |
+| POST | `/v1/public/sign/:slug/update` | Set a missing name and email |
+| POST | `/v1/public/sign/:slug/complete` | Submit the fields |
+| POST | `/v1/public/sign/:slug/decline` | Decline to sign |
+| GET | `/v1/public/sign/:slug/document` | Finished document |
+| GET | `/v1/public/sign/:slug/certificate` | Page with the list of signers |
+
+### Integrations and server
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET, POST | `/v1/settings/api` | List or create API keys |
+| PATCH, DELETE | `/v1/settings/api/:id` | Enable, disable or delete an API key |
+| GET, POST | `/v1/settings/webhooks` | List or create webhooks |
+| GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook |
+| GET | `/v1/settings` | Server settings, administrators only |
+| PUT | `/v1/settings/email`, `/sms`, `/geolocation` | Change server settings, administrators only |
+| GET | `/v1/events` | Recent events |
+| GET | `/v1/stats` | Dashboard counters |
+| POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |
+| GET | `/health` | State of the server and the worker |
+
+To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
+
+## Architecture
+
+- `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk and counts request limits in memory, so run one instance.
+- `gosign-worker` updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. By default it downloads GeoLite2 from `https://git.io/GeoLite2-City.mmdb`. Administrators can set another URL or a MaxMind license key.
+- `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
+- PostgreSQL holds the data, Redis the refresh tokens.
+
+The server and the worker do not run migrations. They stop with an error if the database schema is missing.
+
+```
+cmd/server, cmd/worker   entry points
+internal/
+  handlers/              HTTP handlers: api (needs a login) and public
+  routes/                route registration
+  queries/               database queries
+  services/              signing, final document, email, webhooks
+  worker/, rpc/          worker tasks and the gRPC contract
+  trust/                 Adobe trust lists
+  config/, middleware/, models/, server/, assets/, testutil/
+pkg/
+  pdf/                   page rendering, filling, signer page, verification
+  notification/          email and SMS
+  webhook/               webhook delivery
+  storage/, security/, geolocation/, appdir/, logging/, utils/
+web/private/             web app
+migrations/              SQL migrations (goose)
+fixtures/                test data
+docker/                  Dockerfiles and nginx configuration
+exp/                     certificate experiments, not part of the product
+scripts/                 development scripts
 ```
 
 ## Documentation
 
+- [API authentication](docs/API_AUTHENTICATION.md)
+- [Conditional fields](docs/CONDITIONAL_FIELDS.md)
+- [Frontend components](docs/FRONTEND_COMPONENTS.md)
+- [OpenAPI generation](docs/SWAGGER.md)
+- [Testing](docs/TESTING.md)
 
-| Document                                                   | Description                           |
-| ---------------------------------------------------------- | ------------------------------------- |
-| [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md)   | JWT and API key authentication guide  |
-| [docs/EMBEDDED_SIGNING.md](docs/EMBEDDED_SIGNING.md)       | JavaScript SDK for iframe integration |
-| [docs/SWAGGER.md](docs/SWAGGER.md)                         | Swagger documentation generation      |
-| [docs/TESTING.md](docs/TESTING.md)                         | Testing strategy and guidelines       |
-| [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md)               | i18n and signing portal languages     |
-| [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md)   | Dynamic show/hide field logic         |
-| [docs/FORMULAS.md](docs/FORMULAS.md)                       | Formula engine and builder            |
-| [docs/WHITE_LABEL.md](docs/WHITE_LABEL.md)                 | White-label branding and themes       |
-| [docs/FRONTEND_COMPONENTS.md](docs/FRONTEND_COMPONENTS.md) | Frontend component architecture       |
-
+These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md), [white label](docs/WHITE_LABEL.md), [languages of the signing page](docs/MULTILINGUAL.md).
 
 ## Roadmap
 
-- [ ] GCS and Azure blob storage
-- [ ] Advanced analytics dashboard
-- [ ] External CA integration
-- [ ] Mobile application
-- [ ] eIDAS e-signature standards
+None of this works from end to end yet. Some items already have code or endpoints.
 
-## License
-
-Licensed under the [GNU General Public License v3.0](LICENSE).
-
-- You may use, modify, and distribute this software
-- You must preserve the GPL-3.0 license when distributing
-- You cannot use this software in proprietary (closed-source) applications
+- [ ] Cryptographic signature in the final PDF: X.509 certificates, PKCS7/CMS, PAdES
+- [ ] PDF verification with a real check of the certificate chain
+- [ ] Issuing and revoking certificates (CRL)
+- [ ] Separation of companies on one server
+- [ ] Teams: members, invitations and roles
+- [ ] Email invitations to signers, enforced signing order, reminders and expiry
+- [ ] A fixed copy of the template for every document sent
+- [ ] All PDF versions and page sizes
+- [ ] Creating, changing and deleting submissions through the API, and the list of signers
+- [ ] Cloning and deleting templates, favorites
+- [ ] Bulk sending from CSV and XLSX
+- [ ] Two-factor authentication
+- [ ] Sign-in with Google and GitHub
+- [ ] Embedded signing with a JavaScript SDK
+- [ ] More webhook events
+- [ ] White label and custom email templates
+- [ ] 14 languages on the signing page, right-to-left text
+- [ ] Calculated fields
+- [ ] File storage in S3, Google Cloud Storage and Azure
+- [ ] Analytics dashboard
+- [ ] External certificate authorities
+- [ ] Mobile app
+- [ ] eIDAS
 
 ## Contributing
 
-Contributions are welcome. Please open an issue or pull request on [GitHub](https://github.com/shurco/gosign).
+Bug reports and ideas are welcome in [issues](https://github.com/shurco/gosign/issues). Outside code is not accepted until there is a contributor license agreement. See [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+
+## License
+
+[GNU General Public License v3.0](LICENSE). Third-party material and its licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

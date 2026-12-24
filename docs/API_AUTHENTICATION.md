@@ -35,6 +35,8 @@ Content-Type: application/json
 }
 ```
 
+The first user is verified at once and becomes the server administrator. After that, sign-up answers 503 until email is configured on the server.
+
 ### Getting a Token
 
 ```bash
@@ -43,8 +45,7 @@ Content-Type: application/json
 
 {
   "email": "user@example.com",
-  "password": "password",
-  "code": "123456"  // Optional: 2FA code if enabled
+  "password": "password"
 }
 ```
 
@@ -96,7 +97,7 @@ Authorization: Bearer <jwt_token>
 - **Contains**: user_id, email, name, organization_id (if in organization context)
 
 ### Organization Context
-When a user switches to an organization context, the JWT token includes an `organization_id` field. This enables multi-tenant data isolation:
+When a user switches to an organization context, the JWT token includes an `organization_id` field. It does not isolate data yet: users can still open each other's templates by id.
 
 ```json
 {
@@ -108,7 +109,7 @@ When a user switches to an organization context, the JWT token includes an `orga
 }
 ```
 
-To switch organization context (organization administrators only):
+To switch organization context (server administrators only):
 ```bash
 POST /v1/company/{organization_id}/switch
 Authorization: Bearer <jwt_token>
@@ -154,6 +155,8 @@ Content-Type: application/json
 ```bash
 X-API-Key: abc123...xyz
 ```
+
+An API key cannot create signing links yet: `POST /v1/signing-links` answers 400.
 
 ### Managing API Keys
 
@@ -207,13 +210,13 @@ Authorization: Bearer <jwt_token>
 #### With JWT Token
 ```bash
 curl -H "Authorization: Bearer <token>" \
-     https://api.example.com/v1/submissions
+     https://api.example.com/v1/templates
 ```
 
 #### With API Key
 ```bash
 curl -H "X-API-Key: abc123...xyz" \
-     https://api.example.com/v1/submissions
+     https://api.example.com/v1/templates
 ```
 
 ## Security Best Practices
@@ -325,6 +328,8 @@ GET /v1/auth/verify-email?token=<verification-token>
 
 ## Two-Factor Authentication (2FA)
 
+> Not working yet: the verify step fails with an error, so 2FA cannot be turned on.
+
 ### Enable 2FA
 
 ```bash
@@ -378,6 +383,8 @@ Content-Type: application/json
 
 ## OAuth Authentication
 
+> Not working yet: there is no way to set the client ID and secret, and both endpoints answer 500.
+
 ### Google OAuth
 
 1. **Initiate OAuth:**
@@ -401,8 +408,6 @@ GET /v1/auth/oauth/github
 ```bash
 GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
 ```
-
-**Note:** OAuth providers must be configured in the application settings with client ID and secret.
 
 ## Sign Out
 
