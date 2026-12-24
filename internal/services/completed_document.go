@@ -63,18 +63,18 @@ type submissionData struct {
 }
 
 func (b *CompletedDocumentBuilder) loadSubmissionData(ctx context.Context, submissionID string) (*submissionData, error) {
-	// Load template id + public_base_url (for QR).
-	var templateID string
+	// Load the organization + public_base_url (for QR).
+	var organizationID string
 	var publicBaseURL string
 	if err := b.Pool.QueryRow(ctx, `
-		SELECT template_id, COALESCE(preferences->>'public_base_url', '')
+		SELECT organization_id, COALESCE(preferences->>'public_base_url', '')
 		FROM submission
 		WHERE id = $1
-	`, submissionID).Scan(&templateID, &publicBaseURL); err != nil {
+	`, submissionID).Scan(&organizationID, &publicBaseURL); err != nil {
 		return nil, fmt.Errorf("failed to load submission: %w", err)
 	}
 
-	tpl, err := b.TemplateQueries.Template(ctx, templateID)
+	tpl, err := b.TemplateQueries.TemplateForSubmission(ctx, organizationID, submissionID)
 	if err != nil || tpl == nil {
 		return nil, fmt.Errorf("failed to load template: %w", err)
 	}

@@ -43,11 +43,6 @@ func newApp(d deps) *fiber.App {
 	brandQueries := queries.NewBrandQueries(d.pool)
 	settingQueries := queries.NewSettingQueries(d.pool)
 
-	// Create template repository (for now using a simple implementation)
-	templateRepo := &simpleTemplateRepository{
-		templateQueries: templateQueries,
-	}
-
 	// Initialize submission repository and service
 	submissionRepo := queries.NewSubmissionRepository(d.pool)
 	submissionRepoImpl := &simpleSubmissionRepository{
@@ -102,7 +97,7 @@ func newApp(d deps) *fiber.App {
 		Submissions:    api.NewSubmissionHandler(submissionRepoImpl, submissionService),
 		Submitters:     api.NewSubmitterHandler(queries.NewSubmitterResourceRepository(d.pool), submissionService),
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
-		Templates:      api.NewTemplateHandler(templateRepo, templateQueries),
+		Templates:      api.NewTemplateHandler(templateQueries),
 		Webhooks:       api.NewWebhookHandler(webhookQueries),
 		Settings:       api.NewSettingsHandler(notificationService, brandQueries, d.worker, settingQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),

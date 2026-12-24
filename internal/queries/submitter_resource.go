@@ -3,7 +3,6 @@ package queries
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -13,7 +12,7 @@ import (
 	"github.com/shurco/gosign/internal/models"
 )
 
-// SubmitterResourceRepository implements api.ResourceRepository for submitters
+// SubmitterResourceRepository implements api.SubmitterRepository
 type SubmitterResourceRepository struct {
 	pool *pgxpool.Pool
 }
@@ -143,11 +142,6 @@ func (r *SubmitterResourceRepository) Get(id string) (*models.Submitter, error) 
 	return submitter, nil
 }
 
-// Create is not implemented: signers are created together with their document
-func (r *SubmitterResourceRepository) Create(item *models.Submitter) error {
-	return errors.New("not implemented")
-}
-
 // Update updates submitter fields
 func (r *SubmitterResourceRepository) Update(id string, item *models.Submitter) error {
 	ctx := context.Background()
@@ -189,9 +183,4 @@ func (r *SubmitterResourceRepository) Update(id string, item *models.Submitter) 
 	}
 
 	return nil
-}
-
-// Delete is not implemented
-func (r *SubmitterResourceRepository) Delete(id string) error {
-	return errors.New("not implemented")
 }

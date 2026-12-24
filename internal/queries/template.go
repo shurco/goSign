@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
@@ -18,8 +20,27 @@ type TemplateQueries struct {
 	*pgxpool.Pool
 }
 
-// Template is ...
-func (q *TemplateQueries) Template(ctx context.Context, id string) (*models.Template, error) {
+// Template returns a template of the organization that is not archived.
+// Like every query here, it gives pgx.ErrNoRows if the organization has no such object.
+func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*models.Template, error) {
+	return q.loadTemplate(ctx, `
+		FROM "template"
+		WHERE "template"."id" = $1 AND "template"."organization_id" = $2 AND "template"."archived_at" IS NULL
+	`, id, orgID)
+}
+
+// TemplateForSubmission returns the template of a document of the organization. The template
+// itself may be archived or belong to another organization, as in documents from before the tenants.
+func (q *TemplateQueries) TemplateForSubmission(ctx context.Context, orgID, submissionID string) (*models.Template, error) {
+	return q.loadTemplate(ctx, `
+		FROM "submission"
+		JOIN "template" ON "template"."id" = "submission"."template_id"
+		WHERE "submission"."id" = $1 AND "submission"."organization_id" = $2
+	`, submissionID, orgID)
+}
+
+// loadTemplate reads the template that the FROM and WHERE parts of a query choose.
+func (q *TemplateQueries) loadTemplate(ctx context.Context, source string, args ...any) (*models.Template, error) {
 	template := &models.Template{}
 
 	// template info
@@ -35,13 +56,9 @@ func (q *TemplateQueries) Template(ctx context.Context, id string) (*models.Temp
 			"template"."schema",
 			"template"."created_at",
 			"template"."updated_at"
-		FROM
-			"template"
-		WHERE
-			"template"."id" = $1
-	`
+	` + source
 	var folderID sql.NullString
-	err := q.QueryRow(ctx, query, id).Scan(
+	err := q.QueryRow(ctx, query, args...).Scan(
 		&template.ID,
 		&template.OrganizationID,
 		&template.Slug,
@@ -91,7 +108,7 @@ func (q *TemplateQueries) Template(ctx context.Context, id string) (*models.Temp
 		GROUP BY
 			storage_attachment.id
 	`
-	rows, err := q.Query(ctx, query, id)
+	rows, err := q.Query(ctx, query, template.ID)
 	if err != nil {
 		logging.Log.Err(err)
 		return nil, err
@@ -129,11 +146,16 @@ func (q *TemplateQueries) Template(ctx context.Context, id string) (*models.Temp
 		template.Documents = append(template.Documents, *document)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	return template, nil
 }
 
-// CreateTemplate creates a new template
-func (q *TemplateQueries) CreateTemplate(ctx context.Context, template *models.Template) error {
+// CreateTemplate creates a new template in the organization
+func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, template *models.Template) error {
+	template.OrganizationID = orgID
 	query := `
 		INSERT INTO "template" (
 			"id", "slug", "name", "source", "folder_id", "organization_id", "submitters", "fields", "schema",
@@ -210,38 +232,36 @@ func (q *TemplateQueries) CreateStorageBlob(ctx context.Context, blobID, filenam
 	return nil
 }
 
-// CreateStorageAttachment creates a new storage_attachment record
-func (q *TemplateQueries) CreateStorageAttachment(ctx context.Context, attachmentID, blobID, recordType, recordID, name, serviceName string) error {
-	query := `
+// CreateStorageAttachment records a page of a template of the organization with its preview blob
+func (q *TemplateQueries) CreateStorageAttachment(ctx context.Context, orgID, attachmentID, blobID, templateID string) error {
+	return q.changeOne(ctx, `
 		INSERT INTO "storage_attachment" ("id", "blob_id", "record_type", "record_id", "name", "service_name", "created_at")
-		VALUES ($1, $2, $3, $4, $5, $6, NOW())
-	`
-	_, err := q.Exec(ctx, query, attachmentID, blobID, recordType, recordID, name, serviceName)
+		SELECT $1, $2, 'Template', "id", 'documents', 'disk', NOW()
+		FROM "template"
+		WHERE "id" = $3 AND "organization_id" = $4 AND "archived_at" IS NULL
+	`, attachmentID, blobID, templateID, orgID)
+}
+
+// changeOne runs a statement that must find a row, else it gives pgx.ErrNoRows.
+func (q *TemplateQueries) changeOne(ctx context.Context, query string, args ...any) error {
+	tag, err := q.Exec(ctx, query, args...)
 	if err != nil {
-		logging.Log.Err(err)
 		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
 	}
 	return nil
 }
 
-// UpdateTemplateSchema updates the schema field of a template
-func (q *TemplateQueries) UpdateTemplateSchema(ctx context.Context, templateID string, schema []models.Schema) error {
-	schemaJSON, err := json.Marshal(schema)
-	if err != nil {
-		return fmt.Errorf("failed to marshal schema: %w", err)
-	}
-
-	query := `
+// UpdateTemplateSchema sets the pages of a template. The caller vouches for them: unlike
+// UpdateTemplatePatch, it accepts pages that the template did not have before.
+func (q *TemplateQueries) UpdateTemplateSchema(ctx context.Context, orgID, templateID string, schema []models.Schema) error {
+	return q.changeOne(ctx, `
 		UPDATE "template"
-		SET "schema" = $1, "updated_at" = NOW()
-		WHERE "id" = $2
-	`
-	_, err = q.Exec(ctx, query, schemaJSON, templateID)
-	if err != nil {
-		logging.Log.Err(err)
-		return err
-	}
-	return nil
+		SET "schema" = $3, "updated_at" = NOW()
+		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
+	`, templateID, orgID, schema)
 }
 
 // TemplateUpdatePatch describes a partial update for the template record.
@@ -259,12 +279,29 @@ type TemplateUpdatePatch struct {
 	Schema     *[]models.Schema
 }
 
+// ErrForeignAttachment means that a schema has a page that never belonged to the template.
+var ErrForeignAttachment = errors.New("queries: the page does not belong to the template")
+
+// ownPagesSQL is true if every page of the new schema in the given parameter is already in the
+// schema of the template or recorded as its file. The finished PDF is made of these pages, so
+// another id would put a page of somebody else into it.
+const ownPagesSQL = `NOT EXISTS (
+	SELECT 1 FROM jsonb_array_elements($%d::jsonb) page
+	WHERE NOT "template"."schema" @> jsonb_build_array(jsonb_build_object('attachment_id', page->'attachment_id'))
+	AND NOT EXISTS (
+		SELECT 1 FROM "storage_attachment" a
+		WHERE a."record_type" = 'Template' AND a."record_id" = "template"."id" AND a."id"::text = page->>'attachment_id'
+	)
+)`
+
 // UpdateTemplatePatch updates only the provided template fields (name, category, schema, fields, submitters).
-// Always updates updated_at.
-func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, templateID string, patch TemplateUpdatePatch) error {
+// Always updates updated_at. It gives ErrForeignAttachment if the schema has a page of another template.
+func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, orgID, templateID string, patch TemplateUpdatePatch) error {
+	const own = `"template"."id" = $1 AND "template"."organization_id" = $2 AND "template"."archived_at" IS NULL`
+	where := own
 	var setParts []string
-	var args []any
-	argIndex := 1
+	args := []any{templateID, orgID}
+	argIndex := 3
 
 	if patch.Name != nil {
 		setParts = append(setParts, fmt.Sprintf(`"name" = $%d`, argIndex))
@@ -297,7 +334,7 @@ func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, templateID st
 	if patch.Schema != nil {
 		setParts = append(setParts, fmt.Sprintf(`"schema" = $%d`, argIndex))
 		args = append(args, *patch.Schema)
-		argIndex++
+		where += " AND " + fmt.Sprintf(ownPagesSQL, argIndex)
 	}
 
 	// Always update updated_at
@@ -307,30 +344,19 @@ func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, templateID st
 		return fmt.Errorf("no fields to update")
 	}
 
-	query := fmt.Sprintf(`
-		UPDATE "template"
-		SET %s
-		WHERE "id" = $%d
-	`, strings.Join(setParts, ", "), argIndex)
-	args = append(args, templateID)
-
-	_, err := q.Exec(ctx, query, args...)
+	// The template is found, but not updated, only if its pages do not pass.
+	var updated bool
+	err := q.QueryRow(ctx, `
+		WITH updated AS (
+			UPDATE "template" SET `+strings.Join(setParts, ", ")+` WHERE `+where+` RETURNING 1
+		)
+		SELECT EXISTS (SELECT 1 FROM updated) FROM "template" WHERE `+own,
+		args...).Scan(&updated)
 	if err != nil {
-		logging.Log.Err(err)
 		return err
 	}
-	return nil
-}
-
-// UpdateTemplate updates template fields for callers that still pass a concrete models.Template.
-// NOTE: This method cannot reliably distinguish omitted JSON fields from "empty" values,
-// so it only updates a safe subset to avoid unintentionally wiping columns.
-func (q *TemplateQueries) UpdateTemplate(ctx context.Context, templateID string, template *models.Template) error {
-	patch := TemplateUpdatePatch{}
-	if template.Name != "" {
-		patch.Name = &template.Name
+	if !updated {
+		return ErrForeignAttachment
 	}
-	// Intentionally do NOT touch category/fields/submitters/schema here.
-	// HTTP updates should use UpdateTemplatePatch via handler that can detect presence/null.
-	return q.UpdateTemplatePatch(ctx, templateID, patch)
+	return nil
 }

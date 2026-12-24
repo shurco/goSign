@@ -361,7 +361,7 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | PUT | `/v1/templates/:id/move` | Move a template to a folder |
 | POST | `/v1/templates/:id/conditions/validate` | Check conditional rules |
 | GET, POST | `/v1/templates/folders` | List or create folders |
-| PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename a folder, or delete an empty one |
+| PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename a folder, or delete it and move its templates to the root |
 
 ### Signing links
 

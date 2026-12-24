@@ -117,8 +117,8 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 	if h.templateQueries == nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Template queries not initialized", nil)
 	}
-	tpl, err := h.templateQueries.Template(ctx, req.TemplateID)
-	if err != nil || tpl == nil || tpl.OrganizationID != principal.OrgID {
+	tpl, err := h.templateQueries.Template(ctx, principal.OrgID, req.TemplateID)
+	if err != nil || tpl == nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}
 	if len(tpl.Submitters) == 0 {

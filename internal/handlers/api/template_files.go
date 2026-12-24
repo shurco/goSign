@@ -56,10 +56,11 @@ type AttachFileToTemplateRequest struct {
 // @Failure 404 {object} map[string]any
 // @Router /api/templates/{template_id}/from-file [post]
 func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
-	templateID := c.Params("template_id")
-	if templateID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "template_id is required", nil)
+	templateID, err := webutil.UUIDParam(c, "template_id")
+	if err != nil {
+		return err
 	}
+	orgID := authz.From(c).OrgID
 
 	var req AttachFileToTemplateRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -86,9 +87,9 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 	}
 
 	// Ensure template exists (and get current name)
-	existing, err := h.repository.Get(templateID)
-	if err != nil || existing == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
+	existing, err := h.templateQueries.Template(c.Context(), orgID, templateID)
+	if err != nil {
+		return templateFailure(c, err, "Template not found", "Failed to retrieve template")
 	}
 
 	// Determine base schema (append mode keeps existing pages)
@@ -99,7 +100,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 	}
 
 	// Save PDF pages + previews and update schema
-	if err := h.savePDFToStorageWithBaseSchema(c.Context(), templateID, fileData, baseSchema); err != nil {
+	if err := h.savePDFToStorageWithBaseSchema(c.Context(), orgID, templateID, fileData, baseSchema); err != nil {
 		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to attach PDF to template")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to attach file to template", map[string]any{
 			"error": err.Error(),
@@ -107,7 +108,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 	}
 
 	// Return updated template with documents populated
-	updated, err := h.templateQueries.Template(c.Context(), templateID)
+	updated, err := h.templateQueries.Template(c.Context(), orgID, templateID)
 	if err != nil {
 		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to load updated template after attach")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load updated template", nil)
@@ -163,7 +164,7 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 	switch req.Type {
 	case "pdf":
 		pdfFileData = fileData // Save file data for later
-		template, err = h.processPDF(req.Name, req.Description, fileData, req.Settings, authz.From(c).OrgID, req.Category)
+		template, err = h.processPDF(req.Name, req.Description, fileData, req.Settings, req.Category)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to process PDF")
 			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to process PDF", map[string]any{
@@ -176,15 +177,15 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Unsupported file type", nil)
 	}
 
-	// Save template using templateQueries (repository.Create is not implemented)
-	if err := h.templateQueries.CreateTemplate(c.Context(), template); err != nil {
+	orgID := authz.From(c).OrgID
+	if err := h.templateQueries.CreateTemplate(c.Context(), orgID, template); err != nil {
 		log.Error().Err(err).Msg("Failed to create template from file")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create template from file", nil)
 	}
 
 	// Save PDF file to storage and create database records (now that we have template ID)
 	if req.Type == "pdf" && len(pdfFileData) > 0 {
-		if err := h.savePDFToStorage(c.Context(), template.ID, pdfFileData); err != nil {
+		if err := h.savePDFToStorage(c.Context(), orgID, template.ID, pdfFileData); err != nil {
 			log.Error().Err(err).Str("template_id", template.ID).Msg("Failed to save PDF to storage")
 			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to save PDF to storage", map[string]any{
 				"error": err.Error(),
@@ -199,7 +200,7 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 // It extracts form fields from the PDF, converts them to template fields,
 // and creates a template structure. The actual file storage and page extraction
 // are handled separately in savePDFToStorage after the template is created.
-func (h *TemplateHandler) processPDF(name, description string, fileData []byte, settings map[string]any, organizationID string, category *string) (*models.Template, error) {
+func (h *TemplateHandler) processPDF(name, description string, fileData []byte, settings map[string]any, category *string) (*models.Template, error) {
 	// Save PDF to temporary location
 	tmpDir := os.TempDir()
 	tmpFile := filepath.Join(tmpDir, fmt.Sprintf("template_%d.pdf", time.Now().UnixNano()))
@@ -251,19 +252,18 @@ func (h *TemplateHandler) processPDF(name, description string, fileData []byte, 
 
 	// 7. Create template
 	template := &models.Template{
-		ID:             uuid.New().String(),
-		Slug:           uuid.New().String(), // Generate unique slug
-		OrganizationID: organizationID,
-		Name:           name,
-		Description:    description,
-		Source:         "pdf", // Source is PDF file upload
-		Documents:      documents,
-		Fields:         fields,
-		Submitters:     []models.Submitter{}, // Empty, will be added by user
-		Schema:         schema,
-		Settings:       &models.TemplateSettings{}, // Initialize with default settings
-		CreatedAt:      time.Now(),
-		UpdatedAt:      time.Now(),
+		ID:          uuid.New().String(),
+		Slug:        uuid.New().String(), // Generate unique slug
+		Name:        name,
+		Description: description,
+		Source:      "pdf", // Source is PDF file upload
+		Documents:   documents,
+		Fields:      fields,
+		Submitters:  []models.Submitter{}, // Empty, will be added by user
+		Schema:      schema,
+		Settings:    &models.TemplateSettings{}, // Initialize with default settings
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
 	}
 
 	// Set category if provided
@@ -297,19 +297,19 @@ func (h *TemplateHandler) processPDF(name, description string, fileData []byte, 
 // - lc_pages/{attachment_id}/0.jpg - the full preview image
 // - lc_pages/{attachment_id}/p/0.jpg - the thumbnail preview image
 // It also creates storage_attachment and storage_blob records in the database.
-func (h *TemplateHandler) savePDFToStorage(ctx context.Context, templateID string, fileData []byte) error {
-	return h.savePDFToStorageWithBaseSchema(ctx, templateID, fileData, nil)
+func (h *TemplateHandler) savePDFToStorage(ctx context.Context, orgID, templateID string, fileData []byte) error {
+	return h.savePDFToStorageWithBaseSchema(ctx, orgID, templateID, fileData, nil)
 }
 
 // savePDFToStorageWithBaseSchema stores pages and sets schema to baseSchema + newPagesSchema.
 // If baseSchema is empty/nil, it behaves like "replace schema" for initial upload.
 func (h *TemplateHandler) savePDFToStorageWithBaseSchema(
 	ctx context.Context,
-	templateID string,
+	orgID, templateID string,
 	fileData []byte,
 	baseSchema []models.Schema,
 ) error {
-	newSchemaItems, err := h.storePDFPagesToStorage(ctx, templateID, fileData)
+	newSchemaItems, err := h.storePDFPagesToStorage(ctx, orgID, templateID, fileData)
 	if err != nil {
 		return err
 	}
@@ -317,7 +317,7 @@ func (h *TemplateHandler) savePDFToStorageWithBaseSchema(
 	combined := append([]models.Schema{}, baseSchema...)
 	combined = append(combined, newSchemaItems...)
 
-	if err := h.templateQueries.UpdateTemplateSchema(ctx, templateID, combined); err != nil {
+	if err := h.templateQueries.UpdateTemplateSchema(ctx, orgID, templateID, combined); err != nil {
 		return fmt.Errorf("failed to update template schema: %w", err)
 	}
 
@@ -326,7 +326,7 @@ func (h *TemplateHandler) savePDFToStorageWithBaseSchema(
 
 // storePDFPagesToStorage splits the PDF into pages, writes them to lc_pages, creates storage records,
 // and returns schema items for the newly-added pages (does NOT update template.schema).
-func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, templateID string, fileData []byte) ([]models.Schema, error) {
+func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, orgID, templateID string, fileData []byte) ([]models.Schema, error) {
 	// Save PDF to temporary location
 	tmpFile := filepath.Join(os.TempDir(), fmt.Sprintf("template_%s_%d.pdf", templateID, time.Now().UnixNano()))
 	defer os.Remove(tmpFile)
@@ -444,7 +444,7 @@ func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, templateID
 
 		// Create storage_attachment using preview blob (as in existing template)
 		if previewBlobID != "" {
-			if err := h.templateQueries.CreateStorageAttachment(ctx, attachmentID, previewBlobID, "Template", templateID, "documents", "disk"); err != nil {
+			if err := h.templateQueries.CreateStorageAttachment(ctx, orgID, attachmentID, previewBlobID, templateID); err != nil {
 				return nil, fmt.Errorf("failed to create storage_attachment: %w", err)
 			}
 		}
