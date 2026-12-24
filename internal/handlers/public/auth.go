@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
+	goredis "github.com/redis/go-redis/v9"
 	"github.com/skip2/go-qrcode"
 
 	"github.com/shurco/gosign/internal/middleware"
@@ -218,6 +219,11 @@ func RefreshToken(c fiber.Ctx) error {
 	// Check if token exists in Redis
 	refreshKey := fmt.Sprintf("refresh_token:%s", req.RefreshToken)
 	storedUserID, err := redis.Conn.Get(refreshKey).Result()
+	if err != nil && !errors.Is(err, goredis.Nil) {
+		// Not 401: the web app signs the user out on it, and the token may be good.
+		logging.Log.Err(err).Msg("Failed to read the refresh token")
+		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+	}
 	if err != nil || storedUserID != userID {
 		return webutil.Response(c, fiber.StatusUnauthorized, "Refresh token not found or revoked", nil)
 	}
