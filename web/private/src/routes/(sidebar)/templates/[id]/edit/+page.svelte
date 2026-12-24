@@ -14,6 +14,7 @@
   import { apiGet, apiPost, extractErrorMessage } from "@/services/api";
   import { fetchWithAuth } from "@/utils/auth";
   import { fileToBase64Payload } from "@/utils/file";
+  import { dedupeFields, findField, removeDocument } from "@/utils/template-fields";
   import { v4 } from "uuid";
 
   let template = $state<any>(null);
@@ -114,6 +115,9 @@
   let documentRefEls: Array<ReturnType<typeof Document> | undefined> = $derived(new Array(sortedDocuments.length));
 
   function applyLoadedTemplate(tpl: any): void {
+    if (tpl.fields) {
+      tpl.fields = dedupeFields(tpl.fields);
+    }
     template = tpl;
 
     // Ensure at least one submitter exists (editor requires one)
@@ -461,6 +465,9 @@
     area.page = clampedPage;
 
     if (drawField) {
+      // undo/redo while drawing replaces the field objects
+      drawField = findField(template.fields, drawField);
+
       if (drawOption) {
         const areaWithoutOption = drawField.areas?.find((a: any) => !a.option_id);
 
@@ -699,22 +706,9 @@
     if (!template) {
       return;
     }
-    if (window.confirm("Are you sure?")) {
-      if (template.schema) {
-        template.schema.splice(template.schema.indexOf(item), 1);
-      }
+    if (removeDocument(template, item, window.confirm("Are you sure?"))) {
+      save();
     }
-
-    if (template.fields) {
-      template.fields.forEach((field: any) => {
-        [...(field.areas || [])].forEach((area) => {
-          if (area.attachment_id === item.attachment_id) {
-            field.areas.splice(field.areas.indexOf(area), 1);
-          }
-        });
-      });
-    }
-    save();
   }
 
   function moveDocument(item: any, direction: any): void {
@@ -1064,7 +1058,7 @@
           {onlyDefinedFields}
           {editable}
           onSetDraw={(e) => {
-            drawField = e.field;
+            drawField = findField(template.fields, e.field as { id: string });
             drawOption = e.option;
           }}
           onSetDrag={(field) => (dragField = field)}
