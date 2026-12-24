@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/internal/models"
 )
 
 // UserQueries handles user-related database operations
@@ -47,13 +50,38 @@ type AccountRecord struct {
 	Locale   string
 }
 
-// CreateUser creates a new user with account
+const hasUsersSQL = `SELECT EXISTS (SELECT 1 FROM "user")`
+
+// HasUsers reports whether any user is registered, archived ones included.
+func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
+	var exists bool
+	if err := q.pool.QueryRow(ctx, hasUsersSQL).Scan(&exists); err != nil {
+		return false, fmt.Errorf("failed to check for users: %w", err)
+	}
+	return exists, nil
+}
+
+// CreateUser creates a new user with account.
+// The first user becomes the server admin with a verified email.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
 	tx, err := q.pool.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin transaction: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
+	// Serialize sign-ups until commit so only one of them can see an empty table.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('gosign_first_user'))`); err != nil {
+		return nil, fmt.Errorf("failed to lock user creation: %w", err)
+	}
+	var hasUsers bool
+	if err := tx.QueryRow(ctx, hasUsersSQL).Scan(&hasUsers); err != nil {
+		return nil, fmt.Errorf("failed to check for users: %w", err)
+	}
+	role, verified := models.UserRoleUser, false
+	if !hasUsers {
+		role, verified = models.UserRoleAdmin, true
+	}
 
 	// Create account first
 	accountID := uuid.New().String()
@@ -69,10 +97,12 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 
 	// Create user
 	userID := uuid.New().String()
-	_, err = tx.Exec(ctx, `
-		INSERT INTO "user" (id, first_name, last_name, email, password, account_id, role, email_verified, otp_enabled, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-	`, userID, firstName, lastName, email, password, accountID, 1, false, false)
+	var verifiedAt *time.Time
+	err = tx.QueryRow(ctx, `
+		INSERT INTO "user" (id, first_name, last_name, email, password, account_id, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 THEN NOW() END, $9, NOW(), NOW())
+		RETURNING email_verified_at
+	`, userID, firstName, lastName, email, password, accountID, role, verified, false).Scan(&verifiedAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
@@ -82,17 +112,18 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 	}
 
 	return &UserRecord{
-		ID:            userID,
-		FirstName:     firstName,
-		LastName:      lastName,
-		Email:         email,
-		Password:      password,
-		AccountID:     accountID,
-		Role:          1,
-		EmailVerified: false,
-		OTPEnabled:    false,
-		CreatedAt:     time.Now(),
-		UpdatedAt:     time.Now(),
+		ID:              userID,
+		FirstName:       firstName,
+		LastName:        lastName,
+		Email:           email,
+		Password:        password,
+		AccountID:       accountID,
+		Role:            int(role),
+		EmailVerified:   verified,
+		EmailVerifiedAt: verifiedAt,
+		OTPEnabled:      false,
+		CreatedAt:       time.Now(),
+		UpdatedAt:       time.Now(),
 	}, nil
 }
 
@@ -158,6 +189,23 @@ func (q *UserQueries) MarkEmailAsVerified(ctx context.Context, userID string) er
 	`, userID)
 	if err != nil {
 		return fmt.Errorf("failed to mark email as verified: %w", err)
+	}
+	return nil
+}
+
+// PromoteToAdmin gives the user the admin role and marks the email as verified.
+// The address is compared as at sign-in; returns pgx.ErrNoRows if there is no such user.
+func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
+	tag, err := q.pool.Exec(ctx, `
+		UPDATE "user"
+		SET role = $2, email_verified = true, email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
+		WHERE email = $1 AND archived_at IS NULL
+	`, email, models.UserRoleAdmin)
+	if err != nil {
+		return fmt.Errorf("failed to promote user: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
 	}
 	return nil
 }
