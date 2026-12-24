@@ -293,7 +293,7 @@ Content-Type: application/json
 }
 ```
 
-**Response:** Always returns success (to prevent email enumeration)
+**Response:** 200 for any address, registered or not (to prevent email enumeration); 503 if email is not configured on the server
 
 ### Reset Password
 

@@ -33,7 +33,7 @@ func initNotificationService(settingQueries *queries.SettingQueries) *notificati
 		}
 	}
 
-	if smsMap, err := settingQueries.GetGlobalSetting(ctx, "sms"); err == nil && utils.GetStringFromMap(smsMap, "twilio_enabled", "") == "true" {
+	if smsMap, err := settingQueries.GetGlobalSetting(ctx, "sms"); err == nil && utils.GetBoolFromMap(smsMap, "twilio_enabled", false) {
 		svc.RegisterProvider(notification.NewSMSProvider(notification.TwilioConfig{
 			AccountSID: utils.GetStringFromMap(smsMap, "twilio_account_sid", ""),
 			AuthToken:  utils.GetStringFromMap(smsMap, "twilio_auth_token", ""),

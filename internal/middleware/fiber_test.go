@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
@@ -68,5 +69,22 @@ func TestRequestLogger_StatusAndLevel(t *testing.T) {
 				t.Errorf("entry = %+v, want status %d, level %q, error %q", entry, tt.wantStatus, tt.wantLevel, tt.wantError)
 			}
 		})
+	}
+}
+
+// Email verification links and OAuth callbacks carry secrets in the query string.
+func TestRequestLogger_OmitsQuery(t *testing.T) {
+	var buf bytes.Buffer
+	logger := zerolog.New(&buf)
+	app := fiber.New()
+	app.Use(requestLogger(&logger))
+	app.Get("/auth/verify-email", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+
+	if _, err := app.Test(httptest.NewRequest(http.MethodGet, "/auth/verify-email?token=s3cret", nil)); err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+
+	if got := buf.String(); strings.Contains(got, "s3cret") || !strings.Contains(got, `"path":"/auth/verify-email"`) {
+		t.Errorf("log entry = %s, want the path without the token", got)
 	}
 }

@@ -64,7 +64,8 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 // CreateUser creates a new user with account.
 // The first user becomes the server admin with a verified email.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
-	tx, err := q.pool.Begin(ctx)
+	// The first-user check below needs a fresh snapshot after the lock.
+	tx, err := q.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin transaction: %w", err)
 	}
@@ -217,7 +218,7 @@ func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID strin
 		return "", fmt.Errorf("failed to generate token: %w", err)
 	}
 
-	expiresAt := time.Now().Add(expiresIn)
+	expiresAt := time.Now().UTC().Add(expiresIn) // the column has no time zone
 	_, err = q.pool.Exec(ctx, `
 		INSERT INTO password_reset_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())
@@ -275,7 +276,7 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 		return "", fmt.Errorf("failed to generate token: %w", err)
 	}
 
-	expiresAt := time.Now().Add(expiresIn)
+	expiresAt := time.Now().UTC().Add(expiresIn) // the column has no time zone
 	_, err = q.pool.Exec(ctx, `
 		INSERT INTO email_verification_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())
@@ -285,6 +286,22 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 	}
 
 	return token, nil
+}
+
+// HasRecentEmailVerificationToken reports whether the user got an unused token within the given time
+func (q *UserQueries) HasRecentEmailVerificationToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
+	var exists bool
+	err := q.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM email_verification_token
+			WHERE user_id = $1 AND used_at IS NULL AND created_at > NOW() - $2::interval
+		)
+	`, userID, within).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check email verification tokens: %w", err)
+	}
+	return exists, nil
 }
 
 // ValidateEmailVerificationToken validates and returns userID for an email verification token
