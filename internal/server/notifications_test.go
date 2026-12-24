@@ -63,7 +63,7 @@ func TestSignUp_SeededEmailSettings(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(
 		`{"email":"new@example.com","password":"SecureP@ss1","first_name":"New","last_name":"User"}`))
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
