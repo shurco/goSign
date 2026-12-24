@@ -25,7 +25,7 @@ of the `gosign-server` image, unmodified. The repository does not contain these
 copies: `docker/Dockerfile.server` installs them from Alpine.
 
 - Package: `font-liberation` 2.1.5-r2 from
-  https://dl-cdn.alpinelinux.org/alpine/v3.21/main (the Dockerfile does not pin
+  https://dl-cdn.alpinelinux.org/alpine/v3.25/main (the Dockerfile does not pin
   the version)
 - Upstream: https://github.com/liberationfonts/liberation-fonts, the same 2.1.5
   release as above

@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/gosign-worker ./cmd/worker
 
 ### Runtime stage
-FROM alpine:3.21
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates tzdata && \
     addgroup -S gosign && adduser -S -G gosign gosign
