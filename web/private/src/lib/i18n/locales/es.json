@@ -121,17 +121,6 @@
       "addCondition": "Agregar condición",
       "addGroup": "Agregar grupo"
     },
-    "formula": {
-      "title": "Fórmula",
-      "description": "Use IDs de campos y operadores para calcular. Haga clic en campos y funciones abajo para insertar.",
-      "expression": "Fórmula",
-      "placeholder": "Ingrese fórmula (ej., field_1 + field_2)",
-      "preview": "Vista previa",
-      "insertField": "Insertar campo",
-      "functions": "Funciones",
-      "examples": "Ejemplos",
-      "noFields": "No hay campos numéricos o de texto disponibles."
-    },
     "type_value": "Escriba el valor"
   },
   "signing": {
@@ -307,10 +296,8 @@
     "globalSettings": "Configuración Global",
     "profile": "Perfil",
     "email": "Correo electrónico",
-    "storage": "Almacenamiento",
     "webhooks": "Webhooks",
     "apiKeys": "Claves API",
-    "branding": "Marca",
     "security": "Seguridad",
     "notifications": "Notificaciones",
     "general": "General",
@@ -338,7 +325,6 @@
     "username": "Nombre de usuario",
     "password": "Contraseña",
     "fromEmail": "Correo electrónico del remitente",
-    "testConnection": "Probar conexión",
     "storageConfiguration": "Configuración de almacenamiento",
     "storageDescription": "Configure dónde se almacenan los documentos y archivos adjuntos",
     "storageProvider": "Proveedor de almacenamiento",
@@ -359,7 +345,6 @@
     "none": "Ninguno",
     "smtpSaved": "Configuración SMTP guardada exitosamente",
     "smtpSaveError": "Error al guardar la configuración SMTP",
-    "sendingTestEmail": "Enviando correo de prueba...",
     "storageSaved": "Configuración de almacenamiento guardada exitosamente",
     "storageSaveError": "Error al guardar la configuración de almacenamiento",
     "brandingSaveError": "Error al guardar la configuración de marca",

@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/internal/models"
 )
 
 // UserQueries handles user-related database operations
@@ -47,13 +50,39 @@ type AccountRecord struct {
 	Locale   string
 }
 
-// CreateUser creates a new user with account
+const hasUsersSQL = `SELECT EXISTS (SELECT 1 FROM "user")`
+
+// HasUsers reports whether any user is registered, archived ones included.
+func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
+	var exists bool
+	if err := q.pool.QueryRow(ctx, hasUsersSQL).Scan(&exists); err != nil {
+		return false, fmt.Errorf("failed to check for users: %w", err)
+	}
+	return exists, nil
+}
+
+// CreateUser creates a new user with account.
+// The first user becomes the server admin with a verified email.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
-	tx, err := q.pool.Begin(ctx)
+	// The first-user check below needs a fresh snapshot after the lock.
+	tx, err := q.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin transaction: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
+	// Serialize sign-ups until commit so only one of them can see an empty table.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('gosign_first_user'))`); err != nil {
+		return nil, fmt.Errorf("failed to lock user creation: %w", err)
+	}
+	var hasUsers bool
+	if err := tx.QueryRow(ctx, hasUsersSQL).Scan(&hasUsers); err != nil {
+		return nil, fmt.Errorf("failed to check for users: %w", err)
+	}
+	role, verified := models.UserRoleUser, false
+	if !hasUsers {
+		role, verified = models.UserRoleAdmin, true
+	}
 
 	// Create account first
 	accountID := uuid.New().String()
@@ -69,10 +98,12 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 
 	// Create user
 	userID := uuid.New().String()
-	_, err = tx.Exec(ctx, `
-		INSERT INTO "user" (id, first_name, last_name, email, password, account_id, role, email_verified, otp_enabled, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-	`, userID, firstName, lastName, email, password, accountID, 1, false, false)
+	var verifiedAt *time.Time
+	err = tx.QueryRow(ctx, `
+		INSERT INTO "user" (id, first_name, last_name, email, password, account_id, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 THEN NOW() END, $9, NOW(), NOW())
+		RETURNING email_verified_at
+	`, userID, firstName, lastName, email, password, accountID, role, verified, false).Scan(&verifiedAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
@@ -82,17 +113,18 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 	}
 
 	return &UserRecord{
-		ID:            userID,
-		FirstName:     firstName,
-		LastName:      lastName,
-		Email:         email,
-		Password:      password,
-		AccountID:     accountID,
-		Role:          1,
-		EmailVerified: false,
-		OTPEnabled:    false,
-		CreatedAt:     time.Now(),
-		UpdatedAt:     time.Now(),
+		ID:              userID,
+		FirstName:       firstName,
+		LastName:        lastName,
+		Email:           email,
+		Password:        password,
+		AccountID:       accountID,
+		Role:            int(role),
+		EmailVerified:   verified,
+		EmailVerifiedAt: verifiedAt,
+		OTPEnabled:      false,
+		CreatedAt:       time.Now(),
+		UpdatedAt:       time.Now(),
 	}, nil
 }
 
@@ -162,6 +194,23 @@ func (q *UserQueries) MarkEmailAsVerified(ctx context.Context, userID string) er
 	return nil
 }
 
+// PromoteToAdmin gives the user the admin role and marks the email as verified.
+// The address is compared as at sign-in; returns pgx.ErrNoRows if there is no such user.
+func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
+	tag, err := q.pool.Exec(ctx, `
+		UPDATE "user"
+		SET role = $2, email_verified = true, email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
+		WHERE email = $1 AND archived_at IS NULL
+	`, email, models.UserRoleAdmin)
+	if err != nil {
+		return fmt.Errorf("failed to promote user: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
+
 // CreatePasswordResetToken creates a password reset token
 func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
 	token, err := generateSecureToken(32)
@@ -169,7 +218,7 @@ func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID strin
 		return "", fmt.Errorf("failed to generate token: %w", err)
 	}
 
-	expiresAt := time.Now().Add(expiresIn)
+	expiresAt := time.Now().UTC().Add(expiresIn) // the column has no time zone
 	_, err = q.pool.Exec(ctx, `
 		INSERT INTO password_reset_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())
@@ -220,6 +269,24 @@ func (q *UserQueries) MarkPasswordResetTokenAsUsed(ctx context.Context, token st
 	return nil
 }
 
+// MarkUserPasswordResetTokensAsUsed marks all unused tokens of the user as used
+func (q *UserQueries) MarkUserPasswordResetTokensAsUsed(ctx context.Context, userID string) error {
+	_, err := q.pool.Exec(ctx, `
+		UPDATE password_reset_token
+		SET used_at = NOW()
+		WHERE user_id = $1 AND used_at IS NULL
+	`, userID)
+	if err != nil {
+		return fmt.Errorf("failed to mark tokens as used: %w", err)
+	}
+	return nil
+}
+
+// HasRecentPasswordResetToken reports whether the user got an unused token within the given time
+func (q *UserQueries) HasRecentPasswordResetToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
+	return q.hasRecentToken(ctx, "password_reset_token", userID, within)
+}
+
 // CreateEmailVerificationToken creates an email verification token
 func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
 	token, err := generateSecureToken(32)
@@ -227,7 +294,7 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 		return "", fmt.Errorf("failed to generate token: %w", err)
 	}
 
-	expiresAt := time.Now().Add(expiresIn)
+	expiresAt := time.Now().UTC().Add(expiresIn) // the column has no time zone
 	_, err = q.pool.Exec(ctx, `
 		INSERT INTO email_verification_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())
@@ -237,6 +304,27 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 	}
 
 	return token, nil
+}
+
+// HasRecentEmailVerificationToken reports whether the user got an unused token within the given time
+func (q *UserQueries) HasRecentEmailVerificationToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
+	return q.hasRecentToken(ctx, "email_verification_token", userID, within)
+}
+
+// hasRecentToken puts table into the query as is, so it must be a constant.
+func (q *UserQueries) hasRecentToken(ctx context.Context, table, userID string, within time.Duration) (bool, error) {
+	var exists bool
+	err := q.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM `+table+`
+			WHERE user_id = $1 AND used_at IS NULL AND created_at > NOW() - $2::interval
+		)
+	`, userID, within).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check %s: %w", table, err)
+	}
+	return exists, nil
 }
 
 // ValidateEmailVerificationToken validates and returns userID for an email verification token

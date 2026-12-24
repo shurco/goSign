@@ -9,11 +9,11 @@
   import Modal from "@/components/ui/Modal.svelte";
   // Public signer-facing endpoints do not require authentication.
   import { useConditions } from "@/composables/useConditions.svelte";
-  import { useFormulas } from "@/composables/useFormulas.svelte";
   import type { Field } from "@/models/template";
   import { t, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import { fieldIcons, fieldNames, subNames } from "@/components/field/constants";
   import { formatDateByPattern } from "@/utils/time";
+  import { dedupeFields } from "@/utils/template-fields";
 
   const SIGNING_DRAFT_STORAGE_KEY_PREFIX = "signing-draft-";
 
@@ -132,12 +132,6 @@
 
   // Use conditions composable
   const { fieldStates } = useConditions(
-    () => template?.fields || [],
-    () => formData
-  );
-
-  // Use formulas composable
-  const { calculatedValues } = useFormulas(
     () => template?.fields || [],
     () => formData
   );
@@ -646,6 +640,11 @@
       }
     }
 
+    // Templates saved by an older editor may repeat a field id, which breaks keyed lists.
+    if (tpl.fields) {
+      tpl.fields = dedupeFields(tpl.fields);
+    }
+
     // Ensure field areas have a height.
     // Backend historically used `z` for height. Some parts of the UI expect `h`.
     for (const f of tpl.fields || []) {
@@ -701,7 +700,8 @@
           const allowedIds = new Set(myFields.map((f) => f.id));
           Object.keys(draft).forEach((id) => {
             if (allowedIds.has(id) && draft[id] !== undefined) {
-              formData[id] = draft[id];
+              // older drafts hold numbers (former formula fields), which the inputs show as empty
+              formData[id] = typeof draft[id] === "number" ? String(draft[id]) : draft[id];
             }
           });
         }
@@ -1327,9 +1327,9 @@
             <div class="flex flex-wrap items-end gap-3">
               {#if showLanguageSelector}
                 <div class="w-full sm:w-48">
-                  <label class="mb-1 block text-xs font-medium text-gray-600" for="signing-locale"
-                    >{t("settings.language")}</label
-                  >
+                  <label class="mb-1 block text-xs font-medium text-gray-600" for="signing-locale">
+                    {t("settings.language")}
+                  </label>
                   <select
                     id="signing-locale"
                     class="select select-bordered select-sm w-full"
@@ -1432,7 +1432,6 @@
           {filledFieldIds}
           {fieldStates}
           {fieldErrors}
-          {calculatedValues}
           {signatureIds}
           {getFieldLabel}
           {getCellCount}

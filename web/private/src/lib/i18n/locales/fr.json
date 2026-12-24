@@ -121,17 +121,6 @@
       "addCondition": "Ajouter une condition",
       "addGroup": "Ajouter un groupe"
     },
-    "formula": {
-      "title": "Formule",
-      "description": "Utilisez les ID de champs et les opérateurs pour calculer. Cliquez sur les champs et fonctions ci-dessous pour les insérer.",
-      "expression": "Formule",
-      "placeholder": "Entrez une formule (ex. : field_1 + field_2)",
-      "preview": "Aperçu",
-      "insertField": "Insérer un champ",
-      "functions": "Fonctions",
-      "examples": "Exemples",
-      "noFields": "Aucun champ nombre ou texte disponible."
-    },
     "type_value": "Saisissez la valeur"
   },
   "signing": {
@@ -302,10 +291,8 @@
     "description": "Configurez votre compte, préférences et paramètres système",
     "profile": "Profil",
     "email": "E-mail",
-    "storage": "Stockage",
     "webhooks": "Webhooks",
     "apiKeys": "Clés API",
-    "branding": "Image de marque",
     "security": "Sécurité",
     "notifications": "Notifications",
     "general": "Général",
@@ -338,7 +325,6 @@
     "username": "Nom d'utilisateur",
     "password": "Mot de passe",
     "fromEmail": "E-mail de l'expéditeur",
-    "testConnection": "Tester la connexion",
     "storageConfiguration": "Configuration du stockage",
     "storageDescription": "Configurez l'emplacement de stockage des documents et pièces jointes",
     "storageProvider": "Fournisseur de stockage",
@@ -359,7 +345,6 @@
     "none": "Aucun",
     "smtpSaved": "Paramètres SMTP enregistrés avec succès",
     "smtpSaveError": "Échec de l'enregistrement des paramètres SMTP",
-    "sendingTestEmail": "Envoi d'un e-mail de test...",
     "storageSaved": "Paramètres de stockage enregistrés avec succès",
     "storageSaveError": "Échec de l'enregistrement des paramètres de stockage",
     "brandingSaveError": "Échec de l'enregistrement des paramètres d'image de marque",

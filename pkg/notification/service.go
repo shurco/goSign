@@ -3,6 +3,7 @@ package notification
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/shurco/gosign/internal/models"
@@ -24,6 +25,7 @@ type enabledProvider interface {
 
 // Service manages notification sending
 type Service struct {
+	mu        sync.RWMutex // guards providers: settings can replace one at runtime
 	providers map[models.NotificationType]Provider
 }
 
@@ -36,12 +38,21 @@ func NewService() *Service {
 
 // RegisterProvider registers a notification provider
 func (s *Service) RegisterProvider(provider Provider) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.providers[provider.Type()] = provider
+}
+
+func (s *Service) provider(notificationType models.NotificationType) (Provider, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	p, ok := s.providers[notificationType]
+	return p, ok
 }
 
 // Send sends a notification immediately
 func (s *Service) Send(notification *models.Notification) error {
-	provider, ok := s.providers[notification.Type]
+	provider, ok := s.provider(notification.Type)
 	if !ok {
 		return fmt.Errorf("provider for type %s not registered", notification.Type)
 	}
@@ -61,7 +72,7 @@ func (s *Service) Send(notification *models.Notification) error {
 
 // CanSend checks if the service can send notifications of the given type
 func (s *Service) CanSend(notificationType models.NotificationType) bool {
-	p, ok := s.providers[notificationType]
+	p, ok := s.provider(notificationType)
 	if !ok {
 		return false
 	}

@@ -121,17 +121,6 @@
       "addCondition": "Aggiungi condizione",
       "addGroup": "Aggiungi gruppo"
     },
-    "formula": {
-      "title": "Formula",
-      "description": "Usa gli ID dei campi e gli operatori per calcolare. Clicca su campi e funzioni sotto per inserire.",
-      "expression": "Formula",
-      "placeholder": "Inserisci formula (es. field_1 + field_2)",
-      "preview": "Anteprima",
-      "insertField": "Inserisci campo",
-      "functions": "Funzioni",
-      "examples": "Esempi",
-      "noFields": "Nessun campo numero o testo disponibile."
-    },
     "type_value": "Inserisci il valore"
   },
   "signing": {
@@ -302,10 +291,8 @@
     "description": "Configura il tuo account, preferenze e impostazioni di sistema",
     "profile": "Profilo",
     "email": "Email",
-    "storage": "Archiviazione",
     "webhooks": "Webhooks",
     "apiKeys": "Chiavi API",
-    "branding": "Branding",
     "security": "Sicurezza",
     "notifications": "Notifiche",
     "general": "Generale",
@@ -338,7 +325,6 @@
     "username": "Nome utente",
     "password": "Password",
     "fromEmail": "Email mittente",
-    "testConnection": "Testa connessione",
     "storageConfiguration": "Configurazione archiviazione",
     "storageDescription": "Configura dove vengono archiviati documenti e allegati",
     "storageProvider": "Provider di archiviazione",
@@ -359,7 +345,6 @@
     "none": "Nessuno",
     "smtpSaved": "Impostazioni SMTP salvate con successo",
     "smtpSaveError": "Errore nel salvataggio delle impostazioni SMTP",
-    "sendingTestEmail": "Invio email di test...",
     "storageSaved": "Impostazioni archiviazione salvate con successo",
     "storageSaveError": "Errore nel salvataggio delle impostazioni di archiviazione",
     "brandingSaveError": "Errore nel salvataggio delle impostazioni di branding",

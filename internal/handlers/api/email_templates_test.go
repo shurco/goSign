@@ -6,14 +6,17 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 func TestEmailTemplateHandler(t *testing.T) {
@@ -132,4 +135,63 @@ func TestEmailTemplateHandler(t *testing.T) {
 			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 		}
 	})
+}
+
+// foreignAccountTemplate creates a template owned by User1 and an app authenticated as User2.
+func foreignAccountTemplate(t *testing.T) (*fiber.App, *EmailTemplateHandler, *queries.EmailTemplateQueries, *models.EmailTemplate) {
+	t.Helper()
+
+	pool := testutil.NewTestDB(t)
+	emailQ := &queries.EmailTemplateQueries{Pool: pool}
+	h := NewEmailTemplateHandler(emailQ, queries.NewUserQueries(pool))
+
+	tpl := &models.EmailTemplate{Name: "foreign-account", Subject: "original", Content: "<p>original</p>"}
+	accountID := testutil.User1.AccountID
+	if err := emailQ.CreateEmailTemplate(t.Context(), &accountID, nil, tpl); err != nil {
+		t.Fatalf("create template: %v", err)
+	}
+
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Use(testutil.AuthMiddleware(testutil.User2))
+	return app, h, emailQ, tpl
+}
+
+func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
+	app, h, emailQ, tpl := foreignAccountTemplate(t)
+	app.Put("/settings/email/templates/:id", h.UpdateEmailTemplate)
+
+	req := httptest.NewRequest(http.MethodPut, "/settings/email/templates/"+tpl.ID,
+		strings.NewReader(`{"subject":"hijacked","content":"<p>hijacked</p>"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+	}
+
+	stored, err := emailQ.GetEmailTemplateByID(t.Context(), tpl.ID)
+	if err != nil {
+		t.Fatalf("get template: %v", err)
+	}
+	if stored.Subject != "original" {
+		t.Errorf("subject = %q, want %q", stored.Subject, "original")
+	}
+}
+
+func TestDeleteEmailTemplate_ForeignAccount(t *testing.T) {
+	app, h, emailQ, tpl := foreignAccountTemplate(t)
+	app.Delete("/settings/email/templates/:id", h.DeleteEmailTemplate)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodDelete, "/settings/email/templates/"+tpl.ID, nil))
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+	}
+	if _, err := emailQ.GetEmailTemplateByID(t.Context(), tpl.ID); err != nil {
+		t.Errorf("template was deleted: %v", err)
+	}
 }

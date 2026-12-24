@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"github.com/shurco/gosign/internal/models"
@@ -159,4 +160,17 @@ func TestService_CanSend(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Settings can replace a provider while requests use the service. Needs -race.
+func TestService_ConcurrentRegister(t *testing.T) {
+	service := NewService()
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() { service.RegisterProvider(&MockProvider{}) })
+		wg.Go(func() { service.CanSend(models.NotificationTypeEmail) })
+		wg.Go(func() { _ = service.Send(&models.Notification{Type: models.NotificationTypeSMS}) })
+	}
+	wg.Wait()
 }

@@ -1,7 +1,11 @@
 package webutil
 
 import (
+	"errors"
+
 	"github.com/gofiber/fiber/v3"
+
+	"github.com/shurco/gosign/pkg/logging"
 )
 
 // HTTPResponse represents response body of API
@@ -22,4 +26,15 @@ func Response(c fiber.Ctx, code int, message string, data any) error {
 	}
 
 	return c.Status(code).JSON(data)
+}
+
+// ErrorHandler renders an error returned by a handler as HTTPResponse.
+// A *fiber.Error keeps its status and message; any other error is logged and hidden.
+func ErrorHandler(c fiber.Ctx, err error) error {
+	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
+		return Response(c, fiberErr.Code, fiberErr.Message, nil)
+	}
+
+	logging.Log.Err(err).Str("method", c.Method()).Str("path", c.Path()).Msg("unhandled request error")
+	return Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 }

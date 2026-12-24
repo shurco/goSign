@@ -2,7 +2,7 @@
 # goSign API server (cmd/server)
 
 ### Build stage
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 RUN apk add --no-cache ca-certificates
 
@@ -22,16 +22,21 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/gosign-server ./cmd/server
 
 ### Runtime stage
-FROM alpine:3.21
+FROM alpine:3.25
 
-RUN apk add --no-cache ca-certificates tzdata && \
+# font-liberation: without it pdftoppm drops text set in fonts a PDF does not embed.
+RUN apk add --no-cache ca-certificates tzdata poppler-utils font-liberation && \
     addgroup -S gosign && adduser -S -G gosign gosign
 
 WORKDIR /app
 
 COPY --from=builder /out/gosign-server /app/gosign-server
+COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt /usr/share/licenses/gosign/
 
-RUN chown -R gosign:gosign /app
+# Volume mount points must exist here: Docker copies their owner into a new
+# named volume, and a missing path becomes a root-owned volume.
+RUN mkdir lc_pages lc_signed lc_uploads lc_tmp base assets && \
+    chown -R gosign:gosign /app
 
 USER gosign
 

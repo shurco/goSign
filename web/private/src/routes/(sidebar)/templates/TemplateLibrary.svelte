@@ -871,9 +871,9 @@
     {#snippet children(formData)}
       <div class="space-y-4">
         <div>
-          <label for="createFolderName" class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.folderName")}</label
-          >
+          <label for="createFolderName" class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.folderName")}
+          </label>
           <Input
             id="createFolderName"
             value={(formData.name as string) || ""}
@@ -899,9 +899,9 @@
     {#snippet children(formData)}
       <div class="space-y-4">
         <div>
-          <label for="renameFolderName" class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.folderName")}</label
-          >
+          <label for="renameFolderName" class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.folderName")}
+          </label>
           <Input
             id="renameFolderName"
             value={(formData.name as string) || ""}
@@ -928,9 +928,9 @@
     {#snippet children(formData)}
       <div class="space-y-4">
         <div>
-          <label for="createTemplateName" class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.templateName")}</label
-          >
+          <label for="createTemplateName" class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.templateName")}
+          </label>
           <Input
             id="createTemplateName"
             bind:value={
@@ -941,9 +941,9 @@
           />
         </div>
         <div>
-          <label for="createTemplateCategory" class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.category")}</label
-          >
+          <label for="createTemplateCategory" class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.category")}
+          </label>
           <Select id="createTemplateCategory" bind:value={formData.category} class="w-full">
             <option value="">{t("templates.allCategories")}</option>
             <option value="business">{t("templates.business")}</option>
@@ -953,9 +953,9 @@
           </Select>
         </div>
         <div>
-          <span class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.uploadFromFile")} ({t("templates.optional")})</span
-          >
+          <span class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.uploadFromFile")} ({t("templates.optional")})
+          </span>
           <label
             for="templateFileInput"
             class="relative block h-32 w-full cursor-pointer rounded-xl border-2 border-dashed border-gray-300 hover:bg-gray-50"
@@ -1016,9 +1016,9 @@
     {#snippet children(formData)}
       <div class="space-y-4">
         <div>
-          <label for="editTemplateName" class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.templateName")}</label
-          >
+          <label for="editTemplateName" class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.templateName")}
+          </label>
           <Input
             id="editTemplateName"
             value={(formData.name as string) || ""}
@@ -1030,9 +1030,9 @@
           />
         </div>
         <div>
-          <label for="editTemplateCategory" class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.category")}</label
-          >
+          <label for="editTemplateCategory" class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.category")}
+          </label>
           <Select id="editTemplateCategory" bind:value={formData.category} class="w-full">
             <option value="">{t("templates.allCategories")}</option>
             <option value="business">{t("templates.business")}</option>
@@ -1055,9 +1055,9 @@
     {#snippet children(formData)}
       <div class="space-y-4">
         <div>
-          <label for="moveTemplateFolder" class="mb-1 block text-sm font-medium text-gray-700"
-            >{t("templates.selectFolder")}</label
-          >
+          <label for="moveTemplateFolder" class="mb-1 block text-sm font-medium text-gray-700">
+            {t("templates.selectFolder")}
+          </label>
           <Select id="moveTemplateFolder" bind:value={formData.folder_id} class="w-full">
             <option value="">{t("templates.rootFolder")}</option>
             {#each folders as folder (folder.id)}

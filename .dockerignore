@@ -11,4 +11,6 @@ scripts
 
 *.md
 !README.md
+# Shipped in the images: the BSD notice has to travel with the binary.
+!THIRD_PARTY_NOTICES.md
 

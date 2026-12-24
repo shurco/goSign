@@ -2,16 +2,13 @@ package pdf
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"testing"
 
 	"github.com/signintech/gopdf"
 )
 
-var errNoTestTTF = errors.New("no TTF font available for gopdf tests")
-
-// buildTestPDFData builds a valid multi-page PDF; returns errNoTestTTF if no system font was found.
+// buildTestPDFData builds a valid multi-page PDF.
 func buildTestPDFData(pages int, cellText string) ([]byte, error) {
 	if pages < 1 {
 		pages = 1
@@ -21,13 +18,12 @@ func buildTestPDFData(pages int, cellText string) ([]byte, error) {
 	}
 	pdf := gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	fonts := addStandardFonts(&pdf, "")
-	if !fonts.NormalOK {
-		return nil, errNoTestTTF
+	if err := addStandardFonts(&pdf); err != nil {
+		return nil, err
 	}
 	for range pages {
 		pdf.AddPage()
-		if err := pdf.SetFont(fonts.NormalName, "", 10); err != nil {
+		if err := pdf.SetFont(sansFont, "", 10); err != nil {
 			return nil, err
 		}
 		pdf.SetXY(50, 50)
@@ -40,14 +36,11 @@ func buildTestPDFData(pages int, cellText string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// buildTestPDF is like buildTestPDFData but skips or fatals under testing.T.
+// buildTestPDF is like buildTestPDFData but fatals under testing.T.
 func buildTestPDF(t *testing.T, pages int, cellText string) []byte {
 	t.Helper()
 	b, err := buildTestPDFData(pages, cellText)
 	if err != nil {
-		if errors.Is(err, errNoTestTTF) {
-			t.Skip("no TTF fonts available for gopdf")
-		}
 		t.Fatalf("build test PDF: %v", err)
 	}
 	return b

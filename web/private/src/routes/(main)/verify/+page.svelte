@@ -184,11 +184,9 @@
 
               <div class="flex items-center space-x-1">
                 <SvgIcon name="sign" class="h-5 w-5" />
-                <span
-                  >{item.cert_subject?.common_name
-                    ? item.cert_subject.common_name
-                    : item.cert_subject?.organization}</span
-                >
+                <span>
+                  {item.cert_subject?.common_name ? item.cert_subject.common_name : item.cert_subject?.organization}
+                </span>
               </div>
 
               <div class="flex items-center space-x-1">

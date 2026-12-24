@@ -852,14 +852,16 @@ func (h *SettingsHandler) DeleteGeolocationMaxMindKey(c fiber.Ctx) error {
 }
 
 func (h *SettingsHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.Get)
-	router.Put("/email", h.UpdateEmail)
-	router.Put("/sms", h.UpdateSMS)
-	router.Put("/storage", h.UpdateStorage)
-	router.Put("/geolocation", h.UpdateGeolocation)
-	router.Delete("/geolocation/maxmind-key", h.DeleteGeolocationMaxMindKey)
-	router.Post("/email/test", h.TestEmail)
-	router.Post("/sms/test", h.TestSMS)
-	router.Post("/storage/test", h.TestStorage)
-	router.Post("/geolocation/download", h.DownloadGeoLite2)
+	// Per route: the /settings group is shared with handlers open to every user.
+	admin := RequireServerAdmin(h.userQueries)
+	router.Get("/", admin, h.Get)
+	router.Put("/email", admin, h.UpdateEmail)
+	router.Put("/sms", admin, h.UpdateSMS)
+	router.Put("/storage", admin, h.UpdateStorage)
+	router.Put("/geolocation", admin, h.UpdateGeolocation)
+	router.Delete("/geolocation/maxmind-key", admin, h.DeleteGeolocationMaxMindKey)
+	router.Post("/email/test", admin, h.TestEmail)
+	router.Post("/sms/test", admin, h.TestSMS)
+	router.Post("/storage/test", admin, h.TestStorage)
+	router.Post("/geolocation/download", admin, h.DownloadGeoLite2)
 }
