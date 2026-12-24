@@ -1,13 +1,13 @@
 package middleware
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"strconv"
+	"fmt"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
@@ -24,13 +24,22 @@ func signingKey() []byte {
 	return []byte(config.Data().JWTSecret)
 }
 
-// MyCustomClaims represents JWT token claims
-type MyCustomClaims struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	Email          string `json:"email"`
-	AccountID      string `json:"account_id,omitempty"`
-	OrganizationID string `json:"organization_id,omitempty"`
+// Values of Claims.Type.
+const (
+	TokenAccess  = "access"
+	TokenRefresh = "refresh"
+)
+
+const accessTokenTTL = 15 * time.Minute
+
+// RefreshTokenTTL is the lifetime of a refresh token.
+const RefreshTokenTTL = 7 * 24 * time.Hour
+
+// Claims are the claims of an access or a refresh token: the subject is the user.
+type Claims struct {
+	Type           string `json:"typ"`
+	OrgID          string `json:"org"`
+	SessionVersion int    `json:"sv"` // the token works while the user has the same one
 	jwt.RegisteredClaims
 }
 
@@ -47,83 +56,44 @@ func SetAPIKeyValidator(validator APIKeyValidator) {
 	apiKeyValidator = validator
 }
 
-// CreateTokenWithOrg generates JWT access token with claims and organization ID (15 minutes)
-func CreateTokenWithOrg(user *models.User, organizationID string) (string, error) {
-	claims := MyCustomClaims{
-		ID:             user.ID,
-		Name:           user.Name,
-		Email:          user.Email,
-		AccountID:      user.AccountID,
-		OrganizationID: organizationID,
+// NewToken returns a signed token of the given type and its id.
+func NewToken(typ, userID, orgID string, sessionVersion int) (raw, id string, err error) {
+	ttl := accessTokenTTL
+	if typ == TokenRefresh {
+		ttl = RefreshTokenTTL
+	}
+
+	now := time.Now()
+	claims := Claims{
+		Type:           typ,
+		OrgID:          orgID,
+		SessionVersion: sessionVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
-			// Keep user ID also in standard `jti` so callers/tests using RegisteredClaims.ID work.
-			ID:        user.ID,
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(15 * time.Minute)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			NotBefore: jwt.NewNumericDate(time.Now()),
+			Subject:   userID,
+			ID:        uuid.NewV4().String(),
+			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
+			IssuedAt:  jwt.NewNumericDate(now),
+			NotBefore: jwt.NewNumericDate(now),
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(signingKey())
+	raw, err = jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(signingKey())
+	return raw, claims.ID, err
 }
 
-// RefreshTokenTTL is the lifetime of a refresh token.
-const RefreshTokenTTL = 7 * 24 * time.Hour
-
-// CreateRefreshToken generates JWT refresh token
-func CreateRefreshToken(userID string) (string, error) {
-	// Include a unique ID so tokens differ even if issued within the same second.
-	// ValidateRefreshToken reads the exact issue time from it: `iat` has whole seconds only.
-	nonce := strconv.FormatInt(time.Now().UnixNano(), 10)
-	claims := jwt.RegisteredClaims{
-		Subject:   userID,
-		ID:        nonce,
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(RefreshTokenTTL)),
-		IssuedAt:  jwt.NewNumericDate(time.Now()),
-		NotBefore: jwt.NewNumericDate(time.Now()),
-	}
-
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(signingKey())
-}
-
-// ValidateRefreshToken validates refresh token and returns user ID and issue time
-func ValidateRefreshToken(tokenString string) (string, time.Time, error) {
-	token, err := jwt.ParseWithClaims(tokenString, &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
+// ParseToken checks a token of the given type and returns its claims. It does not know if
+// the session has ended.
+func ParseToken(raw, typ string) (*Claims, error) {
+	claims := &Claims{}
+	_, err := jwt.ParseWithClaims(raw, claims, func(*jwt.Token) (any, error) {
 		return signingKey(), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
-		return "", time.Time{}, errors.New("invalid refresh token")
+		return nil, err
 	}
-
-	claims, ok := token.Claims.(*jwt.RegisteredClaims)
-	if !ok || !token.Valid {
-		return "", time.Time{}, errors.New("invalid refresh token")
+	if claims.Type != typ {
+		return nil, fmt.Errorf("token type is %q, want %q", claims.Type, typ)
 	}
-
-	nanos, err := strconv.ParseInt(claims.ID, 10, 64)
-	if err != nil {
-		return "", time.Time{}, errors.New("invalid refresh token")
-	}
-
-	return claims.Subject, time.Unix(0, nanos), nil
-}
-
-// ValidateToken parses and validates JWT token
-func ValidateToken(tokenString string) (*MyCustomClaims, error) {
-	token, err := jwt.ParseWithClaims(tokenString, &MyCustomClaims{}, func(token *jwt.Token) (any, error) {
-		return signingKey(), nil
-	})
-	if err != nil {
-		return nil, errors.New("unauthorized")
-	}
-
-	claims, ok := token.Claims.(*MyCustomClaims)
-	if !ok || !token.Valid {
-		return nil, errors.New("unauthorized")
-	}
-
 	return claims, nil
 }
 
@@ -184,46 +154,46 @@ func keyPrincipal(apiKey string) (authz.Principal, error) {
 	return authz.Principal{OrgID: key.AccountID, Kind: authz.KindAPIKey}, nil
 }
 
-type issuedAtKey struct{}
+// ErrSessionEnded means that the session of the token has ended, maybe while the request was running.
+var ErrSessionEnded = webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "Your session has ended. Please sign in again.")
 
-// TokenIssuedAt is when the access token of the request was issued, in whole seconds;
-// zero for an API key.
-func TokenIssuedAt(c fiber.Ctx) time.Time {
-	return fiber.Locals[time.Time](c, issuedAtKey{})
+type sessionVersionKey struct{}
+
+// SessionVersion is the session version in the access token of the request; zero for an API key.
+func SessionVersion(c fiber.Ctx) int {
+	return fiber.Locals[int](c, sessionVersionKey{})
 }
 
 // tokenPrincipal returns the principal of an access token. The rights come from the database
-// on every request, so a removed member loses them while the token is still valid.
+// on every request, so a removed member loses them while the token is still valid. The session
+// version comes with them, so a password change ends the old tokens at once.
 func tokenPrincipal(c fiber.Ctx) (authz.Principal, error) {
-	claims, err := ValidateToken(strings.TrimPrefix(c.Get("Authorization"), "Bearer "))
-	if err != nil {
+	claims, err := ParseToken(strings.TrimPrefix(c.Get("Authorization"), "Bearer "), TokenAccess)
+	if err != nil || claims.Subject == "" || claims.OrgID == "" {
 		return authz.Principal{}, fiber.ErrUnauthorized
 	}
 
-	// The organization the user has switched to, else the one they open after signing in.
-	orgID := cmp.Or(claims.OrganizationID, claims.AccountID)
-	if claims.ID == "" || orgID == "" {
-		return authz.Principal{}, fiber.ErrUnauthorized
-	}
-
-	principal, err := memberPrincipal(c, orgID, claims.ID)
+	principal, sessionVersion, err := memberPrincipal(c, claims.OrgID, claims.Subject)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return authz.Principal{}, webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "You no longer have access to this organization")
 	}
 	if err != nil {
 		return authz.Principal{}, err
 	}
+	if claims.SessionVersion != sessionVersion {
+		return authz.Principal{}, ErrSessionEnded
+	}
 
-	c.Locals(issuedAtKey{}, claims.IssuedAt.Time)
+	c.Locals(sessionVersionKey{}, sessionVersion)
 	return principal, nil
 }
 
-// memberPrincipal returns the user as a member of the organization. The error wraps
-// pgx.ErrNoRows if the user is not in it.
-func memberPrincipal(c fiber.Ctx, orgID, userID string) (authz.Principal, error) {
+// memberPrincipal returns the user as a member of the organization, and the session version
+// of the user. The error wraps pgx.ErrNoRows if the user is not in it.
+func memberPrincipal(c fiber.Ctx, orgID, userID string) (authz.Principal, int, error) {
 	membership, err := queries.DB.MembershipQueries.Resolve(c.Context(), orgID, userID)
 	if err != nil {
-		return authz.Principal{}, err
+		return authz.Principal{}, 0, err
 	}
 	return authz.Principal{
 		UserID:      userID,
@@ -231,7 +201,7 @@ func memberPrincipal(c fiber.Ctx, orgID, userID string) (authz.Principal, error)
 		Role:        membership.Role,
 		ServerAdmin: membership.ServerAdmin,
 		Kind:        authz.KindUser,
-	}, nil
+	}, membership.SessionVersion, nil
 }
 
 // PathOrganization makes the organization from the path the one of the request, with the role
@@ -251,7 +221,7 @@ func PathOrganization(c fiber.Ctx) error {
 		return fiber.ErrNotFound
 	}
 
-	principal, err := memberPrincipal(c, orgID, current.UserID)
+	principal, _, err := memberPrincipal(c, orgID, current.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fiber.ErrNotFound
 	}

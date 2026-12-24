@@ -14,7 +14,6 @@ import (
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -31,8 +30,7 @@ func useDB(t *testing.T, pool *pgxpool.Pool) {
 func TestOrganizationHandler_CRUD(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	orgQ := queries.NewOrganizationQueries(pool)
-	userQ := queries.NewUserQueries(pool)
-	h := NewOrganizationHandler(orgQ, userQ)
+	h := NewOrganizationHandler(orgQ)
 
 	nonExistingOrgID := "11111111-1111-1111-1111-111111111111"
 
@@ -198,13 +196,13 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	testutil.UseRedis(t)
 	useDB(t, pool)
 	orgQ := queries.NewOrganizationQueries(pool)
-	h := NewOrganizationHandler(orgQ, queries.NewUserQueries(pool))
+	h := NewOrganizationHandler(orgQ)
 	admin := testutil.AdminUser
 	org := &models.Organization{ID: uuid.NewString(), Name: "Switch Org"}
 	if err := orgQ.CreateOrganization(t.Context(), org, admin.ID); err != nil {
 		t.Fatalf("create organization: %v", err)
 	}
-	token, err := middleware.CreateTokenWithOrg(&models.User{ID: admin.ID, AccountID: admin.AccountID}, "")
+	token, _, err := middleware.NewToken(middleware.TokenAccess, admin.ID, admin.AccountID, 1)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}
@@ -227,7 +225,7 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	}
 
 	assertStatus(http.StatusOK)
-	if err := services.EndUserSessions(admin.ID); err != nil {
+	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET session_version = session_version + 1 WHERE id = $1`, admin.ID); err != nil {
 		t.Fatalf("end sessions: %v", err)
 	}
 	assertStatus(http.StatusUnauthorized)

@@ -108,7 +108,7 @@ func newApp(d deps) *fiber.App {
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
 		Events:         api.NewEventHandler(d.pool),
-		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
+		Organizations:  api.NewOrganizationHandler(organizationQueries),
 		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
 		Users:          api.NewUserHandler(userQueries),

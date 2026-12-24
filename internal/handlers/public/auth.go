@@ -1,18 +1,13 @@
 package handlers
 
 import (
-	"encoding/base64"
 	"errors"
-	"fmt"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/pquerna/otp"
+	"github.com/jackc/pgx/v5"
 	"github.com/pquerna/otp/totp"
 	goredis "github.com/redis/go-redis/v9"
-	"github.com/skip2/go-qrcode"
 
-	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -21,6 +16,16 @@ import (
 	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+// Errors that more than one handler answers with.
+var (
+	errEmailNotConfigured  = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, msgEmailNotConfigured)
+	errInvalidCredentials  = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalidCredentials, "Invalid email or password")
+	errInvalid2FACode      = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalid2FACode, "Invalid 2FA code")
+	errInvalidPassword     = webutil.NewError(fiber.StatusBadRequest, webutil.CodeCurrentPasswordInvalid, "Invalid password")
+	errLinkInvalid         = webutil.NewError(fiber.StatusBadRequest, webutil.CodeTokenInvalid, "Invalid or expired token")
+	errRefreshTokenRevoked = webutil.NewError(fiber.StatusUnauthorized, webutil.CodeTokenInvalid, "Refresh token not found or revoked")
 )
 
 // SignUp handles user registration
@@ -39,12 +44,12 @@ func SignUp(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 	if hasUsers && !authMailer.Ready() {
-		return webutil.Response(c, fiber.StatusServiceUnavailable, msgEmailNotConfigured, nil)
+		return errEmailNotConfigured
 	}
 
 	existingUser, _ := queries.DB.GetUserByEmail(ctx, request.Email)
 	if existingUser != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "User with this email already exists", nil)
+		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailTaken, "User with this email already exists")
 	}
 
 	hashedPassword, err := password.GeneratePassword(request.Password)
@@ -86,7 +91,7 @@ func VerifyEmail(c fiber.Ctx) error {
 
 	userID, err := queries.DB.ValidateEmailVerificationToken(ctx, token)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid or expired token", nil)
+		return errLinkInvalid
 	}
 
 	// Mark email as verified
@@ -120,7 +125,6 @@ func SignIn(c fiber.Ctx) error {
 	}
 
 	ctx := c.Context()
-	startedAt := time.Now()
 
 	user, err := queries.DB.GetUserByEmail(ctx, request.Email)
 	hash := absentUserHash
@@ -130,7 +134,7 @@ func SignIn(c fiber.Ctx) error {
 
 	// Verify password
 	if !comparePasswords(hash, request.Password) || err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid email or password", nil)
+		return errInvalidCredentials
 	}
 
 	// Check if email is verified
@@ -140,7 +144,7 @@ func SignIn(c fiber.Ctx) error {
 			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to send verification email")
 			message = "Please verify your email before logging in. The email could not be sent. Try again later."
 		}
-		return webutil.Response(c, fiber.StatusBadRequest, message, nil)
+		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailNotVerified, message)
 	}
 
 	// Check 2FA if enabled
@@ -154,7 +158,7 @@ func SignIn(c fiber.Ctx) error {
 		// Validate TOTP code
 		valid := totp.Validate(request.Code, user.OTPSecret)
 		if !valid {
-			return webutil.Response(c, fiber.StatusBadRequest, "Invalid 2FA code", nil)
+			return errInvalid2FACode
 		}
 	}
 
@@ -164,21 +168,17 @@ func SignIn(c fiber.Ctx) error {
 	}
 
 	// Create tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(user, "", startedAt)
-	if errors.Is(err, services.ErrSessionEnded) {
-		// The password was reset after it had been read above.
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid email or password", nil)
+	accessToken, refreshToken, err := services.IssueAuthTokens(ctx, user.ID, "", user.SessionVersion)
+	if errors.Is(err, middleware.ErrSessionEnded) {
+		// The password was changed after it had been read above.
+		return errInvalidCredentials
 	}
 	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	return webutil.Response(c, fiber.StatusOK, "Login Successfully", map[string]string{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"token_type":    "Bearer",
-	})
+	return respondWithTokens(c, "Login Successfully", accessToken, refreshToken)
 }
 
 // SignOut logs out user and invalidates refresh token
@@ -192,7 +192,7 @@ func SignOut(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
 	}
 
-	invalidateRefreshToken(req.RefreshToken)
+	revokeRefreshToken(req.RefreshToken)
 	return webutil.Response(c, fiber.StatusOK, "Logout Successfully", nil)
 }
 
@@ -212,35 +212,28 @@ func RefreshToken(c fiber.Ctx) error {
 	}
 
 	// Validate refresh token
-	userID, issuedAt, err := middleware.ValidateRefreshToken(req.RefreshToken)
+	claims, err := middleware.ParseToken(req.RefreshToken, middleware.TokenRefresh)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Invalid refresh token", nil)
+		return webutil.NewError(fiber.StatusUnauthorized, webutil.CodeTokenInvalid, "Invalid refresh token")
 	}
 
 	// Check if token exists in Redis
-	refreshKey := fmt.Sprintf("refresh_token:%s", req.RefreshToken)
-	storedUserID, err := redis.Conn.Get(refreshKey).Result()
-	if err != nil && !errors.Is(err, goredis.Nil) {
+	refreshKey := services.RefreshTokenKey(claims.ID)
+	err = redis.Conn.Get(refreshKey).Err()
+	if errors.Is(err, goredis.Nil) {
+		return errRefreshTokenRevoked
+	}
+	if err != nil {
 		// Not 401: the web app signs the user out on it, and the token may be good.
 		logging.Log.Err(err).Msg("Failed to read the refresh token")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
-	if err != nil || storedUserID != userID {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Refresh token not found or revoked", nil)
-	}
 
-	ctx := c.Context()
-
-	user, err := queries.DB.GetUserByID(ctx, userID)
-	if err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	newAccessToken, newRefreshToken, err := services.IssueAuthTokens(user, "", issuedAt)
-	if errors.Is(err, services.ErrSessionEnded) {
-		invalidateRefreshToken(req.RefreshToken)
-		return webutil.Response(c, fiber.StatusUnauthorized, "Refresh token not found or revoked", nil)
+	// The user stays in the organization of the token while they are a member of it.
+	newAccessToken, newRefreshToken, err := services.IssueAuthTokens(c.Context(), claims.Subject, claims.OrgID, claims.SessionVersion)
+	if errors.Is(err, middleware.ErrSessionEnded) {
+		revokeRefreshToken(req.RefreshToken)
+		return errRefreshTokenRevoked
 	}
 	if err != nil {
 		logging.Log.Err(err).Send()
@@ -255,15 +248,11 @@ func RefreshToken(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 	if deleted == 0 {
-		invalidateRefreshToken(newRefreshToken)
-		return webutil.Response(c, fiber.StatusUnauthorized, "Refresh token not found or revoked", nil)
+		revokeRefreshToken(newRefreshToken)
+		return errRefreshTokenRevoked
 	}
 
-	return webutil.Response(c, fiber.StatusOK, "Token refreshed", map[string]string{
-		"access_token":  newAccessToken,
-		"refresh_token": newRefreshToken,
-		"token_type":    "Bearer",
-	})
+	return respondWithTokens(c, "Token refreshed", newAccessToken, newRefreshToken)
 }
 
 // ForgotPassword handles password reset request
@@ -274,7 +263,7 @@ func ForgotPassword(c fiber.Ctx) error {
 	}
 
 	if !authMailer.Ready() {
-		return webutil.Response(c, fiber.StatusServiceUnavailable, msgEmailNotConfigured, nil)
+		return errEmailNotConfigured
 	}
 
 	// In the background, so that the response time does not reveal if the user exists.
@@ -283,7 +272,7 @@ func ForgotPassword(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "If the email exists, a password reset link has been sent", nil)
 }
 
-// ResetPassword handles password reset confirmation
+// ResetPassword handles password reset confirmation. It ends all sessions of the user.
 func ResetPassword(c fiber.Ctx) error {
 	request := &models.ResetPassword{}
 	if err := parseAndValidate(c, request); err != nil {
@@ -292,9 +281,9 @@ func ResetPassword(c fiber.Ctx) error {
 
 	ctx := c.Context()
 
-	userID, err := queries.DB.ValidatePasswordResetToken(ctx, request.Token)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid or expired token", nil)
+	// A bad link must not cost a bcrypt hash.
+	if _, err := queries.DB.ValidatePasswordResetToken(ctx, request.Token); err != nil {
+		return errLinkInvalid
 	}
 
 	hashedPassword, err := password.GeneratePassword(request.NewPassword)
@@ -303,139 +292,16 @@ func ResetPassword(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	if err := queries.DB.UpdatePassword(ctx, userID, hashedPassword); err != nil {
+	userID, err := queries.DB.ResetPassword(ctx, request.Token, hashedPassword)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errLinkInvalid
+	}
+	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	// After the password change, so that the old password cannot open a session past the cutoff.
-	// Before the token is marked as used, so that the same link works again if this fails.
-	if err := services.EndUserSessions(userID); err != nil {
-		logging.Log.Err(err).Str("user_id", userID).Msg("Failed to end the sessions after a password reset")
-		return webutil.Response(c, fiber.StatusInternalServerError, "The password was changed, but the old sessions are still active. Please try again.", nil)
-	}
-
-	// The other links in the mailbox must not change the new password.
-	if err := queries.DB.MarkUserPasswordResetTokensAsUsed(ctx, userID); err != nil {
-		logging.Log.Err(err).Msg("Failed to mark tokens as used")
 	}
 
 	logging.Log.Info().Str("user_id", userID).Msg("Password reset successfully")
 
 	return webutil.Response(c, fiber.StatusOK, "Password reset successfully", nil)
-}
-
-// Enable2FA enables 2FA for authenticated user
-func Enable2FA(c fiber.Ctx) error {
-	request := &models.Enable2FA{}
-	if err := parseAndValidate(c, request); err != nil {
-		return err
-	}
-
-	userID := authz.From(c).UserID
-	ctx := c.Context()
-
-	user, err := queries.DB.GetUserByID(ctx, userID)
-	if err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	if !password.ComparePasswords(user.Password, request.Password) {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid password", nil)
-	}
-
-	// Generate TOTP secret
-	key, err := totp.Generate(totp.GenerateOpts{
-		Issuer:      "goSign",
-		AccountName: user.Email,
-		Period:      30,
-		Digits:      otp.DigitsSix,
-		Algorithm:   otp.AlgorithmSHA1,
-	})
-	if err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	// Generate QR code
-	qrImage, err := qrcode.Encode(key.URL(), qrcode.Medium, 256)
-	if err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	qrBase64 := base64.StdEncoding.EncodeToString(qrImage)
-
-	logging.Log.Info().Str("user_id", userID).Msg("2FA setup initiated")
-
-	return webutil.Response(c, fiber.StatusOK, "Scan the QR code with your authenticator app", &models.TwoFactorSetupResponse{
-		Secret: key.Secret(),
-		QRCode: fmt.Sprintf("data:image/png;base64,%s", qrBase64),
-	})
-}
-
-// Verify2FA verifies and activates 2FA
-func Verify2FA(c fiber.Ctx) error {
-	var request struct {
-		Code   string `json:"code" validate:"required"`
-		Secret string `json:"secret" validate:"required"`
-	}
-	if err := parseAndValidate(c, &request); err != nil {
-		return err
-	}
-
-	userID := authz.From(c).UserID
-	ctx := c.Context()
-
-	valid := totp.Validate(request.Code, request.Secret)
-	if !valid {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid 2FA code", nil)
-	}
-
-	if err := queries.DB.Enable2FA(ctx, userID, request.Secret); err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	logging.Log.Info().Str("user_id", userID).Msg("2FA enabled successfully")
-
-	return webutil.Response(c, fiber.StatusOK, "2FA enabled successfully", nil)
-}
-
-// Disable2FA disables 2FA for authenticated user
-func Disable2FA(c fiber.Ctx) error {
-	request := &models.Disable2FA{}
-	if err := parseAndValidate(c, request); err != nil {
-		return err
-	}
-
-	userID := authz.From(c).UserID
-	ctx := c.Context()
-
-	user, err := queries.DB.GetUserByID(ctx, userID)
-	if err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	if !password.ComparePasswords(user.Password, request.Password) {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid password", nil)
-	}
-
-	// Verify 2FA code
-	valid := totp.Validate(request.Code, user.OTPSecret)
-	if !valid {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid 2FA code", nil)
-	}
-
-	// Disable 2FA
-	if err := queries.DB.Disable2FA(ctx, userID); err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	logging.Log.Info().Str("user_id", userID).Msg("2FA disabled successfully")
-
-	return webutil.Response(c, fiber.StatusOK, "2FA disabled successfully", nil)
 }

@@ -50,6 +50,50 @@ function clearTokensAndRedirect(): void {
 }
 
 /**
+ * Get the user id from a token. The signature is not checked, that is up to the server.
+ * @returns null if there is no token or it cannot be read
+ */
+function userIdOf(token: string | null): string | null {
+  try {
+    const payload = (token ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The user this tab has sent requests for, so whose data it shows. */
+let tabUserId: string | null = null;
+
+/**
+ * Tell if another tab has signed this user out or signed another one in. Then this tab must be
+ * reloaded: it shows data of the old user and would send requests as the new one.
+ * A tab that has sent nothing as a user, like the page of a signer, is never affected.
+ */
+export function userChanged(event: StorageEvent): boolean {
+  return tabUserId !== null && event.key === "access_token" && userIdOf(event.newValue) !== tabUserId;
+}
+
+/**
+ * Get the access token of the pair in the storage if it belongs to the user of the refresh token.
+ */
+function storedAccessToken(refreshToken: string): string | null {
+  const accessToken = localStorage.getItem("refresh_token") ? localStorage.getItem("access_token") : null;
+  return accessToken && userIdOf(accessToken) === userIdOf(refreshToken) ? accessToken : null;
+}
+
+/**
+ * Invalidate a refresh token on the server (optional, doesn't wait for the response)
+ */
+function revokeRefreshToken(refreshToken: string): void {
+  fetch(apiUrl("/auth/signout"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: refreshToken })
+  }).catch(() => {});
+}
+
+/**
  * Notify listeners (admin guard) that the cached role must be re-fetched
  */
 export function clearAdminCache(): void {
@@ -64,13 +108,8 @@ export async function logout(): Promise<void> {
   localStorage.removeItem("user_role");
   clearAdminCache();
 
-  // Try to invalidate refresh token on server (optional, don't wait for response)
   if (refreshToken) {
-    fetch(apiUrl("/auth/signout"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken })
-    }).catch(() => {});
+    revokeRefreshToken(refreshToken);
   }
 
   redirectToLogin();
@@ -83,14 +122,13 @@ const OTHER_TAB_POLL_MS = 50;
  * Get the access token of a pair that another tab has stored in place of the refused refresh token.
  * Tabs share one refresh token and it works once, so the refusal can arrive before the other tab
  * has stored its new pair.
- * @returns null if no new pair appears in time or the tokens are removed
+ * @returns null if no new pair of the same user appears in time
  */
 async function accessTokenFromOtherTab(refusedToken: string): Promise<string | null> {
   const deadline = Date.now() + OTHER_TAB_WAIT_MS;
   for (;;) {
-    const storedToken = localStorage.getItem("refresh_token");
-    if (storedToken !== refusedToken) {
-      return storedToken ? localStorage.getItem("access_token") : null;
+    if (localStorage.getItem("refresh_token") !== refusedToken) {
+      return storedAccessToken(refusedToken);
     }
     // A background tab may wake up late, so the storage is checked once more after the deadline.
     if (Date.now() >= deadline) {
@@ -132,8 +170,11 @@ async function refreshAccessToken(): Promise<string | null> {
           if (newToken) {
             return newToken;
           }
-          // Token is invalid, clear and redirect
-          clearTokensAndRedirect();
+          // Token is invalid, clear and redirect, unless another user has signed in meanwhile
+          const storedToken = localStorage.getItem("refresh_token");
+          if (!storedToken || storedToken === refreshToken) {
+            clearTokensAndRedirect();
+          }
         }
         return null;
       }
@@ -159,6 +200,15 @@ async function refreshAccessToken(): Promise<string | null> {
         // Don't redirect here - might be temporary issue with response format
         // Only redirect if we get 401/403 from the refresh endpoint itself
         return null;
+      }
+
+      // The user has signed out or got another pair while the server was answering:
+      // storing this one would bring the old session back.
+      if (localStorage.getItem("refresh_token") !== refreshToken) {
+        if (newRefreshToken) {
+          revokeRefreshToken(newRefreshToken);
+        }
+        return storedAccessToken(refreshToken);
       }
 
       localStorage.setItem("access_token", newAccessToken);
@@ -270,6 +320,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
       return createUnauthorizedResponse();
     }
 
+    tabUserId = userIdOf(token);
     const headers = mergeHeaders(options);
     headers.set("Authorization", `Bearer ${token.trim()}`);
     options.headers = headers;

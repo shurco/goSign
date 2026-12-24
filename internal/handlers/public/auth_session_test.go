@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
@@ -98,33 +97,14 @@ func TestResetPassword_EndsOldSessions(t *testing.T) {
 	}
 }
 
-func TestResetPassword_SessionsNotEnded(t *testing.T) {
-	useTestDB(t)
-	stub := testutil.UseRedis(t)
-	session := signInAs(t, testutil.User1.Email, "user123")
-	link := newResetToken(t, testutil.User1.ID)
-
-	stub.FailSet(errors.New("redis is down"))
-	status, body := resetWith(t, link, newPassword)
-	assertResponse(t, status, body, http.StatusInternalServerError, "The password was changed, but the old sessions are still active. Please try again.")
-
-	// The same link must work again, or nobody could end the old sessions.
-	stub.FailSet(nil)
-	status, body = resetWith(t, link, newPassword)
-	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
-	if status, body := refreshWith(t, session); status != http.StatusUnauthorized {
-		t.Errorf("old session: %d %s, want 401", status, body)
-	}
-}
-
 // The old password is right when it is compared, but the reset ends before the tokens are created.
 func TestSignIn_PasswordResetMeanwhile(t *testing.T) {
-	useTestDB(t)
+	pool := useTestDB(t)
 	testutil.UseRedis(t)
 	prev := comparePasswords
 	comparePasswords = func(hash, pwd string) bool {
 		ok := prev(hash, pwd)
-		if err := services.EndUserSessions(testutil.User1.ID); err != nil {
+		if _, err := pool.Exec(t.Context(), `UPDATE "user" SET session_version = session_version + 1 WHERE id = $1`, testutil.User1.ID); err != nil {
 			t.Errorf("end sessions: %v", err)
 		}
 		return ok

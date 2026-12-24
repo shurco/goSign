@@ -18,7 +18,7 @@ This document describes the testing strategy and guidelines for the goSign proje
 ### Backend (Go)
 
 ```bash
-# Everything (DB tests are skipped automatically if the test DB is down)
+# Everything (DB and Redis tests are skipped automatically if the test services are down)
 go test ./...
 
 # Single package
@@ -46,6 +46,16 @@ Each test gets its own database clone with:
 - fixtures from `fixtures/migration/` applied (separate goose history table)
 
 No manual migration step is needed for tests.
+
+### Test Redis
+
+Most tests use an in-memory stub (`testutil.UseRedis`). The ones that depend on Redis itself, such as the single use of a refresh token, call `testutil.NewTestRedis` and connect to `127.0.0.1:6390` with the password `stand`. Without it they are **skipped** locally and **fail** when `CI=true`.
+
+```bash
+docker run -d --name gosign-test-redis \
+  -p 127.0.0.1:6390:6379 redis:7-alpine \
+  redis-server --requirepass stand
+```
 
 ### Frontend (Svelte)
 
@@ -121,7 +131,7 @@ Covered security features:
 
 GitHub Actions workflows:
 
-- **test.yml** - golangci-lint + `go test -race ./...` (with the 5453 test database service) and frontend `check`/`lint`/`test`
+- **test.yml** - golangci-lint + `go test -race ./...` (with the test database on 5453 and the test Redis on 6390) and frontend `check`/`lint`/`test`
 - **analyze.yml** - CodeQL static analysis
 - **release.yml** - goreleaser builds on tags
 

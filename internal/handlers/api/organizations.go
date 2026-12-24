@@ -1,8 +1,6 @@
 package api
 
 import (
-	"errors"
-
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
@@ -18,14 +16,12 @@ import (
 // OrganizationHandler handles organization-related requests
 type OrganizationHandler struct {
 	organizationQueries *queries.OrganizationQueries
-	userQueries         *queries.UserQueries
 }
 
 // NewOrganizationHandler creates a new organization handler
-func NewOrganizationHandler(organizationQueries *queries.OrganizationQueries, userQueries *queries.UserQueries) *OrganizationHandler {
+func NewOrganizationHandler(organizationQueries *queries.OrganizationQueries) *OrganizationHandler {
 	return &OrganizationHandler{
 		organizationQueries: organizationQueries,
-		userQueries:         userQueries,
 	}
 }
 
@@ -215,18 +211,6 @@ func (h *OrganizationHandler) DeleteOrganization(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Organization deleted successfully", nil)
 }
 
-// issueSwitchTokens exchanges the access token of the request for a new token pair.
-func issueSwitchTokens(c fiber.Ctx, user *queries.UserRecord, orgID string) (access, refresh string, err error) {
-	access, refresh, err = services.IssueAuthTokens(user, orgID, middleware.TokenIssuedAt(c))
-	if errors.Is(err, services.ErrSessionEnded) {
-		return "", "", fiber.NewError(fiber.StatusUnauthorized, "Unauthorized")
-	}
-	if err != nil {
-		return "", "", fiber.NewError(fiber.StatusInternalServerError, err.Error())
-	}
-	return access, refresh, nil
-}
-
 // SwitchOrganization switches the current user's context to a different organization. Admin only.
 // @Summary Switch organization context
 // @Description Switch to a different organization and get new access tokens (administrators only)
@@ -241,10 +225,6 @@ func issueSwitchTokens(c fiber.Ctx, user *queries.UserRecord, orgID string) (acc
 // @Router /v1/company/{organization_id}/switch [post]
 func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 	principal := authz.From(c)
-	userRecord, err := h.userQueries.GetUserByID(c.Context(), principal.UserID)
-	if err != nil || userRecord == nil {
-		return webutil.Response(c, fiber.StatusUnauthorized, "User not found", nil)
-	}
 
 	// Get organization details
 	org, err := h.organizationQueries.GetOrganization(c.Context(), principal.OrgID)
@@ -257,7 +237,7 @@ func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
 	}
 
-	accessToken, refreshToken, err := issueSwitchTokens(c, userRecord, principal.OrgID)
+	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), principal.UserID, principal.OrgID, middleware.SessionVersion(c))
 	if err != nil {
 		return err
 	}
@@ -284,12 +264,7 @@ func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/switch [post]
 func (h *OrganizationHandler) ExitOrganization(c fiber.Ctx) error {
-	userRecord, err := h.userQueries.GetUserByID(c.Context(), authz.From(c).UserID)
-	if err != nil || userRecord == nil {
-		return webutil.Response(c, fiber.StatusUnauthorized, "User not found", nil)
-	}
-
-	accessToken, refreshToken, err := issueSwitchTokens(c, userRecord, "")
+	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), authz.From(c).UserID, "", middleware.SessionVersion(c))
 	if err != nil {
 		return err
 	}

@@ -24,6 +24,17 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Test Redis expected by internal/testutil (127.0.0.1:6390, password "stand").
+      redis:
+        image: redis:7-alpine
+        command: redis-server --requirepass stand
+        ports:
+          - 6390:6379
+        options: >-
+          --health-cmd "redis-cli -a stand ping | grep PONG"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

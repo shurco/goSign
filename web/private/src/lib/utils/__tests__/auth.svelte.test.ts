@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchWithAuth, setAuthNavigate } from "../auth";
+import { fetchWithAuth, setAuthNavigate, userChanged } from "../auth";
+
+/** A token as the server makes it: only the claims matter here. */
+const tokenOf = (user: string, id = "1") => `header.${btoa(JSON.stringify({ sub: user, jti: id }))}.signature`;
 
 // Another tab has used the shared refresh token first: the server refuses it here.
 describe("refresh refused with 401", () => {
@@ -94,4 +97,141 @@ describe("refresh refused with 401", () => {
     expect(status()).toBe(401);
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin");
   });
+
+  it("leaves the pair of another user alone and does not repeat the request", async () => {
+    store.set("refresh_token", tokenOf("ann"));
+    const requests = vi.fn(globalThis.fetch);
+    vi.stubGlobal("fetch", requests);
+    setTimeout(() => {
+      store.set("access_token", tokenOf("bob"));
+      store.set("refresh_token", tokenOf("bob", "2"));
+    }, 200);
+
+    const status = request();
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(status()).toBe(401);
+    expect(requests.mock.calls.map(([url]) => url)).toEqual(["/v1/templates", "/v1/auth/refresh"]);
+    expect(store.get("refresh_token")).toBe(tokenOf("bob", "2"));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+// The session in this browser has changed while the server was answering the refresh.
+describe("refresh answered with 200", () => {
+  let store: Map<string, string>;
+  let sent: { url: string; token?: string; authorization: string | null }[];
+  let whileRefreshing: () => void;
+
+  beforeEach(() => {
+    store = new Map([
+      ["access_token", tokenOf("ann", "expired")],
+      ["refresh_token", tokenOf("ann", "sent")]
+    ]);
+    sent = [];
+    whileRefreshing = () => {};
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
+    });
+    vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+      const authorization = new Headers(options.headers).get("Authorization");
+      sent.push({
+        url,
+        authorization,
+        token: options.body ? JSON.parse(String(options.body)).refresh_token : undefined
+      });
+      if (url === "/v1/auth/refresh") {
+        whileRefreshing();
+        const data = { access_token: tokenOf("ann", "fresh access"), refresh_token: tokenOf("ann", "fresh refresh") };
+        return new Response(JSON.stringify({ data }));
+      }
+      return new Response("{}", { status: authorization === `Bearer ${tokenOf("ann", "expired")}` ? 401 : 200 });
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const revoked = () => sent.filter(({ url }) => url === "/v1/auth/signout").map(({ token }) => token);
+
+  it("stores the new pair", async () => {
+    const response = await fetchWithAuth("/v1/templates");
+
+    expect(response.status).toBe(200);
+    expect(store.get("refresh_token")).toBe(tokenOf("ann", "fresh refresh"));
+    expect(revoked()).toEqual([]);
+  });
+
+  it("does not sign the user in again after a sign-out", async () => {
+    whileRefreshing = () => store.clear();
+
+    const response = await fetchWithAuth("/v1/templates");
+
+    expect(response.status).toBe(401);
+    expect(store.size).toBe(0);
+    expect(revoked()).toEqual([tokenOf("ann", "fresh refresh")]);
+  });
+
+  it("goes on with the pair the same user got in another tab", async () => {
+    whileRefreshing = () => {
+      store.set("access_token", tokenOf("ann", "other tab"));
+      store.set("refresh_token", tokenOf("ann", "other tab"));
+    };
+
+    const response = await fetchWithAuth("/v1/templates");
+
+    expect(response.status).toBe(200);
+    expect(sent.at(-1)?.authorization).toBe(`Bearer ${tokenOf("ann", "other tab")}`);
+    expect(store.get("refresh_token")).toBe(tokenOf("ann", "other tab"));
+    expect(revoked()).toEqual([tokenOf("ann", "fresh refresh")]);
+  });
+
+  it("does not repeat the request as another user", async () => {
+    whileRefreshing = () => {
+      store.set("access_token", tokenOf("bob"));
+      store.set("refresh_token", tokenOf("bob"));
+    };
+
+    const response = await fetchWithAuth("/v1/templates");
+
+    expect(response.status).toBe(401);
+    expect(sent.filter(({ url }) => url === "/v1/templates")).toHaveLength(1);
+    expect(store.get("refresh_token")).toBe(tokenOf("bob"));
+    expect(revoked()).toEqual([tokenOf("ann", "fresh refresh")]);
+  });
+});
+
+describe("userChanged", () => {
+  const event = (key: string, newValue: string | null) => new StorageEvent("storage", { key, newValue });
+
+  beforeEach(async () => {
+    const store = new Map([["access_token", tokenOf("ann")]]);
+    vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null });
+    vi.stubGlobal("fetch", async () => new Response("{}"));
+    await fetchWithAuth("/v1/templates"); // the tab now shows data of ann
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["another user signs in", "access_token", tokenOf("bob"), true],
+    ["the user signs out", "access_token", null, true],
+    ["the token is refreshed", "access_token", tokenOf("ann", "2"), false],
+    ["something else changes", "locale", "ru", false]
+  ])("%s", (_, key, value, want) => {
+    expect(userChanged(event(key, value))).toBe(want);
+  });
+});
+
+// A signer has no account: their page must not lose what they have typed.
+it("userChanged ignores a tab that has sent nothing as a user", async () => {
+  vi.resetModules();
+  const fresh = await import("../auth");
+
+  expect(fresh.userChanged(new StorageEvent("storage", { key: "access_token", newValue: tokenOf("bob") }))).toBe(false);
 });

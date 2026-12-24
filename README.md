@@ -344,6 +344,7 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | POST | `/v1/auth/password/forgot` | Send a password reset link |
 | POST | `/v1/auth/password/reset` | Set a new password |
 | GET | `/v1/users/me` | Current user |
+| POST | `/v1/users/me/password` | Change the own password, returns a new pair of tokens |
 | PUT | `/v1/settings/i18n/user/locale` | Set the user's language |
 
 ### Templates

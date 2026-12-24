@@ -181,7 +181,7 @@ func GoogleCallback(c fiber.Ctx) error {
 	}
 
 	// Create JWT tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(user, "", time.Now())
+	accessToken, refreshToken, err := services.IssueAuthTokens(ctx, user.ID, "", user.SessionVersion)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
@@ -333,7 +333,7 @@ func GitHubCallback(c fiber.Ctx) error {
 	}
 
 	// Create JWT tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(user, "", time.Now())
+	accessToken, refreshToken, err := services.IssueAuthTokens(ctx, user.ID, "", user.SessionVersion)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}

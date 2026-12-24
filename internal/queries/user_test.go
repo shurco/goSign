@@ -189,6 +189,35 @@ func TestTokensValidOutsideUTC(t *testing.T) {
 	}
 }
 
+// The password was compared before somebody else has changed it, so the answer is too old to act on.
+func TestChangesOfStaleSession(t *testing.T) {
+	q, _ := emptyUserQueries(t)
+	user := createTestUser(t, q, "first@example.com")
+
+	version, err := q.UpdatePassword(t.Context(), user.ID, "second", user.SessionVersion)
+	if err != nil || version != user.SessionVersion+1 {
+		t.Fatalf("update password: version = %d, %v, want %d", version, err, user.SessionVersion+1)
+	}
+
+	for name, change := range map[string]func() (int, error){
+		"password":    func() (int, error) { return q.UpdatePassword(t.Context(), user.ID, "third", user.SessionVersion) },
+		"2FA enable":  func() (int, error) { return q.Enable2FA(t.Context(), user.ID, "secret", user.SessionVersion) },
+		"2FA disable": func() (int, error) { return q.Disable2FA(t.Context(), user.ID, user.SessionVersion) },
+	} {
+		if _, err := change(); !errors.Is(err, pgx.ErrNoRows) {
+			t.Errorf("%s: err = %v, want pgx.ErrNoRows", name, err)
+		}
+	}
+
+	got, err := q.GetUserByID(t.Context(), user.ID)
+	if err != nil {
+		t.Fatalf("get user: %v", err)
+	}
+	if got.Password != "second" || got.OTPEnabled || got.SessionVersion != version {
+		t.Errorf("password = %q, 2FA = %t, version = %d, want second, false, %d", got.Password, got.OTPEnabled, got.SessionVersion, version)
+	}
+}
+
 func TestHasRecentEmailVerificationToken(t *testing.T) {
 	q, _ := emptyUserQueries(t)
 	user := createTestUser(t, q, "first@example.com")
