@@ -99,7 +99,6 @@ Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes)
 
 - **useCurrentUser** - Shared current user state for layout components (Sidebar, SettingsSidebar); restored from sessionStorage to avoid re-fetching between layouts. Exposes `userData`, `isAdmin`, `loadUserData`, `clearUser`.
 - **useConditions** - Conditional field logic evaluation (show/hide/require/disable). Covered by unit tests.
-- **useFormulas** - Formula parsing and calculation for computed fields. Covered by unit tests.
 - **ui** - Shared UI actions (dropdowns, click-outside, etc.).
 
 ## Domain Layer
@@ -112,7 +111,6 @@ Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes)
 - **List** - Field list with grouping
 - **Contenteditable** - Inline text editing
 - **ConditionBuilder** - Visual editor for conditional field logic
-- **FormulaBuilder** - Visual editor for calculated fields
 - **SigningModeSelector** - Signing mode (Parallel / Sequential) with i18n; optional `hideOrderList` to control order via parent
 - **inputs/** - Type-specific inputs (Cells, Date, File, Select, Signature, Text)
 
@@ -173,7 +171,6 @@ Pages live in `web/private/src/lib/pages/` as plain components; `web/private/src
 
 Unit tests live next to the code in `__tests__/` directories and run with Vitest (`bun run test`):
 - `composables/__tests__/useConditions.svelte.test.ts`
-- `composables/__tests__/useFormulas.svelte.test.ts`
 - `i18n/__tests__/i18n.spec.ts`
 
 Type checking: `bun run check` (svelte-check). Linting: `bun run lint` (Prettier + ESLint).

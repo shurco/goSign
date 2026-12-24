@@ -121,18 +121,7 @@
       "addCondition": "Add Condition",
       "addGroup": "Add Group"
     },
-    "type_value": "Type value",
-    "formula": {
-      "title": "Formula",
-      "description": "Use field IDs and operators to compute a value. Click fields and functions below to insert.",
-      "expression": "Formula",
-      "placeholder": "Enter formula (e.g., field_1 + field_2)",
-      "preview": "Preview",
-      "insertField": "Insert Field",
-      "functions": "Functions",
-      "examples": "Examples",
-      "noFields": "No number or text fields available."
-    }
+    "type_value": "Type value"
   },
   "signing": {
     "signing_date": "Signing Date",
