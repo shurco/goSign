@@ -6,36 +6,16 @@ import (
 	"github.com/signintech/gopdf"
 )
 
-func TestStandardFonts_SetNormalSetBold_fallback(t *testing.T) {
+// The fonts come from the binary, so documents look the same on every machine.
+func TestAddStandardFonts(t *testing.T) {
 	var p gopdf.GoPdf
 	p.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	// No TTF registered: exercise helvetica fallback branches.
-	f := standardFonts{NormalName: "Sans", BoldName: "Sans-Bold"}
-	f.SetNormal(&p, 10)
-	f.SetBold(&p, 12)
-}
-
-func TestStandardFonts_SetNormalSetBold_withTTF(t *testing.T) {
-	var p gopdf.GoPdf
-	p.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	fs := addStandardFonts(&p, "")
-	if !fs.NormalOK {
-		t.Skip("no TTF on this system")
+	if err := addStandardFonts(&p); err != nil {
+		t.Fatalf("addStandardFonts: %v", err)
 	}
-	fs.SetNormal(&p, 10)
-	fs.SetBold(&p, 11)
-}
-
-// Minimal server images have no system fonts, so the embedded ones must always work.
-func TestAddFont_fallsBackToEmbedded(t *testing.T) {
-	var p gopdf.GoPdf
-	p.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	for name, file := range map[string]string{"Sans": "LiberationSans-Regular.ttf", "Sans-Bold": "LiberationSans-Bold.ttf"} {
-		if !addFont(&p, name, file) {
-			t.Fatalf("embedded %s was not registered", file)
-		}
+	for _, name := range []string{sansFont, sansBoldFont} {
 		if err := p.SetFont(name, "", 10); err != nil {
-			t.Fatalf("SetFont(%s): %v", name, err)
+			t.Errorf("SetFont(%s): %v", name, err)
 		}
 	}
 }

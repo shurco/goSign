@@ -51,8 +51,10 @@ func RenderCompletedTemplatePDF(input RenderCompletedTemplatePDFInput) ([]byte, 
 	pdf := gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 
-	fontSet := addStandardFonts(&pdf, "")
-	fontSet.SetNormal(&pdf, int(defaultFieldFontSize))
+	if err := addStandardFonts(&pdf); err != nil {
+		return nil, err
+	}
+	_ = pdf.SetFont(sansFont, "", int(defaultFieldFontSize))
 
 	// Render each stored page and overlay values whose areas target this attachment.
 	for _, schemaItem := range input.Schema {
@@ -93,7 +95,7 @@ func RenderCompletedTemplatePDF(input RenderCompletedTemplatePDFInput) ([]byte, 
 					h = 12
 				}
 
-				renderFieldArea(&pdf, fontSet, input.Values, field, area, val, x, y, w, h)
+				renderFieldArea(&pdf, input.Values, field, area, val, x, y, w, h)
 			}
 		}
 	}
@@ -106,7 +108,7 @@ func RenderCompletedTemplatePDF(input RenderCompletedTemplatePDFInput) ([]byte, 
 }
 
 // renderFieldArea draws a single field area onto the current page.
-func renderFieldArea(pdf *gopdf.GoPdf, fontSet standardFonts, values map[string]any, field models.Field, area *models.Areas, val any, x, y, w, h float64) {
+func renderFieldArea(pdf *gopdf.GoPdf, values map[string]any, field models.Field, area *models.Areas, val any, x, y, w, h float64) {
 	switch field.Type {
 	case models.FieldTypeSignature, models.FieldTypeInitials, models.FieldTypeStamp, models.FieldTypeImage:
 		imgBytes, err := decodeImageDataURL(val)
@@ -123,7 +125,7 @@ func renderFieldArea(pdf *gopdf.GoPdf, fontSet standardFonts, values map[string]
 		if field.Preferences != nil && field.Preferences.WithSignatureID {
 			if sigIDAny, ok := values[field.ID+"_signature_id"]; ok {
 				if sigID, ok := sigIDAny.(string); ok && strings.TrimSpace(sigID) != "" {
-					fontSet.SetNormal(pdf, 8)
+					_ = pdf.SetFont(sansFont, "", 8)
 					idLabel := "ID: " + strings.TrimSpace(sigID)
 					textY := y + h + 2
 					if textY+10 > A4HeightPt {
@@ -131,7 +133,7 @@ func renderFieldArea(pdf *gopdf.GoPdf, fontSet standardFonts, values map[string]
 					}
 					pdf.SetXY(x, textY)
 					_ = pdf.Cell(nil, idLabel)
-					fontSet.SetNormal(pdf, int(defaultFieldFontSize))
+					_ = pdf.SetFont(sansFont, "", int(defaultFieldFontSize))
 				}
 			}
 		}
@@ -150,27 +152,27 @@ func renderFieldArea(pdf *gopdf.GoPdf, fontSet standardFonts, values map[string]
 			}
 			return
 		}
-		drawFieldText(pdf, fontSet, field, stringifyValue(val), x, y, w, h)
+		drawFieldText(pdf, field, stringifyValue(val), x, y, w, h)
 
 	case models.FieldTypeCells:
-		drawCells(pdf, fontSet, field, area, stringifyValue(val), x, y, w, h)
+		drawCells(pdf, field, area, stringifyValue(val), x, y, w, h)
 
 	case models.FieldTypeDate:
 		text := formatDateValue(stringifyValue(val), fieldFormat(field))
-		drawFieldText(pdf, fontSet, field, text, x, y, w, h)
+		drawFieldText(pdf, field, text, x, y, w, h)
 
 	case models.FieldTypeNumber:
 		text := formatNumberValue(stringifyValue(val), fieldFormat(field))
-		drawFieldText(pdf, fontSet, field, text, x, y, w, h)
+		drawFieldText(pdf, field, text, x, y, w, h)
 
 	default:
-		drawFieldText(pdf, fontSet, field, stringifyValue(val), x, y, w, h)
+		drawFieldText(pdf, field, stringifyValue(val), x, y, w, h)
 	}
 }
 
 // drawFieldText renders single/multi-line text inside the area applying
 // font size, style, alignment and color preferences.
-func drawFieldText(pdf *gopdf.GoPdf, fontSet standardFonts, field models.Field, text string, x, y, w, h float64) {
+func drawFieldText(pdf *gopdf.GoPdf, field models.Field, text string, x, y, w, h float64) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
@@ -189,11 +191,11 @@ func drawFieldText(pdf *gopdf.GoPdf, fontSet standardFonts, field models.Field, 
 		colorHex = field.Preferences.Color
 	}
 
+	font := sansFont
 	if strings.HasPrefix(fontType, "bold") {
-		fontSet.SetBold(pdf, int(size))
-	} else {
-		fontSet.SetNormal(pdf, int(size))
+		font = sansBoldFont
 	}
+	_ = pdf.SetFont(font, "", int(size))
 
 	if r, g, b, ok := parseHexColor(colorHex); ok {
 		pdf.SetTextColor(r, g, b)
@@ -233,11 +235,11 @@ func drawFieldText(pdf *gopdf.GoPdf, fontSet standardFonts, field models.Field, 
 
 	// Restore defaults for subsequent draws.
 	pdf.SetTextColor(0, 0, 0)
-	fontSet.SetNormal(pdf, int(defaultFieldFontSize))
+	_ = pdf.SetFont(sansFont, "", int(defaultFieldFontSize))
 }
 
 // drawCells renders one character per cell across the area (DocuSeal "cells" field).
-func drawCells(pdf *gopdf.GoPdf, fontSet standardFonts, field models.Field, area *models.Areas, text string, x, y, w, h float64) {
+func drawCells(pdf *gopdf.GoPdf, field models.Field, area *models.Areas, text string, x, y, w, h float64) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
@@ -265,7 +267,7 @@ func drawCells(pdf *gopdf.GoPdf, fontSet standardFonts, field models.Field, area
 	if field.Preferences != nil && field.Preferences.FontSize > 0 {
 		size = float64(field.Preferences.FontSize)
 	}
-	fontSet.SetNormal(pdf, int(size))
+	_ = pdf.SetFont(sansFont, "", int(size))
 
 	runes := []rune(text)
 	textY := y + (h-size)/2
@@ -282,7 +284,7 @@ func drawCells(pdf *gopdf.GoPdf, fontSet standardFonts, field models.Field, area
 		pdf.SetXY(cx, textY)
 		_ = pdf.Cell(nil, ch)
 	}
-	fontSet.SetNormal(pdf, int(defaultFieldFontSize))
+	_ = pdf.SetFont(sansFont, "", int(defaultFieldFontSize))
 }
 
 // drawCheckmark draws a vector check mark centered in the area

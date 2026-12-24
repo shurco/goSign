@@ -58,8 +58,10 @@ func FillFields(input FillFieldsInput) ([]byte, error) {
 
 	pdf := gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	fonts := addStandardFonts(&pdf, "")
-	fonts.SetNormal(&pdf, 10)
+	if err := addStandardFonts(&pdf); err != nil {
+		return nil, err
+	}
+	_ = pdf.SetFont(sansFont, "", 10)
 
 	// Import all pages and overlay field values
 	for pageNum := 1; pageNum <= pageResult.PageCount; pageNum++ {
@@ -73,7 +75,7 @@ func FillFields(input FillFieldsInput) ([]byte, error) {
 				// gopdf uses bottom-left origin, PDF form fields use top-left.
 				yPos := A4HeightPt - field.Y - field.Height
 				pdf.SetXY(field.X, yPos)
-				fonts.SetNormal(&pdf, 10)
+				_ = pdf.SetFont(sansFont, "", 10)
 				pdf.Cell(nil, value)
 			}
 		}
@@ -182,18 +184,20 @@ type GenerateAuditTrailInput struct {
 func GenerateAuditTrail(input GenerateAuditTrailInput) ([]byte, error) {
 	pdf := gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	fonts := addStandardFonts(&pdf, "")
+	if err := addStandardFonts(&pdf); err != nil {
+		return nil, err
+	}
 
 	pdf.AddPage()
 	yPos := 50.0
 	const lineHeight = 12.0
 
-	fonts.SetBold(&pdf, 16)
+	_ = pdf.SetFont(sansBoldFont, "", 16)
 	pdf.SetXY(50, yPos)
 	pdf.Cell(nil, "Audit Trail")
 	yPos += lineHeight * 2
 
-	fonts.SetNormal(&pdf, 10)
+	_ = pdf.SetFont(sansFont, "", 10)
 	pdf.SetXY(50, yPos)
 	pdf.Cell(nil, fmt.Sprintf("Submission ID: %s", input.Submission.ID))
 	yPos += lineHeight
@@ -202,34 +206,34 @@ func GenerateAuditTrail(input GenerateAuditTrailInput) ([]byte, error) {
 	pdf.Cell(nil, fmt.Sprintf("Created: %s", input.Submission.CreatedAt.Format("2006-01-02 15:04:05")))
 	yPos += lineHeight * 2
 
-	fonts.SetBold(&pdf, 10)
+	_ = pdf.SetFont(sansBoldFont, "", 10)
 	pdf.SetXY(50, yPos)
 	pdf.Cell(nil, "Signers:")
 	yPos += lineHeight
 
-	fonts.SetNormal(&pdf, 10)
+	_ = pdf.SetFont(sansFont, "", 10)
 	for _, submitter := range input.Submitters {
 		pdf.SetXY(60, yPos)
 		pdf.Cell(nil, fmt.Sprintf("- %s (%s)", submitter.Name, submitter.Email))
 		yPos += lineHeight
 
 		if submitter.CompletedAt != nil {
-			fonts.SetNormal(&pdf, 9)
+			_ = pdf.SetFont(sansFont, "", 9)
 			pdf.SetXY(60, yPos)
 			pdf.Cell(nil, fmt.Sprintf("  Signed at: %s", submitter.CompletedAt.Format("2006-01-02 15:04:05")))
 			yPos += lineHeight
-			fonts.SetNormal(&pdf, 10)
+			_ = pdf.SetFont(sansFont, "", 10)
 		}
 	}
 
 	if len(input.Events) > 0 {
 		yPos += lineHeight
-		fonts.SetBold(&pdf, 10)
+		_ = pdf.SetFont(sansBoldFont, "", 10)
 		pdf.SetXY(50, yPos)
 		pdf.Cell(nil, "Timeline:")
 		yPos += lineHeight
 
-		fonts.SetNormal(&pdf, 9)
+		_ = pdf.SetFont(sansFont, "", 9)
 		for _, event := range input.Events {
 			pdf.SetXY(60, yPos)
 			pdf.Cell(nil, fmt.Sprintf("%s - %s", event.CreatedAt.Format("2006-01-02 15:04:05"), event.Type))
