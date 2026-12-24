@@ -57,6 +57,29 @@ type CreatedSubmitterLink struct {
 	DirectURL   string `json:"direct_url"` // absolute when GOSIGN_APP_URL is set, else "/s/:slug"
 }
 
+// signerLinks returns the signing links of the signers. The slug is all that a person needs to sign,
+// so a principal that may not write documents gets no links, and the signers lose their slugs.
+func signerLinks(p authz.Principal, submitters []map[string]any) []CreatedSubmitterLink {
+	var links []CreatedSubmitterLink
+	for _, s := range submitters {
+		if !p.Can(authz.DocumentWrite) {
+			delete(s, "slug")
+			continue
+		}
+		slug, _ := s["slug"].(string)
+		id, _ := s["id"].(string)
+		if slug == "" {
+			continue
+		}
+		links = append(links, CreatedSubmitterLink{
+			SubmitterID: id,
+			Slug:        slug,
+			DirectURL:   config.Data().AppLink("/s/" + slug),
+		})
+	}
+	return links
+}
+
 type CreateSigningLinkResponse struct {
 	SubmissionID string                 `json:"submission_id"`
 	TemplateID   string                 `json:"template_id"`

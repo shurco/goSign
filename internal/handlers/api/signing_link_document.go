@@ -31,6 +31,7 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 	}
 
 	// Ensure the submission belongs to the organization.
+	orgID := authz.From(c).OrgID
 	var ok bool
 	err := h.pool.QueryRow(c.Context(), `
 		SELECT EXISTS(
@@ -39,7 +40,7 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 			WHERE id = $1
 			  AND organization_id = $2
 		)
-	`, submissionID, authz.From(c).OrgID).Scan(&ok)
+	`, submissionID, orgID).Scan(&ok)
 	if err != nil || !ok {
 		return webutil.Response(c, fiber.StatusNotFound, "Submission not found", nil)
 	}
@@ -59,8 +60,9 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 		SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{public_base_url}', to_jsonb($2::text), true),
 		    updated_at = NOW()
 		WHERE id = $1
+		  AND organization_id = $3
 		  AND COALESCE(preferences->>'public_base_url', '') = ''
-	`, submissionID, baseURL)
+	`, submissionID, baseURL, orgID)
 
 	path, err := h.completedDoc.EnsureCompletedPDF(c.Context(), submissionID)
 	if err != nil {

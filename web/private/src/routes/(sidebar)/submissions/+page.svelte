@@ -41,8 +41,9 @@
     status: string;
     completed_count: number;
     total_count: number;
-    submitters: Array<{ id: string; name: string; phone: string; email: string; slug: string; status: string }>;
-    links: Array<{ submitter_id: string; slug: string; direct_url: string }>;
+    submitters: Array<{ id: string; name: string; phone: string; email: string; slug?: string; status: string }>;
+    /** Absent for a viewer, as the slug of a submitter: whoever has the link can sign. */
+    links?: Array<{ submitter_id: string; slug: string; direct_url: string }>;
   }
 
   interface Template {
@@ -422,15 +423,17 @@
 
   {#snippet tableActions(item: unknown)}
     <div class="flex items-center justify-end gap-2">
-      <button
-        class={ICON_BUTTON_CLASS}
-        type="button"
-        title={t("signing.links")}
-        aria-label={t("signing.links")}
-        onclick={() => openLinksModal(item as Signing)}
-      >
-        <SvgIcon name="link" class={ICON_SVG_CLASS} />
-      </button>
+      {#if (item as Signing).links?.length}
+        <button
+          class={ICON_BUTTON_CLASS}
+          type="button"
+          title={t("signing.links")}
+          aria-label={t("signing.links")}
+          onclick={() => openLinksModal(item as Signing)}
+        >
+          <SvgIcon name="link" class={ICON_SVG_CLASS} />
+        </button>
+      {/if}
 
       {#if String((item as Signing).status) === "completed"}
         <button
@@ -708,7 +711,7 @@
       </span>
     {/snippet}
 
-    {#if activeSigning}
+    {#if activeSigning?.links?.length}
       <div class="space-y-4">
         <ResourceTable
           data={activeSigning.submitters}

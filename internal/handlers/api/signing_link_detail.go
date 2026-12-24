@@ -6,7 +6,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -20,7 +19,7 @@ type SigningLinkDetail struct {
 	CompletedCount  int                    `json:"completed_count"`
 	TotalCount      int                    `json:"total_count"`
 	Submitters      []map[string]any       `json:"submitters"`
-	Links           []CreatedSubmitterLink `json:"links"`
+	Links           []CreatedSubmitterLink `json:"links,omitempty"` // only for those who may write documents
 	DeclineEvents   []map[string]any       `json:"decline_events,omitempty"`
 	OpenedEvents    []map[string]any       `json:"opened_events,omitempty"`
 	CompletedEvents []map[string]any       `json:"completed_events,omitempty"`
@@ -33,7 +32,7 @@ type SigningLinkDetail struct {
 // - only submissions of the organization the request works in.
 //
 // @Summary Get signing details
-// @Description Returns detailed status and event history for a submission of the organization.
+// @Description Returns detailed status and event history for a submission of the organization. The signing links are only for those who may create documents.
 // @Tags signing-links
 // @Produce json
 // @Param submission_id path string true "Submission ID"
@@ -137,7 +136,8 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 		GROUP BY sub.id, sub.template_id, t.name, sub.created_at, created_event.ip
 		LIMIT 1`
 
-	err := h.pool.QueryRow(c.Context(), detailQuery, submissionID, authz.From(c).OrgID).
+	principal := authz.From(c)
+	err := h.pool.QueryRow(c.Context(), detailQuery, submissionID, principal.OrgID).
 		Scan(&submissionID, &templateID, &templateName, &createdAt, &createdIP, &status, &completedCount, &totalCount, &submittersJSON)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Signing not found", nil)
@@ -145,20 +145,6 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 
 	var submitters []map[string]any
 	_ = json.Unmarshal(submittersJSON, &submitters)
-
-	links := make([]CreatedSubmitterLink, 0, len(submitters))
-	for _, s := range submitters {
-		slug, _ := s["slug"].(string)
-		id, _ := s["id"].(string)
-		if slug == "" {
-			continue
-		}
-		links = append(links, CreatedSubmitterLink{
-			SubmitterID: id,
-			Slug:        slug,
-			DirectURL:   config.Data().AppLink("/s/" + slug),
-		})
-	}
 
 	openedEvents := h.querySubmitterEvents(c, submissionID, "submitter.opened", false)
 	completedEvents := h.querySubmitterEvents(c, submissionID, "submitter.completed", false)
@@ -178,7 +164,7 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 		CompletedCount:  completedCount,
 		TotalCount:      totalCount,
 		Submitters:      submitters,
-		Links:           links,
+		Links:           signerLinks(principal, submitters),
 		DeclineEvents:   declineEvents,
 		OpenedEvents:    openedEvents,
 		CompletedEvents: completedEvents,

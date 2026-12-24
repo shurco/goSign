@@ -166,6 +166,8 @@ A key cannot manage API keys or members, change the organization or use the rout
 
 A document that a key creates has no author. The list of documents, the counters, the events and the finished PDF cover the whole organization, for keys and for members.
 
+Whoever has a signing link can sign. The answers have `links` and `slug` only for a key, a member, an administrator or an owner. A viewer gets the documents without them.
+
 ### Managing API Keys
 
 Owners and administrators of the organization manage its keys, with a JWT token.

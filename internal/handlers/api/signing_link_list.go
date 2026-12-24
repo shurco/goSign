@@ -7,7 +7,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -20,12 +19,12 @@ type ListSigningLinksItem struct {
 	CompletedCount int                    `json:"completed_count"`
 	TotalCount     int                    `json:"total_count"`
 	Submitters     []map[string]any       `json:"submitters"`
-	Links          []CreatedSubmitterLink `json:"links"`
+	Links          []CreatedSubmitterLink `json:"links,omitempty"` // only for those who may write documents
 }
 
 // List returns the submissions of the organization, whoever created them, including signer status and links.
 // @Summary List signings
-// @Description Returns the submissions of the organization, including per-submitters' status and generated signing links.
+// @Description Returns the submissions of the organization, including per-submitters' status. The signing links are only for those who may create documents.
 // @Tags signing-links
 // @Produce json
 // @Param page query int false "Page number" default(1)
@@ -56,6 +55,7 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 	}
 	offset := (page - 1) * pageSize
 
+	principal := authz.From(c)
 	rows, err := h.pool.Query(c.Context(), `
 		SELECT
 			sub.id AS submission_id,
@@ -91,7 +91,7 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 		GROUP BY sub.id, sub.template_id, t.name, sub.created_at
 		ORDER BY sub.created_at DESC
 		LIMIT $2 OFFSET $3
-	`, authz.From(c).OrgID, pageSize, offset)
+	`, principal.OrgID, pageSize, offset)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load signings", nil)
 	}
@@ -116,20 +116,6 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 		var submitters []map[string]any
 		_ = json.Unmarshal(submittersJSON, &submitters)
 
-		links := make([]CreatedSubmitterLink, 0, len(submitters))
-		for _, s := range submitters {
-			slug, _ := s["slug"].(string)
-			id, _ := s["id"].(string)
-			if slug == "" {
-				continue
-			}
-			links = append(links, CreatedSubmitterLink{
-				SubmitterID: id,
-				Slug:        slug,
-				DirectURL:   config.Data().AppLink("/s/" + slug),
-			})
-		}
-
 		items = append(items, ListSigningLinksItem{
 			SubmissionID:   submissionID,
 			TemplateID:     templateID,
@@ -139,7 +125,7 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 			CompletedCount: completedCount,
 			TotalCount:     totalCount,
 			Submitters:     submitters,
-			Links:          links,
+			Links:          signerLinks(principal, submitters),
 		})
 	}
 

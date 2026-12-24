@@ -10,10 +10,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/assets"
+	"github.com/shurco/gosign/internal/handlers/api"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/submission"
@@ -160,6 +162,49 @@ func TestDocuments_TeammateSees(t *testing.T) {
 	}
 }
 
+// The slug is all that a person needs to sign, so only those who may create documents get it.
+func TestDocuments_ViewerGetsNoSigningLinks(t *testing.T) {
+	app := newAccessApp(t)
+	org := app.organization(t, models.OrganizationRoleViewer)
+	owner := as(t, testutil.User1, org)
+	doc := app.newDocument(t, owner, app.newSignable(t, owner), 1)
+	signer := doc.Links[0]
+
+	routes := []struct {
+		path    string
+		hasSlug bool // for those who may write documents
+	}{
+		{"/v1/signing-links", true},
+		{"/v1/signing-links/" + doc.ID, true},
+		{"/v1/submitters/" + signer.ID, true},
+		{"/v1/submissions/" + doc.ID, false},
+		{"/v1/events", false},
+		{"/v1/stats", false},
+	}
+	assert := func(name string, sender auth, writer bool) {
+		t.Helper()
+		for _, r := range routes {
+			got := app.send(t, sender, http.MethodGet, r.path, "")
+			if got.status != http.StatusOK || strings.Contains(got.body, signer.Slug) != (writer && r.hasSlug) {
+				t.Errorf("%s: GET %s: %d %s, want the slug = %t", name, r.path, got.status, got.body, writer && r.hasSlug)
+			}
+			if !writer {
+				for _, field := range []string{`"slug"`, `"links"`, `"direct_url"`} {
+					if strings.Contains(got.body, field) {
+						t.Errorf("%s: GET %s has the field %s", name, r.path, field)
+					}
+				}
+			}
+		}
+	}
+
+	user := as(t, testutil.User2, org)
+	assert("viewer", user, false)
+	app.exec(t, `UPDATE organization_member SET role = 'member' WHERE organization_id = $1 AND user_id = $2`, org, testutil.User2.ID)
+	assert("member", user, true)
+	assert("key", app.asKey(t, org), true)
+}
+
 func TestDocuments_KeyGetsFinishedPDF(t *testing.T) {
 	useDataDir(t)
 	if err := os.CopyFS(appdir.LcPages(), os.DirFS("../../fixtures/pages")); err != nil {
@@ -209,23 +254,24 @@ type sentMail struct{}
 func (sentMail) Type() models.NotificationType                    { return models.NotificationTypeEmail }
 func (sentMail) Send(context.Context, *models.Notification) error { return nil }
 
+// The handlers run with a mail provider that works: without one, resend can only fail.
 func TestDocuments_ActionsStoreEvents(t *testing.T) {
 	app := newAccessApp(t)
-	org := testutil.AdminUser.AccountID
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
+
 	mail := notification.NewService()
 	mail.RegisterProvider(sentMail{})
-	service := submission.NewService(queries.NewSubmissionRepository(app.pool), mail, nil)
+	repo := queries.NewSubmissionRepository(app.pool)
+	service := submission.NewService(repo, mail, nil)
+	actions := accessApp{App: fiber.New(), pool: app.pool}
+	actions.Use(testutil.AuthMiddleware(testutil.AdminUser))
+	api.NewSubmissionHandler(repo, service).RegisterRoutes(actions.Group("/submissions"))
+	api.NewSubmitterHandler(repo, service).RegisterRoutes(actions.Group("/submitters"))
 
-	for name, action := range map[string]func() error{
-		"send":   func() error { return service.Send(t.Context(), org, doc.ID) },
-		"resend": func() error { return service.ResendInvitation(t.Context(), org, doc.Links[1].ID) },
-		"expire": func() error { return service.Expire(t.Context(), org, doc.ID) },
-	} {
-		if err := action(); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
+	document := `{"submission_id":"` + doc.ID + `"}`
+	actions.assert(t, auth{}, http.MethodPost, "/submissions/send", document, http.StatusOK, "")
+	actions.assert(t, auth{}, http.MethodPost, "/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`, http.StatusOK, "")
+	actions.assert(t, auth{}, http.MethodPost, "/submissions/expire", document, http.StatusOK, "")
 
 	want := []string{
 		"submission.created submission " + doc.ID + " " + testutil.AdminUser.ID,
