@@ -5,12 +5,15 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/storage/redis"
 )
 
 const newPassword = "BrandNewP@ss1"
@@ -97,16 +100,16 @@ func TestResetPassword_EndsOldSessions(t *testing.T) {
 
 func TestResetPassword_SessionsNotEnded(t *testing.T) {
 	useTestDB(t)
-	redis := testutil.UseRedis(t)
+	stub := testutil.UseRedis(t)
 	session := signInAs(t, testutil.User1.Email, "user123")
 	link := newResetToken(t, testutil.User1.ID)
 
-	redis.FailSet(errors.New("redis is down"))
+	stub.FailSet(errors.New("redis is down"))
 	status, body := resetWith(t, link, newPassword)
 	assertResponse(t, status, body, http.StatusInternalServerError, "The password was changed, but the old sessions are still active. Please try again.")
 
 	// The same link must work again, or nobody could end the old sessions.
-	redis.FailSet(nil)
+	stub.FailSet(nil)
 	status, body = resetWith(t, link, newPassword)
 	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
 	if status, body := refreshWith(t, session); status != http.StatusUnauthorized {
@@ -157,4 +160,55 @@ func TestPasswordLongerThanBcryptTakes(t *testing.T) {
 	status, body = resetWith(t, link, longest)
 	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
 	signInAs(t, testutil.User1.Email, longest)
+}
+
+// redisWithoutDelete answers every Delete with an error.
+type redisWithoutDelete struct{ redis.Handler }
+
+func (redisWithoutDelete) Delete(string) (int64, error) { return 0, errors.New("redis is down") }
+
+func TestRefreshToken_RedisErrorKeepsSession(t *testing.T) {
+	useTestDB(t)
+	stub := testutil.UseRedis(t)
+	session := signInAs(t, testutil.User1.Email, "user123")
+
+	stub.FailSet(errors.New("redis is down"))
+	if status, body := refreshWith(t, session); status != http.StatusInternalServerError {
+		t.Errorf("new token not stored: %d %s, want 500", status, body)
+	}
+	stub.FailSet(nil)
+
+	redis.Conn = redisWithoutDelete{stub}
+	if status, body := refreshWith(t, session); status != http.StatusInternalServerError {
+		t.Errorf("old token not deleted: %d %s, want 500", status, body)
+	}
+	redis.Conn = stub
+
+	if status, body := refreshWith(t, session); status != http.StatusOK {
+		t.Errorf("Redis works again: %d %s, want 200", status, body)
+	}
+}
+
+func TestRefreshToken_SingleUse(t *testing.T) {
+	useTestDB(t)
+	testutil.UseRedis(t)
+	session := signInAs(t, testutil.User1.Email, "user123")
+
+	start := make(chan struct{})
+	var refreshed atomic.Int32
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			<-start
+			if status, _ := refreshWith(t, session); status == http.StatusOK {
+				refreshed.Add(1)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+
+	if got := refreshed.Load(); got != 1 {
+		t.Errorf("%d refreshes with one token succeeded, want 1", got)
+	}
 }
