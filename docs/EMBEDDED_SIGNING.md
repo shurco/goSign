@@ -1,3 +1,5 @@
+> Status: not working end to end yet. See the roadmap in README.
+
 # Embedded Signing - Documentation
 
 ## Introduction

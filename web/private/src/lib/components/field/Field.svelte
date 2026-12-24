@@ -6,12 +6,12 @@
   import Contenteditable from "@/components/field/Contenteditable.svelte";
   import Type from "@/components/field/Type.svelte";
   import ConditionBuilder from "@/components/field/ConditionBuilder.svelte";
-  import FormulaBuilder from "@/components/field/FormulaBuilder.svelte";
   import Modal from "@/components/ui/Modal.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import { borderColors, fieldNames as fieldNamesConst, subNames } from "@/components/field/constants";
   import { clickOutside, createDropdown } from "@/composables/ui.svelte";
   import { t } from "@/i18n/index.svelte";
+  import { removeOptionAreas } from "@/utils/template-fields";
   import { v4 } from "uuid";
 
   interface Props {
@@ -41,10 +41,8 @@
   let nameRef = $state<{ getContenteditable(): HTMLSpanElement | null } | undefined>();
   let optionsRef = $state<HTMLElement | null>(null);
   let dropdownRef = $state<HTMLElement | null>(null);
-  let formulaBuilderRef = $state<{ getFormula(): string } | undefined>();
   let isNameFocus = $state(false);
   let showConditionBuilder = $state(false);
-  let showFormulaBuilder = $state(false);
   let showDescriptionModal = $state(false);
   let validationType = $state("");
 
@@ -159,18 +157,6 @@
       }))
   );
 
-  const availableFieldsForFormula = $derived(
-    ((template?.value?.fields as Record<string, unknown>[]) ?? [])
-      .filter(
-        (f) =>
-          f.id !== field.id && f.submitter_id === field.submitter_id && ["number", "text"].includes(f.type as string)
-      )
-      .map((f) => ({
-        ...f,
-        displayName: (f.name && String(f.name).trim()) || getDefaultFieldName(f)
-      }))
-  );
-
   // Intentional initial snapshot: tracks previous value, updated inside $effect below
   // svelte-ignore state_referenced_locally
   let previousSubmitterId = $state(field.submitter_id);
@@ -216,12 +202,6 @@
     dropdown.close();
   }
 
-  async function openFormulaBuilder(): Promise<void> {
-    showFormulaBuilder = true;
-    await tick();
-    dropdown.close();
-  }
-
   async function openDescriptionModal(): Promise<void> {
     showDescriptionModal = true;
     await tick();
@@ -232,10 +212,6 @@
     showConditionBuilder = false;
   }
 
-  function closeFormulaBuilder(): void {
-    showFormulaBuilder = false;
-  }
-
   function closeDescriptionModal(): void {
     showDescriptionModal = false;
   }
@@ -243,17 +219,6 @@
   function saveDescriptionAndClose(): void {
     save();
     showDescriptionModal = false;
-  }
-
-  function applyFormulaAndClose(): void {
-    if (formulaBuilderRef?.getFormula) {
-      field.formula = formulaBuilderRef.getFormula();
-      if (field.formula && !field.calculationType) {
-        field.calculationType = "number";
-      }
-      save();
-      showFormulaBuilder = false;
-    }
   }
 
   function applyValidationPreset(): void {
@@ -392,7 +357,6 @@
   }
 
   function maybeFocusOnOptionArea(option: Record<string, unknown>): void {
-    const areas = field.areas as Record<string, unknown>[];
     const area = areas.find((a) => a.option_id === option.id);
     if (area) {
       selectedAreaRef.value = area;
@@ -417,11 +381,7 @@
   function removeOption(option: Record<string, unknown>): void {
     const options = field.options as Record<string, unknown>[];
     options.splice(options.indexOf(option), 1);
-    const areas = field.areas as Record<string, unknown>[];
-    areas.splice(
-      areas.findIndex((a) => a.option_id === option.id),
-      1
-    );
+    field.areas = removeOptionAreas(field.areas as { option_id?: string }[], option.id as string | undefined);
     save();
   }
 
@@ -1102,14 +1062,6 @@
                       </button>
                     </li>
                   {/if}
-                  {#if editable && !defaultField && ["number", "text"].includes(field.type as string)}
-                    <li role="presentation" onclick={(e) => e.stopPropagation()}>
-                      <button type="button" class="menu-item px-2 py-1 text-sm" onclick={openFormulaBuilder}>
-                        <SvgIcon name="settings" width="18" height="18" />
-                        Formula
-                      </button>
-                    </li>
-                  {/if}
                   {#if editable && !defaultField}
                     <li role="presentation" onclick={(e) => e.stopPropagation()}>
                       <button type="button" class="menu-item px-2 py-1 text-sm" onclick={openDescriptionModal}>
@@ -1232,33 +1184,6 @@
     {/snippet}
   </Modal>
 
-  <Modal bind:open={showFormulaBuilder} size="lg">
-    {#snippet header()}
-      <h3 class="text-lg font-semibold">{t("fields.formula.title")}</h3>
-    {/snippet}
-    <FormulaBuilder
-      bind:this={formulaBuilderRef}
-      field={field as never}
-      availableFields={availableFieldsForFormula as never}
-    />
-    {#snippet footer()}
-      <div class="flex justify-end gap-2">
-        <button
-          class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50"
-          onclick={closeFormulaBuilder}
-        >
-          {t("common.cancel")}
-        </button>
-        <button
-          class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700"
-          onclick={applyFormulaAndClose}
-        >
-          {t("common.save")}
-        </button>
-      </div>
-    {/snippet}
-  </Modal>
-
   <Modal bind:open={showDescriptionModal} size="md">
     {#snippet header()}
       <h3 class="text-lg font-semibold">Description</h3>
@@ -1275,9 +1200,9 @@
           onchange={save}></textarea>
       </div>
       <div>
-        <label class="label py-0 text-xs" for="field-title-{field.id}"
-          ><span>Display title</span> <span class="text-base-content/60">(optional)</span></label
-        >
+        <label class="label py-0 text-xs" for="field-title-{field.id}">
+          <span>Display title</span> <span class="text-base-content/60">(optional)</span>
+        </label>
         <input
           id="field-title-{field.id}"
           bind:value={field.title as string}

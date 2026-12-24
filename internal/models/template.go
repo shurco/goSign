@@ -172,7 +172,6 @@ type FieldPreferences struct {
 	Color           string   `json:"color,omitempty"`
 	Price           float64  `json:"price,omitempty"`
 	Currency        string   `json:"currency,omitempty"`
-	Formula         string   `json:"formula,omitempty"`
 	WithLogo        bool     `json:"with_logo,omitempty"`
 	WithSignatureID bool     `json:"with_signature_id,omitempty"`
 	Reasons         []string `json:"reasons,omitempty"`
@@ -206,8 +205,6 @@ type fieldPayload struct {
 	Preferences     *FieldPreferences     `json:"preferences,omitempty"`
 	Translations    map[string]string     `json:"translations,omitempty"`
 	ConditionGroups []FieldConditionGroup `json:"condition_groups,omitempty"`
-	Formula         string                `json:"formula,omitempty"`
-	CalculationType string                `json:"calculation_type,omitempty"`
 	Areas           []*Areas              `json:"areas,omitempty"`
 }
 
@@ -228,8 +225,6 @@ type Field struct {
 	Preferences     *FieldPreferences     `json:"preferences,omitempty"`
 	Translations    map[string]string     `json:"translations,omitempty"`
 	ConditionGroups []FieldConditionGroup `json:"condition_groups,omitempty"`
-	Formula         string                `json:"formula,omitempty"`
-	CalculationType string                `json:"calculation_type,omitempty"`
 	Areas           []*Areas              `json:"areas,omitempty"`
 }
 
@@ -253,8 +248,6 @@ func (f *Field) UnmarshalJSON(b []byte) error {
 	f.Preferences = p.Preferences
 	f.Translations = p.Translations
 	f.ConditionGroups = p.ConditionGroups
-	f.Formula = p.Formula
-	f.CalculationType = p.CalculationType
 	f.Areas = p.Areas
 	if len(p.Validation) == 0 {
 		return nil

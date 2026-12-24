@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -36,7 +37,7 @@ type SignatureCertificateInput struct {
 	// CompletedAt is the "document completed" timestamp (usually max(completed_at) among signers).
 	CompletedAt *time.Time
 	// AssetsDir is a directory that contains:
-	// - fonts/Arial.ttf, fonts/Arial-Bold.ttf
+	// - fonts/LiberationSans-Regular.ttf, fonts/LiberationSans-Bold.ttf
 	// - img/cert-fon.pdf, img/stamp.png
 	//
 	// Required to render the certificate in the exact "pdf-cert" design.
@@ -59,13 +60,13 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 		return nil, fmt.Errorf("qr url is required for certificate rendering")
 	}
 
-	arial := filepath.Join(assetsDir, "fonts", "Arial.ttf")
-	arialBold := filepath.Join(assetsDir, "fonts", "Arial-Bold.ttf")
+	sans := filepath.Join(assetsDir, "fonts", "LiberationSans-Regular.ttf")
+	sansBold := filepath.Join(assetsDir, "fonts", "LiberationSans-Bold.ttf")
 	bgPDF := filepath.Join(assetsDir, "img", "cert-fon.pdf")
 	stampPNG := filepath.Join(assetsDir, "img", "stamp.png")
 
 	// Fail fast if any asset is missing (we want 1:1 design).
-	for _, p := range []string{arial, arialBold, bgPDF, stampPNG} {
+	for _, p := range []string{sans, sansBold, bgPDF, stampPNG} {
 		if _, err := os.Stat(p); err != nil {
 			return nil, fmt.Errorf("missing certificate asset %s: %w", p, err)
 		}
@@ -74,11 +75,11 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 	pdf := gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 
-	if err := pdf.AddTTFFont("Arial", arial); err != nil {
-		return nil, fmt.Errorf("failed to add Arial font: %w", err)
+	if err := pdf.AddTTFFont(sansFont, sans); err != nil {
+		return nil, fmt.Errorf("failed to add Sans font: %w", err)
 	}
-	if err := pdf.AddTTFFont("Arial-Bold", arialBold); err != nil {
-		return nil, fmt.Errorf("failed to add Arial-Bold font: %w", err)
+	if err := pdf.AddTTFFont(sansBoldFont, sansBold); err != nil {
+		return nil, fmt.Errorf("failed to add Sans-Bold font: %w", err)
 	}
 
 	// Render in chunks (max 5 signers per page, same as the example).
@@ -95,11 +96,11 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 
 		// ------ START HEADER -----
 		pdf.SetFillColor(0, 0, 0)
-		_ = pdf.SetFont("Arial-Bold", "", 20)
+		_ = pdf.SetFont(sansBoldFont, "", 20)
 		pdf.SetXY(80, 80)
 		pdf.Cell(nil, "Signature Certificate")
 
-		_ = pdf.SetFont("Arial", "", 8)
+		_ = pdf.SetFont(sansFont, "", 8)
 		pdf.SetXY(80, 110)
 		pdf.SetTextColor(109, 109, 109)
 		pdf.Cell(nil, "Reference number:")
@@ -108,7 +109,7 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 		pdf.SetTextColor(0, 0, 0)
 		pdf.Cell(nil, input.Reference)
 
-		_ = pdf.SetFont("Arial-Bold", "", 8)
+		_ = pdf.SetFont(sansBoldFont, "", 8)
 		pdf.SetXY(80, 155)
 		pdf.Cell(nil, "Signer")
 		pdf.SetXY(225, 155)
@@ -140,14 +141,14 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 			pdf.Rectangle(75, 69+shiftSignerBlock, 525, 167+shiftSignerBlock, "F", 0, 0)
 			pdf.ClearTransparency()
 
-			_ = pdf.SetFont("Arial-Bold", "", 10)
+			_ = pdf.SetFont(sansBoldFont, "", 10)
 			pdf.SetXY(83, 77+shiftSignerBlock)
-			pdf.Cell(nil, signer.Name)
-			_ = pdf.SetFont("Arial", "", 7)
+			cellFit(&pdf, signer.Name, 10, 280)
+			_ = pdf.SetFont(sansFont, "", 7)
 			pdf.SetXY(83, 89+shiftSignerBlock)
 			pdf.Cell(nil, "Email:")
 			pdf.SetXY(105, 89+shiftSignerBlock)
-			pdf.Cell(nil, signer.Email)
+			cellFit(&pdf, signer.Email, 7, 258)
 
 			pdf.SetXY(83, 105+shiftSignerBlock)
 			pdf.Cell(nil, "Sent:")
@@ -164,50 +165,39 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 			pdf.SetXY(225, 125+shiftSignerBlock)
 			pdf.Cell(nil, formatCertTime(signer.CompletedAt))
 
-			_ = pdf.SetFont("Arial-Bold", "", 8)
-			pdf.SetXY(83, 142+shiftSignerBlock)
-			pdf.Cell(nil, "Recipient Verification:")
-			_ = pdf.SetFont("Arial", "", 7)
-			pdf.SetXY(90, 153+shiftSignerBlock)
-			pdf.Cell(nil, "Email verified")
-			pdf.SetXY(83, 153+shiftSignerBlock)
-			pdf.Cell(nil, "x")
-			pdf.SetXY(225, 153+shiftSignerBlock)
-			pdf.Cell(nil, formatCertTime(signer.OpenedAt))
-
 			// signature
 			pdf.SetFillColor(255, 255, 255)
 			pdf.SetLineWidth(0.5)
 			pdf.SetLineType("dotted")
-			pdf.Rectangle(370, 77+shiftSignerBlock, 515, 132+shiftSignerBlock, "FD", 0, 0)
+			pdf.Rectangle(370, 77+shiftSignerBlock, 515, 150+shiftSignerBlock, "FD", 0, 0)
 
 			// Put example signature image inside the rectangle when available.
 			if imgBytes, err := decodeImageDataURL(signer.SignatureValue); err == nil && len(imgBytes) > 0 {
 				if holder, err := gopdf.ImageHolderByBytes(imgBytes); err == nil {
-					_ = pdf.ImageByHolder(holder, 373, 80+shiftSignerBlock, &gopdf.Rect{W: 139, H: 49})
+					_ = pdf.ImageByHolder(holder, 373, 89+shiftSignerBlock, &gopdf.Rect{W: 139, H: 49})
 				}
 			}
 			// Show signature ID below the example signature when present.
 			if strings.TrimSpace(signer.SignatureID) != "" {
-				_ = pdf.SetFont("Arial", "", 7)
-				pdf.SetXY(370, 132+shiftSignerBlock)
+				_ = pdf.SetFont(sansFont, "", 7)
+				pdf.SetXY(370, 153+shiftSignerBlock)
 				pdf.Cell(nil, "ID: "+strings.TrimSpace(signer.SignatureID))
 			}
 
-			pdf.SetXY(370, 143+shiftSignerBlock)
+			pdf.SetXY(83, 142+shiftSignerBlock)
 			pdf.Cell(nil, "IP address:")
-			pdf.SetXY(408, 143+shiftSignerBlock)
+			pdf.SetXY(121, 142+shiftSignerBlock)
 			pdf.Cell(nil, signer.IP)
-			pdf.SetXY(370, 153+shiftSignerBlock)
+			pdf.SetXY(83, 153+shiftSignerBlock)
 			pdf.Cell(nil, "Location:")
-			pdf.SetXY(400, 153+shiftSignerBlock)
-			pdf.Cell(nil, signer.Location)
+			pdf.SetXY(113, 153+shiftSignerBlock)
+			cellFit(&pdf, signer.Location, 7, 250)
 		}
 		// ---- END BLOCK ------
 
 		// Completion line (same position logic as example).
 		completedAt := formatCertTime(input.CompletedAt)
-		_ = pdf.SetFont("Arial", "", 8)
+		_ = pdf.SetFont(sansFont, "", 8)
 		pdf.SetXY(80, 167+shiftSignerBlock+15)
 		pdf.SetTextColor(109, 109, 109)
 		pdf.Cell(nil, "Document completed by all parties on:")
@@ -220,10 +210,10 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 		pdf.Rectangle(80, 700, 145, 765, "F", 0, 0)
 		_ = pdf.Image(stampPNG, 85, 705, &gopdf.Rect{W: 55, H: 55})
 
-		_ = pdf.SetFont("Arial-Bold", "", 8)
+		_ = pdf.SetFont(sansBoldFont, "", 8)
 		pdf.SetXY(160, 717)
 		pdf.Cell(nil, "Signed with goSign")
-		_ = pdf.SetFont("Arial", "", 7)
+		_ = pdf.SetFont(sansFont, "", 7)
 		pdf.SetXY(160, 737)
 		pdf.Text("goSign is an open-source solution for easy")
 		pdf.SetXY(160, 747)
@@ -260,6 +250,29 @@ func GenerateSignatureCertificatePDF(input SignatureCertificateInput) ([]byte, e
 // AppendSignatureCertificate appends the generated certificate PDF to basePDF.
 func AppendSignatureCertificate(basePDF []byte, certificatePDF []byte) ([]byte, error) {
 	return AppendPDF(basePDF, certificatePDF)
+}
+
+// minFitSize is the smallest font size cellFit shrinks to.
+const minFitSize = 5.0
+
+// cellFit writes text in the current font at size. Text wider than maxWidth is shrunk,
+// and cut with an ellipsis if it does not fit even at minFitSize.
+func cellFit(pdf *gopdf.GoPdf, text string, size, maxWidth float64) {
+	_ = pdf.SetFontSize(size)
+	if width, err := pdf.MeasureTextWidth(text); err == nil && width > maxWidth {
+		fitted := size * maxWidth / width
+		_ = pdf.SetFontSize(max(fitted, minFitSize))
+		if fitted < minFitSize {
+			runes := []rune(text)
+			kept := sort.Search(len(runes), func(i int) bool {
+				w, err := pdf.MeasureTextWidth(string(runes[:i+1]) + "…")
+				return err != nil || w > maxWidth
+			})
+			text = string(runes[:kept]) + "…"
+		}
+	}
+	_ = pdf.Cell(nil, text)
+	_ = pdf.SetFontSize(size)
 }
 
 func formatCertTime(t *time.Time) string {

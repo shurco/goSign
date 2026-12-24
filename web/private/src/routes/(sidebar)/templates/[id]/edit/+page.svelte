@@ -14,6 +14,7 @@
   import { apiGet, apiPost, extractErrorMessage } from "@/services/api";
   import { fetchWithAuth } from "@/utils/auth";
   import { fileToBase64Payload } from "@/utils/file";
+  import { dedupeFields, findField, removeDocument } from "@/utils/template-fields";
   import { v4 } from "uuid";
 
   let template = $state<any>(null);
@@ -76,6 +77,8 @@
   let isDirty = $state(false);
   let lastSaveError = $state<string | null>(null);
   let lastSavedAt = $state<number | null>(null);
+  // Settles when the running save and the ones queued behind it are done
+  let pendingSave: Promise<void> = Promise.resolve();
 
   let documentsEl = $state<HTMLElement | null>(null);
 
@@ -114,7 +117,11 @@
   let documentRefEls: Array<ReturnType<typeof Document> | undefined> = $derived(new Array(sortedDocuments.length));
 
   function applyLoadedTemplate(tpl: any): void {
+    if (tpl.fields) {
+      tpl.fields = dedupeFields(tpl.fields);
+    }
     template = tpl;
+    syncDrawField();
 
     // Ensure at least one submitter exists (editor requires one)
     if (!template.submitters || template.submitters.length === 0) {
@@ -156,6 +163,9 @@
     uploadError = null;
 
     try {
+      // The reply replaces the template, so unsaved edits must reach the server first
+      await flushSave({ keepalive: false });
+
       const base64 = await fileToBase64Payload(file);
       if (!base64) {
         throw new Error("Failed to read file");
@@ -276,40 +286,50 @@
     }
   }
 
-  async function flushSave({ keepalive } = { keepalive: false }): Promise<void> {
+  function flushSave({ keepalive } = { keepalive: false }): Promise<void> {
     if (!template) {
-      return;
+      return Promise.resolve();
     }
 
     if (isSaving) {
       saveQueued = true;
-      return;
+      return pendingSave;
     }
 
     // Nothing to do
     if (!isDirty && !saveQueued) {
-      return;
+      return Promise.resolve();
     }
 
+    pendingSave = sendSave(keepalive);
+    return pendingSave;
+  }
+
+  async function sendSave(keepalive: boolean): Promise<void> {
     isSaving = true;
     lastSaveError = null;
+    // Cleared before the request, so an edit made while it runs marks the template dirty again
+    isDirty = false;
     try {
       await putTemplateUpdate(buildUpdatePayload(), { keepalive });
       lastSavedAt = Date.now();
-      isDirty = false;
       if (onSave) {
         onSave(template);
       }
     } catch (err: any) {
       lastSaveError = err?.message || "Failed to save";
       isDirty = true;
-      throw err;
+      // A queued save retries, and then its result is the one that counts
+      if (!saveQueued) {
+        throw err;
+      }
     } finally {
       isSaving = false;
-      if (saveQueued) {
-        saveQueued = false;
-        await flushSave({ keepalive: false });
-      }
+    }
+
+    if (saveQueued) {
+      saveQueued = false;
+      await flushSave({ keepalive: false });
     }
   }
 
@@ -328,6 +348,13 @@
     }
   }
 
+  // Undo, redo and reloading replace the field objects; draw mode must follow the current one.
+  function syncDrawField(): void {
+    if (drawField) {
+      drawField = findField(template.fields ?? [], drawField);
+    }
+  }
+
   function undo(): void {
     if (undoStack.length > 1) {
       undoStack.pop();
@@ -337,6 +364,7 @@
       if (stringData && stringData !== currentStringData) {
         redoStack.push(currentStringData);
         Object.assign(template, JSON.parse(stringData));
+        syncDrawField();
         save();
       }
     }
@@ -352,6 +380,7 @@
         undoStack.push(currentStringData);
       }
       Object.assign(template, JSON.parse(stringData));
+      syncDrawField();
       save();
     }
   }
@@ -399,6 +428,9 @@
   }
 
   function onKeyUp(e: KeyboardEvent): void {
+    if (uploading) {
+      return;
+    }
     if (e.code === "Escape") {
       clearDrawField();
       selectedAreaRef = null;
@@ -415,6 +447,9 @@
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    if (uploading) {
+      return;
+    }
     if ((event.metaKey && event.shiftKey && event.key === "z") || (event.ctrlKey && event.key === "Z")) {
       event.stopImmediatePropagation();
       event.preventDefault();
@@ -699,22 +734,9 @@
     if (!template) {
       return;
     }
-    if (window.confirm("Are you sure?")) {
-      if (template.schema) {
-        template.schema.splice(template.schema.indexOf(item), 1);
-      }
+    if (removeDocument(template, item, window.confirm("Are you sure?"))) {
+      save();
     }
-
-    if (template.fields) {
-      template.fields.forEach((field: any) => {
-        [...(field.areas || [])].forEach((area) => {
-          if (area.attachment_id === item.attachment_id) {
-            field.areas.splice(field.areas.indexOf(area), 1);
-          }
-        });
-      });
-    }
-    save();
   }
 
   function moveDocument(item: any, direction: any): void {
@@ -781,10 +803,10 @@
   };
 
   const handleDrop = async (event: DragEvent) => {
+    event.preventDefault();
     if (uploading) {
       return;
     }
-    event.preventDefault();
     const file = event.dataTransfer?.files?.[0];
     if (!file) {
       return;
@@ -844,10 +866,10 @@
   };
 
   const handleAddPagesDrop = (event: DragEvent) => {
+    event.preventDefault();
     if (uploading) {
       return;
     }
-    event.preventDefault();
     const file = event.dataTransfer?.files?.[0];
     if (!file) {
       return;
@@ -942,7 +964,7 @@
           type="button"
           class="edit-save-btn"
           class:is-error={lastSaveError}
-          class:is-saved={!isDirty && lastSavedAt && !lastSaveError}
+          class:is-saved={!isSaving && !isDirty && lastSavedAt && !lastSaveError}
           disabled={uploading || isSaving || (!isDirty && !lastSaveError)}
           title={lastSaveError || ""}
           onclick={() => save({ force: true })}
@@ -976,7 +998,8 @@
       </div>
     </div>
   {:else if template && template.schema && template.schema.length > 0}
-    <div class="flex min-h-0 flex-1 overflow-hidden">
+    <!-- the upload reply replaces the template, so an edit made meanwhile would be lost -->
+    <div class="flex min-h-0 flex-1 overflow-hidden" inert={uploading}>
       <!-- Left previews: fixed column; scrolls only when hovered and overflowing -->
       <div bind:this={previewsRef} class="hidden h-full w-28 flex-none overflow-x-hidden overflow-y-auto pr-3 lg:block">
         {#each template && template.schema ? template.schema : [] as item, index (index)}
@@ -1064,7 +1087,7 @@
           {onlyDefinedFields}
           {editable}
           onSetDraw={(e) => {
-            drawField = e.field;
+            drawField = findField(template.fields, e.field as { id: string });
             drawOption = e.option;
           }}
           onSetDrag={(field) => (dragField = field)}
@@ -1151,6 +1174,9 @@
     submitText={t("templates.addPagesButton")}
     onSubmit={handleAddPagesSubmit}
     onCancel={resetAddPagesSelection}
+    closeButton={!uploading}
+    closeOnEscape={!uploading}
+    closeOnOutsideClick={!uploading}
   >
     <div class="space-y-3">
       <div class="text-sm text-gray-600">{t("templates.addPagesHint")}</div>

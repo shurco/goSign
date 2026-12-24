@@ -2,7 +2,7 @@
 # goSign background worker (cmd/worker): Adobe trust lists + GeoLite2 updates.
 
 ### Build stage
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 RUN apk add --no-cache ca-certificates
 
@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/gosign-worker ./cmd/worker
 
 ### Runtime stage
-FROM alpine:3.21
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates tzdata && \
     addgroup -S gosign && adduser -S -G gosign gosign
@@ -30,8 +30,11 @@ RUN apk add --no-cache ca-certificates tzdata && \
 WORKDIR /app
 
 COPY --from=builder /out/gosign-worker /app/gosign-worker
+COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/gosign/
 
-RUN chown -R gosign:gosign /app
+# Volume mount points must exist here: Docker copies their owner into a new
+# named volume, and a missing path becomes a root-owned volume.
+RUN mkdir base && chown -R gosign:gosign /app
 
 USER gosign
 

@@ -6,7 +6,7 @@ The system supports two authentication methods:
 1. **JWT tokens** - for web interface users
 2. **API keys** - for external integrations and automation
 
-Both methods are protected by rate limiting to prevent abuse.
+Requests with either method are rate limited. Endpoints that need no login are not, see [Rate Limiting](#rate-limiting).
 
 ## JWT Authentication
 
@@ -35,6 +35,8 @@ Content-Type: application/json
 }
 ```
 
+The first user is verified at once and becomes the server administrator. After that, sign-up answers 503 until email is configured on the server.
+
 ### Getting a Token
 
 ```bash
@@ -43,8 +45,7 @@ Content-Type: application/json
 
 {
   "email": "user@example.com",
-  "password": "password",
-  "code": "123456"  // Optional: 2FA code if enabled
+  "password": "password"
 }
 ```
 
@@ -96,7 +97,7 @@ Authorization: Bearer <jwt_token>
 - **Contains**: user_id, email, name, organization_id (if in organization context)
 
 ### Organization Context
-When a user switches to an organization context, the JWT token includes an `organization_id` field. This enables multi-tenant data isolation:
+When a user switches to an organization context, the JWT token includes an `organization_id` field. It does not isolate data yet: users can still open each other's templates by id.
 
 ```json
 {
@@ -108,7 +109,7 @@ When a user switches to an organization context, the JWT token includes an `orga
 }
 ```
 
-To switch organization context (organization administrators only):
+To switch organization context (server administrators only):
 ```bash
 POST /v1/company/{organization_id}/switch
 Authorization: Bearer <jwt_token>
@@ -155,6 +156,8 @@ Content-Type: application/json
 X-API-Key: abc123...xyz
 ```
 
+An API key cannot create signing links yet: `POST /v1/signing-links` answers 400.
+
 ### Managing API Keys
 
 #### List Keys
@@ -184,12 +187,13 @@ Authorization: Bearer <jwt_token>
 
 **API endpoints (most):**
 - 100 requests / minute per user/API key
-- Grouping by `user_id` or `api_key_id`
-- Fallback to IP address for public endpoints
+- Counted per user for JWT and per account for API keys
 
 **Sensitive operations (settings, apikeys):**
 - 10 requests / minute per user/API key
-- Applied to settings modification operations
+- Applied to everything under `/v1/settings`
+
+**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/*` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
 
 ### Response When Limit Exceeded
 
@@ -207,13 +211,13 @@ Authorization: Bearer <jwt_token>
 #### With JWT Token
 ```bash
 curl -H "Authorization: Bearer <token>" \
-     https://api.example.com/v1/submissions
+     https://api.example.com/v1/templates
 ```
 
 #### With API Key
 ```bash
 curl -H "X-API-Key: abc123...xyz" \
-     https://api.example.com/v1/submissions
+     https://api.example.com/v1/templates
 ```
 
 ## Security Best Practices
@@ -245,7 +249,6 @@ curl -H "X-API-Key: abc123...xyz" \
 - Key format:
   - `apikey:{account_id}` for API keys
   - `user:{user_id}` for JWT
-  - IP address for unauthenticated users
 
 ### Authentication Flow
 
@@ -293,7 +296,7 @@ Content-Type: application/json
 }
 ```
 
-**Response:** Always returns success (to prevent email enumeration)
+**Response:** 200 for any address, registered or not (to prevent email enumeration); 503 if email is not configured on the server
 
 ### Reset Password
 
@@ -324,6 +327,8 @@ GET /v1/auth/verify-email?token=<verification-token>
 ```
 
 ## Two-Factor Authentication (2FA)
+
+> Not working yet: the verify step fails with an error, so 2FA cannot be turned on.
 
 ### Enable 2FA
 
@@ -378,6 +383,8 @@ Content-Type: application/json
 
 ## OAuth Authentication
 
+> Not working yet: there is no way to set the client ID and secret, and both endpoints answer 500.
+
 ### Google OAuth
 
 1. **Initiate OAuth:**
@@ -402,16 +409,20 @@ GET /v1/auth/oauth/github
 GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
 ```
 
-**Note:** OAuth providers must be configured in the application settings with client ID and secret.
-
 ## Sign Out
 
 ```bash
 POST /v1/auth/signout
-Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "refresh_token": "eyJhbGc..."
+}
 ```
 
-Invalidates the refresh token and clears session.
+Revokes the refresh token. The body is required, an access token is not: it may have expired already. The access token stays valid until it expires, at most 15 minutes.
+
+A password reset revokes all refresh tokens of the user. Access tokens issued before it also stay valid for up to 15 minutes.
 
 ## Roadmap
 

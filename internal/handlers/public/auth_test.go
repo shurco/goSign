@@ -12,6 +12,7 @@ import (
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
 
@@ -35,7 +36,7 @@ func TestRefreshTokenValidation(t *testing.T) {
 	}
 
 	// Validate refresh token
-	extractedUserID, err := middleware.ValidateRefreshToken(refreshToken)
+	extractedUserID, _, err := middleware.ValidateRefreshToken(refreshToken)
 	if err != nil {
 		t.Errorf("ValidateRefreshToken() failed: %v", err)
 	}
@@ -55,7 +56,7 @@ func TestRefreshTokenExpiration(t *testing.T) {
 	}
 
 	// Token should be valid immediately
-	_, err = middleware.ValidateRefreshToken(refreshToken)
+	_, _, err = middleware.ValidateRefreshToken(refreshToken)
 	if err != nil {
 		t.Errorf("ValidateRefreshToken() should be valid immediately, got error: %v", err)
 	}
@@ -85,7 +86,7 @@ func TestRefreshTokenInvalidToken(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := middleware.ValidateRefreshToken(tt.token)
+			_, _, err := middleware.ValidateRefreshToken(tt.token)
 			if err == nil {
 				t.Error("ValidateRefreshToken() should return error for invalid token")
 			}
@@ -122,16 +123,14 @@ func TestAccessTokenCreation(t *testing.T) {
 }
 
 func TestRefreshTokenEndpoint(t *testing.T) {
-	// Skip if Redis is not available
-	if redis.Conn == nil {
-		t.Skip("Redis not configured, skipping integration test")
-	}
+	useTestDB(t)
+	testutil.UseRedis(t)
 
 	app := setupTestApp()
 	app.Post("/auth/refresh", RefreshToken)
 
 	// Create a valid refresh token
-	userID := "test-user-789"
+	userID := testutil.User1.ID
 	refreshToken, err := middleware.CreateRefreshToken(userID)
 	if err != nil {
 		t.Fatalf("Failed to create refresh token: %v", err)
@@ -142,7 +141,6 @@ func TestRefreshTokenEndpoint(t *testing.T) {
 	if err := redis.Conn.Set(refreshKey, userID, 7*24*time.Hour); err != nil {
 		t.Fatalf("Failed to store refresh token in Redis: %v", err)
 	}
-	defer redis.Conn.Delete(refreshKey)
 
 	// Test refresh endpoint
 	reqBody := map[string]string{
@@ -153,7 +151,7 @@ func TestRefreshTokenEndpoint(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/auth/refresh", bytes.NewReader(bodyBytes))
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test() failed: %v", err)
 	}
@@ -251,8 +249,8 @@ func TestTokenRotation(t *testing.T) {
 	}
 
 	// Both should be valid and contain same user ID
-	user1, err1 := middleware.ValidateRefreshToken(token1)
-	user2, err2 := middleware.ValidateRefreshToken(token2)
+	user1, _, err1 := middleware.ValidateRefreshToken(token1)
+	user2, _, err2 := middleware.ValidateRefreshToken(token2)
 
 	if err1 != nil || err2 != nil {
 		t.Error("Both tokens should be valid")

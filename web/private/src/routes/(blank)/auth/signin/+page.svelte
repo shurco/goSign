@@ -63,14 +63,6 @@
       isLoading = false;
     }
   };
-
-  const handleGoogleSignIn = () => {
-    window.location.href = apiUrl("/auth/oauth/google");
-  };
-
-  const handleGitHubSignIn = () => {
-    window.location.href = apiUrl("/auth/oauth/github");
-  };
 </script>
 
 <div class="auth-page">
@@ -146,15 +138,6 @@
       <Button type="submit" variant="primary" size="lg" class="w-full" loading={isLoading} disabled={isLoading}>
         {t("auth.signin")}
       </Button>
-
-      {#if !requires2FA}
-        <div class="auth-divider">Or sign in with</div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <Button variant="ghost" class="w-full" onclick={handleGoogleSignIn}>Google</Button>
-          <Button variant="ghost" class="w-full" onclick={handleGitHubSignIn}>GitHub</Button>
-        </div>
-      {/if}
     </form>
   </div>
 </div>
@@ -175,10 +158,5 @@
     display: flex;
     justify-content: flex-end;
     font-size: var(--font-size-13);
-  }
-  .auth-divider {
-    text-align: center;
-    font-size: var(--font-size-12);
-    color: var(--base-txt-muted);
   }
 </style>

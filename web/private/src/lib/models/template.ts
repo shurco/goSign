@@ -65,7 +65,6 @@ export type Field = Omit<BaseField, "areas"> & {
   description?: string;
   displayName?: string;
   translations?: Record<string, string>;
-  formula?: string;
   condition_groups?: FieldConditionGroup[];
   areas?: Area[];
   options?: FieldOption[];
@@ -83,7 +82,6 @@ export interface FieldPreferences {
   color?: string;
   price?: number;
   currency?: string;
-  formula?: string;
   with_logo?: boolean;
   with_signature_id?: boolean;
   reasons?: string[];

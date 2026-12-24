@@ -121,17 +121,6 @@
       "addCondition": "Добавить условие",
       "addGroup": "Добавить группу"
     },
-    "formula": {
-      "title": "Формула",
-      "description": "Используйте идентификаторы полей и операторы для вычисления. Вставляйте поля и функции кликом ниже.",
-      "expression": "Формула",
-      "placeholder": "Введите формулу (например, field_1 + field_2)",
-      "preview": "Предпросмотр",
-      "insertField": "Вставить поле",
-      "functions": "Функции",
-      "examples": "Примеры",
-      "noFields": "Нет доступных полей типа число или текст."
-    },
     "type_value": "Введите значение"
   },
   "signing": {
@@ -307,10 +296,8 @@
     "globalSettings": "Глобальные настройки",
     "profile": "Профиль",
     "email": "Email",
-    "storage": "Хранилище",
     "webhooks": "Webhooks",
     "apiKeys": "API ключи",
-    "branding": "Брендинг",
     "security": "Безопасность",
     "notifications": "Уведомления",
     "general": "Общие",
@@ -338,7 +325,6 @@
     "username": "Имя пользователя",
     "password": "Пароль",
     "fromEmail": "Email отправителя",
-    "testConnection": "Проверить подключение",
     "storageConfiguration": "Настройка хранилища",
     "storageDescription": "Настройте место хранения документов и вложений",
     "storageProvider": "Провайдер хранилища",
@@ -359,7 +345,6 @@
     "none": "Нет",
     "smtpSaved": "Настройки SMTP успешно сохранены",
     "smtpSaveError": "Не удалось сохранить настройки SMTP",
-    "sendingTestEmail": "Отправка тестового письма...",
     "geolocation": "Геолокация",
     "geolocationSectionDescription": "Настройка геолокации по IP и базы GeoLite2.",
     "downloadFromUrl": "Скачать по ссылке (архив)",

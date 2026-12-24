@@ -20,20 +20,17 @@ func initNotificationService(settingQueries *queries.SettingQueries) *notificati
 		if port == 0 {
 			port = 1025
 		}
-		smtpCfg := notification.SMTPConfig{
+		svc.RegisterProvider(notification.NewEmailProvider(notification.SMTPConfig{
 			Host:      utils.GetStringFromMap(smtpMap, "smtp_host", ""),
 			Port:      port,
 			User:      utils.GetStringFromMap(smtpMap, "smtp_user", ""),
 			Password:  utils.GetStringFromMap(smtpMap, "smtp_pass", ""),
 			FromEmail: utils.GetStringFromMap(smtpMap, "from_email", ""),
 			FromName:  utils.GetStringFromMap(smtpMap, "from_name", ""),
-		}
-		if smtpCfg.Host != "" && smtpCfg.FromEmail != "" {
-			svc.RegisterProvider(notification.NewEmailProvider(smtpCfg))
-		}
+		}))
 	}
 
-	if smsMap, err := settingQueries.GetGlobalSetting(ctx, "sms"); err == nil && utils.GetStringFromMap(smsMap, "twilio_enabled", "") == "true" {
+	if smsMap, err := settingQueries.GetGlobalSetting(ctx, "sms"); err == nil && utils.GetBoolFromMap(smsMap, "twilio_enabled", false) {
 		svc.RegisterProvider(notification.NewSMSProvider(notification.TwilioConfig{
 			AccountSID: utils.GetStringFromMap(smsMap, "twilio_account_sid", ""),
 			AuthToken:  utils.GetStringFromMap(smsMap, "twilio_auth_token", ""),

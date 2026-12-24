@@ -13,10 +13,10 @@ import (
 // parseAndValidate parses request body and validates it
 func parseAndValidate(c fiber.Ctx, v any) error {
 	if err := c.Bind().JSON(v); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	if err := webutil.ValidateStruct(v); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return nil
 }

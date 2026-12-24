@@ -12,6 +12,7 @@ import (
 	"github.com/wneessen/go-mail"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/pkg/logging"
 )
 
 // SMTPConfig contains SMTP settings
@@ -76,11 +77,21 @@ func (p *EmailProvider) Send(ctx context.Context, notification *models.Notificat
 		return fmt.Errorf("failed to create mail client: %w", err)
 	}
 
-	if err := c.DialAndSend(m); err != nil {
-		return fmt.Errorf("failed to send email: %w", err)
-	}
+	return deliver(c, m)
+}
 
-	return nil
+// deliver fails only if the server did not accept the message.
+func deliver(c *mail.Client, m *mail.Msg) error {
+	err := c.DialAndSend(m)
+	if err == nil {
+		return nil
+	}
+	if m.IsDelivered() {
+		// RSET or QUIT failed. The reply is not logged: it may quote the message and its secret links.
+		logging.Log.Warn().Msg("SMTP server accepted the email, but the session ended with an error")
+		return nil
+	}
+	return fmt.Errorf("failed to send email: %w", err)
 }
 
 // Type returns provider type
@@ -89,8 +100,10 @@ func (p *EmailProvider) Type() models.NotificationType {
 }
 
 // Enabled reports whether this provider is usable (configured).
+// Send always logs in, so the user and the password are required.
 func (p *EmailProvider) Enabled() bool {
-	return p.config.Host != "" && p.config.Port > 0 && p.config.FromEmail != ""
+	return p.config.Host != "" && p.config.Port > 0 && p.config.FromEmail != "" &&
+		p.config.User != "" && p.config.Password != ""
 }
 
 // TwilioConfig contains Twilio API configuration

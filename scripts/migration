@@ -68,9 +68,7 @@ copy_fixture_tree() {
 remove_dev_data_dirs() {
   for base in "${DATA_DIRS[@]}"; do
     for kind in pages signed uploads tmp; do
-      local dir
-      dir="$(lc_dir "$kind" "$base")"
-      [ -d "$dir" ] && rm -rf "$dir"
+      rm -rf "$(lc_dir "$kind" "$base")"
     done
   done
 }

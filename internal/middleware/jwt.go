@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
@@ -35,6 +36,7 @@ type AuthContext struct {
 	AccountID string
 	Email     string
 	Name      string
+	IssuedAt  time.Time // of the access token, in whole seconds; zero for an API key
 }
 
 // MyCustomClaims represents JWT token claims
@@ -81,14 +83,18 @@ func CreateTokenWithOrg(user *models.User, organizationID string) (string, error
 	return token.SignedString(signingKey())
 }
 
-// CreateRefreshToken generates JWT refresh token (7 days)
+// RefreshTokenTTL is the lifetime of a refresh token.
+const RefreshTokenTTL = 7 * 24 * time.Hour
+
+// CreateRefreshToken generates JWT refresh token
 func CreateRefreshToken(userID string) (string, error) {
 	// Include a unique ID so tokens differ even if issued within the same second.
+	// ValidateRefreshToken reads the exact issue time from it: `iat` has whole seconds only.
 	nonce := strconv.FormatInt(time.Now().UnixNano(), 10)
 	claims := jwt.RegisteredClaims{
 		Subject:   userID,
 		ID:        nonce,
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(RefreshTokenTTL)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		NotBefore: jwt.NewNumericDate(time.Now()),
 	}
@@ -97,21 +103,26 @@ func CreateRefreshToken(userID string) (string, error) {
 	return token.SignedString(signingKey())
 }
 
-// ValidateRefreshToken validates refresh token and returns user ID
-func ValidateRefreshToken(tokenString string) (string, error) {
+// ValidateRefreshToken validates refresh token and returns user ID and issue time
+func ValidateRefreshToken(tokenString string) (string, time.Time, error) {
 	token, err := jwt.ParseWithClaims(tokenString, &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
 		return signingKey(), nil
 	})
 	if err != nil {
-		return "", errors.New("invalid refresh token")
+		return "", time.Time{}, errors.New("invalid refresh token")
 	}
 
 	claims, ok := token.Claims.(*jwt.RegisteredClaims)
 	if !ok || !token.Valid {
-		return "", errors.New("invalid refresh token")
+		return "", time.Time{}, errors.New("invalid refresh token")
 	}
 
-	return claims.Subject, nil
+	nanos, err := strconv.ParseInt(claims.ID, 10, 64)
+	if err != nil {
+		return "", time.Time{}, errors.New("invalid refresh token")
+	}
+
+	return claims.Subject, time.Unix(0, nanos), nil
 }
 
 // ValidateToken parses and validates JWT token
@@ -149,8 +160,11 @@ func Protected() fiber.Handler {
 
 			keyHash := HashAPIKey(apiKey)
 			keyModel, err := apiKeyValidator.ValidateAPIKey(keyHash)
-			if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
 				return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
+			}
+			if err != nil {
+				return err
 			}
 
 			// Check if key is enabled and not expired
@@ -195,6 +209,7 @@ func Protected() fiber.Handler {
 			AccountID: claims.AccountID,
 			Email:     claims.Email,
 			Name:      claims.Name,
+			IssuedAt:  claims.IssuedAt.Time,
 		})
 
 		// Also store user_id, account_id and organization_id for easier access

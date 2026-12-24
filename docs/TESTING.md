@@ -121,7 +121,7 @@ Covered security features:
 
 GitHub Actions workflows:
 
-- **test.yml** - golangci-lint + `go test ./...` (with the 5453 test database service) and frontend `check`/`lint`/`test`
+- **test.yml** - golangci-lint + `go test -race ./...` (with the 5453 test database service) and frontend `check`/`lint`/`test`
 - **analyze.yml** - CodeQL static analysis
 - **release.yml** - goreleaser builds on tags
 

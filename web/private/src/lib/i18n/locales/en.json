@@ -121,18 +121,7 @@
       "addCondition": "Add Condition",
       "addGroup": "Add Group"
     },
-    "type_value": "Type value",
-    "formula": {
-      "title": "Formula",
-      "description": "Use field IDs and operators to compute a value. Click fields and functions below to insert.",
-      "expression": "Formula",
-      "placeholder": "Enter formula (e.g., field_1 + field_2)",
-      "preview": "Preview",
-      "insertField": "Insert Field",
-      "functions": "Functions",
-      "examples": "Examples",
-      "noFields": "No number or text fields available."
-    }
+    "type_value": "Type value"
   },
   "signing": {
     "signing_date": "Signing Date",
@@ -307,10 +296,8 @@
     "globalSettings": "Global Settings",
     "profile": "Profile",
     "email": "Email",
-    "storage": "Storage",
     "webhooks": "Webhooks",
     "apiKeys": "API Keys",
-    "branding": "Branding",
     "security": "Security",
     "notifications": "Notifications",
     "general": "General",
@@ -338,7 +325,6 @@
     "username": "Username",
     "password": "Password",
     "fromEmail": "From Email",
-    "testConnection": "Test Connection",
     "storageConfiguration": "Storage Configuration",
     "storageDescription": "Configure where documents and attachments are stored",
     "storageProvider": "Storage Provider",
@@ -359,7 +345,6 @@
     "none": "None",
     "smtpSaved": "SMTP settings saved successfully",
     "smtpSaveError": "Failed to save SMTP settings",
-    "sendingTestEmail": "Sending test email...",
     "geolocation": "Geolocation",
     "geolocationSectionDescription": "Manage IP geolocation and GeoLite2 database settings.",
     "geolocationBaseDir": "Base Directory",

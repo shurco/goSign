@@ -3,7 +3,11 @@
   import Field from "@/components/field/Field.svelte";
   import Submitter from "@/components/field/Submitter.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
-  import { fieldIcons as fieldIconsConst, fieldNames as fieldNamesConst } from "@/components/field/constants";
+  import {
+    fieldIcons as fieldIconsConst,
+    fieldNames as fieldNamesConst,
+    paletteTypes
+  } from "@/components/field/constants";
   import { v4 } from "uuid";
 
   interface Props {
@@ -135,7 +139,7 @@
 
     fields.push(field);
 
-    if (!["payment", "file"].includes(type)) {
+    if (type !== "file") {
       onSetDraw?.({ field });
     }
     save();
@@ -198,7 +202,7 @@
 
 {#if editable && !onlyDefinedFields}
   <div class="grid grid-cols-3 gap-1 pb-2">
-    {#each Object.entries(fieldIcons) as [type, icon] (type)}
+    {#each paletteTypes as type (type)}
       <button
         draggable={true}
         class="group relative flex w-full items-center justify-center rounded border border-dashed border-[#e7e2df] hover:border-[#291334]/20"
@@ -210,7 +214,7 @@
           <SvgIcon name="drag" width="18" height="18" class="my-auto" />
         </div>
         <div class="flex flex-col items-center px-2 py-2">
-          <SvgIcon name={icon} width="20" height="20" />
+          <SvgIcon name={fieldIcons[type]} width="20" height="20" />
           <span class="mt-1 text-xs">{fieldNames[type]}</span>
         </div>
       </button>

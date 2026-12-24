@@ -63,10 +63,6 @@
       alert("Failed to save SMTP settings");
     }
   }
-
-  async function testSmtp(): Promise<void> {
-    alert(t("settings.sendingTestEmail"));
-  }
 </script>
 
 <div class="space-y-4">
@@ -101,7 +97,6 @@
   </FormControl>
 
   <div class="flex justify-end gap-3 pt-4">
-    <Button variant="ghost" onclick={testSmtp}>{t("settings.testConnection")}</Button>
     <Button variant="primary" onclick={saveSmtp}>{t("common.save")}</Button>
   </div>
 </div>

@@ -3,7 +3,6 @@ package services
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"errors"
 	"time"
 
 	"github.com/shurco/gosign/internal/middleware"
@@ -15,8 +14,8 @@ type APIKeyRepository interface {
 	GetByKeyHash(keyHash string) (*models.APIKey, error)
 	UpdateLastUsed(keyID string, lastUsed time.Time) error
 	Create(apiKey *models.APIKey) error
-	Update(apiKey *models.APIKey) error
-	Delete(keyID string) error
+	SetEnabled(keyID, accountID string, enabled bool) error
+	Delete(keyID, accountID string) error
 	ListByAccount(accountID string) ([]*models.APIKey, error)
 }
 
@@ -30,7 +29,7 @@ func NewAPIKeyService(repo APIKeyRepository) *APIKeyService {
 	return &APIKeyService{repo: repo}
 }
 
-// ValidateAPIKey validates API key and returns key model
+// ValidateAPIKey validates API key and returns key model; returns pgx.ErrNoRows if no key matches
 func (s *APIKeyService) ValidateAPIKey(keyHash string) (*models.APIKey, error) {
 	return s.repo.GetByKeyHash(keyHash)
 }
@@ -78,39 +77,14 @@ func (s *APIKeyService) CreateAPIKey(accountID, name string, expiresAt *time.Tim
 	return key, apiKey, nil
 }
 
-// EnableKey enables API key
-func (s *APIKeyService) EnableKey(keyID string) error {
-	apiKey, err := s.repo.GetByKeyHash(keyID)
-	if err != nil {
-		return err
-	}
-	if apiKey == nil {
-		return errors.New("API key not found")
-	}
-
-	apiKey.Enabled = true
-	apiKey.UpdatedAt = time.Now()
-	return s.repo.Update(apiKey)
+// SetEnabled enables or disables an API key of the account
+func (s *APIKeyService) SetEnabled(keyID, accountID string, enabled bool) error {
+	return s.repo.SetEnabled(keyID, accountID, enabled)
 }
 
-// DisableKey disables API key
-func (s *APIKeyService) DisableKey(keyID string) error {
-	apiKey, err := s.repo.GetByKeyHash(keyID)
-	if err != nil {
-		return err
-	}
-	if apiKey == nil {
-		return errors.New("API key not found")
-	}
-
-	apiKey.Enabled = false
-	apiKey.UpdatedAt = time.Now()
-	return s.repo.Update(apiKey)
-}
-
-// DeleteKey deletes API key
-func (s *APIKeyService) DeleteKey(keyID string) error {
-	return s.repo.Delete(keyID)
+// DeleteKey deletes an API key of the account
+func (s *APIKeyService) DeleteKey(keyID, accountID string) error {
+	return s.repo.Delete(keyID, accountID)
 }
 
 // ListAccountKeys lists all API keys for account

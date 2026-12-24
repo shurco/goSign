@@ -1,9 +1,13 @@
 package api
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/services"
@@ -123,13 +127,14 @@ type UpdateAPIKeyRequest struct {
 // @Param body body UpdateAPIKeyRequest true "Update request"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Security BearerAuth
 // @Security ApiKeyAuth
 // @Router /v1/settings/api/{id} [patch]
 func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
-	if auth == nil {
+	if auth == nil || auth.AccountID == "" {
 		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
 	}
 
@@ -141,15 +146,12 @@ func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Field 'enabled' is required", nil)
 	}
 
-	keyID := c.Params("id")
-	if *req.Enabled {
-		if err := h.service.EnableKey(keyID); err != nil {
-			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to enable API key", nil)
-		}
-	} else {
-		if err := h.service.DisableKey(keyID); err != nil {
-			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to disable API key", nil)
-		}
+	keyID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apiKeyNotFound(c)
+	}
+	if err := h.service.SetEnabled(keyID.String(), auth.AccountID, *req.Enabled); err != nil {
+		return apiKeyFailure(c, err, "Failed to update API key")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "API key updated successfully", nil)
@@ -164,20 +166,37 @@ func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 // @Param id path string true "API key ID"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Security BearerAuth
 // @Security ApiKeyAuth
 // @Router /v1/settings/api/{id} [delete]
 func (h *APIKeyHandler) Delete(c fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
-	if auth == nil {
+	if auth == nil || auth.AccountID == "" {
 		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
 	}
 
-	keyID := c.Params("id")
-	if err := h.service.DeleteKey(keyID); err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete API key", nil)
+	keyID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apiKeyNotFound(c)
+	}
+	if err := h.service.DeleteKey(keyID.String(), auth.AccountID); err != nil {
+		return apiKeyFailure(c, err, "Failed to delete API key")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "API key deleted successfully", nil)
+}
+
+func apiKeyNotFound(c fiber.Ctx) error {
+	return webutil.Response(c, fiber.StatusNotFound, "API key not found", nil)
+}
+
+// apiKeyFailure answers 404 for a key the account does not have and 500 for anything else.
+func apiKeyFailure(c fiber.Ctx, err error, message string) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apiKeyNotFound(c)
+	}
+	log.Error().Err(err).Msg(message)
+	return webutil.Response(c, fiber.StatusInternalServerError, message, nil)
 }

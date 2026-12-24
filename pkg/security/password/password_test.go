@@ -3,6 +3,8 @@ package password
 import (
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 func TestGeneratePassword(t *testing.T) {
@@ -83,5 +85,30 @@ func TestRandomString(t *testing.T) {
 			t.Fatalf("collision after few samples: %q", s)
 		}
 		seen[s] = struct{}{}
+	}
+}
+
+func TestGeneratePassword_Cost(t *testing.T) {
+	hash, err := GeneratePassword("s3cret")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	cost, err := bcrypt.Cost([]byte(hash))
+	if err != nil {
+		t.Fatalf("read the cost: %v", err)
+	}
+	if cost != 10 {
+		t.Errorf("cost = %d, want 10", cost)
+	}
+}
+
+// Accounts created before the cost was raised must still sign in.
+func TestComparePasswords_OldCost(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("s3cret"), 4)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !ComparePasswords(string(hash), "s3cret") {
+		t.Error("a cost 4 hash no longer verifies")
 	}
 }

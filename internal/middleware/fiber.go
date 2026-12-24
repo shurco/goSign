@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,15 +25,23 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 		err := c.Next()
 		status := c.Response().StatusCode()
 
-		// Escalate log level when the handler failed or produced a server error.
+		// ErrorHandler has not run yet, so a returned error is not in the response status.
+		if err != nil {
+			status = fiber.StatusInternalServerError
+			if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
+				status = fiberErr.Code
+			}
+		}
+
+		// Escalate log level for server errors only.
 		event := logger.Info()
-		if err != nil || status >= 500 {
-			event = logger.Error().Err(err)
+		if status >= 500 {
+			event = logger.Error()
 		}
 		event.
+			Err(err).
 			Str("method", c.Method()).
-			Str("path", c.Path()).
-			Str("url", c.OriginalURL()).
+			Str("path", c.Path()). // never the query string: it carries tokens
 			Str("ip", c.IP()).
 			Int("status", status).
 			Dur("latency", time.Since(start)).
@@ -86,6 +95,20 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 
 		recover.New(),
 	)
+
+	// The web app may live on another origin than the API (app.localhost and
+	// api.localhost), where the browser blocks its page images without this.
+	a.Use("/drive", func(c fiber.Ctx) error {
+		c.Set("Cross-Origin-Resource-Policy", "cross-origin")
+		return c.Next()
+	})
+
+	// Customer sites frame /embed, and /embed frames the signing page of the web app.
+	a.Use("/embed", func(c fiber.Ctx) error {
+		c.Response().Header.Del(fiber.HeaderXFrameOptions)
+		c.Response().Header.Del("Cross-Origin-Embedder-Policy")
+		return c.Next()
+	})
 }
 
 // rateLimitKey derives a stable rate-limit bucket from the authenticated

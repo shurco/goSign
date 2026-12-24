@@ -1,3 +1,5 @@
+> Status: not working end to end yet. See the roadmap in README.
+
 # Multilingual Support (i18n)
 
 **Last Updated**: 2026-07-28

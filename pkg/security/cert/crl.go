@@ -5,7 +5,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -25,7 +24,7 @@ func CreateCRL(pkey *ecdsa.PrivateKey, caCert *x509.Certificate, crl *x509.Revoc
 
 	if crl == nil {
 		crl = &x509.RevocationList{
-			RevokedCertificates: []pkix.RevokedCertificate{},
+			RevokedCertificateEntries: []x509.RevocationListEntry{},
 		}
 	}
 

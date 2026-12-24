@@ -6,22 +6,16 @@ import (
 	"github.com/signintech/gopdf"
 )
 
-func TestStandardFonts_SetNormalSetBold_fallback(t *testing.T) {
+// The fonts come from the binary, so documents look the same on every machine.
+func TestAddStandardFonts(t *testing.T) {
 	var p gopdf.GoPdf
 	p.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	// No TTF registered: exercise helvetica fallback branches.
-	f := standardFonts{NormalName: "Arial", BoldName: "Arial-Bold"}
-	f.SetNormal(&p, 10)
-	f.SetBold(&p, 12)
-}
-
-func TestStandardFonts_SetNormalSetBold_withTTF(t *testing.T) {
-	var p gopdf.GoPdf
-	p.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	fs := addStandardFonts(&p, "")
-	if !fs.NormalOK {
-		t.Skip("no TTF on this system")
+	if err := addStandardFonts(&p); err != nil {
+		t.Fatalf("addStandardFonts: %v", err)
 	}
-	fs.SetNormal(&p, 10)
-	fs.SetBold(&p, 11)
+	for _, name := range []string{sansFont, sansBoldFont} {
+		if err := p.SetFont(name, "", 10); err != nil {
+			t.Errorf("SetFont(%s): %v", name, err)
+		}
+	}
 }

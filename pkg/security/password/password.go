@@ -9,7 +9,7 @@ import (
 
 // DefaultCost is the bcrypt cost used for hashing user passwords.
 // Kept configurable (not hardcoded) to simplify tuning.
-const DefaultCost = bcrypt.MinCost
+const DefaultCost = bcrypt.DefaultCost
 
 // GeneratePassword returns a bcrypt hash of the plain-text password.
 // It returns an empty string and a non-nil error on failure (e.g. input longer
