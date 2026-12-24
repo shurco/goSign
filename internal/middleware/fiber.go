@@ -95,6 +95,20 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 
 		recover.New(),
 	)
+
+	// The web app may live on another origin than the API (app.localhost and
+	// api.localhost), where the browser blocks its page images without this.
+	a.Use("/drive", func(c fiber.Ctx) error {
+		c.Set("Cross-Origin-Resource-Policy", "cross-origin")
+		return c.Next()
+	})
+
+	// Customer sites frame /embed, and /embed frames the signing page of the web app.
+	a.Use("/embed", func(c fiber.Ctx) error {
+		c.Response().Header.Del(fiber.HeaderXFrameOptions)
+		c.Response().Header.Del("Cross-Origin-Embedder-Policy")
+		return c.Next()
+	})
 }
 
 // rateLimitKey derives a stable rate-limit bucket from the authenticated

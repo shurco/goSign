@@ -12,6 +12,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog"
 
+	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -86,5 +88,46 @@ func TestRequestLogger_OmitsQuery(t *testing.T) {
 
 	if got := buf.String(); strings.Contains(got, "s3cret") || !strings.Contains(got, `"path":"/auth/verify-email"`) {
 		t.Errorf("log entry = %s, want the path without the token", got)
+	}
+}
+
+// The web app may live on another origin than the API (app.localhost and api.localhost).
+func TestFiber_SecurityHeaders(t *testing.T) {
+	logger := zerolog.Nop()
+	app := fiber.New()
+	Fiber(app, &logging.Logger{Logger: &logger}, &config.Config{})
+
+	tests := []struct {
+		path      string
+		wantCORP  string
+		wantCOEP  string
+		wantFrame string
+	}{
+		{"/drive/pages/id/0.jpg", "cross-origin", "require-corp", "SAMEORIGIN"},
+		{"/drive/signed/doc.pdf", "cross-origin", "require-corp", "SAMEORIGIN"},
+		{"/drive", "cross-origin", "require-corp", "SAMEORIGIN"},
+		{"/drivex", "same-origin", "require-corp", "SAMEORIGIN"},
+		{"/v1/templates", "same-origin", "require-corp", "SAMEORIGIN"},
+		// Customer sites frame /embed, and it frames the signing page of the web app.
+		{"/embed/slug", "same-origin", "", ""},
+		{"/embedded", "same-origin", "require-corp", "SAMEORIGIN"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			resp, err := app.Test(httptest.NewRequest(http.MethodGet, tt.path, nil))
+			if err != nil {
+				t.Fatalf("app.Test: %v", err)
+			}
+			for header, want := range map[string]string{
+				"Cross-Origin-Resource-Policy": tt.wantCORP,
+				"Cross-Origin-Embedder-Policy": tt.wantCOEP,
+				fiber.HeaderXFrameOptions:      tt.wantFrame,
+			} {
+				if got := resp.Header.Get(header); got != want {
+					t.Errorf("%s = %q, want %q", header, got, want)
+				}
+			}
+		})
 	}
 }
