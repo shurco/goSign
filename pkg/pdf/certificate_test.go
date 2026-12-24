@@ -1,6 +1,7 @@
 package pdf
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,16 +86,17 @@ func TestCertificate_NoVerificationClaim(t *testing.T) {
 	}
 }
 
-// A long name must stay left of the signature box (x = 370) instead of running under it.
+// Long values must stay left of the signature column (x = 370) instead of running into it.
 func TestCertificate_LongTextStaysClearOfSignature(t *testing.T) {
 	bbox := certificateText(t, SignatureCertificateSigner{
-		Name:  "Константин Константинопольский-Преображенский Александрович Longlastwordxyz",
-		Email: "konstantin.konstantinopolsky-preobrazhensky.alexandrovich@very-long-domain.example.com",
+		Location: "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch, Anglesey, Wales Endofplace",
+		Name:     "Константин Константинопольский-Преображенский Александрович Longlastwordxyz",
+		Email:    "konstantin.konstantinopolsky-preobrazhensky.alexandrovich@very-long-domain.example.com",
 	}, "-bbox")
 
-	words := regexp.MustCompile(`xMax="([0-9.]+)"[^>]*>(Longlastwordxyz|konstantin\.[^<]*)<`).FindAllStringSubmatch(bbox, -1)
-	if len(words) != 2 {
-		t.Fatalf("expected the end of the name and the email in pdftotext output, got %d matches:\n%s", len(words), bbox)
+	words := regexp.MustCompile(`xMax="([0-9.]+)"[^>]*>(Longlastwordxyz|Endofplace|konstantin\.[^<]*)<`).FindAllStringSubmatch(bbox, -1)
+	if len(words) != 3 {
+		t.Fatalf("expected the end of the name, email and location in pdftotext output, got %d matches:\n%s", len(words), bbox)
 	}
 	for _, m := range words {
 		xMax, err := strconv.ParseFloat(m[1], 64)
@@ -104,6 +106,30 @@ func TestCertificate_LongTextStaysClearOfSignature(t *testing.T) {
 		if xMax > 370 {
 			t.Errorf("%q ends at x=%.1f, under the signature box", m[2], xMax)
 		}
+	}
+}
+
+// Shrinking stops at 5 pt: a value still too wide there is cut with an ellipsis.
+func TestCertificate_HugeNameIsCut(t *testing.T) {
+	bbox := certificateText(t, SignatureCertificateSigner{Name: strings.Repeat("Abcdefghi ", 30) + "Endmarker"}, "-bbox")
+
+	if strings.Contains(bbox, "Endmarker") {
+		t.Errorf("a 300 character name was printed in full")
+	}
+	cut := regexp.MustCompile(`yMin="([0-9.]+)" xMax="([0-9.]+)" yMax="([0-9.]+)">[^<]*…<`).FindStringSubmatch(bbox)
+	if cut == nil {
+		t.Fatalf("no ellipsis in the certificate:\n%s", bbox)
+	}
+	var yMin, xMax, yMax float64
+	if _, err := fmt.Sscan(strings.Join(cut[1:], " "), &yMin, &xMax, &yMax); err != nil {
+		t.Fatalf("parse %q: %v", cut[0], err)
+	}
+	if xMax > 370 {
+		t.Errorf("cut name ends at x=%.1f, under the signature box", xMax)
+	}
+	// A pdftotext word box is about 1.1 times the font size.
+	if height := yMax - yMin; height < 5.3 {
+		t.Errorf("cut name is %.1f pt high, smaller than the 5 pt minimum", height)
 	}
 }
 
