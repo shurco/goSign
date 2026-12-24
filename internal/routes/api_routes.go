@@ -44,7 +44,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	auth.Post("/signup", public.SignUp)
 	auth.Post("/signin", public.SignIn)
 	auth.Post("/refresh", public.RefreshToken)
-	auth.Post("/signout", middleware.Protected(), public.SignOut)
+	auth.Post("/signout", public.SignOut) // the refresh token in the body is the proof
 
 	// Email verification
 	auth.Get("/verify-email", public.VerifyEmail)

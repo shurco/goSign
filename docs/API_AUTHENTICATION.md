@@ -413,7 +413,6 @@ GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
 
 ```bash
 POST /v1/auth/signout
-Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
@@ -421,7 +420,9 @@ Content-Type: application/json
 }
 ```
 
-Revokes the refresh token. The body is required. The access token stays valid until it expires, at most 15 minutes.
+Revokes the refresh token. The body is required, an access token is not: it may have expired already. The access token stays valid until it expires, at most 15 minutes.
+
+A password reset revokes all refresh tokens of the user. Access tokens issued before it also stay valid for up to 15 minutes.
 
 ## Roadmap
 

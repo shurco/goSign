@@ -10,7 +10,7 @@ type SignIn struct {
 // SignUp represents user registration request
 type SignUp struct {
 	Email     string `json:"email" validate:"required,email,min=5,max=255"`
-	Password  string `json:"password" validate:"required,min=8,max=128"`
+	Password  string `json:"password" validate:"required,min=8,bcrypt"`
 	FirstName string `json:"first_name" validate:"required,min=1,max=100"`
 	LastName  string `json:"last_name" validate:"required,min=1,max=100"`
 }
@@ -23,7 +23,7 @@ type ForgotPassword struct {
 // ResetPassword represents password reset confirmation
 type ResetPassword struct {
 	Token       string `json:"token" validate:"required,min=32,max=255"`
-	NewPassword string `json:"new_password" validate:"required,min=8,max=128"`
+	NewPassword string `json:"new_password" validate:"required,min=8,bcrypt"`
 }
 
 // VerifyEmail represents email verification request

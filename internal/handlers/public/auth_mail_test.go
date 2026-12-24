@@ -243,6 +243,7 @@ func TestForgotPassword_EmailNotConfigured(t *testing.T) {
 
 func TestForgotPassword_SendsLinkInBackground(t *testing.T) {
 	pool := useTestDB(t)
+	testutil.UseRedis(t)
 	mailer := useAuthMailer(t)
 
 	// The stub blocks until receiveReset, so these answers do not wait for the email.
@@ -319,6 +320,7 @@ func TestSendPasswordReset_Concurrent(t *testing.T) {
 
 func TestResetPassword_RetiresAllUserTokens(t *testing.T) {
 	useTestDB(t)
+	testutil.UseRedis(t)
 	newToken := func(userID string) string {
 		t.Helper()
 		token, err := queries.DB.CreatePasswordResetToken(t.Context(), userID, time.Hour)
