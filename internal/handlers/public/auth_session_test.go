@@ -172,6 +172,12 @@ func TestRefreshToken_RedisErrorKeepsSession(t *testing.T) {
 	stub := testutil.UseRedis(t)
 	session := signInAs(t, testutil.User1.Email, "user123")
 
+	stub.FailGet(errors.New("redis is down"))
+	if status, body := refreshWith(t, session); status != http.StatusInternalServerError {
+		t.Errorf("old token not read: %d %s, want 500", status, body)
+	}
+	stub.FailGet(nil)
+
 	stub.FailSet(errors.New("redis is down"))
 	if status, body := refreshWith(t, session); status != http.StatusInternalServerError {
 		t.Errorf("new token not stored: %d %s, want 500", status, body)

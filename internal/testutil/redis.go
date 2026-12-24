@@ -17,6 +17,7 @@ type StubRedis struct {
 
 	mu     sync.Mutex
 	values map[string]string
+	getErr error
 	setErr error
 }
 
@@ -29,6 +30,13 @@ func UseRedis(t *testing.T) *StubRedis {
 	redis.Conn = stub
 	t.Cleanup(func() { redis.Conn = prev })
 	return stub
+}
+
+// FailGet makes every following Get return err; nil turns this off.
+func (s *StubRedis) FailGet(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.getErr = err
 }
 
 // FailSet makes every following Set return err; nil turns this off.
@@ -51,6 +59,9 @@ func (s *StubRedis) Set(key string, value any, _ time.Duration) error {
 func (s *StubRedis) Get(key string) *goredis.StringCmd {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.getErr != nil {
+		return goredis.NewStringResult("", s.getErr)
+	}
 	value, ok := s.values[key]
 	if !ok {
 		return goredis.NewStringResult("", goredis.Nil)
