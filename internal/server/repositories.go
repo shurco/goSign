@@ -71,10 +71,7 @@ func (r *simpleSubmissionRepository) Get(id string) (*models.Submission, error) 
 }
 
 func (r *simpleSubmissionRepository) Create(item *models.Submission) error {
-	if r.submissionRepo == nil {
-		return fmt.Errorf("submission repository not initialized")
-	}
-	return r.submissionRepo.CreateSubmission(context.Background(), item)
+	return fmt.Errorf("not implemented")
 }
 
 func (r *simpleSubmissionRepository) Update(id string, item *models.Submission) error {

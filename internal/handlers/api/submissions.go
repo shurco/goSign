@@ -1,7 +1,10 @@
 package api
 
 import (
+	"errors"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
@@ -84,6 +87,7 @@ type SubmitterBulkData struct {
 // @Param body body BulkCreateRequest true "Bulk create request"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /api/submissions/bulk [post]
 func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 	var req BulkCreateRequest
@@ -99,13 +103,16 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "at least one submitter is required", nil)
 	}
 
+	principal := authz.From(c)
+
 	// Create submissions for each submitter
 	createdIDs := make([]string, 0, len(req.Submitters))
 	for _, submitterData := range req.Submitters {
 		// Create submission
 		input := submission.CreateSubmissionInput{
+			OrgID:       principal.OrgID,
 			TemplateID:  req.TemplateID,
-			CreatedByID: authz.From(c).UserID,
+			CreatedByID: principal.UserID,
 			SigningMode: req.SigningMode,
 			Submitters: []submission.SubmitterInput{
 				{
@@ -117,6 +124,9 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 		}
 
 		sub, err := h.submissionService.Create(c.Context(), input)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
+		}
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to create submission in bulk")
 			continue // continue with others
@@ -175,8 +185,7 @@ func (h *SubmissionHandler) Expire(c fiber.Ctx) error {
 
 // RegisterRoutes registers all routes for submissions
 func (h *SubmissionHandler) RegisterRoutes(router fiber.Router) {
-	// Generic CRUD routes
-	h.ResourceHandler.RegisterRoutes(router, authz.DocumentRead, authz.DocumentWrite)
+	h.ResourceHandler.RegisterRoutes(router, authz.DocumentRead)
 
 	// Specific business operations
 	write := authz.Require(authz.DocumentWrite)

@@ -156,7 +156,7 @@ Content-Type: application/json
 X-API-Key: abc123...xyz
 ```
 
-A key works in the organization that created it. It can:
+A key works in the organization it was created in. It can:
 - read and edit templates and documents
 - manage webhooks, branding and email templates
 - read the organization and its members

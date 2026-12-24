@@ -118,7 +118,7 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Template queries not initialized", nil)
 	}
 	tpl, err := h.templateQueries.Template(ctx, req.TemplateID)
-	if err != nil || tpl == nil {
+	if err != nil || tpl == nil || tpl.OrganizationID != principal.OrgID {
 		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}
 	if len(tpl.Submitters) == 0 {
@@ -131,15 +131,6 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 			fmt.Sprintf("Invalid submitters count: expected %d, got %d", len(tpl.Submitters), len(req.Submitters)),
 			nil,
 		)
-	}
-
-	organizationID, err := queries.SubmissionOrganization(ctx, h.pool, req.TemplateID, principal.UserID)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, fmt.Sprintf("Failed to create submission: %v", err), nil)
-	}
-	// The right to write was checked for this organization only.
-	if organizationID != principal.OrgID {
-		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}
 
 	tx, err := h.pool.Begin(ctx)
@@ -165,12 +156,12 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, locale, preferences, organization_id)
 			VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8::jsonb, $9)
-		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON, organizationID)
+		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON, principal.OrgID)
 	} else {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
 			VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7::jsonb, $8)
-		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, preferencesJSON, organizationID)
+		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, preferencesJSON, principal.OrgID)
 	}
 	if err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, fmt.Sprintf("Failed to create submission: %v", err), nil)

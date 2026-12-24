@@ -3,6 +3,7 @@ package queries
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -142,9 +143,9 @@ func (r *SubmitterResourceRepository) Get(id string) (*models.Submitter, error) 
 	return submitter, nil
 }
 
-// Create inserts a new submitter
+// Create is not implemented: signers are created together with their document
 func (r *SubmitterResourceRepository) Create(item *models.Submitter) error {
-	return NewSubmissionRepository(r.pool).CreateSubmitter(context.Background(), item)
+	return errors.New("not implemented")
 }
 
 // Update updates submitter fields
@@ -190,17 +191,7 @@ func (r *SubmitterResourceRepository) Update(id string, item *models.Submitter) 
 	return nil
 }
 
-// Delete removes a submitter by id
+// Delete is not implemented
 func (r *SubmitterResourceRepository) Delete(id string) error {
-	ctx := context.Background()
-
-	tag, err := r.pool.Exec(ctx, `DELETE FROM submitter WHERE id = $1`, id)
-	if err != nil {
-		return fmt.Errorf("queries: delete submitter resource: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return pgx.ErrNoRows
-	}
-
-	return nil
+	return errors.New("not implemented")
 }

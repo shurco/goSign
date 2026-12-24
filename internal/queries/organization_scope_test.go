@@ -1,10 +1,12 @@
 package queries
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
@@ -182,30 +184,36 @@ func TestCreateSubmission_Organization(t *testing.T) {
 	template := newTemplate(t, &TemplateQueries{Pool: pool}, acme, "")
 	repo := NewSubmissionRepository(pool)
 
-	for _, tt := range []struct{ name, template, author, want string }{
-		{"member", template, testutil.User1.ID, acme},
-		{"stranger", template, testutil.User2.ID, testutil.User2.AccountID},
-		{"no author", template, "", acme},
-		{"unknown author", template, uuid.NewString(), ""},
-		{"unknown template", uuid.NewString(), testutil.User1.ID, ""},
+	for _, tt := range []struct {
+		name, template, orgID, author string
+		want                          bool
+	}{
+		{"own template", template, acme, testutil.User1.ID, true},
+		{"no author", template, acme, "", true},
+		{"foreign template", template, testutil.User2.AccountID, testutil.User2.ID, false},
+		{"the author does not choose the organization", template, testutil.User2.AccountID, testutil.User1.ID, false},
+		{"unknown template", uuid.NewString(), acme, testutil.User1.ID, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			id := uuid.NewString()
 			err := repo.CreateSubmission(t.Context(), &models.Submission{
-				ID: id, TemplateID: tt.template, CreatedByID: tt.author, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+				ID: id, TemplateID: tt.template, AccountID: tt.orgID, CreatedByID: tt.author, CreatedAt: time.Now(), UpdatedAt: time.Now(),
 			})
-			if (err != nil) != (tt.want == "") {
-				t.Fatalf("create submission: %v", err)
-			}
-			if tt.want == "" {
+			if !tt.want {
+				if !errors.Is(err, pgx.ErrNoRows) {
+					t.Errorf("create submission: %v, want pgx.ErrNoRows", err)
+				}
 				return
+			}
+			if err != nil {
+				t.Fatalf("create submission: %v", err)
 			}
 			got, err := repo.GetSubmission(t.Context(), id)
 			if err != nil {
 				t.Fatalf("get submission: %v", err)
 			}
-			if got.AccountID != tt.want {
-				t.Errorf("organization = %s, want %s", got.AccountID, tt.want)
+			if got.AccountID != tt.orgID || got.CreatedByID != tt.author {
+				t.Errorf("organization = %s, author = %q, want %s, %q", got.AccountID, got.CreatedByID, tt.orgID, tt.author)
 			}
 		})
 	}

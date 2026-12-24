@@ -48,14 +48,6 @@ func TestSubmissionHandler_ListCreateAndSendAuthGuards(t *testing.T) {
 			},
 		},
 		{
-			name:       "Create invalid json returns 400",
-			useAuth:    true,
-			method:     http.MethodPost,
-			path:       "/submissions/",
-			body:       []byte(`{"template_id":123}`), // template_id must be string
-			wantStatus: http.StatusBadRequest,
-		},
-		{
 			name:       "Send no auth returns 401",
 			useAuth:    false,
 			method:     http.MethodPost,

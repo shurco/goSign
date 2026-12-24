@@ -226,8 +226,7 @@ func (h *SubmitterHandler) Complete(c fiber.Ctx) error {
 
 // RegisterRoutes registers all routes for submitters
 func (h *SubmitterHandler) RegisterRoutes(router fiber.Router) {
-	// Generic CRUD routes
-	h.ResourceHandler.RegisterRoutes(router, authz.DocumentRead, authz.DocumentWrite)
+	h.ResourceHandler.RegisterRoutes(router, authz.DocumentRead)
 
 	// Specific business operations
 	write := authz.Require(authz.DocumentWrite)
