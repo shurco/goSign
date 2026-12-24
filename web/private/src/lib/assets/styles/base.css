@@ -5,6 +5,8 @@
 
 @layer base {
   html {
+    /* The UI has no dark theme: keep native controls light under a dark system scheme. */
+    color-scheme: light;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }

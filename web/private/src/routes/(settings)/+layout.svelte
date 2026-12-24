@@ -15,15 +15,13 @@
     { href: "/settings/general", label: t("settings.general") },
     { href: "/settings/email/templates", label: t("settings.emailTemplates") },
     { href: "/settings/webhooks", label: t("settings.webhooks") },
-    { href: "/settings/api-keys", label: t("settings.apiKeys") },
-    { href: "/settings/branding", label: t("settings.branding") }
+    { href: "/settings/api-keys", label: t("settings.apiKeys") }
   ]);
 
   // Admin/Global settings tabs (only for admins)
   const adminTabs = $derived([
     { href: "/admin/settings/smtp", label: `${t("settings.email")} (${t("settings.smtp")})` },
     { href: "/admin/settings/sms", label: "SMS (Twilio)" },
-    { href: "/admin/settings/storage", label: t("settings.storage") },
     { href: "/admin/settings/geolocation", label: t("settings.geolocation") }
   ]);
 
