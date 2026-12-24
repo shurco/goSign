@@ -14,6 +14,7 @@
   import { t, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import { fieldIcons, fieldNames, subNames } from "@/components/field/constants";
   import { formatDateByPattern } from "@/utils/time";
+  import { dedupeFields } from "@/utils/template-fields";
 
   const SIGNING_DRAFT_STORAGE_KEY_PREFIX = "signing-draft-";
 
@@ -644,6 +645,11 @@
         // In API, preview_images do not include url. We add it here.
         (img as any).url ||= docBase;
       }
+    }
+
+    // Templates saved by an older editor may repeat a field id, which breaks keyed lists.
+    if (tpl.fields) {
+      tpl.fields = dedupeFields(tpl.fields);
     }
 
     // Ensure field areas have a height.
