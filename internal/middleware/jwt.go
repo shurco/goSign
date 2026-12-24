@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
@@ -149,8 +150,11 @@ func Protected() fiber.Handler {
 
 			keyHash := HashAPIKey(apiKey)
 			keyModel, err := apiKeyValidator.ValidateAPIKey(keyHash)
-			if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
 				return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
+			}
+			if err != nil {
+				return err
 			}
 
 			// Check if key is enabled and not expired
