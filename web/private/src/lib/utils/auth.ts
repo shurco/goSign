@@ -76,6 +76,30 @@ export async function logout(): Promise<void> {
   redirectToLogin();
 }
 
+const OTHER_TAB_WAIT_MS = 1000;
+const OTHER_TAB_POLL_MS = 50;
+
+/**
+ * Get the access token of a pair that another tab has stored in place of the refused refresh token.
+ * Tabs share one refresh token and it works once, so the refusal can arrive before the other tab
+ * has stored its new pair.
+ * @returns null if no new pair appears in time or the tokens are removed
+ */
+async function accessTokenFromOtherTab(refusedToken: string): Promise<string | null> {
+  const deadline = Date.now() + OTHER_TAB_WAIT_MS;
+  for (;;) {
+    const storedToken = localStorage.getItem("refresh_token");
+    if (storedToken !== refusedToken) {
+      return storedToken ? localStorage.getItem("access_token") : null;
+    }
+    // A background tab may wake up late, so the storage is checked once more after the deadline.
+    if (Date.now() >= deadline) {
+      return null;
+    }
+    await new Promise((resolve) => setTimeout(resolve, OTHER_TAB_POLL_MS));
+  }
+}
+
 /**
  * Refresh access token using refresh token
  * @returns New access token or null if refresh failed
@@ -104,6 +128,10 @@ async function refreshAccessToken(): Promise<string | null> {
         // Only redirect on auth errors (401/403) - token is invalid
         // For other errors (network, server errors), don't redirect - might be temporary
         if (response.status === 401 || response.status === 403) {
+          const newToken = await accessTokenFromOtherTab(refreshToken);
+          if (newToken) {
+            return newToken;
+          }
           // Token is invalid, clear and redirect
           clearTokensAndRedirect();
         }
