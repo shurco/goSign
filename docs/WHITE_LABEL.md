@@ -1,3 +1,5 @@
+> Status: not working end to end yet. See the roadmap in README.
+
 # White-Label Branding
 
 **Last Updated**: 2026-07-28 00:00 UTC
