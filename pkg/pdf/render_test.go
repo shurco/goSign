@@ -30,7 +30,7 @@ func TestRenderCompletedTemplatePDF_smoke(t *testing.T) {
 		p := gopdf.GoPdf{}
 		p.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 		p.AddPage()
-		// Create a valid PDF that gofpdi can re-import (TTF from common system paths).
+		// Create a valid PDF that gofpdi can re-import, with the embedded font.
 		if err := addStandardFonts(&p); err != nil {
 			t.Fatalf("addStandardFonts: %v", err)
 		}

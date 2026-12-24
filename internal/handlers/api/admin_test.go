@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
@@ -73,18 +74,21 @@ func TestSettingsRoutes_AdminOnly(t *testing.T) {
 		}
 	})
 
-	// An API key request carries the account ID in place of the user ID,
-	// even when the account belongs to an administrator.
-	apiKey := testutil.FixtureUser{ID: testutil.AdminUser.AccountID, AccountID: testutil.AdminUser.AccountID}
-	callers := map[string]testutil.FixtureUser{"regular user": testutil.User1, "api key": apiKey}
+	// An API key is refused for its auth type, even under an administrator's user ID.
+	asAPIKey := func(c fiber.Ctx) error {
+		middleware.GetAuthContext(c).Type = middleware.AuthTypeAPIKey
+		return c.Next()
+	}
+	apiKeyApp := settingsApp(testutil.AdminUser)
+	apiKeyApp.Use(asAPIKey)
+	callers := map[string]*fiber.App{"regular user": settingsApp(testutil.User1), "api key": apiKeyApp}
 
 	before, err := settingQ.GetGlobalSetting(t.Context(), "smtp")
 	if err != nil {
 		t.Fatalf("get smtp setting: %v", err)
 	}
 
-	for name, caller := range callers {
-		app := settingsApp(caller)
+	for name, app := range callers {
 		h.RegisterRoutes(app.Group("/settings"))
 
 		for _, r := range routes {
