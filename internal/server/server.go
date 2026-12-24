@@ -116,7 +116,7 @@ func Run() error {
 	if err != nil {
 		log.Warn().Err(err).Str("addr", cfg.WorkerGRPCAddr).Msg("Worker gRPC client init failed, worker-backed features are disabled")
 	} else {
-		defer workerConn.Close()
+		defer func() { _ = workerConn.Close() }()
 	}
 
 	// web init

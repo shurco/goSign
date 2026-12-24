@@ -65,7 +65,7 @@ func Run() error {
 	if geoErr != nil {
 		log.Warn().Err(geoErr).Str("path", appdir.GeoLite2()).Msg("GeoLite2 database is not available yet, lookups return empty results until it is downloaded")
 	}
-	defer geoSvc.Close()
+	defer func() { _ = geoSvc.Close() }()
 	go watchGeoLite2(ctx, geoSvc, log)
 
 	// Internal gRPC endpoint serving requests from the API server.
