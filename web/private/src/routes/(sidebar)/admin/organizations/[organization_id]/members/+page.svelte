@@ -487,9 +487,9 @@
     {#snippet children(formData, errors)}
       <div class="space-y-4">
         <div>
-          <label class="mb-1 block text-sm font-medium text-gray-700" for="invite-email"
-            >{t("organizationMembers.email")} *</label
-          >
+          <label class="mb-1 block text-sm font-medium text-gray-700" for="invite-email">
+            {t("organizationMembers.email")} *
+          </label>
           <Input
             id="invite-email"
             bind:value={formData.email}
@@ -504,9 +504,9 @@
         </div>
 
         <div>
-          <label class="mb-1 block text-sm font-medium text-gray-700" for="invite-role"
-            >{t("organizationMembers.role")} *</label
-          >
+          <label class="mb-1 block text-sm font-medium text-gray-700" for="invite-role">
+            {t("organizationMembers.role")} *
+          </label>
           <Select id="invite-role" bind:value={formData.role} error={!!errors.role}>
             <option value="viewer">
               {t("organizationMembers.viewer")} - {t("organizationMembers.viewerDescription")}

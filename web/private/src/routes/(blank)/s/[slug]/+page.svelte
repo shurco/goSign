@@ -1326,9 +1326,9 @@
             <div class="flex flex-wrap items-end gap-3">
               {#if showLanguageSelector}
                 <div class="w-full sm:w-48">
-                  <label class="mb-1 block text-xs font-medium text-gray-600" for="signing-locale"
-                    >{t("settings.language")}</label
-                  >
+                  <label class="mb-1 block text-xs font-medium text-gray-600" for="signing-locale">
+                    {t("settings.language")}
+                  </label>
                   <select
                     id="signing-locale"
                     class="select select-bordered select-sm w-full"

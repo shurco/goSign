@@ -13,7 +13,7 @@ jobs:
     services:
       # Test database expected by internal/testutil (localhost:5453).
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: password
@@ -36,7 +36,7 @@ jobs:
       - name: Lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.12
+          version: v2.16
 
       - name: Install pdftotext
         run: sudo apt-get update && sudo apt-get install -y poppler-utils

@@ -57,7 +57,7 @@ A modern, full-featured document signing platform with multi-signer workflows, e
 
 ### ⚙️ Backend
 
-- **Language**: Go 1.26+
+- **Language**: Go 1.27+
 - **Framework**: Fiber v3
 - **Database**: PostgreSQL 14+ with JSONB
 - **Cache**: Redis 6+
@@ -162,7 +162,7 @@ goSign/
 
 ### ✅ Prerequisites
 
-- Go 1.26+
+- Go 1.27+
 - PostgreSQL 14+
 - Redis 6+
 - Bun (or Node.js 18+ as alternative)
