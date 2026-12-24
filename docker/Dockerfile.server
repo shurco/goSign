@@ -24,14 +24,18 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 ### Runtime stage
 FROM alpine:3.21
 
-RUN apk add --no-cache ca-certificates tzdata && \
+RUN apk add --no-cache ca-certificates tzdata poppler-utils && \
     addgroup -S gosign && adduser -S -G gosign gosign
 
 WORKDIR /app
 
 COPY --from=builder /out/gosign-server /app/gosign-server
+COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/gosign/
 
-RUN chown -R gosign:gosign /app
+# Volume mount points must exist here: Docker copies their owner into a new
+# named volume, and a missing path becomes a root-owned volume.
+RUN mkdir lc_pages lc_signed lc_uploads lc_tmp base assets && \
+    chown -R gosign:gosign /app
 
 USER gosign
 

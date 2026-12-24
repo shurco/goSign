@@ -85,7 +85,7 @@ func (s *rpcService) withMaintenanceLock(ctx context.Context, fn func(context.Co
 func (s *rpcService) runScheduled(ctx context.Context) {
 	acquired, err := s.withMaintenanceLock(ctx, func(ctx context.Context) error {
 		s.markRun()
-		if err := trust.Update(); err != nil {
+		if err := trust.Update(ctx); err != nil {
 			s.log.Err(err).Msg("Adobe trust list update failed")
 		}
 		tasks.SyncGeoLite2(ctx, s.pool, s.log)
@@ -172,9 +172,9 @@ func (s *rpcService) SyncGeoLite2(ctx context.Context, req *workerv1.SyncGeoLite
 
 // UpdateTrustLists triggers an on-demand Adobe trust list refresh.
 func (s *rpcService) UpdateTrustLists(ctx context.Context, _ *workerv1.UpdateTrustListsRequest) (*workerv1.UpdateTrustListsResponse, error) {
-	acquired, err := s.withMaintenanceLock(ctx, func(context.Context) error {
+	acquired, err := s.withMaintenanceLock(ctx, func(ctx context.Context) error {
 		s.markRun()
-		return trust.Update()
+		return trust.Update(ctx)
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "trust list update: %v", err)
@@ -187,7 +187,7 @@ func (s *rpcService) UpdateTrustLists(ctx context.Context, _ *workerv1.UpdateTru
 
 // serveGRPC binds the internal gRPC endpoint and serves in the background.
 // All calls must carry the bearer token. The returned server must be
-// stopped with GracefulStop on shutdown.
+// stopped with stopGRPC on shutdown.
 func serveGRPC(addr, token string, svc *rpcService, log *logging.Logger) (*grpc.Server, error) {
 	if token == "" {
 		return nil, fmt.Errorf("worker grpc: auth token must not be empty")
@@ -207,6 +207,14 @@ func serveGRPC(addr, token string, svc *rpcService, log *logging.Logger) (*grpc.
 		}
 	}()
 	return srv, nil
+}
+
+// stopGRPC lets running calls finish, then cancels whatever is left after
+// timeout: GracefulStop on its own waits without a limit.
+func stopGRPC(srv *grpc.Server, timeout time.Duration) {
+	force := time.AfterFunc(timeout, srv.Stop)
+	defer force.Stop()
+	srv.GracefulStop()
 }
 
 // authUnaryInterceptor rejects calls without a valid bearer token.

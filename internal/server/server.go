@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"time"
 
@@ -28,11 +27,12 @@ import (
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 	"github.com/shurco/gosign/pkg/webhook"
 )
 
-// Run starts the HTTP server and blocks until an interrupt signal.
+// Run starts the HTTP server and blocks until Ctrl+C or SIGTERM.
 func Run() error {
 	fmt.Print("✍️ Sign documents without stress\n")
 
@@ -181,16 +181,16 @@ func Run() error {
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)
 	fmt.Printf("└─[🚀] Health: http://%s/health\n", cfg.HTTPAddr)
 
+	ctx, stop := utils.ShutdownContext(context.Background())
+	defer stop()
+
 	// Listen on port; a bind failure must terminate the process (fail fast)
 	listenErr := make(chan error, 1)
 	go func() {
 		listenErr <- app.Listen(cfg.HTTPAddr, fiber.ListenConfig{DisableStartupMessage: true})
 	}()
 
-	// Wait for interrupt signal to gracefully shutdown the server
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, os.Interrupt)
-
+	// Wait for a stop signal to gracefully shutdown the server
 	select {
 	case err := <-listenErr:
 		if err != nil {
@@ -198,9 +198,15 @@ func Run() error {
 			return err
 		}
 		return nil
-	case <-quit:
+	case <-ctx.Done():
 		fmt.Print("\n✍️ Shutting down server...\n")
-		return app.Shutdown()
+		if err := app.ShutdownWithTimeout(utils.ShutdownTimeout); err != nil {
+			log.Err(err).Msg("Requests were still running when the shutdown timeout expired")
+			// Exit without the deferred pool.Close: it waits for the connections
+			// those requests hold, past the point where Docker sends SIGKILL.
+			os.Exit(1) //nolint:gocritic // skipping the defers is the point
+		}
+		return nil
 	}
 }
 

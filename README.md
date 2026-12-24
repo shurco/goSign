@@ -64,7 +64,7 @@ A modern, full-featured document signing platform with multi-signer workflows, e
 - **Migrations**: goose
 - **Authentication**: JWT + API keys
 - **Email**: SMTP (go-mail)
-- **Storage**: Local filesystem, S3 (MinIO-compatible)
+- **Storage**: Local filesystem, S3-compatible
 - **PDF**: digitorus/pdf (signing/verification), signintech/gopdf (creation)
 - **Formula engine**: expr-lang/expr
 - **Logging**: zerolog
@@ -515,7 +515,7 @@ Compose uses prebuilt images from GitHub Container Registry (`ghcr.io/shurco/gos
 - `worker` — `ghcr.io/shurco/gosign-worker` — background tasks, shares the `base` volume with the API
 - `frontend` — `ghcr.io/shurco/gosign-frontend` — SvelteKit SPA served by unprivileged nginx; the API base URL is injected at container start via `GOSIGN_API_URL` (no rebuild needed per domain)
 - `nginx` — edge proxy on port 80: `api.<domain>` -> backend, `app.<domain>` -> frontend
-- `postgres`, `redis`, `minio` — infrastructure
+- `postgres`, `redis` — infrastructure
 
 To build the images locally instead of pulling from ghcr (Dockerfiles live in `docker/`):
 

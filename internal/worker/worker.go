@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/signal"
 	"time"
 
 	"github.com/shurco/gosign/internal/config"
@@ -17,13 +16,14 @@ import (
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/postgres"
+	"github.com/shurco/gosign/pkg/utils"
 )
 
 // checkInterval is how often tasks are polled. Each task decides internally
 // whether real work is due (trust: daily; GeoLite2: Wednesday/Saturday).
 const checkInterval = time.Hour
 
-// Run starts the background worker and blocks until an interrupt signal.
+// Run starts the background worker and blocks until Ctrl+C or SIGTERM.
 func Run() error {
 	fmt.Print("✍️ goSign worker\n")
 
@@ -56,7 +56,7 @@ func Run() error {
 		return err
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := utils.ShutdownContext(context.Background())
 	defer stop()
 
 	// The worker owns the GeoLite2 database: it downloads updates and serves
@@ -84,7 +84,7 @@ func Run() error {
 	})
 
 	fmt.Print("\n✍️ Shutting down worker...\n")
-	grpcSrv.GracefulStop()
+	stopGRPC(grpcSrv, utils.ShutdownTimeout)
 	return nil
 }
 
