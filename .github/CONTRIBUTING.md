@@ -2,22 +2,26 @@
 
 > goSign does not accept code from outside contributors yet. First we need a contributor license agreement (CLA). Until then, please open an [issue](https://github.com/shurco/gosign/issues) with your bug report or idea instead of a pull request.
 
-Before making any changes to this repository, we kindly request you to initiate discussions for proposed changes that do not yet have an associated [issue](https://github.com/shurco/gosign/issues). For [issue](https://github.com/shurco/gosign/issues) that already exist, you may proceed with discussions using our [issue](https://github.com/shurco/gosign/issues) tracker or any other suitable method, in consultation with the repository owners. Your collaboration is greatly appreciated.
+Before you start on a change, describe it in an [issue](https://github.com/shurco/gosign/issues) or comment on an existing one.
 
-Please note: we have a [code of conduct](https://github.com/shurco/gosign/blob/master/.github/CODE_OF_CONDUCT.md), please follow it in all your interactions with the `goSign` project.
+Please follow the [code of conduct](CODE_OF_CONDUCT.md) in everything you do in the `goSign` project.
 
-## Pull Requests or Commits
-Titles always we must use prefix according to below:
+## Pull requests and commits
 
-> 🔥 Feature, ♻️ Refactor, 🩹 Fix, 🚨 Test, 📚 Doc, 🎨 Style
-- 🔥 Feature: Add flow to add person
-- ♻️ Refactor: Rename file X to Y
-- 🩹 Fix: Improve flow
-- 🚨 Test: Validate to add a new person
-- 📚 Doc: Translate to Portuguese middleware redirect
-- 🎨 Style: Respected pattern Golint
+Until the CLA is in place, pull requests are for people who already work on goSign, and for Dependabot.
 
-All pull request that contains a feature or fix is mandatory to have unit tests. Your PR is only to be merged if you respect this flow.
+A commit title starts with an emoji, a type and, if useful, a scope:
+
+- ✨ `feat`: new feature
+- 🐛 `fix`: bug fix
+- ♻️ `refactor`: change that does not affect behaviour
+- 📚 `docs`: documentation
+- 🧪 `test`: tests
+- 🔧 `chore`: build, tools, dependencies
+
+Example: `🐛 fix(ui): correct button alignment on mobile`
+
+A feature or a fix needs unit tests.
 
 ## Where the code comes from
 
