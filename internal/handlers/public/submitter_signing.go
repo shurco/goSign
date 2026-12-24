@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -224,6 +225,23 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "ok", resp)
 }
 
+// unfinishedSQL is true while the signer s may sign or decline: the signer has done neither, nobody
+// else has declined, and the document is not archived, which means expired or cancelled. It belongs
+// into the UPDATE itself, so that of a complete and a decline at the same moment only one wins.
+const unfinishedSQL = `s.status NOT IN ('completed', 'declined')
+	AND EXISTS (SELECT 1 FROM submission d WHERE d.id = s.submission_id AND d.archived_at IS NULL)
+	AND NOT EXISTS (SELECT 1 FROM submitter o WHERE o.submission_id = s.submission_id AND o.status = 'declined')`
+
+// refusal answers a request whose UPDATE found no signer: 409 if the signing is finished, else 404.
+func (h *PublicSigningHandler) refusal(c fiber.Ctx, slug, notFound string) error {
+	var unfinished bool
+	err := h.pool.QueryRow(c.Context(), `SELECT `+unfinishedSQL+` FROM submitter s WHERE s.slug = $1`, slug).Scan(&unfinished)
+	if err == nil && !unfinished {
+		return webutil.Response(c, fiber.StatusConflict, "The document is already completed, declined or expired", nil)
+	}
+	return webutil.Response(c, fiber.StatusNotFound, notFound, nil)
+}
+
 type completeRequest struct {
 	Fields map[string]any `json:"fields" validate:"required"`
 }
@@ -277,6 +295,7 @@ type updateSubmitterRequest struct {
 // @Param body body updateSubmitterRequest true "Update payload"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
+// @Failure 409 {object} map[string]any
 // @Router /v1/public/sign/{slug}/update [post]
 func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	slug := c.Params("slug")
@@ -298,19 +317,19 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	baseURL := fmt.Sprintf("%s://%s", c.Protocol(), c.Get("Host"))
 
 	tag, err := h.pool.Exec(ctx, `
-		UPDATE submitter
+		UPDATE submitter s
 		SET name = $2,
 		    email = $3,
 		    updated_at = NOW()
-		WHERE slug = $1
-		  AND (COALESCE(name, '') = '' OR COALESCE(email, '') = '')
-	`, slug, req.Name, req.Email)
+		WHERE s.slug = $1
+		  AND (COALESCE(s.name, '') = '' OR COALESCE(s.email, '') = '')
+		  AND `+unfinishedSQL, slug, req.Name, req.Email)
 	if err != nil {
 		log.Warn().Err(err).Str("slug", slug).Msg("Failed to update submitter")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update submitter", nil)
 	}
 	if tag.RowsAffected() == 0 {
-		return webutil.Response(c, fiber.StatusNotFound, "Submitter not found or already has email/name", nil)
+		return h.refusal(c, slug, "Submitter not found or already has email/name")
 	}
 
 	// Send confirmation email (best-effort)
@@ -342,6 +361,7 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 // @Param body body completeRequest true "Fields payload"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
+// @Failure 409 {object} map[string]any
 // @Router /v1/public/sign/{slug}/complete [post]
 func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
 	slug := c.Params("slug")
@@ -393,30 +413,32 @@ func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
 	}
 
 	var submissionID string
-	var submitterID string
 	err = h.pool.QueryRow(c.Context(), `
 		WITH upd AS (
-			UPDATE submitter
-			SET metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
+			UPDATE submitter s
+			SET metadata = COALESCE(s.metadata, '{}'::jsonb) || $2::jsonb,
 			    status = 'completed',
 			    completed_at = NOW(),
 			    updated_at = NOW(),
 			    ip = $3::inet
-			WHERE slug = $1
-			  AND COALESCE(status, 'pending') <> 'completed'
-			RETURNING id, submission_id
+			WHERE s.slug = $1 AND `+unfinishedSQL+`
+			RETURNING s.id, s.submission_id
 		), ev AS (
 			INSERT INTO event (id, type, resource_type, resource_id, metadata_json, ip, created_at)
 			SELECT gen_random_uuid(), 'submitter.completed', 'submission', submission_id,
 			       jsonb_build_object('submitter_id', id), $3::inet, NOW()
 			FROM upd
 		)
-		SELECT submission_id, id
+		SELECT submission_id
 		FROM upd
 		LIMIT 1
-	`, slug, string(metadataJSON), clientIP).Scan(&submissionID, &submitterID)
-	if err != nil || submissionID == "" || submitterID == "" {
-		return webutil.Response(c, fiber.StatusNotFound, "Submitter not found", nil)
+	`, slug, string(metadataJSON), clientIP).Scan(&submissionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return h.refusal(c, slug, "Submitter not found")
+	}
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to complete signing")
+		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to complete signing", nil)
 	}
 
 	// Best-effort finalization (generate completed PDF + auto-send links).
@@ -445,6 +467,7 @@ type declineRequest struct {
 // @Param body body declineRequest false "Decline payload"
 // @Success 200 {object} map[string]any
 // @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
 // @Router /v1/public/sign/{slug}/decline [post]
 func (h *PublicSigningHandler) Decline(c fiber.Ctx) error {
 	slug := c.Params("slug")
@@ -458,14 +481,13 @@ func (h *PublicSigningHandler) Decline(c fiber.Ctx) error {
 	clientIP := webutil.ClientIP(c)
 	tag, err := h.pool.Exec(c.Context(), `
 		WITH upd AS (
-			UPDATE submitter
-			SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('decline_reason', NULLIF($2, '')),
+			UPDATE submitter s
+			SET metadata = COALESCE(s.metadata, '{}'::jsonb) || jsonb_build_object('decline_reason', NULLIF($2, '')),
 			    status = 'declined',
 			    declined_at = NOW(),
 			    updated_at = NOW()
-			WHERE slug = $1
-			  AND status <> 'declined'
-			RETURNING id, submission_id
+			WHERE s.slug = $1 AND `+unfinishedSQL+`
+			RETURNING s.id, s.submission_id
 		)
 		INSERT INTO event (id, type, resource_type, resource_id, metadata_json, ip, created_at)
 		SELECT gen_random_uuid(), 'submitter.declined', 'submission', submission_id,
@@ -476,7 +498,7 @@ func (h *PublicSigningHandler) Decline(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, fmt.Sprintf("Failed to decline: %v", err), nil)
 	}
 	if tag.RowsAffected() == 0 {
-		return webutil.Response(c, fiber.StatusNotFound, "Submitter not found", nil)
+		return h.refusal(c, slug, "Submitter not found")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "declined", map[string]any{"slug": slug})
