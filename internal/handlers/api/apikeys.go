@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -26,10 +26,11 @@ func NewAPIKeyHandler(service *services.APIKeyService) *APIKeyHandler {
 
 // RegisterRoutes registers API key routes
 func (h *APIKeyHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.List)
-	router.Post("/", h.Create)
-	router.Patch("/:id", h.Update)
-	router.Delete("/:id", h.Delete)
+	manage := authz.Require(authz.APIKeyManage)
+	router.Get("/", manage, h.List)
+	router.Post("/", manage, h.Create)
+	router.Patch("/:id", manage, h.Update)
+	router.Delete("/:id", manage, h.Delete)
 }
 
 // CreateRequest represents API key creation request
@@ -48,15 +49,9 @@ type CreateRequest struct {
 // @Failure 401 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/api [get]
 func (h *APIKeyHandler) List(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
-	keys, err := h.service.ListAccountKeys(auth.AccountID)
+	keys, err := h.service.ListAccountKeys(authz.From(c).OrgID)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to list API keys", nil)
 	}
@@ -76,14 +71,8 @@ func (h *APIKeyHandler) List(c fiber.Ctx) error {
 // @Failure 401 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/api [post]
 func (h *APIKeyHandler) Create(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
 	var req CreateRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "", nil)
@@ -96,7 +85,7 @@ func (h *APIKeyHandler) Create(c fiber.Ctx) error {
 	}
 
 	// Generate new API key
-	key, apiKey, err := h.service.CreateAPIKey(auth.AccountID, req.Name, expiresAt)
+	key, apiKey, err := h.service.CreateAPIKey(authz.From(c).OrgID, req.Name, expiresAt)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create API key", nil)
 	}
@@ -130,14 +119,8 @@ type UpdateAPIKeyRequest struct {
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/api/{id} [patch]
 func (h *APIKeyHandler) Update(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
 	var req UpdateAPIKeyRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -150,7 +133,7 @@ func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 	if err != nil {
 		return apiKeyNotFound(c)
 	}
-	if err := h.service.SetEnabled(keyID.String(), auth.AccountID, *req.Enabled); err != nil {
+	if err := h.service.SetEnabled(keyID.String(), authz.From(c).OrgID, *req.Enabled); err != nil {
 		return apiKeyFailure(c, err, "Failed to update API key")
 	}
 
@@ -169,19 +152,13 @@ func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/api/{id} [delete]
 func (h *APIKeyHandler) Delete(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
 	keyID, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apiKeyNotFound(c)
 	}
-	if err := h.service.DeleteKey(keyID.String(), auth.AccountID); err != nil {
+	if err := h.service.DeleteKey(keyID.String(), authz.From(c).OrgID); err != nil {
 		return apiKeyFailure(c, err, "Failed to delete API key")
 	}
 

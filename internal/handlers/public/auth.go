@@ -12,6 +12,7 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 	"github.com/skip2/go-qrcode"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -331,11 +332,7 @@ func Enable2FA(c fiber.Ctx) error {
 		return err
 	}
 
-	userID, ok := c.Locals("user_id").(string)
-	if !ok || userID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
+	userID := authz.From(c).UserID
 	ctx := c.Context()
 
 	user, err := queries.DB.GetUserByID(ctx, userID)
@@ -388,11 +385,7 @@ func Verify2FA(c fiber.Ctx) error {
 		return err
 	}
 
-	userID, ok := c.Locals("user_id").(string)
-	if !ok || userID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
+	userID := authz.From(c).UserID
 	ctx := c.Context()
 
 	valid := totp.Validate(request.Code, request.Secret)
@@ -417,11 +410,7 @@ func Disable2FA(c fiber.Ctx) error {
 		return err
 	}
 
-	userID, ok := c.Locals("user_id").(string)
-	if !ok || userID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
+	userID := authz.From(c).UserID
 	ctx := c.Context()
 
 	user, err := queries.DB.GetUserByID(ctx, userID)

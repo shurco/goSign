@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -40,11 +41,7 @@ func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invitation token is required", nil)
 	}
 
-	// Get user ID from context
-	userIDStr, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	// Get invitation by token
 	invitation, err := h.organizationQueries.GetOrganizationInvitation(c.Context(), token)
@@ -74,7 +71,7 @@ func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
 	}
 
 	// Check if user is already a member
-	existingMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), invitation.OrganizationID, userIDStr)
+	existingMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), invitation.OrganizationID, userID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to check membership")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to process invitation", nil)
@@ -85,7 +82,7 @@ func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
 	}
 
 	// Accept the invitation
-	if err := h.organizationQueries.AcceptOrganizationInvitation(c.Context(), token, userIDStr); err != nil {
+	if err := h.organizationQueries.AcceptOrganizationInvitation(c.Context(), token, userID); err != nil {
 		log.Error().Err(err).Msg("Failed to accept invitation")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to accept invitation", nil)
 	}
@@ -155,7 +152,6 @@ func (h *InvitationHandler) GetInvitationDetails(c fiber.Ctx) error {
 
 // RegisterRoutes registers all invitation routes
 func (h *InvitationHandler) RegisterRoutes(router fiber.Router) {
-	// Public routes (no auth required)
-	router.Get("/:token", h.GetInvitationDetails)
-	router.Post("/:token/accept", h.AcceptInvitation)
+	router.Get("/:token", h.GetInvitationDetails) // public, no auth required
+	router.Post("/:token/accept", authz.Require(authz.ProfileManage), h.AcceptInvitation)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
@@ -27,18 +28,16 @@ import (
 type SettingsHandler struct {
 	notificationSvc *notification.Service
 	brandQueries    *queries.BrandQueries
-	userQueries     *queries.UserQueries
 	worker          workerv1.WorkerServiceClient
 	settingQueries  *queries.SettingQueries
 }
 
 // NewSettingsHandler creates new handler; worker may be nil (GeoLite2
 // download endpoints respond 503 until workers are reachable).
-func NewSettingsHandler(notificationSvc *notification.Service, brandQueries *queries.BrandQueries, userQueries *queries.UserQueries, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
+func NewSettingsHandler(notificationSvc *notification.Service, brandQueries *queries.BrandQueries, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
 	return &SettingsHandler{
 		notificationSvc: notificationSvc,
 		brandQueries:    brandQueries,
-		userQueries:     userQueries,
 		worker:          worker,
 		settingQueries:  settingQueries,
 	}
@@ -141,9 +140,8 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 	}
 
 	// Branding of the organization
-	accountID, err := ResolveAccountID(c, h.userQueries)
-	if err == nil && h.brandQueries != nil {
-		if branding, err := h.brandQueries.GetBrand(c.Context(), accountID); err == nil && branding != nil {
+	if h.brandQueries != nil {
+		if branding, err := h.brandQueries.GetBrand(c.Context(), authz.From(c).OrgID); err == nil && branding != nil {
 			safSettings["branding"] = branding
 		}
 	}
@@ -815,7 +813,7 @@ func (h *SettingsHandler) DeleteGeolocationMaxMindKey(c fiber.Ctx) error {
 
 func (h *SettingsHandler) RegisterRoutes(router fiber.Router) {
 	// Per route: the /settings group is shared with handlers open to every user.
-	admin := RequireServerAdmin(h.userQueries)
+	admin := authz.Require(authz.ServerManage)
 	router.Get("/", admin, h.Get)
 	router.Put("/email", admin, h.UpdateEmail)
 	router.Put("/sms", admin, h.UpdateSMS)

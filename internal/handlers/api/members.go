@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -25,6 +27,14 @@ func NewMemberHandler(organizationQueries *queries.OrganizationQueries) *MemberH
 	}
 }
 
+// canGiveRole reports whether the principal may give the role to a member or take it away.
+func canGiveRole(p authz.Principal, role authz.Role) bool {
+	if role == authz.RoleOwner || role == authz.RoleAdmin {
+		return p.Can(authz.AdminManage)
+	}
+	return p.Can(authz.MemberManage)
+}
+
 // GetOrganizationMembers returns all members of an organization
 // @Summary Get organization members
 // @Description Get all members of an organization
@@ -38,10 +48,7 @@ func NewMemberHandler(organizationQueries *queries.OrganizationQueries) *MemberH
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/{organization_id}/members [get]
 func (h *MemberHandler) GetOrganizationMembers(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
-	if orgID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
-	}
+	orgID := authz.From(c).OrgID
 
 	// Get members
 	members, err := h.organizationQueries.GetOrganizationMembers(c.Context(), orgID)
@@ -72,12 +79,9 @@ func (h *MemberHandler) GetOrganizationMembers(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/{organization_id}/members/{member_id}/role [put]
 func (h *MemberHandler) UpdateMemberRole(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
+	principal := authz.From(c)
+	orgID := principal.OrgID
 	memberID := c.Params("member_id")
-
-	if orgID == "" || memberID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID and Member ID are required", nil)
-	}
 
 	// Parse request body
 	var req map[string]string
@@ -106,38 +110,6 @@ func (h *MemberHandler) UpdateMemberRole(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid role", nil)
 	}
 
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
-	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check user membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
-	}
-
-	if userMember == nil {
-		return webutil.Response(c, fiber.StatusForbidden, "Access denied", nil)
-	}
-
-	// Check role hierarchy permissions
-	canUpdateRole := false
-	switch userMember.Role {
-	case models.OrganizationRoleOwner:
-		// Owner can update any role
-		canUpdateRole = true
-	case models.OrganizationRoleAdmin:
-		// Admin can update member/viewer roles, but not owner/admin
-		canUpdateRole = newRole == models.OrganizationRoleMember || newRole == models.OrganizationRoleViewer
-	default:
-		canUpdateRole = false
-	}
-
-	if !canUpdateRole {
-		return webutil.Response(c, fiber.StatusForbidden, "Insufficient permissions to update this role", nil)
-	}
-
 	// Get member to update
 	members, err := h.organizationQueries.GetOrganizationMembers(c.Context(), orgID)
 	if err != nil {
@@ -160,6 +132,10 @@ func (h *MemberHandler) UpdateMemberRole(c fiber.Ctx) error {
 	// Cannot change owner's role
 	if targetMember.Role == models.OrganizationRoleOwner {
 		return webutil.Response(c, fiber.StatusForbidden, "Cannot change organization owner's role", nil)
+	}
+
+	if !canGiveRole(principal, newRole) || !canGiveRole(principal, targetMember.Role) {
+		return webutil.Response(c, fiber.StatusForbidden, "Insufficient permissions to update this role", nil)
 	}
 
 	// Update member role
@@ -186,27 +162,9 @@ func (h *MemberHandler) UpdateMemberRole(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/{organization_id}/members/{member_id} [delete]
 func (h *MemberHandler) RemoveOrganizationMember(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
+	principal := authz.From(c)
+	orgID := principal.OrgID
 	memberID := c.Params("member_id")
-
-	if orgID == "" || memberID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID and Member ID are required", nil)
-	}
-
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
-	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check user membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
-	}
-
-	if userMember == nil {
-		return webutil.Response(c, fiber.StatusForbidden, "Access denied", nil)
-	}
 
 	// Get all members to find target member
 	members, err := h.organizationQueries.GetOrganizationMembers(c.Context(), orgID)
@@ -233,24 +191,11 @@ func (h *MemberHandler) RemoveOrganizationMember(c fiber.Ctx) error {
 	}
 
 	// Cannot remove self
-	if targetMember.UserID == userID {
+	if targetMember.UserID == principal.UserID {
 		return webutil.Response(c, fiber.StatusForbidden, "Cannot remove yourself from organization", nil)
 	}
 
-	// Check permissions based on role hierarchy
-	canRemoveMember := false
-	switch userMember.Role {
-	case models.OrganizationRoleOwner:
-		// Owner can remove anyone except other owners
-		canRemoveMember = targetMember.Role != models.OrganizationRoleOwner
-	case models.OrganizationRoleAdmin:
-		// Admin can remove members and viewers
-		canRemoveMember = targetMember.Role == models.OrganizationRoleMember || targetMember.Role == models.OrganizationRoleViewer
-	default:
-		canRemoveMember = false
-	}
-
-	if !canRemoveMember {
+	if !canGiveRole(principal, targetMember.Role) {
 		return webutil.Response(c, fiber.StatusForbidden, "Insufficient permissions to remove this member", nil)
 	}
 
@@ -278,11 +223,8 @@ func (h *MemberHandler) RemoveOrganizationMember(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/{organization_id}/members/invite [post]
 func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
-	// Get organization details for email template
-	orgID := c.Params("organization_id")
-	if orgID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
-	}
+	principal := authz.From(c)
+	orgID := principal.OrgID
 
 	// Get organization info for email
 	org, err := h.organizationQueries.GetOrganization(c.Context(), orgID)
@@ -331,35 +273,7 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid role", nil)
 	}
 
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
-	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check user membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
-	}
-
-	if userMember == nil {
-		return webutil.Response(c, fiber.StatusForbidden, "Access denied", nil)
-	}
-
-	// Check role permissions for inviting
-	canInviteRole := false
-	switch userMember.Role {
-	case models.OrganizationRoleOwner:
-		// Owner can invite anyone
-		canInviteRole = true
-	case models.OrganizationRoleAdmin:
-		// Admin can invite members and viewers
-		canInviteRole = role == models.OrganizationRoleMember || role == models.OrganizationRoleViewer
-	default:
-		canInviteRole = false
-	}
-
-	if !canInviteRole {
+	if !canGiveRole(principal, role) {
 		return webutil.Response(c, fiber.StatusForbidden, "Insufficient permissions to invite with this role", nil)
 	}
 
@@ -385,7 +299,7 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 		Role:           role,
 		Token:          uuid.New().String(),                // In production, use crypto/rand
 		ExpiresAt:      time.Now().Add(7 * 24 * time.Hour), // 7 days
-		InvitedByID:    userID,
+		InvitedByID:    principal.UserID,
 		CreatedAt:      time.Now(),
 	}
 
@@ -438,10 +352,7 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/{organization_id}/invitations [get]
 func (h *MemberHandler) GetOrganizationInvitations(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
-	if orgID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
-	}
+	orgID := authz.From(c).OrgID
 
 	// Get invitations
 	invitations, err := h.organizationQueries.GetOrganizationInvitations(c.Context(), orgID)
@@ -469,32 +380,8 @@ func (h *MemberHandler) GetOrganizationInvitations(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/{organization_id}/invitations/{invitation_id} [delete]
 func (h *MemberHandler) RevokeInvitation(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
+	orgID := authz.From(c).OrgID
 	invitationID := c.Params("invitation_id")
-
-	if orgID == "" || invitationID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID and Invitation ID are required", nil)
-	}
-
-	userIDStr, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
-	userMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, userIDStr)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check user membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
-	}
-
-	if userMember == nil {
-		return webutil.Response(c, fiber.StatusForbidden, "Access denied", nil)
-	}
-
-	// Only admins and owners can revoke invitations
-	if userMember.Role != models.OrganizationRoleAdmin && userMember.Role != models.OrganizationRoleOwner {
-		return webutil.Response(c, fiber.StatusForbidden, "Insufficient permissions to revoke invitations", nil)
-	}
 
 	// Get all invitations to find the one to revoke
 	invitations, err := h.organizationQueries.GetOrganizationInvitations(c.Context(), orgID)
@@ -526,13 +413,15 @@ func (h *MemberHandler) RevokeInvitation(c fiber.Ctx) error {
 
 // RegisterRoutes registers all member routes
 func (h *MemberHandler) RegisterRoutes(router fiber.Router) {
+	manage := authz.Require(authz.MemberManage)
+
 	// Member management
-	router.Get("/:organization_id/members", h.GetOrganizationMembers)
-	router.Put("/:organization_id/members/:member_id/role", h.UpdateMemberRole)
-	router.Delete("/:organization_id/members/:member_id", h.RemoveOrganizationMember)
+	router.Get("/:organization_id/members", middleware.PathOrganization, authz.Require(authz.MemberRead), h.GetOrganizationMembers)
+	router.Put("/:organization_id/members/:member_id/role", middleware.PathOrganization, manage, h.UpdateMemberRole)
+	router.Delete("/:organization_id/members/:member_id", middleware.PathOrganization, manage, h.RemoveOrganizationMember)
 
 	// Invitations
-	router.Post("/:organization_id/members/invite", h.InviteMember)
-	router.Get("/:organization_id/invitations", h.GetOrganizationInvitations)
-	router.Delete("/:organization_id/invitations/:invitation_id", h.RevokeInvitation)
+	router.Post("/:organization_id/members/invite", middleware.PathOrganization, manage, h.InviteMember)
+	router.Get("/:organization_id/invitations", middleware.PathOrganization, manage, h.GetOrganizationInvitations)
+	router.Delete("/:organization_id/invitations/:invitation_id", middleware.PathOrganization, manage, h.RevokeInvitation)
 }

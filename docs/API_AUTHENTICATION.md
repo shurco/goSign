@@ -156,9 +156,18 @@ Content-Type: application/json
 X-API-Key: abc123...xyz
 ```
 
-An API key cannot create signing links yet: `POST /v1/signing-links` answers 400.
+A key works in the organization that created it. It can:
+- read and edit templates and documents
+- manage webhooks, branding and email templates
+- read the organization and its members
+
+A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, favorites, 2FA). These answer 403.
+
+A document that a key creates has no author. `GET /v1/signing-links`, the counters in `/v1/stats` and the finished PDF still go by the author, so a key does not get them yet. `GET /v1/signing-links/{id}` works.
 
 ### Managing API Keys
+
+Owners and administrators of the organization manage its keys, with a JWT token.
 
 #### List Keys
 ```bash
@@ -187,7 +196,7 @@ Authorization: Bearer <jwt_token>
 
 **API endpoints (most):**
 - 100 requests / minute per user/API key
-- Counted per user for JWT and per account for API keys
+- Counted per user for JWT and per organization for API keys
 
 **Sensitive operations (settings, apikeys):**
 - 10 requests / minute per user/API key
@@ -247,30 +256,35 @@ curl -H "X-API-Key: abc123...xyz" \
 - Engine: Fiber built-in middleware
 - Storage: In-memory (Redis planned for clusters)
 - Key format:
-  - `apikey:{account_id}` for API keys
+  - `apikey:{organization_id}` for API keys
   - `user:{user_id}` for JWT
 
 ### Authentication Flow
 
 ```
 Request → Check X-API-Key header
-       ├─ Found → Validate → Set auth context → Next
+       ├─ Found → Validate → Set principal → Next
        └─ Not found → Check Authorization header
-                    ├─ Found → Validate JWT → Set auth context → Next
+                    ├─ Found → Validate JWT → Read the role from the database → Set principal → Next
                     └─ Not found → 401 Unauthorized
 ```
 
-### Auth Context Structure
+The role is read on every request. If the user was removed from the organization of the token, the answer is 401 with the code `session_revoked`. Refresh the token to get one for the organization the user can still open.
+
+### Principal and rights
 
 ```go
-type AuthContext struct {
-    Type      AuthType  // "jwt" | "api_key"
-    UserID    string
-    AccountID string
-    Email     string    // JWT only
-    Name      string    // JWT only
+// internal/authz
+type Principal struct {
+    UserID      string // empty for an API key
+    OrgID       string
+    Role        Role   // owner, admin, member or viewer; empty for an API key
+    ServerAdmin bool
+    Kind        Kind   // "user" | "api_key"
 }
 ```
+
+The table in `internal/authz/policy.go` lists who may do what. A role that is too low answers 403.
 
 ## Migration Notes
 
@@ -279,8 +293,8 @@ type AuthContext struct {
 - API keys are a new feature, requires creation through UI/API
 
 ### For Developers
-- Use `middleware.GetAuthContext(c)` to get authentication information
-- Check `auth.Type` to differentiate between JWT and API keys
+- Protect a route with `authz.Require(action)` after `middleware.Protected()`
+- Use `authz.From(c)` to get the user and the organization of the request
 - Rate limiting is applied automatically to protected routes
 
 ## Password Management

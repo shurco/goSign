@@ -10,11 +10,11 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/earlydata"
 	"github.com/gofiber/fiber/v3/middleware/etag"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
-	"github.com/gofiber/fiber/v3/middleware/idempotency"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/rs/zerolog"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -86,7 +86,6 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 		earlydata.New(),
 		helmet.New(),
 		etag.New(),
-		idempotency.New(),
 
 		compress.New(compress.Config{
 			Level: compress.LevelBestSpeed,
@@ -113,18 +112,17 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 }
 
 // rateLimitKey derives a stable rate-limit bucket from the authenticated
-// principal (API key or user) and falls back to the client IP.
+// principal (the organization of an API key, or the user) and falls back to the client IP.
 func rateLimitKey(c fiber.Ctx) string {
-	auth := GetAuthContext(c)
-	if auth != nil {
-		switch auth.Type {
-		case AuthTypeAPIKey:
-			return "apikey:" + auth.UserID
-		case AuthTypeJWT:
-			return "user:" + auth.UserID
-		}
+	p := authz.From(c)
+	switch p.Kind {
+	case authz.KindAPIKey:
+		return "apikey:" + p.OrgID
+	case authz.KindUser:
+		return "user:" + p.UserID
+	default:
+		return c.IP()
 	}
-	return c.IP()
 }
 
 // RateLimiter creates rate limiting middleware with customizable limits.

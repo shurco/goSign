@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -199,11 +200,11 @@ func (h *ResourceHandler[T]) Delete(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// RegisterRoutes registers all CRUD routes for resource
-func (h *ResourceHandler[T]) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.List)
-	router.Get("/:id", h.Get)
-	router.Post("/", h.Create)
-	router.Put("/:id", h.Update)
-	router.Delete("/:id", h.Delete)
+// RegisterRoutes registers all CRUD routes for resource with the actions they require
+func (h *ResourceHandler[T]) RegisterRoutes(router fiber.Router, read, write authz.Action) {
+	router.Get("/", authz.Require(read), h.List)
+	router.Get("/:id", authz.Require(read), h.Get)
+	router.Post("/", authz.Require(write), h.Create)
+	router.Put("/:id", authz.Require(write), h.Update)
+	router.Delete("/:id", authz.Require(write), h.Delete)
 }

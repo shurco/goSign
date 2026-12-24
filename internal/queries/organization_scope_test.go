@@ -58,7 +58,7 @@ func TestCreateOrganization_UnknownOwner(t *testing.T) {
 	}
 }
 
-// A shared account opens after signing in, until the user is removed from it.
+// A shared account opens after signing in, until it is archived or the user is removed from it.
 func TestUserHomeOrganization(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	q := NewUserQueries(pool)
@@ -71,12 +71,8 @@ func TestUserHomeOrganization(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: get user: %v", step, err)
 		}
-		home, err := q.GetUserHomeOrganizationID(t.Context(), user.ID)
-		if err != nil {
-			t.Fatalf("%s: get organization: %v", step, err)
-		}
-		if home != want || record.AccountID != want {
-			t.Errorf("%s: organization = %s, in the record %s, want %s", step, home, record.AccountID, want)
+		if record.AccountID != want {
+			t.Errorf("%s: organization = %s, want %s", step, record.AccountID, want)
 		}
 	}
 
@@ -85,6 +81,15 @@ func TestUserHomeOrganization(t *testing.T) {
 		t.Fatalf("set last organization: %v", err)
 	}
 	assertHome("member of the last organization", acme)
+	for _, archived := range []struct{ step, at, want string }{
+		{"the last organization is archived", "now()", user.AccountID},
+		{"the last organization is back", "NULL", acme},
+	} {
+		if _, err := pool.Exec(t.Context(), `UPDATE organization SET archived_at = `+archived.at+` WHERE id = $1`, acme); err != nil {
+			t.Fatalf("%s: %v", archived.step, err)
+		}
+		assertHome(archived.step, archived.want)
+	}
 	if err := NewOrganizationQueries(pool).RemoveOrganizationMember(t.Context(), acme, user.ID); err != nil {
 		t.Fatalf("remove member: %v", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -25,12 +26,6 @@ func NewStatsHandler(pool *pgxpool.Pool) *StatsHandler {
 // @Success 200 {object} map[string]any
 // @Router /v1/stats [get]
 func (h *StatsHandler) Get(c fiber.Ctx) error {
-	// Get user ID from auth context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
 	if h.pool == nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Stats service not initialized", nil)
 	}
@@ -47,11 +42,11 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 
 	// KISS: derive submission status from submitter statuses.
 	// This keeps logic consistent with /api/v1/signing-links list.
-	err = h.pool.QueryRow(c.Context(), `
+	err := h.pool.QueryRow(c.Context(), `
 		WITH my_submissions AS (
 			SELECT id
 			FROM submission
-			WHERE created_by_user_id = $1
+			WHERE created_by_user_id = NULLIF($1, '')::uuid
 		),
 		per_submission AS (
 			SELECT
@@ -78,9 +73,9 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 			(SELECT count(*)
 			 FROM submitter s
 			 JOIN submission sub ON sub.id = s.submission_id
-			 WHERE sub.created_by_user_id = $1
+			 WHERE sub.created_by_user_id = NULLIF($1, '')::uuid
 			)::int AS total_submitters
-	`, userID).Scan(
+	`, authz.From(c).UserID).Scan(
 		&totalSubmissions,
 		&pendingSubmissions,
 		&inProgressSubmissions,
@@ -108,5 +103,5 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 
 // RegisterRoutes registers stats routes
 func (h *StatsHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.Get)
+	router.Get("/", authz.Require(authz.DocumentRead), h.Get)
 }

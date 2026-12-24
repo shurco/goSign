@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
@@ -109,12 +110,8 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		return err
 	}
 
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
 	ctx := c.Context()
+	principal := authz.From(c)
 
 	// Enforce signer count based on template definition.
 	if h.templateQueries == nil {
@@ -122,7 +119,7 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 	}
 	tpl, err := h.templateQueries.Template(ctx, req.TemplateID)
 	if err != nil || tpl == nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Template not found", nil)
+		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}
 	if len(tpl.Submitters) == 0 {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template has no submitters configured", nil)
@@ -136,9 +133,13 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		)
 	}
 
-	organizationID, err := queries.SubmissionOrganization(ctx, h.pool, req.TemplateID, userID)
+	organizationID, err := queries.SubmissionOrganization(ctx, h.pool, req.TemplateID, principal.UserID)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, fmt.Sprintf("Failed to create submission: %v", err), nil)
+	}
+	// The right to write was checked for this organization only.
+	if organizationID != principal.OrgID {
+		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}
 
 	tx, err := h.pool.Begin(ctx)
@@ -163,13 +164,13 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 	if req.Locale != "" {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, locale, preferences, organization_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
-		`, submissionID, req.TemplateID, userID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON, organizationID)
+			VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8::jsonb, $9)
+		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON, organizationID)
 	} else {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
-		`, submissionID, req.TemplateID, userID, submissionSlug, source, submittersOrder, preferencesJSON, organizationID)
+			VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7::jsonb, $8)
+		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, preferencesJSON, organizationID)
 	}
 	if err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, fmt.Sprintf("Failed to create submission: %v", err), nil)
@@ -205,8 +206,8 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 	clientIP := webutil.ClientIP(c)
 	_, _ = tx.Exec(ctx, `
 		INSERT INTO event (id, type, actor_id, resource_type, resource_id, metadata_json, ip, created_at)
-		VALUES (gen_random_uuid(), 'submission.created', $1, 'submission', $2, '{}'::jsonb, $3::inet, NOW())
-	`, userID, submissionID, clientIP)
+		VALUES (gen_random_uuid(), 'submission.created', NULLIF($1, '')::uuid, 'submission', $2, '{}'::jsonb, $3::inet, NOW())
+	`, principal.UserID, submissionID, clientIP)
 
 	if err := tx.Commit(ctx); err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create signing link", nil)
@@ -230,11 +231,6 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 // @Success 200 {object} map[string]any
 // @Router /v1/signing-links [get]
 func (h *SigningLinkHandler) List(c fiber.Ctx) error {
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
 	page := 1
 	if raw := c.Query("page"); raw != "" {
 		if v, err := strconv.Atoi(raw); err == nil {
@@ -289,12 +285,12 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 		FROM submission sub
 		JOIN template t ON t.id = sub.template_id
 		JOIN submitter s ON s.submission_id = sub.id
-		WHERE sub.created_by_user_id = $1
+		WHERE sub.created_by_user_id = NULLIF($1, '')::uuid
 		  AND COALESCE(sub.source, '') = 'direct_link'
 		GROUP BY sub.id, sub.template_id, t.name, sub.created_at
 		ORDER BY sub.created_at DESC
 		LIMIT $2 OFFSET $3
-	`, userID, pageSize, offset)
+	`, authz.From(c).UserID, pageSize, offset)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load signings", nil)
 	}
@@ -357,8 +353,7 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 // It is used by the UI when opening a "status history" page.
 //
 // Access control:
-// - If user is in organization context -> allow access to submissions created from org templates.
-// - Otherwise -> allow access only to submissions created by the user.
+// - only submissions of the organization the request works in.
 //
 // @Summary Get direct-link signing details
 // @Description Returns detailed status and event history for a specific direct-link submission. Access is limited to submissions created by the user (or organization-scoped templates when in org context).
@@ -368,12 +363,6 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 // @Success 200 {object} map[string]any
 // @Router /v1/signing-links/{submission_id} [get]
 func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-	orgID, _ := GetOrganizationID(c)
-
 	submissionID := c.Params("submission_id")
 	if submissionID == "" {
 		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
@@ -393,17 +382,6 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 		totalCount     int
 		submittersJSON []byte
 	)
-
-	// Build the access filter: org context → match template's organization; otherwise → match creator.
-	var accessFilter string
-	var filterParam string
-	if orgID != "" {
-		accessFilter = "AND t.organization_id = $2"
-		filterParam = orgID
-	} else {
-		accessFilter = "AND sub.created_by_user_id = $2"
-		filterParam = userID
-	}
 
 	detailQuery := `
 		SELECT
@@ -479,11 +457,11 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 		) declined_event ON true
 		WHERE sub.id = $1
 		  AND COALESCE(sub.source, '') = 'direct_link'
-		  ` + accessFilter + `
+		  AND sub.organization_id = $2
 		GROUP BY sub.id, sub.template_id, t.name, sub.created_at, created_event.ip
 		LIMIT 1`
 
-	err = h.pool.QueryRow(c.Context(), detailQuery, submissionID, filterParam).
+	err := h.pool.QueryRow(c.Context(), detailQuery, submissionID, authz.From(c).OrgID).
 		Scan(&submissionID, &templateID, &templateName, &createdAt, &createdIP, &status, &completedCount, &totalCount, &submittersJSON)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Signing not found", nil)
@@ -545,11 +523,6 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 // @Failure 404 {object} map[string]any
 // @Router /v1/signing-links/{submission_id}/document [get]
 func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
 	submissionID := c.Params("submission_id")
 	if submissionID == "" {
 		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
@@ -560,14 +533,14 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 
 	// Ensure ownership.
 	var ok bool
-	err = h.pool.QueryRow(c.Context(), `
+	err := h.pool.QueryRow(c.Context(), `
 		SELECT EXISTS(
 			SELECT 1
 			FROM submission
 			WHERE id = $1
-			  AND created_by_user_id = $2
+			  AND created_by_user_id = NULLIF($2, '')::uuid
 		)
-	`, submissionID, userID).Scan(&ok)
+	`, submissionID, authz.From(c).UserID).Scan(&ok)
 	if err != nil || !ok {
 		return webutil.Response(c, fiber.StatusNotFound, "Submission not found", nil)
 	}

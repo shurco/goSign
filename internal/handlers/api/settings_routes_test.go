@@ -10,7 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
@@ -38,7 +38,7 @@ func settingsStatus(t *testing.T, app *fiber.App, method, path, body string) int
 func TestSettingsRoutes_AdminOnly(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	settingQ := queries.NewSettingQueries(pool)
-	h := NewSettingsHandler(nil, queries.NewBrandQueries(pool), queries.NewUserQueries(pool), nil, settingQ)
+	h := NewSettingsHandler(nil, queries.NewBrandQueries(pool), nil, settingQ)
 
 	// Every route of SettingsHandler; the first subtest keeps the list complete.
 	routes := []struct{ method, path, body string }{
@@ -74,9 +74,9 @@ func TestSettingsRoutes_AdminOnly(t *testing.T) {
 		}
 	})
 
-	// An API key is refused for its auth type, even under an administrator's user ID.
+	// The key of an administrator's organization is not the administrator.
 	asAPIKey := func(c fiber.Ctx) error {
-		middleware.GetAuthContext(c).Type = middleware.AuthTypeAPIKey
+		authz.Set(c, authz.Principal{OrgID: testutil.AdminUser.AccountID, Kind: authz.KindAPIKey})
 		return c.Next()
 	}
 	apiKeyApp := settingsApp(testutil.AdminUser)
@@ -116,18 +116,6 @@ func TestSettingsRoutes_AdminOnly(t *testing.T) {
 			t.Errorf("status = %d, want %d", got, http.StatusOK)
 		}
 	})
-
-	t.Run("database failure is not reported as forbidden", func(t *testing.T) {
-		closed := testutil.NewTestDB(t)
-		closed.Close()
-
-		app := settingsApp(testutil.AdminUser)
-		NewSettingsHandler(nil, nil, queries.NewUserQueries(closed), nil, nil).RegisterRoutes(app.Group("/settings"))
-
-		if got := settingsStatus(t, app, http.MethodGet, "/settings/", ""); got != http.StatusInternalServerError {
-			t.Errorf("status = %d, want %d", got, http.StatusInternalServerError)
-		}
-	})
 }
 
 // The admin check must stay on SettingsHandler routes: other handlers share the
@@ -140,12 +128,12 @@ func TestSettingsRoutes_AdminOnlyDoesNotLeak(t *testing.T) {
 	app := settingsApp(testutil.User1)
 	// Same group and registration order as routes.APIRoutes.
 	settings := app.Group("/settings")
-	NewSettingsHandler(nil, brandQ, userQ, nil, queries.NewSettingQueries(pool)).RegisterRoutes(settings)
+	NewSettingsHandler(nil, brandQ, nil, queries.NewSettingQueries(pool)).RegisterRoutes(settings)
 	NewAPIKeyHandler(services.NewAPIKeyService(queries.NewAPIKeyRepository(pool))).RegisterRoutes(settings.Group("/api"))
 	NewWebhookHandler(queries.NewWebhookQueries(pool)).RegisterRoutes(settings.Group("/webhooks"))
 	NewI18nHandler(userQ, queries.NewOrganizationQueries(pool)).RegisterRoutes(settings.Group("/i18n"))
 	NewBrandingHandler(brandQ).RegisterRoutes(settings.Group("/branding"))
-	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: pool}, userQ).RegisterRoutes(settings.Group("/email/templates"))
+	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: pool}).RegisterRoutes(settings.Group("/email/templates"))
 
 	for _, path := range []string{
 		"/settings/api",

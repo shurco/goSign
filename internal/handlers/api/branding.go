@@ -6,6 +6,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -31,21 +32,18 @@ func NewBrandingHandler(brandQueries *queries.BrandQueries) *BrandingHandler {
 // @Success 200 {object} models.BrandingSettings
 // @Router /v1/settings/branding [get]
 func (h *BrandingHandler) GetBranding(c fiber.Ctx) error {
-	accountID, err := GetAccountID(c)
-	if err != nil {
-		return err
-	}
 	if h.brandQueries == nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Brand queries not initialized", nil)
 	}
 
+	orgID := authz.From(c).OrgID
 	branding := models.BrandingSettings{
 		ShowPoweredBy: true,
 	}
 
-	settings, err := h.brandQueries.GetBrand(c.Context(), accountID)
+	settings, err := h.brandQueries.GetBrand(c.Context(), orgID)
 	if err != nil {
-		log.Error().Err(err).Str("account_id", accountID).Msg("Failed to load branding settings")
+		log.Error().Err(err).Str("organization_id", orgID).Msg("Failed to load branding settings")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load settings", nil)
 	}
 
@@ -76,11 +74,6 @@ type UpdateBrandingSettingsRequest struct {
 // @Success 200 {object} map[string]any
 // @Router /v1/settings/branding [put]
 func (h *BrandingHandler) UpdateBranding(c fiber.Ctx) error {
-	accountID, err := GetAccountID(c)
-	if err != nil {
-		return err
-	}
-
 	var req UpdateBrandingSettingsRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -99,13 +92,14 @@ func (h *BrandingHandler) UpdateBranding(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Brand queries not initialized", nil)
 	}
 
-	branding, err := h.brandQueries.PatchBrand(c.Context(), accountID, patch)
+	orgID := authz.From(c).OrgID
+	branding, err := h.brandQueries.PatchBrand(c.Context(), orgID, patch)
 	if err != nil {
-		log.Error().Err(err).Str("account_id", accountID).Msg("Failed to save branding settings")
+		log.Error().Err(err).Str("organization_id", orgID).Msg("Failed to save branding settings")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to save settings", nil)
 	}
 
-	log.Info().Str("account_id", accountID).Msg("Branding settings updated")
+	log.Info().Str("organization_id", orgID).Msg("Branding settings updated")
 
 	return webutil.Response(c, fiber.StatusOK, "Branding updated successfully", map[string]any{
 		"branding": branding,
@@ -114,6 +108,7 @@ func (h *BrandingHandler) UpdateBranding(c fiber.Ctx) error {
 
 // RegisterRoutes registers all branding routes
 func (h *BrandingHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.GetBranding)
-	router.Put("/", h.UpdateBranding)
+	manage := authz.Require(authz.BrandManage)
+	router.Get("/", manage, h.GetBranding)
+	router.Put("/", manage, h.UpdateBranding)
 }

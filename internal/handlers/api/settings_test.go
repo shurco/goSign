@@ -13,7 +13,7 @@ import (
 )
 
 func TestSettingsHandler_ValidationAndAuth(t *testing.T) {
-	h := NewSettingsHandler(nil, nil, nil, nil, nil)
+	h := NewSettingsHandler(nil, nil, nil, nil)
 
 	tests := []struct {
 		name         string

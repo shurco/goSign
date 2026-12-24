@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -33,10 +34,7 @@ func NewUserHandler(userQueries *queries.UserQueries) *UserHandler {
 // @Failure 500 {object} map[string]any
 // @Router /v1/users/me [get]
 func (h *UserHandler) GetCurrentUser(c fiber.Ctx) error {
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	// Get user from database
 	user, err := h.userQueries.GetUserByID(c.Context(), userID)
@@ -64,5 +62,5 @@ func (h *UserHandler) GetCurrentUser(c fiber.Ctx) error {
 
 // RegisterRoutes registers user routes
 func (h *UserHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/me", h.GetCurrentUser)
+	router.Get("/me", authz.Require(authz.ProfileManage), h.GetCurrentUser)
 }

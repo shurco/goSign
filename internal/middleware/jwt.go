@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -12,31 +13,15 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 func signingKey() []byte {
 	return []byte(config.Data().JWTSecret)
-}
-
-// AuthType defines the type of authentication used
-type AuthType string
-
-const (
-	AuthTypeJWT    AuthType = "jwt"
-	AuthTypeAPIKey AuthType = "api_key"
-)
-
-// AuthContext contains authentication information
-type AuthContext struct {
-	Type      AuthType
-	UserID    string
-	AccountID string
-	Email     string
-	Name      string
-	IssuedAt  time.Time // of the access token, in whole seconds; zero for an API key
 }
 
 // MyCustomClaims represents JWT token claims
@@ -148,88 +133,131 @@ func HashAPIKey(key string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-// Protected authenticates requests using JWT or API Key
+// Protected authenticates requests using JWT or API Key and stores who sends them for authz.
 func Protected() fiber.Handler {
 	return func(c fiber.Ctx) error {
-		// Try API Key first (X-API-Key header)
-		apiKey := c.Get("X-API-Key")
-		if apiKey != "" {
-			if apiKeyValidator == nil {
-				return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-			}
-
-			keyHash := HashAPIKey(apiKey)
-			keyModel, err := apiKeyValidator.ValidateAPIKey(keyHash)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-			}
-			if err != nil {
-				return err
-			}
-
-			// Check if key is enabled and not expired
-			if !keyModel.Enabled {
-				return webutil.Response(c, fiber.StatusForbidden, "API key is disabled", nil)
-			}
-			if keyModel.ExpiresAt != nil && keyModel.ExpiresAt.Before(time.Now()) {
-				return webutil.Response(c, fiber.StatusForbidden, "API key has expired", nil)
-			}
-
-			go func(id string) {
-				_ = apiKeyValidator.UpdateLastUsed(id)
-			}(keyModel.ID)
-
-			c.Locals("auth", &AuthContext{
-				Type:      AuthTypeAPIKey,
-				UserID:    keyModel.AccountID,
-				AccountID: keyModel.AccountID,
-			})
-			c.Locals("user_id", keyModel.AccountID)
-			c.Locals("account_id", keyModel.AccountID)
-
-			return c.Next()
+		var (
+			principal authz.Principal
+			err       error
+		)
+		if apiKey := c.Get("X-API-Key"); apiKey != "" {
+			principal, err = keyPrincipal(apiKey)
+		} else {
+			principal, err = tokenPrincipal(c)
 		}
-
-		// Try JWT token (Authorization header)
-		accessToken := c.Get("Authorization")
-		if accessToken == "" {
-			return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-		}
-
-		accessToken = strings.TrimPrefix(accessToken, "Bearer ")
-		claims, err := ValidateToken(accessToken)
 		if err != nil {
-			return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
+			return err
 		}
 
-		// Store auth context
-		c.Locals("auth", &AuthContext{
-			Type:      AuthTypeJWT,
-			UserID:    claims.ID,
-			AccountID: claims.AccountID,
-			Email:     claims.Email,
-			Name:      claims.Name,
-			IssuedAt:  claims.IssuedAt.Time,
-		})
-
-		// Also store user_id, account_id and organization_id for easier access
-		c.Locals("user_id", claims.ID)
-		if claims.AccountID != "" {
-			c.Locals("account_id", claims.AccountID)
-		}
-		if claims.OrganizationID != "" {
-			c.Locals("organization_id", claims.OrganizationID)
-		}
-
+		authz.Set(c, principal)
 		return c.Next()
 	}
 }
 
-// GetAuthContext retrieves authentication context from fiber locals
-func GetAuthContext(c fiber.Ctx) *AuthContext {
-	auth, ok := c.Locals("auth").(*AuthContext)
-	if !ok {
-		return nil
+// keyPrincipal returns the principal of an API key: an organization without a user.
+func keyPrincipal(apiKey string) (authz.Principal, error) {
+	validator := apiKeyValidator
+	if validator == nil {
+		return authz.Principal{}, fiber.ErrUnauthorized
 	}
-	return auth
+
+	key, err := validator.ValidateAPIKey(HashAPIKey(apiKey))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return authz.Principal{}, fiber.ErrUnauthorized
+	}
+	if err != nil {
+		return authz.Principal{}, err
+	}
+
+	// Check if key is enabled and not expired
+	if !key.Enabled {
+		return authz.Principal{}, fiber.NewError(fiber.StatusForbidden, "API key is disabled")
+	}
+	if key.ExpiresAt != nil && key.ExpiresAt.Before(time.Now()) {
+		return authz.Principal{}, fiber.NewError(fiber.StatusForbidden, "API key has expired")
+	}
+
+	go func() {
+		_ = validator.UpdateLastUsed(key.ID)
+	}()
+
+	return authz.Principal{OrgID: key.AccountID, Kind: authz.KindAPIKey}, nil
+}
+
+type issuedAtKey struct{}
+
+// TokenIssuedAt is when the access token of the request was issued, in whole seconds;
+// zero for an API key.
+func TokenIssuedAt(c fiber.Ctx) time.Time {
+	return fiber.Locals[time.Time](c, issuedAtKey{})
+}
+
+// tokenPrincipal returns the principal of an access token. The rights come from the database
+// on every request, so a removed member loses them while the token is still valid.
+func tokenPrincipal(c fiber.Ctx) (authz.Principal, error) {
+	claims, err := ValidateToken(strings.TrimPrefix(c.Get("Authorization"), "Bearer "))
+	if err != nil {
+		return authz.Principal{}, fiber.ErrUnauthorized
+	}
+
+	// The organization the user has switched to, else the one they open after signing in.
+	orgID := cmp.Or(claims.OrganizationID, claims.AccountID)
+	if claims.ID == "" || orgID == "" {
+		return authz.Principal{}, fiber.ErrUnauthorized
+	}
+
+	principal, err := memberPrincipal(c, orgID, claims.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return authz.Principal{}, webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "You no longer have access to this organization")
+	}
+	if err != nil {
+		return authz.Principal{}, err
+	}
+
+	c.Locals(issuedAtKey{}, claims.IssuedAt.Time)
+	return principal, nil
+}
+
+// memberPrincipal returns the user as a member of the organization. The error wraps
+// pgx.ErrNoRows if the user is not in it.
+func memberPrincipal(c fiber.Ctx, orgID, userID string) (authz.Principal, error) {
+	membership, err := queries.DB.MembershipQueries.Resolve(c.Context(), orgID, userID)
+	if err != nil {
+		return authz.Principal{}, err
+	}
+	return authz.Principal{
+		UserID:      userID,
+		OrgID:       orgID,
+		Role:        membership.Role,
+		ServerAdmin: membership.ServerAdmin,
+		Kind:        authz.KindUser,
+	}, nil
+}
+
+// PathOrganization makes the organization from the path the one of the request, with the role
+// the user has in it, so that the checks after it are about that organization.
+// One the user is not in answers 404. An API key stays in its own organization.
+func PathOrganization(c fiber.Ctx) error {
+	orgID, err := webutil.UUIDParam(c, "organization_id")
+	if err != nil {
+		return err
+	}
+
+	current := authz.From(c)
+	if orgID == current.OrgID {
+		return c.Next()
+	}
+	if current.Kind != authz.KindUser {
+		return fiber.ErrNotFound
+	}
+
+	principal, err := memberPrincipal(c, orgID, current.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fiber.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	authz.Set(c, principal)
+	return c.Next()
 }

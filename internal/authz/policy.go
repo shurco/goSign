@@ -1,0 +1,72 @@
+package authz
+
+import "slices"
+
+// Action is something a principal wants to do in its organization or on the server.
+type Action string
+
+const (
+	TemplateRead       Action = "template.read"
+	TemplateWrite      Action = "template.write"
+	DocumentRead       Action = "document.read"
+	DocumentWrite      Action = "document.write"
+	OrgRead            Action = "org.read"
+	OrgUpdate          Action = "org.update"
+	OrgDelete          Action = "org.delete"
+	MemberRead         Action = "member.read"
+	MemberManage       Action = "member.manage"
+	AdminManage        Action = "admin.manage" // give or take the role of an administrator or an owner
+	APIKeyManage       Action = "api_key.manage"
+	WebhookManage      Action = "webhook.manage"
+	BrandManage        Action = "brand.manage"
+	MailTemplateManage Action = "mail_template.manage"
+	ProfileManage      Action = "profile.manage" // what belongs to the person: profile, favorites, own organizations
+	ServerManage       Action = "server.manage"  // not in the policy: only Principal.ServerAdmin counts
+)
+
+type rule struct {
+	roles  []Role
+	apiKey bool
+}
+
+var (
+	everyone = []Role{RoleViewer, RoleMember, RoleAdmin, RoleOwner}
+	writers  = []Role{RoleMember, RoleAdmin, RoleOwner}
+	admins   = []Role{RoleAdmin, RoleOwner}
+	owners   = []Role{RoleOwner}
+)
+
+// policy is the only table of rights in an organization. An action that is not here is forbidden.
+var policy = map[Action]rule{
+	TemplateRead: {everyone, true},
+	DocumentRead: {everyone, true},
+	OrgRead:      {everyone, true},
+	MemberRead:   {everyone, true},
+
+	TemplateWrite: {writers, true},
+	DocumentWrite: {writers, true},
+
+	WebhookManage:      {admins, true},
+	BrandManage:        {admins, true},
+	MailTemplateManage: {admins, true},
+
+	OrgUpdate:    {admins, false},
+	MemberManage: {admins, false},
+	APIKeyManage: {admins, false},
+
+	OrgDelete:   {owners, false},
+	AdminManage: {owners, false},
+
+	ProfileManage: {everyone, false},
+}
+
+// Can reports whether the principal may do the action.
+func (p Principal) Can(action Action) bool {
+	if action == ServerManage {
+		return p.ServerAdmin
+	}
+	if p.Kind == KindAPIKey {
+		return policy[action].apiKey
+	}
+	return slices.Contains(policy[action].roles, p.Role)
+}
