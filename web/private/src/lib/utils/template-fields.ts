@@ -42,3 +42,8 @@ export function removeDocument(
   }
   return true;
 }
+
+/** Returns `areas` without those of the option. Areas without an option_id always stay. */
+export function removeOptionAreas<T extends { option_id?: string }>(areas: T[], optionId: string | undefined): T[] {
+  return areas.filter((a) => !a.option_id || a.option_id !== optionId);
+}
