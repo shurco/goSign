@@ -40,5 +40,5 @@ func makeAdmin(args []string) {
 		fmt.Fprintf(os.Stderr, "make-admin: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("%s is now an admin, sign in again to apply\n", args[0])
+	fmt.Printf("%s is now an admin. If the web app is open, reload the page\n", args[0])
 }
