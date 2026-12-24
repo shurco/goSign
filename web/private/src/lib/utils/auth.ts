@@ -40,10 +40,14 @@ function redirectToLogin(): void {
   window.location.href = "/auth/signin";
 }
 
+/** The user this tab has sent requests for, so whose data it shows. Null after a sign-out here. */
+let tabUserId: string | null = null;
+
 /**
  * Clear tokens and redirect to login
  */
 function clearTokensAndRedirect(): void {
+  tabUserId = null;
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
   redirectToLogin();
@@ -61,9 +65,6 @@ function userIdOf(token: string | null): string | null {
     return null;
   }
 }
-
-/** The user this tab has sent requests for, so whose data it shows. */
-let tabUserId: string | null = null;
 
 /**
  * Tell if another tab has signed this user out or signed another one in. Then this tab must be
@@ -103,6 +104,7 @@ export function clearAdminCache(): void {
 export async function logout(): Promise<void> {
   const refreshToken = localStorage.getItem("refresh_token");
 
+  tabUserId = null;
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
   localStorage.removeItem("user_role");
@@ -288,92 +290,50 @@ function createUnauthorizedResponse(): Response {
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
   // Protected API paths need a Bearer token; public API paths
   // (auth, public signing, verify, invitations) pass through.
-  const needsAuth = requiresAuth(url);
+  if (!requiresAuth(url)) {
+    return fetch(url, options);
+  }
 
-  if (needsAuth && isAuthPage()) {
+  if (isAuthPage()) {
     return createUnauthorizedResponse();
   }
 
-  // Get or refresh token if auth is required
-  if (needsAuth) {
-    let token = localStorage.getItem("access_token");
+  // The refresh redirects to login itself if the session has ended. After any other failure the
+  // tokens stay, so the user can retry.
+  const token = localStorage.getItem("access_token") || (await refreshAccessToken());
+  if (!token) {
+    return createUnauthorizedResponse();
+  }
 
-    if (!token) {
-      // Try to refresh token
-      const newToken = await refreshAccessToken();
-      if (!newToken) {
-        // Check if refresh token still exists
-        const refreshToken = localStorage.getItem("refresh_token");
-        if (!refreshToken) {
-          // Refresh token was cleared (likely by refreshAccessToken on 401/403)
-          // User is already being redirected, just return error
-          return createUnauthorizedResponse();
-        }
-        // Refresh failed but token still exists - might be temporary error
-        // Don't redirect, just return error and let user retry
-        return createUnauthorizedResponse();
-      }
-      token = localStorage.getItem("access_token");
-    }
+  // Another user has signed in in this browser and the storage event has not arrived yet.
+  const userId = userIdOf(token);
+  if (tabUserId !== null && tabUserId !== userId) {
+    window.location.reload();
+    return createUnauthorizedResponse();
+  }
+  tabUserId = userId;
 
-    if (!token || token.trim() === "") {
-      return createUnauthorizedResponse();
-    }
-
-    tabUserId = userIdOf(token);
+  const send = (accessToken: string) => {
     const headers = mergeHeaders(options);
-    headers.set("Authorization", `Bearer ${token.trim()}`);
-    options.headers = headers;
+    headers.set("Authorization", `Bearer ${accessToken.trim()}`);
+    return fetch(url, { ...options, headers });
+  };
+
+  const response = await send(token);
+  if (response.status !== 401) {
+    return response;
   }
 
-  const response = await fetch(url, options);
-
-  // Handle 401 with token refresh
-  if (response.status === 401 && needsAuth) {
-    // Don't refresh if already on auth page
-    if (isAuthPage()) {
-      return createUnauthorizedResponse();
-    }
-
-    if (isRefreshing && refreshPromise) {
-      await refreshPromise;
-      const refreshedToken = localStorage.getItem("access_token");
-      if (!refreshedToken || refreshedToken.trim() === "") {
-        // Check if refresh token still exists - if not, user was logged out
-        const refreshToken = localStorage.getItem("refresh_token");
-        if (!refreshToken) {
-          // Refresh token was cleared (likely by refreshAccessToken on 401/403)
-          // User is already being redirected, just return error
-          return createUnauthorizedResponse();
-        }
-        // Refresh failed but token still exists - might be temporary error
-        // Don't redirect, just return error and let user retry
-        return createUnauthorizedResponse();
-      }
-      const newHeaders = mergeHeaders(options);
-      newHeaders.set("Authorization", `Bearer ${refreshedToken.trim()}`);
-      return fetch(url, { ...options, headers: newHeaders });
-    }
-
-    const newToken = await refreshAccessToken();
-    if (!newToken) {
-      // Check if refresh token still exists - if not, user was logged out
-      const refreshToken = localStorage.getItem("refresh_token");
-      if (!refreshToken) {
-        // Refresh token was cleared (likely by refreshAccessToken on 401/403)
-        // User is already being redirected, just return error
-        return createUnauthorizedResponse();
-      }
-      // Refresh failed but token still exists - might be temporary error
-      // Don't redirect, just return error and let user retry
-      return createUnauthorizedResponse();
-    }
-
-    // Retry the original request with new token
-    const newHeaders = mergeHeaders(options);
-    newHeaders.set("Authorization", `Bearer ${newToken.trim()}`);
-    return fetch(url, { ...options, headers: newHeaders });
+  // Don't refresh if already on auth page
+  if (isAuthPage()) {
+    return createUnauthorizedResponse();
   }
 
-  return response;
+  // Repeat the request only as the user who has sent it: the storage may hold tokens of another
+  // user by now, so nothing here reads it again.
+  const newToken = await refreshAccessToken();
+  if (!newToken || userIdOf(newToken) !== userId) {
+    return createUnauthorizedResponse();
+  }
+  return send(newToken);
 }

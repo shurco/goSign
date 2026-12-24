@@ -195,9 +195,27 @@ func (q *UserQueries) ResolveSession(ctx context.Context, userID, orgID string) 
 	return organizationID, sessionVersion, nil
 }
 
-// UpdatePassword changes the password and ends all sessions of the user, see endSessions.
+// UpdatePassword changes the password and ends all sessions of the user, see endSessions. The
+// unused reset links are used up in the same statement: they must not undo the change.
 func (q *UserQueries) UpdatePassword(ctx context.Context, userID, hashedPassword string, sessionVersion int) (int, error) {
-	return q.endSessions(ctx, `password = $3`, userID, sessionVersion, hashedPassword)
+	var version int
+	err := q.pool.QueryRow(ctx, `
+		WITH changed AS (
+			UPDATE "user"
+			SET password = $3, session_version = session_version + 1, updated_at = NOW()
+			WHERE id = $1 AND session_version = $2
+			RETURNING id, session_version
+		), used AS (
+			UPDATE password_reset_token
+			SET used_at = NOW()
+			WHERE used_at IS NULL AND user_id = (SELECT id FROM changed)
+		)
+		SELECT session_version FROM changed
+	`, userID, sessionVersion, hashedPassword).Scan(&version)
+	if err != nil {
+		return 0, fmt.Errorf("failed to update password: %w", err)
+	}
+	return version, nil
 }
 
 // endSessions changes the user and ends all their sessions in one statement. It returns the new
@@ -222,15 +240,20 @@ func (q *UserQueries) endSessions(ctx context.Context, set, userID string, sessi
 // ResetPassword changes the password of the user the token was sent to and ends all their
 // sessions. All unused tokens of the user are used up in the same statement: the other links in
 // the mailbox must not change the new password, and of parallel requests only one does it.
+// The user is locked before the links, in the same order as in UpdatePassword.
 // The error wraps pgx.ErrNoRows if the token is unknown, used or expired.
 func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword string) (userID string, err error) {
 	err = q.pool.QueryRow(ctx, `
-		WITH used AS (
+		WITH target AS (
+			SELECT u.id
+			FROM "user" u
+			JOIN password_reset_token t ON t.user_id = u.id
+			WHERE t.token = $1 AND t.used_at IS NULL AND t.expires_at > $3
+			FOR UPDATE OF u
+		), used AS (
 			UPDATE password_reset_token
 			SET used_at = NOW()
-			WHERE used_at IS NULL AND user_id = (
-				SELECT user_id FROM password_reset_token WHERE token = $1 AND expires_at > $3
-			)
+			WHERE used_at IS NULL AND user_id = (SELECT id FROM target)
 			RETURNING user_id, token
 		)
 		UPDATE "user"

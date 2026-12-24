@@ -264,7 +264,13 @@ func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/company/switch [post]
 func (h *OrganizationHandler) ExitOrganization(c fiber.Ctx) error {
-	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), authz.From(c).UserID, "", middleware.SessionVersion(c))
+	userID := authz.From(c).UserID
+	personalID, err := h.organizationQueries.PersonalOrganization(c.Context(), userID)
+	if err != nil {
+		return err
+	}
+
+	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), userID, personalID, middleware.SessionVersion(c))
 	if err != nil {
 		return err
 	}
