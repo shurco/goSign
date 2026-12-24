@@ -38,7 +38,7 @@ func settingsStatus(t *testing.T, app *fiber.App, method, path, body string) int
 func TestSettingsRoutes_AdminOnly(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	settingQ := queries.NewSettingQueries(pool)
-	h := NewSettingsHandler(nil, queries.NewAccountQueries(pool), queries.NewUserQueries(pool), nil, settingQ)
+	h := NewSettingsHandler(nil, queries.NewBrandQueries(pool), queries.NewUserQueries(pool), nil, settingQ)
 
 	// Every route of SettingsHandler; the first subtest keeps the list complete.
 	routes := []struct{ method, path, body string }{
@@ -135,16 +135,16 @@ func TestSettingsRoutes_AdminOnly(t *testing.T) {
 func TestSettingsRoutes_AdminOnlyDoesNotLeak(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	userQ := queries.NewUserQueries(pool)
-	accountQ := queries.NewAccountQueries(pool)
+	brandQ := queries.NewBrandQueries(pool)
 
 	app := settingsApp(testutil.User1)
 	// Same group and registration order as routes.APIRoutes.
 	settings := app.Group("/settings")
-	NewSettingsHandler(nil, accountQ, userQ, nil, queries.NewSettingQueries(pool)).RegisterRoutes(settings)
+	NewSettingsHandler(nil, brandQ, userQ, nil, queries.NewSettingQueries(pool)).RegisterRoutes(settings)
 	NewAPIKeyHandler(services.NewAPIKeyService(queries.NewAPIKeyRepository(pool))).RegisterRoutes(settings.Group("/api"))
 	NewWebhookHandler(queries.NewWebhookQueries(pool)).RegisterRoutes(settings.Group("/webhooks"))
-	NewI18nHandler(userQ, accountQ).RegisterRoutes(settings.Group("/i18n"))
-	NewBrandingHandler(accountQ).RegisterRoutes(settings.Group("/branding"))
+	NewI18nHandler(userQ, queries.NewOrganizationQueries(pool)).RegisterRoutes(settings.Group("/i18n"))
+	NewBrandingHandler(brandQ).RegisterRoutes(settings.Group("/branding"))
 	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: pool}, userQ).RegisterRoutes(settings.Group("/email/templates"))
 
 	for _, path := range []string{

@@ -11,7 +11,7 @@
 
   interface EmailTemplate {
     id: string;
-    account_id?: string;
+    organization_id?: string;
     name: string;
     locale: string;
     subject?: string;

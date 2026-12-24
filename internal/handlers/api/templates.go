@@ -71,7 +71,10 @@ func (h *TemplateHandler) CreateEmptyTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
 	}
 
-	organizationID := GetOrganizationIDFromLocals(c)
+	organizationID, err := activeOrganizationID(c)
+	if err != nil {
+		return err
+	}
 
 	// Create empty template with all required fields
 	template := &models.Template{
@@ -290,7 +293,10 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "file_url not yet supported", nil)
 	}
 
-	organizationID := GetOrganizationIDFromLocals(c)
+	organizationID, err := activeOrganizationID(c)
+	if err != nil {
+		return err
+	}
 
 	// Process based on type
 	var template *models.Template
@@ -792,8 +798,10 @@ func (h *TemplateHandler) SearchTemplates(c fiber.Ctx) error {
 		return err
 	}
 
-	// Get organization ID from context (optional)
-	organizationID, _ := GetOrganizationID(c)
+	organizationID, err := activeOrganizationID(c)
+	if err != nil {
+		return err
+	}
 
 	// Parse query parameters
 	req := queries.TemplateSearchRequest{
@@ -1007,7 +1015,7 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 		ID:        uuid.New().String(),
 		Name:      req.Name,
 		ParentID:  req.ParentID, // Will be ignored for now (column doesn't exist)
-		UserID:    userID,       // Will be used to get account_id
+		UserID:    userID,       // Will be used to find the organization
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}

@@ -136,6 +136,11 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		)
 	}
 
+	organizationID, err := queries.SubmissionOrganization(ctx, h.pool, req.TemplateID, userID)
+	if err != nil {
+		return webutil.Response(c, fiber.StatusBadRequest, fmt.Sprintf("Failed to create submission: %v", err), nil)
+	}
+
 	tx, err := h.pool.Begin(ctx)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create signing link", nil)
@@ -157,14 +162,14 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 	// Signing mode is stored in preferences for use by sequential/parallel flows.
 	if req.Locale != "" {
 		_, err = tx.Exec(ctx, `
-			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, locale, preferences)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
-		`, submissionID, req.TemplateID, userID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON)
+			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, locale, preferences, organization_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+		`, submissionID, req.TemplateID, userID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON, organizationID)
 	} else {
 		_, err = tx.Exec(ctx, `
-			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
-		`, submissionID, req.TemplateID, userID, submissionSlug, source, submittersOrder, preferencesJSON)
+			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+		`, submissionID, req.TemplateID, userID, submissionSlug, source, submittersOrder, preferencesJSON, organizationID)
 	}
 	if err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, fmt.Sprintf("Failed to create submission: %v", err), nil)

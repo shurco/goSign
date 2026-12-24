@@ -13,13 +13,13 @@ import (
 
 // BrandingHandler handles branding-related API requests
 type BrandingHandler struct {
-	accountQueries *queries.AccountQueries
+	brandQueries *queries.BrandQueries
 }
 
 // NewBrandingHandler creates a new branding handler
-func NewBrandingHandler(accountQueries *queries.AccountQueries) *BrandingHandler {
+func NewBrandingHandler(brandQueries *queries.BrandQueries) *BrandingHandler {
 	return &BrandingHandler{
-		accountQueries: accountQueries,
+		brandQueries: brandQueries,
 	}
 }
 
@@ -35,25 +35,23 @@ func (h *BrandingHandler) GetBranding(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if h.accountQueries == nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Account queries not initialized", nil)
+	if h.brandQueries == nil {
+		return webutil.Response(c, fiber.StatusInternalServerError, "Brand queries not initialized", nil)
 	}
 
 	branding := models.BrandingSettings{
 		ShowPoweredBy: true,
 	}
 
-	settings, err := h.accountQueries.GetAccountSettings(c.Context(), accountID)
+	settings, err := h.brandQueries.GetBrand(c.Context(), accountID)
 	if err != nil {
 		log.Error().Err(err).Str("account_id", accountID).Msg("Failed to load branding settings")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load settings", nil)
 	}
 
-	if raw, ok := settings["branding"]; ok {
-		if rawJSON, err := json.Marshal(raw); err == nil {
-			// Defaults above are kept for keys absent in the stored settings.
-			_ = json.Unmarshal(rawJSON, &branding)
-		}
+	if rawJSON, err := json.Marshal(settings); err == nil {
+		// Defaults above are kept for keys absent in the stored settings.
+		_ = json.Unmarshal(rawJSON, &branding)
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Branding retrieved successfully", map[string]any{
@@ -97,25 +95,12 @@ func (h *BrandingHandler) UpdateBranding(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid branding settings", nil)
 	}
 
-	if h.accountQueries == nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Account queries not initialized", nil)
+	if h.brandQueries == nil {
+		return webutil.Response(c, fiber.StatusInternalServerError, "Brand queries not initialized", nil)
 	}
 
-	settings, err := h.accountQueries.GetAccountSettings(c.Context(), accountID)
+	branding, err := h.brandQueries.PatchBrand(c.Context(), accountID, patch)
 	if err != nil {
-		settings = make(map[string]any)
-	}
-
-	branding, ok := settings["branding"].(map[string]any)
-	if !ok {
-		branding = make(map[string]any)
-	}
-	for k, v := range patch {
-		branding[k] = v
-	}
-	settings["branding"] = branding
-
-	if err := h.accountQueries.UpdateAccountSettings(c.Context(), accountID, settings); err != nil {
 		log.Error().Err(err).Str("account_id", accountID).Msg("Failed to save branding settings")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to save settings", nil)
 	}

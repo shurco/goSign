@@ -148,7 +148,6 @@ func (s *rpcService) SyncGeoLite2(ctx context.Context, req *workerv1.SyncGeoLite
 			Method:     req.GetMethod(),
 			URL:        req.GetUrl(),
 			LicenseKey: req.GetLicenseKey(),
-			AccountID:  req.GetAccountId(),
 		})
 		return syncErr
 	})

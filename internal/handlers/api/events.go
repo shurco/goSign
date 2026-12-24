@@ -67,7 +67,7 @@ func (h *EventHandler) List(c fiber.Ctx) error {
 	}
 
 	// If user is in an organization context, show org-wide activity by template ownership.
-	// This matches how templates are scoped today (templates have organization_id; submissions don't).
+	// This matches how templates are scoped today (by the organization of the template).
 	orgID, _ := GetOrganizationID(c)
 
 	var rows pgx.Rows

@@ -323,7 +323,7 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	if h.userQueries != nil {
 		user, err := h.userQueries.GetUserByEmail(ctx, req.Email)
 		if err == nil && user != nil {
-			// Link submission to the user; account is derived via created_by_user_id.
+			// Link submission to the user; it stays in its organization.
 			_, execErr := h.pool.Exec(ctx, `
 				UPDATE submission
 				SET created_by_user_id = $2,
@@ -702,27 +702,19 @@ func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissi
 	}
 }
 
-// sendSubmissionWebhook delivers a submission event to the owning account's webhooks.
-// The account is resolved through the creating user or the template folder.
+// sendSubmissionWebhook delivers a submission event to the webhooks of its organization.
 func (h *PublicSigningHandler) sendSubmissionWebhook(ctx context.Context, submissionID, eventType string) {
 	if h.webhooks == nil {
 		return
 	}
 
-	var accountID string
-	err := h.pool.QueryRow(ctx, `
-		SELECT COALESCE(u.account_id::text, tf.account_id::text, '')
-		FROM submission sub
-		LEFT JOIN "user" u ON u.id = sub.created_by_user_id
-		LEFT JOIN template t ON t.id = sub.template_id
-		LEFT JOIN template_folder tf ON tf.id = t.folder_id
-		WHERE sub.id = $1
-	`, submissionID).Scan(&accountID)
-	if err != nil || accountID == "" {
+	var organizationID string
+	err := h.pool.QueryRow(ctx, `SELECT organization_id FROM submission WHERE id = $1`, submissionID).Scan(&organizationID)
+	if err != nil {
 		return
 	}
 
-	h.webhooks.SendEvent(ctx, accountID, &models.WebhookEvent{
+	h.webhooks.SendEvent(ctx, organizationID, &models.WebhookEvent{
 		Type:      eventType,
 		Timestamp: time.Now(),
 		Data:      map[string]any{"submission_id": submissionID},

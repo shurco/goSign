@@ -66,8 +66,8 @@ message SyncGeoLite2Request {
   string url = 3;
   // MaxMind license key (method "maxmind"). Empty = key from saved settings.
   string license_key = 4;
-  // Account to record the last-update timestamp for (optional).
-  string account_id = 5;
+  // Was account_id: the settings are global.
+  reserved 5;
 }
 
 message SyncGeoLite2Response {

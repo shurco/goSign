@@ -68,12 +68,7 @@
         const userResponse = await apiGet("/users/me");
 
         if (userResponse?.data) {
-          // user_id in members table is actually account_id
-          // Use account_id from API response if available, otherwise fallback to user id
-          const accountId = userResponse.data.account_id || userResponse.data.id;
-
-          // Find member with matching user_id (which is account_id in the database)
-          const currentMember = members.find((m) => m.user_id === accountId);
+          const currentMember = members.find((m) => m.user_id === userResponse.data.id);
 
           if (currentMember) {
             currentUserId = currentMember.user_id;

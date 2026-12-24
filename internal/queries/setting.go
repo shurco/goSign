@@ -96,3 +96,12 @@ func (q *SettingQueries) UpdateGlobalSetting(ctx context.Context, key string, va
 
 	return nil
 }
+
+// DeleteGeolocationLicenseKey removes the MaxMind license key from the global settings
+func (q *SettingQueries) DeleteGeolocationLicenseKey(ctx context.Context) error {
+	_, err := q.pool.Exec(ctx, `UPDATE setting SET value = value - 'maxmind_license_key' WHERE key = 'geolocation'`)
+	if err != nil {
+		return fmt.Errorf("failed to delete geolocation license key: %w", err)
+	}
+	return nil
+}

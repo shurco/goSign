@@ -19,28 +19,14 @@ import (
 func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	orgQ := queries.NewOrganizationQueries(pool)
-	userQ := queries.NewUserQueries(pool)
-	h := NewMemberHandler(orgQ, userQ)
+	h := NewMemberHandler(orgQ)
 
 	ctx := context.Background()
 
 	orgID := uuid.New().String()
-	org := &models.Organization{
-		ID:      orgID,
-		Name:    "Test Org",
-		OwnerID: testutil.User1.AccountID,
-	}
-	if err := orgQ.CreateOrganization(ctx, org); err != nil {
+	org := &models.Organization{ID: orgID, Name: "Test Org"}
+	if err := orgQ.CreateOrganization(ctx, org, testutil.User1.ID); err != nil {
 		t.Fatalf("CreateOrganization: %v", err)
-	}
-	ownerMember := &models.OrganizationMember{
-		ID:             uuid.New().String(),
-		OrganizationID: orgID,
-		UserID:         testutil.User1.AccountID,
-		Role:           models.OrganizationRoleOwner,
-	}
-	if err := orgQ.AddOrganizationMember(ctx, ownerMember); err != nil {
-		t.Fatalf("AddOrganizationMember: %v", err)
 	}
 
 	appRoute := func(app *fiber.App) {

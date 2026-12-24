@@ -11,7 +11,7 @@ import (
 	"github.com/shurco/gosign/internal/models"
 )
 
-const webhookColumns = `id, account_id, url, events, secret, enabled, last_triggered_at, failure_count, created_at, updated_at`
+const webhookColumns = `id, organization_id, url, events, secret, enabled, last_triggered_at, failure_count, created_at, updated_at`
 
 // WebhookQueries provides account-scoped webhook persistence.
 type WebhookQueries struct {
@@ -69,7 +69,7 @@ func (q *WebhookQueries) ListWebhooks(ctx context.Context, accountID string) ([]
 	rows, err := q.pool.Query(ctx, `
 		SELECT `+webhookColumns+`
 		FROM webhook
-		WHERE account_id = $1
+		WHERE organization_id = $1
 		ORDER BY created_at DESC
 	`, accountID)
 	if err != nil {
@@ -83,7 +83,7 @@ func (q *WebhookQueries) GetWebhook(ctx context.Context, accountID, id string) (
 	row := q.pool.QueryRow(ctx, `
 		SELECT `+webhookColumns+`
 		FROM webhook
-		WHERE id = $1 AND account_id = $2
+		WHERE id = $1 AND organization_id = $2
 	`, id, accountID)
 	return scanWebhook(row)
 }
@@ -96,7 +96,7 @@ func (q *WebhookQueries) CreateWebhook(ctx context.Context, webhook *models.Webh
 	}
 
 	row := q.pool.QueryRow(ctx, `
-		INSERT INTO webhook (account_id, url, events, secret, enabled)
+		INSERT INTO webhook (organization_id, url, events, secret, enabled)
 		VALUES ($1, $2, $3::jsonb, $4, $5)
 		RETURNING id, created_at, updated_at
 	`, webhook.AccountID, webhook.URL, string(eventsJSON), webhook.Secret, webhook.Enabled)
@@ -116,7 +116,7 @@ func (q *WebhookQueries) UpdateWebhook(ctx context.Context, webhook *models.Webh
 	tag, err := q.pool.Exec(ctx, `
 		UPDATE webhook
 		SET url = $3, events = $4::jsonb, secret = $5, enabled = $6, updated_at = NOW()
-		WHERE id = $1 AND account_id = $2
+		WHERE id = $1 AND organization_id = $2
 	`, webhook.ID, webhook.AccountID, webhook.URL, string(eventsJSON), webhook.Secret, webhook.Enabled)
 	if err != nil {
 		return fmt.Errorf("queries: update webhook: %w", err)
@@ -129,7 +129,7 @@ func (q *WebhookQueries) UpdateWebhook(ctx context.Context, webhook *models.Webh
 
 // DeleteWebhook removes a webhook within the account. Returns pgx.ErrNoRows when missing.
 func (q *WebhookQueries) DeleteWebhook(ctx context.Context, accountID, id string) error {
-	tag, err := q.pool.Exec(ctx, `DELETE FROM webhook WHERE id = $1 AND account_id = $2`, id, accountID)
+	tag, err := q.pool.Exec(ctx, `DELETE FROM webhook WHERE id = $1 AND organization_id = $2`, id, accountID)
 	if err != nil {
 		return fmt.Errorf("queries: delete webhook: %w", err)
 	}
@@ -149,7 +149,7 @@ func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, accountID,
 	rows, err := q.pool.Query(ctx, `
 		SELECT `+webhookColumns+`
 		FROM webhook
-		WHERE account_id = $1
+		WHERE organization_id = $1
 		  AND enabled = true
 		  AND (events @> $2::jsonb OR events @> '["*"]'::jsonb)
 		ORDER BY last_triggered_at ASC NULLS FIRST

@@ -40,7 +40,7 @@ func newApp(d deps) *fiber.App {
 	templateQueries := &queries.TemplateQueries{Pool: d.pool}
 	organizationQueries := queries.NewOrganizationQueries(d.pool)
 	userQueries := queries.NewUserQueries(d.pool)
-	accountQueries := queries.NewAccountQueries(d.pool)
+	brandQueries := queries.NewBrandQueries(d.pool)
 	settingQueries := queries.NewSettingQueries(d.pool)
 
 	// Create template repository (for now using a simple implementation)
@@ -104,16 +104,16 @@ func newApp(d deps) *fiber.App {
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateRepo, templateQueries),
 		Webhooks:       api.NewWebhookHandler(webhookQueries),
-		Settings:       api.NewSettingsHandler(notificationService, accountQueries, userQueries, d.worker, settingQueries),
+		Settings:       api.NewSettingsHandler(notificationService, brandQueries, userQueries, d.worker, settingQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
 		Events:         api.NewEventHandler(d.pool),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
-		Members:        api.NewMemberHandler(organizationQueries, userQueries),
+		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
 		Users:          api.NewUserHandler(userQueries),
-		I18n:           api.NewI18nHandler(userQueries, accountQueries),
-		Branding:       api.NewBrandingHandler(accountQueries),
+		I18n:           api.NewI18nHandler(userQueries, organizationQueries),
+		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries, userQueries),
 		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, userQueries, notificationService, completedDoc, geoLocator, webhookNotifier),
 		Embed:          public.NewEmbedHandler(submissionRepo),

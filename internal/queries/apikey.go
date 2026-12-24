@@ -23,7 +23,7 @@ func NewAPIKeyRepository(pool *pgxpool.Pool) *APIKeyRepository {
 // GetByKeyHash retrieves API key by hash; returns pgx.ErrNoRows if key not found.
 func (r *APIKeyRepository) GetByKeyHash(keyHash string) (*models.APIKey, error) {
 	const query = `
-		SELECT id, name, key_hash, account_id, enabled, last_used_at, expires_at, created_at, updated_at
+		SELECT id, name, key_hash, organization_id, enabled, last_used_at, expires_at, created_at, updated_at
 		FROM api_key
 		WHERE key_hash = $1
 	`
@@ -61,7 +61,7 @@ func (r *APIKeyRepository) UpdateLastUsed(keyID string, lastUsed time.Time) erro
 // Create inserts a new API key and populates its ID from RETURNING.
 func (r *APIKeyRepository) Create(apiKey *models.APIKey) error {
 	const query = `
-		INSERT INTO api_key (name, key_hash, account_id, enabled, expires_at, created_at, updated_at)
+		INSERT INTO api_key (name, key_hash, organization_id, enabled, expires_at, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id
 	`
@@ -80,7 +80,7 @@ func (r *APIKeyRepository) Create(apiKey *models.APIKey) error {
 
 // SetEnabled enables or disables a key of the account; returns pgx.ErrNoRows if the account has no such key.
 func (r *APIKeyRepository) SetEnabled(keyID, accountID string, enabled bool) error {
-	const query = `UPDATE api_key SET enabled = $3, updated_at = $4 WHERE id = $1 AND account_id = $2`
+	const query = `UPDATE api_key SET enabled = $3, updated_at = $4 WHERE id = $1 AND organization_id = $2`
 	tag, err := r.pool.Exec(context.Background(), query, keyID, accountID, enabled, time.Now())
 	if err != nil {
 		return err
@@ -93,7 +93,7 @@ func (r *APIKeyRepository) SetEnabled(keyID, accountID string, enabled bool) err
 
 // Delete removes a key of the account; returns pgx.ErrNoRows if the account has no such key.
 func (r *APIKeyRepository) Delete(keyID, accountID string) error {
-	const query = `DELETE FROM api_key WHERE id = $1 AND account_id = $2`
+	const query = `DELETE FROM api_key WHERE id = $1 AND organization_id = $2`
 	tag, err := r.pool.Exec(context.Background(), query, keyID, accountID)
 	if err != nil {
 		return err
@@ -107,9 +107,9 @@ func (r *APIKeyRepository) Delete(keyID, accountID string) error {
 // ListByAccount returns all API keys for an account ordered by creation date.
 func (r *APIKeyRepository) ListByAccount(accountID string) ([]*models.APIKey, error) {
 	const query = `
-		SELECT id, name, key_hash, account_id, enabled, last_used_at, expires_at, created_at, updated_at
+		SELECT id, name, key_hash, organization_id, enabled, last_used_at, expires_at, created_at, updated_at
 		FROM api_key
-		WHERE account_id = $1
+		WHERE organization_id = $1
 		ORDER BY created_at DESC
 	`
 	rows, err := r.pool.Query(context.Background(), query, accountID)

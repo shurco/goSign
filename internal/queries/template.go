@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
@@ -150,13 +151,6 @@ func (q *TemplateQueries) CreateTemplate(ctx context.Context, template *models.T
 		folderID = nil
 	}
 
-	var orgID any
-	if template.OrganizationID != "" {
-		orgID = template.OrganizationID
-	} else {
-		orgID = nil
-	}
-
 	// Ensure nil slices are converted to empty arrays to avoid NULL in database
 	submitters := template.Submitters
 	if submitters == nil {
@@ -177,7 +171,7 @@ func (q *TemplateQueries) CreateTemplate(ctx context.Context, template *models.T
 		template.Name,
 		template.Source,
 		folderID,
-		orgID,
+		template.OrganizationID,
 		submitters,
 		fields,
 		schema,
@@ -413,63 +407,24 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 	if len(req.Tags) > 0 {
 		whereConditions = append(whereConditions, `"template"."tags" @> $`+fmt.Sprintf("%d", argIndex))
 		args = append(args, req.Tags)
-		argIndex++
 	}
 
 	// Validate user ID format if provided
-	var userIDParam string
 	if req.UserID != "" {
-		_, err := uuid.Parse(req.UserID)
-		if err != nil {
+		if _, err := uuid.Parse(req.UserID); err != nil {
 			logging.Log.Err(err).Str("user_id", req.UserID).Msg("Invalid user ID format")
 			return nil, fmt.Errorf("invalid user ID format: %w", err)
 		}
-		userIDParam = req.UserID
 	}
 
-	// Track user_id parameter index - will be set when we add user filter
-	userIDParamIndex := 0 // Initialize to 0 (will be set if userID is provided)
-	var joinClause string
-
-	// User filter - show templates from user's folders OR templates without folder_id (in root)
-	// For templates in root, check if they belong to the same account via organization membership
-	// Use simple WHERE with EXISTS to ensure parameter is used in simple context first
-	if req.UserID != "" {
-		userIDParamIndex = argIndex
-		// Include templates that either:
-		// 1. Belong to a folder owned by the user (folder_id matches user's folders via account_id)
-		// 2. Have no folder (folder_id IS NULL) AND belong to organization where user is a member
-		// 3. Have no folder AND no organization (legacy templates visible to all - for backward compatibility)
-		whereConditions = append(whereConditions, `(
-			(
-				"template"."folder_id" IS NULL AND (
-					"template"."organization_id" IS NULL OR
-					EXISTS (
-						SELECT 1 FROM "organization_member" om
-						INNER JOIN "user" u2 ON om.user_id = u2.id
-						WHERE om.organization_id = "template"."organization_id"
-						AND u2.id = ($`+fmt.Sprintf("%d", argIndex)+`::text)::uuid
-					)
-				)
-			) OR
-			EXISTS (
-				SELECT 1 FROM "template_folder" tf
-				INNER JOIN "user" u ON tf.account_id = u.account_id
-				WHERE tf.id = "template"."folder_id"
-				AND u.id = ($`+fmt.Sprintf("%d", argIndex)+`::text)::uuid
-			)
-		)`)
-		args = append(args, userIDParam)
-	}
-
-	// Favorites filter (after user filter, reuses the same userID parameter if exists)
+	// Favorites filter
 	if req.Favorites && req.UserID != "" {
+		args = append(args, req.UserID)
 		whereConditions = append(whereConditions, `EXISTS (
 			SELECT 1 FROM "template_favorite"
 			WHERE "template_favorite"."template_id" = "template"."id"
-			AND "template_favorite"."user_id" = ($`+fmt.Sprintf("%d", userIDParamIndex)+`::text)::uuid
+			AND "template_favorite"."user_id" = ($`+fmt.Sprintf("%d", len(args))+`::text)::uuid
 		)`)
-		// Don't add new parameter, reuse the one from user filter
 	}
 
 	whereClause := ""
@@ -496,11 +451,9 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 		orderBy += " DESC"
 	}
 
-	// Count query - use current args with JOIN if needed
 	countQuery := `
 		SELECT COUNT(*)
 		FROM "template"
-		` + joinClause + `
 		` + whereClause
 
 	var total int
@@ -514,11 +467,11 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 	// Check if template is in user's favorites using EXISTS
 	var favoriteCheckSQL string
 	if req.UserID != "" {
-		// Use the userID parameter index that was already set
+		args = append(args, req.UserID)
 		favoriteCheckSQL = `EXISTS (
 			SELECT 1 FROM "template_favorite"
 			WHERE "template_favorite"."template_id" = "template"."id"
-			AND "template_favorite"."user_id" = ($` + fmt.Sprintf("%d", userIDParamIndex) + `::text)::uuid
+			AND "template_favorite"."user_id" = ($` + fmt.Sprintf("%d", len(args)) + `::text)::uuid
 		) as is_user_favorite`
 	} else {
 		// If no user ID, favorites are always false
@@ -546,7 +499,6 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 			END as submitter_count,
 			` + favoriteCheckSQL + `
 		FROM "template"
-		` + joinClause + `
 		` + whereClause + `
 		` + orderBy + `
 		LIMIT ` + fmt.Sprintf("%d", req.Limit) + ` OFFSET ` + fmt.Sprintf("%d", req.Offset)
@@ -711,25 +663,20 @@ func (q *TemplateQueries) GetUserFavoriteTemplates(ctx context.Context, userID s
 	return templates, nil
 }
 
-// CreateTemplateFolder creates a new template folder
-// userID is used to get account_id from user table
+// CreateTemplateFolder creates a new template folder in the user's organization
 func (q *TemplateQueries) CreateTemplateFolder(ctx context.Context, userID string, folder *models.TemplateFolder) error {
-	// Get account_id from user_id
-	var accountID string
-	err := q.QueryRow(ctx, `SELECT "account_id" FROM "user" WHERE "id" = $1`, userID).Scan(&accountID)
-	if err != nil {
-		logging.Log.Err(err)
-		return fmt.Errorf("failed to get account_id for user: %w", err)
-	}
-
-	query := `
-		INSERT INTO "template_folder" ("id", "name", "account_id", "created_at", "updated_at")
-		VALUES ($1, $2, $3, $4, $5)
-	`
-	_, err = q.Exec(ctx, query, folder.ID, folder.Name, accountID, folder.CreatedAt, folder.UpdatedAt)
+	tag, err := q.Exec(ctx, `
+		INSERT INTO "template_folder" ("id", "name", "organization_id", "created_at", "updated_at")
+		SELECT $1, $2, `+homeOrganizationSQL+`, $3, $4
+		FROM "user" u
+		WHERE u."id" = $5
+	`, folder.ID, folder.Name, folder.CreatedAt, folder.UpdatedAt, userID)
 	if err != nil {
 		logging.Log.Err(err)
 		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
 	}
 	return nil
 }
@@ -741,11 +688,11 @@ func (q *TemplateQueries) GetTemplateFolders(ctx context.Context, userID string)
 			tf."id", 
 			tf."name", 
 			NULL::uuid as "parent_id",
-			u."account_id" as "user_id",
+			tf."organization_id" as "user_id",
 			tf."created_at", 
 			tf."updated_at"
 		FROM "template_folder" tf
-		INNER JOIN "user" u ON tf."account_id" = u."account_id"
+		INNER JOIN "user" u ON tf."organization_id" = ` + homeOrganizationSQL + `
 		WHERE u."id" = $1 AND tf."archived_at" IS NULL
 		ORDER BY tf."name" ASC
 	`
@@ -783,7 +730,7 @@ func (q *TemplateQueries) GetTemplateFolders(ctx context.Context, userID string)
 }
 
 // UpdateTemplateFolder updates a template folder
-// userID is used to verify ownership via account_id
+// userID is used to verify ownership via the user's organization
 func (q *TemplateQueries) UpdateTemplateFolder(ctx context.Context, folderID, userID, name string, parentID *string) error {
 	query := `
 		UPDATE "template_folder" tf
@@ -791,7 +738,7 @@ func (q *TemplateQueries) UpdateTemplateFolder(ctx context.Context, folderID, us
 		WHERE tf."id" = $3 
 		AND EXISTS (
 			SELECT 1 FROM "user" u 
-			WHERE u."id" = $4 AND u."account_id" = tf."account_id"
+			WHERE u."id" = $4 AND tf."organization_id" = ` + homeOrganizationSQL + `
 		)
 	`
 	_, err := q.Exec(ctx, query, name, time.Now(), folderID, userID)
@@ -803,14 +750,14 @@ func (q *TemplateQueries) UpdateTemplateFolder(ctx context.Context, folderID, us
 }
 
 // DeleteTemplateFolder deletes a template folder
-// userID is used to verify ownership via account_id
+// userID is used to verify ownership via the user's organization
 func (q *TemplateQueries) DeleteTemplateFolder(ctx context.Context, folderID, userID string) error {
 	query := `
 		DELETE FROM "template_folder" tf
 		WHERE tf."id" = $1 
 		AND EXISTS (
 			SELECT 1 FROM "user" u 
-			WHERE u."id" = $2 AND u."account_id" = tf."account_id"
+			WHERE u."id" = $2 AND tf."organization_id" = ` + homeOrganizationSQL + `
 		)
 	`
 	_, err := q.Exec(ctx, query, folderID, userID)
@@ -822,7 +769,7 @@ func (q *TemplateQueries) DeleteTemplateFolder(ctx context.Context, folderID, us
 }
 
 // MoveTemplateToFolder moves a template to a different folder
-// userID is used to verify ownership via account_id
+// userID is used to verify ownership via the user's organization
 func (q *TemplateQueries) MoveTemplateToFolder(ctx context.Context, templateID, folderID, userID string) error {
 	var args []any
 
@@ -832,11 +779,11 @@ func (q *TemplateQueries) MoveTemplateToFolder(ctx context.Context, templateID, 
 		WHERE t."id" = $3
 	`
 
-	// If moving to a folder, check that user owns the folder via account_id
+	// If moving to a folder, check that the folder is in the user's organization
 	if folderID != "" {
 		baseQuery += ` AND EXISTS (
 			SELECT 1 FROM "template_folder" tf
-			INNER JOIN "user" u ON tf."account_id" = u."account_id"
+			INNER JOIN "user" u ON tf."organization_id" = ` + homeOrganizationSQL + `
 			WHERE tf."id" = $1::uuid AND u."id" = $4::uuid
 		)`
 		args = append(args, folderID, time.Now(), templateID, userID)
