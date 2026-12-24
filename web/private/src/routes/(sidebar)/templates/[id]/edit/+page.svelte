@@ -29,6 +29,7 @@
 
   let selectedSubmitter = $state<any>();
   let selectedAreaRef = $state<any>();
+  let editable = $state(true); // or whatever the initial value should be
   let dragField = $state<any>();
 
   let onSave = $state<((tpl: any) => void) | undefined>();
@@ -42,8 +43,6 @@
   let templateFileInput = $state<HTMLInputElement | null>(null);
   let selectedFile = $state<File | null>(null);
   let uploading = $state(false);
-  // The upload reply replaces the template, so an edit made meanwhile would be lost
-  const editable = $derived(!uploading);
   let uploadError = $state<string | null>(null);
   let loadingTemplate = $state(true);
 
@@ -357,7 +356,7 @@
   }
 
   function undo(): void {
-    if (editable && undoStack.length > 1) {
+    if (undoStack.length > 1) {
       undoStack.pop();
       const stringData = undoStack[undoStack.length - 1];
       const currentStringData = JSON.stringify(template);
@@ -372,9 +371,6 @@
   }
 
   function redo(): void {
-    if (!editable) {
-      return;
-    }
     const stringData = redoStack.pop();
     lastRedoData = stringData;
     const currentStringData: any = JSON.stringify(template);
@@ -432,20 +428,28 @@
   }
 
   function onKeyUp(e: KeyboardEvent): void {
-    if (!editable) {
+    if (uploading) {
       return;
     }
     if (e.code === "Escape") {
       clearDrawField();
       selectedAreaRef = null;
     }
-    if (["Backspace", "Delete"].includes(e.key) && selectedAreaRef && document.activeElement === document.body) {
+    if (
+      editable &&
+      ["Backspace", "Delete"].includes(e.key) &&
+      selectedAreaRef &&
+      document.activeElement === document.body
+    ) {
       removeArea(selectedAreaRef);
       selectedAreaRef = null;
     }
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    if (uploading) {
+      return;
+    }
     if ((event.metaKey && event.shiftKey && event.key === "z") || (event.ctrlKey && event.key === "Z")) {
       event.stopImmediatePropagation();
       event.preventDefault();
@@ -799,10 +803,10 @@
   };
 
   const handleDrop = async (event: DragEvent) => {
+    event.preventDefault();
     if (uploading) {
       return;
     }
-    event.preventDefault();
     const file = event.dataTransfer?.files?.[0];
     if (!file) {
       return;
@@ -862,10 +866,10 @@
   };
 
   const handleAddPagesDrop = (event: DragEvent) => {
+    event.preventDefault();
     if (uploading) {
       return;
     }
-    event.preventDefault();
     const file = event.dataTransfer?.files?.[0];
     if (!file) {
       return;
@@ -994,7 +998,8 @@
       </div>
     </div>
   {:else if template && template.schema && template.schema.length > 0}
-    <div class="flex min-h-0 flex-1 overflow-hidden">
+    <!-- the upload reply replaces the template, so an edit made meanwhile would be lost -->
+    <div class="flex min-h-0 flex-1 overflow-hidden" inert={uploading}>
       <!-- Left previews: fixed column; scrolls only when hovered and overflowing -->
       <div bind:this={previewsRef} class="hidden h-full w-28 flex-none overflow-x-hidden overflow-y-auto pr-3 lg:block">
         {#each template && template.schema ? template.schema : [] as item, index (index)}

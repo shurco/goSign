@@ -21,13 +21,17 @@ const template = () => ({
   id: "t1",
   name: "Contract",
   submitters: [{ id: "s1", name: "Signer 1" }],
-  fields: [],
+  fields: [
+    { id: "f1", name: "Color", type: "select", submitter_id: "s1", options: [{ id: "o1", value: "Red" }] }
+  ] as object[],
   schema: [{ attachment_id: "d1", name: "doc" }],
   documents: [{ id: "d1", preview_images: [{ filename: "0.jpg", metadata: { width: 1, height: 1 } }] }]
 });
 
+let loaded: () => object = template;
+
 vi.mock("@/services/api", () => ({
-  apiGet: async () => ({ data: template() }),
+  apiGet: async () => ({ data: loaded() }),
   apiPost: () => {
     calls.push("POST");
     return new Promise(() => {}); // the upload is still running when a test ends
@@ -43,6 +47,42 @@ function press(init: KeyboardEventInit): void {
     document.body.dispatchEvent(new KeyboardEvent(type, { bubbles: true, ...init }));
   }
   flushSync();
+}
+
+// jsdom does not enforce `inert`, so look for it on the way up. Svelte sets it as a property.
+function isInert(element: Element): boolean {
+  for (let node: HTMLElement | null = element as HTMLElement; node; node = node.parentElement) {
+    if (node.inert) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The controls that change a template and have no gate of their own: a select field's and the draw panel's. */
+function ungatedControls(): Element[] {
+  const byText = (text: string) =>
+    [...document.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === text && !b.closest(".modal-overlay")
+    );
+  return [
+    document.querySelector('input[placeholder="Option 1"]'),
+    byText("×"),
+    byText("+ Add option"),
+    document.querySelector('button[title="Draw"]'),
+    byText("Cancel")
+  ].map((element) => {
+    expect(element).toBeTruthy();
+    return element as Element;
+  });
+}
+
+// whether the browser was stopped from opening a file dropped on the element
+function drop(target: Element): boolean {
+  const event = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", { value: { files: [] } });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -74,6 +114,7 @@ describe("template editor: add pages", () => {
 
   beforeEach(async () => {
     calls.length = 0;
+    loaded = template;
     // the editor's known Svelte dev warnings (bindings, ownership) drown the report
     vi.spyOn(console, "warn").mockImplementation(() => {});
     component = mount(EditPage, { target: document.body });
@@ -110,12 +151,13 @@ describe("template editor: add pages", () => {
     await vi.waitFor(() => expect(calls).toEqual(["PUT", "PUT", "POST"]));
   });
 
-  it.each(["PUT", "POST"])("ignores edits while the %s is running", async (running) => {
-    // something to redo, and a field waiting to be drawn
+  it.each(["PUT", "POST"])("locks the editor while the %s is running", async (running) => {
+    // something to redo, and the select field waiting to be drawn
     click("Number");
     press({ key: "z", ctrlKey: true });
     document.querySelector<HTMLButtonElement>('button[title="Draw"]')!.click();
     flushSync();
+    expect(ungatedControls().filter(isInert)).toEqual([]);
 
     await submitAddPages();
     if (running === "POST") {
@@ -123,14 +165,46 @@ describe("template editor: add pages", () => {
       await vi.waitFor(() => expect(calls).toEqual(["PUT", "POST"]));
     }
 
+    expect(ungatedControls().filter((element) => !isInert(element))).toEqual([]);
+    expect(isInert(document.querySelector("#addPagesFileInput")!)).toBe(false);
+
+    // `inert` does not stop handlers on window and document
     press({ key: "z", metaKey: true, shiftKey: true }); // redo
-    expect(fieldRows()).toBe(1);
+    expect(fieldRows()).toBe(2);
     press({ key: "Escape", code: "Escape" }); // cancels drawing, which removes the field
-    expect(fieldRows()).toBe(1);
+    expect(fieldRows()).toBe(2);
     press({ key: "z", ctrlKey: true }); // undo
-    expect(fieldRows()).toBe(1);
-    // no field palette to click
-    expect([...document.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Number");
+    expect(fieldRows()).toBe(2);
+  });
+
+  it("unlocks the editor after a failed upload", async () => {
+    await submitAddPages();
+    answerSave(new Response('{"message":"template is locked"}', { status: 409 }));
+    await vi.waitFor(() => expect(isInert(document.querySelector('input[placeholder="Option 1"]')!)).toBe(false));
+  });
+
+  it("keeps the browser from opening a file dropped on the modal during the upload", async () => {
+    await submitAddPages();
+
+    expect(drop(document.querySelector('label[for="addPagesFileInput"]')!)).toBe(true);
+  });
+
+  it("keeps the browser from opening a file dropped during the first upload", async () => {
+    unmount(component);
+    document.body.innerHTML = "";
+    loaded = () => ({ ...template(), fields: [], schema: [], documents: [] });
+    component = mount(EditPage, { target: document.body });
+    await vi.waitFor(() => expect(document.querySelector("#templateEditFileInput")).not.toBeNull());
+
+    const input = document.querySelector<HTMLInputElement>("#templateEditFileInput")!;
+    Object.defineProperty(input, "files", { value: [new File(["%PDF"], "a.pdf", { type: "application/pdf" })] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(calls).toEqual(["POST"]));
+
+    const zone = document.querySelector('label[for="templateEditFileInput"]')!;
+    // an inert drop zone gets no drop event, and the browser opens the file
+    expect(isInert(zone)).toBe(false);
+    expect(drop(zone)).toBe(true);
   });
 
   it("cannot be closed during the upload", async () => {
