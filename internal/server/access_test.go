@@ -158,13 +158,98 @@ func TestNoIdempotencyReplay(t *testing.T) {
 	}
 }
 
+const fixtureTemplate = "00c95859-98ef-42cd-a801-2023b75a9431" // of the administrator, with three signers
+
+// rows counts the documents and signers of the whole server.
+func (a accessApp) rows(t *testing.T) (documents, signers int) {
+	t.Helper()
+
+	err := a.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM submission), (SELECT count(*) FROM submitter)`).Scan(&documents, &signers)
+	if err != nil {
+		t.Fatalf("count rows: %v", err)
+	}
+	return documents, signers
+}
+
+// Ids in the body must not put a row into another organization.
+func TestDocuments_ForgedIDs(t *testing.T) {
+	app := newAccessApp(t)
+	foreign, signer := uuid.NewString(), uuid.NewString()
+	app.exec(t, `
+		INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order)
+		VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0')
+	`, foreign, fixtureTemplate, testutil.AdminUser.AccountID)
+	app.exec(t, `INSERT INTO submitter (id, submission_id, name, slug) VALUES ($1, $2, 'Signer', gen_random_uuid())`, signer, foreign)
+	documents, signers := app.rows(t)
+
+	for name, sender := range map[string]auth{
+		"key": app.asKey(t, testutil.User1.AccountID), "user": as(t, testutil.User1, ""),
+	} {
+		for _, r := range []struct{ method, path, body string }{
+			{http.MethodPost, "/v1/submissions", `{"id":"` + uuid.NewString() + `","template_id":"` + fixtureTemplate + `","created_by_id":"` + testutil.User2.ID + `"}`},
+			{http.MethodPost, "/v1/submissions/bulk", `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"}]}`},
+			{http.MethodPost, "/v1/submitters", `{"id":"` + uuid.NewString() + `","slug":"` + uuid.NewString() + `","submission_id":"` + foreign + `","name":"Forged"}`},
+			{http.MethodPut, "/v1/submitters/" + signer, `{"name":"Forged"}`},
+			{http.MethodDelete, "/v1/submitters/" + signer, ""},
+		} {
+			if got := app.send(t, sender, r.method, r.path, r.body); got.status != http.StatusNotFound {
+				t.Errorf("%s: %s %s: %d %s, want 404", name, r.method, r.path, got.status, got.body)
+			}
+		}
+	}
+
+	if d, s := app.rows(t); d != documents || s != signers {
+		t.Errorf("documents = %d, signers = %d, want %d, %d", d, s, documents, signers)
+	}
+	var untouched int
+	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM submitter WHERE id = $1 AND name = 'Signer'`, signer).Scan(&untouched); err != nil || untouched != 1 {
+		t.Errorf("the foreign signer was changed: %d, %v", untouched, err)
+	}
+}
+
+func TestSubmissionsBulk_OwnTemplate(t *testing.T) {
+	app := newAccessApp(t)
+
+	got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/submissions/bulk", `{"template_id":"`+fixtureTemplate+`","submitters":[{"name":"A"},{"name":"B"}]}`)
+	if got.status != http.StatusOK || !strings.Contains(got.body, `"total_created":2`) {
+		t.Errorf("bulk: %d %s, want two documents", got.status, got.body)
+	}
+	var own int
+	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM submission WHERE organization_id = $1`, testutil.AdminUser.AccountID).Scan(&own); err != nil || own != 2 {
+		t.Errorf("documents in the organization = %d, %v, want 2", own, err)
+	}
+}
+
+// User2 is in the personal organization, where the old check compared it with itself.
+func TestSigningLink_ForeignTemplate(t *testing.T) {
+	app := newAccessApp(t)
+
+	for name, sender := range map[string]auth{
+		"key": app.asKey(t, testutil.User2.AccountID), "user at home": as(t, testutil.User2, ""),
+	} {
+		for _, template := range []string{fixtureTemplate, uuid.NewString()} {
+			body := `{"template_id":"` + template + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
+			if got := app.send(t, sender, http.MethodPost, "/v1/signing-links", body); got.status != http.StatusNotFound || got.Code != "not_found" {
+				t.Errorf("%s, template %s: %d %s, want 404", name, template, got.status, got.body)
+			}
+		}
+	}
+
+	if documents, signers := app.rows(t); documents != 0 || signers != 0 {
+		t.Errorf("documents = %d, signers = %d, want none", documents, signers)
+	}
+}
+
 func TestAPIKey_CreatesSigningLink(t *testing.T) {
 	app := newAccessApp(t)
 	org := testutil.AdminUser.AccountID // owns the template of the fixtures
-	const body = `{"template_id":"00c95859-98ef-42cd-a801-2023b75a9431","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
+	const body = `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
 
 	var created struct {
 		SubmissionID string `json:"submission_id"`
+		Links        []struct {
+			Slug string `json:"slug"`
+		} `json:"links"`
 	}
 	key := app.asKey(t, org)
 	got := app.send(t, key, http.MethodPost, "/v1/signing-links", body)
@@ -183,8 +268,11 @@ func TestAPIKey_CreatesSigningLink(t *testing.T) {
 	}
 	app.assert(t, key, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusOK, "")
 
+	if public := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+created.Links[0].Slug, ""); public.status != http.StatusOK || strings.Contains(public.body, org) {
+		t.Errorf("signer: %d %s, want the document without the id of the organization", public.status, public.body)
+	}
+
 	foreign := app.asKey(t, testutil.User1.AccountID)
-	app.assert(t, foreign, http.MethodPost, "/v1/signing-links", body, http.StatusNotFound, "not_found")
 	app.assert(t, foreign, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusNotFound, "not_found")
 }
 

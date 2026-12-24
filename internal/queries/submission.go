@@ -110,26 +110,8 @@ func (r *SubmissionRepository) CreateEvent(ctx context.Context, event *models.Ev
 	return nil
 }
 
-// SubmissionOrganization returns the organization of a new submission: the one of the template
-// if the author is a member of it or unknown (empty userID), else the one the author works in.
-func SubmissionOrganization(ctx context.Context, pool *pgxpool.Pool, templateID, userID string) (string, error) {
-	var organizationID string
-	err := pool.QueryRow(ctx, `
-		SELECT COALESCE(
-			(SELECT t.organization_id WHERE $2::text = '' OR EXISTS (
-				SELECT 1 FROM organization_member m
-				WHERE m.organization_id = t.organization_id AND m.user_id = NULLIF($2::text, '')::uuid)),
-			(SELECT `+homeOrganizationSQL+` FROM "user" u WHERE u.id = NULLIF($2::text, '')::uuid))
-		FROM template t
-		WHERE t.id = $1
-	`, templateID, userID).Scan(&organizationID)
-	if err != nil {
-		return "", fmt.Errorf("failed to find the organization of the submission: %w", err)
-	}
-	return organizationID, nil
-}
-
-// CreateSubmission inserts a new submission row
+// CreateSubmission inserts a new submission row into the organization sub.AccountID.
+// It wraps pgx.ErrNoRows if that organization does not have the template.
 func (r *SubmissionRepository) CreateSubmission(ctx context.Context, sub *models.Submission) error {
 	signingMode := sub.SigningMode
 	if signingMode == "" {
@@ -143,25 +125,24 @@ func (r *SubmissionRepository) CreateSubmission(ctx context.Context, sub *models
 		return fmt.Errorf("queries: create submission: %w", err)
 	}
 
-	organizationID, err := SubmissionOrganization(ctx, r.pool, sub.TemplateID, sub.CreatedByID)
-	if err != nil {
-		return fmt.Errorf("queries: create submission: %w", err)
-	}
-
 	slug := uuid.New().String()
 
-	_, err = r.pool.Exec(ctx, `
+	tag, err := r.pool.Exec(ctx, `
 		INSERT INTO submission (
 			id, template_id, created_by_user_id, slug, source, submitters_order,
 			locale, preferences, created_at, updated_at, organization_id
 		)
-		VALUES (
-			$1, $2, NULLIF($3, '')::uuid, $4, 'api', '0',
-			NULLIF($5, ''), $6::jsonb, $7, $8, $9
-		)
-	`, sub.ID, sub.TemplateID, sub.CreatedByID, slug, sub.Locale, string(preferencesJSON), sub.CreatedAt, sub.UpdatedAt, organizationID)
+		SELECT
+			$1, t.id, NULLIF($3, '')::uuid, $4, 'api', '0',
+			NULLIF($5, ''), $6::jsonb, $7, $8, t.organization_id
+		FROM template t
+		WHERE t.id = $2 AND t.organization_id = $9
+	`, sub.ID, sub.TemplateID, sub.CreatedByID, slug, sub.Locale, string(preferencesJSON), sub.CreatedAt, sub.UpdatedAt, sub.AccountID)
 	if err != nil {
 		return fmt.Errorf("queries: create submission: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("queries: create submission: template: %w", pgx.ErrNoRows)
 	}
 
 	return nil

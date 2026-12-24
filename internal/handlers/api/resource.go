@@ -142,39 +142,6 @@ func (h *ResourceHandler[T]) Create(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusCreated, h.resourceName, item)
 }
 
-// Update updates resource
-// @Summary Update resource
-// @Description Updates an existing resource item by ID.
-// @Tags {resourceName}
-// @Accept json
-// @Param id path string true "Resource ID"
-// @Param body body T true "Resource data"
-// @Success 200 {object} T
-// @Failure 400 {object} map[string]any
-// @Failure 404 {object} map[string]any
-// @Router /{resourceName}/{id} [put]
-func (h *ResourceHandler[T]) Update(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "ID is required", nil)
-	}
-
-	var item T
-	if err := c.Bind().JSON(&item); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if err := h.repository.Update(id, &item); err != nil {
-		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, h.resourceName+" not found", nil)
-		}
-		log.Error().Err(err).Str("resource", h.resourceName).Str("id", id).Msg("Failed to update resource")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update "+h.resourceName, nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, h.resourceName, item)
-}
-
 // Delete deletes resource
 // @Summary Delete resource
 // @Description Deletes a resource item by ID.
@@ -200,11 +167,8 @@ func (h *ResourceHandler[T]) Delete(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// RegisterRoutes registers all CRUD routes for resource with the actions they require
-func (h *ResourceHandler[T]) RegisterRoutes(router fiber.Router, read, write authz.Action) {
+// RegisterRoutes registers the reading routes of the resource with the action they require
+func (h *ResourceHandler[T]) RegisterRoutes(router fiber.Router, read authz.Action) {
 	router.Get("/", authz.Require(read), h.List)
 	router.Get("/:id", authz.Require(read), h.Get)
-	router.Post("/", authz.Require(write), h.Create)
-	router.Put("/:id", authz.Require(write), h.Update)
-	router.Delete("/:id", authz.Require(write), h.Delete)
 }

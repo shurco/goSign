@@ -29,6 +29,7 @@ func (q *TemplateQueries) Template(ctx context.Context, id string) (*models.Temp
 	query := `
 		SELECT
 			"template"."id",
+			"template"."organization_id",
 			"template"."slug",
 			"template"."name",
 			"template"."folder_id",
@@ -45,6 +46,7 @@ func (q *TemplateQueries) Template(ctx context.Context, id string) (*models.Temp
 	var folderID sql.NullString
 	err := q.QueryRow(ctx, query, id).Scan(
 		&template.ID,
+		&template.OrganizationID,
 		&template.Slug,
 		&template.Name,
 		&folderID,

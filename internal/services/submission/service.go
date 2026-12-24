@@ -62,6 +62,7 @@ func NewService(repo Repository, notificationSvc *notification.Service, webhooks
 
 // CreateSubmissionInput is input data for creating a submission
 type CreateSubmissionInput struct {
+	OrgID       string // the organization of the document and of its template
 	TemplateID  string
 	CreatedByID string
 	SigningMode models.SigningMode
@@ -86,6 +87,7 @@ func (s *Service) Create(ctx context.Context, input CreateSubmissionInput) (*mod
 	submission := &models.Submission{
 		ID:          uuid.New().String(),
 		TemplateID:  input.TemplateID,
+		AccountID:   input.OrgID,
 		SigningMode: signingMode,
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),

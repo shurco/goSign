@@ -214,6 +214,7 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 		}
 	}
 
+	tpl.OrganizationID = "" // not for signers
 	resp := getBySlugResponse{
 		Template:         tpl,
 		Submitter:        submitter,
