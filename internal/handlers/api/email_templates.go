@@ -28,7 +28,7 @@ func (h *EmailTemplateHandler) verifyTemplateOwnership(c fiber.Ctx, existing *mo
 	orgID, _ := GetOrganizationID(c)
 	if existing.OrganizationID != nil && *existing.OrganizationID != "" {
 		if orgID != *existing.OrganizationID {
-			return webutil.Response(c, fiber.StatusForbidden, "Template does not belong to current organization", nil)
+			return fiber.NewError(fiber.StatusForbidden, "Template does not belong to current organization")
 		}
 		return nil
 	}
@@ -39,11 +39,11 @@ func (h *EmailTemplateHandler) verifyTemplateOwnership(c fiber.Ctx, existing *mo
 		}
 		accountID, err := h.userQueries.GetUserAccountID(c.Context(), userID)
 		if err != nil || accountID != *existing.AccountID {
-			return webutil.Response(c, fiber.StatusForbidden, "Template does not belong to current account", nil)
+			return fiber.NewError(fiber.StatusForbidden, "Template does not belong to current account")
 		}
 		return nil
 	}
-	return webutil.Response(c, fiber.StatusForbidden, "Cannot modify this template", nil)
+	return fiber.NewError(fiber.StatusForbidden, "Cannot modify this template")
 }
 
 // getEmailTemplateScope returns accountID and organizationID for the current request.

@@ -287,7 +287,6 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 
 	var req updateSubmitterRequest
 	if err := parseAndValidate(c, &req); err != nil {
-		// parseAndValidate already returns JSON response
 		return err
 	}
 

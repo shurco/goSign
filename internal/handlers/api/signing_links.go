@@ -657,10 +657,10 @@ func derefStr(p *string) string {
 // parseAndValidateJSON is a small helper to keep handler code minimal.
 func parseAndValidateJSON(c fiber.Ctx, v any) error {
 	if err := c.Bind().JSON(v); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
 	}
 	if err := webutil.ValidateStruct(v); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return nil
 }

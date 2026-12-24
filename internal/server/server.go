@@ -28,6 +28,7 @@ import (
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 	"github.com/shurco/gosign/pkg/webhook"
 )
 
@@ -119,7 +120,8 @@ func Run() error {
 
 	// web init
 	app := fiber.New(fiber.Config{
-		BodyLimit: 50 * 1024 * 1024,
+		BodyLimit:    50 * 1024 * 1024,
+		ErrorHandler: webutil.ErrorHandler,
 	})
 
 	middleware.Fiber(app, log, cfg)

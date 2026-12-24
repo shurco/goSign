@@ -3,7 +3,7 @@ package models
 // SignIn represents user login request
 type SignIn struct {
 	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=8,max=128"`
+	Password string `json:"password" validate:"required,max=128"`
 	Code     string `json:"code,omitempty"` // 2FA code if enabled
 }
 
@@ -33,7 +33,7 @@ type VerifyEmail struct {
 
 // Enable2FA represents 2FA enable request
 type Enable2FA struct {
-	Password string `json:"password" validate:"required,min=8,max=128"`
+	Password string `json:"password" validate:"required,max=128"`
 }
 
 // Verify2FA represents 2FA verification request
@@ -43,7 +43,7 @@ type Verify2FA struct {
 
 // Disable2FA represents 2FA disable request
 type Disable2FA struct {
-	Password string `json:"password" validate:"required,min=8,max=128"`
+	Password string `json:"password" validate:"required,max=128"`
 	Code     string `json:"code" validate:"required,len=6"`
 }
 
