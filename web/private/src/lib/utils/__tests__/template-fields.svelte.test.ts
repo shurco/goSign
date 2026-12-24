@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dedupeFields, findField, removeDocument } from "../template-fields";
+import { dedupeFields, findField, removeDocument, removeOptionAreas } from "../template-fields";
 
 type Field = { id: string; name?: string; areas?: { attachment_id: string; page: number }[] };
 
@@ -86,5 +86,30 @@ describe("removeDocument", () => {
       schema: [{ attachment_id: "doc2" }],
       fields: [{ id: "a", areas: [area("doc2")] }, { id: "b" }]
     });
+  });
+});
+
+describe("removeOptionAreas", () => {
+  const areas = [
+    { option_id: "one", page: 0 },
+    { page: 1 },
+    { option_id: "two", page: 2 },
+    { option_id: "one", page: 3 }
+  ];
+
+  it("removes nothing when the option has no area", () => {
+    expect(removeOptionAreas(areas, "three")).toEqual(areas);
+  });
+
+  it("removes the only area of the option", () => {
+    expect(removeOptionAreas(areas, "two")).toEqual([areas[0], areas[1], areas[3]]);
+  });
+
+  it("removes both areas of the option and keeps areas without option_id", () => {
+    expect(removeOptionAreas(areas, "one")).toEqual([areas[1], areas[2]]);
+  });
+
+  it("keeps areas without option_id when the option has no id", () => {
+    expect(removeOptionAreas(areas, undefined)).toEqual(areas);
   });
 });

@@ -12,6 +12,7 @@
   import { borderColors, fieldNames as fieldNamesConst, subNames } from "@/components/field/constants";
   import { clickOutside, createDropdown } from "@/composables/ui.svelte";
   import { t } from "@/i18n/index.svelte";
+  import { removeOptionAreas } from "@/utils/template-fields";
   import { v4 } from "uuid";
 
   interface Props {
@@ -417,11 +418,7 @@
   function removeOption(option: Record<string, unknown>): void {
     const options = field.options as Record<string, unknown>[];
     options.splice(options.indexOf(option), 1);
-    const areas = field.areas as Record<string, unknown>[];
-    areas.splice(
-      areas.findIndex((a) => a.option_id === option.id),
-      1
-    );
+    field.areas = removeOptionAreas(field.areas as { option_id?: string }[], option.id as string | undefined);
     save();
   }
 

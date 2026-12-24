@@ -119,6 +119,7 @@
       tpl.fields = dedupeFields(tpl.fields);
     }
     template = tpl;
+    syncDrawField();
 
     // Ensure at least one submitter exists (editor requires one)
     if (!template.submitters || template.submitters.length === 0) {
@@ -332,6 +333,13 @@
     }
   }
 
+  // Undo, redo and reloading replace the field objects; draw mode must follow the current one.
+  function syncDrawField(): void {
+    if (drawField) {
+      drawField = findField(template.fields ?? [], drawField);
+    }
+  }
+
   function undo(): void {
     if (undoStack.length > 1) {
       undoStack.pop();
@@ -341,6 +349,7 @@
       if (stringData && stringData !== currentStringData) {
         redoStack.push(currentStringData);
         Object.assign(template, JSON.parse(stringData));
+        syncDrawField();
         save();
       }
     }
@@ -356,6 +365,7 @@
         undoStack.push(currentStringData);
       }
       Object.assign(template, JSON.parse(stringData));
+      syncDrawField();
       save();
     }
   }
@@ -465,9 +475,6 @@
     area.page = clampedPage;
 
     if (drawField) {
-      // undo/redo while drawing replaces the field objects
-      drawField = findField(template.fields, drawField);
-
       if (drawOption) {
         const areaWithoutOption = drawField.areas?.find((a: any) => !a.option_id);
 

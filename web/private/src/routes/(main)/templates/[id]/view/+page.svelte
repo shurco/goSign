@@ -6,6 +6,7 @@
   import type { Template } from "@/models";
   import { apiGet, apiUrl } from "@/services/api";
   import { fetchWithAuth } from "@/utils/auth";
+  import { dedupeFields } from "@/utils/template-fields";
   import { v4 } from "uuid";
 
   // This page reuses legacy builder logic which is not strictly typed yet.
@@ -492,6 +493,9 @@
       const res: any = await apiGet<Template>(`/templates/${templateId}`);
       if (res && res.data) {
         template = res.data as Template;
+        if (template.fields) {
+          template.fields = dedupeFields(template.fields);
+        }
 
         // Ensure at least one submitter exists (some flows create empty submitters array)
         if (!template.submitters || template.submitters.length === 0) {
