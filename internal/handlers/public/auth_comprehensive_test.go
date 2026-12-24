@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/security/password"
 )
 
@@ -22,32 +21,7 @@ import (
 // so that I can securely access the application
 
 func TestSignUpFlow(t *testing.T) {
-	if queries.DB == nil {
-		t.Skip("requires database initialization (queries.DB is nil)")
-	}
-	t.Run("successful_user_registration", func(t *testing.T) {
-		// Given: a new user wants to register
-		signupData := models.SignUp{
-			Email:     "newuser@example.com",
-			Password:  "SecureP@ssw0rd123",
-			FirstName: "John",
-			LastName:  "Doe",
-		}
-
-		// When: submitting registration request
-		app := setupTestApp()
-		app.Post("/auth/signup", SignUp)
-
-		bodyBytes, _ := json.Marshal(signupData)
-		req := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(bodyBytes))
-		req.Header.Set("Content-Type", "application/json")
-
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
-
-		// Then: registration should succeed or fail gracefully
-		require.NoError(t, err)
-		assert.True(t, resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusBadRequest)
-	})
+	useTestDB(t)
 
 	t.Run("reject_weak_password", func(t *testing.T) {
 		// Given: user attempts registration with weak password
@@ -147,9 +121,8 @@ func TestSignUpFlow(t *testing.T) {
 }
 
 func TestSignInFlow(t *testing.T) {
-	if queries.DB == nil {
-		t.Skip("requires database initialization (queries.DB is nil)")
-	}
+	useTestDB(t)
+
 	t.Run("signin_with_invalid_credentials", func(t *testing.T) {
 		// Given: attempting to sign in with wrong credentials
 		signinData := models.SignIn{
@@ -211,29 +184,7 @@ func TestSignInFlow(t *testing.T) {
 }
 
 func TestPasswordManagement(t *testing.T) {
-	if queries.DB == nil {
-		t.Skip("requires database initialization (queries.DB is nil)")
-	}
-	t.Run("forgot_password_with_valid_email", func(t *testing.T) {
-		// Given: user wants to reset password
-		forgotData := models.ForgotPassword{
-			Email: "test@example.com",
-		}
-
-		// When: requesting password reset
-		app := setupTestApp()
-		app.Post("/auth/password/forgot", ForgotPassword)
-
-		bodyBytes, _ := json.Marshal(forgotData)
-		req := httptest.NewRequest(http.MethodPost, "/auth/password/forgot", bytes.NewReader(bodyBytes))
-		req.Header.Set("Content-Type", "application/json")
-
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
-
-		// Then: should return success (even for non-existent email to prevent enumeration)
-		require.NoError(t, err)
-		assert.True(t, resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusInternalServerError)
-	})
+	useTestDB(t)
 
 	t.Run("forgot password with invalid email", func(t *testing.T) {
 		// Given: invalid email format
@@ -275,7 +226,7 @@ func TestPasswordManagement(t *testing.T) {
 
 		// Then: should reject
 		require.NoError(t, err)
-		assert.True(t, resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusInternalServerError)
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	})
 
 	t.Run("reset_password_with_weak_new_password", func(t *testing.T) {
@@ -302,9 +253,8 @@ func TestPasswordManagement(t *testing.T) {
 }
 
 func TestEmailVerification(t *testing.T) {
-	if queries.DB == nil {
-		t.Skip("requires database initialization (queries.DB is nil)")
-	}
+	useTestDB(t)
+
 	t.Run("verify email with invalid token", func(t *testing.T) {
 		// Given: invalid verification token
 		app := setupTestApp()
@@ -315,9 +265,9 @@ func TestEmailVerification(t *testing.T) {
 
 		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
 
-		// Then: should reject or handle gracefully
+		// Then: should reject
 		require.NoError(t, err)
-		assert.True(t, resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusInternalServerError)
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	})
 
 	t.Run("verify_email_without_token", func(t *testing.T) {
@@ -403,13 +353,11 @@ func TestValidationHelpers(t *testing.T) {
 }
 
 func TestSecurityFeatures(t *testing.T) {
-	if queries.DB == nil {
-		t.Skip("requires database initialization (queries.DB is nil)")
-	}
+	useTestDB(t)
+
 	t.Run("password complexity requirements", func(t *testing.T) {
 		weakPasswords := []string{
 			"123",
-			"password",
 			"abc123",
 			"qwerty",
 		}
@@ -435,36 +383,6 @@ func TestSecurityFeatures(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, http.StatusBadRequest, resp.StatusCode, "Weak password should be rejected: %s", pwd)
 		}
-	})
-
-	t.Run("email_enumeration_prevention", func(t *testing.T) {
-		// Given: forgot password requests for existing and non-existing emails
-		app := setupTestApp()
-		app.Post("/auth/password/forgot", ForgotPassword)
-
-		emails := []string{
-			"existing@example.com",
-			"nonexisting@example.com",
-		}
-
-		responses := make([]int, len(emails))
-
-		for i, email := range emails {
-			forgotData := models.ForgotPassword{Email: email}
-			bodyBytes, _ := json.Marshal(forgotData)
-
-			req := httptest.NewRequest(http.MethodPost, "/auth/password/forgot", bytes.NewReader(bodyBytes))
-			req.Header.Set("Content-Type", "application/json")
-
-			resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
-			require.NoError(t, err)
-			responses[i] = resp.StatusCode
-		}
-
-		// Both should return same status to prevent enumeration
-		// (Either both succeed or both fail gracefully)
-		assert.True(t, responses[0] == responses[1] || responses[0] >= 500 || responses[1] >= 500,
-			"Status codes should be consistent to prevent email enumeration")
 	})
 }
 

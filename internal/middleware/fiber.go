@@ -41,8 +41,7 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 		event.
 			Err(err).
 			Str("method", c.Method()).
-			Str("path", c.Path()).
-			Str("url", c.OriginalURL()).
+			Str("path", c.Path()). // never the query string: it carries tokens
 			Str("ip", c.IP()).
 			Int("status", status).
 			Dur("latency", time.Since(start)).

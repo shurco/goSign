@@ -467,7 +467,7 @@ All configuration is via environment variables with the `GOSIGN_` prefix. Infras
 | `GOSIGN_REDIS_ADDRESS`        | `localhost:6379` | Redis address                           |
 | `GOSIGN_REDIS_PASSWORD`       | —                | Redis password                          |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | —                | Comma-separated allowed origins         |
-| `GOSIGN_APP_URL`              | —                | Public URL of the web app (emails, OAuth redirects, /embed iframe); empty = same origin |
+| `GOSIGN_APP_URL`              | —                | Public URL of the web app (emails, OAuth redirects, /embed iframe); empty = same origin, but sign-up and password reset emails need it set |
 | `GOSIGN_DATA_DIR`             | executable dir   | Data directory for `lc_*` folders       |
 
 

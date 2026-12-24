@@ -53,7 +53,7 @@
         throw new Error(data.message || "Failed to sign up");
       }
 
-      success = "Registration successful! Please check your email to verify your account.";
+      success = data.message;
 
       // Clear form
       formData = {

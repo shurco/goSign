@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -82,6 +83,16 @@ func TestCreateUser_FirstIsAdmin(t *testing.T) {
 func TestCreateUser_ConcurrentFirst(t *testing.T) {
 	q, pool := emptyUserQueries(t)
 
+	// The lock works only at READ COMMITTED: a stricter level takes the snapshot
+	// before the wait. CreateUser must not depend on the database default.
+	if _, err := pool.Exec(t.Context(), `
+		DO $$ BEGIN
+			EXECUTE format('ALTER DATABASE %I SET default_transaction_isolation = "repeatable read"', current_database());
+		END $$`); err != nil {
+		t.Fatalf("set default isolation: %v", err)
+	}
+	pool.Reset() // reconnect with the new default
+
 	// The pool connects lazily: without open connections the calls run one by
 	// one and the test passes even with no lock in CreateUser.
 	var conns []*pgxpool.Conn
@@ -119,6 +130,66 @@ func TestCreateUser_ConcurrentFirst(t *testing.T) {
 	if users != 8 || admins != 1 {
 		t.Errorf("users=%d admins=%d, want users=8 admins=1", users, admins)
 	}
+}
+
+// expires_at has no time zone, so a local time would shift the expiry by the UTC offset.
+func TestTokensValidOutsideUTC(t *testing.T) {
+	q, _ := emptyUserQueries(t)
+	user := createTestUser(t, q, "first@example.com")
+
+	prev := time.Local
+	t.Cleanup(func() { time.Local = prev })
+
+	for _, offset := range []int{-5, 5} {
+		time.Local = time.FixedZone("test", offset*3600)
+
+		live, err := q.CreatePasswordResetToken(t.Context(), user.ID, time.Hour)
+		if err != nil {
+			t.Fatalf("create reset token: %v", err)
+		}
+		if _, err := q.ValidatePasswordResetToken(t.Context(), live); err != nil {
+			t.Errorf("UTC%+d: live reset token rejected: %v", offset, err)
+		}
+
+		expired, err := q.CreateEmailVerificationToken(t.Context(), user.ID, -time.Hour)
+		if err != nil {
+			t.Fatalf("create verification token: %v", err)
+		}
+		if _, err := q.ValidateEmailVerificationToken(t.Context(), expired); err == nil {
+			t.Errorf("UTC%+d: expired verification token accepted", offset)
+		}
+	}
+}
+
+func TestHasRecentEmailVerificationToken(t *testing.T) {
+	q, _ := emptyUserQueries(t)
+	user := createTestUser(t, q, "first@example.com")
+	other := createTestUser(t, q, "second@example.com")
+
+	assertRecent := func(step, userID string, within time.Duration, want bool) {
+		t.Helper()
+		got, err := q.HasRecentEmailVerificationToken(t.Context(), userID, within)
+		if err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+		if got != want {
+			t.Errorf("%s: recent = %t, want %t", step, got, want)
+		}
+	}
+
+	assertRecent("no token", user.ID, time.Minute, false)
+	token, err := q.CreateEmailVerificationToken(t.Context(), user.ID, time.Hour)
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+	assertRecent("new token", user.ID, time.Minute, true)
+	assertRecent("older than the window", user.ID, 0, false)
+	assertRecent("another user", other.ID, time.Minute, false)
+
+	if err := q.MarkEmailVerificationTokenAsUsed(t.Context(), token); err != nil {
+		t.Fatalf("mark token as used: %v", err)
+	}
+	assertRecent("used token", user.ID, time.Minute, false)
 }
 
 func TestPromoteToAdmin(t *testing.T) {

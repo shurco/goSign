@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/base64"
 	"fmt"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/pquerna/otp"
@@ -29,6 +28,16 @@ func SignUp(c fiber.Ctx) error {
 
 	ctx := c.Context()
 
+	// The first user is verified at once, so a new server needs no email settings.
+	hasUsers, err := queries.DB.HasUsers(ctx)
+	if err != nil {
+		logging.Log.Err(err).Send()
+		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+	}
+	if hasUsers && !authMailer.Ready() {
+		return webutil.Response(c, fiber.StatusServiceUnavailable, msgEmailNotConfigured, nil)
+	}
+
 	existingUser, _ := queries.DB.GetUserByEmail(ctx, request.Email)
 	if existingUser != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "User with this email already exists", nil)
@@ -46,19 +55,18 @@ func SignUp(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	token, err := queries.DB.CreateEmailVerificationToken(ctx, user.ID, 24*time.Hour)
-	if err != nil {
-		logging.Log.Err(err).Msg("Failed to create email verification token")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	// TODO: Send verification email
-	// verificationURL := fmt.Sprintf("http://localhost:8088/verify-email?token=%s", token)
-	_ = token
-
 	logging.Log.Info().Str("user_id", user.ID).Str("email", user.Email).Msg("User registered successfully")
 
-	return webutil.Response(c, fiber.StatusOK, "Registration successful. Please check your email to verify your account.", map[string]string{
+	message := "Registration successful. You can sign in now."
+	if !user.EmailVerified {
+		message = "Registration successful. Please check your email to verify your account."
+		if err := sendVerification(ctx, user); err != nil {
+			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to send verification email")
+			message = "Account created, but the email could not be sent. Sign in to get a new link."
+		}
+	}
+
+	return webutil.Response(c, fiber.StatusOK, message, map[string]string{
 		"user_id": user.ID,
 	})
 }
@@ -114,7 +122,12 @@ func SignIn(c fiber.Ctx) error {
 
 	// Check if email is verified
 	if !user.EmailVerified {
-		return webutil.Response(c, fiber.StatusBadRequest, "Please verify your email before logging in", nil)
+		message := "Please verify your email before logging in. We sent you a new link."
+		if err := resendVerification(ctx, user); err != nil {
+			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to send verification email")
+			message = "Please verify your email before logging in. The email could not be sent. Try again later."
+		}
+		return webutil.Response(c, fiber.StatusBadRequest, message, nil)
 	}
 
 	// Check 2FA if enabled
@@ -225,26 +238,12 @@ func ForgotPassword(c fiber.Ctx) error {
 		return err
 	}
 
-	ctx := c.Context()
-
-	user, err := queries.DB.GetUserByEmail(ctx, request.Email)
-	if err != nil {
-		// Don't reveal if user exists
-		return webutil.Response(c, fiber.StatusOK, "If the email exists, a password reset link has been sent", nil)
+	if !authMailer.Ready() {
+		return webutil.Response(c, fiber.StatusServiceUnavailable, msgEmailNotConfigured, nil)
 	}
 
-	// Create password reset token
-	token, err := queries.DB.CreatePasswordResetToken(ctx, user.ID, 1*time.Hour)
-	if err != nil {
-		logging.Log.Err(err).Msg("Failed to create password reset token")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	// TODO: Send reset email
-	// resetURL := fmt.Sprintf("http://localhost:8088/reset-password?token=%s", token)
-	_ = token
-
-	logging.Log.Info().Str("user_id", user.ID).Msg("Password reset email sent")
+	// In the background, so that the response time does not reveal if the user exists.
+	go sendPasswordReset(request.Email)
 
 	return webutil.Response(c, fiber.StatusOK, "If the email exists, a password reset link has been sent", nil)
 }

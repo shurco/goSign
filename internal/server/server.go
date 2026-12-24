@@ -102,6 +102,7 @@ func Run() error {
 	}
 
 	notificationService := initNotificationService(settingQueries)
+	public.SetAuthMailer(services.NewAuthMailer(notificationService, cfg.AppURL))
 
 	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
 	webhookQueries := queries.NewWebhookQueries(pool)
