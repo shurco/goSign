@@ -60,7 +60,9 @@ type SecuritySettings struct {
 }
 
 // Update fetches and applies Adobe trust lists (eutl12, tl12); skips if last update was within DefaultUpdateDays.
-func Update() error {
+// Cancelling ctx stops the downloads. Database writes ignore it, so a shutdown
+// never leaves a list deleted but not reloaded.
+func Update(ctx context.Context) error {
 	dateUp, err := queries.DB.TimeUpdateAdobeTL(context.Background())
 	if err != nil {
 		return err
@@ -82,7 +84,7 @@ func Update() error {
 		if !found {
 			return errors.New("not found trust list")
 		}
-		err := parseTL(v, trust.URL)
+		err := parseTL(ctx, v, trust.URL)
 		if err != nil {
 			return err
 		}
@@ -91,9 +93,13 @@ func Update() error {
 	return nil
 }
 
-func parseTL(list, url string) error {
+func parseTL(ctx context.Context, list, url string) error {
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(url)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return errors.New("error fetching security settings")
 	}

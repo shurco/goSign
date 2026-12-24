@@ -11,7 +11,6 @@ networks:
 volumes:
   postgres_data: {}
   redis_data: {}
-  minio_data: {}
   gosign_lc_pages: {}
   gosign_lc_signed: {}
   gosign_lc_uploads: {}
@@ -82,46 +81,6 @@ services:
       - private
     logging: *default-logging
 
-  minio:
-    image: minio/minio:latest
-    container_name: service.minio
-    restart: always
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
-    volumes:
-      - minio_data:/data
-    command: server /data --console-address ":9001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
-    deploy:
-      resources: *res-large
-    networks:
-      - private
-    logging: *default-logging
-
-  minio-init:
-    image: minio/mc:latest
-    container_name: service.minio-init
-    restart: "no"
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      /usr/bin/mc alias set myminio http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin};
-      /usr/bin/mc mb --ignore-existing myminio/gosign;
-      /usr/bin/mc policy set download myminio/gosign;
-      exit 0;
-      "
-    deploy:
-      resources: *res-xsmall
-    networks:
-      - private
-
   # Self-contained migration image (goose + SQL migrations baked in).
   # Manual usage:
   #   docker compose run --rm migrate
@@ -154,8 +113,6 @@ services:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      minio:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
