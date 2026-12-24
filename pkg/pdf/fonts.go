@@ -2,9 +2,12 @@ package pdf
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/signintech/gopdf"
+
+	"github.com/shurco/gosign/internal/assets"
 )
 
 type standardFonts struct {
@@ -14,56 +17,49 @@ type standardFonts struct {
 	BoldOK     bool
 }
 
-// addStandardFonts tries to register Arial/Arial-Bold from assetsDir (if provided),
-// otherwise falls back to common system fonts.
+// addStandardFonts registers a normal and a bold sans font: from assetsDir (if provided),
+// then from the system, then from the embedded assets.
 //
 // This is used by non-certificate PDF generation code and tests to avoid relying
 // on gopdf "core fonts" which can panic in some environments.
 func addStandardFonts(pdf *gopdf.GoPdf, assetsDir string) standardFonts {
-	const normalName = "Arial"
-	const boldName = "Arial-Bold"
+	const normalName = "Sans"
+	const boldName = "Sans-Bold"
+	const normalFile = "LiberationSans-Regular.ttf"
+	const boldFile = "LiberationSans-Bold.ttf"
 
-	fontSet := standardFonts{NormalName: normalName, BoldName: boldName}
-
-	ad := strings.TrimSpace(assetsDir)
-
-	normalCandidates := []string{}
-	if ad != "" {
-		normalCandidates = append(normalCandidates, filepath.Join(ad, "fonts", "Arial.ttf"))
-	}
-	normalCandidates = append(normalCandidates,
-		"/usr/share/fonts/truetype/arial.ttf",
+	normalCandidates := []string{
+		"/usr/share/fonts/truetype/liberation/" + normalFile,
+		"/usr/share/fonts/truetype/liberation2/" + normalFile,
 		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-		"/Library/Fonts/Arial.ttf",
-		"/System/Library/Fonts/Supplemental/Arial.ttf",
-		"./fonts/Arial.ttf",
-	)
-	for _, p := range normalCandidates {
-		if err := pdf.AddTTFFont(normalName, p); err == nil {
-			fontSet.NormalOK = true
-			break
-		}
 	}
-
-	boldCandidates := []string{}
-	if ad != "" {
-		boldCandidates = append(boldCandidates, filepath.Join(ad, "fonts", "Arial-Bold.ttf"))
-	}
-	boldCandidates = append(boldCandidates,
-		"/usr/share/fonts/truetype/arialbd.ttf",
+	boldCandidates := []string{
+		"/usr/share/fonts/truetype/liberation/" + boldFile,
+		"/usr/share/fonts/truetype/liberation2/" + boldFile,
 		"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-		"/Library/Fonts/Arial Bold.ttf",
-		"/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-		"./fonts/Arial-Bold.ttf",
-	)
-	for _, p := range boldCandidates {
-		if err := pdf.AddTTFFont(boldName, p); err == nil {
-			fontSet.BoldOK = true
-			break
-		}
+	}
+	if ad := strings.TrimSpace(assetsDir); ad != "" {
+		normalCandidates = slices.Insert(normalCandidates, 0, filepath.Join(ad, "fonts", normalFile))
+		boldCandidates = slices.Insert(boldCandidates, 0, filepath.Join(ad, "fonts", boldFile))
 	}
 
-	return fontSet
+	return standardFonts{
+		NormalName: normalName,
+		BoldName:   boldName,
+		NormalOK:   addFont(pdf, normalName, normalFile, normalCandidates...),
+		BoldOK:     addFont(pdf, boldName, boldFile, boldCandidates...),
+	}
+}
+
+// addFont registers name from the first readable path, else from the embedded font file.
+func addFont(pdf *gopdf.GoPdf, name, embeddedFile string, paths ...string) bool {
+	for _, p := range paths {
+		if err := pdf.AddTTFFont(name, p); err == nil {
+			return true
+		}
+	}
+	data, err := assets.Embedded.ReadFile("fonts/" + embeddedFile)
+	return err == nil && pdf.AddTTFFontData(name, data) == nil
 }
 
 // SetNormal applies the registered normal TTF or falls back to core Helvetica.

@@ -17,8 +17,8 @@ var Embedded embed.FS
 type Paths struct {
 	Dir string
 	// Fonts
-	ArialTTF     string
-	ArialBoldTTF string
+	SansTTF     string
+	SansBoldTTF string
 	// Images
 	CertificateBackgroundPDF string
 	StampPNG                 string
@@ -63,8 +63,8 @@ func EnsureOnDisk(dir string) (Paths, error) {
 	}
 
 	paths := Paths{Dir: dir}
-	paths.ArialTTF = filepath.Join(dir, "fonts", "Arial.ttf")
-	paths.ArialBoldTTF = filepath.Join(dir, "fonts", "Arial-Bold.ttf")
+	paths.SansTTF = filepath.Join(dir, "fonts", "LiberationSans-Regular.ttf")
+	paths.SansBoldTTF = filepath.Join(dir, "fonts", "LiberationSans-Bold.ttf")
 	paths.CertificateBackgroundPDF = filepath.Join(dir, "img", "cert-fon.pdf")
 	paths.StampPNG = filepath.Join(dir, "img", "stamp.png")
 

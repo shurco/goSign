@@ -33,7 +33,7 @@ func TestRenderCompletedTemplatePDF_smoke(t *testing.T) {
 		// Create a valid PDF that gofpdi can re-import (TTF from common system paths).
 		fs := addStandardFonts(&p, "")
 		if !fs.NormalOK {
-			t.Skip("no suitable TTF font found for smoke test (install Arial or DejaVu Sans)")
+			t.Skip("no suitable TTF font found for smoke test (install Liberation Sans or DejaVu Sans)")
 		}
 		if err := p.SetFont(fs.NormalName, "", 12); err != nil {
 			t.Fatalf("failed to set font: %v", err)
