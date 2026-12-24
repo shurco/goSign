@@ -2,7 +2,6 @@ package queries
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,7 +20,7 @@ func NewAPIKeyRepository(pool *pgxpool.Pool) *APIKeyRepository {
 	return &APIKeyRepository{pool: pool}
 }
 
-// GetByKeyHash retrieves API key by hash; returns nil, nil when not found.
+// GetByKeyHash retrieves API key by hash; returns pgx.ErrNoRows if key not found.
 func (r *APIKeyRepository) GetByKeyHash(keyHash string) (*models.APIKey, error) {
 	const query = `
 		SELECT id, name, key_hash, account_id, enabled, last_used_at, expires_at, created_at, updated_at
@@ -40,9 +39,6 @@ func (r *APIKeyRepository) GetByKeyHash(keyHash string) (*models.APIKey, error) 
 		&apiKey.CreatedAt,
 		&apiKey.UpdatedAt,
 	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -82,22 +78,10 @@ func (r *APIKeyRepository) Create(apiKey *models.APIKey) error {
 	).Scan(&apiKey.ID)
 }
 
-// Update saves changes to an existing API key; returns pgx.ErrNoRows if key not found.
-func (r *APIKeyRepository) Update(apiKey *models.APIKey) error {
-	const query = `
-		UPDATE api_key
-		SET name = $1, enabled = $2, expires_at = $3, updated_at = $4
-		WHERE id = $5
-	`
-	tag, err := r.pool.Exec(
-		context.Background(),
-		query,
-		apiKey.Name,
-		apiKey.Enabled,
-		apiKey.ExpiresAt,
-		apiKey.UpdatedAt,
-		apiKey.ID,
-	)
+// SetEnabled enables or disables a key of the account; returns pgx.ErrNoRows if the account has no such key.
+func (r *APIKeyRepository) SetEnabled(keyID, accountID string, enabled bool) error {
+	const query = `UPDATE api_key SET enabled = $3, updated_at = $4 WHERE id = $1 AND account_id = $2`
+	tag, err := r.pool.Exec(context.Background(), query, keyID, accountID, enabled, time.Now())
 	if err != nil {
 		return err
 	}
@@ -107,10 +91,10 @@ func (r *APIKeyRepository) Update(apiKey *models.APIKey) error {
 	return nil
 }
 
-// Delete removes an API key by ID; returns pgx.ErrNoRows if key not found.
-func (r *APIKeyRepository) Delete(keyID string) error {
-	const query = `DELETE FROM api_key WHERE id = $1`
-	tag, err := r.pool.Exec(context.Background(), query, keyID)
+// Delete removes a key of the account; returns pgx.ErrNoRows if the account has no such key.
+func (r *APIKeyRepository) Delete(keyID, accountID string) error {
+	const query = `DELETE FROM api_key WHERE id = $1 AND account_id = $2`
+	tag, err := r.pool.Exec(context.Background(), query, keyID, accountID)
 	if err != nil {
 		return err
 	}

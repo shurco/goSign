@@ -3,16 +3,20 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 func TestAPIKeyHandler(t *testing.T) {
@@ -119,8 +123,7 @@ func TestAPIKeyHandler(t *testing.T) {
 		if !ok {
 			t.Fatalf("created[\"data\"] is not map[string]any: %v", created["data"])
 		}
-		plainKey, ok := data["key"].(string)
-		if !ok {
+		if _, ok := data["key"].(string); !ok {
 			t.Fatalf("data[\"key\"] is not string: %v", data["key"])
 		}
 		apiKeyMap, ok := data["api_key"].(map[string]any)
@@ -131,11 +134,8 @@ func TestAPIKeyHandler(t *testing.T) {
 		if !ok {
 			t.Fatalf("api_key[\"id\"] is not string: %v", apiKeyMap["id"])
 		}
-		// Update route uses key_hash as :id; Delete uses the UUID.
-		keyHash := middleware.HashAPIKey(plainKey)
-
 		patch := func(body string) (*http.Response, error) {
-			req := httptest.NewRequest(http.MethodPatch, "/settings/api/"+keyHash, bytes.NewReader([]byte(body)))
+			req := httptest.NewRequest(http.MethodPatch, "/settings/api/"+apiKeyID, bytes.NewReader([]byte(body)))
 			req.Header.Set("Content-Type", "application/json")
 			return app.Test(req)
 		}
@@ -172,4 +172,119 @@ func TestAPIKeyHandler(t *testing.T) {
 			t.Fatalf("delete status = %d, want %d", deleteResp.StatusCode, http.StatusOK)
 		}
 	})
+}
+
+// apiKeyFixture creates an API key owned by User1 and a routed app for the caller.
+func apiKeyFixture(t *testing.T, caller testutil.FixtureUser) (*fiber.App, *services.APIKeyService, *models.APIKey) {
+	t.Helper()
+
+	service := services.NewAPIKeyService(queries.NewAPIKeyRepository(testutil.NewTestDB(t)))
+	_, key, err := service.CreateAPIKey(testutil.User1.AccountID, "fixture", nil)
+	if err != nil {
+		t.Fatalf("create api key: %v", err)
+	}
+
+	app := settingsApp(caller)
+	NewAPIKeyHandler(service).RegisterRoutes(app.Group("/settings/api"))
+	return app, service, key
+}
+
+func storedAPIKey(t *testing.T, service *services.APIKeyService) *models.APIKey {
+	t.Helper()
+
+	keys, err := service.ListAccountKeys(testutil.User1.AccountID)
+	if err != nil {
+		t.Fatalf("list api keys: %v", err)
+	}
+	if len(keys) != 1 {
+		t.Fatalf("api keys = %d, want 1", len(keys))
+	}
+	return keys[0]
+}
+
+func TestAPIKey_ForeignAccount(t *testing.T) {
+	app, service, key := apiKeyFixture(t, testutil.User2)
+
+	for _, r := range []struct{ method, body string }{
+		{http.MethodPatch, `{"enabled":false}`},
+		{http.MethodDelete, ""},
+	} {
+		if got := settingsStatus(t, app, r.method, "/settings/api/"+key.ID, r.body); got != http.StatusNotFound {
+			t.Errorf("%s status = %d, want %d", r.method, got, http.StatusNotFound)
+		}
+	}
+
+	if !storedAPIKey(t, service).Enabled {
+		t.Error("key was disabled by another account")
+	}
+}
+
+func TestAPIKey_Toggle(t *testing.T) {
+	app, service, key := apiKeyFixture(t, testutil.User1)
+
+	for _, enabled := range []bool{false, true} {
+		body := fmt.Sprintf(`{"enabled":%t}`, enabled)
+		if got := settingsStatus(t, app, http.MethodPatch, "/settings/api/"+key.ID, body); got != http.StatusOK {
+			t.Fatalf("patch %s status = %d, want %d", body, got, http.StatusOK)
+		}
+		if got := storedAPIKey(t, service).Enabled; got != enabled {
+			t.Errorf("enabled = %t, want %t", got, enabled)
+		}
+	}
+}
+
+func TestAPIKey_InvalidID(t *testing.T) {
+	app, _, _ := apiKeyFixture(t, testutil.User1)
+
+	// The URN form passes uuid.Parse but PostgreSQL rejects it as is.
+	for _, id := range []string{"not-a-uuid", "urn:uuid:11111111-1111-1111-1111-111111111111"} {
+		for _, method := range []string{http.MethodPatch, http.MethodDelete} {
+			if got := settingsStatus(t, app, method, "/settings/api/"+id, `{"enabled":false}`); got != http.StatusNotFound {
+				t.Errorf("%s %s status = %d, want %d", method, id, got, http.StatusNotFound)
+			}
+		}
+	}
+}
+
+// protectedStatus sends an X-API-Key request through middleware.Protected.
+func protectedStatus(t *testing.T, pool *pgxpool.Pool, apiKey string) int {
+	t.Helper()
+
+	middleware.SetAPIKeyValidator(services.NewAPIKeyService(queries.NewAPIKeyRepository(pool)))
+	t.Cleanup(func() { middleware.SetAPIKeyValidator(nil) })
+
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Get("/", middleware.Protected(), func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("X-API-Key", apiKey)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	return resp.StatusCode
+}
+
+func TestProtected_UnknownAPIKey(t *testing.T) {
+	if got := protectedStatus(t, testutil.NewTestDB(t), "nope"); got != http.StatusUnauthorized {
+		t.Errorf("status = %d, want %d", got, http.StatusUnauthorized)
+	}
+}
+
+func TestAPIKey_DatabaseFailure(t *testing.T) {
+	pool := testutil.NewTestDB(t)
+	pool.Close()
+
+	app := settingsApp(testutil.User1)
+	NewAPIKeyHandler(services.NewAPIKeyService(queries.NewAPIKeyRepository(pool))).RegisterRoutes(app.Group("/settings/api"))
+
+	for _, method := range []string{http.MethodPatch, http.MethodDelete} {
+		got := settingsStatus(t, app, method, "/settings/api/11111111-1111-1111-1111-111111111111", `{"enabled":false}`)
+		if got != http.StatusInternalServerError {
+			t.Errorf("%s status = %d, want %d", method, got, http.StatusInternalServerError)
+		}
+	}
+	if got := protectedStatus(t, pool, "nope"); got != http.StatusInternalServerError {
+		t.Errorf("X-API-Key status = %d, want %d", got, http.StatusInternalServerError)
+	}
 }
