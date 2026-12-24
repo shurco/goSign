@@ -104,7 +104,7 @@ func newApp(d deps) *fiber.App {
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateRepo, templateQueries),
 		Webhooks:       api.NewWebhookHandler(webhookQueries),
-		Settings:       api.NewSettingsHandler(notificationService, brandQueries, userQueries, d.worker, settingQueries),
+		Settings:       api.NewSettingsHandler(notificationService, brandQueries, d.worker, settingQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
 		Events:         api.NewEventHandler(d.pool),
@@ -114,7 +114,7 @@ func newApp(d deps) *fiber.App {
 		Users:          api.NewUserHandler(userQueries),
 		I18n:           api.NewI18nHandler(userQueries, organizationQueries),
 		Branding:       api.NewBrandingHandler(brandQueries),
-		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries, userQueries),
+		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
 		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, userQueries, notificationService, completedDoc, geoLocator, webhookNotifier),
 		Embed:          public.NewEmbedHandler(submissionRepo),
 	}

@@ -20,6 +20,7 @@ func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	orgQ := queries.NewOrganizationQueries(pool)
 	h := NewMemberHandler(orgQ)
+	useDB(t, pool)
 
 	ctx := context.Background()
 
@@ -30,8 +31,7 @@ func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 	}
 
 	appRoute := func(app *fiber.App) {
-		app.Get("/company/:organization_id/members", h.GetOrganizationMembers)
-		app.Post("/company/:organization_id/members/invite", h.InviteMember)
+		h.RegisterRoutes(app.Group("/company"))
 	}
 
 	t.Run("no auth GetOrganizationMembers returns 401", func(t *testing.T) {

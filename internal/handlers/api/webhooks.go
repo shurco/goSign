@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -67,12 +67,7 @@ func (r *webhookRequest) enabledOrDefault() bool {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks [get]
 func (h *WebhookHandler) List(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
-	webhooks, err := h.store.ListWebhooks(c.Context(), auth.AccountID)
+	webhooks, err := h.store.ListWebhooks(c.Context(), authz.From(c).OrgID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to list webhooks")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to retrieve webhooks", nil)
@@ -96,12 +91,7 @@ func (h *WebhookHandler) List(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [get]
 func (h *WebhookHandler) Get(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
-	webhook, err := h.store.GetWebhook(c.Context(), auth.AccountID, c.Params("id"))
+	webhook, err := h.store.GetWebhook(c.Context(), authz.From(c).OrgID, c.Params("id"))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return webutil.Response(c, fiber.StatusNotFound, "Webhook not found", nil)
@@ -126,11 +116,6 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks [post]
 func (h *WebhookHandler) Create(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
 	var req webhookRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -140,7 +125,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	}
 
 	webhook := &models.Webhook{
-		AccountID: auth.AccountID,
+		AccountID: authz.From(c).OrgID,
 		URL:       req.URL,
 		Events:    req.Events,
 		Secret:    req.Secret,
@@ -169,11 +154,6 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [put]
 func (h *WebhookHandler) Update(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
 	var req webhookRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -184,7 +164,7 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 
 	webhook := &models.Webhook{
 		ID:        c.Params("id"),
-		AccountID: auth.AccountID,
+		AccountID: authz.From(c).OrgID,
 		URL:       req.URL,
 		Events:    req.Events,
 		Secret:    req.Secret,
@@ -212,12 +192,7 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [delete]
 func (h *WebhookHandler) Delete(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
-	if err := h.store.DeleteWebhook(c.Context(), auth.AccountID, c.Params("id")); err != nil {
+	if err := h.store.DeleteWebhook(c.Context(), authz.From(c).OrgID, c.Params("id")); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return webutil.Response(c, fiber.StatusNotFound, "Webhook not found", nil)
 		}
@@ -230,9 +205,10 @@ func (h *WebhookHandler) Delete(c fiber.Ctx) error {
 
 // RegisterRoutes registers all routes for webhooks
 func (h *WebhookHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.List)
-	router.Get("/:id", h.Get)
-	router.Post("/", h.Create)
-	router.Put("/:id", h.Update)
-	router.Delete("/:id", h.Delete)
+	manage := authz.Require(authz.WebhookManage)
+	router.Get("/", manage, h.List)
+	router.Get("/:id", manage, h.Get)
+	router.Post("/", manage, h.Create)
+	router.Put("/:id", manage, h.Update)
+	router.Delete("/:id", manage, h.Delete)
 }

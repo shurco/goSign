@@ -71,7 +71,7 @@ func TestBranding_SavedAndShown(t *testing.T) {
 	brandQ := queries.NewBrandQueries(pool)
 	app := settingsApp(testutil.AdminUser)
 	settings := app.Group("/settings")
-	NewSettingsHandler(nil, brandQ, queries.NewUserQueries(pool), nil, queries.NewSettingQueries(pool)).RegisterRoutes(settings)
+	NewSettingsHandler(nil, brandQ, nil, queries.NewSettingQueries(pool)).RegisterRoutes(settings)
 	NewBrandingHandler(brandQ).RegisterRoutes(settings.Group("/branding"))
 
 	for _, body := range []string{`{"branding":{"company_name":"Acme"}}`, `{"branding":{"logo_url":"logo.png"}}`} {

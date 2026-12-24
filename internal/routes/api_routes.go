@@ -3,6 +3,7 @@ package routes
 import (
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/middleware"
@@ -55,7 +56,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	password.Post("/reset", public.ResetPassword)
 
 	// Two-factor authentication (protected routes)
-	twoFactor := auth.Group("/2fa", middleware.Protected())
+	twoFactor := auth.Group("/2fa", middleware.Protected(), authz.Require(authz.ProfileManage))
 	twoFactor.Post("/enable", public.Enable2FA)
 	twoFactor.Post("/verify", public.Verify2FA)
 	twoFactor.Post("/disable", public.Disable2FA)
@@ -107,10 +108,11 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Direct signing links (protected; creates submission without email sending)
 	if handlers.SigningLinks != nil {
 		signingLinks := protected("/signing-links")
-		signingLinks.Get("/", handlers.SigningLinks.List)
-		signingLinks.Get("/:submission_id/document", handlers.SigningLinks.DownloadCompletedDocument)
-		signingLinks.Get("/:submission_id", handlers.SigningLinks.Get)
-		signingLinks.Post("/", handlers.SigningLinks.Create)
+		read := authz.Require(authz.DocumentRead)
+		signingLinks.Get("/", read, handlers.SigningLinks.List)
+		signingLinks.Get("/:submission_id/document", read, handlers.SigningLinks.DownloadCompletedDocument)
+		signingLinks.Get("/:submission_id", read, handlers.SigningLinks.Get)
+		signingLinks.Post("/", authz.Require(authz.DocumentWrite), handlers.SigningLinks.Create)
 	}
 
 	// Submitters API

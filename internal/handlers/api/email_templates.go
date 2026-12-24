@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -12,14 +13,12 @@ import (
 // EmailTemplateHandler handles email template API requests
 type EmailTemplateHandler struct {
 	emailTemplateQueries *queries.EmailTemplateQueries
-	userQueries          *queries.UserQueries
 }
 
 // NewEmailTemplateHandler creates a new email template handler
-func NewEmailTemplateHandler(emailTemplateQueries *queries.EmailTemplateQueries, userQueries *queries.UserQueries) *EmailTemplateHandler {
+func NewEmailTemplateHandler(emailTemplateQueries *queries.EmailTemplateQueries) *EmailTemplateHandler {
 	return &EmailTemplateHandler{
 		emailTemplateQueries: emailTemplateQueries,
-		userQueries:          userQueries,
 	}
 }
 
@@ -28,19 +27,10 @@ func (h *EmailTemplateHandler) verifyTemplateOwnership(c fiber.Ctx, existing *mo
 	if existing.OrganizationID == nil {
 		return fiber.NewError(fiber.StatusForbidden, "Cannot modify this template")
 	}
-	orgID, err := h.templateOrganization(c)
-	if err != nil || orgID != *existing.OrganizationID {
+	if authz.From(c).OrgID != *existing.OrganizationID {
 		return fiber.NewError(fiber.StatusForbidden, "Template does not belong to current organization")
 	}
 	return nil
-}
-
-// templateOrganization returns the organization the user has switched to, else the one the user opens after signing in.
-func (h *EmailTemplateHandler) templateOrganization(c fiber.Ctx) (string, error) {
-	if orgID := GetOrganizationIDFromLocals(c); orgID != "" {
-		return orgID, nil
-	}
-	return ResolveAccountID(c, h.userQueries)
 }
 
 // GetAllEmailTemplates retrieves all email templates for the current organization
@@ -53,10 +43,7 @@ func (h *EmailTemplateHandler) templateOrganization(c fiber.Ctx) (string, error)
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/email/templates [get]
 func (h *EmailTemplateHandler) GetAllEmailTemplates(c fiber.Ctx) error {
-	organizationID, err := h.templateOrganization(c)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resolve scope", nil)
-	}
+	organizationID := authz.From(c).OrgID
 
 	locale := c.Query("locale", "en")
 	var localePtr *string
@@ -96,10 +83,7 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template name is required", nil)
 	}
 
-	organizationID, err := h.templateOrganization(c)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resolve scope", nil)
-	}
+	organizationID := authz.From(c).OrgID
 
 	locale := c.Query("locale", "en")
 	template, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), templateName, locale, organizationID)
@@ -126,10 +110,7 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/email/templates [post]
 func (h *EmailTemplateHandler) CreateEmailTemplate(c fiber.Ctx) error {
-	organizationID, err := h.templateOrganization(c)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resolve scope", nil)
-	}
+	organizationID := authz.From(c).OrgID
 
 	var req models.EmailTemplateRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -294,9 +275,10 @@ func (h *EmailTemplateHandler) DeleteEmailTemplate(c fiber.Ctx) error {
 
 // RegisterRoutes registers email template routes
 func (h *EmailTemplateHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.GetAllEmailTemplates)
-	router.Get("/:name", h.GetEmailTemplate)
-	router.Post("/", h.CreateEmailTemplate)
-	router.Put("/:id", h.UpdateEmailTemplate)
-	router.Delete("/:id", h.DeleteEmailTemplate)
+	manage := authz.Require(authz.MailTemplateManage)
+	router.Get("/", manage, h.GetAllEmailTemplates)
+	router.Get("/:name", manage, h.GetEmailTemplate)
+	router.Post("/", manage, h.CreateEmailTemplate)
+	router.Put("/:id", manage, h.UpdateEmailTemplate)
+	router.Delete("/:id", manage, h.DeleteEmailTemplate)
 }

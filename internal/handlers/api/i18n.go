@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -87,11 +88,6 @@ type UpdateUserLocaleRequest struct {
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/i18n/user/locale [put]
 func (h *I18nHandler) UpdateUserLocale(c fiber.Ctx) error {
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
 	var req UpdateUserLocaleRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -107,6 +103,7 @@ func (h *I18nHandler) UpdateUserLocale(c fiber.Ctx) error {
 	}
 
 	// Update user locale
+	userID := authz.From(c).UserID
 	if err := h.userQueries.UpdateUserLocale(c.Context(), userID, req.Locale); err != nil {
 		log.Error().Err(err).Str("user_id", userID).Str("locale", req.Locale).Msg("Failed to update user locale")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update locale", nil)
@@ -135,11 +132,6 @@ type UpdateAccountLocaleRequest struct {
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/i18n/account/locale [put]
 func (h *I18nHandler) UpdateAccountLocale(c fiber.Ctx) error {
-	accountID, err := ResolveAccountID(c, h.userQueries)
-	if err != nil {
-		return err
-	}
-
 	var req UpdateAccountLocaleRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -155,8 +147,9 @@ func (h *I18nHandler) UpdateAccountLocale(c fiber.Ctx) error {
 	}
 
 	// Update account locale
-	if err := h.organizationQueries.UpdateOrganizationLocale(c.Context(), accountID, req.Locale); err != nil {
-		log.Error().Err(err).Str("account_id", accountID).Str("locale", req.Locale).Msg("Failed to update account locale")
+	orgID := authz.From(c).OrgID
+	if err := h.organizationQueries.UpdateOrganizationLocale(c.Context(), orgID, req.Locale); err != nil {
+		log.Error().Err(err).Str("organization_id", orgID).Str("locale", req.Locale).Msg("Failed to update account locale")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update locale", nil)
 	}
 
@@ -167,7 +160,7 @@ func (h *I18nHandler) UpdateAccountLocale(c fiber.Ctx) error {
 
 // RegisterRoutes registers i18n routes
 func (h *I18nHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/locales", h.GetLocales)
-	router.Put("/user/locale", h.UpdateUserLocale)
-	router.Put("/account/locale", h.UpdateAccountLocale)
+	router.Get("/locales", authz.Require(authz.OrgRead), h.GetLocales)
+	router.Put("/user/locale", authz.Require(authz.ProfileManage), h.UpdateUserLocale)
+	router.Put("/account/locale", authz.Require(authz.OrgUpdate), h.UpdateAccountLocale)
 }

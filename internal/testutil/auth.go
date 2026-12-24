@@ -1,9 +1,11 @@
 package testutil
 
 import (
+	"cmp"
+
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 )
 
@@ -41,21 +43,16 @@ var (
 	}
 )
 
-// AuthMiddleware injects auth locals for handler tests.
+// AuthMiddleware makes the user the principal of a handler test, as the owner of the organization.
 func AuthMiddleware(user FixtureUser) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		c.Locals("auth", &middleware.AuthContext{
-			Type:      middleware.AuthTypeJWT,
-			UserID:    user.ID,
-			AccountID: user.AccountID,
-			Email:     user.Email,
-			Name:      user.Name,
+		authz.Set(c, authz.Principal{
+			UserID:      user.ID,
+			OrgID:       cmp.Or(user.OrganizationID, user.AccountID),
+			Role:        authz.RoleOwner,
+			ServerAdmin: user.Role == models.UserRoleAdmin,
+			Kind:        authz.KindUser,
 		})
-		c.Locals("user_id", user.ID)
-		c.Locals("account_id", user.AccountID)
-		if user.OrganizationID != "" {
-			c.Locals("organization_id", user.OrganizationID)
-		}
 		return c.Next()
 	}
 }

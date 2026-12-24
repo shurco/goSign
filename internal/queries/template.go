@@ -669,7 +669,7 @@ func (q *TemplateQueries) CreateTemplateFolder(ctx context.Context, userID strin
 		INSERT INTO "template_folder" ("id", "name", "organization_id", "created_at", "updated_at")
 		SELECT $1, $2, `+homeOrganizationSQL+`, $3, $4
 		FROM "user" u
-		WHERE u."id" = $5
+		WHERE u."id" = NULLIF($5, '')::uuid
 	`, folder.ID, folder.Name, folder.CreatedAt, folder.UpdatedAt, userID)
 	if err != nil {
 		logging.Log.Err(err)
@@ -693,7 +693,7 @@ func (q *TemplateQueries) GetTemplateFolders(ctx context.Context, userID string)
 			tf."updated_at"
 		FROM "template_folder" tf
 		INNER JOIN "user" u ON tf."organization_id" = ` + homeOrganizationSQL + `
-		WHERE u."id" = $1 AND tf."archived_at" IS NULL
+		WHERE u."id" = NULLIF($1, '')::uuid AND tf."archived_at" IS NULL
 		ORDER BY tf."name" ASC
 	`
 
@@ -738,7 +738,7 @@ func (q *TemplateQueries) UpdateTemplateFolder(ctx context.Context, folderID, us
 		WHERE tf."id" = $3 
 		AND EXISTS (
 			SELECT 1 FROM "user" u 
-			WHERE u."id" = $4 AND tf."organization_id" = ` + homeOrganizationSQL + `
+			WHERE u."id" = NULLIF($4, '')::uuid AND tf."organization_id" = ` + homeOrganizationSQL + `
 		)
 	`
 	_, err := q.Exec(ctx, query, name, time.Now(), folderID, userID)
@@ -757,7 +757,7 @@ func (q *TemplateQueries) DeleteTemplateFolder(ctx context.Context, folderID, us
 		WHERE tf."id" = $1 
 		AND EXISTS (
 			SELECT 1 FROM "user" u 
-			WHERE u."id" = $2 AND tf."organization_id" = ` + homeOrganizationSQL + `
+			WHERE u."id" = NULLIF($2, '')::uuid AND tf."organization_id" = ` + homeOrganizationSQL + `
 		)
 	`
 	_, err := q.Exec(ctx, query, folderID, userID)
@@ -784,7 +784,7 @@ func (q *TemplateQueries) MoveTemplateToFolder(ctx context.Context, templateID, 
 		baseQuery += ` AND EXISTS (
 			SELECT 1 FROM "template_folder" tf
 			INNER JOIN "user" u ON tf."organization_id" = ` + homeOrganizationSQL + `
-			WHERE tf."id" = $1::uuid AND u."id" = $4::uuid
+			WHERE tf."id" = $1::uuid AND u."id" = NULLIF($4, '')::uuid
 		)`
 		args = append(args, folderID, time.Now(), templateID, userID)
 	} else {

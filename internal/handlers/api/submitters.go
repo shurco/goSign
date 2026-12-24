@@ -6,6 +6,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -226,10 +227,11 @@ func (h *SubmitterHandler) Complete(c fiber.Ctx) error {
 // RegisterRoutes registers all routes for submitters
 func (h *SubmitterHandler) RegisterRoutes(router fiber.Router) {
 	// Generic CRUD routes
-	h.ResourceHandler.RegisterRoutes(router)
+	h.ResourceHandler.RegisterRoutes(router, authz.DocumentRead, authz.DocumentWrite)
 
 	// Specific business operations
-	router.Post("/resend", h.Resend)
-	router.Post("/decline", h.Decline)
-	router.Post("/complete", h.Complete)
+	write := authz.Require(authz.DocumentWrite)
+	router.Post("/resend", write, h.Resend)
+	router.Post("/decline", write, h.Decline)
+	router.Post("/complete", write, h.Complete)
 }

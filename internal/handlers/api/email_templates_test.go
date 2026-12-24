@@ -22,8 +22,7 @@ import (
 func TestEmailTemplateHandler(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	emailQ := &queries.EmailTemplateQueries{Pool: pool}
-	userQ := queries.NewUserQueries(pool)
-	h := NewEmailTemplateHandler(emailQ, userQ)
+	h := NewEmailTemplateHandler(emailQ)
 
 	routes := func(app *fiber.App) {
 		app.Get("/settings/email/templates", h.GetAllEmailTemplates)
@@ -143,7 +142,7 @@ func foreignAccountTemplate(t *testing.T) (*fiber.App, *EmailTemplateHandler, *q
 
 	pool := testutil.NewTestDB(t)
 	emailQ := &queries.EmailTemplateQueries{Pool: pool}
-	h := NewEmailTemplateHandler(emailQ, queries.NewUserQueries(pool))
+	h := NewEmailTemplateHandler(emailQ)
 
 	tpl := &models.EmailTemplate{OrganizationID: &testutil.User1.AccountID, Name: "foreign-account", Subject: "original", Content: "<p>original</p>"}
 	if err := emailQ.CreateEmailTemplate(t.Context(), tpl); err != nil {

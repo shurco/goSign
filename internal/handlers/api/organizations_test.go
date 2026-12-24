@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
@@ -18,6 +19,15 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// useDB makes the database the one that middleware reads the membership from.
+func useDB(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	prev := queries.DB
+	queries.New(pool)
+	t.Cleanup(func() { queries.DB = prev })
+}
+
 func TestOrganizationHandler_CRUD(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	orgQ := queries.NewOrganizationQueries(pool)
@@ -26,12 +36,9 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 
 	nonExistingOrgID := "11111111-1111-1111-1111-111111111111"
 
+	useDB(t, pool)
 	routes := func(app *fiber.App) {
-		app.Post("/company", h.CreateOrganization)
-		app.Get("/company", h.GetUserOrganizations)
-		app.Get("/company/:organization_id", h.GetOrganization)
-		app.Put("/company/:organization_id", h.UpdateOrganization)
-		app.Delete("/company/:organization_id", h.DeleteOrganization)
+		h.RegisterRoutes(app.Group("/company"))
 	}
 
 	t.Run("CreateOrganization no auth returns 401", func(t *testing.T) {
@@ -153,7 +160,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		}
 	})
 
-	t.Run("UpdateOrganization not found returns 403", func(t *testing.T) {
+	t.Run("UpdateOrganization not found returns 404", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
@@ -164,12 +171,12 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
-		if resp.StatusCode != http.StatusForbidden {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 		}
 	})
 
-	t.Run("DeleteOrganization not found returns 403", func(t *testing.T) {
+	t.Run("DeleteOrganization not found returns 404", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
@@ -179,8 +186,8 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
-		if resp.StatusCode != http.StatusForbidden {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 		}
 	})
 }
@@ -189,6 +196,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	testutil.UseRedis(t)
+	useDB(t, pool)
 	orgQ := queries.NewOrganizationQueries(pool)
 	h := NewOrganizationHandler(orgQ, queries.NewUserQueries(pool))
 	admin := testutil.AdminUser

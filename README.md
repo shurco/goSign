@@ -18,7 +18,7 @@ Other limits you will meet:
 - The download link in the completion notice (email or SMS) is broken, and so is the QR code on the page with the signers.
 - Sign-in, signing links, PDF verification and the other public endpoints have no request limit. Nothing stops someone from guessing passwords.
 - PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
-- An API key can read and edit templates, but it cannot create signing links.
+- An API key can create a signing link and read it by id, but the list of links, the counters and the finished PDF are still tied to the user who created them, so a key does not get them.
 
 The [roadmap](#roadmap) lists what is planned.
 

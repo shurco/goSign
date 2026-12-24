@@ -42,9 +42,11 @@ type UserRecord struct {
 }
 
 // homeOrganizationSQL gives the organization that "user" u opens after signing in: the last
-// one while u is a member of it, else the personal one.
+// one while u is a member of it and it is not archived, else the personal one.
 const homeOrganizationSQL = `COALESCE(
-	(SELECT m.organization_id FROM organization_member m WHERE m.organization_id = u.last_organization_id AND m.user_id = u.id),
+	(SELECT m.organization_id FROM organization_member m
+	 JOIN organization o ON o.id = m.organization_id AND o.archived_at IS NULL
+	 WHERE m.organization_id = u.last_organization_id AND m.user_id = u.id),
 	(SELECT o.id FROM organization o WHERE o.personal_user_id = u.id))`
 
 const hasUsersSQL = `SELECT EXISTS (SELECT 1 FROM "user")`
@@ -391,16 +393,6 @@ func (q *UserQueries) UpdateUserLocale(ctx context.Context, userID, locale strin
 		return fmt.Errorf("failed to update user locale: %w", err)
 	}
 	return nil
-}
-
-// GetUserHomeOrganizationID returns the organization the user opens after signing in.
-func (q *UserQueries) GetUserHomeOrganizationID(ctx context.Context, userID string) (string, error) {
-	var organizationID string
-	err := q.pool.QueryRow(ctx, `SELECT `+homeOrganizationSQL+` FROM "user" u WHERE u.id = $1`, userID).Scan(&organizationID)
-	if err != nil {
-		return "", fmt.Errorf("failed to get user organization: %w", err)
-	}
-	return organizationID, nil
 }
 
 // Disable2FA disables 2FA for user

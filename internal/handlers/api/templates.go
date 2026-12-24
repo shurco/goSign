@@ -22,6 +22,7 @@ import (
 
 	"github.com/signintech/gopdf"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/field"
@@ -71,16 +72,11 @@ func (h *TemplateHandler) CreateEmptyTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
 	}
 
-	organizationID, err := activeOrganizationID(c)
-	if err != nil {
-		return err
-	}
-
 	// Create empty template with all required fields
 	template := &models.Template{
 		ID:             uuid.New().String(),
 		Slug:           uuid.New().String(),
-		OrganizationID: organizationID,
+		OrganizationID: authz.From(c).OrgID,
 		Name:           req.Name,
 		Source:         "web", // Required field - source of template creation
 		Submitters:     []models.Submitter{},
@@ -293,18 +289,13 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "file_url not yet supported", nil)
 	}
 
-	organizationID, err := activeOrganizationID(c)
-	if err != nil {
-		return err
-	}
-
 	// Process based on type
 	var template *models.Template
 	var pdfFileData []byte // Keep file data for saving to storage after template creation
 	switch req.Type {
 	case "pdf":
 		pdfFileData = fileData // Save file data for later
-		template, err = h.processPDF(req.Name, req.Description, fileData, req.Settings, organizationID, req.Category)
+		template, err = h.processPDF(req.Name, req.Description, fileData, req.Settings, authz.From(c).OrgID, req.Category)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to process PDF")
 			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to process PDF", map[string]any{
@@ -792,23 +783,14 @@ func createThumbnail(imageData []byte) ([]byte, error) {
 // @Failure 500 {object} map[string]any
 // @Router /v1/templates/search [get]
 func (h *TemplateHandler) SearchTemplates(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
-	organizationID, err := activeOrganizationID(c)
-	if err != nil {
-		return err
-	}
+	principal := authz.From(c)
 
 	// Parse query parameters
 	req := queries.TemplateSearchRequest{
 		Query:          c.Query("query"),
 		Category:       c.Query("category"),
-		OrganizationID: organizationID,
-		UserID:         userID,
+		OrganizationID: principal.OrgID,
+		UserID:         principal.UserID,
 		SortBy:         c.Query("sort_by"),
 		SortOrder:      c.Query("sort_order"),
 	}
@@ -864,11 +846,7 @@ func (h *TemplateHandler) SearchTemplates(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/templates/favorites [get]
 func (h *TemplateHandler) GetUserFavorites(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	// Parse pagination
 	limit, err := strconv.Atoi(c.Query("limit", "20"))
@@ -914,11 +892,7 @@ func (h *TemplateHandler) GetUserFavorites(c fiber.Ctx) error {
 // @Failure 409 {object} map[string]any
 // @Router /v1/templates/favorites [post]
 func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	// Parse request body
 	var req struct {
@@ -933,7 +907,7 @@ func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
 	}
 
 	// Add to favorites
-	err = h.templateQueries.AddTemplateFavorite(c.Context(), req.TemplateID, userID)
+	err := h.templateQueries.AddTemplateFavorite(c.Context(), req.TemplateID, userID)
 	if err != nil {
 		log.Error().Err(err).Str("template_id", req.TemplateID).Str("user_id", userID).Msg("Failed to add to favorites")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to add to favorites", nil)
@@ -955,11 +929,7 @@ func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/templates/favorites/{template_id} [delete]
 func (h *TemplateHandler) RemoveFromFavorites(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	templateID := c.Params("template_id")
 	if templateID == "" {
@@ -967,7 +937,7 @@ func (h *TemplateHandler) RemoveFromFavorites(c fiber.Ctx) error {
 	}
 
 	// Remove from favorites
-	err = h.templateQueries.RemoveTemplateFavorite(c.Context(), templateID, userID)
+	err := h.templateQueries.RemoveTemplateFavorite(c.Context(), templateID, userID)
 	if err != nil {
 		log.Error().Err(err).Str("template_id", templateID).Str("user_id", userID).Msg("Failed to remove from favorites")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to remove from favorites", nil)
@@ -991,11 +961,7 @@ func (h *TemplateHandler) RemoveFromFavorites(c fiber.Ctx) error {
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/folders [post]
 func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	// Parse request body
 	var req struct {
@@ -1020,7 +986,7 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 		UpdatedAt: time.Now(),
 	}
 
-	err = h.templateQueries.CreateTemplateFolder(c.Context(), userID, folder)
+	err := h.templateQueries.CreateTemplateFolder(c.Context(), userID, folder)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to create template folder")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create folder", nil)
@@ -1038,11 +1004,7 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/folders [get]
 func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	folders, err := h.templateQueries.GetTemplateFolders(c.Context(), userID)
 	if err != nil {
@@ -1067,11 +1029,7 @@ func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
 // @Failure 404 {object} map[string]any
 // @Router /v1/templates/folders/{folder_id} [put]
 func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	folderID := c.Params("folder_id")
 	if folderID == "" {
@@ -1091,7 +1049,7 @@ func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
 	}
 
-	err = h.templateQueries.UpdateTemplateFolder(c.Context(), folderID, userID, req.Name, req.ParentID)
+	err := h.templateQueries.UpdateTemplateFolder(c.Context(), folderID, userID, req.Name, req.ParentID)
 	if err != nil {
 		log.Error().Err(err).Str("folder_id", folderID).Msg("Failed to update template folder")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update folder", nil)
@@ -1112,18 +1070,14 @@ func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/folders/{folder_id} [delete]
 func (h *TemplateHandler) DeleteFolder(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	folderID := c.Params("folder_id")
 	if folderID == "" {
 		return webutil.Response(c, fiber.StatusBadRequest, "folder_id is required", nil)
 	}
 
-	err = h.templateQueries.DeleteTemplateFolder(c.Context(), folderID, userID)
+	err := h.templateQueries.DeleteTemplateFolder(c.Context(), folderID, userID)
 	if err != nil {
 		log.Error().Err(err).Str("folder_id", folderID).Msg("Failed to delete template folder")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete folder", nil)
@@ -1147,11 +1101,7 @@ func (h *TemplateHandler) DeleteFolder(c fiber.Ctx) error {
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/{template_id}/move [put]
 func (h *TemplateHandler) MoveTemplate(c fiber.Ctx) error {
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := authz.From(c).UserID
 
 	templateID := c.Params("template_id")
 	if templateID == "" {
@@ -1166,7 +1116,7 @@ func (h *TemplateHandler) MoveTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
 	}
 
-	err = h.templateQueries.MoveTemplateToFolder(c.Context(), templateID, req.FolderID, userID)
+	err := h.templateQueries.MoveTemplateToFolder(c.Context(), templateID, req.FolderID, userID)
 	if err != nil {
 		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to move template")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to move template", nil)
@@ -1312,37 +1262,40 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	// IMPORTANT: Register specific routes BEFORE generic CRUD routes
 	// Otherwise, routes like /search will be matched by /:id pattern
 
+	read, write := authz.Require(authz.TemplateRead), authz.Require(authz.TemplateWrite)
+	self := authz.Require(authz.ProfileManage) // favorites belong to a person
+
 	// Library operations (must be before /:id)
-	router.Get("/search", h.SearchTemplates)
-	router.Get("/favorites", h.GetUserFavorites)
-	router.Post("/favorites", h.AddToFavorites)
-	router.Delete("/favorites/:template_id", h.RemoveFromFavorites)
+	router.Get("/search", read, h.SearchTemplates)
+	router.Get("/favorites", self, h.GetUserFavorites)
+	router.Post("/favorites", self, h.AddToFavorites)
+	router.Delete("/favorites/:template_id", self, h.RemoveFromFavorites)
 
 	// Folder operations (must be before /:id)
-	router.Get("/folders", h.GetFolders)
-	router.Post("/folders", h.CreateFolder)
-	router.Put("/folders/:folder_id", h.UpdateFolder)
-	router.Delete("/folders/:folder_id", h.DeleteFolder)
+	router.Get("/folders", read, h.GetFolders)
+	router.Post("/folders", write, h.CreateFolder)
+	router.Put("/folders/:folder_id", write, h.UpdateFolder)
+	router.Delete("/folders/:folder_id", write, h.DeleteFolder)
 
 	// Specific operations (must be before /:id)
-	router.Post("/empty", h.CreateEmptyTemplate)
-	router.Post("/clone", h.Clone)
-	router.Post("/from-file", h.CreateFromType)
-	router.Post("/:template_id/from-file", h.AttachFileToTemplate)
+	router.Post("/empty", write, h.CreateEmptyTemplate)
+	router.Post("/clone", write, h.Clone)
+	router.Post("/from-file", write, h.CreateFromType)
+	router.Post("/:template_id/from-file", write, h.AttachFileToTemplate)
 
 	// Condition validation (must be before /:id)
-	router.Post("/:template_id/conditions/validate", h.ValidateConditions)
+	router.Post("/:template_id/conditions/validate", write, h.ValidateConditions)
 
 	// Template movement (specific pattern before /:id)
-	router.Put("/:template_id/move", h.MoveTemplate)
+	router.Put("/:template_id/move", write, h.MoveTemplate)
 
 	// Generic CRUD routes:
 	// Register explicitly to avoid duplicate PUT /:id (we override update for editor safety).
-	router.Get("/", h.ResourceHandler.List)
-	router.Get("/:id", h.ResourceHandler.Get)
-	router.Post("/", h.ResourceHandler.Create)
-	router.Delete("/:id", h.ResourceHandler.Delete)
+	router.Get("/", read, h.ResourceHandler.List)
+	router.Get("/:id", read, h.ResourceHandler.Get)
+	router.Post("/", write, h.ResourceHandler.Create)
+	router.Delete("/:id", write, h.ResourceHandler.Delete)
 
 	// Editor update (must be registered and must not be shadowed).
-	router.Put("/:id", h.UpdateTemplate)
+	router.Put("/:id", write, h.UpdateTemplate)
 }

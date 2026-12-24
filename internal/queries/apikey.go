@@ -20,12 +20,14 @@ func NewAPIKeyRepository(pool *pgxpool.Pool) *APIKeyRepository {
 	return &APIKeyRepository{pool: pool}
 }
 
-// GetByKeyHash retrieves API key by hash; returns pgx.ErrNoRows if key not found.
+// GetByKeyHash retrieves API key by hash; returns pgx.ErrNoRows if key not found
+// or its organization is archived.
 func (r *APIKeyRepository) GetByKeyHash(keyHash string) (*models.APIKey, error) {
 	const query = `
-		SELECT id, name, key_hash, organization_id, enabled, last_used_at, expires_at, created_at, updated_at
-		FROM api_key
-		WHERE key_hash = $1
+		SELECT k.id, k.name, k.key_hash, k.organization_id, k.enabled, k.last_used_at, k.expires_at, k.created_at, k.updated_at
+		FROM api_key k
+		JOIN organization o ON o.id = k.organization_id AND o.archived_at IS NULL
+		WHERE k.key_hash = $1
 	`
 	var apiKey models.APIKey
 	err := r.pool.QueryRow(context.Background(), query, keyHash).Scan(

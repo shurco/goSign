@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -98,19 +99,13 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "at least one submitter is required", nil)
 	}
 
-	// Get user ID from context
-	userID, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
 	// Create submissions for each submitter
 	createdIDs := make([]string, 0, len(req.Submitters))
 	for _, submitterData := range req.Submitters {
 		// Create submission
 		input := submission.CreateSubmissionInput{
 			TemplateID:  req.TemplateID,
-			CreatedByID: userID,
+			CreatedByID: authz.From(c).UserID,
 			SigningMode: req.SigningMode,
 			Submitters: []submission.SubmitterInput{
 				{
@@ -181,10 +176,11 @@ func (h *SubmissionHandler) Expire(c fiber.Ctx) error {
 // RegisterRoutes registers all routes for submissions
 func (h *SubmissionHandler) RegisterRoutes(router fiber.Router) {
 	// Generic CRUD routes
-	h.ResourceHandler.RegisterRoutes(router)
+	h.ResourceHandler.RegisterRoutes(router, authz.DocumentRead, authz.DocumentWrite)
 
 	// Specific business operations
-	router.Post("/send", h.Send)
-	router.Post("/bulk", h.BulkCreate)
-	router.Post("/expire", h.Expire)
+	write := authz.Require(authz.DocumentWrite)
+	router.Post("/send", write, h.Send)
+	router.Post("/bulk", write, h.BulkCreate)
+	router.Post("/expire", write, h.Expire)
 }

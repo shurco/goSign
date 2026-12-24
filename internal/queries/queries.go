@@ -16,6 +16,7 @@ type Base struct {
 	TemplateQueries
 	UserQueries
 	EmailTemplateQueries
+	MembershipQueries
 }
 
 // New creates the global DB instance with all query structs.
@@ -26,6 +27,7 @@ func New(pool *pgxpool.Pool) {
 		TemplateQueries:      TemplateQueries{pool},
 		UserQueries:          UserQueries{pool},
 		EmailTemplateQueries: EmailTemplateQueries{pool},
+		MembershipQueries:    MembershipQueries{pool},
 	}
 }
 
