@@ -105,9 +105,9 @@
     {internalValue}
   </span>
   {#if withRequired}
-    <span title="Required" class="text-red-500 peer-focus:hidden" onclick={focusContenteditable} role="presentation"
-      >*</span
-    >
+    <span title="Required" class="text-red-500 peer-focus:hidden" onclick={focusContenteditable} role="presentation">
+      *
+    </span>
   {/if}
   <SvgIcon
     name="pencil"

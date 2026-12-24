@@ -1201,9 +1201,9 @@
           onchange={save}></textarea>
       </div>
       <div>
-        <label class="label py-0 text-xs" for="field-title-{field.id}"
-          ><span>Display title</span> <span class="text-base-content/60">(optional)</span></label
-        >
+        <label class="label py-0 text-xs" for="field-title-{field.id}">
+          <span>Display title</span> <span class="text-base-content/60">(optional)</span>
+        </label>
         <input
           id="field-title-{field.id}"
           bind:value={field.title as string}
