@@ -129,7 +129,10 @@ Get the new code and build the images as in the quick start. Go through the sect
 
 ```bash
 docker compose up -d --remove-orphans
+docker compose restart nginx
 ```
+
+nginx keeps the old container addresses until it restarts, and may answer `502` before that.
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
@@ -209,6 +212,7 @@ docker compose stop gosign worker
 docker compose run --rm --no-deps --user root --entrypoint chown gosign \
   -R gosign:gosign /app/lc_pages /app/lc_signed /app/lc_uploads /app/lc_tmp /app/base /app/assets
 docker compose up -d
+docker compose restart nginx
 ```
 
 ### Templates without page images
