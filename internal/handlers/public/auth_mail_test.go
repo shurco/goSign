@@ -89,7 +89,7 @@ func verifyEmailStatus(t *testing.T, token string) int {
 
 	app := setupTestApp()
 	app.Get("/", VerifyEmail)
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/?token="+token, nil))
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/?token="+token, nil), testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}

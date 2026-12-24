@@ -8,13 +8,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/security/password"
 )
 
@@ -42,7 +41,7 @@ func TestSignUpFlow(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject with bad request
 		require.NoError(t, err)
@@ -66,7 +65,7 @@ func TestSignUpFlow(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject with bad request
 		require.NoError(t, err)
@@ -113,7 +112,7 @@ func TestSignUpFlow(t *testing.T) {
 				req := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(bodyBytes))
 				req.Header.Set("Content-Type", "application/json")
 
-				resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+				resp, err := app.Test(req, testutil.WaitForHandler)
 
 				require.NoError(t, err)
 				assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
@@ -140,7 +139,7 @@ func TestSignInFlow(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/signin", bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject with bad request
 		require.NoError(t, err)
@@ -162,7 +161,7 @@ func TestSignInFlow(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/signin", bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject
 		require.NoError(t, err)
@@ -177,7 +176,7 @@ func TestSignInFlow(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/signin", bytes.NewReader([]byte("invalid json")))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject
 		require.NoError(t, err)
@@ -202,7 +201,7 @@ func TestPasswordManagement(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/password/forgot", bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject
 		require.NoError(t, err)
@@ -224,7 +223,7 @@ func TestPasswordManagement(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/password/reset", bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject
 		require.NoError(t, err)
@@ -249,7 +248,7 @@ func TestPasswordManagement(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/auth/password/reset", bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject
 		require.NoError(t, err)
@@ -268,7 +267,7 @@ func TestEmailVerification(t *testing.T) {
 		// When: attempting verification
 		req := httptest.NewRequest(http.MethodGet, "/auth/verify-email?token=invalid-token", nil)
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject
 		require.NoError(t, err)
@@ -283,7 +282,7 @@ func TestEmailVerification(t *testing.T) {
 		// When: accessing endpoint
 		req := httptest.NewRequest(http.MethodGet, "/auth/verify-email", nil)
 
-		resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+		resp, err := app.Test(req, testutil.WaitForHandler)
 
 		// Then: should reject
 		require.NoError(t, err)
@@ -354,7 +353,7 @@ func TestSecurityFeatures(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/auth/signup", bytes.NewReader(bodyBytes))
 			req.Header.Set("Content-Type", "application/json")
 
-			resp, err := app.Test(req, fiber.TestConfig{Timeout: 30000 * time.Millisecond})
+			resp, err := app.Test(req, testutil.WaitForHandler)
 
 			// Weak passwords should be rejected
 			require.NoError(t, err)
