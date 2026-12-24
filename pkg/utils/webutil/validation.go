@@ -12,6 +12,13 @@ var validate *validator.Validate
 
 func init() {
 	validate = validator.New()
+
+	// The "max" tag counts characters, but bcrypt refuses passwords longer than 72 bytes.
+	if err := validate.RegisterValidation("bcrypt", func(fl validator.FieldLevel) bool {
+		return len(fl.Field().String()) <= 72
+	}); err != nil {
+		panic(err)
+	}
 }
 
 // ValidateStruct validates a struct using go-playground/validator
@@ -42,6 +49,8 @@ func formatError(err validator.FieldError) string {
 		return fmt.Sprintf("%s must be at least %s characters", field, param)
 	case "max":
 		return fmt.Sprintf("%s must be at most %s characters", field, param)
+	case "bcrypt":
+		return field + " is too long: at most 72 Latin or 36 Cyrillic characters (72 bytes)"
 	case "len":
 		return fmt.Sprintf("%s must be exactly %s characters", field, param)
 	case "oneof":

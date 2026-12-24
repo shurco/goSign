@@ -1,10 +1,14 @@
 package api
 
 import (
+	"errors"
+	"time"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
@@ -298,6 +302,23 @@ func (h *OrganizationHandler) DeleteOrganization(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Organization deleted successfully", nil)
 }
 
+// issueSwitchTokens exchanges the access token of the request for a new token pair.
+func issueSwitchTokens(c fiber.Ctx, user *queries.UserRecord, orgID string) (access, refresh string, err error) {
+	var issuedAt time.Time
+	if auth := middleware.GetAuthContext(c); auth != nil {
+		issuedAt = auth.IssuedAt
+	}
+
+	access, refresh, err = services.IssueAuthTokens(user, orgID, issuedAt)
+	if errors.Is(err, services.ErrSessionEnded) {
+		return "", "", fiber.NewError(fiber.StatusUnauthorized, "Unauthorized")
+	}
+	if err != nil {
+		return "", "", fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	return access, refresh, nil
+}
+
 // SwitchOrganization switches the current user's context to a different organization. Admin only.
 // @Summary Switch organization context
 // @Description Switch to a different organization and get new access tokens (administrators only)
@@ -355,9 +376,9 @@ func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
 	}
 
-	accessToken, refreshToken, err := services.IssueAuthTokens(userRecord, orgID)
+	accessToken, refreshToken, err := issueSwitchTokens(c, userRecord, orgID)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, err.Error(), nil)
+		return err
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Organization switched successfully", map[string]any{
@@ -395,9 +416,9 @@ func (h *OrganizationHandler) ExitOrganization(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusForbidden, "Only administrators can exit organization", nil)
 	}
 
-	accessToken, refreshToken, err := services.IssueAuthTokens(userRecord, "")
+	accessToken, refreshToken, err := issueSwitchTokens(c, userRecord, "")
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, err.Error(), nil)
+		return err
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Exited organization successfully", map[string]any{

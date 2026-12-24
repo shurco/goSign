@@ -8,10 +8,14 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 func TestOrganizationHandler_CRUD(t *testing.T) {
@@ -179,4 +183,48 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
 		}
 	})
+}
+
+// Switching gives out a new refresh token, so a stolen access token must not outlive a password reset there.
+func TestOrganizationSwitch_EndedSession(t *testing.T) {
+	pool := testutil.NewTestDB(t)
+	testutil.UseRedis(t)
+	orgQ := queries.NewOrganizationQueries(pool)
+	h := NewOrganizationHandler(orgQ, queries.NewUserQueries(pool))
+	admin := testutil.AdminUser
+	org := &models.Organization{ID: uuid.NewString(), Name: "Switch Org", OwnerID: admin.AccountID}
+	if err := orgQ.CreateOrganization(t.Context(), org); err != nil {
+		t.Fatalf("create organization: %v", err)
+	}
+	member := &models.OrganizationMember{ID: uuid.NewString(), OrganizationID: org.ID, UserID: admin.AccountID, Role: models.OrganizationRoleOwner}
+	if err := orgQ.AddOrganizationMember(t.Context(), member); err != nil {
+		t.Fatalf("add member: %v", err)
+	}
+	token, err := middleware.CreateTokenWithOrg(&models.User{ID: admin.ID, AccountID: admin.AccountID}, "")
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	h.RegisterRoutes(app.Group("/company", middleware.Protected()))
+
+	assertStatus := func(want int) {
+		t.Helper()
+		for _, path := range []string{"/company/switch", "/company/" + org.ID + "/switch"} {
+			req := httptest.NewRequest(http.MethodPost, path, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("app.Test: %v", err)
+			}
+			if resp.StatusCode != want {
+				t.Errorf("POST %s: status = %d, want %d", path, resp.StatusCode, want)
+			}
+		}
+	}
+
+	assertStatus(http.StatusOK)
+	if err := services.EndUserSessions(admin.ID); err != nil {
+		t.Fatalf("end sessions: %v", err)
+	}
+	assertStatus(http.StatusUnauthorized)
 }

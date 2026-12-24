@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/pquerna/otp"
@@ -116,6 +118,7 @@ func SignIn(c fiber.Ctx) error {
 	}
 
 	ctx := c.Context()
+	startedAt := time.Now()
 
 	user, err := queries.DB.GetUserByEmail(ctx, request.Email)
 	hash := absentUserHash
@@ -159,7 +162,11 @@ func SignIn(c fiber.Ctx) error {
 	}
 
 	// Create tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(user, "")
+	accessToken, refreshToken, err := services.IssueAuthTokens(user, "", startedAt)
+	if errors.Is(err, services.ErrSessionEnded) {
+		// The password was reset after it had been read above.
+		return webutil.Response(c, fiber.StatusBadRequest, "Invalid email or password", nil)
+	}
 	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
@@ -203,7 +210,7 @@ func RefreshToken(c fiber.Ctx) error {
 	}
 
 	// Validate refresh token
-	userID, err := middleware.ValidateRefreshToken(req.RefreshToken)
+	userID, issuedAt, err := middleware.ValidateRefreshToken(req.RefreshToken)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusUnauthorized, "Invalid refresh token", nil)
 	}
@@ -226,7 +233,10 @@ func RefreshToken(c fiber.Ctx) error {
 	// Delete old refresh token and create new ones
 	invalidateRefreshToken(req.RefreshToken)
 
-	newAccessToken, newRefreshToken, err := services.IssueAuthTokens(user, "")
+	newAccessToken, newRefreshToken, err := services.IssueAuthTokens(user, "", issuedAt)
+	if errors.Is(err, services.ErrSessionEnded) {
+		return webutil.Response(c, fiber.StatusUnauthorized, "Refresh token not found or revoked", nil)
+	}
 	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
@@ -279,6 +289,13 @@ func ResetPassword(c fiber.Ctx) error {
 	if err := queries.DB.UpdatePassword(ctx, userID, hashedPassword); err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+	}
+
+	// After the password change, so that the old password cannot open a session past the cutoff.
+	// Before the token is marked as used, so that the same link works again if this fails.
+	if err := services.EndUserSessions(userID); err != nil {
+		logging.Log.Err(err).Str("user_id", userID).Msg("Failed to end the sessions after a password reset")
+		return webutil.Response(c, fiber.StatusInternalServerError, "The password was changed, but the old sessions are still active. Please try again.", nil)
 	}
 
 	// The other links in the mailbox must not change the new password.
