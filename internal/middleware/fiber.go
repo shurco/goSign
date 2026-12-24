@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,12 +25,21 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 		err := c.Next()
 		status := c.Response().StatusCode()
 
-		// Escalate log level when the handler failed or produced a server error.
+		// ErrorHandler has not run yet, so a returned error is not in the response status.
+		if err != nil {
+			status = fiber.StatusInternalServerError
+			if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
+				status = fiberErr.Code
+			}
+		}
+
+		// Escalate log level for server errors only.
 		event := logger.Info()
-		if err != nil || status >= 500 {
-			event = logger.Error().Err(err)
+		if status >= 500 {
+			event = logger.Error()
 		}
 		event.
+			Err(err).
 			Str("method", c.Method()).
 			Str("path", c.Path()).
 			Str("url", c.OriginalURL()).
