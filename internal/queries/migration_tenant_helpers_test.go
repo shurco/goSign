@@ -6,11 +6,13 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -33,19 +35,32 @@ type oldDB struct {
 	goose *goose.Provider
 	names map[string]string // id to name
 	rows  int               // orders created_at
+
+	warnings []string // what the migrations said
 }
 
 func newOldDB(t *testing.T) *oldDB {
 	t.Helper()
 
-	pool := testutil.NewTestDBAt(t, beforeTenant)
-	db := stdlib.OpenDBFromPool(pool)
-	t.Cleanup(func() { _ = db.Close() })
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("../../migrations"), goose.WithDisableGlobalRegistry(true))
+	db := &oldDB{t: t, names: map[string]string{ownerlessOrg: "ownerless"}}
+	config := testutil.NewTestDBAt(t, beforeTenant).Config()
+	config.ConnConfig.OnNotice = func(_ *pgconn.PgConn, notice *pgconn.Notice) {
+		if notice.Severity == "WARNING" {
+			db.warnings = append(db.warnings, notice.Message)
+		}
+	}
+	var err error
+	if db.pool, err = pgxpool.NewWithConfig(t.Context(), config); err != nil {
+		t.Fatalf("create pool: %v", err)
+	}
+	t.Cleanup(db.pool.Close)
+	sqlDB := stdlib.OpenDBFromPool(db.pool)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	db.goose, err = goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS("../../migrations"), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		t.Fatalf("goose provider: %v", err)
 	}
-	return &oldDB{t: t, pool: pool, goose: provider, names: map[string]string{ownerlessOrg: "ownerless"}}
+	return db
 }
 
 func (db *oldDB) up() {
@@ -245,3 +260,14 @@ const schemaObjects = `
 	UNION ALL
 	SELECT 'trigger ' || tgrelid::regclass || '.' || tgname, tgenabled::text || ' ' || pg_get_triggerdef(oid)
 	FROM pg_trigger WHERE NOT tgisinternal`
+
+// assertOldSchema compares the schema after Down with the one before Up. One index differs on
+// purpose: before Up it held the email templates of all organizations together, so two of them
+// could not have one with the same name. The new version allows that, and Down must not fail on it.
+func (db *oldDB) assertOldSchema(before map[string]string) {
+	db.t.Helper()
+	want := maps.Clone(before)
+	const index = "index unique_global_template_name_locale"
+	want[index] = strings.Replace(want[index], "(account_id IS NULL)", "((account_id IS NULL) AND (organization_id IS NULL))", 1)
+	db.assertPairs("schema after down", want, schemaObjects)
+}

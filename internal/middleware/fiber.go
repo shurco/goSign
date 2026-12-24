@@ -17,6 +17,7 @@ import (
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 func requestLogger(logger *zerolog.Logger) fiber.Handler {
@@ -41,7 +42,7 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 		event.
 			Err(err).
 			Str("method", c.Method()).
-			Str("path", c.Path()). // never the query string: it carries tokens
+			Str("path", webutil.LogPath(c)). // never the query string: it carries tokens
 			Str("ip", c.IP()).
 			Int("status", status).
 			Dur("latency", time.Since(start)).

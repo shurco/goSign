@@ -91,6 +91,29 @@ func TestRequestLogger_OmitsQuery(t *testing.T) {
 	}
 }
 
+// The token of an invitation is a part of the path.
+func TestRequestLogger_HidesInvitationToken(t *testing.T) {
+	for path, want := range map[string]string{
+		"/v1/invitations/s3cret":        "/v1/invitations/***",
+		"/v1/invitations/s3cret/accept": "/v1/invitations/***/accept",
+		"/V1/Invitations/s3cret":        "/V1/Invitations/***", // the router ignores the case
+		"/v1/company/1/invitations/2":   "/v1/company/1/invitations/2",
+	} {
+		var buf bytes.Buffer
+		logger := zerolog.New(&buf)
+		app := fiber.New()
+		app.Use(requestLogger(&logger))
+
+		if _, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil)); err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+
+		if got := buf.String(); strings.Contains(got, "s3cret") || !strings.Contains(got, `"path":"`+want+`"`) {
+			t.Errorf("log entry = %s, want the path %s", got, want)
+		}
+	}
+}
+
 // The web app may live on another origin than the API (app.localhost and api.localhost).
 func TestFiber_SecurityHeaders(t *testing.T) {
 	logger := zerolog.Nop()

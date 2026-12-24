@@ -228,9 +228,12 @@ WHERE NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = t.organization_id);
 
 -- The organization for templates without an owner belongs to the server administrators, or to
 -- the earliest user if there are none. Everybody could see these templates before.
-INSERT INTO organization (id, name)
-SELECT '00000000-0000-4000-8000-000000000001', 'Шаблоны без владельца'
-WHERE EXISTS (SELECT 1 FROM template WHERE organization_id = '00000000-0000-4000-8000-000000000001');
+-- It may exist already: Down keeps it when it holds more than templates. The empty description is
+-- for the version before this migration, which cannot read a NULL there.
+INSERT INTO organization (id, name, description)
+SELECT '00000000-0000-4000-8000-000000000001', 'Шаблоны без владельца', ''
+WHERE EXISTS (SELECT 1 FROM template WHERE organization_id = '00000000-0000-4000-8000-000000000001')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO organization_member (organization_id, user_id, role)
 SELECT org.id, u.id, 'owner'
@@ -238,7 +241,8 @@ FROM organization org
 CROSS JOIN "user" u
 WHERE org.id = '00000000-0000-4000-8000-000000000001' AND u.archived_at IS NULL
   AND (u.role = 3 OR u.id = (
-    SELECT id FROM "user" WHERE archived_at IS NULL ORDER BY role = 3 DESC, created_at, id LIMIT 1));
+    SELECT id FROM "user" WHERE archived_at IS NULL ORDER BY role = 3 DESC, created_at, id LIMIT 1))
+ON CONFLICT (organization_id, user_id) DO UPDATE SET role = 'owner';
 
 -- A template of an organization in the folder of another tenant moves to a folder with the
 -- same name in its own organization.
@@ -378,8 +382,12 @@ ALTER TABLE organization_member ENABLE TRIGGER update_organization_member_update
 -- +goose Down
 
 -- Restores the schema and gives every row a place in it. The old schema has no place for:
--- session_version, last_organization_id, archived_at and the brand of an organization, people and
--- invitations of a personal organization, and the original invitation tokens.
+-- session_version, last_organization_id, people and invitations of a personal organization, the
+-- original invitation tokens, and archived_at, brand, timezone, locale and settings of an
+-- organization that was not an account.
+-- Webhooks and keys of such an organization go to the account of its owner and are switched off.
+-- A template made after Up in the organization for templates without an owner becomes one of them:
+-- everybody on the server sees it.
 -- To get exactly the old data back, restore the pg_dump instead.
 
 LOCK TABLE "user", organization, organization_member, organization_invitation, template_folder,
@@ -437,6 +445,9 @@ DECLARE
   members int;
   invitations int;
   brands int;
+  preferences int;
+  webhooks int;
+  keys int;
 BEGIN
   SELECT count(*) INTO members
   FROM organization_member m
@@ -446,9 +457,13 @@ BEGIN
   WHERE u.account_id <> a.id AND o.personal_user_id IS DISTINCT FROM u.id;
   SELECT count(*) INTO invitations FROM organization_invitation WHERE organization_id IN (SELECT id FROM account);
   SELECT count(*) INTO brands FROM brand WHERE organization_id NOT IN (SELECT id FROM account);
-  IF members + invitations + brands > 0 THEN
-    RAISE WARNING 'tenant rollback: no place in the old schema for % member(s) and % invitation(s) of personal organizations and % brand(s) of organizations',
-      members, invitations, brands;
+  SELECT count(*) INTO preferences FROM organization
+  WHERE id NOT IN (SELECT id FROM account) AND (timezone <> 'UTC' OR locale <> 'en' OR settings <> '{}');
+  SELECT count(*) INTO webhooks FROM webhook WHERE enabled AND organization_id NOT IN (SELECT id FROM account);
+  SELECT count(*) INTO keys FROM api_key WHERE enabled AND organization_id NOT IN (SELECT id FROM account);
+  IF members + invitations + brands + preferences + webhooks + keys > 0 THEN
+    RAISE WARNING 'tenant rollback: no place in the old schema for % member(s) and % invitation(s) of personal organizations, % brand(s) of organizations and the timezone, locale or settings of % organization(s); % webhook(s) and % key(s) of organizations switched off',
+      members, invitations, brands, preferences, webhooks, keys;
   END IF;
 END $$;
 -- +goose StatementEnd
@@ -552,11 +567,13 @@ WHERE t.folder_id IS NULL AND t.organization_id IN (SELECT id FROM account)
   AND f.organization_id = t.organization_id AND f.name = 'Restored' AND f.archived_at IS NULL;
 UPDATE template SET organization_id = NULL WHERE organization_id IN (SELECT id FROM account);
 
--- Email templates of accounts.
+-- Email templates of accounts. The index goes first: two accounts may have the same name.
+DROP INDEX unique_global_template_name_locale;
 ALTER TABLE email_template ADD COLUMN account_id uuid REFERENCES account(id) ON DELETE CASCADE;
 UPDATE email_template SET account_id = organization_id, organization_id = NULL WHERE organization_id IN (SELECT id FROM account);
-DROP INDEX unique_global_template_name_locale;
-CREATE UNIQUE INDEX unique_global_template_name_locale ON email_template (name, locale) WHERE account_id IS NULL;
+-- The old index held the templates of all organizations together and allowed a name only once.
+-- By now two organizations may have the same name, so the index covers the system templates only.
+CREATE UNIQUE INDEX unique_global_template_name_locale ON email_template (name, locale) WHERE account_id IS NULL AND organization_id IS NULL;
 CREATE UNIQUE INDEX unique_account_template_name_locale ON email_template (account_id, name, locale) WHERE account_id IS NOT NULL;
 CREATE INDEX idx_email_template_account ON email_template (account_id);
 

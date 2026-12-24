@@ -412,7 +412,6 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 		Str("organization_id", orgID).
 		Str("email", email).
 		Str("role", string(role)).
-		Str("invitation_token", invitation.Token).
 		Msg("Organization invitation created - email sending not yet implemented")
 
 	// Return success response
