@@ -1,7 +1,9 @@
 package testutil
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -10,6 +12,31 @@ import (
 
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
+
+const (
+	testRedisAddr = "127.0.0.1:6390"
+	testRedisPass = "stand"
+)
+
+// NewTestRedis makes the test Redis the global connection for one test. Tests share its data,
+// so the keys must be unique. Without the server the test is skipped, but in CI it fails.
+func NewTestRedis(t *testing.T) {
+	t.Helper()
+
+	prev := redis.Conn
+	conn := redis.New(context.Background(), testRedisAddr, testRedisPass)
+	t.Cleanup(func() {
+		redis.Conn = prev
+		_ = conn.Close()
+	})
+
+	if err := conn.Ping(); err != nil {
+		if os.Getenv("CI") == "true" {
+			t.Fatalf("test redis at %s: %v", testRedisAddr, err)
+		}
+		t.Skipf("skip: test redis unavailable at %s: %v", testRedisAddr, err)
+	}
+}
 
 // StubRedis keeps values in memory and ignores their lifetime.
 type StubRedis struct {

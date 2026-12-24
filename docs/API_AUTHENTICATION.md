@@ -94,20 +94,21 @@ Authorization: Bearer <jwt_token>
 - **Access Token Lifetime**: 15 minutes
 - **Refresh Token Lifetime**: 7 days
 - **Token Refresh**: Automatic refresh via `/v1/auth/refresh` endpoint
-- **Contains**: user_id, email, name, organization_id (if in organization context)
+- **Single use**: a refresh token works once. Of parallel requests with the same token one gets the new pair, the others 401
+- **Signature**: HS256
+
+| Claim | Value |
+| --- | --- |
+| `typ` | `access` or `refresh`. One is not accepted in place of the other |
+| `sub` | User id |
+| `org` | Id of the organization the token works in |
+| `sv` | Session version. The token works while the user has the same one |
+| `jti` | Random id of the token |
+
+Tokens issued before these claims existed are refused, so everybody signs in once after the update.
 
 ### Organization Context
-When a user switches to an organization context, the JWT token includes an `organization_id` field. It does not isolate data yet: users can still open each other's templates by id.
-
-```json
-{
-  "user_id": "uuid",
-  "email": "user@example.com",
-  "name": "John Doe",
-  "organization_id": "org_uuid",  // Included when in org context
-  "exp": 1234567890
-}
-```
+Every token works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns tokens for the personal one.
 
 To switch organization context (server administrators only):
 ```bash
@@ -115,7 +116,7 @@ POST /v1/company/{organization_id}/switch
 Authorization: Bearer <jwt_token>
 ```
 
-This updates your JWT token to include the organization_id for subsequent requests.
+The answer has a new pair of tokens for that organization.
 
 ## API Key Authentication
 
@@ -269,7 +270,18 @@ Request → Check X-API-Key header
                     └─ Not found → 401 Unauthorized
 ```
 
-The role is read on every request. If the user was removed from the organization of the token, the answer is 401 with the code `session_revoked`. Refresh the token to get one for the organization the user can still open.
+The role and the session version are read on every request. If the user was removed from the organization of the token, or the session has ended, the answer is 401 with the code `session_revoked`. Refresh the token: a removed member gets one for the personal organization, an ended session gets 401 and has to sign in again.
+
+### What ends a session
+
+| Event | Sessions of the user |
+| --- | --- |
+| Password reset by the link from the email | All end. The user signs in with the new password |
+| Change of the own password | All end. The answer has a new pair for the caller |
+| 2FA turned on (first right code) or off | All end. The answer has a new pair for the caller |
+| Sign-out | The refresh token sent in the body stops working. The access token works until it expires |
+
+"End" means at once, for access and refresh tokens.
 
 ### Principal and rights
 
@@ -324,6 +336,36 @@ Content-Type: application/json
 }
 ```
 
+A link works once and ends all sessions of the user. The other unused links of the user stop working too.
+
+### Change the Own Password
+
+```bash
+POST /v1/users/me/password
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "current_password": "SecureP@ssw0rd123",
+  "new_password": "NewSecureP@ssw0rd123"
+}
+```
+
+The answer has the same fields as sign-in. The old tokens no longer work, so use the new ones from here on. A wrong current password answers 400 with the code `current_password_invalid`.
+
+## Error Codes
+
+| Code | Where |
+| --- | --- |
+| `invalid_credentials` | Sign-in: wrong email or password |
+| `invalid_2fa_code` | Sign-in, 2FA |
+| `email_not_verified` | Sign-in |
+| `email_taken` | Sign-up |
+| `email_not_configured` | Sign-up, forgotten password |
+| `token_invalid` | Refresh, email verification, password reset |
+| `current_password_invalid` | Change of the password, 2FA |
+| `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
+
 ## Email Verification
 
 ### Verify Email
@@ -342,7 +384,7 @@ GET /v1/auth/verify-email?token=<verification-token>
 
 ## Two-Factor Authentication (2FA)
 
-> Not working yet: the verify step fails with an error, so 2FA cannot be turned on.
+The web app has no page for this yet. To move to another phone, disable 2FA and enable it again.
 
 ### Enable 2FA
 
@@ -367,9 +409,11 @@ Content-Type: application/json
 }
 ```
 
+The server keeps the secret for 10 minutes. 2FA is not on until the next step. If it is on already, the answer is 400.
+
 ### Verify 2FA
 
-Confirms setup with a TOTP code and activates 2FA:
+The first code from the authenticator app turns 2FA on. The answer has a new pair of tokens, the old ones no longer work:
 
 ```bash
 POST /v1/auth/2fa/verify
@@ -377,8 +421,7 @@ Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
-  "code": "123456",
-  "secret": "JBSWY3DPEHPK3PXP"
+  "code": "123456"
 }
 ```
 
@@ -394,6 +437,8 @@ Content-Type: application/json
   "code": "123456"
 }
 ```
+
+The answer has a new pair of tokens here too.
 
 ## OAuth Authentication
 
@@ -435,8 +480,6 @@ Content-Type: application/json
 ```
 
 Revokes the refresh token. The body is required, an access token is not: it may have expired already. The access token stays valid until it expires, at most 15 minutes.
-
-A password reset revokes all refresh tokens of the user. Access tokens issued before it also stay valid for up to 15 minutes.
 
 ## Roadmap
 

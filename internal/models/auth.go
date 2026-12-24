@@ -26,6 +26,12 @@ type ResetPassword struct {
 	NewPassword string `json:"new_password" validate:"required,min=8,bcrypt"`
 }
 
+// ChangePassword represents a change of the own password
+type ChangePassword struct {
+	CurrentPassword string `json:"current_password" validate:"required,max=128"`
+	NewPassword     string `json:"new_password" validate:"required,min=8,bcrypt"`
+}
+
 // VerifyEmail represents email verification request
 type VerifyEmail struct {
 	Token string `json:"token" validate:"required,min=32,max=255"`

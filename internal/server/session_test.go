@@ -1,0 +1,295 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/internal/testutil"
+)
+
+const newPassword = "BrandNewP@ss1"
+
+// session is the token pair of one signed in browser.
+type session struct {
+	Access  string `json:"access_token"`
+	Refresh string `json:"refresh_token"`
+}
+
+func (s session) auth() auth { return auth{"Authorization", "Bearer " + s.Access} }
+
+func sessionFrom(t *testing.T, got answer) session {
+	t.Helper()
+
+	var s session
+	if err := json.Unmarshal(got.Data, &s); got.status != http.StatusOK || err != nil || s.Access == "" || s.Refresh == "" {
+		t.Fatalf("no token pair in %d %s", got.status, got.body)
+	}
+	return s
+}
+
+func (a accessApp) trySignIn(t *testing.T, email, password, code string) answer {
+	t.Helper()
+	return a.send(t, auth{}, http.MethodPost, "/v1/auth/signin", fmt.Sprintf(`{"email":%q,"password":%q,"code":%q}`, email, password, code))
+}
+
+func (a accessApp) signIn(t *testing.T, email, password string) session {
+	t.Helper()
+	return sessionFrom(t, a.trySignIn(t, email, password, ""))
+}
+
+func (a accessApp) refresh(t *testing.T, token string) answer {
+	t.Helper()
+	return a.send(t, auth{}, http.MethodPost, "/v1/auth/refresh", fmt.Sprintf(`{"refresh_token":%q}`, token))
+}
+
+func (a accessApp) resetPassword(t *testing.T, link, password string) answer {
+	t.Helper()
+	return a.send(t, auth{}, http.MethodPost, "/v1/auth/password/reset", fmt.Sprintf(`{"token":%q,"new_password":%q}`, link, password))
+}
+
+func resetLink(t *testing.T, userID string) string {
+	t.Helper()
+
+	token, err := queries.DB.CreatePasswordResetToken(t.Context(), userID, time.Hour)
+	if err != nil {
+		t.Fatalf("create reset token: %v", err)
+	}
+	return token
+}
+
+// issue gives User2 a session in the organization, as if they had switched to it.
+func issue(t *testing.T, orgID string) session {
+	t.Helper()
+
+	access, refresh, err := services.IssueAuthTokens(t.Context(), testutil.User2.ID, orgID, 1)
+	if err != nil {
+		t.Fatalf("issue tokens: %v", err)
+	}
+	return session{access, refresh}
+}
+
+func assertAnswer(t *testing.T, step string, got answer, wantStatus int, wantCode string) {
+	t.Helper()
+
+	if got.status != wantStatus || got.Code != wantCode {
+		t.Errorf("%s: %d %s, want %d %q", step, got.status, got.body, wantStatus, wantCode)
+	}
+}
+
+func (a accessApp) assertAlive(t *testing.T, step string, s session) {
+	t.Helper()
+	assertAnswer(t, step+": access token", a.send(t, s.auth(), http.MethodGet, "/v1/users/me", ""), http.StatusOK, "")
+	assertAnswer(t, step+": refresh token", a.refresh(t, s.Refresh), http.StatusOK, "")
+}
+
+func (a accessApp) assertEnded(t *testing.T, step string, s session) {
+	t.Helper()
+	assertAnswer(t, step+": access token", a.send(t, s.auth(), http.MethodGet, "/v1/users/me", ""), http.StatusUnauthorized, "session_revoked")
+	assertAnswer(t, step+": refresh token", a.refresh(t, s.Refresh), http.StatusUnauthorized, "token_invalid")
+}
+
+func assertOrganization(t *testing.T, s session, want string) {
+	t.Helper()
+
+	for typ, raw := range map[string]string{middleware.TokenAccess: s.Access, middleware.TokenRefresh: s.Refresh} {
+		claims, err := middleware.ParseToken(raw, typ)
+		if err != nil {
+			t.Fatalf("parse %s token: %v", typ, err)
+		}
+		if claims.OrgID != want {
+			t.Errorf("%s token: organization = %s, want %s", typ, claims.OrgID, want)
+		}
+	}
+}
+
+func TestRefreshNotAcceptedAsAccess(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	s := app.signIn(t, testutil.User1.Email, "user123")
+
+	app.assert(t, auth{"Authorization", "Bearer " + s.Refresh}, http.MethodGet, "/v1/users/me", "", http.StatusUnauthorized, "unauthorized")
+}
+
+func TestAccessNotAcceptedAsRefresh(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	s := app.signIn(t, testutil.User1.Email, "user123")
+
+	assertAnswer(t, "refresh with an access token", app.refresh(t, s.Access), http.StatusUnauthorized, "token_invalid")
+}
+
+func TestRefresh_KeepsOrganization(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	org := app.organization(t, models.OrganizationRoleMember)
+	s := issue(t, org)
+
+	for range 2 {
+		s = sessionFrom(t, app.refresh(t, s.Refresh))
+		assertOrganization(t, s, org)
+	}
+}
+
+func TestIssueAuthTokens_NoOrganization(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+
+	assertOrganization(t, issue(t, ""), testutil.User2.AccountID)
+
+	last := app.organization(t, models.OrganizationRoleMember)
+	app.exec(t, `UPDATE "user" SET last_organization_id = $1 WHERE id = $2`, last, testutil.User2.ID)
+	assertOrganization(t, issue(t, ""), last)
+}
+
+// The person goes to the personal organization, not to the last one, where they are still a member.
+func TestRefresh_AfterRemovalFallsBack(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	left, archived := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)
+	inLeft, inArchived := issue(t, left), issue(t, archived)
+
+	last := app.organization(t, models.OrganizationRoleMember)
+	app.exec(t, `UPDATE "user" SET last_organization_id = $1 WHERE id = $2`, last, testutil.User2.ID)
+	app.exec(t, `DELETE FROM organization_member WHERE organization_id = $1 AND user_id = $2`, left, testutil.User2.ID)
+	app.exec(t, `UPDATE organization SET archived_at = now() WHERE id = $1`, archived)
+
+	for _, s := range []session{inLeft, inArchived} {
+		s = sessionFrom(t, app.refresh(t, s.Refresh))
+		assertOrganization(t, s, testutil.User2.AccountID)
+		app.assertAlive(t, "personal organization", s)
+	}
+}
+
+// 401, so that the web app goes to the sign-in page.
+func TestRefresh_ArchivedUser(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	s := app.signIn(t, testutil.User1.Email, "user123")
+
+	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE id = $1`, testutil.User1.ID)
+
+	app.assertEnded(t, "archived user", s)
+}
+
+// atOnce runs do n times in parallel and returns how often it answered 200.
+func atOnce(n int, do func(i int) int) int32 {
+	start := make(chan struct{})
+	var succeeded atomic.Int32
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			<-start
+			if do(i) == http.StatusOK {
+				succeeded.Add(1)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+	return succeeded.Load()
+}
+
+func TestRefresh_SingleUse(t *testing.T) {
+	testutil.NewTestRedis(t)
+	app := newAccessApp(t)
+	s := app.signIn(t, testutil.User1.Email, "user123")
+
+	if got := atOnce(8, func(int) int { return app.refresh(t, s.Refresh).status }); got != 1 {
+		t.Errorf("%d refreshes with one token succeeded, want 1", got)
+	}
+}
+
+func TestResetPassword_RevokesAll(t *testing.T) {
+	stub := testutil.UseRedis(t)
+	app := newAccessApp(t)
+	first, second := app.signIn(t, testutil.User1.Email, "user123"), app.signIn(t, testutil.User1.Email, "user123")
+	other := app.signIn(t, testutil.User2.Email, "user234")
+
+	// The sessions end in the database, so a failure of Redis cannot keep them alive.
+	stub.FailSet(errors.New("redis is down"))
+	assertAnswer(t, "reset", app.resetPassword(t, resetLink(t, testutil.User1.ID), newPassword), http.StatusOK, "")
+	stub.FailSet(nil)
+
+	app.assertEnded(t, "first session", first)
+	app.assertEnded(t, "second session", second)
+	app.assertAlive(t, "another user", other)
+	app.assertAlive(t, "sign-in right after", app.signIn(t, testutil.User1.Email, newPassword))
+}
+
+// One link, and then two links of the same user: the password changes once.
+func TestResetPassword_Concurrent(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+
+	for name, links := range map[string][]string{
+		"one link":  {resetLink(t, testutil.User1.ID)},
+		"two links": {resetLink(t, testutil.User2.ID), resetLink(t, testutil.User2.ID)},
+	} {
+		got := atOnce(8, func(i int) int {
+			return app.resetPassword(t, links[i%len(links)], fmt.Sprintf("%s-%d", newPassword, i)).status
+		})
+		if got != 1 {
+			t.Errorf("%s: %d resets succeeded, want 1", name, got)
+		}
+	}
+}
+
+func TestChangePassword_KeepsCurrent(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	org := app.organization(t, models.OrganizationRoleViewer) // the password is not a matter of the role
+	current, other := issue(t, org), app.signIn(t, testutil.User2.Email, "user234")
+	change := func(sender auth, currentPassword, password string) answer {
+		return app.send(t, sender, http.MethodPost, "/v1/users/me/password", fmt.Sprintf(`{"current_password":%q,"new_password":%q}`, currentPassword, password))
+	}
+
+	assertAnswer(t, "wrong password", change(current.auth(), "wrong", newPassword), http.StatusBadRequest, "current_password_invalid")
+	assertAnswer(t, "weak password", change(current.auth(), "user234", "short"), http.StatusBadRequest, "validation_failed")
+	assertAnswer(t, "no token", change(auth{}, "user234", newPassword), http.StatusUnauthorized, "unauthorized")
+	assertAnswer(t, "key", change(app.asKey(t, org), "user234", newPassword), http.StatusForbidden, "forbidden")
+
+	renewed := sessionFrom(t, change(current.auth(), "user234", newPassword))
+
+	assertOrganization(t, renewed, org)
+	app.assertAlive(t, "renewed session", renewed)
+	app.assertEnded(t, "old tokens of this session", current)
+	app.assertEnded(t, "other session", other)
+	assertAnswer(t, "old password", app.trySignIn(t, testutil.User2.Email, "user234", ""), http.StatusBadRequest, "invalid_credentials")
+	app.assertAlive(t, "new password", app.signIn(t, testutil.User2.Email, newPassword))
+}
+
+// The web app tells the errors of signing in apart by these codes.
+func TestAuth_ErrorCodes(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t) // without email settings
+	app.exec(t, `UPDATE "user" SET email_verified = false WHERE id = $1`, testutil.User2.ID)
+	unknown := strings.Repeat("a", 64)
+
+	for _, r := range []struct {
+		path, body string
+		wantStatus int
+		wantCode   string
+	}{
+		{"signin", `{"email":"user1@gosign.local","password":"wrong"}`, http.StatusBadRequest, "invalid_credentials"},
+		{"signin", `{"email":"nobody@gosign.local","password":"wrong"}`, http.StatusBadRequest, "invalid_credentials"},
+		{"signin", `{"email":"user2@gosign.local","password":"user234"}`, http.StatusBadRequest, "email_not_verified"},
+		{"signup", `{"email":"new@example.com","password":"SecureP@ss1","first_name":"New","last_name":"User"}`, http.StatusServiceUnavailable, "email_not_configured"},
+		{"password/forgot", `{"email":"user1@gosign.local"}`, http.StatusServiceUnavailable, "email_not_configured"},
+		{"password/reset", `{"token":"` + unknown + `","new_password":"SecureP@ss1"}`, http.StatusBadRequest, "token_invalid"},
+		{"refresh", `{"refresh_token":"abc"}`, http.StatusUnauthorized, "token_invalid"},
+	} {
+		app.assert(t, auth{}, http.MethodPost, "/v1/auth/"+r.path, r.body, r.wantStatus, r.wantCode)
+	}
+	app.assert(t, auth{}, http.MethodGet, "/v1/auth/verify-email?token="+unknown, "", http.StatusBadRequest, "token_invalid")
+}

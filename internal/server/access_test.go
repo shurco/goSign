@@ -5,14 +5,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
-	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -37,30 +34,16 @@ func TestProtected_RemovedMember(t *testing.T) {
 	app := newAccessApp(t)
 	org := app.organization(t, models.OrganizationRoleMember)
 
-	user, err := queries.DB.GetUserByID(t.Context(), testutil.User2.ID)
-	if err != nil {
-		t.Fatalf("get user: %v", err)
-	}
-	access, refresh, err := services.IssueAuthTokens(user, org, time.Now())
-	if err != nil {
-		t.Fatalf("issue tokens: %v", err)
-	}
-	member := auth{"Authorization", "Bearer " + access}
+	s := issue(t, org)
+	member := s.auth()
 	app.assert(t, member, http.MethodGet, "/v1/templates/search", "", http.StatusOK, "")
 
-	if err := queries.NewOrganizationQueries(app.pool).RemoveOrganizationMember(t.Context(), org, user.ID); err != nil {
+	if err := queries.NewOrganizationQueries(app.pool).RemoveOrganizationMember(t.Context(), org, testutil.User2.ID); err != nil {
 		t.Fatalf("remove member: %v", err)
 	}
 	app.assert(t, member, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "session_revoked")
 
-	refreshed := app.send(t, auth{}, http.MethodPost, "/v1/auth/refresh", `{"refresh_token":"`+refresh+`"}`)
-	var tokens struct {
-		AccessToken string `json:"access_token"`
-	}
-	if err := json.Unmarshal(refreshed.Data, &tokens); err != nil {
-		t.Fatalf("refresh: %d %s", refreshed.status, refreshed.body)
-	}
-	app.assert(t, auth{"Authorization", "Bearer " + tokens.AccessToken}, http.MethodGet, "/v1/templates/search", "", http.StatusOK, "")
+	app.assertAlive(t, "refreshed session", sessionFrom(t, app.refresh(t, s.Refresh)))
 }
 
 func TestProtected_ArchivedOrg(t *testing.T) {
@@ -86,15 +69,9 @@ func TestProtected_ArchivedUser(t *testing.T) {
 	app.assert(t, user, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "session_revoked")
 }
 
-// A refresh token names neither the user nor the organization in the claims of an access token.
 func TestProtected_TokenWithoutOrganization(t *testing.T) {
 	app := newAccessApp(t)
-	refresh, err := middleware.CreateRefreshToken(testutil.User1.ID)
-	if err != nil {
-		t.Fatalf("create token: %v", err)
-	}
 
-	app.assert(t, auth{"Authorization", "Bearer " + refresh}, http.MethodGet, "/v1/users/me", "", http.StatusUnauthorized, "unauthorized")
 	app.assert(t, as(t, testutil.FixtureUser{ID: testutil.User1.ID}, ""), http.MethodGet, "/v1/users/me", "", http.StatusUnauthorized, "unauthorized")
 }
 

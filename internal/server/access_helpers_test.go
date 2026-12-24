@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"net/http/httptest"
@@ -39,7 +40,7 @@ type auth struct{ name, value string }
 func as(t *testing.T, user testutil.FixtureUser, orgID string) auth {
 	t.Helper()
 
-	token, err := middleware.CreateTokenWithOrg(&models.User{ID: user.ID, AccountID: user.AccountID}, orgID)
+	token, _, err := middleware.NewToken(middleware.TokenAccess, user.ID, cmp.Or(orgID, user.AccountID), 1)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}

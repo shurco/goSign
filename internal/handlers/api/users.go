@@ -8,7 +8,11 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -60,7 +64,65 @@ func (h *UserHandler) GetCurrentUser(c fiber.Ctx) error {
 	})
 }
 
+// ChangePassword sets a new password. It ends all sessions of the user; the caller goes on
+// with the returned token pair, in the same organization.
+// @Summary Change the own password
+// @Description Set a new password, end all sessions and get new tokens
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param request body models.ChangePassword true "Current and new password"
+// @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
+// @Failure 401 {object} map[string]any
+// @Failure 500 {object} map[string]any
+// @Router /v1/users/me/password [post]
+func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
+	var req models.ChangePassword
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	if err := webutil.ValidateStruct(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	principal := authz.From(c)
+	user, err := h.userQueries.GetUserByID(c.Context(), principal.UserID)
+	if err != nil {
+		return err
+	}
+	if !password.ComparePasswords(user.Password, req.CurrentPassword) {
+		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeCurrentPasswordInvalid, "The current password is wrong")
+	}
+
+	hashedPassword, err := password.GeneratePassword(req.NewPassword)
+	if err != nil {
+		return err
+	}
+	sessionVersion, err := h.userQueries.UpdatePassword(c.Context(), user.ID, hashedPassword, user.SessionVersion)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return middleware.ErrSessionEnded
+	}
+	if err != nil {
+		return err
+	}
+
+	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), user.ID, principal.OrgID, sessionVersion)
+	if err != nil {
+		return err
+	}
+
+	log.Info().Str("user_id", user.ID).Msg("Password changed")
+
+	return webutil.Response(c, fiber.StatusOK, "Password changed", map[string]string{
+		"access_token":  accessToken,
+		"refresh_token": refreshToken,
+		"token_type":    "Bearer",
+	})
+}
+
 // RegisterRoutes registers user routes
 func (h *UserHandler) RegisterRoutes(router fiber.Router) {
 	router.Get("/me", authz.Require(authz.ProfileManage), h.GetCurrentUser)
+	router.Post("/me/password", authz.Require(authz.ProfileManage), h.ChangePassword)
 }

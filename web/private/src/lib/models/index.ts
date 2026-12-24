@@ -116,6 +116,13 @@ export interface ResetPassword {
   new_password: string;
 }
 /**
+ * ChangePassword represents a change of the own password
+ */
+export interface ChangePassword {
+  current_password: string;
+  new_password: string;
+}
+/**
  * VerifyEmail represents email verification request
  */
 export interface VerifyEmail {
@@ -566,16 +573,6 @@ export type UserRole = number; /* int */
 export const UserRoleUser: UserRole = 1; // Regular user with basic permissions
 export const UserRoleModerator: UserRole = 2; // Moderator with extended permissions
 export const UserRoleAdmin: UserRole = 3; // Administrator with full access
-/**
- * User is ...
- */
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  password: string;
-  CreatedAt: any /* time.Time */;
-}
 
 //////////
 // source: verify.go

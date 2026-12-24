@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import * as NProgress from "nprogress";
   import { beforeNavigate, afterNavigate, goto } from "$app/navigation";
-  import { setAuthNavigate } from "@/utils/auth";
+  import { setAuthNavigate, userChanged } from "@/utils/auth";
   import "@/assets/app.css";
 
   let { children }: { children?: Snippet } = $props();
@@ -24,5 +24,13 @@
     import("virtual:svg-icons-register");
   });
 </script>
+
+<svelte:window
+  onstorage={(event) => {
+    if (userChanged(event)) {
+      window.location.reload();
+    }
+  }}
+/>
 
 {@render children?.()}
