@@ -273,9 +273,9 @@ func ResetPassword(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	// Mark token as used
-	if err := queries.DB.MarkPasswordResetTokenAsUsed(ctx, request.Token); err != nil {
-		logging.Log.Err(err).Msg("Failed to mark token as used")
+	// The other links in the mailbox must not change the new password.
+	if err := queries.DB.MarkUserPasswordResetTokensAsUsed(ctx, userID); err != nil {
+		logging.Log.Err(err).Msg("Failed to mark tokens as used")
 	}
 
 	logging.Log.Info().Str("user_id", userID).Msg("Password reset successfully")

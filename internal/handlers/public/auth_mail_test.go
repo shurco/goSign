@@ -96,10 +96,10 @@ func verifyEmailStatus(t *testing.T, token string) int {
 	return resp.StatusCode
 }
 
-func ageVerificationTokens(t *testing.T, pool *pgxpool.Pool) {
+func ageTokens(t *testing.T, pool *pgxpool.Pool, table string) {
 	t.Helper()
 
-	if _, err := pool.Exec(t.Context(), `UPDATE email_verification_token SET created_at = created_at - interval '61 seconds'`); err != nil {
+	if _, err := pool.Exec(t.Context(), `UPDATE `+table+` SET created_at = created_at - interval '61 seconds'`); err != nil {
 		t.Fatalf("age tokens: %v", err)
 	}
 }
@@ -195,13 +195,13 @@ func TestSignIn_ResendsLinkOncePerMinute(t *testing.T) {
 	signIn()
 	assertVerificationsSent(t, mailer, 1)
 
-	ageVerificationTokens(t, pool)
+	ageTokens(t, pool, "email_verification_token")
 	signIn()
 	assertVerificationsSent(t, mailer, 2)
 	signIn()
 	assertVerificationsSent(t, mailer, 2)
 
-	ageVerificationTokens(t, pool)
+	ageTokens(t, pool, "email_verification_token")
 	status, body := postJSON(t, SignIn, `{"email":"`+signUpEmail+`","password":"WrongP@ss1"}`)
 	assertResponse(t, status, body, http.StatusBadRequest, "Invalid email or password")
 	assertVerificationsSent(t, mailer, 2)
@@ -264,5 +264,82 @@ func TestForgotPassword_SendsLinkInBackground(t *testing.T) {
 	}
 
 	status, body := postJSON(t, ResetPassword, `{"token":"`+mail.token+`","new_password":"BrandNewP@ss1"}`)
+	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
+}
+
+func assertResetsSent(t *testing.T, m *stubAuthMailer, want int) {
+	t.Helper()
+
+	if got := len(m.resets); got != want {
+		t.Fatalf("password reset emails = %d, want %d", got, want)
+	}
+}
+
+func TestSendPasswordReset_OncePerMinute(t *testing.T) {
+	pool := useTestDB(t)
+	mailer := useAuthMailer(t)
+	mailer.resets = make(chan sentMail, 10)
+
+	// A refused email must not block the next request.
+	mailer.err = errors.New("smtp refused")
+	sendPasswordReset(testutil.User1.Email)
+	assertResetsSent(t, mailer, 1)
+	mailer.err = nil
+	sendPasswordReset(testutil.User1.Email)
+	assertResetsSent(t, mailer, 2)
+
+	sendPasswordReset(testutil.User1.Email)
+	assertResetsSent(t, mailer, 2)
+	sendPasswordReset(testutil.User2.Email)
+	assertResetsSent(t, mailer, 3)
+
+	ageTokens(t, pool, "password_reset_token")
+	sendPasswordReset(testutil.User1.Email)
+	assertResetsSent(t, mailer, 4)
+}
+
+func TestSendPasswordReset_Concurrent(t *testing.T) {
+	useTestDB(t)
+	mailer := useAuthMailer(t)
+	mailer.resets = make(chan sentMail, 10)
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			<-start
+			sendPasswordReset(testutil.User1.Email)
+		})
+	}
+	close(start)
+	wg.Wait()
+
+	assertResetsSent(t, mailer, 1)
+}
+
+func TestResetPassword_RetiresAllUserTokens(t *testing.T) {
+	useTestDB(t)
+	newToken := func(userID string) string {
+		t.Helper()
+		token, err := queries.DB.CreatePasswordResetToken(t.Context(), userID, time.Hour)
+		if err != nil {
+			t.Fatalf("create token: %v", err)
+		}
+		return token
+	}
+	reset := func(token string) (int, string) {
+		t.Helper()
+		return postJSON(t, ResetPassword, `{"token":"`+token+`","new_password":"BrandNewP@ss1"}`)
+	}
+	used, unused, foreign := newToken(testutil.User1.ID), newToken(testutil.User1.ID), newToken(testutil.User2.ID)
+
+	status, body := reset(used)
+	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
+
+	for _, token := range []string{used, unused} {
+		status, body = reset(token)
+		assertResponse(t, status, body, http.StatusBadRequest, "Invalid or expired token")
+	}
+	status, body = reset(foreign)
 	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
 }
