@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,8 +15,11 @@ import (
 
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/gosign/pkg/notification"
 )
 
 type link struct {
@@ -93,15 +97,13 @@ func TestDocuments_ForeignOrg(t *testing.T) {
 		for object, ids := range map[string][2]string{
 			"foreign": {foreign.ID, foreign.Links[0].ID}, "missing": {uuid.NewString(), uuid.NewString()}, "not an id": {"abc", "abc"},
 		} {
-			document, signer := `{"submission_id":"`+ids[0]+`"}`, `{"submitter_id":"`+ids[1]+`","reason":"no","fields":{"a":"b"}}`
+			document, signer := `{"submission_id":"`+ids[0]+`"}`, `{"submitter_id":"`+ids[1]+`"}`
 			for _, r := range []struct{ method, path, body string }{
 				{http.MethodGet, "/v1/submissions/" + ids[0], ""},
 				{http.MethodPost, "/v1/submissions/send", document},
 				{http.MethodPost, "/v1/submissions/expire", document},
 				{http.MethodGet, "/v1/submitters/" + ids[1], ""},
 				{http.MethodPost, "/v1/submitters/resend", signer},
-				{http.MethodPost, "/v1/submitters/decline", signer},
-				{http.MethodPost, "/v1/submitters/complete", signer},
 				{http.MethodGet, "/v1/signing-links/" + ids[0], ""},
 				{http.MethodGet, "/v1/signing-links/" + ids[0] + "/document", ""},
 			} {
@@ -181,30 +183,59 @@ func TestDocuments_KeyGetsFinishedPDF(t *testing.T) {
 	app.assert(t, app.asKey(t, testutil.User1.AccountID), http.MethodGet, path, "", http.StatusNotFound, "not_found")
 }
 
-// The events of these actions used to be lost.
-func TestDocuments_ActionsStoreEvents(t *testing.T) {
+// Only the signer signs or declines, through the public link.
+func TestSubmitters_OthersCannotSign(t *testing.T) {
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)
 
-	for i, action := range []string{"complete", "decline"} {
-		body := `{"submitter_id":"` + doc.Links[i].ID + `","fields":{"a":"b"}}`
-		app.assert(t, admin, http.MethodPost, "/v1/submitters/"+action, body, http.StatusOK, "")
+	senders := map[string]auth{"member": admin, "key": app.asKey(t, testutil.AdminUser.AccountID)}
+	before := app.documentData(t)
+	for name, sender := range senders {
+		for _, action := range []string{"complete", "decline"} {
+			body := `{"submitter_id":"` + doc.Links[0].ID + `","reason":"no","fields":{"a":"b"}}`
+			if got := app.send(t, sender, http.MethodPost, "/v1/submitters/"+action, body); got.status != http.StatusNotFound || got.Code != "not_found" {
+				t.Errorf("%s: %s: %d %s, want 404", name, action, got.status, got.body)
+			}
+		}
 	}
-	app.assert(t, admin, http.MethodPost, "/v1/submissions/expire", `{"submission_id":"`+doc.ID+`"}`, http.StatusOK, "")
+	if app.documentData(t) != before {
+		t.Error("the signer was changed")
+	}
+}
+
+type sentMail struct{}
+
+func (sentMail) Type() models.NotificationType                    { return models.NotificationTypeEmail }
+func (sentMail) Send(context.Context, *models.Notification) error { return nil }
+
+func TestDocuments_ActionsStoreEvents(t *testing.T) {
+	app := newAccessApp(t)
+	org := testutil.AdminUser.AccountID
+	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
+	mail := notification.NewService()
+	mail.RegisterProvider(sentMail{})
+	service := submission.NewService(queries.NewSubmissionRepository(app.pool), mail, nil)
+
+	for name, action := range map[string]func() error{
+		"send":   func() error { return service.Send(t.Context(), org, doc.ID) },
+		"resend": func() error { return service.ResendInvitation(t.Context(), org, doc.Links[1].ID) },
+		"expire": func() error { return service.Expire(t.Context(), org, doc.ID) },
+	} {
+		if err := action(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 
 	want := []string{
 		"submission.created submission " + doc.ID + " " + testutil.AdminUser.ID,
 		"submission.expired submission " + doc.ID,
-		"submitter.completed submitter " + doc.Links[0].ID,
-		"submitter.declined submitter " + doc.Links[1].ID,
+		"submitter.sent submitter " + doc.Links[0].ID, // the first signer: the order is sequential
+		"submitter.sent submitter " + doc.Links[1].ID,
 	}
+	slices.Sort(want)
 	if got := app.events(t); !slices.Equal(got, want) {
 		t.Errorf("events = %q, want %q", got, want)
-	}
-	var answer string
-	if err := app.pool.QueryRow(t.Context(), `SELECT metadata->'fields'->>'a' FROM submitter WHERE id = $1`, doc.Links[0].ID).Scan(&answer); err != nil || answer != "b" {
-		t.Errorf("answer = %q, %v, want it stored", answer, err)
 	}
 }
 

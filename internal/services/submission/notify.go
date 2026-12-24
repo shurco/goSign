@@ -40,7 +40,7 @@ func (s *Service) sendInvitation(ctx context.Context, orgID string, submitter *m
 		}
 	}
 
-	s.logEvent(ctx, orgID, models.EventSubmitterSent, "", "submitter", submitter.ID, nil)
+	s.logEvent(ctx, orgID, models.EventSubmitterSent, "", "submitter", submitter.ID)
 
 	return nil
 }
@@ -62,30 +62,14 @@ func (s *Service) sendWebhook(ctx context.Context, orgID, eventType string, subm
 	})
 }
 
-// createNotification creates a notification with common fields
-func (s *Service) createNotification(template, subject string, context map[string]any, relatedType, relatedID string) *models.Notification {
-	return &models.Notification{
-		ID:          uuid.New().String(),
-		Type:        models.NotificationTypeEmail,
-		Template:    template,
-		Subject:     subject,
-		Context:     context,
-		Status:      models.NotificationStatusPending,
-		RelatedType: relatedType,
-		RelatedID:   &relatedID,
-		CreatedAt:   time.Now(),
-	}
-}
-
 // logEvent stores an event. The action has already happened, so a failure only goes to the log.
-func (s *Service) logEvent(ctx context.Context, orgID, eventType, actorID, resourceType, resourceID string, metadata map[string]any) {
+func (s *Service) logEvent(ctx context.Context, orgID, eventType, actorID, resourceType, resourceID string) {
 	err := s.repo.CreateEvent(ctx, orgID, &models.Event{
 		ID:           uuid.New().String(),
 		Type:         eventType,
 		ActorID:      actorID,
 		ResourceType: resourceType,
 		ResourceID:   resourceID,
-		Metadata:     metadata,
 		CreatedAt:    time.Now(),
 	})
 	if err != nil {

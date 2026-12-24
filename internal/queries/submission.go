@@ -142,7 +142,7 @@ func (r *SubmissionRepository) UpdateSubmissionState(ctx context.Context, orgID,
 		SET
 			preferences = preferences || jsonb_build_object('state', $3::text),
 			archived_at = CASE
-				WHEN $3::text IN ('expired', 'cancelled') THEN NOW()
+				WHEN $3::text = 'expired' THEN NOW()
 				ELSE archived_at
 			END,
 			updated_at = NOW()

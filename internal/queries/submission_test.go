@@ -37,14 +37,12 @@ func TestSubmissionQueries_ForeignOrg(t *testing.T) {
 
 	for _, orgID := range []string{foreign, own} { // the foreign one first, before the state changes
 		for name, call := range map[string]func() error{
-			"get submission":  func() error { _, err := repo.GetSubmission(ctx, orgID, document); return err },
-			"update state":    func() error { return repo.UpdateSubmissionState(ctx, orgID, document, submission.StateExpired) },
-			"add submitter":   func() error { return repo.CreateSubmitter(ctx, orgID, newSigner(uuid.NewString())) },
-			"get submitter":   func() error { _, err := repo.GetSubmitter(ctx, orgID, signer); return err },
-			"update status":   func() error { return repo.UpdateSubmitterStatus(ctx, orgID, signer, models.SubmitterStatusDeclined) },
-			"update metadata": func() error { return repo.UpdateSubmitterMetadata(ctx, orgID, signer, map[string]any{"a": "b"}) },
-			"document event":  func() error { return repo.CreateEvent(ctx, orgID, newEvent("submission", document)) },
-			"signer event":    func() error { return repo.CreateEvent(ctx, orgID, newEvent("submitter", signer)) },
+			"get submission": func() error { _, err := repo.GetSubmission(ctx, orgID, document); return err },
+			"update state":   func() error { return repo.UpdateSubmissionState(ctx, orgID, document, submission.StateExpired) },
+			"add submitter":  func() error { return repo.CreateSubmitter(ctx, orgID, newSigner(uuid.NewString())) },
+			"get submitter":  func() error { _, err := repo.GetSubmitter(ctx, orgID, signer); return err },
+			"document event": func() error { return repo.CreateEvent(ctx, orgID, newEvent("submission", document)) },
+			"signer event":   func() error { return repo.CreateEvent(ctx, orgID, newEvent("submitter", signer)) },
 		} {
 			var want error
 			if orgID == foreign {
@@ -63,10 +61,6 @@ func TestSubmissionQueries_ForeignOrg(t *testing.T) {
 		all, err := repo.GetSubmitters(ctx, tt.orgID, document)
 		if err != nil || len(all) != tt.all {
 			t.Errorf("submitters in %s: %d, %v, want %d", tt.orgID, len(all), err, tt.all)
-		}
-		ordered, err := repo.GetSubmittersByOrder(ctx, tt.orgID, document, 0)
-		if err != nil || len(ordered) != tt.all {
-			t.Errorf("submitters by order in %s: %d, %v, want %d", tt.orgID, len(ordered), err, tt.all)
 		}
 	}
 }

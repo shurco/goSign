@@ -18,8 +18,6 @@ func TestSubmitterHandler_NoAuth(t *testing.T) {
 	for _, r := range []struct{ method, path string }{
 		{http.MethodGet, "/submitters/8801767f-d7ed-462f-b278-4b2461724c97"},
 		{http.MethodPost, "/submitters/resend"},
-		{http.MethodPost, "/submitters/decline"},
-		{http.MethodPost, "/submitters/complete"},
 	} {
 		resp, err := app.Test(httptest.NewRequest(r.method, r.path, nil))
 		if err != nil {
