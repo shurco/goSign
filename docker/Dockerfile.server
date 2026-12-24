@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/gosign-server ./cmd/server
 
 ### Runtime stage
-FROM alpine:3.21
+FROM alpine:3.25
 
 # font-liberation: without it pdftoppm drops text set in fonts a PDF does not embed.
 RUN apk add --no-cache ca-certificates tzdata poppler-utils font-liberation && \
