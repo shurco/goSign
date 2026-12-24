@@ -89,7 +89,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 	// Ensure template exists (and get current name)
 	existing, err := h.templateQueries.Template(c.Context(), orgID, templateID)
 	if err != nil {
-		return templateFailure(c, err, "Template not found", "Failed to retrieve template")
+		return queryFailure(c, err, "Template not found", "Failed to retrieve template")
 	}
 
 	// Determine base schema (append mode keeps existing pages)

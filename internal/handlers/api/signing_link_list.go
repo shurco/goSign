@@ -23,9 +23,9 @@ type ListSigningLinksItem struct {
 	Links          []CreatedSubmitterLink `json:"links"`
 }
 
-// List returns submissions created via direct-link flow, including signer status and links.
-// @Summary List direct-link signings
-// @Description Returns direct-link submissions created by the current user, including per-submitters' status and generated signing links.
+// List returns the submissions of the organization, whoever created them, including signer status and links.
+// @Summary List signings
+// @Description Returns the submissions of the organization, including per-submitters' status and generated signing links.
 // @Tags signing-links
 // @Produce json
 // @Param page query int false "Page number" default(1)
@@ -87,12 +87,11 @@ func (h *SigningLinkHandler) List(c fiber.Ctx) error {
 		FROM submission sub
 		JOIN template t ON t.id = sub.template_id
 		JOIN submitter s ON s.submission_id = sub.id
-		WHERE sub.created_by_user_id = NULLIF($1, '')::uuid
-		  AND COALESCE(sub.source, '') = 'direct_link'
+		WHERE sub.organization_id = $1
 		GROUP BY sub.id, sub.template_id, t.name, sub.created_at
 		ORDER BY sub.created_at DESC
 		LIMIT $2 OFFSET $3
-	`, authz.From(c).UserID, pageSize, offset)
+	`, authz.From(c).OrgID, pageSize, offset)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load signings", nil)
 	}

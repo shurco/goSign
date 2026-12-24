@@ -122,7 +122,6 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	var total int
 	err := q.QueryRow(ctx, countQuery, args...).Scan(&total)
 	if err != nil {
-		logging.Log.Err(err)
 		return nil, err
 	}
 
@@ -168,7 +167,6 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 
 	rows, err := q.Query(ctx, dataQuery, args...)
 	if err != nil {
-		logging.Log.Err(err)
 		return nil, err
 	}
 	defer rows.Close()
@@ -198,7 +196,6 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 			&isUserFavorite,
 		)
 		if err != nil {
-			logging.Log.Err(err)
 			return nil, err
 		}
 

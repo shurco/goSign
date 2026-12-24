@@ -1,36 +1,33 @@
 package api
 
 import (
-	"database/sql"
 	"errors"
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// ResourceHandler generic CRUD handler for resources
-type ResourceHandler[T any] struct {
-	resourceName string
-	repository   ResourceRepository[T]
+const invalidText = "22P02" // the code of PostgreSQL for a value that is not a UUID
+
+// isNotFound reports whether a query failed because the organization has no such object, also
+// when the id from the body cannot be the id of anything.
+func isNotFound(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return errors.Is(err, pgx.ErrNoRows) || ok && pgErr.Code == invalidText
 }
 
-// ResourceRepository interface for working with resources
-type ResourceRepository[T any] interface {
-	List(page, pageSize int, filters map[string]string) ([]T, int, error)
-	Get(id string) (*T, error)
-}
-
-// NewResourceHandler creates new generic handler
-func NewResourceHandler[T any](resourceName string, repo ResourceRepository[T]) *ResourceHandler[T] {
-	return &ResourceHandler[T]{
-		resourceName: resourceName,
-		repository:   repo,
+// queryFailure answers a failed query: 404 if the organization has no such object.
+func queryFailure(c fiber.Ctx, err error, notFound, failed string) error {
+	if isNotFound(err) {
+		return webutil.Response(c, fiber.StatusNotFound, notFound, nil)
 	}
+	log.Error().Err(err).Str("path", c.Path()).Msg(failed)
+	return webutil.Response(c, fiber.StatusInternalServerError, failed, nil)
 }
 
 // pageParams reads the number and the size of the page from the query.
@@ -54,67 +51,4 @@ func pageOf[T any](items []T, total, page, pageSize int) map[string]any {
 		"page_size":   pageSize,
 		"total_pages": (total + pageSize - 1) / pageSize,
 	}
-}
-
-// List returns paginated list of resources
-// @Summary List resources
-// @Description Returns a paginated list of the configured resource. Supports `page`, `page_size` and any extra query parameters as filters.
-// @Tags {resourceName}
-// @Param page query int false "Page number" default(1)
-// @Param page_size query int false "Page size" default(20)
-// @Success 200 {object} map[string]any
-// @Router /{resourceName} [get]
-func (h *ResourceHandler[T]) List(c fiber.Ctx) error {
-	page, pageSize := pageParams(c)
-
-	// Collect filters
-	filters := make(map[string]string)
-	for key, value := range c.RequestCtx().QueryArgs().All() {
-		keyStr := string(key)
-		// Skip pagination parameters
-		if keyStr != "page" && keyStr != "page_size" {
-			filters[keyStr] = string(value)
-		}
-	}
-
-	// Get data from repository
-	items, total, err := h.repository.List(page, pageSize, filters)
-	if err != nil {
-		log.Error().Err(err).Str("resource", h.resourceName).Msg("Failed to list resources")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to retrieve "+h.resourceName, nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, h.resourceName, pageOf(items, total, page, pageSize))
-}
-
-// Get returns resource by ID
-// @Summary Get resource by ID
-// @Description Returns a single resource item by its ID.
-// @Tags {resourceName}
-// @Param id path string true "Resource ID"
-// @Success 200 {object} T
-// @Failure 404 {object} map[string]any
-// @Router /{resourceName}/{id} [get]
-func (h *ResourceHandler[T]) Get(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "ID is required", nil)
-	}
-
-	item, err := h.repository.Get(id)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, h.resourceName+" not found", nil)
-		}
-		log.Error().Err(err).Str("resource", h.resourceName).Str("id", id).Msg("Failed to get resource")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to retrieve "+h.resourceName, nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, h.resourceName, item)
-}
-
-// RegisterRoutes registers the reading routes of the resource with the action they require
-func (h *ResourceHandler[T]) RegisterRoutes(router fiber.Router, read authz.Action) {
-	router.Get("/", authz.Require(read), h.List)
-	router.Get("/:id", authz.Require(read), h.Get)
 }

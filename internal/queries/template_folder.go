@@ -5,13 +5,12 @@ import (
 	"database/sql"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/logging"
 )
 
 // CreateTemplateFolder creates a new template folder in the organization
 func (q *TemplateQueries) CreateTemplateFolder(ctx context.Context, orgID string, folder *models.TemplateFolder) error {
 	folder.OrganizationID = orgID
-	return q.changeOne(ctx, `
+	return changeOne(ctx, q.Pool, `
 		INSERT INTO "template_folder" ("id", "name", "organization_id", "created_at", "updated_at")
 		VALUES ($1, $2, $3, $4, $5)
 	`, folder.ID, folder.Name, orgID, folder.CreatedAt, folder.UpdatedAt)
@@ -34,7 +33,6 @@ func (q *TemplateQueries) GetTemplateFolders(ctx context.Context, orgID string) 
 
 	rows, err := q.Query(ctx, query, orgID)
 	if err != nil {
-		logging.Log.Err(err)
 		return nil, err
 	}
 	defer rows.Close()
@@ -52,7 +50,6 @@ func (q *TemplateQueries) GetTemplateFolders(ctx context.Context, orgID string) 
 			&folder.UpdatedAt,
 		)
 		if err != nil {
-			logging.Log.Err(err)
 			return nil, err
 		}
 		if parentID.Valid {
@@ -70,7 +67,7 @@ func (q *TemplateQueries) GetTemplateFolders(ctx context.Context, orgID string) 
 
 // UpdateTemplateFolder renames a template folder of the organization
 func (q *TemplateQueries) UpdateTemplateFolder(ctx context.Context, orgID, folderID, name string) error {
-	return q.changeOne(ctx, `
+	return changeOne(ctx, q.Pool, `
 		UPDATE "template_folder"
 		SET "name" = $3, "updated_at" = NOW()
 		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
@@ -80,7 +77,7 @@ func (q *TemplateQueries) UpdateTemplateFolder(ctx context.Context, orgID, folde
 // DeleteTemplateFolder deletes a template folder of the organization. The foreign key moves its
 // templates to the root.
 func (q *TemplateQueries) DeleteTemplateFolder(ctx context.Context, orgID, folderID string) error {
-	return q.changeOne(ctx, `
+	return changeOne(ctx, q.Pool, `
 		DELETE FROM "template_folder" WHERE "id" = $1 AND "organization_id" = $2
 	`, folderID, orgID)
 }
@@ -88,7 +85,7 @@ func (q *TemplateQueries) DeleteTemplateFolder(ctx context.Context, orgID, folde
 // MoveTemplateToFolder moves a template to another folder of the organization, or to the root if
 // folderID is empty. It gives pgx.ErrNoRows if the organization has no such template or folder.
 func (q *TemplateQueries) MoveTemplateToFolder(ctx context.Context, orgID, templateID, folderID string) error {
-	return q.changeOne(ctx, `
+	return changeOne(ctx, q.Pool, `
 		UPDATE "template"
 		SET "folder_id" = NULLIF($3, '')::uuid, "updated_at" = NOW()
 		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL

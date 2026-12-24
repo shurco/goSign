@@ -10,16 +10,16 @@ import (
 )
 
 // DownloadCompletedDocument downloads the final PDF for a completed submission.
-// Only the creator of the submission can download it.
+// Every member of the organization that may read documents can download it.
 //
 // @Summary Download completed document
-// @Description Downloads the completed PDF document for a direct-link submission. Only the submission creator can download it and the submission must be fully completed.
+// @Description Downloads the completed PDF document for a submission of the organization. The submission must be fully completed.
 // @Tags signing-links
 // @Produce application/pdf
 // @Param submission_id path string true "Submission ID"
 // @Success 200 {file} file
-// @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
 // @Router /v1/signing-links/{submission_id}/document [get]
 func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 	submissionID := c.Params("submission_id")
@@ -30,16 +30,16 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Document builder not configured", nil)
 	}
 
-	// Ensure ownership.
+	// Ensure the submission belongs to the organization.
 	var ok bool
 	err := h.pool.QueryRow(c.Context(), `
 		SELECT EXISTS(
 			SELECT 1
 			FROM submission
 			WHERE id = $1
-			  AND created_by_user_id = NULLIF($2, '')::uuid
+			  AND organization_id = $2
 		)
-	`, submissionID, authz.From(c).UserID).Scan(&ok)
+	`, submissionID, authz.From(c).OrgID).Scan(&ok)
 	if err != nil || !ok {
 		return webutil.Response(c, fiber.StatusNotFound, "Submission not found", nil)
 	}

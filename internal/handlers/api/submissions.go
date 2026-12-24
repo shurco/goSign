@@ -1,30 +1,49 @@
 package api
 
 import (
-	"errors"
+	"fmt"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 // SubmissionHandler handles requests to submissions
 type SubmissionHandler struct {
-	*ResourceHandler[models.Submission] // embed generic CRUD
-	submissionService                   *submission.Service
+	repo              *queries.SubmissionRepository
+	submissionService *submission.Service
 }
 
 // NewSubmissionHandler creates new handler
-func NewSubmissionHandler(repo ResourceRepository[models.Submission], submissionService *submission.Service) *SubmissionHandler {
-	return &SubmissionHandler{
-		ResourceHandler:   NewResourceHandler("submission", repo),
-		submissionService: submissionService,
+func NewSubmissionHandler(repo *queries.SubmissionRepository, submissionService *submission.Service) *SubmissionHandler {
+	return &SubmissionHandler{repo: repo, submissionService: submissionService}
+}
+
+// Get returns a submission of the organization
+// @Summary Get submission by ID
+// @Tags submissions
+// @Produce json
+// @Param id path string true "Submission ID"
+// @Success 200 {object} models.Submission
+// @Failure 404 {object} map[string]any
+// @Router /v1/submissions/{id} [get]
+func (h *SubmissionHandler) Get(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
 	}
+
+	item, err := h.repo.GetSubmission(c.Context(), authz.From(c).OrgID, id)
+	if err != nil {
+		return queryFailure(c, err, "Submission not found", "Failed to retrieve submission")
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "submission", item)
 }
 
 // SendRequest request body for sending submission
@@ -41,6 +60,7 @@ type SendRequest struct {
 // @Param body body SendRequest true "Send request"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /api/submissions/send [post]
 func (h *SubmissionHandler) Send(c fiber.Ctx) error {
 	var req SendRequest
@@ -52,9 +72,8 @@ func (h *SubmissionHandler) Send(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
 	}
 
-	if err := h.submissionService.Send(c.Context(), req.SubmissionID); err != nil {
-		log.Error().Err(err).Str("submission_id", req.SubmissionID).Msg("Failed to send submission")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to send submission", nil)
+	if err := h.submissionService.Send(c.Context(), authz.From(c).OrgID, req.SubmissionID); err != nil {
+		return queryFailure(c, fmt.Errorf("submission %s: %w", req.SubmissionID, err), "Submission not found", "Failed to send submission")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "submission_sent", map[string]any{
@@ -110,7 +129,6 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 	for _, submitterData := range req.Submitters {
 		// Create submission
 		input := submission.CreateSubmissionInput{
-			OrgID:       principal.OrgID,
 			TemplateID:  req.TemplateID,
 			CreatedByID: principal.UserID,
 			SigningMode: req.SigningMode,
@@ -123,8 +141,8 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 			},
 		}
 
-		sub, err := h.submissionService.Create(c.Context(), input)
-		if errors.Is(err, pgx.ErrNoRows) {
+		sub, err := h.submissionService.Create(c.Context(), principal.OrgID, input)
+		if len(createdIDs) == 0 && isNotFound(err) { // the first insert checks the template
 			return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 		}
 		if err != nil {
@@ -133,7 +151,7 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 		}
 
 		// Send immediately
-		if err := h.submissionService.Send(c.Context(), sub.ID); err != nil {
+		if err := h.submissionService.Send(c.Context(), principal.OrgID, sub.ID); err != nil {
 			log.Error().Err(err).Str("submission_id", sub.ID).Msg("Failed to send submission in bulk")
 		}
 
@@ -161,6 +179,7 @@ type ExpireRequest struct {
 // @Param body body ExpireRequest true "Expire request"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /api/submissions/expire [post]
 func (h *SubmissionHandler) Expire(c fiber.Ctx) error {
 	var req ExpireRequest
@@ -172,9 +191,8 @@ func (h *SubmissionHandler) Expire(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
 	}
 
-	if err := h.submissionService.Expire(c.Context(), req.SubmissionID); err != nil {
-		log.Error().Err(err).Str("submission_id", req.SubmissionID).Msg("Failed to expire submission")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to expire submission", nil)
+	if err := h.submissionService.Expire(c.Context(), authz.From(c).OrgID, req.SubmissionID); err != nil {
+		return queryFailure(c, fmt.Errorf("submission %s: %w", req.SubmissionID, err), "Submission not found", "Failed to expire submission")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "submission_expired", map[string]any{
@@ -185,7 +203,7 @@ func (h *SubmissionHandler) Expire(c fiber.Ctx) error {
 
 // RegisterRoutes registers all routes for submissions
 func (h *SubmissionHandler) RegisterRoutes(router fiber.Router) {
-	h.ResourceHandler.RegisterRoutes(router, authz.DocumentRead)
+	router.Get("/:id", authz.Require(authz.DocumentRead), h.Get)
 
 	// Specific business operations
 	write := authz.Require(authz.DocumentWrite)

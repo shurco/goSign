@@ -6,13 +6,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
 )
 
 // sendInvitation sends an invitation to a submitter
-func (s *Service) sendInvitation(ctx context.Context, submitter *models.Submitter) error {
+func (s *Service) sendInvitation(ctx context.Context, orgID string, submitter *models.Submitter) error {
 	now := time.Now()
 	notification := &models.Notification{
 		ID:        uuid.New().String(),
@@ -39,19 +40,18 @@ func (s *Service) sendInvitation(ctx context.Context, submitter *models.Submitte
 		}
 	}
 
-	_ = s.repo.UpdateSubmitterStatus(ctx, submitter.ID, models.SubmitterStatusOpened)
-	_ = s.logEvent(ctx, models.EventSubmitterSent, "", "submitter", submitter.ID, nil)
+	s.logEvent(ctx, orgID, models.EventSubmitterSent, "", "submitter", submitter.ID, nil)
 
 	return nil
 }
 
-// sendWebhook delivers a submission event to the account's webhooks
-func (s *Service) sendWebhook(ctx context.Context, eventType string, submission *models.Submission) {
-	if s.webhooks == nil || submission.AccountID == "" {
+// sendWebhook delivers a submission event to the webhooks of the organization
+func (s *Service) sendWebhook(ctx context.Context, orgID, eventType string, submission *models.Submission) {
+	if s.webhooks == nil {
 		return
 	}
 
-	s.webhooks.SendEvent(ctx, submission.AccountID, &models.WebhookEvent{
+	s.webhooks.SendEvent(ctx, orgID, &models.WebhookEvent{
 		Type:      eventType,
 		Timestamp: time.Now(),
 		Data: map[string]any{
@@ -77,23 +77,18 @@ func (s *Service) createNotification(template, subject string, context map[strin
 	}
 }
 
-// logEvent logs an event to the database
-func (s *Service) logEvent(ctx context.Context, eventType, actorID, resourceType, resourceID string, metadata map[string]any) error {
-	return s.logEventWithIP(ctx, eventType, actorID, resourceType, resourceID, metadata, "")
-}
-
-// logEventWithIP logs an event to the database with IP address
-func (s *Service) logEventWithIP(ctx context.Context, eventType, actorID, resourceType, resourceID string, metadata map[string]any, ip string) error {
-	event := &models.Event{
+// logEvent stores an event. The action has already happened, so a failure only goes to the log.
+func (s *Service) logEvent(ctx context.Context, orgID, eventType, actorID, resourceType, resourceID string, metadata map[string]any) {
+	err := s.repo.CreateEvent(ctx, orgID, &models.Event{
 		ID:           uuid.New().String(),
 		Type:         eventType,
 		ActorID:      actorID,
 		ResourceType: resourceType,
 		ResourceID:   resourceID,
 		Metadata:     metadata,
-		IP:           ip,
 		CreatedAt:    time.Now(),
+	})
+	if err != nil {
+		log.Error().Err(err).Str("event", eventType).Str("resource_id", resourceID).Msg("Failed to store event")
 	}
-
-	return s.repo.CreateEvent(ctx, event)
 }

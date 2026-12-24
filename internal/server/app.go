@@ -45,9 +45,6 @@ func newApp(d deps) *fiber.App {
 
 	// Initialize submission repository and service
 	submissionRepo := queries.NewSubmissionRepository(d.pool)
-	submissionRepoImpl := &simpleSubmissionRepository{
-		submissionRepo: submissionRepo,
-	}
 
 	notificationService := initNotificationService(settingQueries)
 	public.SetAuthMailer(services.NewAuthMailer(notificationService, d.cfg.AppURL))
@@ -94,8 +91,8 @@ func newApp(d deps) *fiber.App {
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
-		Submissions:    api.NewSubmissionHandler(submissionRepoImpl, submissionService),
-		Submitters:     api.NewSubmitterHandler(queries.NewSubmitterResourceRepository(d.pool), submissionService),
+		Submissions:    api.NewSubmissionHandler(submissionRepo, submissionService),
+		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries),
 		Webhooks:       api.NewWebhookHandler(webhookQueries),
@@ -110,7 +107,7 @@ func newApp(d deps) *fiber.App {
 		I18n:           api.NewI18nHandler(userQueries, organizationQueries),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, userQueries, notificationService, completedDoc, geoLocator, webhookNotifier),
+		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, notificationService, completedDoc, geoLocator, webhookNotifier),
 		Embed:          public.NewEmbedHandler(submissionRepo),
 	}
 
