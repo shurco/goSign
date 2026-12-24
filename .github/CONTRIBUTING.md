@@ -43,8 +43,6 @@ golangci-lint run
 go test ./...
 ```
 
-`golangci-lint` still reports three old findings, in `server.go`, `worker.go` and `crl.go`. Do not add new ones.
-
 Tests that use the database are skipped unless PostgreSQL runs on `localhost:5453`. [docs/TESTING.md](../docs/TESTING.md) shows how to start it.
 
 If you changed the web app, run this in `web/private`:

@@ -329,34 +329,6 @@ func TestPasswordHashing(t *testing.T) {
 	})
 }
 
-func TestValidationHelpers(t *testing.T) {
-	t.Run("validate_signup_data_structure", func(t *testing.T) {
-		validSignup := models.SignUp{
-			Email:     "valid@example.com",
-			Password:  "SecureP@ssw0rd123",
-			FirstName: "John",
-			LastName:  "Doe",
-		}
-
-		// Should have all required fields
-		assert.NotEmpty(t, validSignup.Email)
-		assert.NotEmpty(t, validSignup.Password)
-		assert.NotEmpty(t, validSignup.FirstName)
-		assert.NotEmpty(t, validSignup.LastName)
-	})
-
-	t.Run("validate_signin_data_structure", func(t *testing.T) {
-		validSignin := models.SignIn{
-			Email:    "user@example.com",
-			Password: "password123",
-		}
-
-		// Should have required fields
-		assert.NotEmpty(t, validSignin.Email)
-		assert.NotEmpty(t, validSignin.Password)
-	})
-}
-
 func TestSecurityFeatures(t *testing.T) {
 	useTestDB(t)
 
