@@ -9,12 +9,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
 func TestTemplateHandler_ValidationAndAuth(t *testing.T) {
-	h := NewTemplateHandler(newMemRepo[models.Template](), nil)
+	h := NewTemplateHandler(nil)
 
 	tests := []struct {
 		name         string

@@ -12,12 +12,10 @@ import (
 // memRepo is an in-memory ResourceRepository used by handler tests.
 // It is intentionally minimal but supports:
 // - predictable List ordering (by generated key sort order)
-// - ID generation when item.ID is empty
-// - sql.ErrNoRows / pgx.ErrNoRows on missing Get/Delete/Update
+// - pgx.ErrNoRows on missing Get/Update
 type memRepo[T any] struct {
-	mu     sync.Mutex
-	items  map[string]*T
-	nextID int
+	mu    sync.Mutex
+	items map[string]*T
 }
 
 func newMemRepo[T any]() *memRepo[T] {
@@ -76,26 +74,6 @@ func (r *memRepo[T]) Get(id string) (*T, error) {
 	return &clone, nil
 }
 
-func (r *memRepo[T]) Create(item *T) error {
-	if item == nil {
-		return fmt.Errorf("item is nil")
-	}
-
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	id := getStringField(item, "ID")
-	if id == "" {
-		r.nextID++
-		id = fmt.Sprintf("%d", r.nextID)
-		setStringField(item, "ID", id)
-	}
-
-	clone := *item
-	r.items[id] = &clone
-	return nil
-}
-
 func (r *memRepo[T]) Update(id string, item *T) error {
 	if item == nil {
 		return fmt.Errorf("item is nil")
@@ -114,33 +92,6 @@ func (r *memRepo[T]) Update(id string, item *T) error {
 	clone := *item
 	r.items[id] = &clone
 	return nil
-}
-
-func (r *memRepo[T]) Delete(id string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	if _, ok := r.items[id]; !ok {
-		return pgx.ErrNoRows
-	}
-	delete(r.items, id)
-	return nil
-}
-
-func getStringField[T any](ptr *T, fieldName string) string {
-	v := reflect.ValueOf(ptr)
-	if v.Kind() != reflect.Pointer || v.IsNil() {
-		return ""
-	}
-	e := v.Elem()
-	if e.Kind() != reflect.Struct {
-		return ""
-	}
-	f := e.FieldByName(fieldName)
-	if !f.IsValid() || f.Kind() != reflect.String {
-		return ""
-	}
-	return f.String()
 }
 
 func setStringField[T any](ptr *T, fieldName, val string) {

@@ -89,7 +89,7 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 
 	ctx := c.Context()
 
-	// Fetch submitter + template_id (via submission).
+	// Fetch submitter + the organization of the document (via submission).
 	var (
 		submitterID    string
 		submissionID   string
@@ -101,7 +101,7 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 		declinedAt     *time.Time
 		openedAt       *time.Time
 		updatedAt      time.Time
-		templateID     string
+		organizationID string
 		metaJSONString string
 	)
 
@@ -117,7 +117,7 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 			s.declined_at,
 			s.opened_at,
 			s.updated_at,
-			sub.template_id,
+			sub.organization_id,
 			COALESCE(s.metadata, '{}'::jsonb)::text AS metadata_json
 		FROM submitter s
 		JOIN submission sub ON sub.id = s.submission_id
@@ -134,14 +134,14 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 		&declinedAt,
 		&openedAt,
 		&updatedAt,
-		&templateID,
+		&organizationID,
 		&metaJSONString,
 	)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Submission not found", nil)
 	}
 
-	tpl, err := h.templateQueries.Template(ctx, templateID)
+	tpl, err := h.templateQueries.TemplateForSubmission(ctx, organizationID, submissionID)
 	if err != nil || tpl == nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}

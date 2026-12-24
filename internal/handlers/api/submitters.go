@@ -12,15 +12,21 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// SubmitterRepository reads and changes submitters
+type SubmitterRepository interface {
+	ResourceRepository[models.Submitter]
+	Update(id string, item *models.Submitter) error
+}
+
 // SubmitterHandler handles requests to submitters
 type SubmitterHandler struct {
 	*ResourceHandler[models.Submitter] // embed generic CRUD
 	submissionService                  *submission.Service
-	submitterRepo                      ResourceRepository[models.Submitter]
+	submitterRepo                      SubmitterRepository
 }
 
 // NewSubmitterHandler creates new handler
-func NewSubmitterHandler(repo ResourceRepository[models.Submitter], submissionService *submission.Service) *SubmitterHandler {
+func NewSubmitterHandler(repo SubmitterRepository, submissionService *submission.Service) *SubmitterHandler {
 	return &SubmitterHandler{
 		ResourceHandler:   NewResourceHandler("submitter", repo),
 		submissionService: submissionService,

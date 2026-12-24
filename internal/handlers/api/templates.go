@@ -2,12 +2,15 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
@@ -19,16 +22,74 @@ import (
 
 // TemplateHandler handles requests to templates
 type TemplateHandler struct {
-	*ResourceHandler[models.Template] // embed generic CRUD
-	templateQueries                   *queries.TemplateQueries
+	templateQueries *queries.TemplateQueries
 }
 
 // NewTemplateHandler creates new handler
-func NewTemplateHandler(repo ResourceRepository[models.Template], templateQueries *queries.TemplateQueries) *TemplateHandler {
-	return &TemplateHandler{
-		ResourceHandler: NewResourceHandler("template", repo),
-		templateQueries: templateQueries,
+func NewTemplateHandler(templateQueries *queries.TemplateQueries) *TemplateHandler {
+	return &TemplateHandler{templateQueries: templateQueries}
+}
+
+const invalidText = "22P02" // the code of PostgreSQL for a value that is not a UUID
+
+// templateFailure answers a failed query: 404 if the organization has no such object, also when
+// the id from the body cannot be the id of anything.
+func templateFailure(c fiber.Ctx, err error, notFound, failed string) error {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	if errors.Is(err, pgx.ErrNoRows) || ok && pgErr.Code == invalidText {
+		return webutil.Response(c, fiber.StatusNotFound, notFound, nil)
 	}
+	log.Error().Err(err).Str("path", c.Path()).Msg(failed)
+	return webutil.Response(c, fiber.StatusInternalServerError, failed, nil)
+}
+
+// List returns a page of the templates of the organization
+// @Summary List templates
+// @Description Returns the templates of the organization, the last changed first
+// @Tags templates
+// @Produce json
+// @Param query query string false "Search query"
+// @Param page query int false "Page number" default(1)
+// @Param page_size query int false "Page size" default(20)
+// @Success 200 {object} map[string]any
+// @Router /v1/templates [get]
+func (h *TemplateHandler) List(c fiber.Ctx) error {
+	principal := authz.From(c)
+	page, pageSize := pageParams(c)
+
+	result, err := h.templateQueries.SearchTemplates(c.Context(), principal.OrgID, queries.TemplateSearchRequest{
+		Query:  c.Query("query"),
+		UserID: principal.UserID,
+		Limit:  pageSize,
+		Offset: (page - 1) * pageSize,
+	})
+	if err != nil {
+		return templateFailure(c, err, "Template not found", "Failed to retrieve templates")
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "template", pageOf(result.Templates, result.Total, page, pageSize))
+}
+
+// Get returns a template of the organization
+// @Summary Get template by ID
+// @Tags templates
+// @Produce json
+// @Param id path string true "Template ID"
+// @Success 200 {object} models.Template
+// @Failure 404 {object} map[string]any
+// @Router /v1/templates/{id} [get]
+func (h *TemplateHandler) Get(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+
+	template, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, id)
+	if err != nil {
+		return templateFailure(c, err, "Template not found", "Failed to retrieve template")
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "template", template)
 }
 
 // CreateEmptyTemplateRequest request body for creating empty template
@@ -60,18 +121,17 @@ func (h *TemplateHandler) CreateEmptyTemplate(c fiber.Ctx) error {
 
 	// Create empty template with all required fields
 	template := &models.Template{
-		ID:             uuid.New().String(),
-		Slug:           uuid.New().String(),
-		OrganizationID: authz.From(c).OrgID,
-		Name:           req.Name,
-		Source:         "web", // Required field - source of template creation
-		Submitters:     []models.Submitter{},
-		Fields:         []models.Field{},
-		Schema:         []models.Schema{},
-		Documents:      []models.Document{},
-		Settings:       &models.TemplateSettings{}, // Required field - initialize with default settings
-		CreatedAt:      time.Now(),
-		UpdatedAt:      time.Now(),
+		ID:         uuid.New().String(),
+		Slug:       uuid.New().String(),
+		Name:       req.Name,
+		Source:     "web", // Required field - source of template creation
+		Submitters: []models.Submitter{},
+		Fields:     []models.Field{},
+		Schema:     []models.Schema{},
+		Documents:  []models.Document{},
+		Settings:   &models.TemplateSettings{}, // Required field - initialize with default settings
+		CreatedAt:  time.Now(),
+		UpdatedAt:  time.Now(),
 	}
 
 	// Set category if provided
@@ -79,64 +139,12 @@ func (h *TemplateHandler) CreateEmptyTemplate(c fiber.Ctx) error {
 		template.Category = *req.Category
 	}
 
-	// Save template using templateQueries (repository.Create is not implemented)
-	if err := h.templateQueries.CreateTemplate(c.Context(), template); err != nil {
+	if err := h.templateQueries.CreateTemplate(c.Context(), authz.From(c).OrgID, template); err != nil {
 		log.Error().Err(err).Msg("Failed to create empty template")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create template", nil)
 	}
 
 	return webutil.Response(c, fiber.StatusCreated, "template", template)
-}
-
-// CloneRequest request body for cloning template
-type CloneRequest struct {
-	TemplateID string `json:"template_id" validate:"required"`
-	Name       string `json:"name,omitempty"`
-}
-
-// Clone clones existing template
-// @Summary Clone template
-// @Description Creates a copy of an existing template
-// @Tags templates
-// @Accept json
-// @Produce json
-// @Param body body CloneRequest true "Clone request"
-// @Success 201 {object} models.Template
-// @Failure 400 {object} map[string]any
-// @Router /api/templates/clone [post]
-func (h *TemplateHandler) Clone(c fiber.Ctx) error {
-	var req CloneRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.TemplateID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "template_id is required", nil)
-	}
-
-	// Get source template
-	original, err := h.repository.Get(req.TemplateID)
-	if err != nil {
-		log.Error().Err(err).Str("template_id", req.TemplateID).Msg("Failed to get template")
-		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
-	}
-
-	// Create copy
-	cloned := *original
-	cloned.ID = uuid.New().String()
-	if req.Name != "" {
-		cloned.Name = req.Name
-	} else {
-		cloned.Name = original.Name + " (Copy)"
-	}
-
-	// Save clone
-	if err := h.repository.Create(&cloned); err != nil {
-		log.Error().Err(err).Msg("Failed to clone template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to clone template", nil)
-	}
-
-	return webutil.Response(c, fiber.StatusCreated, "template", cloned)
 }
 
 // SearchTemplates searches templates with filters
@@ -162,12 +170,11 @@ func (h *TemplateHandler) SearchTemplates(c fiber.Ctx) error {
 
 	// Parse query parameters
 	req := queries.TemplateSearchRequest{
-		Query:          c.Query("query"),
-		Category:       c.Query("category"),
-		OrganizationID: principal.OrgID,
-		UserID:         principal.UserID,
-		SortBy:         c.Query("sort_by"),
-		SortOrder:      c.Query("sort_order"),
+		Query:     c.Query("query"),
+		Category:  c.Query("category"),
+		UserID:    principal.UserID,
+		SortBy:    c.Query("sort_by"),
+		SortOrder: c.Query("sort_order"),
 	}
 
 	// Parse tags (comma-separated)
@@ -181,6 +188,9 @@ func (h *TemplateHandler) SearchTemplates(c fiber.Ctx) error {
 	// Parse favorites flag
 	if favoritesStr := c.Query("favorites"); favoritesStr != "" {
 		req.Favorites = favoritesStr == "true"
+	}
+	if req.Favorites && principal.UserID == "" {
+		return webutil.Response(c, fiber.StatusBadRequest, "An API key has no favorites", nil)
 	}
 
 	// Parse pagination
@@ -200,7 +210,7 @@ func (h *TemplateHandler) SearchTemplates(c fiber.Ctx) error {
 	req.Offset = offset
 
 	// Search templates
-	result, err := h.templateQueries.SearchTemplates(c.Context(), req)
+	result, err := h.templateQueries.SearchTemplates(c.Context(), principal.OrgID, req)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to search templates")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to search templates", nil)
@@ -223,8 +233,17 @@ type ValidateConditionsRequest struct {
 // @Param body body ValidateConditionsRequest true "Fields with conditions"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /v1/templates/:id/conditions/validate [post]
 func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
+	templateID, err := webutil.UUIDParam(c, "template_id")
+	if err != nil {
+		return err
+	}
+	if _, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, templateID); err != nil {
+		return templateFailure(c, err, "Template not found", "Failed to retrieve template")
+	}
+
 	var req ValidateConditionsRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -238,18 +257,13 @@ func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
 }
 
 // UpdateTemplate handles partial updates for template editor.
-// This endpoint exists because the generic CRUD update cannot distinguish
-// between "field not provided" and "provided empty/null", which is required
+// It distinguishes between "field not provided" and "provided empty/null", which is required
 // to safely persist editor changes (schema/fields/submitters) without wiping
 // other columns unintentionally.
 func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
-	templateID := c.Params("id")
-	if templateID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "ID is required", nil)
-	}
-
-	if h.templateQueries == nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Template queries not initialized", nil)
+	templateID, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
 	}
 
 	var raw map[string]json.RawMessage
@@ -330,9 +344,12 @@ func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
 		}
 	}
 
-	if err := h.templateQueries.UpdateTemplatePatch(c.Context(), templateID, patch); err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to update template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update template", nil)
+	err = h.templateQueries.UpdateTemplatePatch(c.Context(), authz.From(c).OrgID, templateID, patch)
+	if errors.Is(err, queries.ErrForeignAttachment) {
+		return webutil.Response(c, fiber.StatusBadRequest, "The schema has a page that does not belong to the template", nil)
+	}
+	if err != nil {
+		return templateFailure(c, err, "Template not found", "Failed to update template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "template", map[string]any{"id": templateID})
@@ -340,7 +357,7 @@ func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
 
 // RegisterRoutes registers all routes for templates
 func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
-	// IMPORTANT: Register specific routes BEFORE generic CRUD routes
+	// IMPORTANT: Register specific routes BEFORE /:id
 	// Otherwise, routes like /search will be matched by /:id pattern
 
 	read, write := authz.Require(authz.TemplateRead), authz.Require(authz.TemplateWrite)
@@ -360,7 +377,6 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 
 	// Specific operations (must be before /:id)
 	router.Post("/empty", write, h.CreateEmptyTemplate)
-	router.Post("/clone", write, h.Clone)
 	router.Post("/from-file", write, h.CreateFromType)
 	router.Post("/:template_id/from-file", write, h.AttachFileToTemplate)
 
@@ -370,13 +386,7 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	// Template movement (specific pattern before /:id)
 	router.Put("/:template_id/move", write, h.MoveTemplate)
 
-	// Generic CRUD routes:
-	// Register explicitly to avoid duplicate PUT /:id (we override update for editor safety).
-	router.Get("/", read, h.ResourceHandler.List)
-	router.Get("/:id", read, h.ResourceHandler.Get)
-	router.Post("/", write, h.ResourceHandler.Create)
-	router.Delete("/:id", write, h.ResourceHandler.Delete)
-
-	// Editor update (must be registered and must not be shadowed).
+	router.Get("/", read, h.List)
+	router.Get("/:id", read, h.Get)
 	router.Put("/:id", write, h.UpdateTemplate)
 }

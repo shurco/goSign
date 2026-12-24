@@ -23,9 +23,6 @@ type ResourceHandler[T any] struct {
 type ResourceRepository[T any] interface {
 	List(page, pageSize int, filters map[string]string) ([]T, int, error)
 	Get(id string) (*T, error)
-	Create(item *T) error
-	Update(id string, item *T) error
-	Delete(id string) error
 }
 
 // NewResourceHandler creates new generic handler
@@ -33,6 +30,29 @@ func NewResourceHandler[T any](resourceName string, repo ResourceRepository[T]) 
 	return &ResourceHandler[T]{
 		resourceName: resourceName,
 		repository:   repo,
+	}
+}
+
+// pageParams reads the number and the size of the page from the query.
+func pageParams(c fiber.Ctx) (page, pageSize int) {
+	page, err := strconv.Atoi(c.Query("page"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+	pageSize, err = strconv.Atoi(c.Query("page_size"))
+	if err != nil || pageSize < 1 {
+		pageSize = 20
+	}
+	return page, min(pageSize, 100)
+}
+
+func pageOf[T any](items []T, total, page, pageSize int) map[string]any {
+	return map[string]any{
+		"items":       items,
+		"total":       total,
+		"page":        page,
+		"page_size":   pageSize,
+		"total_pages": (total + pageSize - 1) / pageSize,
 	}
 }
 
@@ -45,27 +65,7 @@ func NewResourceHandler[T any](resourceName string, repo ResourceRepository[T]) 
 // @Success 200 {object} map[string]any
 // @Router /{resourceName} [get]
 func (h *ResourceHandler[T]) List(c fiber.Ctx) error {
-	// Parse pagination parameters
-	page := 1
-	if raw := c.Query("page"); raw != "" {
-		if v, err := strconv.Atoi(raw); err == nil {
-			page = v
-		}
-	}
-	pageSize := 20
-	if raw := c.Query("page_size"); raw != "" {
-		if v, err := strconv.Atoi(raw); err == nil {
-			pageSize = v
-		}
-	}
-
-	// Limit page size
-	if pageSize > 100 {
-		pageSize = 100
-	}
-	if page < 1 {
-		page = 1
-	}
+	page, pageSize := pageParams(c)
 
 	// Collect filters
 	filters := make(map[string]string)
@@ -84,13 +84,7 @@ func (h *ResourceHandler[T]) List(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to retrieve "+h.resourceName, nil)
 	}
 
-	return webutil.Response(c, fiber.StatusOK, h.resourceName, map[string]any{
-		"items":       items,
-		"total":       total,
-		"page":        page,
-		"page_size":   pageSize,
-		"total_pages": (total + pageSize - 1) / pageSize,
-	})
+	return webutil.Response(c, fiber.StatusOK, h.resourceName, pageOf(items, total, page, pageSize))
 }
 
 // Get returns resource by ID
@@ -117,54 +111,6 @@ func (h *ResourceHandler[T]) Get(c fiber.Ctx) error {
 	}
 
 	return webutil.Response(c, fiber.StatusOK, h.resourceName, item)
-}
-
-// Create creates new resource
-// @Summary Create resource
-// @Description Creates a new resource item.
-// @Tags {resourceName}
-// @Accept json
-// @Param body body T true "Resource data"
-// @Success 201 {object} T
-// @Failure 400 {object} map[string]any
-// @Router /{resourceName} [post]
-func (h *ResourceHandler[T]) Create(c fiber.Ctx) error {
-	var item T
-	if err := c.Bind().JSON(&item); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if err := h.repository.Create(&item); err != nil {
-		log.Error().Err(err).Str("resource", h.resourceName).Msg("Failed to create resource")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create "+h.resourceName, nil)
-	}
-
-	return webutil.Response(c, fiber.StatusCreated, h.resourceName, item)
-}
-
-// Delete deletes resource
-// @Summary Delete resource
-// @Description Deletes a resource item by ID.
-// @Tags {resourceName}
-// @Param id path string true "Resource ID"
-// @Success 204 "No content"
-// @Failure 404 {object} map[string]any
-// @Router /{resourceName}/{id} [delete]
-func (h *ResourceHandler[T]) Delete(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "ID is required", nil)
-	}
-
-	if err := h.repository.Delete(id); err != nil {
-		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, h.resourceName+" not found", nil)
-		}
-		log.Error().Err(err).Str("resource", h.resourceName).Str("id", id).Msg("Failed to delete resource")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete "+h.resourceName, nil)
-	}
-
-	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // RegisterRoutes registers the reading routes of the resource with the action they require

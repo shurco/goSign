@@ -7,6 +7,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -22,7 +23,7 @@ import (
 // @Failure 500 {object} map[string]any
 // @Router /v1/templates/favorites [get]
 func (h *TemplateHandler) GetUserFavorites(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
+	principal := authz.From(c)
 
 	// Parse pagination
 	limit, err := strconv.Atoi(c.Query("limit", "20"))
@@ -39,15 +40,17 @@ func (h *TemplateHandler) GetUserFavorites(c fiber.Ctx) error {
 	}
 
 	// Get favorites
-	templates, err := h.templateQueries.GetUserFavoriteTemplates(c.Context(), userID, limit, offset)
+	found, err := h.templateQueries.SearchTemplates(c.Context(), principal.OrgID, queries.TemplateSearchRequest{
+		UserID: principal.UserID, Favorites: true, Limit: limit, Offset: offset,
+	})
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get user favorites")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get favorites", nil)
 	}
 
 	result := map[string]any{
-		"templates": templates,
-		"total":     len(templates), // Note: This is approximate since we don't count total
+		"templates": found.Templates,
+		"total":     found.Total,
 		"limit":     limit,
 		"offset":    offset,
 	}
@@ -65,10 +68,10 @@ func (h *TemplateHandler) GetUserFavorites(c fiber.Ctx) error {
 // @Success 201 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
-// @Failure 409 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /v1/templates/favorites [post]
 func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
+	principal := authz.From(c)
 
 	// Parse request body
 	var req struct {
@@ -83,15 +86,14 @@ func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
 	}
 
 	// Add to favorites
-	err := h.templateQueries.AddTemplateFavorite(c.Context(), req.TemplateID, userID)
+	err := h.templateQueries.AddTemplateFavorite(c.Context(), principal.OrgID, req.TemplateID, principal.UserID)
 	if err != nil {
-		log.Error().Err(err).Str("template_id", req.TemplateID).Str("user_id", userID).Msg("Failed to add to favorites")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to add to favorites", nil)
+		return templateFailure(c, err, "Template not found", "Failed to add to favorites")
 	}
 
 	return webutil.Response(c, fiber.StatusCreated, "Added to favorites", map[string]string{
 		"template_id": req.TemplateID,
-		"user_id":     userID,
+		"user_id":     principal.UserID,
 	})
 }
 
@@ -102,25 +104,25 @@ func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
 // @Param template_id path string true "Template ID"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Router /v1/templates/favorites/{template_id} [delete]
 func (h *TemplateHandler) RemoveFromFavorites(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
+	principal := authz.From(c)
 
-	templateID := c.Params("template_id")
-	if templateID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "template_id is required", nil)
+	templateID, err := webutil.UUIDParam(c, "template_id")
+	if err != nil {
+		return err
 	}
 
 	// Remove from favorites
-	err := h.templateQueries.RemoveTemplateFavorite(c.Context(), templateID, userID)
+	err = h.templateQueries.RemoveTemplateFavorite(c.Context(), principal.OrgID, templateID, principal.UserID)
 	if err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Str("user_id", userID).Msg("Failed to remove from favorites")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to remove from favorites", nil)
+		return templateFailure(c, err, "Template not found", "Failed to remove from favorites")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Removed from favorites", map[string]string{
 		"template_id": templateID,
-		"user_id":     userID,
+		"user_id":     principal.UserID,
 	})
 }

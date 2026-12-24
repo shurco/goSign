@@ -561,7 +561,7 @@ export interface TemplateFolder {
   id: string;
   name: string;
   parent_id?: string; // For nested folders
-  user_id: string;
+  organization_id: string;
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
 }

@@ -37,8 +37,8 @@ func newTemplate(t *testing.T, q *TemplateQueries, orgID, folderID string) strin
 	t.Helper()
 
 	id := uuid.NewString()
-	err := q.CreateTemplate(t.Context(), &models.Template{
-		ID: id, Slug: id, Name: "Contract", Source: "web", OrganizationID: orgID, FolderID: folderID,
+	err := q.CreateTemplate(t.Context(), orgID, &models.Template{
+		ID: id, Slug: id, Name: "Contract", Source: "web", FolderID: folderID,
 		Settings: &models.TemplateSettings{}, CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	})
 	if err != nil {
@@ -107,8 +107,8 @@ func TestSearchTemplates_Organization(t *testing.T) {
 
 	search := func(favorites bool) []models.Template {
 		t.Helper()
-		result, err := q.SearchTemplates(t.Context(), TemplateSearchRequest{
-			OrganizationID: acme, UserID: testutil.User1.ID, Favorites: favorites, Query: "contract",
+		result, err := q.SearchTemplates(t.Context(), acme, TemplateSearchRequest{
+			UserID: testutil.User1.ID, Favorites: favorites, Query: "contract",
 		})
 		if err != nil {
 			t.Fatalf("search: %v", err)
@@ -125,7 +125,7 @@ func TestSearchTemplates_Organization(t *testing.T) {
 	if got := search(true); len(got) != 0 {
 		t.Errorf("favorites = %+v, want none", got)
 	}
-	if err := q.AddTemplateFavorite(t.Context(), template, testutil.User1.ID); err != nil {
+	if err := q.AddTemplateFavorite(t.Context(), acme, template, testutil.User1.ID); err != nil {
 		t.Fatalf("add favorite: %v", err)
 	}
 	if got := search(true); len(got) != 1 || !got[0].IsFavorite {
@@ -133,48 +133,79 @@ func TestSearchTemplates_Organization(t *testing.T) {
 	}
 }
 
-func TestTemplateFolders_Organization(t *testing.T) {
+// Every query about templates refuses the id of another organization and an empty organization.
+func TestTemplateQueries_ForeignOrg(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	q := &TemplateQueries{Pool: pool}
-	user, stranger := testutil.User1, testutil.User2
+	owner, user := testutil.User1.AccountID, testutil.User1.ID
 	folder := &models.TemplateFolder{ID: uuid.NewString(), Name: "Contracts", CreatedAt: time.Now(), UpdatedAt: time.Now()}
-	if err := q.CreateTemplateFolder(t.Context(), user.ID, folder); err != nil {
+	if err := q.CreateTemplateFolder(t.Context(), owner, folder); err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
-	if err := q.CreateTemplateFolder(t.Context(), uuid.NewString(), folder); err == nil {
-		t.Error("folder created for an unknown user")
+	template, document, blob := newTemplate(t, q, owner, ""), uuid.NewString(), uuid.NewString()
+	err := NewSubmissionRepository(pool).CreateSubmission(t.Context(), &models.Submission{
+		ID: document, TemplateID: template, AccountID: owner, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	})
+	if err != nil {
+		t.Fatalf("create document: %v", err)
+	}
+	if err := q.CreateStorageBlob(t.Context(), blob, "0.jpg", "image/jpeg", 1, nil); err != nil {
+		t.Fatalf("create blob: %v", err)
 	}
 
-	hasFolder := func(userID string) bool {
-		t.Helper()
-		folders, err := q.GetTemplateFolders(t.Context(), userID)
-		if err != nil {
-			t.Fatalf("get folders: %v", err)
+	calls := map[string]func(orgID string) error{
+		"Template":              func(orgID string) error { _, err := q.Template(t.Context(), orgID, template); return err },
+		"TemplateForSubmission": func(orgID string) error { _, err := q.TemplateForSubmission(t.Context(), orgID, document); return err },
+		"UpdateTemplatePatch": func(orgID string) error {
+			return q.UpdateTemplatePatch(t.Context(), orgID, template, TemplateUpdatePatch{Name: new("Renamed")})
+		},
+		"UpdateTemplateSchema": func(orgID string) error {
+			return q.UpdateTemplateSchema(t.Context(), orgID, template, []models.Schema{{AttachmentID: uuid.NewString()}})
+		},
+		"CreateStorageAttachment": func(orgID string) error {
+			return q.CreateStorageAttachment(t.Context(), orgID, uuid.NewString(), blob, template)
+		},
+		"AddTemplateFavorite":    func(orgID string) error { return q.AddTemplateFavorite(t.Context(), orgID, template, user) },
+		"RemoveTemplateFavorite": func(orgID string) error { return q.RemoveTemplateFavorite(t.Context(), orgID, template, user) },
+		"MoveTemplateToFolder":   func(orgID string) error { return q.MoveTemplateToFolder(t.Context(), orgID, template, folder.ID) },
+		"UpdateTemplateFolder":   func(orgID string) error { return q.UpdateTemplateFolder(t.Context(), orgID, folder.ID, "Renamed") },
+		"DeleteTemplateFolder":   func(orgID string) error { return q.DeleteTemplateFolder(t.Context(), orgID, folder.ID) },
+	}
+	for name, call := range calls {
+		if err := call(testutil.User2.AccountID); !errors.Is(err, pgx.ErrNoRows) {
+			t.Errorf("%s of another organization: %v, want pgx.ErrNoRows", name, err)
 		}
-		for _, f := range folders {
-			if f.ID == folder.ID {
-				return f.Name == "Contracts"
-			}
+		if err := call(""); err == nil {
+			t.Errorf("%s without an organization: no error", name)
 		}
-		return false
 	}
 
-	if err := q.UpdateTemplateFolder(t.Context(), folder.ID, stranger.ID, "Stolen", nil); err != nil {
-		t.Fatalf("update folder: %v", err)
+	delete(calls, "DeleteTemplateFolder")
+	for name, call := range calls {
+		if err := call(owner); err != nil {
+			t.Errorf("%s of the own organization: %v", name, err)
+		}
 	}
-	if err := q.DeleteTemplateFolder(t.Context(), folder.ID, stranger.ID); err != nil {
-		t.Fatalf("delete folder: %v", err)
+	if err := q.DeleteTemplateFolder(t.Context(), owner, folder.ID); err != nil {
+		t.Errorf("DeleteTemplateFolder of the own organization: %v", err)
 	}
-	if !hasFolder(user.ID) || hasFolder(stranger.ID) {
-		t.Errorf("folder: owner sees it = %t, stranger = %t, want true, false", hasFolder(user.ID), hasFolder(stranger.ID))
-	}
+}
 
-	template := newTemplate(t, q, user.AccountID, "")
-	if err := q.MoveTemplateToFolder(t.Context(), template, folder.ID, user.ID); err != nil {
-		t.Fatalf("move template: %v", err)
+func TestTemplateQueries_EmptyOrganization(t *testing.T) {
+	q := &TemplateQueries{Pool: testutil.NewTestDB(t)}
+
+	if result, err := q.SearchTemplates(t.Context(), "", TemplateSearchRequest{}); err == nil {
+		t.Errorf("search: %+v, want an error", result)
 	}
-	if got, err := q.Template(t.Context(), template); err != nil || got.FolderID != folder.ID {
-		t.Errorf("template = %+v, %v, want it in the folder", got, err)
+	if result, err := q.SearchTemplates(t.Context(), testutil.AdminUser.AccountID, TemplateSearchRequest{Favorites: true}); err == nil {
+		t.Errorf("favorites of nobody: %+v, want an error", result)
+	}
+	if folders, err := q.GetTemplateFolders(t.Context(), ""); err == nil {
+		t.Errorf("folders: %+v, want an error", folders)
+	}
+	folder := &models.TemplateFolder{ID: uuid.NewString(), Name: "Lost"}
+	if err := q.CreateTemplateFolder(t.Context(), "", folder); err == nil {
+		t.Error("a folder was created without an organization")
 	}
 }
 

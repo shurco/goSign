@@ -24,8 +24,6 @@ import (
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/folders [post]
 func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
-
 	// Parse request body
 	var req struct {
 		Name     string  `json:"name" validate:"required"`
@@ -44,12 +42,11 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 		ID:        uuid.New().String(),
 		Name:      req.Name,
 		ParentID:  req.ParentID, // Will be ignored for now (column doesn't exist)
-		UserID:    userID,       // Will be used to find the organization
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}
 
-	err := h.templateQueries.CreateTemplateFolder(c.Context(), userID, folder)
+	err := h.templateQueries.CreateTemplateFolder(c.Context(), authz.From(c).OrgID, folder)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to create template folder")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create folder", nil)
@@ -58,7 +55,7 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusCreated, "folder", folder)
 }
 
-// GetFolders returns user's template folders
+// GetFolders returns the template folders of the organization
 // @Summary Get template folders
 // @Description Get all folders for organizing templates
 // @Tags templates
@@ -67,9 +64,7 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/folders [get]
 func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
-
-	folders, err := h.templateQueries.GetTemplateFolders(c.Context(), userID)
+	folders, err := h.templateQueries.GetTemplateFolders(c.Context(), authz.From(c).OrgID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get template folders")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get folders", nil)
@@ -80,29 +75,26 @@ func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
 
 // UpdateFolder updates a template folder
 // @Summary Update template folder
-// @Description Update folder name or parent folder
+// @Description Update folder name
 // @Tags templates
 // @Accept json
 // @Produce json
 // @Param folder_id path string true "Folder ID"
-// @Param body body map[string]string true "Folder data (name, parent_id)"
+// @Param body body map[string]string true "Folder data (name)"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Router /v1/templates/folders/{folder_id} [put]
 func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
-
-	folderID := c.Params("folder_id")
-	if folderID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "folder_id is required", nil)
+	folderID, err := webutil.UUIDParam(c, "folder_id")
+	if err != nil {
+		return err
 	}
 
 	// Parse request body
 	var req struct {
-		Name     string  `json:"name" validate:"required"`
-		ParentID *string `json:"parent_id,omitempty"`
+		Name string `json:"name" validate:"required"`
 	}
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -112,10 +104,9 @@ func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
 	}
 
-	err := h.templateQueries.UpdateTemplateFolder(c.Context(), folderID, userID, req.Name, req.ParentID)
+	err = h.templateQueries.UpdateTemplateFolder(c.Context(), authz.From(c).OrgID, folderID, req.Name)
 	if err != nil {
-		log.Error().Err(err).Str("folder_id", folderID).Msg("Failed to update template folder")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update folder", nil)
+		return templateFailure(c, err, "Folder not found", "Failed to update folder")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Folder updated", map[string]string{
@@ -131,19 +122,17 @@ func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /v1/templates/folders/{folder_id} [delete]
 func (h *TemplateHandler) DeleteFolder(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
-
-	folderID := c.Params("folder_id")
-	if folderID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "folder_id is required", nil)
+	folderID, err := webutil.UUIDParam(c, "folder_id")
+	if err != nil {
+		return err
 	}
 
-	err := h.templateQueries.DeleteTemplateFolder(c.Context(), folderID, userID)
+	err = h.templateQueries.DeleteTemplateFolder(c.Context(), authz.From(c).OrgID, folderID)
 	if err != nil {
-		log.Error().Err(err).Str("folder_id", folderID).Msg("Failed to delete template folder")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete folder", nil)
+		return templateFailure(c, err, "Folder not found", "Failed to delete folder")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Folder deleted", map[string]string{
@@ -162,13 +151,12 @@ func (h *TemplateHandler) DeleteFolder(c fiber.Ctx) error {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /v1/templates/{template_id}/move [put]
 func (h *TemplateHandler) MoveTemplate(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
-
-	templateID := c.Params("template_id")
-	if templateID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "template_id is required", nil)
+	templateID, err := webutil.UUIDParam(c, "template_id")
+	if err != nil {
+		return err
 	}
 
 	// Parse request body
@@ -179,10 +167,9 @@ func (h *TemplateHandler) MoveTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
 	}
 
-	err := h.templateQueries.MoveTemplateToFolder(c.Context(), templateID, req.FolderID, userID)
+	err = h.templateQueries.MoveTemplateToFolder(c.Context(), authz.From(c).OrgID, templateID, req.FolderID)
 	if err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to move template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to move template", nil)
+		return templateFailure(c, err, "Template or folder not found", "Failed to move template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Template moved", map[string]string{

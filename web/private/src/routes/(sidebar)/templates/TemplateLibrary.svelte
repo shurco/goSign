@@ -645,6 +645,7 @@
       }
     } catch (error) {
       console.error("Failed to rename folder:", error);
+      alert(t("templates.renameFolderError"));
     }
   };
 
@@ -656,7 +657,8 @@
     try {
       const response = await apiDelete(`/templates/folders/${folder.id}`);
       if (response && response.data) {
-        await loadFolders();
+        // The templates of the folder are in the root now
+        await loadTemplates();
         // If deleted folder was selected, reset selection
         if (selectedFolderId === folder.id) {
           selectedFolderId = null;
@@ -664,6 +666,7 @@
       }
     } catch (error) {
       console.error("Failed to delete folder:", error);
+      alert(t("templates.deleteFolderError"));
     }
   };
 

@@ -14,16 +14,15 @@ import (
 
 // TemplateSearchRequest represents search and filter parameters
 type TemplateSearchRequest struct {
-	Query          string   `json:"query,omitempty"`
-	Category       string   `json:"category,omitempty"`
-	Tags           []string `json:"tags,omitempty"`
-	OrganizationID string   `json:"organization_id,omitempty"`
-	Favorites      bool     `json:"favorites,omitempty"`
-	UserID         string   `json:"user_id,omitempty"`
-	Limit          int      `json:"limit,omitempty"`
-	Offset         int      `json:"offset,omitempty"`
-	SortBy         string   `json:"sort_by,omitempty"`    // name, created_at, updated_at
-	SortOrder      string   `json:"sort_order,omitempty"` // asc, desc
+	Query     string   `json:"query,omitempty"`
+	Category  string   `json:"category,omitempty"`
+	Tags      []string `json:"tags,omitempty"`
+	Favorites bool     `json:"favorites,omitempty"`
+	UserID    string   `json:"user_id,omitempty"`
+	Limit     int      `json:"limit,omitempty"`
+	Offset    int      `json:"offset,omitempty"`
+	SortBy    string   `json:"sort_by,omitempty"`    // name, created_at, updated_at
+	SortOrder string   `json:"sort_order,omitempty"` // asc, desc
 }
 
 // TemplateSearchResult represents search result with metadata
@@ -34,8 +33,8 @@ type TemplateSearchResult struct {
 	NextOffset int               `json:"next_offset,omitempty"`
 }
 
-// SearchTemplates searches templates with filters and pagination
-func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearchRequest) (*TemplateSearchResult, error) {
+// SearchTemplates searches templates of the organization with filters and pagination
+func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req TemplateSearchRequest) (*TemplateSearchResult, error) {
 	// Set defaults
 	if req.Limit <= 0 {
 		req.Limit = 20
@@ -43,6 +42,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 	if req.Limit > 100 {
 		req.Limit = 100
 	}
+	req.Offset = max(req.Offset, 0)
 	if req.SortBy == "" {
 		req.SortBy = "updated_at"
 	}
@@ -51,19 +51,9 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 	}
 
 	// Build WHERE conditions
-	whereConditions := []string{}
-	args := []any{}
-	argIndex := 1
-
-	// Base condition - not archived
-	whereConditions = append(whereConditions, `"template"."archived_at" IS NULL`)
-
-	// Organization filter - if organization_id is provided, filter by it
-	if req.OrganizationID != "" {
-		whereConditions = append(whereConditions, `"template"."organization_id" = ($`+fmt.Sprintf("%d", argIndex)+`::text)::uuid`)
-		args = append(args, req.OrganizationID)
-		argIndex++
-	}
+	whereConditions := []string{`"template"."organization_id" = $1`, `"template"."archived_at" IS NULL`}
+	args := []any{orgID}
+	argIndex := 2
 
 	// Search query - removed description search as column doesn't exist
 	if req.Query != "" {
@@ -93,8 +83,8 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 		}
 	}
 
-	// Favorites filter
-	if req.Favorites && req.UserID != "" {
+	// Favorites filter; without a user the query fails instead of returning everything
+	if req.Favorites {
 		args = append(args, req.UserID)
 		whereConditions = append(whereConditions, `EXISTS (
 			SELECT 1 FROM "template_favorite"
@@ -103,10 +93,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 		)`)
 	}
 
-	whereClause := ""
-	if len(whereConditions) > 0 {
-		whereClause = "WHERE " + strings.Join(whereConditions, " AND ")
-	}
+	whereClause := "WHERE " + strings.Join(whereConditions, " AND ")
 
 	// Build ORDER BY
 	orderBy := ""
@@ -236,6 +223,10 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, req TemplateSearc
 		template.IsFavorite = isUserFavorite
 
 		templates = append(templates, template)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	result := &TemplateSearchResult{
