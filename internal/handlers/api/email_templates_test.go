@@ -137,7 +137,10 @@ func TestEmailTemplateHandler(t *testing.T) {
 	})
 }
 
-func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
+// foreignAccountTemplate creates a template owned by User1 and an app authenticated as User2.
+func foreignAccountTemplate(t *testing.T) (*fiber.App, *EmailTemplateHandler, *queries.EmailTemplateQueries, *models.EmailTemplate) {
+	t.Helper()
+
 	pool := testutil.NewTestDB(t)
 	emailQ := &queries.EmailTemplateQueries{Pool: pool}
 	h := NewEmailTemplateHandler(emailQ, queries.NewUserQueries(pool))
@@ -150,6 +153,11 @@ func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
 
 	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
 	app.Use(testutil.AuthMiddleware(testutil.User2))
+	return app, h, emailQ, tpl
+}
+
+func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
+	app, h, emailQ, tpl := foreignAccountTemplate(t)
 	app.Put("/settings/email/templates/:id", h.UpdateEmailTemplate)
 
 	req := httptest.NewRequest(http.MethodPut, "/settings/email/templates/"+tpl.ID,
@@ -169,5 +177,21 @@ func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
 	}
 	if stored.Subject != "original" {
 		t.Errorf("subject = %q, want %q", stored.Subject, "original")
+	}
+}
+
+func TestDeleteEmailTemplate_ForeignAccount(t *testing.T) {
+	app, h, emailQ, tpl := foreignAccountTemplate(t)
+	app.Delete("/settings/email/templates/:id", h.DeleteEmailTemplate)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodDelete, "/settings/email/templates/"+tpl.ID, nil))
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+	}
+	if _, err := emailQ.GetEmailTemplateByID(t.Context(), tpl.ID); err != nil {
+		t.Errorf("template was deleted: %v", err)
 	}
 }
