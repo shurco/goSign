@@ -101,6 +101,13 @@ func VerifyEmail(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Email verified successfully", nil)
 }
 
+// comparePasswords is replaced by tests to see what SignIn compares.
+var comparePasswords = password.ComparePasswords
+
+// absentUserHash is checked when no account has the address, so that the answer takes
+// as long as for a wrong password. It matches nobody; its cost must be password.DefaultCost.
+const absentUserHash = "$2a$10$bBeKwxz2WM2I.WssUom5QO2BRoQdDZSiW2FKH5zGArTJPURBn45Ve"
+
 // SignIn handles user login with optional 2FA
 func SignIn(c fiber.Ctx) error {
 	request := &models.SignIn{}
@@ -111,12 +118,13 @@ func SignIn(c fiber.Ctx) error {
 	ctx := c.Context()
 
 	user, err := queries.DB.GetUserByEmail(ctx, request.Email)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid email or password", nil)
+	hash := absentUserHash
+	if err == nil {
+		hash = user.Password
 	}
 
 	// Verify password
-	if !password.ComparePasswords(user.Password, request.Password) {
+	if !comparePasswords(hash, request.Password) || err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid email or password", nil)
 	}
 

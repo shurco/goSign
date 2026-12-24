@@ -9,10 +9,12 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -85,5 +87,30 @@ func TestExistingPasswordLengthNotValidated(t *testing.T) {
 		if err := webutil.ValidateStruct(req); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// An unknown address must cost a bcrypt comparison too, or the answer time tells which accounts exist.
+func TestSignIn_UnknownAddress(t *testing.T) {
+	useTestDB(t)
+	var compared []string
+	prev := comparePasswords
+	comparePasswords = func(hash, pwd string) bool {
+		compared = append(compared, hash)
+		return prev(hash, pwd)
+	}
+	t.Cleanup(func() { comparePasswords = prev })
+
+	wrongStatus, wrongBody := postJSON(t, SignIn, `{"email":"user1@gosign.local","password":"Wrong-Passw0rd"}`)
+	status, body := postJSON(t, SignIn, `{"email":"nobody@gosign.local","password":"Wrong-Passw0rd"}`)
+
+	if status != wrongStatus || body != wrongBody {
+		t.Errorf("unknown address: %d %s, wrong password: %d %s", status, body, wrongStatus, wrongBody)
+	}
+	if len(compared) != 2 {
+		t.Fatalf("compared %d passwords, want 2", len(compared))
+	}
+	if cost, err := bcrypt.Cost([]byte(compared[1])); err != nil || cost != password.DefaultCost {
+		t.Errorf("unknown address compared a hash of cost %d (%v), want %d", cost, err, password.DefaultCost)
 	}
 }
