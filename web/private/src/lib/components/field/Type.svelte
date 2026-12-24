@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
-  import { fieldIcons, fieldNames } from "@/components/field/constants";
+  import { fieldIcons, fieldNames, paletteTypes } from "@/components/field/constants";
   import { clickOutside, createDropdown } from "@/composables/ui.svelte";
 
   interface Props {
@@ -61,14 +61,14 @@
   {/if}
   {#if editable && dropdown.isOpen}
     <ul class="dropdown-content menu menu-xs z-10 mb-3 w-52 rounded-box p-2 shadow {menuClasses}">
-      {#each Object.entries(fieldIcons) as [type, icon] (type)}
+      {#each paletteTypes as type (type)}
         <li>
           <button
             type="button"
             class="menu-item flex flex-wrap px-2 py-1 text-sm {type === value ? 'active' : ''}"
             onclick={() => handleTypeSelect(type)}
           >
-            <SvgIcon name={icon} stroke-width="1.6" width="20" height="20" />
+            <SvgIcon name={fieldIcons[type]} stroke-width="1.6" width="20" height="20" />
             {fieldNames[type]}
           </button>
         </li>

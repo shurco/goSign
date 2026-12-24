@@ -119,7 +119,7 @@
   <div class="field-form-drawer__panel relative flex flex-col">
     <div class="pb-safe container mx-auto w-full max-w-4xl px-4">
       <div
-        class="field-form-drawer__card pointer-events-auto overflow-hidden rounded-t-lg border border-b-0 border-[var(--color-base-300)] bg-white shadow-[0_-2px_10px_rgba(0,0,0,0.06)] dark:border-neutral-600 dark:bg-neutral-800"
+        class="field-form-drawer__card pointer-events-auto overflow-hidden rounded-t-lg border border-b-0 border-[var(--color-base-300)] bg-white shadow-[0_-2px_10px_rgba(0,0,0,0.06)]"
       >
         <!-- Expandable: dots + form (no handle, no extra nav row) -->
         {#if isOpen}
@@ -127,7 +127,7 @@
             <!-- Current field form (keyed so each field mounts a fresh input: onMount prefill, no state leaks) -->
             {#if field}
               {#key field.id}
-                <div class="border-t border-[var(--color-base-200)] px-3 py-3 first:border-t-0 dark:border-neutral-600">
+                <div class="border-t border-[var(--color-base-200)] px-3 py-3 first:border-t-0">
                   <div class="mx-auto max-w-md">
                     <span class="mb-1.5 block text-xs font-medium text-[--color-base-content]/80">
                       {getFieldLabel(field)}
@@ -178,7 +178,7 @@
 
         <!-- Action bar: compact, always visible -->
         <div
-          class="flex flex-shrink-0 flex-wrap items-center justify-center gap-2 border-t border-[var(--color-base-200)] px-3 py-2 dark:border-neutral-600"
+          class="flex flex-shrink-0 flex-wrap items-center justify-center gap-2 border-t border-[var(--color-base-200)] px-3 py-2"
         >
           <Button
             type="button"

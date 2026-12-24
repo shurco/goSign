@@ -38,6 +38,9 @@ export const fieldIcons: DefInterface = {
   phone: "phone-check"
 };
 
+// Types offered for new fields. Payment does not work yet; old templates keep its name and icon above.
+export const paletteTypes: string[] = Object.keys(fieldIcons).filter((type) => type !== "payment");
+
 export const subColors: string[] = [
   "bg-red-500",
   "bg-sky-500",

@@ -69,14 +69,6 @@
       isLoading = false;
     }
   };
-
-  const handleGoogleSignIn = () => {
-    window.location.href = apiUrl("/auth/oauth/google");
-  };
-
-  const handleGitHubSignIn = () => {
-    window.location.href = apiUrl("/auth/oauth/github");
-  };
 </script>
 
 <div class="auth-page">
@@ -175,21 +167,6 @@
           <span>Sign up</span>
         {/if}
       </Button>
-
-      <div class="auth-divider">Or sign up with</div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <Button variant="ghost" class="w-full" onclick={handleGoogleSignIn}>Google</Button>
-        <Button variant="ghost" class="w-full" onclick={handleGitHubSignIn}>GitHub</Button>
-      </div>
     </form>
   </div>
 </div>
-
-<style>
-  .auth-divider {
-    text-align: center;
-    font-size: var(--font-size-12);
-    color: var(--base-txt-muted);
-  }
-</style>
