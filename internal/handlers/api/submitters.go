@@ -24,6 +24,7 @@ func NewSubmitterHandler(repo *queries.SubmissionRepository, submissionService *
 
 // Get returns a submitter of a document of the organization
 // @Summary Get submitter by ID
+// @Description Returns a submitter of the organization. The slug of the signing link is only for those who may create documents.
 // @Tags submitters
 // @Produce json
 // @Param id path string true "Submitter ID"
@@ -36,12 +37,22 @@ func (h *SubmitterHandler) Get(c fiber.Ctx) error {
 		return err
 	}
 
-	item, err := h.repo.GetSubmitter(c.Context(), authz.From(c).OrgID, id)
+	principal := authz.From(c)
+	item, err := h.repo.GetSubmitter(c.Context(), principal.OrgID, id)
 	if err != nil {
 		return queryFailure(c, err, "Submitter not found", "Failed to retrieve submitter")
 	}
 
-	return webutil.Response(c, fiber.StatusOK, "submitter", item)
+	// The outer slug hides the one of the model. It is all that a person needs to sign.
+	answer := struct {
+		*models.Submitter
+		Slug string `json:"slug,omitempty"`
+	}{Submitter: item}
+	if principal.Can(authz.DocumentWrite) {
+		answer.Slug = item.Slug
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "submitter", answer)
 }
 
 // ResendRequest request body for resending
