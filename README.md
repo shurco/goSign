@@ -150,6 +150,7 @@ docker volume inspect gosign_postgres_data > /dev/null
 if [ -e ../gosign-pg17.sql ]; then echo "../gosign-pg17.sql already exists"; exit 1; fi
 docker run --rm -v gosign_postgres_data:/old:ro postgres:17-alpine grep -x 17 /old/PG_VERSION
 docker compose down
+trap 'exit 130' INT
 trap 'docker stop gosign-pg17 && docker rm gosign-pg17' EXIT
 docker run -d --name gosign-pg17 -v gosign_postgres_data:/var/lib/postgresql/data postgres:17-alpine
 for i in $(seq 60); do docker exec gosign-pg17 pg_isready -q -U goSign && break; sleep 1; done
@@ -170,6 +171,7 @@ docker volume inspect gosign_postgres_data > /dev/null
 if docker volume inspect gosign_postgres_data_17 > /dev/null 2>&1; then
   echo "The volume gosign_postgres_data_17 already exists"; exit 1
 fi
+docker compose down
 docker volume create gosign_postgres_data_17
 if docker run --rm -v gosign_postgres_data:/old:ro -v gosign_postgres_data_17:/copy postgres:17-alpine \
   sh -c 'grep -qx 17 /old/PG_VERSION && cp -a /old/. /copy/ && diff -r /old /copy'
