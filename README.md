@@ -11,11 +11,12 @@ goSign is under development. Read this before you put real documents into it:
 
 Other limits you will meet:
 
-- goSign does not email signing invitations. You copy the links and send them yourself.
+- goSign does not email signing invitations. You copy the links and send them yourself. The one exception: a signer who enters a missing name and email gets an email, but its link is broken.
 - The signing order is saved but not enforced, and a signer who declined can still sign.
 - An edit to a template also changes documents that were already sent for signing.
 - Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
 - The download link in the completion notice (email or SMS) is broken, and so is the QR code on the page with the signers.
+- Sign-in, signing links, PDF verification and the other public endpoints have no request limit. Nothing stops someone from guessing passwords.
 - PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
 - An API key can read and edit templates, but it cannot create signing links.
 
@@ -32,7 +33,7 @@ The [roadmap](#roadmap) lists what is planned.
 - Completion notice by SMS through Twilio (see the broken link above).
 - Accounts: email verification and password reset, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
-- REST API with JWT or API keys, limited to 100 requests per minute per user and 10 per minute for settings.
+- REST API with JWT or API keys, limited to 100 requests per minute per user and 10 per minute for settings. Endpoints that need no login have no limit.
 
 ## Quick start with Docker
 
@@ -106,7 +107,25 @@ GOOSE_COMMAND=status docker compose run --rm migrate  # status
 
 ## Upgrading
 
-Back up the database and the volumes first. The commands below assume the names from `.env.example`: project `gosign`, database and user `goSign`. Get the new code, build the images as in the quick start, go through the sections that apply to you, and then run:
+The commands below assume the names from `.env.example`: project `gosign`, database and user `goSign`. Each block prints `done` at the end. If you do not see it, the block stopped at an error: solve that before you go on to the next block.
+
+Make a backup while the old version is still running:
+
+```bash
+(
+set -e
+mkdir ../gosign-backup
+cp .env ../gosign-backup/env
+docker compose exec -T postgres pg_dump -U goSign goSign > ../gosign-backup/gosign.sql
+grep -q 'PostgreSQL database dump complete' ../gosign-backup/gosign.sql
+docker compose run -T --rm --no-deps --user root --entrypoint tar gosign \
+  -cz -C /app lc_pages lc_signed lc_uploads > ../gosign-backup/files.tar.gz
+tar -tzf ../gosign-backup/files.tar.gz > /dev/null
+echo done
+)
+```
+
+Get the new code and build the images as in the quick start. Go through the sections below that apply to you, and then run:
 
 ```bash
 docker compose up -d --remove-orphans
@@ -120,36 +139,64 @@ Only administrators can open the server settings now. An installation that alrea
 
 ### PostgreSQL 17 to 18
 
-Commit `13d6bff` moved the database from PostgreSQL 17 to 18 and changed the volume mount from `/var/lib/postgresql/data` to `/var/lib/postgresql`. PostgreSQL 18 does not open the old files: the container stops with an error and leaves them as they are. Move the data with a dump.
+Commit `13d6bff` moved the database from PostgreSQL 17 to 18 and changed the volume mount from `/var/lib/postgresql/data` to `/var/lib/postgresql`. PostgreSQL 18 does not open the old files: the container stops with an error and leaves them as they are. Move the data with a dump, in three blocks.
 
-Stop the stack and dump the old database with PostgreSQL 17:
+**1. Dump.** This stops the stack, starts PostgreSQL 17 on the old volume and writes `../gosign-pg17.sql`. It does not overwrite an existing dump.
 
 ```bash
+(
+set -e
+docker volume inspect gosign_postgres_data > /dev/null
+if [ -e ../gosign-pg17.sql ]; then echo "../gosign-pg17.sql already exists"; exit 1; fi
+docker run --rm -v gosign_postgres_data:/old:ro postgres:17-alpine grep -x 17 /old/PG_VERSION
 docker compose down
+trap 'docker stop gosign-pg17 && docker rm gosign-pg17' EXIT
 docker run -d --name gosign-pg17 -v gosign_postgres_data:/var/lib/postgresql/data postgres:17-alpine
-until docker exec gosign-pg17 pg_isready -U goSign; do sleep 1; done
-docker exec gosign-pg17 pg_dump -U goSign goSign > gosign.sql
-docker stop gosign-pg17
-docker rm gosign-pg17
+for i in $(seq 60); do docker exec gosign-pg17 pg_isready -q -U goSign && break; sleep 1; done
+docker exec gosign-pg17 pg_dump -U goSign goSign > ../gosign-pg17.sql.part
+grep -q 'PostgreSQL database dump complete' ../gosign-pg17.sql.part
+mv ../gosign-pg17.sql.part ../gosign-pg17.sql
+echo done
+)
 ```
 
-Check that `gosign.sql` is not empty. Copy the old volume, then delete the original so that PostgreSQL 18 starts with an empty one:
+**2. Copy the old volume and empty it.** The original is deleted only after the copy has been compared with it. If the copy fails, the block removes the incomplete copy and keeps the original, so you can run it again.
 
 ```bash
+(
+set -e
+grep -q 'PostgreSQL database dump complete' ../gosign-pg17.sql
+docker volume inspect gosign_postgres_data > /dev/null
+if docker volume inspect gosign_postgres_data_17 > /dev/null 2>&1; then
+  echo "The volume gosign_postgres_data_17 already exists"; exit 1
+fi
 docker volume create gosign_postgres_data_17
-docker run --rm -v gosign_postgres_data:/from:ro -v gosign_postgres_data_17:/to postgres:17-alpine cp -a /from/. /to/
-docker volume rm gosign_postgres_data
+if docker run --rm -v gosign_postgres_data:/old:ro -v gosign_postgres_data_17:/copy postgres:17-alpine \
+  sh -c 'grep -qx 17 /old/PG_VERSION && cp -a /old/. /copy/ && diff -r /old /copy'
+then
+  docker volume rm gosign_postgres_data
+else
+  docker volume rm gosign_postgres_data_17
+  echo "The copy failed, the original volume is unchanged"; exit 1
+fi
+echo done
+)
 ```
 
-Restore the dump before the other services start:
+**3. Restore.** The restore is one transaction: if it fails, the new database stays empty and you can run the block again.
 
 ```bash
+(
+set -e
 docker compose up -d --wait postgres
-docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U goSign -d goSign < gosign.sql
+docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 --single-transaction \
+  -U goSign -d goSign < ../gosign-pg17.sql > /dev/null
 docker compose up -d --remove-orphans
+echo done
+)
 ```
 
-Sign in and open a few documents. When everything is there, delete `gosign.sql` and the `gosign_postgres_data_17` volume.
+Do not start again from block 1 after block 2 has printed `done`: the old data is then in `gosign_postgres_data_17` and in the dump. Sign in and open a few documents. When everything is there, delete both.
 
 ### Volumes owned by root
 
@@ -206,13 +253,14 @@ The dev server sends `/v1`, `/drive` and `/embed` to `http://localhost:8088`.
 ./scripts/migration dev up
 ```
 
-This adds three users for local work. Never load it on a public server.
+This adds four users for local work. Never load it on a public server.
 
 | User | Password | Role |
 | --- | --- | --- |
 | `admin@gosign.local` | `admin123` | Administrator |
 | `user1@gosign.local` | `user123` | User |
 | `user2@gosign.local` | `user234` | User |
+| `company@gosign.local` | none, cannot sign in | Administrator |
 
 ### Checks
 
@@ -243,7 +291,7 @@ Tests that use the database are skipped unless PostgreSQL runs on `localhost:545
 | `scripts/models` | Generate TypeScript types from the Go models (needs tygo) |
 | `scripts/proto` | Generate the gRPC code (needs protoc and its Go plugins) |
 | `scripts/key postgres` | Create a self-signed key pair in `docker/core/`. The compose files do not use it. |
-| `scripts/kill` | Stop the local server and worker |
+| `scripts/kill` | Stop the local server, worker and Vite. Add `backend` or `frontend` to stop only one side. On macOS it does not find Vite. |
 | `scripts/clean` | Delete the frontend build and the data folders in `cmd/server` (needs Bash 4 or newer) |
 
 ## Configuration
@@ -298,7 +346,7 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | PUT | `/v1/templates/:id/move` | Move a template to a folder |
 | POST | `/v1/templates/:id/conditions/validate` | Check conditional rules |
 | GET, POST | `/v1/templates/folders` | List or create folders |
-| PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename or delete a folder |
+| PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename a folder, or delete an empty one |
 
 ### Signing links
 
@@ -315,7 +363,7 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | --- | --- | --- |
 | GET | `/v1/public/sign/:slug` | Document and signer data |
 | POST | `/v1/public/sign/:slug/open` | Mark the document as opened |
-| POST | `/v1/public/sign/:slug/update` | Set a missing name and email |
+| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. Sends an email with a broken link if email is configured. |
 | POST | `/v1/public/sign/:slug/complete` | Submit the fields |
 | POST | `/v1/public/sign/:slug/decline` | Decline to sign |
 | GET | `/v1/public/sign/:slug/document` | Finished document |

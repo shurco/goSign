@@ -6,7 +6,7 @@ The system supports two authentication methods:
 1. **JWT tokens** - for web interface users
 2. **API keys** - for external integrations and automation
 
-Both methods are protected by rate limiting to prevent abuse.
+Requests with either method are rate limited. Endpoints that need no login are not, see [Rate Limiting](#rate-limiting).
 
 ## JWT Authentication
 
@@ -187,12 +187,13 @@ Authorization: Bearer <jwt_token>
 
 **API endpoints (most):**
 - 100 requests / minute per user/API key
-- Grouping by `user_id` or `api_key_id`
-- Fallback to IP address for public endpoints
+- Counted per user for JWT and per account for API keys
 
 **Sensitive operations (settings, apikeys):**
 - 10 requests / minute per user/API key
-- Applied to settings modification operations
+- Applied to everything under `/v1/settings`
+
+**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/*` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
 
 ### Response When Limit Exceeded
 
@@ -248,7 +249,6 @@ curl -H "X-API-Key: abc123...xyz" \
 - Key format:
   - `apikey:{account_id}` for API keys
   - `user:{user_id}` for JWT
-  - IP address for unauthenticated users
 
 ### Authentication Flow
 
@@ -414,9 +414,14 @@ GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
 ```bash
 POST /v1/auth/signout
 Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "refresh_token": "eyJhbGc..."
+}
 ```
 
-Invalidates the refresh token and clears session.
+Revokes the refresh token. The body is required. The access token stays valid until it expires, at most 15 minutes.
 
 ## Roadmap
 

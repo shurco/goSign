@@ -18,7 +18,7 @@ INSERT INTO "public"."user" ("id", "first_name", "last_name", "email", "role", "
 -- Regular User 2 (role 1)
 ('b57349ba-8ce0-4606-a87b-c20a2848a0b2', 'User', 'Two', 'user2@gosign.local', 1, '$2a$04$IDL5W8KYQJjpx/XAAvWw7.Rc0ZFPNl8wonpJQ.5xKL6ViPERs0g12', 'c53aed39-0f8e-4926-843e-84db4a48de5c', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
 -- Company user (role 3)
-('3a3a7b08-61de-4448-8440-35dc589c51db', 'Firsname', 'Lastname', 'user@mail.com', 3, 'password', '12a57fea-3870-4ea5-bfe6-76f0741da2b3', false, NULL, false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW());
+('3a3a7b08-61de-4448-8440-35dc589c51db', 'Firsname', 'Lastname', 'company@gosign.local', 3, 'password', '12a57fea-3870-4ea5-bfe6-76f0741da2b3', false, NULL, false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW());
 
 -- Create default template folders for test accounts
 -- Note: Using account_id as per existing schema (from init_table migration)

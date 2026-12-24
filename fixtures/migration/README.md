@@ -27,6 +27,13 @@ The following test users are created by the migration `20241030000001_test_users
 - **Account**: User2 Account
 - **Email Verified**: Yes
 
+### Company user
+- **Email**: `company@gosign.local`
+- **Password**: none, this user cannot sign in
+- **Role**: Admin (3)
+- **Account**: CompanyName
+- **Email Verified**: No
+
 ## User Roles
 
 - `1` - User (regular user with basic permissions)
