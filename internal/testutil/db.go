@@ -19,6 +19,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/peterldowns/pgtestdb"
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
+	"github.com/pressly/goose/v3"
 )
 
 const (
@@ -59,27 +60,37 @@ func (m chainedMigrator) Migrate(ctx context.Context, db *sql.DB, conf pgtestdb.
 	return nil
 }
 
+// upToMigrator applies the schema migrations up to a version and nothing after it.
+type upToMigrator struct {
+	*goosemigrator.GooseMigrator
+	version int64
+}
+
+func (m upToMigrator) Hash() (string, error) {
+	hash, err := m.GooseMigrator.Hash()
+	return fmt.Sprintf("%s-up-to-%d", hash, m.version), err
+}
+
+func (m upToMigrator) Migrate(ctx context.Context, db *sql.DB, _ pgtestdb.Config) error {
+	migrations, err := fs.Sub(m.FS, m.MigrationsDir)
+	if err != nil {
+		return err
+	}
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		return err
+	}
+	_, err = provider.UpTo(ctx, m.version)
+	return err
+}
+
 // NewTestDB creates isolated pgxpool backed by pgtestdb clone DB.
 // It skips tests gracefully when test postgres is unavailable.
 func NewTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	if !isTestPostgresAvailable() {
-		t.Skipf("skip: pgtestdb unavailable at %s:%s", testDBHost, testDBPort)
-	}
-
 	repoRoot := mustRepoRoot(t)
-	dbConf := pgtestdb.Config{
-		DriverName: "pgx",
-		Host:       testDBHost,
-		Port:       testDBPort,
-		User:       testDBUser,
-		Password:   testDBPass,
-		Database:   "postgres",
-		Options:    testDBOptions,
-	}
-
-	migrator := chainedMigrator{
+	return newPool(t, chainedMigrator{
 		migrators: []pgtestdb.Migrator{
 			goosemigrator.New("migrations", goosemigrator.WithFS(os.DirFS(repoRoot))),
 			goosemigrator.New(
@@ -90,6 +101,35 @@ func NewTestDB(t *testing.T) *pgxpool.Pool {
 				goosemigrator.WithTableName("goose_db_version_fixtures"),
 			),
 		},
+	})
+}
+
+// NewTestDBAt is NewTestDB with the schema of the given migration version and without
+// fixtures, for tests that load old data and then migrate it.
+func NewTestDBAt(t *testing.T, version int64) *pgxpool.Pool {
+	t.Helper()
+
+	return newPool(t, upToMigrator{
+		GooseMigrator: goosemigrator.New("migrations", goosemigrator.WithFS(os.DirFS(mustRepoRoot(t)))),
+		version:       version,
+	})
+}
+
+func newPool(t *testing.T, migrator pgtestdb.Migrator) *pgxpool.Pool {
+	t.Helper()
+
+	if !isTestPostgresAvailable() {
+		t.Skipf("skip: pgtestdb unavailable at %s:%s", testDBHost, testDBPort)
+	}
+
+	dbConf := pgtestdb.Config{
+		DriverName: "pgx",
+		Host:       testDBHost,
+		Port:       testDBPort,
+		User:       testDBUser,
+		Password:   testDBPass,
+		Database:   "postgres",
+		Options:    testDBOptions,
 	}
 
 	sqlDB := pgtestdb.New(t, dbConf, migrator)

@@ -8,28 +8,18 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/static"
 
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/handlers/api"
-	public "github.com/shurco/gosign/internal/handlers/public"
-	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/routes"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
-	"github.com/shurco/gosign/internal/services"
-	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils"
-	"github.com/shurco/gosign/pkg/utils/webutil"
-	"github.com/shurco/gosign/pkg/webhook"
 )
 
 // Run starts the HTTP server and blocks until Ctrl+C or SIGTERM.
@@ -76,39 +66,11 @@ func Run() error {
 	}
 	defer pool.Close()
 
-	// db init; migrations are applied externally (scripts/migration or migrate container)
-	queries.New(pool)
+	// migrations are applied externally (scripts/migration or migrate container)
 	if err := queries.CheckSchema(context.Background(), pool); err != nil {
 		log.Err(err).Send()
 		return err
 	}
-
-	// Initialize query services
-	templateQueries := &queries.TemplateQueries{Pool: pool}
-	organizationQueries := queries.NewOrganizationQueries(pool)
-	userQueries := queries.NewUserQueries(pool)
-	accountQueries := queries.NewAccountQueries(pool)
-	settingQueries := queries.NewSettingQueries(pool)
-
-	// Create template repository (for now using a simple implementation)
-	templateRepo := &simpleTemplateRepository{
-		templateQueries: templateQueries,
-	}
-
-	// Initialize submission repository and service
-	submissionRepo := queries.NewSubmissionRepository(pool)
-	submissionRepoImpl := &simpleSubmissionRepository{
-		submissionRepo: submissionRepo,
-	}
-
-	notificationService := initNotificationService(settingQueries)
-	public.SetAuthMailer(services.NewAuthMailer(notificationService, cfg.AppURL))
-
-	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
-	webhookQueries := queries.NewWebhookQueries(pool)
-	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second))
-
-	submissionService := submission.NewService(submissionRepo, notificationService, webhookNotifier)
 
 	// Internal authenticated gRPC client to worker replicas (lazy connect;
 	// the API works without workers, degrading geolocation and health data).
@@ -119,64 +81,7 @@ func Run() error {
 		defer func() { _ = workerConn.Close() }()
 	}
 
-	// web init
-	app := fiber.New(fiber.Config{
-		BodyLimit:    50 * 1024 * 1024,
-		ErrorHandler: webutil.ErrorHandler,
-	})
-
-	middleware.Fiber(app, log, cfg)
-	routes.SiteRoutes(app, public.NewHealthHandler(workerClient))
-	app.Use("/drive/pages", static.New(appdir.LcPages()))
-	app.Use("/drive/signed", static.New(appdir.LcSigned()))
-	app.Use("/drive/uploads", static.New(appdir.LcUploads()))
-
-	// Completed document builder (filesystem-backed cache).
-	completedDoc := &services.CompletedDocumentBuilder{
-		Pool:            pool,
-		TemplateQueries: templateQueries,
-		PagesDir:        appdir.LcPages(),
-		SignedDir:       appdir.LcSigned(),
-		AssetsDir:       assetPaths.Dir,
-	}
-
-	// Geolocation lookups go through the worker over gRPC (best-effort):
-	// the worker owns the GeoLite2 database, the server never touches it.
-	geoLocator := workerclient.NewGeoLocator(workerClient)
-
-	// Initialize API key repository and service
-	apiKeyRepo := queries.NewAPIKeyRepository(pool)
-	apiKeyService := services.NewAPIKeyService(apiKeyRepo)
-	// Required for X-API-Key authentication in middleware.Protected().
-	middleware.SetAPIKeyValidator(apiKeyService)
-
-	// Initialize email template queries
-	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: pool}
-
-	// Initialize API handlers
-	apiHandlers := &routes.APIHandlers{
-		Submissions:    api.NewSubmissionHandler(submissionRepoImpl, submissionService),
-		Submitters:     api.NewSubmitterHandler(queries.NewSubmitterResourceRepository(pool), submissionService),
-		SigningLinks:   api.NewSigningLinkHandler(pool, templateQueries, completedDoc),
-		Templates:      api.NewTemplateHandler(templateRepo, templateQueries),
-		Webhooks:       api.NewWebhookHandler(webhookQueries),
-		Settings:       api.NewSettingsHandler(notificationService, accountQueries, userQueries, workerClient, settingQueries),
-		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
-		Stats:          api.NewStatsHandler(pool),
-		Events:         api.NewEventHandler(pool),
-		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
-		Members:        api.NewMemberHandler(organizationQueries, userQueries),
-		Invitations:    api.NewInvitationHandler(organizationQueries),
-		Users:          api.NewUserHandler(userQueries),
-		I18n:           api.NewI18nHandler(userQueries, accountQueries),
-		Branding:       api.NewBrandingHandler(accountQueries),
-		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries, userQueries),
-		PublicSigning:  public.NewPublicSigningHandler(pool, templateQueries, userQueries, notificationService, completedDoc, geoLocator, webhookNotifier),
-		Embed:          public.NewEmbedHandler(submissionRepo),
-	}
-
-	routes.APIRoutes(app, apiHandlers)
-	routes.NotFoundRoute(app)
+	app := newApp(deps{cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir})
 
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)
 	fmt.Printf("└─[🚀] Health: http://%s/health\n", cfg.HTTPAddr)
