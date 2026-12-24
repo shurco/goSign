@@ -38,7 +38,7 @@ func TestSigningLinkHandler_AuthValidationAndSimpleDBFlow(t *testing.T) {
 			expectedCode: http.StatusUnauthorized,
 		},
 		{
-			name: "create invalid json returns 500 (validator allows payload, template queries check fails)",
+			name: "create invalid json returns 400",
 			setupApp: func() *fiber.App {
 				app := fiber.New()
 				app.Use(testutil.AuthMiddleware(testutil.User1))
@@ -48,7 +48,7 @@ func TestSigningLinkHandler_AuthValidationAndSimpleDBFlow(t *testing.T) {
 			method:       http.MethodPost,
 			path:         "/signing-links",
 			body:         `{"template_id":`,
-			expectedCode: http.StatusInternalServerError,
+			expectedCode: http.StatusBadRequest,
 		},
 		{
 			name: "create nil template queries returns 500",
