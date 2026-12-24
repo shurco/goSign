@@ -269,6 +269,24 @@ func (q *UserQueries) MarkPasswordResetTokenAsUsed(ctx context.Context, token st
 	return nil
 }
 
+// MarkUserPasswordResetTokensAsUsed marks all unused tokens of the user as used
+func (q *UserQueries) MarkUserPasswordResetTokensAsUsed(ctx context.Context, userID string) error {
+	_, err := q.pool.Exec(ctx, `
+		UPDATE password_reset_token
+		SET used_at = NOW()
+		WHERE user_id = $1 AND used_at IS NULL
+	`, userID)
+	if err != nil {
+		return fmt.Errorf("failed to mark tokens as used: %w", err)
+	}
+	return nil
+}
+
+// HasRecentPasswordResetToken reports whether the user got an unused token within the given time
+func (q *UserQueries) HasRecentPasswordResetToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
+	return q.hasRecentToken(ctx, "password_reset_token", userID, within)
+}
+
 // CreateEmailVerificationToken creates an email verification token
 func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
 	token, err := generateSecureToken(32)
@@ -290,16 +308,21 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 
 // HasRecentEmailVerificationToken reports whether the user got an unused token within the given time
 func (q *UserQueries) HasRecentEmailVerificationToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
+	return q.hasRecentToken(ctx, "email_verification_token", userID, within)
+}
+
+// hasRecentToken puts table into the query as is, so it must be a constant.
+func (q *UserQueries) hasRecentToken(ctx context.Context, table, userID string, within time.Duration) (bool, error) {
 	var exists bool
 	err := q.pool.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1
-			FROM email_verification_token
+			FROM `+table+`
 			WHERE user_id = $1 AND used_at IS NULL AND created_at > NOW() - $2::interval
 		)
 	`, userID, within).Scan(&exists)
 	if err != nil {
-		return false, fmt.Errorf("failed to check email verification tokens: %w", err)
+		return false, fmt.Errorf("failed to check %s: %w", table, err)
 	}
 	return exists, nil
 }

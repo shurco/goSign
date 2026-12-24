@@ -3,8 +3,10 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -208,9 +210,9 @@ func TestPasswordManagement(t *testing.T) {
 	})
 
 	t.Run("reset_password_with_invalid_token", func(t *testing.T) {
-		// Given: invalid reset token
+		// Given: unknown reset token of the right length
 		resetData := models.ResetPassword{
-			Token:       "invalid-token",
+			Token:       strings.Repeat("a", 64),
 			NewPassword: "NewSecureP@ssw0rd123",
 		}
 
@@ -227,6 +229,9 @@ func TestPasswordManagement(t *testing.T) {
 		// Then: should reject
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		assert.Contains(t, string(body), "Invalid or expired token")
 	})
 
 	t.Run("reset_password_with_weak_new_password", func(t *testing.T) {
