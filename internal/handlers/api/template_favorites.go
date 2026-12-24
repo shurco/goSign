@@ -88,7 +88,7 @@ func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
 	// Add to favorites
 	err := h.templateQueries.AddTemplateFavorite(c.Context(), principal.OrgID, req.TemplateID, principal.UserID)
 	if err != nil {
-		return templateFailure(c, err, "Template not found", "Failed to add to favorites")
+		return queryFailure(c, err, "Template not found", "Failed to add to favorites")
 	}
 
 	return webutil.Response(c, fiber.StatusCreated, "Added to favorites", map[string]string{
@@ -118,7 +118,7 @@ func (h *TemplateHandler) RemoveFromFavorites(c fiber.Ctx) error {
 	// Remove from favorites
 	err = h.templateQueries.RemoveTemplateFavorite(c.Context(), principal.OrgID, templateID, principal.UserID)
 	if err != nil {
-		return templateFailure(c, err, "Template not found", "Failed to remove from favorites")
+		return queryFailure(c, err, "Template not found", "Failed to remove from favorites")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Removed from favorites", map[string]string{

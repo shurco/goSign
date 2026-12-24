@@ -106,7 +106,7 @@ func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
 
 	err = h.templateQueries.UpdateTemplateFolder(c.Context(), authz.From(c).OrgID, folderID, req.Name)
 	if err != nil {
-		return templateFailure(c, err, "Folder not found", "Failed to update folder")
+		return queryFailure(c, err, "Folder not found", "Failed to update folder")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Folder updated", map[string]string{
@@ -132,7 +132,7 @@ func (h *TemplateHandler) DeleteFolder(c fiber.Ctx) error {
 
 	err = h.templateQueries.DeleteTemplateFolder(c.Context(), authz.From(c).OrgID, folderID)
 	if err != nil {
-		return templateFailure(c, err, "Folder not found", "Failed to delete folder")
+		return queryFailure(c, err, "Folder not found", "Failed to delete folder")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Folder deleted", map[string]string{
@@ -169,7 +169,7 @@ func (h *TemplateHandler) MoveTemplate(c fiber.Ctx) error {
 
 	err = h.templateQueries.MoveTemplateToFolder(c.Context(), authz.From(c).OrgID, templateID, req.FolderID)
 	if err != nil {
-		return templateFailure(c, err, "Template or folder not found", "Failed to move template")
+		return queryFailure(c, err, "Template or folder not found", "Failed to move template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Template moved", map[string]string{

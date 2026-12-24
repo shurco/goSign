@@ -28,6 +28,10 @@ const submitterSelectSQL = `
 		s.updated_at
 	FROM submitter s`
 
+// ofOrganizationSQL keeps the signers of the documents of the organization in $1.
+const ofOrganizationSQL = `
+	JOIN submission d ON d.id = s.submission_id AND d.organization_id = $1`
+
 func scanSubmitterRow(row pgx.Row) (*models.Submitter, error) {
 	var (
 		submitter   models.Submitter
@@ -79,8 +83,8 @@ func submitterOrderFromMetadata(metadata map[string]any) int {
 	}
 }
 
-// CreateSubmitter inserts a submitter row
-func (r *SubmissionRepository) CreateSubmitter(ctx context.Context, submitter *models.Submitter) error {
+// CreateSubmitter adds a signer to a document of the organization
+func (r *SubmissionRepository) CreateSubmitter(ctx context.Context, orgID string, submitter *models.Submitter) error {
 	meta := submitter.Metadata
 	if meta == nil {
 		meta = make(map[string]any)
@@ -97,16 +101,17 @@ func (r *SubmissionRepository) CreateSubmitter(ctx context.Context, submitter *m
 		status = models.SubmitterStatusPending
 	}
 
-	_, err = r.pool.Exec(ctx, `
+	err = changeOne(ctx, r.pool, `
 		INSERT INTO submitter (
 			id, submission_id, name, email, phone, slug, status, metadata, created_at, updated_at
 		)
-		VALUES (
-			$1, $2, NULLIF($3, ''), NULLIF($4, ''), NULLIF($5, ''),
+		SELECT
+			$1, d.id, NULLIF($3, ''), NULLIF($4, ''), NULLIF($5, ''),
 			$6, $7, $8::jsonb, $9, $10
-		)
+		FROM submission d
+		WHERE d.id = $2 AND d.organization_id = $11
 	`, submitter.ID, submitter.SubmissionID, submitter.Name, submitter.Email, submitter.Phone,
-		submitter.Slug, string(status), string(metadataJSON), submitter.CreatedAt, submitter.UpdatedAt)
+		submitter.Slug, string(status), string(metadataJSON), submitter.CreatedAt, submitter.UpdatedAt, orgID)
 	if err != nil {
 		return fmt.Errorf("queries: create submitter: %w", err)
 	}
@@ -115,11 +120,11 @@ func (r *SubmissionRepository) CreateSubmitter(ctx context.Context, submitter *m
 }
 
 // GetSubmitters returns submitters for a submission ordered by signing order
-func (r *SubmissionRepository) GetSubmitters(ctx context.Context, submissionID string) ([]*models.Submitter, error) {
-	rows, err := r.pool.Query(ctx, submitterSelectSQL+`
-		WHERE s.submission_id = $1
+func (r *SubmissionRepository) GetSubmitters(ctx context.Context, orgID, submissionID string) ([]*models.Submitter, error) {
+	rows, err := r.pool.Query(ctx, submitterSelectSQL+ofOrganizationSQL+`
+		WHERE s.submission_id = $2
 		ORDER BY (s.metadata->>'order')::int NULLS LAST, s.created_at
-	`, submissionID)
+	`, orgID, submissionID)
 	if err != nil {
 		return nil, fmt.Errorf("queries: get submitters: %w", err)
 	}
@@ -129,12 +134,12 @@ func (r *SubmissionRepository) GetSubmitters(ctx context.Context, submissionID s
 }
 
 // GetSubmittersByOrder returns submitters matching a signing order
-func (r *SubmissionRepository) GetSubmittersByOrder(ctx context.Context, submissionID string, order int) ([]*models.Submitter, error) {
-	rows, err := r.pool.Query(ctx, submitterSelectSQL+`
-		WHERE s.submission_id = $1
-		  AND COALESCE((s.metadata->>'order')::int, 0) = $2
+func (r *SubmissionRepository) GetSubmittersByOrder(ctx context.Context, orgID, submissionID string, order int) ([]*models.Submitter, error) {
+	rows, err := r.pool.Query(ctx, submitterSelectSQL+ofOrganizationSQL+`
+		WHERE s.submission_id = $2
+		  AND COALESCE((s.metadata->>'order')::int, 0) = $3
 		ORDER BY s.created_at
-	`, submissionID, order)
+	`, orgID, submissionID, order)
 	if err != nil {
 		return nil, fmt.Errorf("queries: get submitters by order: %w", err)
 	}
@@ -144,8 +149,8 @@ func (r *SubmissionRepository) GetSubmittersByOrder(ctx context.Context, submiss
 }
 
 // GetSubmitter returns a submitter by id
-func (r *SubmissionRepository) GetSubmitter(ctx context.Context, id string) (*models.Submitter, error) {
-	row := r.pool.QueryRow(ctx, submitterSelectSQL+` WHERE s.id = $1`, id)
+func (r *SubmissionRepository) GetSubmitter(ctx context.Context, orgID, id string) (*models.Submitter, error) {
+	row := r.pool.QueryRow(ctx, submitterSelectSQL+ofOrganizationSQL+` WHERE s.id = $2`, orgID, id)
 	submitter, err := scanSubmitterRow(row)
 	if err != nil {
 		return nil, fmt.Errorf("queries: get submitter: %w", err)
@@ -163,27 +168,35 @@ func (r *SubmissionRepository) GetSubmitterBySlug(ctx context.Context, slug stri
 	return submitter, nil
 }
 
-// UpdateSubmitterStatus updates submitter status and related timestamps
-func (r *SubmissionRepository) UpdateSubmitterStatus(ctx context.Context, id string, status models.SubmitterStatus) error {
-	_, err := r.pool.Exec(ctx, `
-		UPDATE submitter
+// UpdateSubmitterStatus updates submitter status and the time of the signature or the refusal
+func (r *SubmissionRepository) UpdateSubmitterStatus(ctx context.Context, orgID, id string, status models.SubmitterStatus) error {
+	err := changeOne(ctx, r.pool, `
+		UPDATE submitter s
 		SET
-			status = $2,
-			completed_at = CASE WHEN $2 = 'completed' THEN NOW() ELSE completed_at END,
-			declined_at = CASE WHEN $2 = 'declined' THEN NOW() ELSE declined_at END,
-			opened_at = CASE
-				WHEN $2 = 'opened' THEN COALESCE(opened_at, NOW())
-				ELSE opened_at
-			END,
-			sented_at = CASE
-				WHEN $2 = 'opened' THEN COALESCE(sented_at, NOW())
-				ELSE sented_at
-			END,
+			status = $3::text,
+			completed_at = CASE WHEN $3::text = 'completed' THEN NOW() ELSE s.completed_at END,
+			declined_at = CASE WHEN $3::text = 'declined' THEN NOW() ELSE s.declined_at END,
 			updated_at = NOW()
-		WHERE id = $1
-	`, id, string(status))
+		FROM submission d
+		WHERE s.id = $1 AND d.id = s.submission_id AND d.organization_id = $2
+	`, id, orgID, string(status))
 	if err != nil {
 		return fmt.Errorf("queries: update submitter status: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateSubmitterMetadata replaces the metadata of a signer, which holds the answers
+func (r *SubmissionRepository) UpdateSubmitterMetadata(ctx context.Context, orgID, id string, metadata map[string]any) error {
+	err := changeOne(ctx, r.pool, `
+		UPDATE submitter s
+		SET metadata = $3, updated_at = NOW()
+		FROM submission d
+		WHERE s.id = $1 AND d.id = s.submission_id AND d.organization_id = $2
+	`, id, orgID, metadata)
+	if err != nil {
+		return fmt.Errorf("queries: update submitter metadata: %w", err)
 	}
 
 	return nil

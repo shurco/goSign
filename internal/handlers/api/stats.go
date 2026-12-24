@@ -20,7 +20,7 @@ func NewStatsHandler(pool *pgxpool.Pool) *StatsHandler {
 
 // Get returns dashboard statistics
 // @Summary Get dashboard statistics
-// @Description Returns dashboard statistics for the authenticated account (submission counts by status, templates, and submitters).
+// @Description Returns dashboard statistics of the organization (submission counts by status, templates, and submitters).
 // @Tags stats
 // @Produce json
 // @Success 200 {object} map[string]any
@@ -43,14 +43,14 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 	// KISS: derive submission status from submitter statuses.
 	// This keeps logic consistent with /api/v1/signing-links list.
 	err := h.pool.QueryRow(c.Context(), `
-		WITH my_submissions AS (
+		WITH own_submissions AS (
 			SELECT id
 			FROM submission
-			WHERE created_by_user_id = NULLIF($1, '')::uuid
+			WHERE organization_id = $1
 		),
 		per_submission AS (
 			SELECT
-				ms.id AS submission_id,
+				os.id AS submission_id,
 				CASE
 					WHEN bool_and(COALESCE(s.status, 'pending') = 'completed') THEN 'completed'
 					WHEN bool_or(COALESCE(s.status, 'pending') = 'declined') THEN 'declined'
@@ -59,23 +59,22 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 						THEN 'in_progress'
 					ELSE 'pending'
 				END AS status
-			FROM my_submissions ms
-			JOIN submitter s ON s.submission_id = ms.id
-			GROUP BY ms.id
+			FROM own_submissions os
+			JOIN submitter s ON s.submission_id = os.id
+			GROUP BY os.id
 		)
 		SELECT
 			(SELECT count(*) FROM per_submission)::int AS total_submissions,
 			(SELECT count(*) FROM per_submission WHERE status = 'pending')::int AS pending_submissions,
 			(SELECT count(*) FROM per_submission WHERE status = 'in_progress')::int AS in_progress_submissions,
 			(SELECT count(*) FROM per_submission WHERE status = 'completed')::int AS completed_submissions,
-			(SELECT count(*) FROM template)::int AS total_templates,
-			(SELECT count(*) FROM template WHERE archived_at IS NULL)::int AS active_templates,
+			(SELECT count(*) FROM template WHERE organization_id = $1)::int AS total_templates,
+			(SELECT count(*) FROM template WHERE organization_id = $1 AND archived_at IS NULL)::int AS active_templates,
 			(SELECT count(*)
 			 FROM submitter s
-			 JOIN submission sub ON sub.id = s.submission_id
-			 WHERE sub.created_by_user_id = NULLIF($1, '')::uuid
+			 JOIN own_submissions os ON os.id = s.submission_id
 			)::int AS total_submitters
-	`, authz.From(c).UserID).Scan(
+	`, authz.From(c).OrgID).Scan(
 		&totalSubmissions,
 		&pendingSubmissions,
 		&inProgressSubmissions,

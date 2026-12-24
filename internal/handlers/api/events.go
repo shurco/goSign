@@ -34,7 +34,7 @@ type EventItem struct {
 
 // List returns paginated list of events
 // @Summary List events
-// @Description Returns a paginated list of activity events for the authenticated account. In organization context, events are scoped to templates owned by the organization.
+// @Description Returns a paginated list of activity events for all submissions of the organization.
 // @Tags events
 // @Param limit query int false "Limit" default(10)
 // @Param sort query string false "Sort" default(created_at:desc)
@@ -102,10 +102,12 @@ func (h *EventHandler) List(c fiber.Ctx) error {
 				NULL::text AS reason
 			FROM submitter s
 			JOIN scoped_submissions ss ON ss.id = s.submission_id
-			LEFT JOIN event e_opened ON e_opened.type = 'submitter.opened'
-				AND e_opened.resource_type = 'submission'
-				AND e_opened.resource_id = ss.id
-				AND e_opened.metadata_json->>'submitter_id' = s.id::text
+			LEFT JOIN LATERAL (
+				SELECT e.ip FROM event e
+				WHERE e.type = 'submitter.opened' AND e.resource_type = 'submission'
+					AND e.resource_id = ss.id AND e.metadata_json->>'submitter_id' = s.id::text
+				ORDER BY e.created_at DESC LIMIT 1
+			) e_opened ON true
 			WHERE s.opened_at IS NOT NULL
 
 			UNION ALL
@@ -125,10 +127,12 @@ func (h *EventHandler) List(c fiber.Ctx) error {
 				NULL::text AS reason
 			FROM submitter s
 			JOIN scoped_submissions ss ON ss.id = s.submission_id
-			LEFT JOIN event e_completed ON e_completed.type = 'submitter.completed'
-				AND e_completed.resource_type = 'submission'
-				AND e_completed.resource_id = ss.id
-				AND e_completed.metadata_json->>'submitter_id' = s.id::text
+			LEFT JOIN LATERAL (
+				SELECT e.ip FROM event e
+				WHERE e.type = 'submitter.completed' AND e.resource_type = 'submission'
+					AND e.resource_id = ss.id AND e.metadata_json->>'submitter_id' = s.id::text
+				ORDER BY e.created_at DESC LIMIT 1
+			) e_completed ON true
 			WHERE s.completed_at IS NOT NULL
 
 			UNION ALL
@@ -148,10 +152,12 @@ func (h *EventHandler) List(c fiber.Ctx) error {
 				s.metadata->>'decline_reason' AS reason
 			FROM submitter s
 			JOIN scoped_submissions ss ON ss.id = s.submission_id
-			LEFT JOIN event e_declined ON e_declined.type = 'submitter.declined'
-				AND e_declined.resource_type = 'submission'
-				AND e_declined.resource_id = ss.id
-				AND e_declined.metadata_json->>'submitter_id' = s.id::text
+			LEFT JOIN LATERAL (
+				SELECT e.ip FROM event e
+				WHERE e.type = 'submitter.declined' AND e.resource_type = 'submission'
+					AND e.resource_id = ss.id AND e.metadata_json->>'submitter_id' = s.id::text
+				ORDER BY e.created_at DESC LIMIT 1
+			) e_declined ON true
 			WHERE s.declined_at IS NOT NULL
 		)
 		SELECT id, type, ts, document_name, ip, location, reason

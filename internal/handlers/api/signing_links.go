@@ -89,8 +89,8 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Template queries not initialized", nil)
 	}
 	tpl, err := h.templateQueries.Template(ctx, principal.OrgID, req.TemplateID)
-	if err != nil || tpl == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
+	if err != nil {
+		return queryFailure(c, err, "Template not found", "Failed to retrieve template")
 	}
 	if len(tpl.Submitters) == 0 {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template has no submitters configured", nil)
@@ -123,19 +123,18 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 
 	// Note: DB schema uses created_by_user_id and requires slug/source/submitters_order.
 	// Signing mode is stored in preferences for use by sequential/parallel flows.
-	if req.Locale != "" {
-		_, err = tx.Exec(ctx, `
-			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, locale, preferences, organization_id)
-			VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8::jsonb, $9)
-		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON, principal.OrgID)
-	} else {
-		_, err = tx.Exec(ctx, `
-			INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
-			VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7::jsonb, $8)
-		`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, preferencesJSON, principal.OrgID)
-	}
+	// The template is checked again here: it may have been archived since it was read.
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, locale, preferences, organization_id)
+		SELECT $1, id, NULLIF($3, '')::uuid, $4, $5, $6, NULLIF($7, ''), $8::jsonb, organization_id
+		FROM template
+		WHERE id = $2 AND organization_id = $9 AND archived_at IS NULL
+	`, submissionID, req.TemplateID, principal.UserID, submissionSlug, source, submittersOrder, req.Locale, preferencesJSON, principal.OrgID)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, fmt.Sprintf("Failed to create submission: %v", err), nil)
+	}
+	if tag.RowsAffected() == 0 {
+		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}
 
 	links := make([]CreatedSubmitterLink, 0, len(req.Submitters))

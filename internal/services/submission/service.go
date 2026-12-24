@@ -24,26 +24,27 @@ const (
 	StateCancelled  SubmissionState = "cancelled"
 )
 
-// Repository is an interface for database operations
+// Repository is an interface for database operations.
+// It gives pgx.ErrNoRows if the organization has no such document, signer or template.
 type Repository interface {
-	CreateSubmission(ctx context.Context, submission *models.Submission) error
-	GetSubmission(ctx context.Context, id string) (*models.Submission, error)
-	UpdateSubmissionState(ctx context.Context, id string, state SubmissionState) error
-	CreateSubmitter(ctx context.Context, submitter *models.Submitter) error
-	GetSubmitters(ctx context.Context, submissionID string) ([]*models.Submitter, error)
-	GetSubmittersByOrder(ctx context.Context, submissionID string, order int) ([]*models.Submitter, error)
-	GetSubmitter(ctx context.Context, id string) (*models.Submitter, error)
-	UpdateSubmitterStatus(ctx context.Context, id string, status models.SubmitterStatus) error
-	CreateEvent(ctx context.Context, event *models.Event) error
+	CreateSubmission(ctx context.Context, orgID string, submission *models.Submission) error
+	GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error)
+	UpdateSubmissionState(ctx context.Context, orgID, id string, state SubmissionState) error
+	CreateSubmitter(ctx context.Context, orgID string, submitter *models.Submitter) error
+	GetSubmitters(ctx context.Context, orgID, submissionID string) ([]*models.Submitter, error)
+	GetSubmittersByOrder(ctx context.Context, orgID, submissionID string, order int) ([]*models.Submitter, error)
+	GetSubmitter(ctx context.Context, orgID, id string) (*models.Submitter, error)
+	UpdateSubmitterStatus(ctx context.Context, orgID, id string, status models.SubmitterStatus) error
+	CreateEvent(ctx context.Context, orgID string, event *models.Event) error
 }
 
-// WebhookSender delivers an event to all subscribed webhooks of the account.
+// WebhookSender delivers an event to all subscribed webhooks of the organization.
 // Implemented by *services.WebhookNotifier.
 type WebhookSender interface {
-	SendEvent(ctx context.Context, accountID string, event *models.WebhookEvent)
+	SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent)
 }
 
-// Service manages submission workflow
+// Service manages submission workflow. Its methods take the organization of the document first.
 type Service struct {
 	repo            Repository
 	notificationSvc *notification.Service
@@ -61,7 +62,6 @@ func NewService(repo Repository, notificationSvc *notification.Service, webhooks
 
 // CreateSubmissionInput is input data for creating a submission
 type CreateSubmissionInput struct {
-	OrgID       string // the organization of the document and of its template
 	TemplateID  string
 	CreatedByID string
 	SigningMode models.SigningMode
@@ -75,8 +75,8 @@ type SubmitterInput struct {
 	Phone string
 }
 
-// Create creates a new submission in draft status
-func (s *Service) Create(ctx context.Context, input CreateSubmissionInput) (*models.Submission, error) {
+// Create creates a new submission in draft status in the organization of the template
+func (s *Service) Create(ctx context.Context, orgID string, input CreateSubmissionInput) (*models.Submission, error) {
 	// Set default signing mode if not provided
 	signingMode := input.SigningMode
 	if signingMode == "" {
@@ -86,13 +86,13 @@ func (s *Service) Create(ctx context.Context, input CreateSubmissionInput) (*mod
 	submission := &models.Submission{
 		ID:          uuid.New().String(),
 		TemplateID:  input.TemplateID,
-		AccountID:   input.OrgID,
+		CreatedByID: input.CreatedByID,
 		SigningMode: signingMode,
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	}
 
-	if err := s.repo.CreateSubmission(ctx, submission); err != nil {
+	if err := s.repo.CreateSubmission(ctx, orgID, submission); err != nil {
 		return nil, fmt.Errorf("failed to create submission: %w", err)
 	}
 
@@ -111,26 +111,26 @@ func (s *Service) Create(ctx context.Context, input CreateSubmissionInput) (*mod
 			UpdatedAt:    time.Now(),
 		}
 
-		if err := s.repo.CreateSubmitter(ctx, submitter); err != nil {
+		if err := s.repo.CreateSubmitter(ctx, orgID, submitter); err != nil {
 			return nil, fmt.Errorf("failed to create submitter %d: %w", i, err)
 		}
 	}
 
-	_ = s.logEvent(ctx, models.EventSubmissionCreated, input.CreatedByID, "submission", submission.ID, nil)
+	s.logEvent(ctx, orgID, models.EventSubmissionCreated, submission.CreatedByID, "submission", submission.ID, nil)
 
 	log.Info().Str("submission_id", submission.ID).Str("signing_mode", string(signingMode)).Msg("Submission created")
 	return submission, nil
 }
 
 // Send sends invitations to submitters and changes status to pending
-func (s *Service) Send(ctx context.Context, submissionID string) error {
-	submission, err := s.repo.GetSubmission(ctx, submissionID)
+func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
+	submission, err := s.repo.GetSubmission(ctx, orgID, submissionID)
 	if err != nil {
 		return fmt.Errorf("failed to get submission: %w", err)
 	}
 
 	// Get submitters
-	submitters, err := s.repo.GetSubmitters(ctx, submissionID)
+	submitters, err := s.repo.GetSubmitters(ctx, orgID, submissionID)
 	if err != nil {
 		return fmt.Errorf("failed to get submitters: %w", err)
 	}
@@ -149,7 +149,7 @@ func (s *Service) Send(ctx context.Context, submissionID string) error {
 	case models.SigningModeParallel:
 		// Send invitations to all submitters simultaneously
 		for _, submitter := range submitters {
-			if err := s.sendInvitation(ctx, submitter); err != nil {
+			if err := s.sendInvitation(ctx, orgID, submitter); err != nil {
 				log.Error().Err(err).Str("submitter_id", submitter.ID).Msg("Failed to send invitation")
 				// Continue with other submitters even if one fails
 			}
@@ -160,7 +160,7 @@ func (s *Service) Send(ctx context.Context, submissionID string) error {
 		if err != nil {
 			return fmt.Errorf("failed to get first sequential submitter: %w", err)
 		}
-		if err := s.sendInvitation(ctx, firstSubmitter); err != nil {
+		if err := s.sendInvitation(ctx, orgID, firstSubmitter); err != nil {
 			return fmt.Errorf("failed to send invitation: %w", err)
 		}
 	default:
@@ -168,27 +168,27 @@ func (s *Service) Send(ctx context.Context, submissionID string) error {
 	}
 
 	// Update submission status
-	if err := s.repo.UpdateSubmissionState(ctx, submissionID, StateInProgress); err != nil {
+	if err := s.repo.UpdateSubmissionState(ctx, orgID, submissionID, StateInProgress); err != nil {
 		return fmt.Errorf("failed to update submission state: %w", err)
 	}
 
 	// Send webhook
-	s.sendWebhook(ctx, models.EventSubmissionCreated, submission)
+	s.sendWebhook(ctx, orgID, models.EventSubmissionCreated, submission)
 
 	log.Info().Str("submission_id", submissionID).Str("signing_mode", string(submission.SigningMode)).Msg("Submission sent")
 	return nil
 }
 
 // Complete finishes signing for a specific submitter
-func (s *Service) Complete(ctx context.Context, submitterID string) error {
-	if err := s.repo.UpdateSubmitterStatus(ctx, submitterID, models.SubmitterStatusCompleted); err != nil {
+func (s *Service) Complete(ctx context.Context, orgID, submitterID string) error {
+	if err := s.repo.UpdateSubmitterStatus(ctx, orgID, submitterID, models.SubmitterStatusCompleted); err != nil {
 		return fmt.Errorf("failed to update submitter status: %w", err)
 	}
 
-	_ = s.logEvent(ctx, models.EventSubmitterCompleted, "", "submitter", submitterID, nil)
+	s.logEvent(ctx, orgID, models.EventSubmitterCompleted, "", "submitter", submitterID, nil)
 
 	// Handle sequential signing - send invitation to next submitter
-	if err := s.handleSequentialCompletion(ctx, submitterID); err != nil {
+	if err := s.handleSequentialCompletion(ctx, orgID, submitterID); err != nil {
 		log.Error().Err(err).Str("submitter_id", submitterID).Msg("Failed to handle sequential completion")
 		// Don't fail the completion, just log the error
 	}
@@ -198,9 +198,9 @@ func (s *Service) Complete(ctx context.Context, submitterID string) error {
 }
 
 // CheckCompletion checks if all submitters completed and finalizes submission
-func (s *Service) CheckCompletion(ctx context.Context, submissionID string) error {
+func (s *Service) CheckCompletion(ctx context.Context, orgID, submissionID string) error {
 	// Get all submitters
-	submitters, err := s.repo.GetSubmitters(ctx, submissionID)
+	submitters, err := s.repo.GetSubmitters(ctx, orgID, submissionID)
 	if err != nil {
 		return fmt.Errorf("failed to get submitters: %w", err)
 	}
@@ -212,12 +212,12 @@ func (s *Service) CheckCompletion(ctx context.Context, submissionID string) erro
 		}
 	}
 
-	submission, err := s.repo.GetSubmission(ctx, submissionID)
+	submission, err := s.repo.GetSubmission(ctx, orgID, submissionID)
 	if err != nil {
 		return fmt.Errorf("failed to get submission: %w", err)
 	}
 
-	if err := s.repo.UpdateSubmissionState(ctx, submissionID, StateCompleted); err != nil {
+	if err := s.repo.UpdateSubmissionState(ctx, orgID, submissionID, StateCompleted); err != nil {
 		return fmt.Errorf("failed to update submission state: %w", err)
 	}
 
@@ -230,32 +230,32 @@ func (s *Service) CheckCompletion(ctx context.Context, submissionID string) erro
 		_ = s.notificationSvc.Send(n)
 	}
 
-	s.sendWebhook(ctx, models.EventSubmissionCompleted, submission)
+	s.sendWebhook(ctx, orgID, models.EventSubmissionCompleted, submission)
 
 	log.Info().Str("submission_id", submissionID).Msg("Submission completed")
 	return nil
 }
 
 // Decline rejects the signing
-func (s *Service) Decline(ctx context.Context, submitterID, reason string) error {
-	if err := s.repo.UpdateSubmitterStatus(ctx, submitterID, models.SubmitterStatusDeclined); err != nil {
+func (s *Service) Decline(ctx context.Context, orgID, submitterID, reason string) error {
+	if err := s.repo.UpdateSubmitterStatus(ctx, orgID, submitterID, models.SubmitterStatusDeclined); err != nil {
 		return fmt.Errorf("failed to update submitter status: %w", err)
 	}
 
-	_ = s.logEvent(ctx, models.EventSubmitterDeclined, "", "submitter", submitterID, map[string]any{"reason": reason})
+	s.logEvent(ctx, orgID, models.EventSubmitterDeclined, "", "submitter", submitterID, map[string]any{"reason": reason})
 
 	log.Info().Str("submitter_id", submitterID).Str("reason", reason).Msg("Submitter declined")
 	return nil
 }
 
 // HandleDecline handles decline process and notifies creator
-func (s *Service) HandleDecline(ctx context.Context, submissionID string, reason string) error {
-	submission, err := s.repo.GetSubmission(ctx, submissionID)
+func (s *Service) HandleDecline(ctx context.Context, orgID, submissionID, reason string) error {
+	submission, err := s.repo.GetSubmission(ctx, orgID, submissionID)
 	if err != nil {
 		return fmt.Errorf("failed to get submission: %w", err)
 	}
 
-	if err := s.repo.UpdateSubmissionState(ctx, submissionID, StateCancelled); err != nil {
+	if err := s.repo.UpdateSubmissionState(ctx, orgID, submissionID, StateCancelled); err != nil {
 		return fmt.Errorf("failed to update submission state: %w", err)
 	}
 
@@ -269,44 +269,42 @@ func (s *Service) HandleDecline(ctx context.Context, submissionID string, reason
 		_ = s.notificationSvc.Send(n)
 	}
 
-	s.sendWebhook(ctx, models.EventSubmissionCancelled, submission)
+	s.sendWebhook(ctx, orgID, models.EventSubmissionCancelled, submission)
 
 	log.Info().Str("submission_id", submissionID).Str("reason", reason).Msg("Submission declined and cancelled")
 	return nil
 }
 
 // Expire marks submission as expired
-func (s *Service) Expire(ctx context.Context, submissionID string) error {
-	if err := s.repo.UpdateSubmissionState(ctx, submissionID, StateExpired); err != nil {
+func (s *Service) Expire(ctx context.Context, orgID, submissionID string) error {
+	if err := s.repo.UpdateSubmissionState(ctx, orgID, submissionID, StateExpired); err != nil {
 		return fmt.Errorf("failed to expire submission: %w", err)
 	}
 
-	_ = s.logEvent(ctx, models.EventSubmissionExpired, "", "submission", submissionID, nil)
+	s.logEvent(ctx, orgID, models.EventSubmissionExpired, "", "submission", submissionID, nil)
 
 	log.Info().Str("submission_id", submissionID).Msg("Submission expired")
 	return nil
 }
 
 // ResendInvitation resends invitation to a submitter
-func (s *Service) ResendInvitation(ctx context.Context, submitterID string) error {
-	submitter, err := s.repo.GetSubmitter(ctx, submitterID)
+func (s *Service) ResendInvitation(ctx context.Context, orgID, submitterID string) error {
+	submitter, err := s.repo.GetSubmitter(ctx, orgID, submitterID)
 	if err != nil {
 		return fmt.Errorf("failed to get submitter: %w", err)
 	}
 
 	// Ensure the parent submission still exists before resending.
-	if _, err := s.repo.GetSubmission(ctx, submitter.SubmissionID); err != nil {
+	if _, err := s.repo.GetSubmission(ctx, orgID, submitter.SubmissionID); err != nil {
 		return fmt.Errorf("failed to get submission: %w", err)
 	}
 
-	if err := s.sendInvitation(ctx, submitter); err != nil {
+	if err := s.sendInvitation(ctx, orgID, submitter); err != nil {
 		return fmt.Errorf("failed to send invitation: %w", err)
 	}
 
 	now := time.Now()
 	submitter.SentAt = &now
-
-	_ = s.logEvent(ctx, models.EventSubmitterSent, "", "submitter", submitterID, nil)
 
 	log.Info().Str("submitter_id", submitterID).Msg("Invitation resent")
 	return nil
@@ -324,15 +322,15 @@ func (s *Service) getNextSequentialSubmitter(submitters []*models.Submitter) (*m
 }
 
 // handleSequentialCompletion sends invitation to the next submitter in sequential mode
-func (s *Service) handleSequentialCompletion(ctx context.Context, submitterID string) error {
+func (s *Service) handleSequentialCompletion(ctx context.Context, orgID, submitterID string) error {
 	// Get the completed submitter
-	completedSubmitter, err := s.repo.GetSubmitter(ctx, submitterID)
+	completedSubmitter, err := s.repo.GetSubmitter(ctx, orgID, submitterID)
 	if err != nil {
 		return fmt.Errorf("failed to get completed submitter: %w", err)
 	}
 
 	// Get submission to check signing mode
-	submission, err := s.repo.GetSubmission(ctx, completedSubmitter.SubmissionID)
+	submission, err := s.repo.GetSubmission(ctx, orgID, completedSubmitter.SubmissionID)
 	if err != nil {
 		return fmt.Errorf("failed to get submission: %w", err)
 	}
@@ -344,19 +342,19 @@ func (s *Service) handleSequentialCompletion(ctx context.Context, submitterID st
 
 	// Find the next submitter in order
 	nextOrder := completedSubmitter.Order + 1
-	nextSubmitters, err := s.repo.GetSubmittersByOrder(ctx, completedSubmitter.SubmissionID, nextOrder)
+	nextSubmitters, err := s.repo.GetSubmittersByOrder(ctx, orgID, completedSubmitter.SubmissionID, nextOrder)
 	if err != nil {
 		return fmt.Errorf("failed to get next submitters: %w", err)
 	}
 
 	if len(nextSubmitters) == 0 {
 		// No more submitters, check if submission is complete
-		return s.CheckCompletion(ctx, completedSubmitter.SubmissionID)
+		return s.CheckCompletion(ctx, orgID, completedSubmitter.SubmissionID)
 	}
 
 	// Send invitation to the next submitter
 	nextSubmitter := nextSubmitters[0]
-	if err := s.sendInvitation(ctx, nextSubmitter); err != nil {
+	if err := s.sendInvitation(ctx, orgID, nextSubmitter); err != nil {
 		return fmt.Errorf("failed to send invitation to next submitter: %w", err)
 	}
 

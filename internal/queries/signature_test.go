@@ -12,12 +12,6 @@ import (
 
 // pending are the methods that still take no organization, by the task of plan 1A that converts them.
 var pending = map[int][]string{
-	6: {
-		"SubmissionRepository.CreateEvent", "SubmissionRepository.CreateSubmission", "SubmissionRepository.GetSubmission",
-		"SubmissionRepository.UpdateSubmissionState", "SubmissionRepository.CreateSubmitter", "SubmissionRepository.GetSubmitters",
-		"SubmissionRepository.GetSubmittersByOrder", "SubmissionRepository.GetSubmitter", "SubmissionRepository.UpdateSubmitterStatus",
-		"SubmitterResourceRepository.List", "SubmitterResourceRepository.Get", "SubmitterResourceRepository.Update",
-	},
 	7: {
 		"APIKeyRepository.UpdateLastUsed", "APIKeyRepository.Create", "APIKeyRepository.SetEnabled", "APIKeyRepository.Delete",
 		"APIKeyRepository.ListByAccount",
@@ -33,21 +27,35 @@ var pending = map[int][]string{
 	9: {"OrganizationQueries.CreateOrganizationInvitation"},
 }
 
-// noOrganization are the methods that need no organization, with the reason. A name without a
-// method stands for all methods of the type.
-var noOrganization = map[string]string{
-	"SettingQueries": "settings of the whole server",
-	"TrustQueries":   "trust lists of the whole server",
-	"UserQueries":    "a user belongs to no organization",
-
-	"APIKeyRepository.GetByKeyHash":                    "the hash of the key gives the organization",
-	"SubmissionRepository.GetSubmitterBySlug":          "a signer has only the slug of the link",
-	"OrganizationQueries.GetOrganizationInvitation":    "the token of the invitation gives the organization",
-	"OrganizationQueries.AcceptOrganizationInvitation": "the token of the invitation gives the organization",
-	"OrganizationQueries.CreateOrganization":           "makes the organization",
-	"OrganizationQueries.GetUserOrganizations":         "lists the organizations of a user",
-	"OrganizationQueries.PersonalOrganization":         "finds the organization of a user",
-	"TemplateQueries.CreateStorageBlob":                "a blob belongs to a template only after CreateStorageAttachment",
+// noOrganization are the methods that need no organization, by the reason.
+var noOrganization = map[string][]string{
+	"settings of the whole server": {
+		"SettingQueries.GetGlobalSetting", "SettingQueries.GetAllGlobalSettings", "SettingQueries.UpdateGlobalSetting",
+		"SettingQueries.DeleteGeolocationLicenseKey",
+	},
+	"trust lists of the whole server": {
+		"TrustQueries.CheckAKI", "TrustQueries.AddAdobeTL", "TrustQueries.TimeUpdateAdobeTL", "TrustQueries.DeleteAdobeTL",
+	},
+	"a user belongs to no organization": {
+		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
+		"UserQueries.PromoteToAdmin", "UserQueries.UpdateUserLocale", "UserQueries.UpdateLoginInfo",
+		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
+		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken", "UserQueries.HasRecentEmailVerificationToken",
+		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
+		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
+		"UserQueries.HasRecentPasswordResetToken", "UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
+		"UserQueries.Enable2FA", "UserQueries.Disable2FA",
+	},
+	"finds the organization of a user": {
+		"UserQueries.ResolveSession", "OrganizationQueries.GetUserOrganizations", "OrganizationQueries.PersonalOrganization",
+	},
+	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
+	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
+	"a signer has only the slug of the link":     {"SubmissionRepository.GetSubmitterBySlug"},
+	"the token of the invitation gives the organization": {
+		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
+	},
+	"a blob belongs to a template only after CreateStorageAttachment": {"TemplateQueries.CreateStorageBlob"},
 }
 
 // Every method that reads or changes the data of an organization takes orgID right after ctx.
@@ -55,8 +63,10 @@ func TestQueries_OrgIDSecond(t *testing.T) {
 	methods := exportedMethods(t)
 
 	listed := map[string]bool{}
-	for name := range noOrganization {
-		listed[name] = true
+	for _, names := range noOrganization {
+		for _, name := range names {
+			listed[name] = true
+		}
 	}
 	for _, names := range pending {
 		for _, name := range names {
@@ -64,25 +74,17 @@ func TestQueries_OrgIDSecond(t *testing.T) {
 		}
 	}
 
-	used := map[string]bool{}
 	for name, params := range methods {
-		receiver, _, _ := strings.Cut(name, ".")
-		entry := name
-		if listed[receiver] {
-			entry = receiver
-		}
-		used[entry] = true
-
 		ok := len(params) > 1 && params[0] == "ctx context.Context" && params[1] == "orgID string"
 		switch {
-		case !ok && !listed[entry]:
+		case !ok && !listed[name]:
 			t.Errorf("%s(%s): want ctx context.Context, orgID string first", name, strings.Join(params, ", "))
-		case ok && entry == name && listed[entry]:
+		case ok && listed[name]:
 			t.Errorf("%s takes orgID, remove it from the list", name)
 		}
 	}
 	for name := range listed {
-		if !used[name] {
+		if _, ok := methods[name]; !ok {
 			t.Errorf("%s is in a list, but not in the code", name)
 		}
 	}

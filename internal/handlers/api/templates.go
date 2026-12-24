@@ -9,8 +9,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
@@ -28,19 +26,6 @@ type TemplateHandler struct {
 // NewTemplateHandler creates new handler
 func NewTemplateHandler(templateQueries *queries.TemplateQueries) *TemplateHandler {
 	return &TemplateHandler{templateQueries: templateQueries}
-}
-
-const invalidText = "22P02" // the code of PostgreSQL for a value that is not a UUID
-
-// templateFailure answers a failed query: 404 if the organization has no such object, also when
-// the id from the body cannot be the id of anything.
-func templateFailure(c fiber.Ctx, err error, notFound, failed string) error {
-	pgErr, ok := errors.AsType[*pgconn.PgError](err)
-	if errors.Is(err, pgx.ErrNoRows) || ok && pgErr.Code == invalidText {
-		return webutil.Response(c, fiber.StatusNotFound, notFound, nil)
-	}
-	log.Error().Err(err).Str("path", c.Path()).Msg(failed)
-	return webutil.Response(c, fiber.StatusInternalServerError, failed, nil)
 }
 
 // List returns a page of the templates of the organization
@@ -64,7 +49,7 @@ func (h *TemplateHandler) List(c fiber.Ctx) error {
 		Offset: (page - 1) * pageSize,
 	})
 	if err != nil {
-		return templateFailure(c, err, "Template not found", "Failed to retrieve templates")
+		return queryFailure(c, err, "Template not found", "Failed to retrieve templates")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "template", pageOf(result.Templates, result.Total, page, pageSize))
@@ -86,7 +71,7 @@ func (h *TemplateHandler) Get(c fiber.Ctx) error {
 
 	template, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, id)
 	if err != nil {
-		return templateFailure(c, err, "Template not found", "Failed to retrieve template")
+		return queryFailure(c, err, "Template not found", "Failed to retrieve template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "template", template)
@@ -241,7 +226,7 @@ func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
 		return err
 	}
 	if _, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, templateID); err != nil {
-		return templateFailure(c, err, "Template not found", "Failed to retrieve template")
+		return queryFailure(c, err, "Template not found", "Failed to retrieve template")
 	}
 
 	var req ValidateConditionsRequest
@@ -349,7 +334,7 @@ func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "The schema has a page that does not belong to the template", nil)
 	}
 	if err != nil {
-		return templateFailure(c, err, "Template not found", "Failed to update template")
+		return queryFailure(c, err, "Template not found", "Failed to update template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "template", map[string]any{"id": templateID})

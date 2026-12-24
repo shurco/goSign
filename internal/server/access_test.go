@@ -253,7 +253,7 @@ func TestAPIKey_CreatesSigningLink(t *testing.T) {
 	app.assert(t, foreign, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusNotFound, "not_found")
 }
 
-// A key has no user, which must not break the lists that are still made for a user.
+// A key has no user, which must not break the lists.
 func TestAPIKey_ReadsWithoutUser(t *testing.T) {
 	app := newAccessApp(t)
 	key := app.asKey(t, testutil.User1.AccountID)

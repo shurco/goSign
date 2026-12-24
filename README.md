@@ -367,7 +367,7 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/signing-links` | List your submissions with their links |
+| GET | `/v1/signing-links` | List the submissions of the organization with their links |
 | POST | `/v1/signing-links` | Create a submission and one link per signer |
 | GET | `/v1/signing-links/:submission_id` | Status and event history |
 | GET | `/v1/signing-links/:submission_id/document` | Download the finished document |

@@ -8,11 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/logging"
 )
 
 // TemplateQueries is ...
@@ -71,7 +69,6 @@ func (q *TemplateQueries) loadTemplate(ctx context.Context, source string, args 
 		&template.UpdatedAt,
 	)
 	if err != nil {
-		logging.Log.Err(err)
 		return nil, err
 	}
 
@@ -110,7 +107,6 @@ func (q *TemplateQueries) loadTemplate(ctx context.Context, source string, args 
 	`
 	rows, err := q.Query(ctx, query, template.ID)
 	if err != nil {
-		logging.Log.Err(err)
 		return nil, err
 	}
 	defer rows.Close()
@@ -126,7 +122,6 @@ func (q *TemplateQueries) loadTemplate(ctx context.Context, source string, args 
 			&document.CreatedAt,
 		)
 		if err != nil {
-			logging.Log.Err(err)
 			return nil, err
 		}
 
@@ -206,7 +201,6 @@ func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, temp
 	)
 
 	if err != nil {
-		logging.Log.Err(err)
 		return err
 	}
 
@@ -226,7 +220,6 @@ func (q *TemplateQueries) CreateStorageBlob(ctx context.Context, blobID, filenam
 	`
 	_, err = q.Exec(ctx, query, blobID, filename, contentType, metadataJSON, byteSize)
 	if err != nil {
-		logging.Log.Err(err)
 		return err
 	}
 	return nil
@@ -234,7 +227,7 @@ func (q *TemplateQueries) CreateStorageBlob(ctx context.Context, blobID, filenam
 
 // CreateStorageAttachment records a page of a template of the organization with its preview blob
 func (q *TemplateQueries) CreateStorageAttachment(ctx context.Context, orgID, attachmentID, blobID, templateID string) error {
-	return q.changeOne(ctx, `
+	return changeOne(ctx, q.Pool, `
 		INSERT INTO "storage_attachment" ("id", "blob_id", "record_type", "record_id", "name", "service_name", "created_at")
 		SELECT $1, $2, 'Template', "id", 'documents', 'disk', NOW()
 		FROM "template"
@@ -242,22 +235,10 @@ func (q *TemplateQueries) CreateStorageAttachment(ctx context.Context, orgID, at
 	`, attachmentID, blobID, templateID, orgID)
 }
 
-// changeOne runs a statement that must find a row, else it gives pgx.ErrNoRows.
-func (q *TemplateQueries) changeOne(ctx context.Context, query string, args ...any) error {
-	tag, err := q.Exec(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return pgx.ErrNoRows
-	}
-	return nil
-}
-
 // UpdateTemplateSchema sets the pages of a template. The caller vouches for them: unlike
 // UpdateTemplatePatch, it accepts pages that the template did not have before.
 func (q *TemplateQueries) UpdateTemplateSchema(ctx context.Context, orgID, templateID string, schema []models.Schema) error {
-	return q.changeOne(ctx, `
+	return changeOne(ctx, q.Pool, `
 		UPDATE "template"
 		SET "schema" = $3, "updated_at" = NOW()
 		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL

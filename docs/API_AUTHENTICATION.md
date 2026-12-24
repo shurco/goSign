@@ -164,7 +164,7 @@ A key works in the organization it was created in. It can:
 
 A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, favorites, 2FA). These answer 403.
 
-A document that a key creates has no author. `GET /v1/signing-links`, the counters in `/v1/stats` and the finished PDF still go by the author, so a key does not get them yet. `GET /v1/signing-links/{id}` works.
+A document that a key creates has no author. The list of documents, the counters, the events and the finished PDF cover the whole organization, for keys and for members.
 
 ### Managing API Keys
 

@@ -38,7 +38,6 @@ type GeoLocator interface {
 type PublicSigningHandler struct {
 	pool            *pgxpool.Pool
 	templateQueries *queries.TemplateQueries
-	userQueries     *queries.UserQueries
 	notificationSvc *notification.Service
 	completedDoc    *services.CompletedDocumentBuilder
 	geolocationSvc  GeoLocator
@@ -48,7 +47,6 @@ type PublicSigningHandler struct {
 func NewPublicSigningHandler(
 	pool *pgxpool.Pool,
 	templateQueries *queries.TemplateQueries,
-	userQueries *queries.UserQueries,
 	notificationSvc *notification.Service,
 	completedDoc *services.CompletedDocumentBuilder,
 	geolocationSvc GeoLocator,
@@ -57,7 +55,6 @@ func NewPublicSigningHandler(
 	return &PublicSigningHandler{
 		pool:            pool,
 		templateQueries: templateQueries,
-		userQueries:     userQueries,
 		notificationSvc: notificationSvc,
 		completedDoc:    completedDoc,
 		geolocationSvc:  geolocationSvc,
@@ -270,9 +267,9 @@ type updateSubmitterRequest struct {
 	Name  string `json:"name" validate:"required"`
 }
 
-// UpdateSubmitter updates submitter with email and name, links to user account if exists, and sends confirmation.
+// UpdateSubmitter updates submitter with email and name, and sends confirmation.
 // @Summary Update submitter info
-// @Description Updates submitter email and name, optionally links the submission to an existing user account, and sends a confirmation email (best-effort).
+// @Description Updates submitter email and name, and sends a confirmation email (best-effort).
 // @Tags public-signing
 // @Accept json
 // @Produce json
@@ -300,43 +297,20 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	ctx := c.Context()
 	baseURL := fmt.Sprintf("%s://%s", c.Protocol(), c.Get("Host"))
 
-	// Update submitter and get submission_id
-	var submissionID string
-	var submitterID string
-	err := h.pool.QueryRow(ctx, `
+	tag, err := h.pool.Exec(ctx, `
 		UPDATE submitter
 		SET name = $2,
 		    email = $3,
 		    updated_at = NOW()
 		WHERE slug = $1
 		  AND (COALESCE(name, '') = '' OR COALESCE(email, '') = '')
-		RETURNING id, submission_id
-	`, slug, req.Name, req.Email).Scan(&submitterID, &submissionID)
+	`, slug, req.Name, req.Email)
 	if err != nil {
 		log.Warn().Err(err).Str("slug", slug).Msg("Failed to update submitter")
-		return webutil.Response(c, fiber.StatusNotFound, "Submitter not found or already has email/name", nil)
+		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update submitter", nil)
 	}
-	if submissionID == "" || submitterID == "" {
+	if tag.RowsAffected() == 0 {
 		return webutil.Response(c, fiber.StatusNotFound, "Submitter not found or already has email/name", nil)
-	}
-
-	// Check if user exists with this email
-	if h.userQueries != nil {
-		user, err := h.userQueries.GetUserByEmail(ctx, req.Email)
-		if err == nil && user != nil {
-			// Link submission to the user; it stays in its organization.
-			_, execErr := h.pool.Exec(ctx, `
-				UPDATE submission
-				SET created_by_user_id = $2,
-				    updated_at = NOW()
-				WHERE id = $1
-				  AND created_by_user_id IS NULL
-			`, submissionID, user.ID)
-			if execErr != nil {
-				log.Warn().Err(execErr).Str("submission_id", submissionID).Str("user_id", user.ID).Msg("Failed to link submission to user account")
-			}
-		}
-		// Ignore error if user not found - that's expected
 	}
 
 	// Send confirmation email (best-effort)

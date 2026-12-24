@@ -36,6 +36,7 @@ func createMockNotificationService() *notification.Service {
 type mockRepository struct {
 	submissions map[string]*models.Submission
 	submitters  map[string]*models.Submitter
+	events      []string
 }
 
 func newMockRepository() *mockRepository {
@@ -45,14 +46,14 @@ func newMockRepository() *mockRepository {
 	}
 }
 
-func (m *mockRepository) GetSubmission(ctx context.Context, id string) (*models.Submission, error) {
+func (m *mockRepository) GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error) {
 	if sub, ok := m.submissions[id]; ok {
 		return sub, nil
 	}
 	return nil, errors.New("submission not found")
 }
 
-func (m *mockRepository) GetSubmitters(ctx context.Context, submissionID string) ([]*models.Submitter, error) {
+func (m *mockRepository) GetSubmitters(ctx context.Context, orgID, submissionID string) ([]*models.Submitter, error) {
 	var result []*models.Submitter
 	for _, sub := range m.submitters {
 		if sub.SubmissionID == submissionID {
@@ -62,19 +63,19 @@ func (m *mockRepository) GetSubmitters(ctx context.Context, submissionID string)
 	return result, nil
 }
 
-func (m *mockRepository) GetSubmitter(ctx context.Context, id string) (*models.Submitter, error) {
+func (m *mockRepository) GetSubmitter(ctx context.Context, orgID, id string) (*models.Submitter, error) {
 	if sub, ok := m.submitters[id]; ok {
 		return sub, nil
 	}
 	return nil, errors.New("submitter not found")
 }
 
-func (m *mockRepository) CreateSubmitter(ctx context.Context, submitter *models.Submitter) error {
+func (m *mockRepository) CreateSubmitter(ctx context.Context, orgID string, submitter *models.Submitter) error {
 	m.submitters[submitter.ID] = submitter
 	return nil
 }
 
-func (m *mockRepository) GetSubmittersByOrder(ctx context.Context, submissionID string, order int) ([]*models.Submitter, error) {
+func (m *mockRepository) GetSubmittersByOrder(ctx context.Context, orgID, submissionID string, order int) ([]*models.Submitter, error) {
 	var result []*models.Submitter
 	for _, sub := range m.submitters {
 		if sub.SubmissionID == submissionID && sub.Order == order {
@@ -84,7 +85,7 @@ func (m *mockRepository) GetSubmittersByOrder(ctx context.Context, submissionID 
 	return result, nil
 }
 
-func (m *mockRepository) UpdateSubmissionState(ctx context.Context, id string, state SubmissionState) error {
+func (m *mockRepository) UpdateSubmissionState(ctx context.Context, orgID, id string, state SubmissionState) error {
 	if sub, ok := m.submissions[id]; ok {
 		sub.Status = models.SubmissionStatus(state)
 		return nil
@@ -92,7 +93,7 @@ func (m *mockRepository) UpdateSubmissionState(ctx context.Context, id string, s
 	return errors.New("submission not found")
 }
 
-func (m *mockRepository) UpdateSubmitterStatus(ctx context.Context, id string, status models.SubmitterStatus) error {
+func (m *mockRepository) UpdateSubmitterStatus(ctx context.Context, orgID, id string, status models.SubmitterStatus) error {
 	if sub, ok := m.submitters[id]; ok {
 		sub.Status = status
 		// Simulate CompletedAt being set when status is completed
@@ -105,11 +106,12 @@ func (m *mockRepository) UpdateSubmitterStatus(ctx context.Context, id string, s
 	return errors.New("submitter not found")
 }
 
-func (m *mockRepository) CreateEvent(ctx context.Context, event *models.Event) error {
+func (m *mockRepository) CreateEvent(ctx context.Context, orgID string, event *models.Event) error {
+	m.events = append(m.events, event.Type)
 	return nil
 }
 
-func (m *mockRepository) CreateSubmission(ctx context.Context, submission *models.Submission) error {
+func (m *mockRepository) CreateSubmission(ctx context.Context, orgID string, submission *models.Submission) error {
 	m.submissions[submission.ID] = submission
 	return nil
 }
@@ -184,7 +186,7 @@ func TestCheckCompletion(t *testing.T) {
 			tt.setupFunc(repo)
 
 			service := NewService(repo, nil, nil)
-			err := service.CheckCompletion(context.Background(), tt.submissionID)
+			err := service.CheckCompletion(context.Background(), "org", tt.submissionID)
 
 			if tt.wantErr {
 				assert.Error(t, err)
@@ -192,7 +194,7 @@ func TestCheckCompletion(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			sub, err := repo.GetSubmission(context.Background(), tt.submissionID)
+			sub, err := repo.GetSubmission(context.Background(), "org", tt.submissionID)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, sub.Status)
 		})
@@ -239,7 +241,7 @@ func TestHandleDecline(t *testing.T) {
 			tt.setupFunc(repo)
 
 			service := NewService(repo, nil, nil)
-			err := service.HandleDecline(context.Background(), tt.submissionID, tt.reason)
+			err := service.HandleDecline(context.Background(), "org", tt.submissionID, tt.reason)
 
 			if tt.wantErr {
 				assert.Error(t, err)
@@ -247,7 +249,7 @@ func TestHandleDecline(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			sub, err := repo.GetSubmission(context.Background(), tt.submissionID)
+			sub, err := repo.GetSubmission(context.Background(), "org", tt.submissionID)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, sub.Status)
 		})
@@ -301,7 +303,7 @@ func TestResendInvitation(t *testing.T) {
 				t.Skip("Requires notification service - integration test needed")
 			}
 
-			err := service.ResendInvitation(context.Background(), tt.submitterID)
+			err := service.ResendInvitation(context.Background(), "org", tt.submitterID)
 
 			if tt.wantErr {
 				assert.Error(t, err)
@@ -310,6 +312,19 @@ func TestResendInvitation(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An invitation is one event, and it does not mean that the signer has opened the document.
+func TestResendInvitation_StoresOneEvent(t *testing.T) {
+	repo := newMockRepository()
+	repo.submissions["sub1"] = &models.Submission{ID: "sub1"}
+	repo.submitters["submitter1"] = &models.Submitter{ID: "submitter1", SubmissionID: "sub1", Status: models.SubmitterStatusPending}
+
+	err := NewService(repo, createMockNotificationService(), nil).ResendInvitation(t.Context(), "org", "submitter1")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{models.EventSubmitterSent}, repo.events)
+	assert.Equal(t, models.SubmitterStatusPending, repo.submitters["submitter1"].Status)
 }
 
 func TestComplete(t *testing.T) {
@@ -349,7 +364,7 @@ func TestComplete(t *testing.T) {
 			tt.setupFunc(repo)
 
 			service := NewService(repo, nil, nil)
-			err := service.Complete(context.Background(), tt.submitterID)
+			err := service.Complete(context.Background(), "org", tt.submitterID)
 
 			if tt.wantErr {
 				assert.Error(t, err)
@@ -357,7 +372,7 @@ func TestComplete(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			sub, err := repo.GetSubmitter(context.Background(), tt.submitterID)
+			sub, err := repo.GetSubmitter(context.Background(), "org", tt.submitterID)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, sub.Status)
 			assert.NotNil(t, sub.CompletedAt, "CompletedAt should be set")
@@ -405,7 +420,7 @@ func TestDecline(t *testing.T) {
 			tt.setupFunc(repo)
 
 			service := NewService(repo, nil, nil)
-			err := service.Decline(context.Background(), tt.submitterID, tt.reason)
+			err := service.Decline(context.Background(), "org", tt.submitterID, tt.reason)
 
 			if tt.wantErr {
 				assert.Error(t, err)
@@ -413,7 +428,7 @@ func TestDecline(t *testing.T) {
 			}
 
 			require.NoError(t, err)
-			sub, err := repo.GetSubmitter(context.Background(), tt.submitterID)
+			sub, err := repo.GetSubmitter(context.Background(), "org", tt.submitterID)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantStatus, sub.Status)
 		})
@@ -482,7 +497,7 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 			}
 
 			service := NewService(repo, createMockNotificationService(), nil)
-			err := service.Send(context.Background(), submission.ID)
+			err := service.Send(context.Background(), "org", submission.ID)
 
 			if tt.wantErr {
 				assert.Error(t, err)

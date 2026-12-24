@@ -32,8 +32,8 @@ type SigningLinkDetail struct {
 // Access control:
 // - only submissions of the organization the request works in.
 //
-// @Summary Get direct-link signing details
-// @Description Returns detailed status and event history for a specific direct-link submission. Access is limited to submissions created by the user (or organization-scoped templates when in org context).
+// @Summary Get signing details
+// @Description Returns detailed status and event history for a submission of the organization.
 // @Tags signing-links
 // @Produce json
 // @Param submission_id path string true "Submission ID"
@@ -133,7 +133,6 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 			ORDER BY e.created_at DESC LIMIT 1
 		) declined_event ON true
 		WHERE sub.id = $1
-		  AND COALESCE(sub.source, '') = 'direct_link'
 		  AND sub.organization_id = $2
 		GROUP BY sub.id, sub.template_id, t.name, sub.created_at, created_event.ip
 		LIMIT 1`
