@@ -18,6 +18,21 @@ Files: `LiberationSans-Regular.ttf` and `LiberationSans-Bold.ttf` in
 License: SIL Open Font License 1.1. The full text is in `LICENSE-LiberationSans.txt`
 next to the font files.
 
+## Liberation fonts in the server image
+
+Files: the Liberation Sans, Serif and Mono fonts in `/usr/share/fonts/liberation/`
+of the `gosign-server` image, unmodified. The repository does not contain these
+copies: `docker/Dockerfile.server` installs them from Alpine.
+
+- Package: `font-liberation` 2.1.5-r2 from
+  https://dl-cdn.alpinelinux.org/alpine/v3.21/main (the Dockerfile does not pin
+  the version)
+- Upstream: https://github.com/liberationfonts/liberation-fonts, the same 2.1.5
+  release as above
+
+License: SIL Open Font License 1.1, the same text as for Liberation Sans above.
+The image carries it as `/usr/share/licenses/gosign/LICENSE-LiberationSans.txt`.
+
 ## pdfsign
 
 Source: https://github.com/digitorus/pdfsign
