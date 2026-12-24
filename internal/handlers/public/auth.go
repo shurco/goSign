@@ -230,16 +230,26 @@ func RefreshToken(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	// Delete old refresh token and create new ones
-	invalidateRefreshToken(req.RefreshToken)
-
 	newAccessToken, newRefreshToken, err := services.IssueAuthTokens(user, "", issuedAt)
 	if errors.Is(err, services.ErrSessionEnded) {
+		invalidateRefreshToken(req.RefreshToken)
 		return webutil.Response(c, fiber.StatusUnauthorized, "Refresh token not found or revoked", nil)
 	}
 	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+	}
+
+	// The old token goes last, so that a Redis error above does not sign the user out.
+	// Of parallel requests with one token only the one that deletes it gets the new pair.
+	deleted, err := redis.Conn.Delete(refreshKey)
+	if err != nil {
+		logging.Log.Err(err).Msg("Failed to delete the used refresh token")
+		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+	}
+	if deleted == 0 {
+		invalidateRefreshToken(newRefreshToken)
+		return webutil.Response(c, fiber.StatusUnauthorized, "Refresh token not found or revoked", nil)
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Token refreshed", map[string]string{
