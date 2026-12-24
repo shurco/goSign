@@ -75,7 +75,7 @@ To make another existing user an administrator:
 docker compose exec gosign /app/gosign-server make-admin user@example.com
 ```
 
-That user must sign in again. The address is case-sensitive.
+The role applies at once, with no new sign-in. If that user has the web app open, they must reload the page. The address is case-sensitive.
 
 ### Email
 
@@ -84,7 +84,7 @@ Everyone after the first user has to verify their email address. Until email is 
 - `GOSIGN_APP_URL`, the public address of the web app. The links in the emails start with it. `compose.yaml` builds it from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 - SMTP settings, entered by an administrator at `/admin/settings/smtp`: host, port, user, password and sender address.
 
-The SMTP server must support STARTTLS (usually port 587), have a certificate the system trusts, and accept a user name and password with PLAIN authentication. Implicit TLS on port 465 does not work. The **Encryption** choice on the settings page has no effect yet, and neither does **Test connection**.
+The SMTP server must support STARTTLS (usually port 587), have a certificate the system trusts, and accept a user name and password with PLAIN authentication. Implicit TLS on port 465 does not work. The **Encryption** choice on the settings page has no effect yet.
 
 ### Services
 
@@ -210,6 +210,14 @@ docker compose run --rm --no-deps --user root --entrypoint chown gosign \
   -R gosign:gosign /app/lc_pages /app/lc_signed /app/lc_uploads /app/lc_tmp /app/base /app/assets
 docker compose up -d
 ```
+
+### Templates without page images
+
+Images built before commit `ec28b1a` had no poppler, so templates created in them have no pictures of their pages. goSign makes the pictures only when a PDF is uploaded. Upload those PDFs again as new templates and place the fields again.
+
+### Finished PDFs
+
+goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` still say "Email verified" next to the signers, although nobody checked their addresses.
 
 ## Development
 
