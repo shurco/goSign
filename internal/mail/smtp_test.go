@@ -271,7 +271,7 @@ func TestSMTP_Failures(t *testing.T) {
 	}{
 		{"recipient refused", map[string]string{"RCPT": "550 5.1.1 no such user"}, StageSend, true, "550 5.1.1 no such user"},
 		{"recipient refused for now", map[string]string{"RCPT": "450 4.2.1 greylisted"}, StageSend, false, "450 4.2.1 greylisted"},
-		{"sender refused", map[string]string{"MAIL": "553 not yours"}, StageSend, true, "553 not yours"},
+		{"sender refused", map[string]string{"MAIL": "553 not yours"}, StageSend, false, "553 not yours"}, // from_email is a setting
 		{"message refused", map[string]string{"END": "554 spam"}, StageSend, true, "554 spam"},
 		{"sign-in is missing", map[string]string{"MAIL": "530 5.7.0 authentication required"}, StageSend, false, "530 5.7.0 authentication required"},
 		{"sign-in is not valid", map[string]string{"MAIL": "535 5.7.8 sign in again"}, StageSend, false, "535 5.7.8 sign in again"},
