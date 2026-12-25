@@ -14,7 +14,9 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     /** Tells the errors apart, see pkg/utils/webutil/codes.go. */
-    public code?: string
+    public code?: string,
+    /** What the error answer has besides the message. */
+    public data?: any
   ) {
     super(message);
     this.name = "ApiError";
@@ -54,7 +56,12 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}):
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, extractErrorMessage(errorData, response.status), errorData.code);
+    throw new ApiError(
+      response.status,
+      extractErrorMessage(errorData, response.status),
+      errorData.code,
+      errorData.data
+    );
   }
 
   const body = await response.text(); // empty if there is nothing to tell, e.g. after a deletion

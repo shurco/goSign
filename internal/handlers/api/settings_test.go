@@ -33,7 +33,7 @@ func settingsStatus(t *testing.T, app *fiber.App, method, path, body string) int
 }
 
 func TestSettingsHandler_ValidationAndAuth(t *testing.T) {
-	h := NewSettingsHandler(nil, nil, nil)
+	h := NewSettingsHandler(nil, nil, nil, nil)
 
 	tests := []struct {
 		name         string
