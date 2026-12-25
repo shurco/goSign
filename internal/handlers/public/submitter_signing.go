@@ -328,9 +328,10 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	}
 
 	ctx := c.Context()
-	sendEmail := mail.Ready(ctx)
+	sendEmail := canSend(mail.Ready(ctx))
 	err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
-		var submitterID, orgID string
+		var newAddressAt *time.Time
+		job := jobs.Mail{Template: "invitation"}
 		err := tx.QueryRow(ctx, `
 			UPDATE submitter s
 			SET name = $2,
@@ -340,12 +341,15 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 			WHERE s.slug = $1 AND doc.id = s.submission_id
 			  AND (COALESCE(s.name, '') = '' OR COALESCE(s.email, '') = '')
 			  AND `+queries.UnfinishedSignerSQL+`
-			RETURNING s.id, doc.organization_id
-		`, slug, req.Name, req.Email).Scan(&submitterID, &orgID)
+			RETURNING s.id, doc.organization_id, CASE WHEN old.email IS DISTINCT FROM s.email THEN s.updated_at END
+		`, slug, req.Name, req.Email).Scan(&job.SignerID, &job.OrgID, &newAddressAt)
 		if err != nil || !sendEmail {
 			return err
 		}
-		return jobs.Enqueue(ctx, tx, jobs.KindMail, jobs.Mail{OrgID: orgID, Template: "invitation", SignerID: submitterID}, time.Time{})
+		if newAddressAt != nil {
+			job.NewAddressAt = *newAddressAt
+		}
+		return jobs.Enqueue(ctx, tx, jobs.KindMail, job, time.Time{})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h.refusal(c, slug, "Submitter not found or already has email/name")

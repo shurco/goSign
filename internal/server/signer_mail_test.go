@@ -163,6 +163,11 @@ func TestSignerMail_Refused(t *testing.T) {
 		}
 		app.assert(t, admin, http.MethodPost, path, body, want, "validation_failed")
 	}
+	// The client learns which row to correct.
+	got := app.send(t, admin, http.MethodPost, "/v1/submissions/bulk", `{"template_id":"`+fixtureTemplate+`","submitters":[{"name":"A"},{"name":"B","email":"b"},{"email":"c@example.com"}]}`)
+	if got.status != http.StatusBadRequest || !strings.Contains(got.body, "Submitters[1].Email must be a valid email; Submitters[2].Name is required") {
+		t.Errorf("bulk: %d %s, want the rows 1 and 2", got.status, got.body)
+	}
 	app.assertUnchanged(t, "no address", "", before)
 }
 
@@ -182,9 +187,10 @@ func TestBulkCreate_OneFails(t *testing.T) {
 	var answer struct {
 		Created int      `json:"total_created"`
 		IDs     []string `json:"submission_ids"`
+		Failed  []int    `json:"failed_rows"`
 	}
-	if err := json.Unmarshal(got.Data, &answer); err != nil || got.status != http.StatusOK || answer.Created != 3 {
-		t.Fatalf("bulk: %d %s, want 3 documents", got.status, got.body)
+	if err := json.Unmarshal(got.Data, &answer); err != nil || got.status != http.StatusOK || answer.Created != 3 || !slices.Equal(answer.Failed, []int{1, 2}) {
+		t.Fatalf("bulk: %d %s, want 3 documents and the failed rows 1 and 2", got.status, got.body)
 	}
 	app.assertRecipients(t, "bulk", mail.Run(t), "a@example.com", "d@example.com")
 

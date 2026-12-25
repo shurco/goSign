@@ -199,8 +199,8 @@ func TestReady(t *testing.T) {
 	t.Cleanup(func() { config.Data().AppURL = appURL })
 	assert := func(step string, want bool) {
 		t.Helper()
-		if got := Ready(t.Context()); got != want {
-			t.Errorf("%s: Ready() = %t, want %t", step, got, want)
+		if got, err := Ready(t.Context()); got != want || err != nil {
+			t.Errorf("%s: Ready() = %t, %v, want %t", step, got, err, want)
 		}
 	}
 
@@ -216,4 +216,10 @@ func TestReady(t *testing.T) {
 	assert("settings without a provider", true)
 	config.Data().AppURL = ""
 	assert("no address of the app", false)
+	p.exec(t, `DELETE FROM setting WHERE key = 'smtp'`)
+	assert("nothing stored", false)
+	p.exec(t, `DROP TABLE setting`)
+	if ready, err := Ready(t.Context()); ready || err == nil {
+		t.Errorf("no table: Ready() = %t, %v, want an error", ready, err)
+	}
 }

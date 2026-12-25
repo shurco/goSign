@@ -150,7 +150,7 @@ Content-Type: application/json
 
 The server emails a link `/invite/{token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
 
-If the answer is an error, nobody was invited: 409 `already_member`, 503 `email_not_configured`, or 502 if the mail server did not take the email.
+If the answer is an error, nobody was invited: 409 `already_member` or 503 `email_not_configured`. The worker sends the email after the answer, so a mail server that is down causes no error here.
 
 `GET /v1/invitations/{token}` needs no login. It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
 
@@ -421,7 +421,8 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 | `invalid_2fa_code` | Sign-in, 2FA |
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up |
-| `email_not_configured` | Sign-up, forgotten password, invitations |
+| `email_not_configured` | Sign-up, forgotten password, invitations, sending a submission to its signers |
+| `document_closed` | `send` and `resend`: the submission is completed, declined, expired or cancelled, or the signer has completed |
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 | `invitation_email_mismatch` | The invitation is for another address |

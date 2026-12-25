@@ -37,6 +37,10 @@ func ValidateStruct(s any) error {
 // formatError formats validation error to readable message
 func formatError(err validator.FieldError) string {
 	field := err.Field()
+	// In a list the name alone does not tell which row is wrong: "Submitters[1].Email".
+	if _, path, _ := strings.Cut(err.Namespace(), "."); strings.Contains(path, "[") {
+		field = path
+	}
 	tag := err.Tag()
 	param := err.Param()
 

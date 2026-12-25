@@ -270,9 +270,9 @@ These answers changed:
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
-| Signing, declining or `update` of a submission that is finished for this signer, and `resend` to a signer who has completed or declined | 409 |
-| `POST /v1/submissions/bulk` | Emails everybody with an address, without `signing_mode`. An address that is not valid gives 400 |
-| `POST /v1/submissions/send`, `/v1/submissions/bulk` and `/v1/submitters/resend` | 503 while email is not configured. `send` and `resend` give 409 if nobody to be emailed has an address. A second email to the same signer goes out after a minute at the earliest |
+| Signing, declining or `update` of a submission that is finished for this signer | 409 |
+| `POST /v1/submissions/bulk` | Emails everybody with an address, without `signing_mode`. A missing name or an address that is not valid gives 400 for the whole list, and the message names the row, counted from 0. `failed_rows` has the rows for which no submission was created |
+| `POST /v1/submissions/send`, `/v1/submissions/bulk` and `/v1/submitters/resend` | 503 while email is not configured. `send` and `resend` give 409 if nobody to be emailed has an address, and 409 `document_closed` if the submission is completed, declined, expired or cancelled, or if the signer of a `resend` has completed. A second email to the same signer goes out after a minute at the earliest |
 | `GET /v1/public/sign/:slug` of a finished or declined submission | Only the names, the status, the dates and the address of the finished document |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 

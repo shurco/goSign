@@ -17,6 +17,7 @@ import (
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/sms"
+	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -95,9 +96,12 @@ type finishedDocument struct{ ID, OrgID string }
 func (h *PublicSigningHandler) complete(ctx context.Context, slug, metadata, ip string) (*finishedDocument, error) {
 	// Read before the transaction: with its connection in hand, a wait for another one could be a
 	// deadlock. Without a mail server the emails would only fail for a day.
-	sendEmail, sendSMS := mail.Ready(ctx), sms.Ready(ctx)
+	sendEmail, sendSMS := canSend(mail.Ready(ctx)), canSend(sms.Ready(ctx))
 
-	var finished *finishedDocument
+	var (
+		finished *finishedDocument
+		skipped  int
+	)
 	err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
 		// Two last signers at the same moment wait here for each other, else each of them sees a
 		// document that is not finished.
@@ -114,9 +118,24 @@ func (h *PublicSigningHandler) complete(ctx context.Context, slug, metadata, ip 
 		if finished, err = markFinished(ctx, tx, submissionID); err != nil || finished == nil {
 			return err
 		}
-		return enqueueCompleted(ctx, tx, *finished, sendEmail, sendSMS)
+		skipped, err = enqueueCompleted(ctx, tx, *finished, sendEmail, sendSMS)
+		return err
 	})
+	if err == nil && skipped > 0 {
+		logging.Log.Warn().Str("submission_id", finished.ID).Int("signers", skipped).
+			Msg("The document is finished, but signers get no message: email or SMS is not configured")
+	}
 	return finished, err
+}
+
+// canSend tells whether to queue a message. It is also true if the settings could not be read: the
+// worker reads them again, and nothing else would queue the message later.
+func canSend(ready bool, err error) bool {
+	if err != nil {
+		log.Warn().Err(err).Msg("The settings cannot be read, the messages are queued anyway")
+		return true
+	}
+	return ready
 }
 
 func storeSignature(ctx context.Context, tx pgx.Tx, slug, metadata, ip string) error {
@@ -158,30 +177,35 @@ func markFinished(ctx context.Context, tx pgx.Tx, submissionID string) (*finishe
 	return &finished, err
 }
 
-// enqueueCompleted tells the signers that the document is finished.
-func enqueueCompleted(ctx context.Context, tx pgx.Tx, document finishedDocument, sendEmail, sendSMS bool) error {
+// enqueueCompleted tells the signers that the document is finished. It counts those who have given an
+// address or a phone number and get nothing.
+func enqueueCompleted(ctx context.Context, tx pgx.Tx, document finishedDocument, sendEmail, sendSMS bool) (skipped int, err error) {
 	rows, err := tx.Query(ctx, `SELECT id, COALESCE(email, ''), COALESCE(phone, '') FROM submitter WHERE submission_id = $1`, document.ID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	signers, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ ID, Email, Phone string }])
 	if err != nil {
-		return fmt.Errorf("read the signers: %w", err)
+		return 0, fmt.Errorf("read the signers: %w", err)
 	}
 	for _, signer := range signers {
-		if sendEmail && strings.TrimSpace(signer.Email) != "" {
+		hasEmail, hasPhone := strings.TrimSpace(signer.Email) != "", strings.TrimSpace(signer.Phone) != ""
+		if hasEmail && sendEmail {
 			err := jobs.Enqueue(ctx, tx, jobs.KindMail, jobs.Mail{OrgID: document.OrgID, Template: "completed", SignerID: signer.ID}, time.Time{})
 			if err != nil {
-				return err
+				return 0, err
 			}
 		}
-		if sendSMS && strings.TrimSpace(signer.Phone) != "" {
+		if hasPhone && sendSMS {
 			if err := jobs.Enqueue(ctx, tx, jobs.KindSMS, jobs.SMS{OrgID: document.OrgID, SignerID: signer.ID}, time.Time{}); err != nil {
-				return err
+				return 0, err
 			}
+		}
+		if (hasEmail || hasPhone) && !(hasEmail && sendEmail) && !(hasPhone && sendSMS) {
+			skipped++
 		}
 	}
-	return nil
+	return skipped, nil
 }
 
 // afterCompletion does what can fail without harm: the webhooks, and the PDF, which is built again

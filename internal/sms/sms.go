@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils"
 )
@@ -54,24 +56,32 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("sms: twilio answered %d with the code %d", e.Status, e.Code)
 }
 
-// Load reads the settings for every message: another process may have changed them.
-func Load(ctx context.Context) (Config, error) {
+// load reads the settings for every message: another process may have changed them. If the token
+// cannot be read, the other fields come together with queries.ErrSecretUnreadable.
+func load(ctx context.Context) (Config, error) {
 	setting, err := queries.DB.GetGlobalSetting(ctx, "sms")
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Config{}, nil
+	}
 	if err != nil {
-		return Config{}, fmt.Errorf("sms: %w", err)
+		err = fmt.Errorf("sms: %w", err)
 	}
 	return Config{
 		Enabled:    utils.GetBoolFromMap(setting, "twilio_enabled", false),
 		AccountSID: utils.GetStringFromMap(setting, "twilio_account_sid", ""),
 		AuthToken:  utils.GetStringFromMap(setting, "twilio_auth_token", ""),
 		FromNumber: utils.GetStringFromMap(setting, "twilio_from_number", ""),
-	}, nil
+	}, err
 }
 
-// Ready tells whether messages can be sent.
-func Ready(ctx context.Context) bool {
-	config, err := Load(ctx)
-	return err == nil && config.complete()
+// Ready tells whether messages can be sent. An error means that nobody knows: the settings could
+// not be read. For the token of an account that is in use it is queries.ErrSecretUnreadable.
+func Ready(ctx context.Context) (bool, error) {
+	config, err := load(ctx)
+	if errors.Is(err, queries.ErrSecretUnreadable) && !config.Enabled {
+		return false, nil
+	}
+	return err == nil && config.complete(), err
 }
 
 func (c Config) complete() bool {
@@ -81,7 +91,7 @@ func (c Config) complete() bool {
 // Send gives the message to Twilio with the saved settings. It gives ErrNotConfigured, an *Error
 // if Twilio refuses the message, or the error of the connection.
 func Send(ctx context.Context, to, text string) error {
-	config, err := Load(ctx)
+	config, err := load(ctx)
 	if err != nil {
 		return err
 	}

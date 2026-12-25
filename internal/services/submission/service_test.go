@@ -21,6 +21,7 @@ func inviteNobody(context.Context, pgx.Tx, string, string) error { return nil }
 type mockRepository struct {
 	submissions map[string]*models.Submission
 	submitters  map[string]*models.Submitter
+	archived    bool
 }
 
 func newMockRepository() *mockRepository {
@@ -32,6 +33,10 @@ func newMockRepository() *mockRepository {
 
 func (m *mockRepository) InTx(_ context.Context, fn func(Repository, pgx.Tx) error) error {
 	return fn(m, nil)
+}
+
+func (m *mockRepository) LockSubmission(context.Context, string, string) (bool, error) {
+	return m.archived, nil
 }
 
 func (m *mockRepository) GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error) {
@@ -201,6 +206,44 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 			} else {
 				assert.NoError(t, err)
 			}
+		})
+	}
+}
+
+type countWebhooks int
+
+func (c *countWebhooks) SendEvent(context.Context, string, *models.WebhookEvent) { *c++ }
+
+// A closed document gets no email, and nobody hears that it was sent.
+func TestService_ClosedDocument(t *testing.T) {
+	for name, tt := range map[string]struct {
+		status   models.SubmissionStatus
+		archived bool
+		wantErr  error
+	}{
+		"open":      {models.SubmissionStatusPending, false, nil},
+		"completed": {models.SubmissionStatusCompleted, false, ErrClosed},
+		"declined":  {models.SubmissionStatusCancelled, false, ErrClosed},
+		"archived":  {models.SubmissionStatusInProgress, true, ErrClosed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := newMockRepository()
+			repo.archived = tt.archived
+			repo.submissions["d"] = &models.Submission{ID: "d", SigningMode: models.SigningModeParallel, Status: tt.status}
+			repo.submitters["s"] = &models.Submitter{ID: "s", SubmissionID: "d", Email: "a@example.com", Status: models.SubmitterStatusPending}
+			invited, webhooks := 0, countWebhooks(0)
+			service := NewService(repo, func(context.Context, pgx.Tx, string, string) error { invited++; return nil }, &webhooks)
+
+			assert.ErrorIs(t, service.Send(t.Context(), "org", "d"), tt.wantErr)
+			assert.ErrorIs(t, service.ResendInvitation(t.Context(), "org", "s"), tt.wantErr)
+			if tt.wantErr == nil {
+				assert.Equal(t, 2, invited)
+				assert.EqualValues(t, 1, webhooks)
+				return
+			}
+			assert.Zero(t, invited)
+			assert.Zero(t, webhooks)
+			assert.Equal(t, tt.status, repo.submissions["d"].Status)
 		})
 	}
 }

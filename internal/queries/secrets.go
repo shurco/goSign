@@ -23,6 +23,9 @@ const secretKeyCheck = "secret_key_check"
 // a 2FA secret again, so the way out is there and not in the error.
 const unreadableHelp = `see "Secrets that cannot be read" in README.md`
 
+// ErrSecretUnreadable means that a stored secret is not encrypted or was encrypted with another key.
+var ErrSecretUnreadable = errors.New("queries: the secret cannot be read")
+
 // CheckSecretKey tells whether the database was encrypted with the key of this process, so that a
 // wrong one is found before anything is written with it. The first process that starts stores the
 // check record, the others compare.
@@ -63,7 +66,7 @@ func openSecret(table, record, stored string) (string, error) {
 	}
 	secret, err := secrets.Decrypt(stored)
 	if err != nil {
-		return "", fmt.Errorf("the secret in the table %s, record %s, cannot be read, %s: %w", table, record, unreadableHelp, err)
+		return "", fmt.Errorf("%w: table %s, record %s, %s: %w", ErrSecretUnreadable, table, record, unreadableHelp, err)
 	}
 	return string(secret), nil
 }

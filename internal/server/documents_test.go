@@ -208,7 +208,7 @@ func TestDocuments_ActionsStoreEvents(t *testing.T) {
 	app.assert(t, admin, http.MethodPost, "/v1/submissions/expire", sendBody(doc), http.StatusOK, "")
 	for _, status := range []string{"completed", "declined"} {
 		app.exec(t, `UPDATE submitter SET status = $2 WHERE id = $1`, doc.Links[1].ID, status)
-		app.assert(t, admin, http.MethodPost, "/v1/submitters/resend", resendBody(doc.Links[1]), http.StatusConflict, "validation_failed")
+		app.assert(t, admin, http.MethodPost, "/v1/submitters/resend", resendBody(doc.Links[1]), http.StatusConflict, "document_closed")
 	}
 
 	want := []string{

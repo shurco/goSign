@@ -151,6 +151,18 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id stri
 	return &sub, nil
 }
 
+// LockSubmission keeps the document as it is until the end of the transaction: nobody completes,
+// expires or cancels it meanwhile. It tells whether the document is archived.
+func (r *SubmissionRepository) LockSubmission(ctx context.Context, orgID, id string) (archived bool, err error) {
+	err = r.db.QueryRow(ctx, `
+		SELECT archived_at IS NOT NULL FROM submission WHERE id = $1 AND organization_id = $2 FOR NO KEY UPDATE
+	`, id, orgID).Scan(&archived)
+	if err != nil {
+		return false, fmt.Errorf("queries: lock submission: %w", err)
+	}
+	return archived, nil
+}
+
 // UpdateSubmissionState stores state in preferences and archives when terminal
 func (r *SubmissionRepository) UpdateSubmissionState(ctx context.Context, orgID, id string, state submission.SubmissionState) error {
 	err := changeOne(ctx, r.db, `

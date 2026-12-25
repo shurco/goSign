@@ -9,8 +9,8 @@ import (
 	"github.com/pquerna/otp/totp"
 	goredis "github.com/redis/go-redis/v9"
 
+	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -24,7 +24,6 @@ import (
 // Errors that more than one handler answers with.
 var (
 	errEmailTaken          = webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailTaken, "User with this email already exists")
-	errEmailNotConfigured  = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, msgEmailNotConfigured)
 	errInvalidCredentials  = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalidCredentials, "Invalid email or password")
 	errInvalid2FACode      = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalid2FACode, "Invalid 2FA code")
 	errInvalidPassword     = webutil.NewError(fiber.StatusBadRequest, webutil.CodeCurrentPasswordInvalid, "Invalid password")
@@ -56,8 +55,10 @@ func SignUp(c fiber.Ctx) error {
 	if !invited {
 		request.InvitationToken = ""
 	}
-	if hasUsers && !invited && !mail.Ready(ctx) {
-		return errEmailNotConfigured
+	if hasUsers && !invited {
+		if err := requires.Email(ctx); err != nil {
+			return err
+		}
 	}
 
 	existingUser, _ := queries.DB.GetUserByEmail(ctx, request.Email)
@@ -283,8 +284,8 @@ func ForgotPassword(c fiber.Ctx) error {
 	}
 	ctx := c.Context()
 
-	if !mail.Ready(ctx) {
-		return errEmailNotConfigured
+	if err := requires.Email(ctx); err != nil {
+		return err
 	}
 
 	// The job looks for the user, so that the response time does not reveal if there is one.
