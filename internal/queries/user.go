@@ -3,17 +3,23 @@ package queries
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
 )
+
+// ErrEmailTaken means that a user, maybe an archived one, has the address, see lowerEmail.
+var ErrEmailTaken = errors.New("queries: the email is taken")
+
+const uniqueViolation = "23505" // the code of PostgreSQL
 
 // UserQueries handles user-related database operations
 type UserQueries struct {
@@ -32,22 +38,24 @@ type UserRecord struct {
 	LastName        string
 	Email           string
 	Password        string
-	AccountID       string
 	Role            int
 	EmailVerified   bool
 	EmailVerifiedAt *time.Time
 	OTPSecret       string
 	OTPEnabled      bool
+	SessionVersion  int
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
 
-// AccountRecord represents an account record from database
-type AccountRecord struct {
-	ID       string
-	Name     string
-	Timezone string
-	Locale   string
+// organizationSQL gives the organization with the id in the SQL expression wanted while "user" u
+// is a member of it and it is not archived, else the personal one.
+func organizationSQL(wanted string) string {
+	return `COALESCE(
+	(SELECT m.organization_id FROM organization_member m
+	 JOIN organization o ON o.id = m.organization_id AND o.archived_at IS NULL
+	 WHERE m.organization_id = ` + wanted + ` AND m.user_id = u.id),
+	(SELECT o.id FROM organization o WHERE o.personal_user_id = u.id))`
 }
 
 const hasUsersSQL = `SELECT EXISTS (SELECT 1 FROM "user")`
@@ -61,9 +69,16 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 	return exists, nil
 }
 
-// CreateUser creates a new user with account.
-// The first user becomes the server admin with a verified email.
+// CreateUser creates a new user who owns a personal organization.
+// The first user becomes the server admin with a verified email. It gives ErrEmailTaken.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
+	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "")
+}
+
+// CreateInvitedUser is CreateUser for who has the token of an invitation to the address: the user
+// also enters the organization, and the email is verified. If the invitation does not work for the
+// address, the user is created as without one.
+func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, firstName, lastName, invitationToken string) (*UserRecord, error) {
 	// The first-user check below needs a fresh snapshot after the lock.
 	tx, err := q.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
@@ -84,28 +99,44 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 		role, verified = models.UserRoleAdmin, true
 	}
 
-	// Create account first
-	accountID := uuid.New().String()
-	accountName := fmt.Sprintf("%s %s", firstName, lastName)
-
-	_, err = tx.Exec(ctx, `
-		INSERT INTO account (id, name, timezone, locale, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, NOW(), NOW())
-	`, accountID, accountName, "UTC", "en")
-	if err != nil {
-		return nil, fmt.Errorf("failed to create account: %w", err)
-	}
-
-	// Create user
 	userID := uuid.New().String()
-	var verifiedAt *time.Time
+	var (
+		verifiedAt     *time.Time
+		sessionVersion int
+	)
 	err = tx.QueryRow(ctx, `
-		INSERT INTO "user" (id, first_name, last_name, email, password, account_id, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 THEN NOW() END, $9, NOW(), NOW())
-		RETURNING email_verified_at
-	`, userID, firstName, lastName, email, password, accountID, role, verified, false).Scan(&verifiedAt)
+		INSERT INTO "user" (id, first_name, last_name, email, password, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
+		RETURNING email_verified_at, session_version
+	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt, &sessionVersion)
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
+		return nil, ErrEmailTaken
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
+	}
+
+	_, err = tx.Exec(ctx, `
+		WITH personal AS (
+			INSERT INTO organization (name, personal_user_id)
+			VALUES (left(COALESCE(NULLIF(btrim(concat_ws(' ', $2::text, $3::text)), ''), $4::text), 255), $1)
+			RETURNING id
+		)
+		INSERT INTO organization_member (organization_id, user_id, role)
+		SELECT id, $1, 'owner' FROM personal
+	`, userID, firstName, lastName, email)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create personal organization: %w", err)
+	}
+
+	if invitationToken != "" {
+		_, err := acceptInvitation(ctx, tx, invitationToken, userID)
+		switch {
+		case err == nil:
+			verified, verifiedAt = true, new(time.Now())
+		case !errors.Is(err, ErrInvitationInvalid) && !errors.Is(err, ErrInvitationEmailMismatch):
+			return nil, fmt.Errorf("failed to accept invitation: %w", err)
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -118,29 +149,29 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 		LastName:        lastName,
 		Email:           email,
 		Password:        password,
-		AccountID:       accountID,
 		Role:            int(role),
 		EmailVerified:   verified,
 		EmailVerifiedAt: verifiedAt,
 		OTPEnabled:      false,
+		SessionVersion:  sessionVersion,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}, nil
 }
 
-// GetUserByEmail retrieves user by email
+// GetUserByEmail retrieves user by email, see lowerEmail
 func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, first_name, last_name, email, password, account_id, role, 
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
 		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret, 
-		       otp_enabled, created_at, updated_at
+		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
-		WHERE email = $1 AND archived_at IS NULL
+		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.AccountID, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPSecret, &user.OTPEnabled, &user.CreatedAt, &user.UpdatedAt,
+		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.OTPSecret, &user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
@@ -152,15 +183,15 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, first_name, last_name, email, password, account_id, role, 
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
 		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret,
-		       otp_enabled, created_at, updated_at
+		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
 		WHERE id = $1 AND archived_at IS NULL
 	`, userID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.AccountID, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPSecret, &user.OTPEnabled, &user.CreatedAt, &user.UpdatedAt,
+		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.OTPSecret, &user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by ID: %w", err)
@@ -168,17 +199,19 @@ func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserReco
 	return &user, nil
 }
 
-// UpdatePassword updates user password
-func (q *UserQueries) UpdatePassword(ctx context.Context, userID, hashedPassword string) error {
-	_, err := q.pool.Exec(ctx, `
-		UPDATE "user"
-		SET password = $1, updated_at = NOW()
-		WHERE id = $2
-	`, hashedPassword, userID)
+// ResolveSession returns the organization for a new session of the user and the session version
+// of the user. An empty orgID means the last organization; if the user is not in the wanted one,
+// it is the personal one. The error wraps pgx.ErrNoRows if the user is archived or missing.
+func (q *UserQueries) ResolveSession(ctx context.Context, userID, orgID string) (organizationID string, sessionVersion int, err error) {
+	err = q.pool.QueryRow(ctx, `
+		SELECT `+organizationSQL(`COALESCE(NULLIF($2, '')::uuid, u.last_organization_id)`)+`, u.session_version
+		FROM "user" u
+		WHERE u.id = $1 AND u.archived_at IS NULL
+	`, userID, orgID).Scan(&organizationID, &sessionVersion)
 	if err != nil {
-		return fmt.Errorf("failed to update password: %w", err)
+		return "", 0, fmt.Errorf("failed to resolve session: %w", err)
 	}
-	return nil
+	return organizationID, sessionVersion, nil
 }
 
 // MarkEmailAsVerified marks user email as verified
@@ -200,7 +233,7 @@ func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
 	tag, err := q.pool.Exec(ctx, `
 		UPDATE "user"
 		SET role = $2, email_verified = true, email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
-		WHERE email = $1 AND archived_at IS NULL
+		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email, models.UserRoleAdmin)
 	if err != nil {
 		return fmt.Errorf("failed to promote user: %w", err)
@@ -209,82 +242,6 @@ func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
 		return pgx.ErrNoRows
 	}
 	return nil
-}
-
-// CreatePasswordResetToken creates a password reset token
-func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
-	token, err := generateSecureToken(32)
-	if err != nil {
-		return "", fmt.Errorf("failed to generate token: %w", err)
-	}
-
-	expiresAt := time.Now().UTC().Add(expiresIn) // the column has no time zone
-	_, err = q.pool.Exec(ctx, `
-		INSERT INTO password_reset_token (user_id, token, expires_at, created_at)
-		VALUES ($1, $2, $3, NOW())
-	`, userID, token, expiresAt)
-	if err != nil {
-		return "", fmt.Errorf("failed to create password reset token: %w", err)
-	}
-
-	return token, nil
-}
-
-// ValidatePasswordResetToken validates and returns userID for a password reset token
-func (q *UserQueries) ValidatePasswordResetToken(ctx context.Context, token string) (string, error) {
-	var userID string
-	var expiresAt time.Time
-	var usedAt *time.Time
-
-	err := q.pool.QueryRow(ctx, `
-		SELECT user_id, expires_at, used_at
-		FROM password_reset_token
-		WHERE token = $1
-	`, token).Scan(&userID, &expiresAt, &usedAt)
-	if err != nil {
-		return "", fmt.Errorf("invalid or expired token: %w", err)
-	}
-
-	if usedAt != nil {
-		return "", fmt.Errorf("token already used")
-	}
-
-	if time.Now().After(expiresAt) {
-		return "", fmt.Errorf("token expired")
-	}
-
-	return userID, nil
-}
-
-// MarkPasswordResetTokenAsUsed marks token as used
-func (q *UserQueries) MarkPasswordResetTokenAsUsed(ctx context.Context, token string) error {
-	_, err := q.pool.Exec(ctx, `
-		UPDATE password_reset_token
-		SET used_at = NOW()
-		WHERE token = $1
-	`, token)
-	if err != nil {
-		return fmt.Errorf("failed to mark token as used: %w", err)
-	}
-	return nil
-}
-
-// MarkUserPasswordResetTokensAsUsed marks all unused tokens of the user as used
-func (q *UserQueries) MarkUserPasswordResetTokensAsUsed(ctx context.Context, userID string) error {
-	_, err := q.pool.Exec(ctx, `
-		UPDATE password_reset_token
-		SET used_at = NOW()
-		WHERE user_id = $1 AND used_at IS NULL
-	`, userID)
-	if err != nil {
-		return fmt.Errorf("failed to mark tokens as used: %w", err)
-	}
-	return nil
-}
-
-// HasRecentPasswordResetToken reports whether the user got an unused token within the given time
-func (q *UserQueries) HasRecentPasswordResetToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
-	return q.hasRecentToken(ctx, "password_reset_token", userID, within)
 }
 
 // CreateEmailVerificationToken creates an email verification token
@@ -366,68 +323,6 @@ func (q *UserQueries) MarkEmailVerificationTokenAsUsed(ctx context.Context, toke
 	return nil
 }
 
-// Enable2FA enables 2FA for user
-func (q *UserQueries) Enable2FA(ctx context.Context, userID, secret string) error {
-	_, err := q.pool.Exec(ctx, `
-		UPDATE "user"
-		SET otp_secret = jsonb_build_object('secret', $1), 
-		    otp_enabled = true, 
-		    updated_at = NOW()
-		WHERE id = $2
-	`, secret, userID)
-	if err != nil {
-		return fmt.Errorf("failed to enable 2FA: %w", err)
-	}
-	return nil
-}
-
-// UpdateUserLocale updates user's preferred locale
-func (q *UserQueries) UpdateUserLocale(ctx context.Context, userID, locale string) error {
-	_, err := q.pool.Exec(ctx, `
-		UPDATE "user"
-		SET preferred_locale = $1, updated_at = NOW()
-		WHERE id = $2
-	`, locale, userID)
-	if err != nil {
-		return fmt.Errorf("failed to update user locale: %w", err)
-	}
-	return nil
-}
-
-// GetUserAccountID retrieves account ID for a user
-// Returns empty string if account_id is NULL
-func (q *UserQueries) GetUserAccountID(ctx context.Context, userID string) (string, error) {
-	var accountID sql.NullString
-	err := q.pool.QueryRow(ctx, `
-		SELECT account_id
-		FROM "user"
-		WHERE id = $1
-	`, userID).Scan(&accountID)
-	if err != nil {
-		return "", fmt.Errorf("failed to get user account: %w", err)
-	}
-	if accountID.Valid {
-		return accountID.String, nil
-	}
-	return "", nil // Return empty string if account_id is NULL
-}
-
-// Disable2FA disables 2FA for user
-func (q *UserQueries) Disable2FA(ctx context.Context, userID string) error {
-	_, err := q.pool.Exec(ctx, `
-		UPDATE "user"
-		SET otp_secret = '{}'::jsonb,
-		    otp_enabled = false, 
-		    consumed_timestep = NULL,
-		    updated_at = NOW()
-		WHERE id = $1
-	`, userID)
-	if err != nil {
-		return fmt.Errorf("failed to disable 2FA: %w", err)
-	}
-	return nil
-}
-
 // UpdateLoginInfo updates user login information
 func (q *UserQueries) UpdateLoginInfo(ctx context.Context, userID, ipAddress string) error {
 	_, err := q.pool.Exec(ctx, `
@@ -468,16 +363,16 @@ func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, pr
 func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, providerUserID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT u.id, u.first_name, u.last_name, u.email, u.password, u.account_id, u.role,
+		SELECT u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), u.email, u.password, u.role,
 		       u.email_verified, u.email_verified_at, COALESCE((u.otp_secret->>'secret')::text, '') as otp_secret,
-		       u.otp_enabled, u.created_at, u.updated_at
+		       u.otp_enabled, u.session_version, u.created_at, u.updated_at
 		FROM "user" u
 		JOIN oauth_account oa ON oa.user_id = u.id
 		WHERE oa.provider = $1 AND oa.provider_user_id = $2 AND u.archived_at IS NULL
 	`, provider, providerUserID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.AccountID, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPSecret, &user.OTPEnabled, &user.CreatedAt, &user.UpdatedAt,
+		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.OTPSecret, &user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by OAuth provider: %w", err)

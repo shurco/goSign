@@ -1,0 +1,41 @@
+package webutil
+
+import "github.com/gofiber/fiber/v3"
+
+// Codes of error answers. A client tells the errors apart by the code, not by the message.
+const (
+	CodeUnauthorized            = "unauthorized"
+	CodeSessionRevoked          = "session_revoked"
+	CodeForbidden               = "forbidden"
+	CodeNotFound                = "not_found"
+	CodeValidationFailed        = "validation_failed"
+	CodeInternal                = "internal"
+	CodeInvalidCredentials      = "invalid_credentials"
+	CodeInvalid2FACode          = "invalid_2fa_code"
+	CodeEmailNotVerified        = "email_not_verified"
+	CodeEmailNotConfigured      = "email_not_configured"
+	CodeEmailTaken              = "email_taken"
+	CodeTokenInvalid            = "token_invalid"
+	CodeInvitationInvalid       = "invitation_invalid"
+	CodeInvitationEmailMismatch = "invitation_email_mismatch"
+	CodeAlreadyMember           = "already_member"
+	CodeLastOwner               = "last_owner"
+	CodePersonalOrganization    = "personal_organization"
+	CodeCurrentPasswordInvalid  = "current_password_invalid"
+)
+
+// statusCode is the code of an error answer for which no code was chosen.
+func statusCode(status int) string {
+	switch {
+	case status == fiber.StatusUnauthorized:
+		return CodeUnauthorized
+	case status == fiber.StatusForbidden:
+		return CodeForbidden
+	case status == fiber.StatusNotFound:
+		return CodeNotFound
+	case status >= fiber.StatusInternalServerError:
+		return CodeInternal
+	default:
+		return CodeValidationFailed
+	}
+}

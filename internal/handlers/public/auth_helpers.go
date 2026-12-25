@@ -1,12 +1,8 @@
 package handlers
 
 import (
-	"fmt"
-
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -21,12 +17,11 @@ func parseAndValidate(c fiber.Ctx, v any) error {
 	return nil
 }
 
-// invalidateRefreshToken removes refresh token from Redis
-func invalidateRefreshToken(refreshToken string) {
-	if refreshToken != "" {
-		refreshKey := fmt.Sprintf("refresh_token:%s", refreshToken)
-		if _, err := redis.Conn.Delete(refreshKey); err != nil {
-			logging.Log.Err(err).Msg("Failed to delete refresh token")
-		}
-	}
+// respondWithTokens answers with a token pair.
+func respondWithTokens(c fiber.Ctx, message, accessToken, refreshToken string) error {
+	return webutil.Response(c, fiber.StatusOK, message, map[string]string{
+		"access_token":  accessToken,
+		"refresh_token": refreshToken,
+		"token_type":    "Bearer",
+	})
 }

@@ -123,6 +123,9 @@
     }
   }
 
+  /** The refusal of one signer ends the document for all of them. */
+  const isDeclined = $derived(submitter?.status === "declined" || submissionStatus === "declined");
+
   const myFields = $derived.by(() => {
     if (!template || !submitter) {
       return [];
@@ -676,14 +679,15 @@
       const data = await response.json();
       // API returns: { success, message, data: { template, submitter } }
       const payload = data.data || data;
-      template = payload.template;
+      // Of a finished or declined signing the template has only its name.
+      template = { fields: [], documents: [], ...payload.template };
       submitter = payload.submitter;
       submissionStatus = String(payload.submission_status || "");
       completedDocumentUrl = String(payload.completed_document_url || "");
       normalizeTemplateForSigning(template);
 
       // Mark as opened
-      if (submitter?.status === "pending") {
+      if (submitter?.status === "pending" && !isDeclined) {
         await fetch(apiUrl(`/public/sign/${slug}/open`), {
           method: "POST"
         });
@@ -1194,7 +1198,7 @@
 
           <div class="mt-5 flex flex-col items-center gap-2">
             {#if submissionStatus === "completed" && completedDocumentUrl}
-              <a class="btn btn-primary btn-sm" href={completedDocumentUrl} target="_blank" rel="noopener">
+              <a class="btn btn-primary btn-sm" href={apiUrl(completedDocumentUrl)} target="_blank" rel="noopener">
                 {t("common.download")}
               </a>
             {:else}
@@ -1206,7 +1210,7 @@
         </div>
       </div>
     </div>
-  {:else if submitter?.status === "declined"}
+  {:else if isDeclined}
     <!-- Declined State -->
     <div class="container mx-auto px-4 py-8">
       <div class="mx-auto max-w-2xl rounded-lg border border-[var(--color-base-300)] bg-white">
@@ -1214,9 +1218,11 @@
           <div class="mb-4 text-6xl text-error">✕</div>
           <h2 class="card-title justify-center text-2xl">{t("signing.declinedTitle")}</h2>
           <p>{t("signing.declinedText")}</p>
-          <p class="text-sm text-[--color-base-content]/60">
-            {t("signing.declinedOn")}: {formatDate(submitter.declined_at)}
-          </p>
+          {#if submitter?.declined_at}
+            <p class="text-sm text-[--color-base-content]/60">
+              {t("signing.declinedOn")}: {formatDate(submitter.declined_at)}
+            </p>
+          {/if}
         </div>
       </div>
     </div>

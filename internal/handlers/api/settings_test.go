@@ -4,16 +4,36 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+func settingsApp(caller testutil.FixtureUser) *fiber.App {
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Use(testutil.AuthMiddleware(caller))
+	return app
+}
+
+func settingsStatus(t *testing.T, app *fiber.App, method, path, body string) int {
+	t.Helper()
+
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	return resp.StatusCode
+}
+
 func TestSettingsHandler_ValidationAndAuth(t *testing.T) {
-	h := NewSettingsHandler(nil, nil, nil, nil, nil)
+	h := NewSettingsHandler(nil, nil, nil)
 
 	tests := []struct {
 		name         string

@@ -7,7 +7,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -25,52 +30,118 @@ func NewUserHandler(userQueries *queries.UserQueries) *UserHandler {
 
 // GetCurrentUser returns current authenticated user's information
 // @Summary Get current user
-// @Description Get current authenticated user's profile information
+// @Description Get the own profile, the current organization with the role in it, and whether the user is an administrator of the server
 // @Tags users
 // @Produce json
-// @Success 200 {object} map[string]any
+// @Success 200 {object} models.Profile
 // @Failure 401 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Router /v1/users/me [get]
 func (h *UserHandler) GetCurrentUser(c fiber.Ctx) error {
-	userID, err := GetUserID(c)
+	return h.respondWithProfile(c, "User retrieved successfully")
+}
+
+// UpdateCurrentUser changes the name and the language of the user.
+// @Summary Update current user
+// @Description Change the first name, last name and language. A missing field stays as it is
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param request body models.UpdateProfile true "Update data"
+// @Success 200 {object} models.Profile
+// @Failure 400 {object} map[string]any
+// @Failure 401 {object} map[string]any
+// @Failure 500 {object} map[string]any
+// @Router /v1/users/me [patch]
+func (h *UserHandler) UpdateCurrentUser(c fiber.Ctx) error {
+	var req models.UpdateProfile
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	if req == (models.UpdateProfile{}) {
+		return fiber.NewError(fiber.StatusBadRequest, "At least one field must be provided")
+	}
+	trimSpace(req.FirstName)
+	trimSpace(req.LastName)
+	if err := webutil.ValidateStruct(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	if err := h.userQueries.UpdateProfile(c.Context(), authz.From(c).UserID, req); err != nil {
+		return queryFailure(c, err, "User not found", "Failed to update user")
+	}
+	return h.respondWithProfile(c, "User updated successfully")
+}
+
+func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
+	principal := authz.From(c)
+	profile, err := h.userQueries.GetProfile(c.Context(), principal.OrgID, principal.UserID)
+	if err != nil {
+		return queryFailure(c, err, "User not found", "Failed to get user")
+	}
+	return webutil.Response(c, fiber.StatusOK, message, profile)
+}
+
+// ChangePassword sets a new password. It ends all sessions of the user; the caller goes on
+// with the returned token pair, in the same organization.
+// @Summary Change the own password
+// @Description Set a new password, end all sessions and get new tokens
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param request body models.ChangePassword true "Current and new password"
+// @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
+// @Failure 401 {object} map[string]any
+// @Failure 500 {object} map[string]any
+// @Router /v1/users/me/password [post]
+func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
+	var req models.ChangePassword
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	if err := webutil.ValidateStruct(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	principal := authz.From(c)
+	user, err := h.userQueries.GetUserByID(c.Context(), principal.UserID)
+	if err != nil {
+		return err
+	}
+	if !password.ComparePasswords(user.Password, req.CurrentPassword) {
+		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeCurrentPasswordInvalid, "The current password is wrong")
+	}
+
+	hashedPassword, err := password.GeneratePassword(req.NewPassword)
+	if err != nil {
+		return err
+	}
+	sessionVersion, err := h.userQueries.UpdatePassword(c.Context(), user.ID, hashedPassword, user.SessionVersion)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return middleware.ErrSessionEnded
+	}
 	if err != nil {
 		return err
 	}
 
-	// Get user from database
-	user, err := h.userQueries.GetUserByID(c.Context(), userID)
+	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), user.ID, principal.OrgID, sessionVersion)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, "User not found", nil)
-		}
-		log.Error().Err(err).Str("user_id", userID).Msg("Failed to get user")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get user", nil)
-	}
-	if user == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "User not found", nil)
+		return err
 	}
 
-	// Get account_id from user
-	accountID, err := h.userQueries.GetUserAccountID(c.Context(), userID)
-	if err != nil {
-		log.Error().Err(err).Str("user_id", userID).Msg("Failed to get user account ID")
-		// Don't fail the request, just log the error
-		accountID = ""
-	}
+	log.Info().Str("user_id", user.ID).Msg("Password changed")
 
-	// Return user data (without sensitive information like password)
-	return webutil.Response(c, fiber.StatusOK, "User retrieved successfully", map[string]any{
-		"id":         user.ID,
-		"account_id": accountID,
-		"first_name": user.FirstName,
-		"last_name":  user.LastName,
-		"email":      user.Email,
-		"role":       user.Role,
+	return webutil.Response(c, fiber.StatusOK, "Password changed", map[string]string{
+		"access_token":  accessToken,
+		"refresh_token": refreshToken,
+		"token_type":    "Bearer",
 	})
 }
 
 // RegisterRoutes registers user routes
 func (h *UserHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/me", h.GetCurrentUser)
+	router.Get("/me", authz.Require(authz.ProfileManage), h.GetCurrentUser)
+	router.Patch("/me", authz.Require(authz.ProfileManage), h.UpdateCurrentUser)
+	router.Post("/me/password", authz.Require(authz.ProfileManage), h.ChangePassword)
 }

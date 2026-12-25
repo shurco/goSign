@@ -50,7 +50,7 @@ Includes all UI languages plus:
 
 ### Changing Language
 
-**In UI:** Settings -> General (persists the choice via `PUT /v1/settings/i18n/user/locale`).
+**In UI:** Settings -> General (persists the choice via `PATCH /v1/users/me`).
 
 **Programmatically:**
 ```typescript
@@ -97,7 +97,7 @@ GET /v1/settings/i18n/locales
 
 ### Update User Locale
 ```bash
-PUT /v1/settings/i18n/user/locale
+PATCH /v1/users/me
 Content-Type: application/json
 
 {
@@ -105,9 +105,9 @@ Content-Type: application/json
 }
 ```
 
-### Update Account Locale
+### Update Organization Locale
 ```bash
-PUT /v1/settings/i18n/account/locale
+PUT /v1/organizations/{organization_id}
 Content-Type: application/json
 
 {

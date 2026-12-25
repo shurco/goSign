@@ -34,8 +34,8 @@ func TestFinalizeIfCompleted_SendsWithoutAConnection(t *testing.T) {
 	submissionID := uuid.NewString()
 
 	if _, err := pool.Exec(t.Context(), `
-		INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order)
-		SELECT $1, id, $2, $3, 'link', 'preserved' FROM template LIMIT 1
+		INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, organization_id)
+		SELECT $1, id, $2, $3, 'link', 'preserved', organization_id FROM template LIMIT 1
 	`, submissionID, testutil.User1.ID, uuid.NewString()); err != nil {
 		t.Fatalf("insert submission: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestFinalizeIfCompleted_SendsWithoutAConnection(t *testing.T) {
 			SignedDir:       t.TempDir(),
 		},
 	}
-	h.finalizeIfCompleted(t.Context(), submissionID, "https://sign.example.com")
+	h.finalizeIfCompleted(t.Context(), submissionID)
 
 	for name, probe := range map[string]*poolProbe{"email": mail, "sms": sms} {
 		if len(probe.held) != 2 {

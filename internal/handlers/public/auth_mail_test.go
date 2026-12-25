@@ -118,6 +118,18 @@ func TestSignUp_FirstUserNeedsNoEmail(t *testing.T) {
 	assertVerificationsSent(t, mailer, 0)
 }
 
+func TestSignUp_EmailTaken(t *testing.T) {
+	useTestDB(t)
+	useAuthMailer(t)
+
+	status, body := postJSON(t, SignUp, strings.Replace(signUpBody, signUpEmail, testutil.User1.Email, 1))
+
+	assertResponse(t, status, body, http.StatusBadRequest, "User with this email already exists")
+	if !strings.Contains(body, `"code":"email_taken"`) {
+		t.Errorf("body = %s, want the code email_taken", body)
+	}
+}
+
 func TestSignUp_SendsVerificationLink(t *testing.T) {
 	useTestDB(t)
 	mailer := useAuthMailer(t)

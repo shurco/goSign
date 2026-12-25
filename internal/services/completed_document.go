@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/pdf"
@@ -59,22 +61,15 @@ type submissionData struct {
 	values         map[string]any
 	submitters     []loadedSubmitter
 	completedAtMax *time.Time
-	publicBaseURL  string
 }
 
 func (b *CompletedDocumentBuilder) loadSubmissionData(ctx context.Context, submissionID string) (*submissionData, error) {
-	// Load template id + public_base_url (for QR).
-	var templateID string
-	var publicBaseURL string
-	if err := b.Pool.QueryRow(ctx, `
-		SELECT template_id, COALESCE(preferences->>'public_base_url', '')
-		FROM submission
-		WHERE id = $1
-	`, submissionID).Scan(&templateID, &publicBaseURL); err != nil {
+	var organizationID string
+	if err := b.Pool.QueryRow(ctx, `SELECT organization_id FROM submission WHERE id = $1`, submissionID).Scan(&organizationID); err != nil {
 		return nil, fmt.Errorf("failed to load submission: %w", err)
 	}
 
-	tpl, err := b.TemplateQueries.Template(ctx, templateID)
+	tpl, err := b.TemplateQueries.TemplateForSubmission(ctx, organizationID, submissionID)
 	if err != nil || tpl == nil {
 		return nil, fmt.Errorf("failed to load template: %w", err)
 	}
@@ -198,7 +193,6 @@ func (b *CompletedDocumentBuilder) loadSubmissionData(ctx context.Context, submi
 		values:         values,
 		submitters:     submitters,
 		completedAtMax: completedAtMax,
-		publicBaseURL:  strings.TrimRight(publicBaseURL, "/"),
 	}, nil
 }
 
@@ -242,6 +236,37 @@ func (b *CompletedDocumentBuilder) IsSubmissionFullyCompleted(ctx context.Contex
 	return ok, nil
 }
 
+// isBuilt reports whether the file is there. An empty one is left from an interrupted build.
+func isBuilt(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Size() > 0
+}
+
+// writeWhole puts a complete file in its place at once. The last signature and a download can
+// build the same file at the same moment: nobody may see it half written, and the first finished
+// file stays, because its bytes may be on the way to a reader.
+func writeWhole(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	file, err := os.CreateTemp(dir, ".build-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(file.Name()) }()
+
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Chmod(0o644), file.Close()); err != nil {
+		return err
+	}
+	if err := os.Link(file.Name(), path); err == nil || isBuilt(path) {
+		return nil
+	}
+	// An empty file is in the way, or the file system has no hard links.
+	return os.Rename(file.Name(), path)
+}
+
 // EnsureCompletedPDF generates the completed PDF (if missing) and returns its path.
 // It does NOT check completion; caller must ensure submission is completed.
 func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submissionID string) (string, error) {
@@ -256,7 +281,7 @@ func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submi
 	}
 
 	outPath := b.CompletedPDFPath(submissionID)
-	if _, err := os.Stat(outPath); err == nil {
+	if isBuilt(outPath) {
 		return outPath, nil
 	}
 
@@ -359,13 +384,10 @@ func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submi
 	if strings.TrimSpace(b.AssetsDir) == "" {
 		return "", fmt.Errorf("assets dir not configured")
 	}
-	if strings.TrimSpace(data.publicBaseURL) == "" {
-		return "", fmt.Errorf("public_base_url is not set for submission")
-	}
 	if strings.TrimSpace(qrSlug) == "" {
 		return "", fmt.Errorf("missing submitter slug for certificate QR url")
 	}
-	qrURL := fmt.Sprintf("%s/public/sign/%s/certificate", strings.TrimRight(data.publicBaseURL, "/"), qrSlug)
+	qrURL := config.Data().AppLink("/s/" + qrSlug) // the page of the signer, it has the finished document
 
 	certBytes, err := pdf.GenerateSignatureCertificatePDF(pdf.SignatureCertificateInput{
 		DocumentName: tpl.Name,
@@ -383,10 +405,7 @@ func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submi
 		return "", fmt.Errorf("failed to append signature certificate: %w", err)
 	}
 
-	if err := os.MkdirAll(b.SignedDir, 0755); err != nil {
-		return "", fmt.Errorf("failed to ensure signed dir: %w", err)
-	}
-	if err := os.WriteFile(outPath, outBytes, 0644); err != nil {
+	if err := writeWhole(outPath, outBytes); err != nil {
 		return "", fmt.Errorf("failed to write completed PDF: %w", err)
 	}
 	return outPath, nil
@@ -406,7 +425,7 @@ func (b *CompletedDocumentBuilder) EnsureCertificatePDF(ctx context.Context, sub
 	}
 
 	outPath := b.CertificatePDFPath(submissionID)
-	if _, err := os.Stat(outPath); err == nil {
+	if isBuilt(outPath) {
 		return outPath, nil
 	}
 
@@ -488,13 +507,10 @@ func (b *CompletedDocumentBuilder) EnsureCertificatePDF(ctx context.Context, sub
 	if strings.TrimSpace(b.AssetsDir) == "" {
 		return "", fmt.Errorf("assets dir not configured")
 	}
-	if strings.TrimSpace(data.publicBaseURL) == "" {
-		return "", fmt.Errorf("public_base_url is not set for submission")
-	}
 	if strings.TrimSpace(qrSlug) == "" {
 		return "", fmt.Errorf("missing submitter slug for certificate QR url")
 	}
-	qrURL := fmt.Sprintf("%s/public/sign/%s/certificate", strings.TrimRight(data.publicBaseURL, "/"), qrSlug)
+	qrURL := config.Data().AppLink("/s/" + qrSlug) // the page of the signer, it has the finished document
 
 	certBytes, err := pdf.GenerateSignatureCertificatePDF(pdf.SignatureCertificateInput{
 		DocumentName: tpl.Name,
@@ -508,10 +524,7 @@ func (b *CompletedDocumentBuilder) EnsureCertificatePDF(ctx context.Context, sub
 		return "", fmt.Errorf("failed to generate signature certificate: %w", err)
 	}
 
-	if err := os.MkdirAll(b.SignedDir, 0755); err != nil {
-		return "", fmt.Errorf("failed to ensure signed dir: %w", err)
-	}
-	if err := os.WriteFile(outPath, certBytes, 0644); err != nil {
+	if err := writeWhole(outPath, certBytes); err != nil {
 		return "", fmt.Errorf("failed to write certificate PDF: %w", err)
 	}
 	return outPath, nil

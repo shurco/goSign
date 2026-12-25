@@ -52,8 +52,8 @@ export async function openCompletedDocument(submissionId: string): Promise<void>
       alert(t("submissionStatus.errors.notCompletedYet"));
       return;
     }
-    if (res.status === 404 || res.status === 403) {
-      alert(t("submissionStatus.errors.onlyOwnerCanView"));
+    if (res.status === 404) {
+      alert(t("errors.notFound"));
       return;
     }
     if (!res.ok) {

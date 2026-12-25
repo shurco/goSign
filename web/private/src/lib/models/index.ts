@@ -4,44 +4,6 @@
 // source: account.go
 
 /**
- * AccountSettings contains account settings
- */
-export interface AccountSettings {
-  email: EmailSettings;
-  storage: StorageSettings;
-  webhook: WebhookSettings;
-  branding: BrandingSettings;
-}
-/**
- * EmailSettings email configuration
- */
-export interface EmailSettings {
-  provider: string; // smtp, sendgrid, mailgun, ses
-  smtp_host?: string;
-  smtp_port?: number /* int */;
-  smtp_user?: string;
-  smtp_pass?: string;
-  from_email: string;
-  from_name: string;
-}
-/**
- * StorageSettings storage configuration
- */
-export interface StorageSettings {
-  provider: string; // local, s3, gcs, azure
-  bucket?: string;
-  region?: string;
-  config?: { [key: string]: string }; // additional settings
-}
-/**
- * WebhookSettings webhook configuration
- */
-export interface WebhookSettings {
-  enabled: boolean;
-  max_retries: number /* int */;
-  timeout: number /* int */; // in seconds
-}
-/**
  * BrandingSettings branding configuration
  */
 export interface BrandingSettings {
@@ -49,12 +11,6 @@ export interface BrandingSettings {
   primary_color?: string;
   company_name?: string;
 }
-/**
- * AccountType represents the type of account
- */
-export type AccountType = string;
-export const AccountTypePersonal: AccountType = "personal";
-export const AccountTypeOrganization: AccountType = "organization";
 /**
  * OrganizationRole represents the role of a user in an organization
  */
@@ -64,28 +20,29 @@ export const OrganizationRoleAdmin: OrganizationRole = "admin";
 export const OrganizationRoleMember: OrganizationRole = "member";
 export const OrganizationRoleViewer: OrganizationRole = "viewer";
 /**
- * Account represents an account
- */
-export interface Account {
-  id: string;
-  type: AccountType;
-  name: string;
-  timezone: string;
-  locale: string;
-  settings?: AccountSettings;
-  created_at: any /* time.Time */;
-  updated_at: any /* time.Time */;
-}
-/**
  * Organization represents an organization
  */
 export interface Organization {
   id: string;
   name: string;
   description?: string;
-  owner_id: string;
+  locale: string;
+  personal: boolean; // made for one user, who always stays its owner
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
+}
+/**
+ * UserOrganization is an organization in the list of a user
+ */
+export interface UserOrganization {
+  id: string;
+  name: string;
+  description: string;
+  role: OrganizationRole; // of the user
+  personal: boolean; // the personal one of the user
+  members_count: number /* int */;
+  current: boolean; // the user works in it now
+  created_at: any /* time.Time */;
 }
 /**
  * OrganizationMember represents a member of an organization
@@ -103,6 +60,17 @@ export interface OrganizationMember {
   user_name?: string;
 }
 /**
+ * InvitationDetails is what the holder of the link sees before they accept. It has no ids and only
+ * the address that the link was sent to.
+ */
+export interface InvitationDetails {
+  email: string;
+  role: OrganizationRole;
+  organization_name: string;
+  invited_by: string; // the name, empty if the person has none
+  expires_at: any /* time.Time */;
+}
+/**
  * OrganizationInvitation represents an invitation to join an organization
  */
 export interface OrganizationInvitation {
@@ -110,7 +78,6 @@ export interface OrganizationInvitation {
   organization_id: string;
   email: string;
   role: OrganizationRole;
-  token: string;
   expires_at: any /* time.Time */;
   invited_by_id: string;
   created_at: any /* time.Time */;
@@ -125,20 +92,13 @@ export interface OrganizationInvitation {
  */
 export interface APIKey {
   id: string;
-  account_id: string;
+  organization_id: string;
   name: string;
   enabled: boolean;
   last_used_at?: any /* time.Time */;
   expires_at?: any /* time.Time */;
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
-}
-/**
- * APIKeyWithPlainKey is used only when creating a new key
- */
-export interface APIKeyWithPlainKey {
-  APIKey: APIKey;
-  api_key: string; // shown only once during creation
 }
 
 //////////
@@ -160,6 +120,10 @@ export interface SignUp {
   password: string;
   first_name: string;
   last_name: string;
+  /**
+   * InvitationToken is from the link of an invitation. A bad one does not stop the sign-up.
+   */
+  invitation_token?: string;
 }
 /**
  * ForgotPassword represents password reset request
@@ -172,6 +136,13 @@ export interface ForgotPassword {
  */
 export interface ResetPassword {
   token: string;
+  new_password: string;
+}
+/**
+ * ChangePassword represents a change of the own password
+ */
+export interface ChangePassword {
+  current_password: string;
   new_password: string;
 }
 /**
@@ -358,7 +329,7 @@ export const SubmissionStatusCancelled: SubmissionStatus = "cancelled";
 export interface Submission {
   id: string;
   template_id: string;
-  account_id?: string;
+  organization_id?: string;
   created_by_id?: string;
   status: SubmissionStatus;
   signing_mode: SigningMode;
@@ -396,7 +367,7 @@ export interface Template {
   source?: string;
   author?: Author;
   submitters: Submitter[];
-  // Provided by list/search endpoints to avoid sending full submitters array.
+  // Only in the list of templates, which has no submitters.
   submitter_count?: number /* int */;
   fields: Field[];
   schema: Schema[];
@@ -613,7 +584,7 @@ export interface TemplateFolder {
   id: string;
   name: string;
   parent_id?: string; // For nested folders
-  user_id: string;
+  organization_id: string;
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
 }
@@ -626,14 +597,31 @@ export const UserRoleUser: UserRole = 1; // Regular user with basic permissions
 export const UserRoleModerator: UserRole = 2; // Moderator with extended permissions
 export const UserRoleAdmin: UserRole = 3; // Administrator with full access
 /**
- * User is ...
+ * Profile is what a signed in user knows about themselves
  */
-export interface User {
+export interface Profile {
+  user: ProfileUser;
+  organization: ProfileOrganization;
+  server_admin: boolean;
+}
+/**
+ * ProfileUser is the person of a profile
+ */
+export interface ProfileUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  locale: string; // empty until the user chooses one
+}
+/**
+ * ProfileOrganization is the organization the user works in now
+ */
+export interface ProfileOrganization {
   id: string;
   name: string;
-  email: string;
-  password: string;
-  CreatedAt: any /* time.Time */;
+  role: OrganizationRole; // of the user
+  personal: boolean; // the personal one of the user
 }
 
 //////////
@@ -714,10 +702,9 @@ export interface TrustCert {
  */
 export interface Webhook {
   id: string;
-  account_id: string;
+  organization_id: string;
   url: string;
   events: string[]; // ["submission.created", "submission.completed", etc.]
-  secret: string;
   enabled: boolean;
   last_triggered_at?: any /* time.Time */;
   failure_count: number /* int */;

@@ -1,5 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/services/api";
 import EditPage from "../+page.svelte";
 
 // jsdom has no Web Animations API, which the modal transition uses
@@ -37,7 +38,15 @@ vi.mock("@/services/api", () => ({
     return new Promise(() => {}); // the upload is still running when a test ends
   },
   apiUrl: (path: string) => path,
-  extractErrorMessage: (data: { message: string }) => data.message
+  extractErrorMessage: (data: { message: string }) => data.message,
+  ApiError: class extends Error {
+    constructor(
+      public status: number,
+      message: string
+    ) {
+      super(message);
+    }
+  }
 }));
 
 const fieldRows = () => document.querySelectorAll("[data-uuid]").length;
@@ -239,4 +248,17 @@ describe("template editor: add pages", () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain("template is locked"));
     expect(calls).toEqual(["PUT"]);
   });
+});
+
+// For a template of another organization the server answers the same as for a missing one.
+it("shows no editor for a template that is not there", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  loaded = () => {
+    throw new ApiError(404, "Template not found");
+  };
+  const component = mount(EditPage, { target: document.body });
+
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Not found"));
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  unmount(component);
 });

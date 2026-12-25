@@ -33,7 +33,7 @@
     }
 
     try {
-      const response = await apiPost("/company", {
+      const response = await apiPost("/organizations", {
         name: name,
         description: (formData.description as string)?.trim() || ""
       });
@@ -81,7 +81,7 @@
   title={t("organizations.createOrganization")}
   submitText={t("organizations.createOrganization")}
   cancelText={t("common.cancel")}
-  onSubmitEvent={createOrganization}
+  onSubmit={createOrganization}
   onClose={handleClose}
 >
   {#snippet children(formData)}

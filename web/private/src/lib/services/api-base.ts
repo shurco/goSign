@@ -68,5 +68,9 @@ export function requiresAuth(url: string): boolean {
   }
 
   const rest = pathname.slice(base.length);
+  // Everybody with the link sees an invitation, but only a signed-in person accepts it.
+  if (/^\/invitations\/[^/]+\/accept$/.test(rest)) {
+    return true;
+  }
   return !PUBLIC_PREFIXES.some((prefix) => rest.startsWith(prefix));
 }

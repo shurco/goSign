@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -16,6 +17,8 @@ type Base struct {
 	TemplateQueries
 	UserQueries
 	EmailTemplateQueries
+	MembershipQueries
+	OrganizationQueries
 }
 
 // New creates the global DB instance with all query structs.
@@ -26,7 +29,21 @@ func New(pool *pgxpool.Pool) {
 		TemplateQueries:      TemplateQueries{pool},
 		UserQueries:          UserQueries{pool},
 		EmailTemplateQueries: EmailTemplateQueries{pool},
+		MembershipQueries:    MembershipQueries{pool},
+		OrganizationQueries:  OrganizationQueries{pool},
 	}
+}
+
+// changeOne runs a statement that must find a row, else it gives pgx.ErrNoRows.
+func changeOne(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) error {
+	tag, err := pool.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
 
 // CheckSchema verifies that database migrations have been applied.

@@ -13,6 +13,9 @@ type SignUp struct {
 	Password  string `json:"password" validate:"required,min=8,bcrypt"`
 	FirstName string `json:"first_name" validate:"required,min=1,max=100"`
 	LastName  string `json:"last_name" validate:"required,min=1,max=100"`
+
+	// InvitationToken is from the link of an invitation. A bad one does not stop the sign-up.
+	InvitationToken string `json:"invitation_token,omitempty"`
 }
 
 // ForgotPassword represents password reset request
@@ -24,6 +27,12 @@ type ForgotPassword struct {
 type ResetPassword struct {
 	Token       string `json:"token" validate:"required,min=32,max=255"`
 	NewPassword string `json:"new_password" validate:"required,min=8,bcrypt"`
+}
+
+// ChangePassword represents a change of the own password
+type ChangePassword struct {
+	CurrentPassword string `json:"current_password" validate:"required,max=128"`
+	NewPassword     string `json:"new_password" validate:"required,min=8,bcrypt"`
 }
 
 // VerifyEmail represents email verification request

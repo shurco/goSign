@@ -35,8 +35,7 @@ type Template struct {
 	Source         string      `json:"source,omitempty"`
 	Author         *Author     `json:"author,omitempty"`
 	Submitters     []Submitter `json:"submitters"`
-	// SubmitterCount is a computed field used by list/search endpoints to avoid
-	// sending full submitters array when only the count is needed.
+	// SubmitterCount is only in the list of templates, which has no Submitters.
 	SubmitterCount int                    `json:"submitter_count,omitempty"`
 	Fields         []Field                `json:"fields"`
 	Schema         []Schema               `json:"schema"`
@@ -457,10 +456,10 @@ type TemplateFavorite struct {
 
 // TemplateFolder represents a folder for organizing templates
 type TemplateFolder struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	ParentID  *string   `json:"parent_id,omitempty"` // For nested folders
-	UserID    string    `json:"user_id"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	ParentID       *string   `json:"parent_id,omitempty"` // For nested folders
+	OrganizationID string    `json:"organization_id"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }

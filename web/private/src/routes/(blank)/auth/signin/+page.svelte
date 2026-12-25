@@ -3,11 +3,12 @@
   import { apiUrl } from "@/services/api";
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
+  import { openInvitation } from "@/utils/invitation";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
 
   let formData = $state({
-    email: "",
+    email: openInvitation()?.email ?? "",
     password: "",
     code: ""
   });
@@ -54,8 +55,10 @@
         localStorage.setItem("refresh_token", data.data.refresh_token);
       }
 
-      // Redirect to dashboard or to redirect query parameter if present
-      const redirectPath = page.url.searchParams.get("redirect") || "/dashboard";
+      // Redirect to the redirect query parameter if present, to the open invitation or to the dashboard
+      const invitation = openInvitation();
+      const redirectPath =
+        page.url.searchParams.get("redirect") || (invitation ? `/invite/${invitation.token}` : "/dashboard");
       goto(redirectPath);
     } catch (err) {
       error = err instanceof Error ? err.message : "An error occurred";

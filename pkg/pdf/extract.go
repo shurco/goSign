@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -130,24 +131,30 @@ func ExtractFormFields(input ExtractFormFieldsInput) (*ExtractFormFieldsResult, 
 		return nil, fmt.Errorf("failed to stat file: %w", err)
 	}
 
+	return &ExtractFormFieldsResult{Fields: ReadFormFields(file, stat.Size())}, nil
+}
+
+// ReadFormFields is ExtractFormFields for a PDF that is already open or in memory.
+// A file that is not a PDF has no fields.
+func ReadFormFields(file io.ReaderAt, size int64) []FormField {
 	// Parse PDF using digitorus/pdf
-	pdfReader, err := pdf.NewReader(file, stat.Size())
+	pdfReader, err := pdf.NewReader(file, size)
 	if err != nil {
-		// If PDF parsing fails, return empty result (not error)
-		return &ExtractFormFieldsResult{Fields: []FormField{}}, nil
+		// If PDF parsing fails, return empty result
+		return []FormField{}
 	}
 
 	// Access AcroForm dictionary
 	acroForm := pdfReader.Trailer().Key("Root").Key("AcroForm")
 	if acroForm.IsNull() {
 		// No AcroForm - return empty result
-		return &ExtractFormFieldsResult{Fields: []FormField{}}, nil
+		return []FormField{}
 	}
 
 	// Get Fields array
 	fieldsArray := acroForm.Key("Fields")
 	if fieldsArray.IsNull() || fieldsArray.Len() == 0 {
-		return &ExtractFormFieldsResult{Fields: []FormField{}}, nil
+		return []FormField{}
 	}
 
 	// Convert to our format
@@ -218,7 +225,5 @@ func ExtractFormFields(input ExtractFormFieldsInput) (*ExtractFormFieldsResult, 
 		result = append(result, formField)
 	}
 
-	return &ExtractFormFieldsResult{
-		Fields: result,
-	}, nil
+	return result
 }
