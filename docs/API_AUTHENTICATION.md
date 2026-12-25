@@ -164,7 +164,7 @@ Content-Type: application/json
 }
 ```
 
-The answer has a pair of tokens for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
+The answer has a pair of tokens for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. If the answer has no tokens, the person is a member too, but the server could not make a session: they have to sign in again. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
 
 ## API Key Authentication
 

@@ -48,7 +48,7 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
 	}
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	req.Email = strings.TrimSpace(req.Email)
 	if err := webutil.ValidateStruct(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

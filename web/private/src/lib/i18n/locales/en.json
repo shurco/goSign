@@ -597,6 +597,7 @@
     "acceptError": "The invitation could not be accepted. Please try again.",
     "mismatch": "You are signed in as {email}. Sign out and sign in with the address that the invitation was sent to.",
     "alreadyMember": "You are already a member of {organization}. Your role stays the same.",
+    "signInAgain": "You are a member of {organization} now. Sign in again to open it.",
     "openApp": "Open goSign",
     "signUpAccepted": "You are in the organization now. Sign in to open it.",
     "signUpMismatch": "The invitation is for {email} and stays open. To accept it, sign in with that address."

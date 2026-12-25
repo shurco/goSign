@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/queries"
@@ -35,7 +36,7 @@ func invitationFailure(c fiber.Ctx, err error) error {
 
 // AcceptInvitation makes the person a member of the organization and opens it.
 // @Summary Accept invitation
-// @Description Enter the organization that the invitation is for, with the address it was sent to. Returns a token pair for the organization; the refresh token in the body, if any, stops working. Who is a member already keeps the role, and already_member is true. Errors: 403 invitation_email_mismatch, 404 invitation_invalid
+// @Description Enter the organization that the invitation is for, with the address it was sent to. Returns a token pair for the organization; the refresh token in the body, if any, stops working. Who is a member already keeps the role, and already_member is true. Without tokens in the answer the person is a member too, but has to sign in again. Errors: 403 invitation_email_mismatch, 404 invitation_invalid
 // @Tags invitations
 // @Accept json
 // @Produce json
@@ -59,13 +60,15 @@ func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
 		return invitationFailure(c, err)
 	}
 
-	pair, err := openOrganization(c, accepted.OrganizationID, refreshToken)
+	data, err := openOrganization(c, accepted.OrganizationID, refreshToken)
 	if err != nil {
-		return err
+		// The person is a member already and the link is used up, so an error would be wrong.
+		log.Error().Err(err).Str("organization_id", accepted.OrganizationID).Msg("Failed to open the organization of an accepted invitation")
+		data = map[string]any{}
 	}
-	pair["organization_id"] = accepted.OrganizationID
-	pair["already_member"] = accepted.AlreadyMember
-	return webutil.Response(c, fiber.StatusOK, "Invitation accepted successfully", pair)
+	data["organization_id"] = accepted.OrganizationID
+	data["already_member"] = accepted.AlreadyMember
+	return webutil.Response(c, fiber.StatusOK, "Invitation accepted successfully", data)
 }
 
 // GetInvitationDetails shows the invitation to who has the link

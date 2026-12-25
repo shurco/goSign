@@ -597,6 +597,7 @@
     "acceptError": "Impossibile accettare l'invito. Riprovi.",
     "mismatch": "Ha effettuato l'accesso come {email}. Esca e acceda con l'indirizzo a cui è stato inviato l'invito.",
     "alreadyMember": "È già membro di {organization}. Il suo ruolo non cambia.",
+    "signInAgain": "Ora è membro di {organization}. Acceda di nuovo per aprire l'organizzazione.",
     "openApp": "Apri goSign",
     "signUpAccepted": "Ora fa parte dell'organizzazione. Acceda per aprirla.",
     "signUpMismatch": "L'invito è per {email} e resta aperto. Per accettarlo, acceda con quell'indirizzo."

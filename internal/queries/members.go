@@ -9,13 +9,13 @@ import (
 	"github.com/shurco/gosign/internal/models"
 )
 
-// HasMember reports whether a member of the organization has the address, whatever its case is
+// HasMember reports whether a member of the organization has the address, see lowerEmail
 func (q *OrganizationQueries) HasMember(ctx context.Context, orgID, email string) (bool, error) {
 	var exists bool
 	err := q.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM organization_member m JOIN "user" u ON u.id = m.user_id
-			WHERE m.organization_id = $1 AND lower(u.email) = lower($2)
+			WHERE m.organization_id = $1 AND `+lowerEmail("u.email")+` = `+lowerEmail("$2")+`
 		)
 	`, orgID, email).Scan(&exists)
 	return exists, err

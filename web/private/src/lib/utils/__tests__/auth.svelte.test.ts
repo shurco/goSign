@@ -456,7 +456,7 @@ describe("requests of two users", () => {
       const result = auth.acceptInvitation("abc");
       await answer(200, accepted("2", true));
 
-      expect(await result).toEqual({ joined: true, alreadyMember: true });
+      expect(await result).toEqual({ joined: true, opened: true, alreadyMember: true });
       expect(switches).toEqual([tokenOf("ann", "refresh 1")]);
       expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 2", "acme"));
     });
@@ -477,10 +477,33 @@ describe("requests of two users", () => {
       await answer(200, accepted("3"));
       await answer(200, accepted("4"));
 
-      expect(await result).toEqual({ joined: true, alreadyMember: false });
+      expect(await result).toEqual({ joined: true, opened: true, alreadyMember: false });
       expect(switches).toEqual([tokenOf("ann", "refresh 1"), tokenOf("ann", "refresh 1"), tokenOf("ann", "refresh 2")]);
       expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 4", "acme"));
       expect(revoked).toEqual([tokenOf("ann", "refresh 3", "acme")]);
+    });
+
+    it.each([
+      ["refused", new Response("{}", { status: 500 })],
+      ["lost", null]
+    ])("tells that the person is a member when the switch after it is %s", async (_, response) => {
+      const result = auth.acceptInvitation("abc");
+      store.set("refresh_token", tokenOf("ann", "other tab"));
+      await answer(200, accepted("2"));
+      answers.shift()!(response ?? (Promise.reject(new TypeError("Failed to fetch")) as unknown as Response));
+
+      expect(await result).toEqual({ joined: true, opened: false, alreadyMember: false });
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "other tab"));
+    });
+
+    it("tells that the person is a member when the server has made no pair", async () => {
+      const result = auth.acceptInvitation("abc");
+      await answer(200, { organization_id: "acme", already_member: false });
+
+      expect(await result).toEqual({ joined: true, opened: false, alreadyMember: false });
+      expect(store.get("access_token")).toBe(tokenOf("ann", "access 1"));
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 1"));
+      expect(revoked).toEqual([]);
     });
 
     it("does not overwrite the session of Bob who signs in meanwhile", async () => {
@@ -488,7 +511,7 @@ describe("requests of two users", () => {
       signIn("bob");
       await answer(200, accepted("2"));
 
-      expect(await result).toEqual({ joined: false });
+      expect(await result).toEqual({ joined: true, opened: false, alreadyMember: false });
       expect(store.get("refresh_token")).toBe(tokenOf("bob", "refresh 1"));
       expect(revoked).toEqual([tokenOf("ann", "refresh 2", "acme")]);
     });
