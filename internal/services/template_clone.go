@@ -26,8 +26,8 @@ type TemplateCloner struct {
 
 // CloneTemplate makes a copy of a template of the organization that shares nothing with it. The
 // files are copied first, so a copy that is in the database is complete. An error leaves no rows
-// and no files, unless the connection broke and nobody can tell if the copy is stored: then its
-// files stay. pgx.ErrNoRows means that the organization has no such template.
+// and no files, unless the answer of the server was lost: the copy may be stored then, now or a
+// moment later, so its files stay. pgx.ErrNoRows means that the organization has no such template.
 func (c *TemplateCloner) CloneTemplate(ctx context.Context, orgID, id, name string) (*models.Template, error) {
 	template, err := c.TemplateQueries.Template(ctx, orgID, id)
 	if err != nil {
@@ -39,19 +39,20 @@ func (c *TemplateCloner) CloneTemplate(ctx context.Context, orgID, id, name stri
 	if err := c.copyPages(pages); err != nil {
 		return nil, fmt.Errorf("copy the pages of template %s: %w", id, errors.Join(err, c.removeCopies(pages)))
 	}
-	saveErr := c.TemplateQueries.CopyTemplate(ctx, orgID, id, template, pages)
+	if err := c.TemplateQueries.CopyTemplate(ctx, orgID, id, template, pages); err != nil {
+		if notStored(err) {
+			err = errors.Join(err, c.removeCopies(pages))
+		}
+		return nil, fmt.Errorf("copy template %s: %w", id, err)
+	}
+	return c.TemplateQueries.Template(ctx, orgID, template.ID)
+}
 
-	// Also after an error: a connection can break when the copy is stored already.
-	stored, readErr := c.TemplateQueries.Template(context.WithoutCancel(ctx), orgID, template.ID)
-	if readErr == nil {
-		return stored, nil
-	}
-	// Here the copy is certainly not stored. The error of the read is left out: "no rows" about the
-	// copy would read as "no such template".
-	if saveErr != nil && (errors.Is(readErr, pgx.ErrNoRows) || errors.Is(saveErr, pgx.ErrNoRows) || pgconn.SafeToRetry(saveErr)) {
-		return nil, fmt.Errorf("copy template %s: %w", id, errors.Join(saveErr, c.removeCopies(pages)))
-	}
-	return nil, fmt.Errorf("copy template %s: %w", id, errors.Join(saveErr, readErr))
+// notStored reports whether the failed statement has certainly stored nothing: it found no
+// template, the server refused it, or it was never sent.
+func notStored(err error) bool {
+	_, refused := errors.AsType[*pgconn.PgError](err)
+	return refused || errors.Is(err, pgx.ErrNoRows) || pgconn.SafeToRetry(err)
 }
 
 // renewPages gives every page of the template a new id, in the schema and in the areas of the
