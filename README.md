@@ -391,9 +391,9 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | GET, POST | `/v1/settings/api` | List or create API keys |
 | PATCH, DELETE | `/v1/settings/api/:id` | Enable, disable or delete an API key |
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks |
-| GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook |
-| GET | `/v1/settings` | Server settings, administrators only |
-| PUT | `/v1/settings/email`, `/sms`, `/geolocation` | Change server settings, administrators only |
+| GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. Answers never contain its secret |
+| GET | `/v1/server/settings` | Server settings, administrators only |
+| PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings, administrators only |
 | GET | `/v1/events` | Recent events |
 | GET | `/v1/stats` | Dashboard counters |
 | POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |

@@ -65,14 +65,9 @@ func TestBrandingHandler(t *testing.T) {
 	})
 }
 
-// Both the branding page and the settings of the server show the saved branding.
 func TestBranding_SavedAndShown(t *testing.T) {
-	pool := testutil.NewTestDB(t)
-	brandQ := queries.NewBrandQueries(pool)
 	app := settingsApp(testutil.AdminUser)
-	settings := app.Group("/settings")
-	NewSettingsHandler(nil, brandQ, nil, queries.NewSettingQueries(pool)).RegisterRoutes(settings)
-	NewBrandingHandler(brandQ).RegisterRoutes(settings.Group("/branding"))
+	NewBrandingHandler(queries.NewBrandQueries(testutil.NewTestDB(t))).RegisterRoutes(app.Group("/settings/branding"))
 
 	for _, body := range []string{`{"branding":{"company_name":"Acme"}}`, `{"branding":{"logo_url":"logo.png"}}`} {
 		if got := settingsStatus(t, app, http.MethodPut, "/settings/branding", body); got != http.StatusOK {
@@ -80,17 +75,15 @@ func TestBranding_SavedAndShown(t *testing.T) {
 		}
 	}
 
-	for _, path := range []string{"/settings/branding", "/settings/"} {
-		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil))
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			t.Fatalf("read body: %v", err)
-		}
-		if !strings.Contains(string(body), `"company_name":"Acme"`) || !strings.Contains(string(body), `"logo_url":"logo.png"`) {
-			t.Errorf("GET %s = %s, want the saved branding", path, body)
-		}
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/branding", nil))
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	if !strings.Contains(string(body), `"company_name":"Acme"`) || !strings.Contains(string(body), `"logo_url":"logo.png"`) {
+		t.Errorf("branding = %s, want the saved one", body)
 	}
 }

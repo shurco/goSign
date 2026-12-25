@@ -138,11 +138,13 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Organizations.RegisterRoutes(company)
 	}
 
-	// Settings API (with stricter rate limiting)
-	settings := strict("/settings")
+	// Settings of the server (with stricter rate limiting)
 	if handlers.Settings != nil {
-		handlers.Settings.RegisterRoutes(settings)
+		handlers.Settings.RegisterRoutes(strict("/server/settings"))
 	}
+
+	// Settings of the organization (with stricter rate limiting)
+	settings := strict("/settings")
 	if handlers.APIKeys != nil {
 		handlers.APIKeys.RegisterRoutes(settings.Group("/api"))
 	}

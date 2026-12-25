@@ -81,7 +81,7 @@ func TestProtected_DatabaseFailure(t *testing.T) {
 	admin := as(t, testutil.AdminUser, "")
 	app.pool.Close()
 
-	app.assert(t, admin, http.MethodGet, "/v1/settings", "", http.StatusInternalServerError, "internal")
+	app.assert(t, admin, http.MethodGet, "/v1/server/settings", "", http.StatusInternalServerError, "internal")
 }
 
 func TestAPIKey_CannotManageKeys(t *testing.T) {
@@ -101,7 +101,7 @@ func TestAPIKey_CannotManageKeys(t *testing.T) {
 		{http.MethodDelete, "/v1/settings/api/" + id, ""},
 		{http.MethodPost, "/v1/company/" + org + "/members/invite", `{"email":"x@example.com","role":"member"}`},
 		{http.MethodPut, "/v1/company/" + org, `{"name":"x"}`},
-		{http.MethodGet, "/v1/settings", ""},
+		{http.MethodGet, "/v1/server/settings", ""},
 		{http.MethodGet, "/v1/users/me", ""},
 	} {
 		app.assert(t, key, r.method, r.path, r.body, http.StatusForbidden, "forbidden")

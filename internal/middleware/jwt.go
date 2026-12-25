@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -45,8 +46,8 @@ type Claims struct {
 
 // APIKeyValidator defines interface for API key validation
 type APIKeyValidator interface {
-	ValidateAPIKey(keyHash string) (*models.APIKey, error)
-	UpdateLastUsed(keyID string) error
+	ValidateAPIKey(ctx context.Context, keyHash string) (*models.APIKey, error)
+	UpdateLastUsed(ctx context.Context, orgID, keyID string) error
 }
 
 var apiKeyValidator APIKeyValidator
@@ -111,7 +112,7 @@ func Protected() fiber.Handler {
 			err       error
 		)
 		if apiKey := c.Get("X-API-Key"); apiKey != "" {
-			principal, err = keyPrincipal(apiKey)
+			principal, err = keyPrincipal(c.Context(), apiKey)
 		} else {
 			principal, err = tokenPrincipal(c)
 		}
@@ -125,13 +126,13 @@ func Protected() fiber.Handler {
 }
 
 // keyPrincipal returns the principal of an API key: an organization without a user.
-func keyPrincipal(apiKey string) (authz.Principal, error) {
+func keyPrincipal(ctx context.Context, apiKey string) (authz.Principal, error) {
 	validator := apiKeyValidator
 	if validator == nil {
 		return authz.Principal{}, fiber.ErrUnauthorized
 	}
 
-	key, err := validator.ValidateAPIKey(HashAPIKey(apiKey))
+	key, err := validator.ValidateAPIKey(ctx, HashAPIKey(apiKey))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return authz.Principal{}, fiber.ErrUnauthorized
 	}
@@ -148,7 +149,7 @@ func keyPrincipal(apiKey string) (authz.Principal, error) {
 	}
 
 	go func() {
-		_ = validator.UpdateLastUsed(key.ID)
+		_ = validator.UpdateLastUsed(context.WithoutCancel(ctx), key.AccountID, key.ID) // the request may end first
 	}()
 
 	return authz.Principal{OrgID: key.AccountID, Kind: authz.KindAPIKey}, nil

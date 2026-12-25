@@ -15,22 +15,13 @@ type EmailTemplateHandler struct {
 	emailTemplateQueries *queries.EmailTemplateQueries
 }
 
+const emailTemplateNotFound = "Email template not found"
+
 // NewEmailTemplateHandler creates a new email template handler
 func NewEmailTemplateHandler(emailTemplateQueries *queries.EmailTemplateQueries) *EmailTemplateHandler {
 	return &EmailTemplateHandler{
 		emailTemplateQueries: emailTemplateQueries,
 	}
-}
-
-// verifyTemplateOwnership ensures the template belongs to the organization of the request
-func (h *EmailTemplateHandler) verifyTemplateOwnership(c fiber.Ctx, existing *models.EmailTemplate) error {
-	if existing.OrganizationID == nil {
-		return fiber.NewError(fiber.StatusForbidden, "Cannot modify this template")
-	}
-	if authz.From(c).OrgID != *existing.OrganizationID {
-		return fiber.NewError(fiber.StatusForbidden, "Template does not belong to current organization")
-	}
-	return nil
 }
 
 // GetAllEmailTemplates retrieves all email templates for the current organization
@@ -43,20 +34,15 @@ func (h *EmailTemplateHandler) verifyTemplateOwnership(c fiber.Ctx, existing *mo
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/email/templates [get]
 func (h *EmailTemplateHandler) GetAllEmailTemplates(c fiber.Ctx) error {
-	organizationID := authz.From(c).OrgID
-
 	locale := c.Query("locale", "en")
 	var localePtr *string
 	if locale != "" {
 		localePtr = &locale
 	}
 
-	templates, err := h.emailTemplateQueries.GetAllEmailTemplates(c.Context(), organizationID, localePtr)
+	templates, err := h.emailTemplateQueries.GetAllEmailTemplates(c.Context(), authz.From(c).OrgID, localePtr)
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to get email templates")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get email templates", map[string]any{
-			"error": err.Error(),
-		})
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to get email templates")
 	}
 
 	log.Info().Int("count", len(templates)).Msg("Retrieved email templates")
@@ -83,13 +69,10 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template name is required", nil)
 	}
 
-	organizationID := authz.From(c).OrgID
-
 	locale := c.Query("locale", "en")
-	template, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), templateName, locale, organizationID)
+	template, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), authz.From(c).OrgID, templateName, locale)
 	if err != nil {
-		log.Debug().Err(err).Str("template_name", templateName).Str("locale", locale).Msg("Email template not found")
-		return webutil.Response(c, fiber.StatusNotFound, "Email template not found", nil)
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to get email template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Email template retrieved successfully", map[string]any{
@@ -110,7 +93,7 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/settings/email/templates [post]
 func (h *EmailTemplateHandler) CreateEmailTemplate(c fiber.Ctx) error {
-	organizationID := authz.From(c).OrgID
+	orgID := authz.From(c).OrgID
 
 	var req models.EmailTemplateRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -130,23 +113,20 @@ func (h *EmailTemplateHandler) CreateEmailTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template content is required", nil)
 	}
 
-	existing, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), req.Name, req.Locale, organizationID)
+	existing, err := h.emailTemplateQueries.GetEmailTemplate(c.Context(), orgID, req.Name, req.Locale)
 	if err == nil && existing != nil {
 		return webutil.Response(c, fiber.StatusConflict, "Template with this name and locale already exists", nil)
 	}
 
 	template := &models.EmailTemplate{
-		Name:           req.Name,
-		Locale:         req.Locale,
-		Subject:        req.Subject,
-		Content:        req.Content,
-		IsSystem:       false,
-		OrganizationID: &organizationID,
+		Name:    req.Name,
+		Locale:  req.Locale,
+		Subject: req.Subject,
+		Content: req.Content,
 	}
 
-	if err := h.emailTemplateQueries.CreateEmailTemplate(c.Context(), template); err != nil {
-		log.Error().Err(err).Msg("Failed to create email template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create email template", nil)
+	if err := h.emailTemplateQueries.CreateEmailTemplate(c.Context(), orgID, template); err != nil {
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to create email template")
 	}
 
 	return webutil.Response(c, fiber.StatusCreated, "Email template created successfully", map[string]any{
@@ -188,18 +168,14 @@ func (h *EmailTemplateHandler) UpdateEmailTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template content is required", nil)
 	}
 
-	existing, err := h.emailTemplateQueries.GetEmailTemplateByID(c.Context(), templateID)
+	orgID := authz.From(c).OrgID
+	existing, err := h.emailTemplateQueries.GetEmailTemplateByID(c.Context(), orgID, templateID)
 	if err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to get email template")
-		return webutil.Response(c, fiber.StatusNotFound, "Email template not found", nil)
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to get email template")
 	}
 
-	if existing.IsSystem {
+	if existing.OrganizationID == nil {
 		return webutil.Response(c, fiber.StatusForbidden, "Cannot update system templates", nil)
-	}
-
-	if err := h.verifyTemplateOwnership(c, existing); err != nil {
-		return err
 	}
 
 	// Prevent changing template name - use existing name from database
@@ -217,16 +193,14 @@ func (h *EmailTemplateHandler) UpdateEmailTemplate(c fiber.Ctx) error {
 		Content: req.Content,
 	}
 
-	if err := h.emailTemplateQueries.UpdateEmailTemplate(c.Context(), templateID, template); err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to update email template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update email template", nil)
+	if err := h.emailTemplateQueries.UpdateEmailTemplate(c.Context(), orgID, templateID, template); err != nil {
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to update email template")
 	}
 
 	// Get updated template
-	updated, err := h.emailTemplateQueries.GetEmailTemplateByID(c.Context(), templateID)
+	updated, err := h.emailTemplateQueries.GetEmailTemplateByID(c.Context(), orgID, templateID)
 	if err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to get updated email template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get updated template", nil)
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to get updated template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Email template updated successfully", map[string]any{
@@ -251,23 +225,18 @@ func (h *EmailTemplateHandler) DeleteEmailTemplate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Template ID is required", nil)
 	}
 
-	existing, err := h.emailTemplateQueries.GetEmailTemplateByID(c.Context(), templateID)
+	orgID := authz.From(c).OrgID
+	existing, err := h.emailTemplateQueries.GetEmailTemplateByID(c.Context(), orgID, templateID)
 	if err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to get email template")
-		return webutil.Response(c, fiber.StatusNotFound, "Email template not found", nil)
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to get email template")
 	}
 
-	if existing.IsSystem {
+	if existing.OrganizationID == nil {
 		return webutil.Response(c, fiber.StatusForbidden, "Cannot delete system templates", nil)
 	}
 
-	if err := h.verifyTemplateOwnership(c, existing); err != nil {
-		return err
-	}
-
-	if err := h.emailTemplateQueries.DeleteEmailTemplate(c.Context(), templateID); err != nil {
-		log.Error().Err(err).Str("template_id", templateID).Msg("Failed to delete email template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete email template", nil)
+	if err := h.emailTemplateQueries.DeleteEmailTemplate(c.Context(), orgID, templateID); err != nil {
+		return queryFailure(c, err, emailTemplateNotFound, "Failed to delete email template")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Email template deleted successfully", nil)

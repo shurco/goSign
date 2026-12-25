@@ -25,7 +25,7 @@
 
   async function load(): Promise<void> {
     try {
-      const data = await apiGet("/settings");
+      const data = await apiGet("/server/settings");
       const settings = data.data || data;
       if (settings.sms) {
         sms.twilio_enabled = !!settings.sms.twilio_enabled;
@@ -41,7 +41,7 @@
 
   async function save(): Promise<void> {
     try {
-      await apiPut("/settings/sms", {
+      await apiPut("/server/settings/sms", {
         twilio_enabled: sms.twilio_enabled,
         twilio_account_sid: sms.twilio_account_sid,
         twilio_from_number: sms.twilio_from_number,
@@ -63,7 +63,7 @@
       return;
     }
     try {
-      await apiPost("/settings/sms/test", { to_phone: to, message: test.message });
+      await apiPost("/server/settings/sms/test", { to_phone: to, message: test.message });
       alert(t("settings.testSmsSent"));
     } catch (e) {
       console.error("Failed to send test SMS:", e);

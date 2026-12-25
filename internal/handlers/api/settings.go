@@ -15,34 +15,32 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// SettingsHandler handles requests to settings.
+// SettingsHandler handles the settings of the whole server.
 // GeoLite2 operations (download, refresh) are delegated to the worker via
 // gRPC; the server process never touches the database file itself.
 type SettingsHandler struct {
 	notificationSvc *notification.Service
-	brandQueries    *queries.BrandQueries
 	worker          workerv1.WorkerServiceClient
 	settingQueries  *queries.SettingQueries
 }
 
 // NewSettingsHandler creates new handler; worker may be nil (GeoLite2
 // download endpoints respond 503 until workers are reachable).
-func NewSettingsHandler(notificationSvc *notification.Service, brandQueries *queries.BrandQueries, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
+func NewSettingsHandler(notificationSvc *notification.Service, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
 	return &SettingsHandler{
 		notificationSvc: notificationSvc,
-		brandQueries:    brandQueries,
 		worker:          worker,
 		settingQueries:  settingQueries,
 	}
 }
 
 // Get returns current settings
-// @Summary Get settings
-// @Description Returns current application settings (global settings from DB, branding of the organization)
+// @Summary Get server settings
+// @Description Returns the settings of the server
 // @Tags settings
 // @Produce json
 // @Success 200 {object} map[string]any
-// @Router /api/settings [get]
+// @Router /v1/server/settings [get]
 func (h *SettingsHandler) Get(c fiber.Ctx) error {
 	safSettings := make(map[string]any)
 
@@ -132,13 +130,6 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		}
 	}
 
-	// Branding of the organization
-	if h.brandQueries != nil {
-		if branding, err := h.brandQueries.GetBrand(c.Context(), authz.From(c).OrgID); err == nil && branding != nil {
-			safSettings["branding"] = branding
-		}
-	}
-
 	return webutil.Response(c, fiber.StatusOK, "settings", safSettings)
 }
 
@@ -156,7 +147,6 @@ func maskSecretFirstLast4(secret string) string {
 }
 
 func (h *SettingsHandler) RegisterRoutes(router fiber.Router) {
-	// Per route: the /settings group is shared with handlers open to every user.
 	admin := authz.Require(authz.ServerManage)
 	router.Get("/", admin, h.Get)
 	router.Put("/email", admin, h.UpdateEmail)

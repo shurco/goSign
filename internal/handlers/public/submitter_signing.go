@@ -25,7 +25,7 @@ import (
 // WebhookSender delivers an event to all subscribed webhooks of the account.
 // Implemented by *services.WebhookNotifier.
 type WebhookSender interface {
-	SendEvent(ctx context.Context, accountID string, event *models.WebhookEvent)
+	SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent)
 }
 
 // GeoLocator resolves an IP address to a human-readable location.

@@ -28,7 +28,7 @@ type UpdateGeolocationRequest struct {
 // @Produce json
 // @Param body body UpdateGeolocationRequest true "Geolocation settings"
 // @Success 200 {object} map[string]any
-// @Router /api/settings/geolocation [put]
+// @Router /v1/server/settings/geolocation [put]
 func (h *SettingsHandler) UpdateGeolocation(c fiber.Ctx) error {
 	var req UpdateGeolocationRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -107,7 +107,7 @@ const geoLite2SyncTimeout = 6 * time.Minute
 // @Produce json
 // @Param body body DownloadGeoLite2Request true "Download request"
 // @Success 200 {object} map[string]any
-// @Router /v1/settings/geolocation/download [post]
+// @Router /v1/server/settings/geolocation/download [post]
 func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 	var req DownloadGeoLite2Request
 	if err := c.Bind().JSON(&req); err != nil {
