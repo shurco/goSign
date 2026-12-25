@@ -20,6 +20,7 @@ import (
 
 // Errors that more than one handler answers with.
 var (
+	errEmailTaken          = webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailTaken, "User with this email already exists")
 	errEmailNotConfigured  = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, msgEmailNotConfigured)
 	errInvalidCredentials  = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalidCredentials, "Invalid email or password")
 	errInvalid2FACode      = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalid2FACode, "Invalid 2FA code")
@@ -58,7 +59,7 @@ func SignUp(c fiber.Ctx) error {
 
 	existingUser, _ := queries.DB.GetUserByEmail(ctx, request.Email)
 	if existingUser != nil {
-		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailTaken, "User with this email already exists")
+		return errEmailTaken
 	}
 
 	hashedPassword, err := password.GeneratePassword(request.Password)
@@ -68,6 +69,9 @@ func SignUp(c fiber.Ctx) error {
 	}
 
 	user, err := queries.DB.CreateInvitedUser(ctx, request.Email, hashedPassword, request.FirstName, request.LastName, request.InvitationToken)
+	if errors.Is(err, queries.ErrEmailTaken) { // by an archived user, or at this moment
+		return errEmailTaken
+	}
 	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)

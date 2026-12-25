@@ -74,7 +74,7 @@ To make another existing user an administrator:
 docker compose exec gosign /app/gosign-server make-admin user@example.com
 ```
 
-The role applies at once, with no new sign-in. If that user has the web app open, they must reload the page. The address is case-sensitive.
+The role applies at once, with no new sign-in. If that user has the web app open, they must reload the page.
 
 ### Email
 
@@ -155,6 +155,8 @@ After the start:
 - People who shared one account are in one organization now and see each other's submissions. Before, only the author saw them.
 - The webhooks of an organization get only the events of its own submissions.
 - PostgreSQL logs a warning for memberships, invitations, favorites and MaxMind keys that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`.
+
+The case of letters no longer matters in the email address of a user. If two users have addresses that differ only in the case, the migration `20261225000001_user_email_case` stops and names them, and the server does not start. Change or delete all but one and start again.
 
 Programs that use the API have to change these addresses. The old ones answer 404.
 

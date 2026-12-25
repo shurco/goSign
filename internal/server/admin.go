@@ -27,7 +27,7 @@ func MakeAdmin(email string) error {
 
 	err = queries.NewUserQueries(pool).PromoteToAdmin(ctx, email)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("no user with email %q (addresses are case-sensitive)", email)
+		return fmt.Errorf("no user with email %q", email)
 	}
 	return err
 }

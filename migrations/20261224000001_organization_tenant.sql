@@ -170,11 +170,21 @@ BEGIN
   IF n > 0 THEN
     RAISE WARNING 'tenant migration: % invitation(s) without an inviter and an owner deleted', n;
   END IF;
+
+  -- The new version keeps one invitation for an address, which is in lower case.
+  DELETE FROM organization_invitation i USING organization_invitation newer
+  WHERE newer.organization_id = i.organization_id AND lower(newer.email COLLATE "C") = lower(i.email COLLATE "C")
+    AND (newer.created_at, newer.id) > (i.created_at, i.id);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN
+    RAISE WARNING 'tenant migration: % older invitation(s) to the same address deleted', n;
+  END IF;
 END $$;
 -- +goose StatementEnd
 
 ALTER TABLE organization_invitation ADD COLUMN token_hash varchar(64) UNIQUE;
-UPDATE organization_invitation SET token_hash = encode(sha256(convert_to(token, 'UTF8')), 'hex');
+UPDATE organization_invitation
+SET token_hash = encode(sha256(convert_to(token, 'UTF8')), 'hex'), email = lower(email COLLATE "C");
 ALTER TABLE organization_invitation
   ALTER COLUMN token_hash SET NOT NULL,
   DROP COLUMN token,
