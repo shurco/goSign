@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
 	"github.com/shurco/gosign/pkg/appdir"
@@ -19,15 +20,17 @@ type SettingsHandler struct {
 	notificationSvc *notification.Service
 	worker          workerv1.WorkerServiceClient
 	settingQueries  *queries.SettingQueries
+	userQueries     *queries.UserQueries
 }
 
 // NewSettingsHandler creates new handler; worker may be nil (GeoLite2
 // download endpoints respond 503 until workers are reachable).
-func NewSettingsHandler(notificationSvc *notification.Service, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
+func NewSettingsHandler(notificationSvc *notification.Service, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries, userQueries *queries.UserQueries) *SettingsHandler {
 	return &SettingsHandler{
 		notificationSvc: notificationSvc,
 		worker:          worker,
 		settingQueries:  settingQueries,
+		userQueries:     userQueries,
 	}
 }
 
@@ -51,11 +54,14 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		if len(globalSettings) > 0 {
 			// Email/SMTP settings
 			if smtpMap, ok := globalSettings["smtp"]; ok {
+				config := mail.SMTPFromSettings(smtpMap)
 				safSettings["email"] = map[string]any{
 					"provider":   utils.GetStringFromMap(smtpMap, "provider", ""),
 					"smtp_host":  utils.GetStringFromMap(smtpMap, "smtp_host", ""),
 					"smtp_port":  utils.GetStringFromMap(smtpMap, "smtp_port", ""),
 					"smtp_user":  utils.GetStringFromMap(smtpMap, "smtp_user", ""),
+					"smtp_tls":   config.TLS,
+					"smtp_auth":  config.Auth,
 					"from_email": utils.GetStringFromMap(smtpMap, "from_email", ""),
 					"from_name":  utils.GetStringFromMap(smtpMap, "from_name", ""),
 					// the password is hidden
@@ -102,6 +108,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		if _, ok := safSettings["email"]; !ok {
 			safSettings["email"] = map[string]any{
 				"provider": "", "smtp_host": "", "smtp_port": "", "smtp_user": "",
+				"smtp_tls": mail.TLSStart, "smtp_auth": mail.AuthPlain,
 				"from_email": "", "from_name": "", "smtp_pass_set": false,
 			}
 		}

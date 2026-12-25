@@ -2,8 +2,8 @@ package server
 
 import (
 	"context"
-	"strconv"
 
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/notification"
@@ -16,22 +16,12 @@ func initNotificationService(settingQueries *queries.SettingQueries) *notificati
 	svc := notification.NewService()
 	ctx := context.Background()
 
-	smtpMap, err := settingQueries.GetGlobalSetting(ctx, "smtp")
+	// A password that cannot be read is empty here, and a server without a sign-in needs none.
+	settings, err := settingQueries.GetAllGlobalSettings(ctx)
 	if err != nil {
 		logging.Log.Warn().Err(err).Msg("Email is not configured")
-	} else if utils.GetStringFromMap(smtpMap, "provider", "smtp") == "smtp" {
-		port, _ := strconv.Atoi(utils.GetStringFromMap(smtpMap, "smtp_port", "1025"))
-		if port == 0 {
-			port = 1025
-		}
-		svc.RegisterProvider(notification.NewEmailProvider(notification.SMTPConfig{
-			Host:      utils.GetStringFromMap(smtpMap, "smtp_host", ""),
-			Port:      port,
-			User:      utils.GetStringFromMap(smtpMap, "smtp_user", ""),
-			Password:  utils.GetStringFromMap(smtpMap, "smtp_pass", ""),
-			FromEmail: utils.GetStringFromMap(smtpMap, "from_email", ""),
-			FromName:  utils.GetStringFromMap(smtpMap, "from_name", ""),
-		}))
+	} else if smtp := settings["smtp"]; utils.GetStringFromMap(smtp, "provider", "smtp") == "smtp" {
+		svc.RegisterProvider(notification.NewEmailProvider(mail.SMTPFromSettings(smtp)))
 	}
 
 	smsMap, err := settingQueries.GetGlobalSetting(ctx, "sms")

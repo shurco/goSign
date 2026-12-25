@@ -2,36 +2,23 @@ package notification
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 
-	"github.com/wneessen/go-mail"
-
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/logging"
 )
-
-// SMTPConfig contains SMTP settings
-type SMTPConfig struct {
-	Host      string
-	Port      int
-	User      string
-	Password  string
-	FromEmail string
-	FromName  string
-}
 
 // EmailProvider sends email notifications
 type EmailProvider struct {
-	config SMTPConfig
+	config mail.SMTPConfig
 }
 
 // NewEmailProvider creates new email provider
-func NewEmailProvider(config SMTPConfig) *EmailProvider {
+func NewEmailProvider(config mail.SMTPConfig) *EmailProvider {
 	return &EmailProvider{
 		config: config,
 	}
@@ -39,59 +26,13 @@ func NewEmailProvider(config SMTPConfig) *EmailProvider {
 
 // Send sends email
 func (p *EmailProvider) Send(ctx context.Context, notification *models.Notification) error {
-	m := mail.NewMsg()
-	if err := m.FromFormat(p.config.FromName, p.config.FromEmail); err != nil {
-		return fmt.Errorf("failed to set from address: %w", err)
-	}
-	if err := m.To(notification.Recipient); err != nil {
-		return fmt.Errorf("failed to set to address: %w", err)
-	}
-	m.Subject(notification.Subject)
-
-	// If HTML body exists
-	if notification.Context["html"] != nil {
-		htmlBody, ok := notification.Context["html"].(string)
-		if ok && htmlBody != "" {
-			m.SetBodyString(mail.TypeTextHTML, htmlBody)
-			// Alternative text format
-			if notification.Body != "" {
-				m.AddAlternativeString(mail.TypeTextPlain, notification.Body)
-			}
-		} else {
-			m.SetBodyString(mail.TypeTextPlain, notification.Body)
-		}
-	} else {
-		m.SetBodyString(mail.TypeTextPlain, notification.Body)
-	}
-
-	c, err := mail.NewClient(
-		p.config.Host,
-		mail.WithPort(p.config.Port),
-		mail.WithSMTPAuth(mail.SMTPAuthPlain),
-		mail.WithUsername(p.config.User),
-		mail.WithPassword(p.config.Password),
-		mail.WithTLSPolicy(mail.TLSMandatory),
-		mail.WithTLSConfig(&tls.Config{InsecureSkipVerify: false}),
-	)
-	if err != nil {
-		return fmt.Errorf("failed to create mail client: %w", err)
-	}
-
-	return deliver(c, m)
-}
-
-// deliver fails only if the server did not accept the message.
-func deliver(c *mail.Client, m *mail.Msg) error {
-	err := c.DialAndSend(m)
-	if err == nil {
-		return nil
-	}
-	if m.IsDelivered() {
-		// RSET or QUIT failed. The reply is not logged: it may quote the message and its secret links.
-		logging.Log.Warn().Msg("SMTP server accepted the email, but the session ended with an error")
-		return nil
-	}
-	return fmt.Errorf("failed to send email: %w", err)
+	html, _ := notification.Context["html"].(string)
+	return p.config.Send(ctx, mail.Message{
+		To:      notification.Recipient,
+		Subject: notification.Subject,
+		Text:    notification.Body,
+		HTML:    html,
+	})
 }
 
 // Type returns provider type
@@ -100,10 +41,8 @@ func (p *EmailProvider) Type() models.NotificationType {
 }
 
 // Enabled reports whether this provider is usable (configured).
-// Send always logs in, so the user and the password are required.
 func (p *EmailProvider) Enabled() bool {
-	return p.config.Host != "" && p.config.Port > 0 && p.config.FromEmail != "" &&
-		p.config.User != "" && p.config.Password != ""
+	return p.config.Validate() == nil
 }
 
 // TwilioConfig contains Twilio API configuration

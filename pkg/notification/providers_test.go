@@ -1,96 +1,36 @@
 package notification
 
 import (
-	"bufio"
-	"net"
 	"strings"
 	"testing"
 
-	"github.com/wneessen/go-mail"
+	"github.com/shurco/gosign/internal/mail"
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/testutil"
 )
 
-// startSMTPServer serves one plain-text session and returns the port.
-// Replies override the default answer to a command; an empty reply drops the connection.
-func startSMTPServer(t *testing.T, replies map[string]string) int {
-	t.Helper()
+func TestEmailProvider_Send(t *testing.T) {
+	server := testutil.StartSMTP(t, &testutil.SMTPServer{TLS: mail.TLSNone})
+	provider := NewEmailProvider(mail.SMTPConfig{
+		Host: "127.0.0.1", Port: server.Port, TLS: mail.TLSNone, Auth: mail.AuthNone, FromEmail: "from@example.com",
+	})
+	if !provider.Enabled() {
+		t.Error("a server without encryption and sign-in is not enabled")
+	}
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	err := provider.Send(t.Context(), &models.Notification{
+		Recipient: "to@example.com", Subject: "Hello", Body: "plain text", Context: map[string]any{"html": "<p>rich text</p>"},
+	})
 	if err != nil {
-		t.Fatalf("listen: %v", err)
+		t.Fatalf("Send() = %v", err)
 	}
-	t.Cleanup(func() { _ = listener.Close() })
-
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			return
-		}
-		defer func() { _ = conn.Close() }()
-
-		send := func(reply string) { _, _ = conn.Write([]byte(reply + "\r\n")) }
-		send("220 test")
-		inData := false
-		for lines := bufio.NewScanner(conn); lines.Scan(); {
-			command, _, _ := strings.Cut(lines.Text(), " ")
-			if inData {
-				if command != "." {
-					continue
-				}
-				inData = false
-				command = "END"
-			}
-			reply, ok := replies[command]
-			switch {
-			case ok && reply == "":
-				return
-			case ok:
-				send(reply)
-			case command == "DATA":
-				inData = true
-				send("354 go")
-			default:
-				send("250 ok")
-			}
-		}
-	}()
-
-	return listener.Addr().(*net.TCPAddr).Port
-}
-
-// The tests call deliver, because Send demands TLS with a certificate the system trusts.
-func TestDeliver(t *testing.T) {
-	tests := []struct {
-		name    string
-		replies map[string]string
-		wantErr bool
-	}{
-		{"delivered", map[string]string{"QUIT": "221 bye"}, false},
-		{"RSET fails after delivery", map[string]string{"RSET": "554 no", "QUIT": "221 bye"}, false},
-		{"QUIT fails after delivery", map[string]string{"QUIT": "554 no"}, false},
-		{"connection drops after delivery", map[string]string{"RSET": ""}, false},
-		{"recipient refused", map[string]string{"RCPT": "550 no such user", "QUIT": "221 bye"}, true},
-		{"message refused", map[string]string{"END": "554 spam", "QUIT": "221 bye"}, true},
+	mails := server.Mails()
+	if len(mails) != 1 || mails[0].To != "to@example.com" {
+		t.Fatalf("mails = %+v, want one to to@example.com", mails)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			client, err := mail.NewClient("127.0.0.1",
-				mail.WithPort(startSMTPServer(t, tt.replies)), mail.WithTLSPolicy(mail.NoTLS))
-			if err != nil {
-				t.Fatalf("new client: %v", err)
-			}
-			msg := mail.NewMsg()
-			if err := msg.From("from@example.com"); err != nil {
-				t.Fatalf("from: %v", err)
-			}
-			if err := msg.To("to@example.com"); err != nil {
-				t.Fatalf("to: %v", err)
-			}
-			msg.SetBodyString(mail.TypeTextPlain, "hello")
-
-			if err := deliver(client, msg); (err != nil) != tt.wantErr {
-				t.Errorf("deliver() error = %v, wantErr %t", err, tt.wantErr)
-			}
-		})
+	for _, part := range []string{"Subject: Hello\n", "plain text", "<p>rich text</p>"} {
+		if !strings.Contains(mails[0].Data, part) {
+			t.Errorf("message:\n%s\nwant %q in it", mails[0].Data, part)
+		}
 	}
 }

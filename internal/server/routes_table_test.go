@@ -118,7 +118,7 @@ var privateRoutes = []route{
 	{http.MethodPut, "/v1/server/settings/storage", authz.ServerManage, `{"provider":"local"}`},
 	{http.MethodPut, "/v1/server/settings/geolocation", authz.ServerManage, `{"download_method":"url"}`},
 	{http.MethodDelete, "/v1/server/settings/geolocation/maxmind-key", authz.ServerManage, ""},
-	{http.MethodPost, "/v1/server/settings/email/test", authz.ServerManage, `{"smtp_host":"127.0.0.1","smtp_port":"1","from_email":"a@example.com","to_email":"b@example.com"}`},
+	{http.MethodPost, "/v1/server/settings/email/test", authz.ServerManage, `{"smtp_host":"127.0.0.1","smtp_port":"1","smtp_auth":"none","from_email":"a@example.com","to_email":"b@example.com"}`},
 	{http.MethodPost, "/v1/server/settings/sms/test", authz.ServerManage, `{"to_phone":"+10000000000"}`},
 	{http.MethodPost, "/v1/server/settings/storage/test", authz.ServerManage, `{"provider":"local"}`},
 	{http.MethodPost, "/v1/server/settings/geolocation/download", authz.ServerManage, `{}`},

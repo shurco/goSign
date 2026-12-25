@@ -23,6 +23,8 @@ const (
 	CodePersonalOrganization    = "personal_organization"
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
 	CodeWebhookURLForbidden     = "webhook_url_forbidden"
+	CodeSMTPAuthInsecure        = "smtp_auth_insecure"
+	CodeSMTPFailed              = "smtp_failed"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.

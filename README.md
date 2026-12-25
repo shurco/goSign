@@ -103,9 +103,17 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`.
 
-An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port, user, password and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
+An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 
-The SMTP server must support STARTTLS (usually port 587), have a certificate the system trusts, and accept a user name and password with PLAIN authentication. Implicit TLS on port 465 does not work. The **Encryption** choice on the settings page has no effect yet.
+| Encryption | Usual port | What goSign does |
+| --- | --- | --- |
+| STARTTLS | 587 | Encrypts the connection with STARTTLS. If the server does not offer it, no email is sent. |
+| TLS | 465 | Encrypts the connection from the start. |
+| None | 25, 1025 | Sends without encryption, for a mail server on the same machine or network. A password is refused. |
+
+With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
+
+**Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server. An empty password field means the saved password, but only for the saved host and port. For another server, enter the password again.
 
 ### Secrets that cannot be read
 
