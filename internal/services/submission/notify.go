@@ -13,31 +13,14 @@ import (
 )
 
 // sendInvitation sends an invitation to a submitter
-func (s *Service) sendInvitation(ctx context.Context, orgID string, submitter *models.Submitter) error {
-	now := time.Now()
-	notification := &models.Notification{
-		ID:        uuid.New().String(),
-		Type:      models.NotificationTypeEmail,
-		Recipient: submitter.Email,
-		Template:  "invitation",
-		Subject:   "Document for signing",
-		Context: map[string]any{
-			"submitter_name": submitter.Name,
-			"document_name":  "Document",
-			"signing_url":    config.Data().AppLink("/s/" + submitter.Slug),
-			"company_name":   "goSign",
-		},
-		Status:      models.NotificationStatusPending,
-		ScheduledAt: &now,
-		RelatedType: "submitter",
-		RelatedID:   &submitter.ID,
-		CreatedAt:   now,
-	}
-
-	if s.notificationSvc != nil {
-		if err := s.notificationSvc.Send(notification); err != nil {
-			return fmt.Errorf("failed to send notification: %w", err)
-		}
+func (s *Service) sendInvitation(ctx context.Context, orgID string, submission *models.Submission, submitter *models.Submitter) error {
+	err := s.emailInvitation(ctx, orgID, submission.Locale, submitter.Email, map[string]any{
+		"RecipientName": submitter.Name,
+		"DocumentName":  submission.TemplateName,
+		"SigningLink":   config.Data().AppLink("/s/" + submitter.Slug),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to send notification: %w", err)
 	}
 
 	s.logEvent(ctx, orgID, models.EventSubmitterSent, "", "submitter", submitter.ID)

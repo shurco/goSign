@@ -105,9 +105,8 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/settings/branding", authz.BrandManage, ""},
 	{http.MethodPut, "/v1/settings/branding", authz.BrandManage, `{"branding":{"logo_url":"new"}}`},
 	{http.MethodGet, "/v1/settings/email/templates", authz.MailTemplateManage, ""},
-	{http.MethodPost, "/v1/settings/email/templates", authz.MailTemplateManage, `{"name":"new","subject":"New","content":"New"}`},
-	{http.MethodGet, "/v1/settings/email/templates/{mail_name}", authz.MailTemplateManage, ""},
-	{http.MethodPut, "/v1/settings/email/templates/{mail}", authz.MailTemplateManage, `{"subject":"New","content":"New"}`},
+	{http.MethodGet, "/v1/settings/email/templates/{mail}", authz.MailTemplateManage, ""},
+	{http.MethodPut, "/v1/settings/email/templates/{mail}", authz.MailTemplateManage, `{"subject":"New","content":"{letter}"}`},
 	{http.MethodDelete, "/v1/settings/email/templates/{mail}", authz.MailTemplateManage, ""},
 	{http.MethodGet, "/v1/settings/i18n/locales", authz.OrgRead, ""},
 

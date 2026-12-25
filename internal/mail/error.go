@@ -19,6 +19,7 @@ import (
 type Stage string
 
 const (
+	StageTemplate Stage = "template" // the text of the email, before the settings are read
 	StageSettings Stage = "settings" // nothing was sent to the server
 	StageConnect  Stage = "connect"
 	StageTLS      Stage = "tls"

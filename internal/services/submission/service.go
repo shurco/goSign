@@ -9,7 +9,6 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/notification"
 )
 
 // SubmissionState represents submission state
@@ -40,18 +39,22 @@ type WebhookSender interface {
 	SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent)
 }
 
+// InvitationSender emails a signer the link to a document. The locale can be empty, data is for the
+// variables of the email.
+type InvitationSender func(ctx context.Context, orgID, locale, to string, data map[string]any) error
+
 // Service manages submission workflow. Its methods take the organization of the document first.
 type Service struct {
 	repo            Repository
-	notificationSvc *notification.Service
+	emailInvitation InvitationSender
 	webhooks        WebhookSender
 }
 
 // NewService creates a new service
-func NewService(repo Repository, notificationSvc *notification.Service, webhooks WebhookSender) *Service {
+func NewService(repo Repository, emailInvitation InvitationSender, webhooks WebhookSender) *Service {
 	return &Service{
 		repo:            repo,
-		notificationSvc: notificationSvc,
+		emailInvitation: emailInvitation,
 		webhooks:        webhooks,
 	}
 }
@@ -145,7 +148,7 @@ func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
 	case models.SigningModeParallel:
 		// Send invitations to all submitters simultaneously
 		for _, submitter := range submitters {
-			if err := s.sendInvitation(ctx, orgID, submitter); err != nil {
+			if err := s.sendInvitation(ctx, orgID, submission, submitter); err != nil {
 				log.Error().Err(err).Str("submitter_id", submitter.ID).Msg("Failed to send invitation")
 				// Continue with other submitters even if one fails
 			}
@@ -156,7 +159,7 @@ func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
 		if err != nil {
 			return fmt.Errorf("failed to get first sequential submitter: %w", err)
 		}
-		if err := s.sendInvitation(ctx, orgID, firstSubmitter); err != nil {
+		if err := s.sendInvitation(ctx, orgID, submission, firstSubmitter); err != nil {
 			return fmt.Errorf("failed to send invitation: %w", err)
 		}
 	default:
@@ -195,11 +198,12 @@ func (s *Service) ResendInvitation(ctx context.Context, orgID, submitterID strin
 	}
 
 	// Ensure the parent submission still exists before resending.
-	if _, err := s.repo.GetSubmission(ctx, orgID, submitter.SubmissionID); err != nil {
+	submission, err := s.repo.GetSubmission(ctx, orgID, submitter.SubmissionID)
+	if err != nil {
 		return fmt.Errorf("failed to get submission: %w", err)
 	}
 
-	if err := s.sendInvitation(ctx, orgID, submitter); err != nil {
+	if err := s.sendInvitation(ctx, orgID, submission, submitter); err != nil {
 		return fmt.Errorf("failed to send invitation: %w", err)
 	}
 

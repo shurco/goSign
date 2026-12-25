@@ -1,0 +1,19 @@
+Subject: [[reminder.subject]]
+
+{{define "content"}}
+<p>[[greeting]]</p>
+
+<p>[[reminder.intro]] <strong>{{.DocumentName}}</strong></p>
+
+<p>[[reminder.action]]</p>
+
+<p style="text-align: center;">
+    <a href="{{.SigningLink}}" class="button">[[sign_document]]</a>
+</p>
+
+{{if .ExpiresAt}}
+<p><small>[[expires]]</small></p>
+{{end}}
+
+<p>[[reminder.thanks]]</p>
+{{end}}

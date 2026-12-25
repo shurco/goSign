@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -10,6 +11,7 @@ import (
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/routes"
@@ -35,6 +37,11 @@ type deps struct {
 	notifications *notification.Service
 }
 
+// emailInvitation is the submission.InvitationSender of the server.
+func emailInvitation(ctx context.Context, orgID, locale, to string, data map[string]any) error {
+	return mail.Send(ctx, "invitation", locale, to, mail.Vars{OrgID: orgID, Data: data})
+}
+
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
 func newApp(d deps) *fiber.App {
 	queries.New(d.pool)
@@ -57,7 +64,7 @@ func newApp(d deps) *fiber.App {
 	webhookPolicy := netguard.Public.Allow(d.cfg.AllowedPrivateNets...)
 	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second, webhookPolicy))
 
-	submissionService := submission.NewService(submissionRepo, d.notifications, webhookNotifier)
+	submissionService := submission.NewService(submissionRepo, emailInvitation, webhookNotifier)
 
 	// web init
 	trustedProxies := make([]string, len(d.cfg.TrustedProxies))

@@ -252,40 +252,6 @@ func TestCreateSubmission_Organization(t *testing.T) {
 	}
 }
 
-func TestEmailTemplates_Organization(t *testing.T) {
-	q := &EmailTemplateQueries{Pool: testutil.NewTestDB(t)}
-	own := &models.EmailTemplate{Name: "invitation", Content: "own"}
-	if err := q.CreateEmailTemplate(t.Context(), testutil.User1.OrganizationID, own); err != nil {
-		t.Fatalf("create template: %v", err)
-	}
-
-	for _, tt := range []struct {
-		orgID string
-		own   bool
-	}{{testutil.User1.OrganizationID, true}, {testutil.User2.OrganizationID, false}, {"", false}} {
-		got, err := q.GetEmailTemplate(t.Context(), tt.orgID, "invitation", "en")
-		if err != nil {
-			t.Fatalf("get template: %v", err)
-		}
-		if (got.ID == own.ID) != tt.own {
-			t.Errorf("organization %q: got template %s, own = %t", tt.orgID, got.ID, tt.own)
-		}
-
-		locale := "en"
-		all, err := q.GetAllEmailTemplates(t.Context(), tt.orgID, &locale)
-		if err != nil {
-			t.Fatalf("get all templates: %v", err)
-		}
-		want := 4 // the system ones
-		if tt.own {
-			want++
-		}
-		if len(all) != want {
-			t.Errorf("organization %q: %d templates, want %d", tt.orgID, len(all), want)
-		}
-	}
-}
-
 func TestBrand(t *testing.T) {
 	q := NewBrandQueries(testutil.NewTestDB(t))
 	org := testutil.User1.OrganizationID

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
@@ -233,41 +231,41 @@ func TestBrand_PerOrg(t *testing.T) {
 	}
 }
 
+// The emails have the same names in every organization: a change stays in the one of the sender.
 func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	app := newAccessApp(t)
-	got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/settings/email/templates", `{"name":"private","subject":"original","content":"original"}`)
-	var created struct {
-		Template models.EmailTemplate `json:"template"`
+	const path = "/v1/settings/email/templates/invitation?locale=en"
+	body := func(text string) string {
+		return `{"subject":"` + text + `","content":"{{define \"content\"}}` + text + `{{end}}"}`
 	}
-	if err := json.Unmarshal(got.Data, &created); err != nil || got.status != http.StatusCreated {
-		t.Fatalf("create template: %d %s", got.status, got.body)
+	owner := as(t, testutil.AdminUser, "")
+	app.assert(t, owner, http.MethodPut, path, body("original"), http.StatusOK, "")
+	assertShown := func(step string, sender auth, want bool) {
+		t.Helper()
+		for _, address := range []string{path, "/v1/settings/email/templates"} {
+			if got := app.send(t, sender, http.MethodGet, address, ""); got.status != http.StatusOK || strings.Contains(got.body, "original") != want {
+				t.Errorf("%s: GET %s: %d %s, want the text = %t", step, address, got.status, got.body, want)
+			}
+		}
 	}
-	var system string
-	if err := app.pool.QueryRow(t.Context(), `SELECT id FROM email_template WHERE organization_id IS NULL AND name = 'invitation' AND locale = 'en'`).Scan(&system); err != nil {
-		t.Fatalf("get system template: %v", err)
-	}
-	const path, body = "/v1/settings/email/templates", `{"subject":"stolen","content":"stolen"}`
 
-	before := app.settingsData(t)
 	for name, sender := range map[string]auth{"user": as(t, testutil.User1, ""), "key": app.asKey(t, testutil.User1.OrganizationID)} {
-		for _, id := range []string{created.Template.ID, uuid.NewString(), "abc"} {
-			app.assertNotFound(t, name, sender, []settingsRequest{{http.MethodPut, path + "/" + id, body}, {http.MethodDelete, path + "/" + id, ""}})
-		}
-		app.assertNotFound(t, name, sender, []settingsRequest{{http.MethodGet, path + "/private", ""}})
+		assertShown(name, sender, false)
+		app.assert(t, sender, http.MethodPut, path, body("other"), http.StatusOK, "")
+		assertShown("after the change by the "+name, owner, true)
+		app.assert(t, sender, http.MethodDelete, path, "", http.StatusOK, "")
+		assertShown("after the deletion by the "+name, owner, true)
+	}
 
-		// Everybody reads the templates of the server, but an organization does not change them.
-		list := app.send(t, sender, http.MethodGet, path, "")
-		if list.status != http.StatusOK || !strings.Contains(list.body, system) || strings.Contains(list.body, created.Template.ID) {
-			t.Errorf("%s: list: %d %s, want only the system templates", name, list.status, list.body)
-		}
-		app.assert(t, sender, http.MethodPut, path+"/"+system, body, http.StatusForbidden, "forbidden")
-		app.assert(t, sender, http.MethodDelete, path+"/"+system, "", http.StatusForbidden, "forbidden")
+	// Signing in never depends on an organization.
+	owner = app.asKey(t, testutil.AdminUser.OrganizationID) // a user cannot send so many requests
+	before := app.settingsData(t)
+	for _, name := range []string{"verify_email", "password_reset", "change_email", "org_invite"} {
+		address := "/v1/settings/email/templates/" + name + "?locale=en"
+		app.assert(t, owner, http.MethodPut, address, body("stolen"), http.StatusConflict, "email_template_protected")
+		app.assert(t, owner, http.MethodDelete, address, "", http.StatusConflict, "email_template_protected")
 	}
 	if app.settingsData(t) != before {
 		t.Error("a refused request changed a template")
 	}
-
-	owner := as(t, testutil.AdminUser, "")
-	app.assert(t, owner, http.MethodPut, path+"/"+created.Template.ID, `{"subject":"new","content":"new"}`, http.StatusOK, "")
-	app.assert(t, owner, http.MethodDelete, path+"/"+created.Template.ID, "", http.StatusOK, "")
 }
