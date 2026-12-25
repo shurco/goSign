@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
@@ -48,8 +49,8 @@ func TestChangeEmail_ConfirmAndConflict(t *testing.T) {
 	assertAnswer(t, "request", app.requestEmail(t, caller.auth(), "user123", "new@example.com"), http.StatusOK, "")
 	letter := mail.One(t, "new@example.com")
 	token := letter.Link(t, changeLink)
-	if letter.Subject != "Bestätigen Sie Ihre neue E-Mail-Adresse" || !strings.Contains(letter.Text, "new@example.com") {
-		t.Errorf("%q: %s, want the new address in German", letter.Subject, letter.Text)
+	if letter.Subject != "Bestätigen Sie Ihre neue E-Mail-Adresse" || !strings.Contains(letter.Text, "new@example.com") || !strings.Contains(letter.Text, "24 Stunden") {
+		t.Errorf("%q: %s, want the new address and the time in German", letter.Subject, letter.Text)
 	}
 	if got := app.email(t, testutil.User1.ID); got != testutil.User1.Email {
 		t.Errorf("email = %s before the confirmation", got)
@@ -178,6 +179,45 @@ func TestChangeEmail_LastRequestCounts(t *testing.T) {
 	assertAnswer(t, "the last link", app.confirmEmail(t, right), http.StatusOK, "")
 	if got := app.email(t, testutil.User1.ID); got != "Right@example.com" {
 		t.Errorf("email = %s, want the last spelling", got)
+	}
+}
+
+// An email that did not go out must not take the link away that the person already has.
+func TestChangeEmail_FailedSendKeepsLink(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	mail := app.useMail(t)
+	request := func() {
+		t.Helper()
+		assertAnswer(t, "request", app.requestEmail(t, as(t, testutil.User1, ""), "user123", "new@example.com"), http.StatusOK, "")
+	}
+	request()
+	link := mail.One(t, "new@example.com").Link(t, changeLink)
+	app.exec(t, `UPDATE job SET created_at = created_at - interval '61 seconds'`)
+	request()
+	mail.Down(t)
+	app.runJobs(t)
+	app.assertJob(t, "mail server down", job{"auth.change_email", "queued", app.jobs(t)[0].LastError, 1})
+
+	assertAnswer(t, "the first link", app.confirmEmail(t, link), http.StatusOK, "")
+}
+
+func TestChangeEmail_Expired(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	mail := app.useMail(t)
+	assertAnswer(t, "request", app.requestEmail(t, as(t, testutil.User1, ""), "user123", "new@example.com"), http.StatusOK, "")
+	link := mail.One(t, "new@example.com").Link(t, changeLink)
+	var left time.Duration
+	err := app.pool.QueryRow(t.Context(), `SELECT expires_at - (now() AT TIME ZONE 'UTC') FROM email_verification_token WHERE new_email IS NOT NULL`).Scan(&left)
+	if err != nil || left > queries.EmailChangeTTL || left < queries.EmailChangeTTL-time.Minute {
+		t.Errorf("the link works for %v, %v, want %v", left, err, queries.EmailChangeTTL)
+	}
+
+	app.exec(t, `UPDATE email_verification_token SET expires_at = expires_at - interval '24 hours'`)
+	assertAnswer(t, "expired link", app.confirmEmail(t, link), http.StatusBadRequest, "token_invalid")
+	if got := app.email(t, testutil.User1.ID); got != testutil.User1.Email {
+		t.Errorf("email = %s", got)
 	}
 }
 
