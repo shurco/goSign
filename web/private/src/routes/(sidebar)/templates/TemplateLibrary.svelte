@@ -4,14 +4,17 @@
   import { page } from "$app/state";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/components/ui/Button.svelte";
-  import Input from "@/components/ui/Input.svelte";
-  import Select from "@/components/ui/Select.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
-  import FormModal from "@/components/common/FormModal.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
-  import { apiDelete, apiGet, apiPost, apiPut } from "@/services/api";
+  import { apiDelete, apiGet, apiPost } from "@/services/api";
   import type { Template, TemplateFolder } from "@/models";
-  import { fileToBase64Payload } from "@/utils/file";
+  import CreateFolderModal from "./CreateFolderModal.svelte";
+  import CreateTemplateModal from "./CreateTemplateModal.svelte";
+  import EditTemplateModal from "./EditTemplateModal.svelte";
+  import LibraryRowActions from "./LibraryRowActions.svelte";
+  import MoveTemplateModal from "./MoveTemplateModal.svelte";
+  import RenameFolderModal from "./RenameFolderModal.svelte";
+  import { buildLibraryItems, type LibraryItem } from "./library-items";
 
   // Data
   let templates = $state<Template[]>([]);
@@ -28,24 +31,11 @@
   let folderToRename = $state<TemplateFolder | null>(null);
   let templateToMove = $state<Template | null>(null);
   let templateToEdit = $state<Template | null>(null);
-  let renameFolderModalRef: ReturnType<typeof FormModal> | undefined = $state();
-  let editTemplateModalRef: ReturnType<typeof FormModal> | undefined = $state();
-  let createTemplateModalRef: ReturnType<typeof FormModal> | undefined = $state();
-  let templateFileInput = $state<HTMLInputElement | null>(null);
-  let selectedFile = $state<File | null>(null);
 
   // Filters and search
   let searchQuery = $state("");
   let selectedCategory = $state("");
   let sortBy = $state("name");
-
-  // Type for unified list item
-  interface LibraryItem {
-    id: string;
-    type: "parent" | "folder" | "template";
-    folderName?: string;
-    data?: TemplateFolder | Template;
-  }
 
   // Table columns
   const columns = $derived([
@@ -63,112 +53,16 @@
   // Mock data removed - always use real API data
 
   // Unified list of folders and templates
-  const libraryItems = $derived.by((): LibraryItem[] => {
-    const items: LibraryItem[] = [];
-
-    // Add parent navigation item (..) when inside a folder
-    if (selectedFolderId !== null) {
-      const currentFolder = folders.find((f) => f.id === selectedFolderId);
-      items.push({
-        id: "parent-navigation",
-        type: "parent",
-        folderName: currentFolder?.name
-      });
-    }
-
-    // Add folders first - show all folders at root level (no parent) when no folder selected
-    if (selectedFolderId === null) {
-      folders
-        .filter((folder) => !folder.parent_id)
-        .forEach((folder) => {
-          // Search filter for folders
-          if (!searchQuery || folder.name.toLowerCase().includes(searchQuery.toLowerCase())) {
-            items.push({ id: `folder-${folder.id}`, type: "folder", data: folder });
-          }
-        });
-    }
-
-    // Add templates
-    let filtered = Array.isArray(templates) ? [...templates] : [];
-
-    // Folder filter
-    if (selectedFolderId !== null) {
-      // Show templates in selected folder
-      filtered = filtered.filter((template) => {
-        const templateFolderId = template.folder_id || null;
-        return String(templateFolderId) === String(selectedFolderId);
-      });
-    } else {
-      // Show templates in root (no folder)
-      filtered = filtered.filter((template) => {
-        const templateFolderId = template.folder_id;
-        return !templateFolderId || templateFolderId === null || templateFolderId === "";
-      });
-    }
-
-    // Search filter
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter((template) => template.name.toLowerCase().includes(query));
-    }
-
-    // Category filter
-    if (selectedCategory) {
-      filtered = filtered.filter((template) => template.category === selectedCategory);
-    }
-
-    // Add templates to items
-    filtered.forEach((template) => {
-      items.push({ id: `template-${template.id}`, type: "template", data: template });
-    });
-
-    // Sort - parent navigation always first, then folders, then templates
-    items.sort((a, b) => {
-      // Parent navigation always comes first
-      if (a.type === "parent") {
-        return -1;
-      }
-      if (b.type === "parent") {
-        return 1;
-      }
-
-      // Folders always come before templates
-      if (a.type === "folder" && b.type === "template") {
-        return -1;
-      }
-      if (a.type === "template" && b.type === "folder") {
-        return 1;
-      }
-
-      // Both are folders - sort by name
-      if (a.type === "folder" && b.type === "folder") {
-        return (a.data as TemplateFolder).name.localeCompare((b.data as TemplateFolder).name);
-      }
-
-      // Both are templates - sort by selected criteria
-      if (a.type === "template" && b.type === "template") {
-        const at = a.data as Template;
-        const bt = b.data as Template;
-        switch (sortBy) {
-          case "name":
-            return at.name.localeCompare(bt.name);
-          case "created_at":
-            return new Date(bt.created_at).getTime() - new Date(at.created_at).getTime();
-          case "usage":
-            return (
-              ((bt as any).submitter_count ?? bt.submitters?.length ?? 0) -
-              ((at as any).submitter_count ?? at.submitters?.length ?? 0)
-            );
-          default:
-            return 0;
-        }
-      }
-
-      return 0;
-    });
-
-    return items;
-  });
+  const libraryItems = $derived(
+    buildLibraryItems({
+      templates,
+      folders,
+      folderId: selectedFolderId,
+      query: searchQuery,
+      category: selectedCategory,
+      sortBy
+    })
+  );
 
   // Sync selectedFolderId from URL only when the path actually changes (avoids race on folder click)
   let lastSyncedPath = $state<string | null>(null);
@@ -304,228 +198,6 @@
     showEditTemplateModal = true;
   };
 
-  const handleEditTemplate = async (formData: Record<string, unknown>) => {
-    if (!templateToEdit) {
-      return;
-    }
-
-    const name = formData.name as string;
-    if (!name || name.trim() === "") {
-      return;
-    }
-
-    try {
-      const category = formData.category as string;
-      const updateData: any = {
-        name: name.trim()
-      };
-
-      // Only include category if it's not empty
-      if (category && category.trim() !== "") {
-        updateData.category = category.trim();
-      } else {
-        updateData.category = null;
-      }
-
-      const response = await apiPut(`/templates/${templateToEdit.id}`, updateData);
-      if (response && response.data) {
-        showEditTemplateModal = false;
-        templateToEdit = null;
-        await loadTemplates();
-      } else {
-        alert(t("templates.updateError") || "Failed to update template");
-      }
-    } catch (error) {
-      console.error("Failed to update template:", error);
-      alert(t("templates.updateError") || "Failed to update template");
-    }
-  };
-
-  const handleFileSelect = (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    if (input && input.files && input.files.length > 0) {
-      const file = input.files[0];
-      // Validate file type
-      if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
-        selectedFile = file;
-      } else {
-        alert(t("templates.invalidFileType"));
-        if (input) {
-          input.value = "";
-        }
-      }
-    } else {
-      selectedFile = null;
-    }
-  };
-
-  const handleDrop = (event: DragEvent) => {
-    event.preventDefault();
-    if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
-      const file = event.dataTransfer.files[0];
-      // Validate file type
-      if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
-        selectedFile = file;
-        // Also update the input element
-        if (templateFileInput) {
-          const dataTransfer = new DataTransfer();
-          dataTransfer.items.add(file);
-          templateFileInput.files = dataTransfer.files;
-        }
-      } else {
-        alert(t("templates.invalidFileType"));
-      }
-    }
-  };
-
-  const removeSelectedFile = () => {
-    selectedFile = null;
-    if (templateFileInput) {
-      templateFileInput.value = "";
-    }
-  };
-
-  const handleCancelCreateTemplate = () => {
-    showCreateTemplateModal = false;
-    removeSelectedFile();
-  };
-
-  const handleCreateTemplate = async (formData: any): Promise<void> => {
-    const templateName = (formData.name as string)?.trim() || t("templates.newTemplate");
-
-    try {
-      if (selectedFile) {
-        // Create template from file
-        const file = selectedFile;
-
-        // Convert file to base64 (payload only)
-        const base64String = await fileToBase64Payload(file);
-
-        // Determine file type
-        let fileType = "pdf";
-        if (file.name.endsWith(".pdf")) {
-          fileType = "pdf";
-        } else if (file.name.endsWith(".html") || file.name.endsWith(".htm")) {
-          fileType = "html";
-        } else if (file.name.endsWith(".docx")) {
-          fileType = "docx";
-        }
-
-        const response = await apiPost("/templates/from-file", {
-          name: templateName,
-          type: fileType,
-          file_base64: base64String,
-          description: ""
-        });
-
-        if (response && response.data) {
-          let newTemplate = response.data;
-          if (newTemplate && typeof newTemplate === "object" && "template" in newTemplate) {
-            newTemplate = newTemplate.template;
-          }
-
-          const templateId =
-            newTemplate?.id ||
-            (newTemplate && typeof newTemplate === "object" && "id" in newTemplate ? newTemplate.id : null);
-
-          if (templateId) {
-            // Clean up
-            removeSelectedFile();
-
-            // Reset modal submitting state before closing
-            if (createTemplateModalRef) {
-              createTemplateModalRef.resetSubmitting();
-            }
-
-            // Close modal
-            showCreateTemplateModal = false;
-
-            // Reload templates
-            await loadTemplates();
-
-            // Navigate to edit page for the new template
-            goto(`/templates/${templateId}/edit`);
-          } else {
-            console.error("Failed to get template ID from response:", response);
-            const errorMsg = t("templates.createTemplateError");
-            alert(errorMsg);
-            if (createTemplateModalRef) {
-              createTemplateModalRef.resetSubmitting();
-            }
-            throw new Error("Template ID not found in response");
-          }
-        } else {
-          console.error("Failed to create template: unexpected response", response);
-          const errorMsg = t("templates.createTemplateError");
-          alert(errorMsg);
-          if (createTemplateModalRef) {
-            createTemplateModalRef.resetSubmitting();
-          }
-          throw new Error("Unexpected response format");
-        }
-      } else {
-        // Create empty template
-        const category = formData.category as string;
-        const response = await apiPost("/templates/empty", {
-          name: templateName,
-          category: category && category.trim() !== "" ? category.trim() : null
-        });
-
-        if (response && response.data) {
-          let newTemplate = response.data;
-          if (newTemplate && typeof newTemplate === "object" && "template" in newTemplate) {
-            newTemplate = newTemplate.template;
-          }
-
-          const templateId =
-            newTemplate?.id ||
-            (newTemplate && typeof newTemplate === "object" && "id" in newTemplate ? newTemplate.id : null);
-
-          if (templateId) {
-            // Reset modal submitting state before closing
-            if (createTemplateModalRef) {
-              createTemplateModalRef.resetSubmitting();
-            }
-
-            // Close modal
-            showCreateTemplateModal = false;
-
-            // Reload templates
-            await loadTemplates();
-
-            // Navigate to edit page for the new template
-            goto(`/templates/${templateId}/edit`);
-          } else {
-            console.error("Failed to get template ID from response:", response);
-            const errorMsg = t("templates.createTemplateError");
-            alert(errorMsg);
-            if (createTemplateModalRef) {
-              createTemplateModalRef.resetSubmitting();
-            }
-            throw new Error("Template ID not found in response");
-          }
-        } else {
-          console.error("Failed to create template: unexpected response", response);
-          const errorMsg = t("templates.createTemplateError");
-          alert(errorMsg);
-          if (createTemplateModalRef) {
-            createTemplateModalRef.resetSubmitting();
-          }
-          throw new Error("Unexpected response format");
-        }
-      }
-    } catch (error: any) {
-      console.error("Failed to create template:", error);
-      const errorMessage = error?.message || t("templates.createTemplateError");
-      alert(errorMessage);
-      // Reset submitting state on error
-      if (createTemplateModalRef) {
-        createTemplateModalRef.resetSubmitting();
-      }
-      // Don't re-throw - let user retry
-    }
-  };
-
   const viewFolder = (folder: TemplateFolder) => {
     selectedFolderId = folder.id;
     goto(`/templates/${folder.id}/folder`);
@@ -594,59 +266,9 @@
     return category;
   };
 
-  const handleCreateFolder = async (formData: Record<string, unknown>) => {
-    const name = (formData.name as string)?.trim();
-    if (!name || name === "") {
-      alert(t("templates.folderNameRequired"));
-      return;
-    }
-
-    try {
-      const response = await apiPost("/templates/folders", { name });
-      // Backend returns {success: bool, message: string, data: any}
-      // For 201 Created, success might be false (because code != 200), but data will be present
-      if (response && (response.data || response.message)) {
-        showCreateFolderModal = false;
-        await loadFolders();
-      } else {
-        console.error("Failed to create folder: unexpected response", response);
-        alert(t("templates.createFolderUnexpectedError"));
-      }
-    } catch (error: any) {
-      console.error("Failed to create folder:", error);
-      const errorMessage = error?.message || t("templates.createFolderError");
-      alert(errorMessage);
-    }
-  };
-
   const renameFolder = (folder: TemplateFolder) => {
     folderToRename = folder;
     showRenameFolderModal = true;
-  };
-
-  const handleRenameFolder = async (formData: Record<string, unknown>) => {
-    if (!folderToRename) {
-      return;
-    }
-
-    const name = formData.name as string;
-    if (!name || name.trim() === "") {
-      return;
-    }
-
-    try {
-      const response = await apiPut(`/templates/folders/${folderToRename.id}`, {
-        name: name.trim()
-      });
-      if (response && response.data) {
-        showRenameFolderModal = false;
-        folderToRename = null;
-        await loadFolders();
-      }
-    } catch (error) {
-      console.error("Failed to rename folder:", error);
-      alert(t("templates.renameFolderError"));
-    }
   };
 
   const deleteFolder = async (folder: TemplateFolder) => {
@@ -675,80 +297,18 @@
     showMoveTemplateModal = true;
   };
 
-  const handleMoveTemplate = async (formData: Record<string, unknown>) => {
-    if (!templateToMove) {
-      return;
-    }
-
-    // Get folder_id - null, empty string, or actual folder ID
-    let folderId = formData.folder_id as string | null | undefined;
-    // Convert null/undefined/empty string to empty string for backend
-    if (!folderId || folderId === "null" || folderId === "") {
-      folderId = "";
-    }
-
-    try {
-      // Send empty string for root (null), or folder ID
-      const response = await apiPut(`/templates/${templateToMove.id}/move`, {
-        folder_id: folderId
-      });
-      // Check success or data presence
-      if (response && (response.data || response.message)) {
-        showMoveTemplateModal = false;
-        const movedToFolderId = folderId || null;
-        templateToMove = null;
-
-        // Reload templates and folders
-        await Promise.all([loadTemplates(), loadFolders()]);
-
-        // If moved to a folder, navigate to that folder to show the moved template
-        if (movedToFolderId) {
-          selectedFolderId = movedToFolderId;
-          goto(`/templates/${movedToFolderId}/folder`);
-        } else {
-          selectedFolderId = null;
-          goto("/templates");
-        }
-      } else {
-        console.error("Failed to move template: unexpected response", response);
-        alert(t("templates.moveTemplateUnexpectedError"));
-      }
-    } catch (error: any) {
-      console.error("Failed to move template:", error);
-      const errorMessage = error?.message || t("templates.moveTemplateError");
-      alert(errorMessage);
-    }
+  const openCreatedTemplate = async (templateId: string) => {
+    await loadTemplates();
+    goto(`/templates/${templateId}/edit`);
   };
 
-  // Watch for rename modal opening to initialize form
-  $effect(() => {
-    const isOpen = showRenameFolderModal;
-    const folder = folderToRename;
-    const modalRef = renameFolderModalRef;
-    if (isOpen && folder && modalRef) {
-      void tick().then(() => {
-        if (modalRef.setFormData) {
-          modalRef.setFormData({ name: folder.name });
-        }
-      });
-    }
-  });
+  const showMovedTemplate = async (folderId: string | null) => {
+    await Promise.all([loadTemplates(), loadFolders()]);
 
-  $effect(() => {
-    const isOpen = showEditTemplateModal;
-    const template = templateToEdit;
-    const modalRef = editTemplateModalRef;
-    if (isOpen && template && modalRef) {
-      void tick().then(() => {
-        if (modalRef.setFormData) {
-          modalRef.setFormData({
-            name: template.name,
-            category: template.category || ""
-          });
-        }
-      });
-    }
-  });
+    // If moved to a folder, navigate to that folder to show the moved template
+    selectedFolderId = folderId;
+    goto(folderId ? `/templates/${folderId}/folder` : "/templates");
+  };
 
   // Lifecycle
   let hasLoadedOnce = false;
@@ -864,213 +424,16 @@
     actions={rowActions}
   />
 
-  <!-- Create Folder Modal -->
-  <FormModal
-    bind:open={showCreateFolderModal}
-    title={t("templates.createFolder")}
-    submitText={t("templates.createFolderButton")}
-    onSubmitEvent={handleCreateFolder}
-  >
-    {#snippet children(formData)}
-      <div class="space-y-4">
-        <div>
-          <label for="createFolderName" class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.folderName")}
-          </label>
-          <Input
-            id="createFolderName"
-            value={(formData.name as string) || ""}
-            placeholder={t("templates.enterFolderName")}
-            class="w-full"
-            oninput={(e) => {
-              formData.name = String(e.currentTarget.value);
-            }}
-          />
-        </div>
-      </div>
-    {/snippet}
-  </FormModal>
-
-  <!-- Rename Folder Modal -->
-  <FormModal
-    bind:this={renameFolderModalRef}
-    bind:open={showRenameFolderModal}
-    title={t("templates.renameFolder")}
-    submitText={t("templates.renameFolderButton")}
-    onSubmitEvent={handleRenameFolder}
-  >
-    {#snippet children(formData)}
-      <div class="space-y-4">
-        <div>
-          <label for="renameFolderName" class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.folderName")}
-          </label>
-          <Input
-            id="renameFolderName"
-            value={(formData.name as string) || ""}
-            placeholder={t("templates.enterFolderName")}
-            class="w-full"
-            oninput={(e) => {
-              formData.name = String(e.currentTarget.value);
-            }}
-          />
-        </div>
-      </div>
-    {/snippet}
-  </FormModal>
-
-  <!-- Create Template Modal -->
-  <FormModal
-    bind:this={createTemplateModalRef}
-    bind:open={showCreateTemplateModal}
-    title={t("templates.createTemplate")}
-    submitText={t("templates.create")}
-    onSubmit={handleCreateTemplate}
-    onCancel={handleCancelCreateTemplate}
-  >
-    {#snippet children(formData)}
-      <div class="space-y-4">
-        <div>
-          <label for="createTemplateName" class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.templateName")}
-          </label>
-          <Input
-            id="createTemplateName"
-            bind:value={
-              () => (typeof formData.name === "string" ? formData.name : ""), (value) => (formData.name = value)
-            }
-            placeholder={t("templates.enterTemplateName")}
-            class="w-full"
-          />
-        </div>
-        <div>
-          <label for="createTemplateCategory" class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.category")}
-          </label>
-          <Select id="createTemplateCategory" bind:value={formData.category} class="w-full">
-            <option value="">{t("templates.allCategories")}</option>
-            <option value="business">{t("templates.business")}</option>
-            <option value="legal">{t("templates.legal")}</option>
-            <option value="personal">{t("templates.personal")}</option>
-            <option value="education">{t("templates.education")}</option>
-          </Select>
-        </div>
-        <div>
-          <span class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.uploadFromFile")} ({t("templates.optional")})
-          </span>
-          <label
-            for="templateFileInput"
-            class="relative block h-32 w-full cursor-pointer rounded-xl border-2 border-dashed border-gray-300 hover:bg-gray-50"
-            class:border-blue-400={!!selectedFile}
-            class:bg-gray-50={!!selectedFile}
-            ondragover={(e) => e.preventDefault()}
-            ondrop={handleDrop}
-          >
-            <div class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center">
-              <div class="flex flex-col items-center">
-                {#if !selectedFile}
-                  <span class="flex flex-col items-center">
-                    <SvgIcon name="cloud-upload" class="h-8 w-8 text-gray-400" />
-                    <div class="mt-2 text-sm font-medium text-gray-700">{t("templates.clickToUpload")}</div>
-                    <div class="text-xs text-gray-500">{t("templates.dragAndDrop")}</div>
-                  </span>
-                {:else}
-                  <span class="flex flex-col items-center">
-                    <SvgIcon name="document" class="h-8 w-8 text-blue-500" />
-                    <div class="mt-2 text-sm font-medium text-gray-700">{selectedFile.name}</div>
-                    <button
-                      type="button"
-                      class="mt-1 text-xs text-red-600 hover:text-red-800"
-                      onclick={(e) => {
-                        e.stopPropagation();
-                        removeSelectedFile();
-                      }}
-                    >
-                      {t("templates.removeFile")}
-                    </button>
-                  </span>
-                {/if}
-              </div>
-            </div>
-            <input
-              id="templateFileInput"
-              bind:this={templateFileInput}
-              type="file"
-              accept=".pdf"
-              class="hidden"
-              onchange={handleFileSelect}
-            />
-          </label>
-          <p class="mt-1 text-xs text-gray-500">{t("templates.uploadFromFileHint")}</p>
-        </div>
-      </div>
-    {/snippet}
-  </FormModal>
-
-  <!-- Edit Template Modal -->
-  <FormModal
-    bind:this={editTemplateModalRef}
-    bind:open={showEditTemplateModal}
-    title={t("templates.editTemplate")}
-    submitText={t("common.save")}
-    onSubmitEvent={handleEditTemplate}
-  >
-    {#snippet children(formData)}
-      <div class="space-y-4">
-        <div>
-          <label for="editTemplateName" class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.templateName")}
-          </label>
-          <Input
-            id="editTemplateName"
-            value={(formData.name as string) || ""}
-            placeholder={t("templates.enterTemplateName")}
-            class="w-full"
-            oninput={(e) => {
-              formData.name = String(e.currentTarget.value);
-            }}
-          />
-        </div>
-        <div>
-          <label for="editTemplateCategory" class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.category")}
-          </label>
-          <Select id="editTemplateCategory" bind:value={formData.category} class="w-full">
-            <option value="">{t("templates.allCategories")}</option>
-            <option value="business">{t("templates.business")}</option>
-            <option value="legal">{t("templates.legal")}</option>
-            <option value="personal">{t("templates.personal")}</option>
-            <option value="education">{t("templates.education")}</option>
-          </Select>
-        </div>
-      </div>
-    {/snippet}
-  </FormModal>
-
-  <!-- Move Template Modal -->
-  <FormModal
+  <CreateFolderModal bind:open={showCreateFolderModal} onSaved={loadFolders} />
+  <RenameFolderModal bind:open={showRenameFolderModal} folder={folderToRename} onSaved={loadFolders} />
+  <CreateTemplateModal bind:open={showCreateTemplateModal} onCreated={openCreatedTemplate} />
+  <EditTemplateModal bind:open={showEditTemplateModal} template={templateToEdit} onSaved={loadTemplates} />
+  <MoveTemplateModal
     bind:open={showMoveTemplateModal}
-    title={t("templates.moveTemplate")}
-    submitText={t("templates.moveTemplateButton")}
-    onSubmitEvent={handleMoveTemplate}
-  >
-    {#snippet children(formData)}
-      <div class="space-y-4">
-        <div>
-          <label for="moveTemplateFolder" class="mb-1 block text-sm font-medium text-gray-700">
-            {t("templates.selectFolder")}
-          </label>
-          <Select id="moveTemplateFolder" bind:value={formData.folder_id} class="w-full">
-            <option value="">{t("templates.rootFolder")}</option>
-            {#each folders as folder (folder.id)}
-              <option value={folder.id}>{folder.name}</option>
-            {/each}
-          </Select>
-        </div>
-      </div>
-    {/snippet}
-  </FormModal>
+    template={templateToMove}
+    {folders}
+    onMoved={showMovedTemplate}
+  />
 </div>
 
 {#snippet cellName(item: unknown, _value: string)}
@@ -1133,76 +496,13 @@
 {/snippet}
 
 {#snippet rowActions(item: unknown)}
-  {@const libItem = item as LibraryItem}
-  <div class="flex items-center justify-end gap-2">
-    <!-- No actions for parent navigation -->
-    {#if libItem.type === "folder"}
-      <!-- Folder actions -->
-      <button
-        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-gray-600"
-        title={t("templates.renameFolder")}
-        onclick={(e) => {
-          e.stopPropagation();
-          renameFolder(libItem.data as TemplateFolder);
-        }}
-      >
-        <SvgIcon name="settings" class="h-5 w-5 stroke-[2]" />
-      </button>
-      <button
-        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
-        title={t("templates.deleteFolder")}
-        onclick={(e) => {
-          e.stopPropagation();
-          deleteFolder(libItem.data as TemplateFolder);
-        }}
-      >
-        <SvgIcon name="trash-x" class="h-5 w-5 stroke-[2]" />
-      </button>
-    {:else if libItem.type === "template"}
-      <!-- Template actions -->
-      <button
-        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-yellow-600"
-        title={(libItem.data as Template).is_favorite ? t("templates.removeFavorite") : t("templates.addFavorite")}
-        onclick={(e) => {
-          e.stopPropagation();
-          toggleFavorite(libItem.data as Template);
-        }}
-      >
-        <SvgIcon
-          name={(libItem.data as Template).is_favorite ? "star-solid" : "star"}
-          class="h-5 w-5 stroke-[2] {(libItem.data as Template).is_favorite ? 'text-yellow-500' : ''}"
-        />
-      </button>
-      <button
-        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-gray-600"
-        title={t("templates.moveToFolder")}
-        onclick={(e) => {
-          e.stopPropagation();
-          showMoveModal(libItem.data as Template);
-        }}
-      >
-        <SvgIcon name="folder" class="h-5 w-5 stroke-[2]" />
-      </button>
-      <button
-        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-blue-600"
-        title="Open editor"
-        onclick={(e) => {
-          e.stopPropagation();
-          openTemplateEditor(libItem.data as Template);
-        }}
-      >
-        <SvgIcon name="pencil" class="h-5 w-5 stroke-[2]" />
-      </button>
-      <button
-        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-gray-600"
-        title={t("templates.editTemplate")}
-        onclick={(e) => {
-          e.stopPropagation();
-          editTemplate(libItem.data as Template);
-        }}
-      >
-        <SvgIcon name="settings" class="h-5 w-5 stroke-[2]" />
-      </button>
-    {/if}
-  </div>
+  <LibraryRowActions
+    item={item as LibraryItem}
+    onRenameFolder={renameFolder}
+    onDeleteFolder={deleteFolder}
+    onToggleFavorite={toggleFavorite}
+    onMoveTemplate={showMoveModal}
+    onOpenEditor={openTemplateEditor}
+    onEditTemplate={editTemplate}
+  />
 {/snippet}
