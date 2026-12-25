@@ -7,35 +7,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/notification"
 )
 
-// Mock notification provider for testing
-type mockNotificationProvider struct{}
+// inviteNobody is an InvitationSender that always succeeds.
+func inviteNobody(context.Context, pgx.Tx, string, string) error { return nil }
 
-func (m *mockNotificationProvider) Send(ctx context.Context, notification *models.Notification) error {
-	return nil // Always succeed
-}
-
-func (m *mockNotificationProvider) Type() models.NotificationType {
-	return models.NotificationTypeEmail
-}
-
-// Create a mock notification service
-func createMockNotificationService() *notification.Service {
-	service := notification.NewService()
-	service.RegisterProvider(&mockNotificationProvider{})
-	return service
-}
+// publishNothing is an EventPublisher that always succeeds.
+func publishNothing(context.Context, pgx.Tx, string, string, map[string]any) error { return nil }
 
 // Mock repository for testing
 type mockRepository struct {
 	submissions map[string]*models.Submission
 	submitters  map[string]*models.Submitter
+	archived    bool
 }
 
 func newMockRepository() *mockRepository {
@@ -43,6 +32,14 @@ func newMockRepository() *mockRepository {
 		submissions: make(map[string]*models.Submission),
 		submitters:  make(map[string]*models.Submitter),
 	}
+}
+
+func (m *mockRepository) InTx(_ context.Context, fn func(Repository, pgx.Tx) error) error {
+	return fn(m, nil)
+}
+
+func (m *mockRepository) LockSubmission(context.Context, string, string) (bool, error) {
+	return m.archived, nil
 }
 
 func (m *mockRepository) GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error) {
@@ -99,7 +96,7 @@ func TestResendInvitation(t *testing.T) {
 		wantErr     bool
 	}{
 		{
-			name:        "resend invitation requires notification service",
+			name:        "submitter with an address",
 			submitterID: "submitter1",
 			setupFunc: func(repo *mockRepository) {
 				repo.submissions["sub1"] = &models.Submission{
@@ -113,7 +110,6 @@ func TestResendInvitation(t *testing.T) {
 					Email:        "test@example.com",
 				}
 			},
-			wantErr: true, // Fails without notification service (integration test needed)
 		},
 		{
 			name:        "non-existent submitter returns error",
@@ -130,13 +126,7 @@ func TestResendInvitation(t *testing.T) {
 			repo := newMockRepository()
 			tt.setupFunc(repo)
 
-			service := NewService(repo, nil, nil)
-
-			// Skip tests that require notification service for unit testing
-			// These should be covered by integration tests
-			if tt.name == "resend invitation requires notification service" {
-				t.Skip("Requires notification service - integration test needed")
-			}
+			service := NewService(repo, inviteNobody, publishNothing)
 
 			err := service.ResendInvitation(context.Background(), "org", tt.submitterID)
 
@@ -210,7 +200,7 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 				repo.submitters[submitter.ID] = submitter
 			}
 
-			service := NewService(repo, createMockNotificationService(), nil)
+			service := NewService(repo, inviteNobody, publishNothing)
 			err := service.Send(context.Background(), "org", submission.ID)
 
 			if tt.wantErr {
@@ -220,5 +210,53 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 				assert.NoError(t, err)
 			}
 		})
+	}
+}
+
+// A closed document gets no email, and nobody hears that it was sent.
+func TestService_ClosedDocument(t *testing.T) {
+	for name, tt := range map[string]struct {
+		status   models.SubmissionStatus
+		archived bool
+		wantErr  error
+	}{
+		"open":      {models.SubmissionStatusPending, false, nil},
+		"completed": {models.SubmissionStatusCompleted, false, ErrClosed},
+		"declined":  {models.SubmissionStatusCancelled, false, ErrClosed},
+		"archived":  {models.SubmissionStatusInProgress, true, ErrClosed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := newMockRepository()
+			repo.archived = tt.archived
+			repo.submissions["d"] = &models.Submission{ID: "d", SigningMode: models.SigningModeParallel, Status: tt.status}
+			repo.submitters["s"] = &models.Submitter{ID: "s", SubmissionID: "d", Email: "a@example.com", Status: models.SubmitterStatusPending}
+			invited, published := 0, 0
+			service := NewService(repo,
+				func(context.Context, pgx.Tx, string, string) error { invited++; return nil },
+				func(context.Context, pgx.Tx, string, string, map[string]any) error { published++; return nil })
+
+			assert.ErrorIs(t, service.Send(t.Context(), "org", "d"), tt.wantErr)
+			assert.ErrorIs(t, service.ResendInvitation(t.Context(), "org", "s"), tt.wantErr)
+			if tt.wantErr == nil {
+				assert.Equal(t, 2, invited)
+				assert.Equal(t, 1, published)
+				return
+			}
+			assert.Zero(t, invited)
+			assert.Zero(t, published)
+			assert.Equal(t, tt.status, repo.submissions["d"].Status)
+		})
+	}
+}
+
+// The last signer can decline while the document is being sent: the lock does not stop that.
+func TestService_SendAfterLastDecline(t *testing.T) {
+	for _, mode := range []models.SigningMode{models.SigningModeSequential, models.SigningModeParallel} {
+		repo := newMockRepository()
+		repo.submissions["d"] = &models.Submission{ID: "d", SigningMode: mode, Status: models.SubmissionStatusInProgress}
+		repo.submitters["a"] = &models.Submitter{ID: "a", SubmissionID: "d", Email: "a@example.com", Status: models.SubmitterStatusCompleted}
+		repo.submitters["b"] = &models.Submitter{ID: "b", SubmissionID: "d", Email: "b@example.com", Status: models.SubmitterStatusDeclined}
+
+		assert.ErrorIs(t, NewService(repo, inviteNobody, publishNothing).Send(t.Context(), "org", "d"), ErrClosed, mode)
 	}
 }

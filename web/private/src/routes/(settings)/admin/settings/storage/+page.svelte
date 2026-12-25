@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { apiGet, apiPut } from "@/services/api";
+  import { ApiError, apiGet, apiPost, apiPut, refusalText } from "@/services/api";
   import { t } from "@/i18n/index.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
   import Input from "@/components/ui/Input.svelte";
@@ -9,12 +9,15 @@
   import SettingsForm, { type LoadState } from "../SettingsForm.svelte";
 
   let loadState = $state<LoadState>("loading");
+  let testing = $state(false);
+  let secretSaved = $state(false);
   let storageSettings = $state({
     provider: "local",
-    s3_bucket: "",
-    s3_region: "us-east-1",
-    s3_access_key: "",
-    s3_secret_key: ""
+    bucket: "",
+    region: "us-east-1",
+    endpoint: "",
+    access_key_id: "", // hidden: empty means the saved one
+    secret_access_key: "" // write-only
   });
 
   onMount(async () => {
@@ -28,11 +31,13 @@
       if (settings.storage) {
         storageSettings = {
           provider: settings.storage.provider || "local",
-          s3_bucket: settings.storage.bucket || "",
-          s3_region: settings.storage.region || "us-east-1",
-          s3_access_key: "",
-          s3_secret_key: ""
+          bucket: settings.storage.bucket || "",
+          region: settings.storage.region || "us-east-1",
+          endpoint: settings.storage.endpoint || "",
+          access_key_id: "",
+          secret_access_key: ""
         };
+        secretSaved = !!settings.storage.secret_access_key_set;
       }
       loadState = "loaded";
     } catch (error) {
@@ -46,10 +51,40 @@
   async function saveStorage(): Promise<void> {
     try {
       await apiPut("/server/settings/storage", storageSettings);
+      await loadSettings();
       alert(t("settings.storageSaved"));
     } catch (error) {
       console.error("Failed to save storage settings:", error);
-      alert(t("settings.storageSaveError"));
+      alert(errorText(error, t("settings.storageSaveError")));
+    }
+  }
+
+  async function testStorage(): Promise<void> {
+    testing = true;
+    try {
+      const { warning } = (await apiPost("/server/settings/storage/test", storageSettings)).data;
+      alert(warning ? t("settings.storageTestNotDeleted", { reason: warning }) : t("settings.storageTestPassed"));
+    } catch (error) {
+      console.error("Storage check failed:", error);
+      alert(errorText(error, t("settings.storageTestFailed")));
+    } finally {
+      testing = false;
+    }
+  }
+
+  function errorText(error: unknown, fallback: string): string {
+    if (!(error instanceof ApiError)) {
+      return fallback;
+    }
+    switch (error.code) {
+      case "storage_secret_required":
+        return t("settings.storageSecretRequired");
+      case "storage_failed":
+        return `${fallback} (${error.data.error})`;
+      case "validation_failed":
+        return `${fallback} (${error.message})`;
+      default:
+        return refusalText(error, fallback);
     }
   }
 </script>
@@ -67,25 +102,34 @@
 
     {#if storageSettings.provider === "s3"}
       <FormControl label={t("settings.s3Bucket")}>
-        <Input bind:value={storageSettings.s3_bucket} type="text" />
+        <Input bind:value={storageSettings.bucket} type="text" />
       </FormControl>
 
       <FormControl label={t("settings.region")}>
-        <Input bind:value={storageSettings.s3_region} type="text" placeholder="us-east-1" />
+        <Input bind:value={storageSettings.region} type="text" placeholder="us-east-1" />
+      </FormControl>
+
+      <FormControl label={t("settings.storageEndpoint")} hint={t("settings.storageEndpointHint")}>
+        <Input bind:value={storageSettings.endpoint} type="url" placeholder="https://minio.example.com" />
       </FormControl>
 
       <div class="grid grid-cols-2 gap-4">
         <FormControl label={t("settings.accessKeyId")}>
-          <Input bind:value={storageSettings.s3_access_key} type="text" />
+          <Input bind:value={storageSettings.access_key_id} type="text" />
         </FormControl>
 
-        <FormControl label={t("settings.secretAccessKey")}>
-          <Input bind:value={storageSettings.s3_secret_key} type="password" />
+        <FormControl label={t("settings.secretAccessKey")} hint={secretSaved ? t("settings.storageSecretSaved") : ""}>
+          <Input bind:value={storageSettings.secret_access_key} type="password" />
         </FormControl>
       </div>
     {/if}
 
-    <div class="flex justify-end pt-4">
+    <div class="flex justify-end gap-3 pt-4">
+      {#if storageSettings.provider === "local" || storageSettings.provider === "s3"}
+        <Button variant="ghost" disabled={testing} loading={testing} onclick={testStorage}>
+          {t("settings.storageTest")}
+        </Button>
+      {/if}
       <Button variant="primary" onclick={saveStorage}>{t("common.save")}</Button>
     </div>
   </div>

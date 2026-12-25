@@ -29,12 +29,8 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 		Name     string  `json:"name" validate:"required"`
 		ParentID *string `json:"parent_id,omitempty"`
 	}
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.Name == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	// Create folder
@@ -96,12 +92,8 @@ func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
 	var req struct {
 		Name string `json:"name" validate:"required"`
 	}
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.Name == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	err = h.templateQueries.UpdateTemplateFolder(c.Context(), authz.From(c).OrgID, folderID, req.Name)
@@ -163,8 +155,8 @@ func (h *TemplateHandler) MoveTemplate(c fiber.Ctx) error {
 	var req struct {
 		FolderID string `json:"folder_id,omitempty"` // Empty string means move to root
 	}
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	err = h.templateQueries.MoveTemplateToFolder(c.Context(), authz.From(c).OrgID, templateID, req.FolderID)

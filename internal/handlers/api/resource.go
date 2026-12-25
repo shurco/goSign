@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -15,6 +16,23 @@ const (
 	invalidText = "22P02"                   // the code of PostgreSQL for a value that is not a UUID
 	folderKey   = "template_folder_id_fkey" // the foreign key from a template to its folder
 )
+
+var (
+	errNoSignerEmail  = fiber.NewError(fiber.StatusConflict, "The signer has no email address")
+	errDocumentClosed = webutil.NewError(fiber.StatusConflict, webutil.CodeDocumentClosed, "The signing is already completed, declined, expired or cancelled")
+)
+
+// sendFailure answers a failed attempt to put emails to signers into the queue.
+func sendFailure(c fiber.Ctx, err error, notFound, failed string) error {
+	switch {
+	case errors.Is(err, submission.ErrClosed):
+		return errDocumentClosed
+	case errors.Is(err, submission.ErrNoEmail):
+		return errNoSignerEmail
+	default:
+		return queryFailure(c, err, notFound, failed)
+	}
+}
 
 // isNotFound reports whether a query failed because the organization has no such object, also
 // when the id from the body cannot be the id of anything, or when the folder of a template was

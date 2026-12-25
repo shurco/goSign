@@ -26,6 +26,7 @@ const (
 type Submission struct {
 	ID             string           `json:"id"`
 	TemplateID     string           `json:"template_id"`
+	TemplateName   string           `json:"-"` // the document has no own name yet
 	OrganizationID string           `json:"organization_id,omitempty"`
 	CreatedByID    string           `json:"created_by_id,omitempty"`
 	Status         SubmissionStatus `json:"status"`

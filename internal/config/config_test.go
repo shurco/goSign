@@ -1,11 +1,17 @@
 package config
 
 import (
+	"encoding/base64"
+	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 )
+
+// secretKey is a valid GOSIGN_SECRET_KEY.
+var secretKey = base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
 
 func TestSplitCommaNonEmpty(t *testing.T) {
 	tests := []struct {
@@ -59,6 +65,34 @@ func TestLoadRequiresJWTSecret(t *testing.T) {
 	}
 }
 
+// The key is never made up: a new one after a restart could not read the secrets of the first.
+func TestConfig_SecretKeyRequired(t *testing.T) {
+	encode := func(size int) string { return base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", size))) }
+
+	for _, devMode := range []string{"false", "true"} {
+		t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+		t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+		t.Setenv(envPrefix+"DEV_MODE", devMode)
+
+		for name, value := range map[string]string{
+			"missing": "", "short": encode(31), "long": encode(33), "not base64": strings.Repeat("?", 44), "plain text": strings.Repeat("k", 32),
+		} {
+			t.Setenv(envPrefix+"SECRET_KEY", value)
+			err := Load()
+			if err == nil || !strings.Contains(err.Error(), "GOSIGN_SECRET_KEY") || !strings.Contains(err.Error(), "openssl rand -base64 32") {
+				t.Errorf("%s key, dev mode %s: %v, want an error that tells how to make a key", name, devMode, err)
+			} else if value != "" && strings.Contains(err.Error(), value) {
+				t.Errorf("%s key: the error has the key in it", name)
+			}
+		}
+
+		t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+		if err := Load(); err != nil || string(Data().SecretKey[:]) != strings.Repeat("k", 32) {
+			t.Errorf("good key, dev mode %s: %v", devMode, err)
+		}
+	}
+}
+
 func TestLoad_AppURL(t *testing.T) {
 	tests := []struct {
 		name, devMode, value string
@@ -76,6 +110,7 @@ func TestLoad_AppURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+			t.Setenv(envPrefix+"SECRET_KEY", secretKey)
 			t.Setenv(envPrefix+"DEV_MODE", tt.devMode)
 			t.Setenv(envPrefix+"APP_URL", tt.value)
 
@@ -93,8 +128,79 @@ func TestLoad_AppURL(t *testing.T) {
 	}
 }
 
+// Fiber only logs a proxy it cannot read, and the server would start with the wrong addresses.
+func TestConfig_BadTrustedProxy(t *testing.T) {
+	tests := []struct {
+		value string
+		want  []string // nil: Load must fail and name the variable
+	}{
+		{"10.21.0.0/33", nil},
+		{"10.21.0/16", nil},
+		{"nginx", nil},
+		{"*", nil},
+		{"10.21.0.2:80", nil},
+		{"10.21.0.2, 10.21.0.300", nil},
+		{"::ffff:10.21.0.0/112", nil}, // would match no address
+		{"0.0.0.0/0", nil},            // everybody could forge the address
+		{"10.21.0.2, ::/0", nil},
+		{"", []string{}},
+		{" 10.21.0.2 ,,2001:DB8::1, 192.0.2.0/24,2001:db8:a::/48", []string{"10.21.0.2/32", "2001:db8::1/128", "192.0.2.0/24", "2001:db8:a::/48"}},
+		{"::ffff:10.21.0.2", []string{"10.21.0.2/32"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+			t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+			t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+			t.Setenv(envPrefix+"TRUSTED_PROXIES", tt.value)
+
+			err := Load()
+			if tt.want == nil {
+				if err == nil || !strings.Contains(err.Error(), "GOSIGN_TRUSTED_PROXIES") {
+					t.Fatalf("Load() = %v, want an error that names GOSIGN_TRUSTED_PROXIES", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() = %v", err)
+			}
+			got := []string{}
+			for _, proxy := range Data().TrustedProxies {
+				got = append(got, proxy.String())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("TrustedProxies = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestConfig_AllowedPrivateNets(t *testing.T) {
+	t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+	t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+	t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+
+	for _, value := range []string{"10.0.0.0/33", "intranet", "::ffff:10.0.0.0/112", "0.0.0.0/0", "10.0.0.5, ::/0"} {
+		t.Setenv(envPrefix+"ALLOWED_PRIVATE_NETS", value)
+		if err := Load(); err == nil || !strings.Contains(err.Error(), "GOSIGN_ALLOWED_PRIVATE_NETS") {
+			t.Errorf("%q: Load() = %v, want an error that names GOSIGN_ALLOWED_PRIVATE_NETS", value, err)
+		}
+	}
+
+	for value, want := range map[string]string{"": "[]", "10.0.0.5, fd12::/16": "[10.0.0.5/32 fd12::/16]"} {
+		t.Setenv(envPrefix+"ALLOWED_PRIVATE_NETS", value)
+		if err := Load(); err != nil {
+			t.Fatalf("%q: Load() = %v", value, err)
+		}
+		if got := fmt.Sprint(Data().AllowedPrivateNets); got != want {
+			t.Errorf("%q: AllowedPrivateNets = %s, want %s", value, got, want)
+		}
+	}
+}
+
 func TestLoadAppliesDevCORSOriginsWhenDevMode(t *testing.T) {
 	t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+	t.Setenv(envPrefix+"SECRET_KEY", secretKey)
 	t.Setenv(envPrefix+"DEV_MODE", "true")
 	t.Setenv(envPrefix+"CORS_ALLOWED_ORIGINS", "")
 
@@ -113,6 +219,7 @@ func TestLoadAppliesDevCORSOriginsWhenDevMode(t *testing.T) {
 
 func TestLoadRespectsExplicitCORSOrigins(t *testing.T) {
 	t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+	t.Setenv(envPrefix+"SECRET_KEY", secretKey)
 	t.Setenv(envPrefix+"DEV_MODE", "true")
 	t.Setenv(envPrefix+"CORS_ALLOWED_ORIGINS", "https://example.com, https://foo.bar")
 

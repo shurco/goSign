@@ -101,7 +101,7 @@ func (r *SubmissionRepository) CreateSubmitter(ctx context.Context, orgID string
 		status = models.SubmitterStatusPending
 	}
 
-	err = changeOne(ctx, r.pool, `
+	err = changeOne(ctx, r.db, `
 		INSERT INTO submitter (
 			id, submission_id, name, email, phone, slug, status, metadata, created_at, updated_at
 		)
@@ -121,7 +121,7 @@ func (r *SubmissionRepository) CreateSubmitter(ctx context.Context, orgID string
 
 // GetSubmitters returns submitters for a submission ordered by signing order
 func (r *SubmissionRepository) GetSubmitters(ctx context.Context, orgID, submissionID string) ([]*models.Submitter, error) {
-	rows, err := r.pool.Query(ctx, submitterSelectSQL+ofOrganizationSQL+`
+	rows, err := r.db.Query(ctx, submitterSelectSQL+ofOrganizationSQL+`
 		WHERE s.submission_id = $2
 		ORDER BY (s.metadata->>'order')::int NULLS LAST, s.created_at
 	`, orgID, submissionID)
@@ -135,7 +135,7 @@ func (r *SubmissionRepository) GetSubmitters(ctx context.Context, orgID, submiss
 
 // GetSubmitter returns a submitter by id
 func (r *SubmissionRepository) GetSubmitter(ctx context.Context, orgID, id string) (*models.Submitter, error) {
-	row := r.pool.QueryRow(ctx, submitterSelectSQL+ofOrganizationSQL+` WHERE s.id = $2`, orgID, id)
+	row := r.db.QueryRow(ctx, submitterSelectSQL+ofOrganizationSQL+` WHERE s.id = $2`, orgID, id)
 	submitter, err := scanSubmitterRow(row)
 	if err != nil {
 		return nil, fmt.Errorf("queries: get submitter: %w", err)
@@ -145,12 +145,47 @@ func (r *SubmissionRepository) GetSubmitter(ctx context.Context, orgID, id strin
 
 // GetSubmitterBySlug returns a submitter by signing slug
 func (r *SubmissionRepository) GetSubmitterBySlug(ctx context.Context, slug string) (*models.Submitter, error) {
-	row := r.pool.QueryRow(ctx, submitterSelectSQL+` WHERE s.slug = $1`, slug)
+	row := r.db.QueryRow(ctx, submitterSelectSQL+` WHERE s.slug = $1`, slug)
 	submitter, err := scanSubmitterRow(row)
 	if err != nil {
 		return nil, fmt.Errorf("queries: get submitter by slug: %w", err)
 	}
 	return submitter, nil
+}
+
+// UnfinishedSignerSQL is true while the signer s may sign or decline: the signer has done neither,
+// nobody else has declined, and the document is not archived, which means expired or cancelled. It
+// belongs into the UPDATE itself, so that of a complete and a decline at the same moment only one
+// wins.
+const UnfinishedSignerSQL = `s.status NOT IN ('completed', 'declined')
+	AND EXISTS (SELECT 1 FROM submission d WHERE d.id = s.submission_id AND d.archived_at IS NULL)
+	AND NOT EXISTS (SELECT 1 FROM submitter o WHERE o.submission_id = s.submission_id AND o.status = 'declined')`
+
+// SignerMessage is what a message to a signer needs.
+type SignerMessage struct {
+	Email, Phone, Name string
+	Slug               string // of the signing link
+	DocumentName       string
+	Locale             string // of the document, can be empty
+	Open               bool   // the signer can still sign, and the organization is not archived
+}
+
+// GetSignerMessage returns the current state of a signer, also in an archived organization.
+func (r *SubmissionRepository) GetSignerMessage(ctx context.Context, orgID, submitterID string) (*SignerMessage, error) {
+	var m SignerMessage
+	err := r.db.QueryRow(ctx, `
+		SELECT COALESCE(s.email, ''), COALESCE(s.phone, ''), COALESCE(s.name, ''), s.slug,
+		       COALESCE(t.name, ''), COALESCE(doc.locale, ''), org.archived_at IS NULL AND `+UnfinishedSignerSQL+`
+		FROM submitter s
+		JOIN submission doc ON doc.id = s.submission_id AND doc.organization_id = $1
+		JOIN organization org ON org.id = doc.organization_id
+		LEFT JOIN template t ON t.id = doc.template_id
+		WHERE s.id = $2
+	`, orgID, submitterID).Scan(&m.Email, &m.Phone, &m.Name, &m.Slug, &m.DocumentName, &m.Locale, &m.Open)
+	if err != nil {
+		return nil, fmt.Errorf("queries: get signer message: %w", err)
+	}
+	return &m, nil
 }
 
 func collectSubmitters(rows pgx.Rows, op string) ([]*models.Submitter, error) {

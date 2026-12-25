@@ -76,32 +76,31 @@ func TestRequestLogger_StatusAndLevel(t *testing.T) {
 	}
 }
 
-// Email verification links and OAuth callbacks carry secrets in the query string.
+// The callback of a sign-in with Google or GitHub has a code in the query string.
 func TestRequestLogger_OmitsQuery(t *testing.T) {
 	var buf bytes.Buffer
 	logger := zerolog.New(&buf)
 	app := fiber.New()
 	app.Use(requestLogger(&logger))
-	app.Get("/auth/verify-email", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	app.Get("/v1/auth/oauth/google/callback", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 
-	if _, err := app.Test(httptest.NewRequest(http.MethodGet, "/auth/verify-email?token=s3cret", nil)); err != nil {
+	if _, err := app.Test(httptest.NewRequest(http.MethodGet, "/v1/auth/oauth/google/callback?code=s3cret", nil)); err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
 
-	if got := buf.String(); strings.Contains(got, "s3cret") || !strings.Contains(got, `"path":"/auth/verify-email"`) {
-		t.Errorf("log entry = %s, want the path without the token", got)
+	if got := buf.String(); strings.Contains(got, "s3cret") || !strings.Contains(got, `"path":"/v1/auth/oauth/google/callback"`) {
+		t.Errorf("log entry = %s, want the path without the code", got)
 	}
 }
 
-// The token of an invitation is a part of the path.
-func TestRequestLogger_HidesInvitationToken(t *testing.T) {
+// The slug of a signing link is a part of the path.
+func TestRequestLogger_HidesSecretPath(t *testing.T) {
 	for path, want := range map[string]string{
-		"/v1/invitations/s3cret":        "/v1/invitations/***",
-		"//v1/invitations//s3cret":      "//v1/invitations//***",
-		"/v1/invitations/s3cret/accept": "/v1/invitations/***/accept",
-		"/V1/Invitations/s3cret":        "/V1/Invitations/***", // the router ignores the case
-		"/invite/s3cret":                "/invite/***",         // the page of the web app, if a proxy sends it here
-		"/v1/members/invitations/2":     "/v1/members/invitations/2",
+		"/v1/members/invitations/2":    "/v1/members/invitations/2",
+		"/v1/public/sign/s3cret":       "/v1/public/sign/***",
+		"/V1/public//sign/s3cret/open": "/V1/public//sign/***/open", // the router ignores the case
+		"/embed/s3cret/config":         "/embed/***/config",
+		"/s/s3cret":                    "/s/***", // the page of the signer
 	} {
 		var buf bytes.Buffer
 		logger := zerolog.New(&buf)

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { apiUrl } from "@/services/api";
-  import { page } from "$app/state";
+  import { t } from "@/i18n/index.svelte";
+  import { apiUrl, rateLimitText } from "@/services/api";
+  import { takeFragment } from "@/utils/fragment";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
 
@@ -10,18 +10,10 @@
     confirmPassword: ""
   });
 
-  let token = $state("");
+  const token = takeFragment().get("token") ?? "";
   let isLoading = $state(false);
-  let error = $state("");
+  let error = $state(token ? "" : t("auth.linkIncomplete"));
   let success = $state("");
-
-  onMount(() => {
-    token = page.url.searchParams.get("token") || "";
-
-    if (!token) {
-      error = "Invalid or missing reset token";
-    }
-  });
 
   const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -55,7 +47,11 @@
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to reset password");
+        throw new Error(
+          data.code === "token_invalid"
+            ? t("auth.linkInvalid")
+            : rateLimitText(response) || data.message || "Failed to reset password"
+        );
       }
 
       success = "Password reset successfully! You can now sign in with your new password.";
@@ -70,6 +66,9 @@
     }
   };
 </script>
+
+<!-- Another link pasted into this tab changes only the fragment, and the page would not notice. -->
+<svelte:window onhashchange={() => window.location.reload()} />
 
 <div class="auth-page">
   <div class="auth-card">

@@ -214,6 +214,8 @@ describe("requests of two users", () => {
   let sentBy: (string | null)[];
   /** The refresh tokens sent with the requests to switch, and the ones made unusable. */
   let switches: string[];
+  /** The body of the last request to accept an invitation. */
+  let acceptBody: unknown;
   let revoked: string[];
   /** Resolves the oldest request that waits for an answer. */
   let answers: ((response: Response) => void)[];
@@ -246,8 +248,11 @@ describe("requests of two users", () => {
     });
     vi.stubGlobal("window", { location: { pathname: "/dashboard", reload }, dispatchEvent: vi.fn() });
     vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
-      if (url === "/v1/organizations/acme/switch" || url === "/v1/invitations/abc/accept") {
+      if (url === "/v1/organizations/acme/switch" || url === "/v1/invitations/accept") {
         switches.push(JSON.parse(String(options.body)).refresh_token);
+      }
+      if (url === "/v1/invitations/accept") {
+        acceptBody = JSON.parse(String(options.body));
       }
       if (url === "/v1/auth/signout") {
         revoked.push(JSON.parse(String(options.body)).refresh_token);
@@ -457,6 +462,7 @@ describe("requests of two users", () => {
       await answer(200, accepted("2", true));
 
       expect(await result).toEqual({ joined: true, opened: true, alreadyMember: true });
+      expect(acceptBody).toEqual({ token: "abc", refresh_token: tokenOf("ann", "refresh 1") });
       expect(switches).toEqual([tokenOf("ann", "refresh 1")]);
       expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 2", "acme"));
     });

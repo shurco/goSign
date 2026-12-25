@@ -22,6 +22,18 @@ const (
 	CodeLastOwner               = "last_owner"
 	CodePersonalOrganization    = "personal_organization"
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
+	CodePasswordNotSet          = "password_not_set"
+	CodeWebhookURLForbidden     = "webhook_url_forbidden"
+	CodeSMTPAuthInsecure        = "smtp_auth_insecure"
+	CodeSMTPPasswordRequired    = "smtp_password_required"
+	CodeSMTPFailed              = "smtp_failed"
+	CodeEmailTemplateInvalid    = "email_template_invalid"
+	CodeEmailTemplateProtected  = "email_template_protected"
+	CodeDocumentClosed          = "document_closed"
+	CodeJobNotDead              = "job_not_dead"
+	CodeStorageSecretRequired   = "storage_secret_required"
+	CodeStorageFailed           = "storage_failed"
+	CodeRateLimited             = "rate_limited"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.

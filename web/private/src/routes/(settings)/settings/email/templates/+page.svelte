@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { onMount, tick } from "svelte";
   import { t, getLocale, SUPPORTED_LOCALES } from "@/i18n/index.svelte";
-  import { ApiError, apiDelete, apiGet, apiPost, apiPut, loadErrorText } from "@/services/api";
+  import { ApiError, apiDelete, apiGet, apiPut, loadErrorText, refusalText } from "@/services/api";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
   import Alert from "@/components/ui/Alert.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
@@ -11,24 +11,25 @@
   import SvgIcon from "@/components/SvgIcon.svelte";
 
   interface EmailTemplate {
-    id: string;
-    organization_id?: string;
     name: string;
     locale: string;
     subject?: string;
     content: string;
-    is_system: boolean;
-    created_at: string;
-    updated_at: string;
+    /** Written by the organization. */
+    custom: boolean;
+    editable: boolean;
+    updated_at?: string;
   }
 
-  let templates = $state<EmailTemplate[]>([]);
+  /** The emails that can be changed, in all languages. */
+  let templates = $state.raw<EmailTemplate[]>([]);
   let loadError = $state("");
   let editingTemplate = $state<EmailTemplate | null>(null);
   let isEditModalOpen = $state(false);
   let formModalRef: ReturnType<typeof FormModal> | undefined = $state();
   let selectedLocale = $state<string>(getLocale());
   const supportedLocales = SUPPORTED_LOCALES;
+  const shownTemplates = $derived(templates.filter((template) => template.locale === selectedLocale));
 
   const templateColumns = $derived.by(() => [
     { key: "name", label: t("settings.templateName"), sortable: true },
@@ -36,7 +37,7 @@
     {
       key: "updated_at",
       label: t("settings.lastUpdated"),
-      formatter: (value: unknown): string => formatDate(String(value))
+      formatter: (value: unknown): string => (value ? formatDate(String(value)) : "")
     }
   ]);
 
@@ -46,16 +47,8 @@
 
   async function loadTemplates(): Promise<void> {
     try {
-      const url = `/settings/email/templates?locale=${selectedLocale}`;
-      const response = await apiGet<{ templates?: EmailTemplate[] }>(url);
-      const raw = response?.data;
-      if (raw && typeof raw === "object" && "templates" in raw && Array.isArray(raw.templates)) {
-        templates = raw.templates;
-      } else if (Array.isArray(raw)) {
-        templates = raw;
-      } else {
-        templates = [];
-      }
+      const { data } = await apiGet<{ templates?: EmailTemplate[] }>("/settings/email/templates");
+      templates = (data?.templates ?? []).filter((template) => template.editable);
       loadError = "";
     } catch (error) {
       console.error("Failed to load email templates:", error);
@@ -77,65 +70,23 @@
     return new Date(dateString).toLocaleDateString();
   }
 
-  async function editTemplate(template: EmailTemplate): Promise<void> {
-    editingTemplate = { ...template };
-    isEditModalOpen = true;
-
-    // Initialize formData with template data
-    await tick();
-    if (formModalRef) {
-      formModalRef.setFormData({
-        locale: template.locale || selectedLocale,
-        subject: template.subject || "",
-        content: template.content
-      });
-    }
+  function templatePath({ name, locale }: EmailTemplate): string {
+    return `/settings/email/templates/${name}?locale=${locale}`;
   }
 
-  async function handleLocaleChange(newLocale: string, formData: Record<string, unknown>): Promise<void> {
-    if (!editingTemplate?.name) {
-      return;
-    }
+  async function editTemplate(template: EmailTemplate): Promise<void> {
+    editingTemplate = template;
+    isEditModalOpen = true;
 
-    const templateName = editingTemplate.name;
-    formData.locale = newLocale;
+    // The form starts with the text of the template
+    await tick();
+    formModalRef?.setFormData({ subject: template.subject ?? "", content: template.content });
+  }
 
-    // Helper to reset template for new translation
-    const resetForNewTranslation = () => {
-      formData.subject = "";
-      formData.content = "";
-      if (editingTemplate) {
-        const current = editingTemplate;
-        editingTemplate = {
-          id: "",
-          locale: newLocale,
-          name: templateName,
-          content: "",
-          subject: "",
-          is_system: current.is_system,
-          created_at: current.created_at || new Date().toISOString(),
-          updated_at: current.updated_at || new Date().toISOString()
-        };
-      }
-    };
-
-    try {
-      const data: any = await apiGet(`/settings/email/templates/${templateName}?locale=${newLocale}`);
-      const template = data.data?.template || data.template;
-
-      if (template) {
-        formData.subject = template.subject || "";
-        formData.content = template.content || "";
-        editingTemplate = { ...template };
-      } else {
-        resetForNewTranslation();
-      }
-    } catch (error) {
-      // HTTP error (e.g. 404) just means there is no translation yet.
-      if (!(error instanceof ApiError)) {
-        console.error("Failed to load template for locale:", error);
-      }
-      resetForNewTranslation();
+  function handleLocaleChange(locale: string): void {
+    const template = templates.find((other) => other.name === editingTemplate?.name && other.locale === locale);
+    if (template) {
+      editTemplate(template);
     }
   }
 
@@ -145,64 +96,34 @@
   }
 
   async function saveTemplate(formData: Record<string, unknown>): Promise<void> {
-    if (!editingTemplate || !editingTemplate.name) {
+    if (!editingTemplate) {
       return;
     }
 
     try {
-      const locale = (formData.locale as string) || selectedLocale;
-      const templateName = editingTemplate.name;
-
-      // Use existing template ID if available, otherwise check if template exists
-      let templateId: string | null = editingTemplate.id || null;
-
-      if (!templateId) {
-        try {
-          const checkData: any = await apiGet(`/settings/email/templates/${templateName}?locale=${locale}`);
-          const existingTemplate = checkData.data?.template || checkData.template;
-          if (existingTemplate) {
-            templateId = existingTemplate.id;
-          }
-        } catch (error) {
-          // HTTP error means the template doesn't exist yet — create a new one.
-          if (!(error instanceof ApiError)) {
-            throw error;
-          }
-        }
-      }
-
-      const payload = {
-        name: templateName,
-        locale: locale,
-        subject: formData.subject || "",
-        content: formData.content
-      };
-
-      if (templateId) {
-        await apiPut(`/settings/email/templates/${templateId}`, payload);
-      } else {
-        await apiPost("/settings/email/templates", payload);
-      }
-
+      await apiPut(templatePath(editingTemplate), { subject: formData.subject, content: formData.content });
       await loadTemplates();
       closeEditModal();
     } catch (error) {
       console.error("Failed to save email template:", error);
-      alert(t("settings.saveError"));
+      const invalid = error instanceof ApiError && error.code === "email_template_invalid";
+      alert(
+        invalid ? `${t("settings.invalidTemplate")}\n${error.message}` : refusalText(error, t("settings.saveError"))
+      );
     }
   }
 
-  async function deleteTemplate(template: EmailTemplate): Promise<void> {
-    if (!confirm(t("settings.confirmDeleteTemplate"))) {
+  async function restoreTemplate(template: EmailTemplate): Promise<void> {
+    if (!confirm(t("settings.confirmRestoreTemplate"))) {
       return;
     }
 
     try {
-      await apiDelete(`/settings/email/templates/${template.id}`);
+      await apiDelete(templatePath(template));
       await loadTemplates();
     } catch (error) {
-      console.error("Failed to delete email template:", error);
-      alert(t("settings.deleteError"));
+      console.error("Failed to restore email template:", error);
+      alert(refusalText(error, t("settings.restoreError")));
     }
   }
 </script>
@@ -221,13 +142,13 @@
 
 {#snippet actionsCell(item: unknown)}
   <div class="flex justify-end gap-1">
-    {#if !(item as EmailTemplate).is_system}
+    {#if (item as EmailTemplate).custom}
       <button
         class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
-        title={t("common.delete")}
+        title={t("settings.restoreTemplate")}
         onclick={(e) => {
           e.stopPropagation();
-          deleteTemplate(item as EmailTemplate);
+          restoreTemplate(item as EmailTemplate);
         }}
       >
         <SvgIcon name="trash-x" class="h-5 w-5 stroke-[2]" />
@@ -259,10 +180,7 @@
                 ? "border-blue-500 bg-blue-50 text-blue-700"
                 : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
             ].join(" ")}
-            onclick={() => {
-              selectedLocale = code;
-              loadTemplates();
-            }}
+            onclick={() => (selectedLocale = code)}
           >
             {name}
           </button>
@@ -275,7 +193,8 @@
     <Alert variant="error">{loadError}</Alert>
   {:else}
     <ResourceTable
-      data={templates}
+      data={shownTemplates}
+      idKey="name"
       columns={templateColumns}
       hasActions={true}
       showPagination={false}
@@ -297,7 +216,7 @@
     <FormModal
       bind:this={formModalRef}
       bind:open={isEditModalOpen}
-      title={editingTemplate.id ? t("settings.editEmailTemplate") : t("settings.createEmailTemplate")}
+      title={t("settings.editEmailTemplate")}
       size="xl"
       onClose={closeEditModal}
       onSubmit={saveTemplate}
@@ -309,11 +228,11 @@
               <button
                 class={[
                   "cursor-pointer rounded-md border px-4 py-2 text-sm font-medium transition-colors",
-                  (formData.locale || selectedLocale) === code
+                  editingTemplate?.locale === code
                     ? "border-blue-500 bg-blue-50 text-blue-700"
                     : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                 ].join(" ")}
-                onclick={() => handleLocaleChange(code, formData)}
+                onclick={() => handleLocaleChange(code)}
               >
                 {name}
               </button>
@@ -321,13 +240,15 @@
           </div>
         </FormControl>
 
-        <FormControl label={t("settings.subject")}>
-          <Input
-            value={String(formData.subject || "")}
-            placeholder={t("settings.emailSubjectPlaceholder")}
-            oninput={(e) => (formData.subject = e.currentTarget.value)}
-          />
-        </FormControl>
+        {#if editingTemplate?.name !== "base"}
+          <FormControl label={t("settings.subject")}>
+            <Input
+              value={String(formData.subject || "")}
+              placeholder={t("settings.emailSubjectPlaceholder")}
+              oninput={(e) => (formData.subject = e.currentTarget.value)}
+            />
+          </FormControl>
+        {/if}
 
         <FormControl label={t("settings.templateContent")} required>
           <textarea

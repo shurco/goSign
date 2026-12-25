@@ -115,7 +115,6 @@ type OrganizationInvitation struct {
 	OrganizationID string           `json:"organization_id"`
 	Email          string           `json:"email"`
 	Role           OrganizationRole `json:"role"`
-	Token          string           `json:"-"` // set only for a new invitation, the database keeps its hash
 	ExpiresAt      time.Time        `json:"expires_at"`
 	InvitedByID    string           `json:"invited_by_id"`
 	CreatedAt      time.Time        `json:"created_at"`

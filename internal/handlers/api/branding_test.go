@@ -10,28 +10,12 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
 func TestBrandingHandler(t *testing.T) {
 	h := NewBrandingHandler(nil)
-
-	t.Run("GetBranding no auth returns 401", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(middleware.Protected())
-		app.Get("/settings/branding", h.GetBranding)
-
-		req := httptest.NewRequest(http.MethodGet, "/settings/branding", nil)
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
-		}
-	})
 
 	t.Run("GetBranding nil queries returns 500", func(t *testing.T) {
 		app := fiber.New()

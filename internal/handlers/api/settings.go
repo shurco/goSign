@@ -4,10 +4,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
 	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/notification"
 	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -16,18 +16,18 @@ import (
 // GeoLite2 operations (download, refresh) are delegated to the worker via
 // gRPC; the server process never touches the database file itself.
 type SettingsHandler struct {
-	notificationSvc *notification.Service
-	worker          workerv1.WorkerServiceClient
-	settingQueries  *queries.SettingQueries
+	worker         workerv1.WorkerServiceClient
+	settingQueries *queries.SettingQueries
+	userQueries    *queries.UserQueries
 }
 
 // NewSettingsHandler creates new handler; worker may be nil (GeoLite2
 // download endpoints respond 503 until workers are reachable).
-func NewSettingsHandler(notificationSvc *notification.Service, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries) *SettingsHandler {
+func NewSettingsHandler(worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries, userQueries *queries.UserQueries) *SettingsHandler {
 	return &SettingsHandler{
-		notificationSvc: notificationSvc,
-		worker:          worker,
-		settingQueries:  settingQueries,
+		worker:         worker,
+		settingQueries: settingQueries,
+		userQueries:    userQueries,
 	}
 }
 
@@ -51,14 +51,18 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		if len(globalSettings) > 0 {
 			// Email/SMTP settings
 			if smtpMap, ok := globalSettings["smtp"]; ok {
+				config := mail.SMTPFromSettings(smtpMap)
 				safSettings["email"] = map[string]any{
 					"provider":   utils.GetStringFromMap(smtpMap, "provider", ""),
 					"smtp_host":  utils.GetStringFromMap(smtpMap, "smtp_host", ""),
 					"smtp_port":  utils.GetStringFromMap(smtpMap, "smtp_port", ""),
 					"smtp_user":  utils.GetStringFromMap(smtpMap, "smtp_user", ""),
+					"smtp_tls":   config.TLS,
+					"smtp_auth":  config.Auth,
 					"from_email": utils.GetStringFromMap(smtpMap, "from_email", ""),
 					"from_name":  utils.GetStringFromMap(smtpMap, "from_name", ""),
-					// hide smtp_pass
+					// the password is hidden
+					"smtp_pass_set": utils.GetStringFromMap(smtpMap, "smtp_pass", "") != "",
 				}
 			}
 
@@ -78,7 +82,9 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 					"provider": utils.GetStringFromMap(storageMap, "provider", ""),
 					"bucket":   utils.GetStringFromMap(storageMap, "bucket", ""),
 					"region":   utils.GetStringFromMap(storageMap, "region", ""),
-					// hide access_key_id and secret_access_key
+					"endpoint": utils.GetStringFromMap(storageMap, "endpoint", ""),
+					// access_key_id and secret_access_key are hidden
+					"secret_access_key_set": utils.GetStringFromMap(storageMap, "secret_access_key", "") != "",
 				}
 			}
 
@@ -93,11 +99,6 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 					"last_updated_at":         utils.GetStringFromMap(geolocMap, "last_updated_at", ""),
 					"last_updated_source":     utils.GetStringFromMap(geolocMap, "last_updated_source", ""),
 				}
-				if licenseKey := utils.GetStringFromMap(geolocMap, "maxmind_license_key", ""); licenseKey != "" {
-					if geolocSettings, ok := safSettings["geolocation"].(map[string]any); ok {
-						geolocSettings["maxmind_license_key_masked"] = maskSecret(licenseKey)
-					}
-				}
 			}
 
 		}
@@ -105,7 +106,8 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		if _, ok := safSettings["email"]; !ok {
 			safSettings["email"] = map[string]any{
 				"provider": "", "smtp_host": "", "smtp_port": "", "smtp_user": "",
-				"from_email": "", "from_name": "",
+				"smtp_tls": mail.TLSStart, "smtp_auth": mail.AuthPlain,
+				"from_email": "", "from_name": "", "smtp_pass_set": false,
 			}
 		}
 		if _, ok := safSettings["sms"]; !ok {
@@ -116,7 +118,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		}
 		if _, ok := safSettings["storage"]; !ok {
 			safSettings["storage"] = map[string]any{
-				"provider": "", "bucket": "", "region": "",
+				"provider": "", "bucket": "", "region": "", "endpoint": "", "secret_access_key_set": false,
 			}
 		}
 		if _, ok := safSettings["geolocation"]; !ok {
@@ -129,15 +131,6 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "settings", safSettings)
-}
-
-// maskSecret shows only the last 4 characters of a secret, and nothing of a short one.
-// Example: "abcd1234WXYZ" -> "…WXYZ"
-func maskSecret(secret string) string {
-	if len(secret) <= 8 {
-		return "…"
-	}
-	return "…" + secret[len(secret)-4:]
 }
 
 func (h *SettingsHandler) RegisterRoutes(router fiber.Router) {

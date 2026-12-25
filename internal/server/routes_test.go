@@ -148,8 +148,8 @@ func TestRoutes_OtherRoles(t *testing.T) {
 	}
 }
 
-// Lists without a name or an id of the organization.
-var nameless = map[string]bool{"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true}
+// Lists without a name or an id of the organization. The one of the jobs is for all of them.
+var nameless = map[string]bool{"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/jobs": true}
 
 // assertRights sends every request to the own organization. It is refused or it succeeds, as the
 // matrix says. The success shows that the path and the body are right, so that a 403 or a 404 of
@@ -179,7 +179,7 @@ func assertRights(t *testing.T, sender string) {
 		if !r.allowed(sender) {
 			continue
 		}
-		app.useMailbox(t) // the settings of the server replace it
+		app.useMail(t) // the settings of the server replace it
 		got, refusal := send(i), refusedByEnvironment[r.method+" "+r.path]
 		switch {
 		case refusal != "":
@@ -213,9 +213,10 @@ func (a accessApp) sendForeign(t *testing.T, r foreignRequest, sender string, fo
 	if rest, ok := strings.CutPrefix(body, `{"`); ok {
 		body = `{"organization_id":"` + id + `","` + rest
 	}
-	path += "?organization_id=" + id
+	path, query, _ := strings.Cut(r.stand.fill(t, path, sender), "?")
+	path += "?organization_id=" + id + "&" + query
 
-	got := a.send(t, r.stand.auth(t, sender), r.method, r.stand.fill(t, path, sender), r.stand.fill(t, body, sender), "X-Organization-ID", id)
+	got := a.send(t, r.stand.auth(t, sender), r.method, path, r.stand.fill(t, body, sender), "X-Organization-ID", id)
 	if strings.Contains(got.body, foreign.mark) {
 		t.Errorf("%s %s, foreign %s: %d %s shows the foreign organization", r.method, r.path, r.object, got.status, got.body)
 	}
@@ -233,12 +234,15 @@ func TestRoutes_ForeignOrg404(t *testing.T) {
 		"owner of both": {"owner", `INSERT INTO organization_member (organization_id, user_id, role) VALUES ('` + foreign.id("organization") + `', '{owner}', 'owner')`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			app.useMailbox(t) // the settings of the server replace it
+			app.useMail(t) // the settings of the server replace it
 			var toForeign, toOwn []foreignRequest
 			for i, s := range standPerRow(newStand) {
 				r := privateRoutes[i]
 				if name == "owner of both" && strings.HasPrefix(r.path, "/v1/organizations") && r.action == authz.ProfileManage {
 					continue // the list and the switch are for all organizations of the person
+				}
+				if name == "server admin" && r.path == "/v1/server/jobs" {
+					continue // the jobs belong to the server
 				}
 				if sender.setup != "" {
 					app.exec(t, s.fill(t, sender.setup, ""))
@@ -277,9 +281,12 @@ func TestRoutes_BadUUID404(t *testing.T) {
 	stands := standPerRow(newStand)
 	before := app.data(t, "")
 	for i, r := range privateRoutes {
+		if !r.allowed("owner") {
+			continue // 403 for every id, see TestJobRetry_OnlyDead
+		}
 		s := stands[i]
 		objects := r.objects()
-		if strings.Contains(r.path, "{token}") {
+		if strings.Contains(r.body, "{token}") {
 			objects = append(objects, "{token}")
 		}
 		for _, object := range objects {

@@ -6,7 +6,7 @@ The system supports two authentication methods:
 1. **JWT tokens** - for web interface users
 2. **API keys** - for external integrations and automation
 
-Requests with either method are rate limited. Endpoints that need no login are not, see [Rate Limiting](#rate-limiting).
+Requests are rate limited, also those that need no login, see [Rate Limiting](#rate-limiting).
 
 ## JWT Authentication
 
@@ -148,18 +148,30 @@ Content-Type: application/json
 }
 ```
 
-The server emails a link `/invite/{token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
+The server emails a link `/invite#token={token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
 
-If the answer is an error, nobody was invited: 409 `already_member`, 503 `email_not_configured`, or 502 if the mail server did not take the email.
+If the answer is an error, nobody was invited: 409 `already_member` or 503 `email_not_configured`. The worker sends the email after the answer, so a mail server that is down causes no error here.
 
-`GET /v1/invitations/{token}` needs no login. It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
+This request needs no login and does not use the invitation up:
 
 ```bash
-POST /v1/invitations/{token}/accept
+POST /v1/invitations/preview
+Content-Type: application/json
+
+{
+  "token": "token-from-the-link"
+}
+```
+
+It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
+
+```bash
+POST /v1/invitations/accept
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
+  "token": "token-from-the-link",
   "refresh_token": "eyJhbGc..."
 }
 ```
@@ -244,28 +256,46 @@ Authorization: Bearer <jwt_token>
 
 ## Rate Limiting
 
-### Standard Limits
+### Limits
 
-**API endpoints (most):**
-- 100 requests / minute per user/API key
-- Counted per user for JWT and per organization for API keys
+| Requests | Counted per | Limit |
+| --- | --- | --- |
+| Failed sign-ins (wrong password or 2FA code) | email address and client | 10 in 15 minutes |
+| Failed sign-ins | email address | 50 in an hour |
+| `POST /v1/auth/signin` | client | 20 a minute |
+| `POST /v1/auth/signup` | client | 20 a minute |
+| `GET /v1/auth/oauth/google` and `/github` | client | 20 a minute |
+| `POST /v1/auth/refresh` | user of the token, or client if the token is not valid | 20 a minute |
+| `POST /v1/auth/verify-email`, `/change-email` and `/password/reset`, together | client | 20 a minute |
+| `POST /v1/auth/password/forgot` | client | 30 in an hour |
+| `POST /v1/auth/password/forgot` | email address | 5 in an hour |
+| Emails with a new verification link after a sign-in | email address | 5 in an hour |
+| `/v1/auth/2fa/*`, `/v1/users/me/password` and `/v1/users/me/email`, together | user | 10 in 15 minutes |
+| Links for a change of the email address | user, and also the new address | 5 in an hour |
+| `POST /v1/members/invitations` | organization | 50 in an hour |
+| `POST /v1/invitations/preview` | client | 60 a minute |
+| `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
+| `POST /v1/verify/pdf` | client | 10 a minute |
+| Everything that needs a sign-in or an API key | user, or organization of the key | 100 a minute |
+| Changes and test sends under `/v1/settings` and `/v1/server/settings` | user, or organization of the key | 10 a minute |
 
-**Sensitive operations (settings, apikeys):**
-- 10 requests / minute per user/API key
-- Applied to everything under `/v1/settings` and, with its own counter, `/v1/server/settings`
+The last two rows count every group of routes apart: `/v1/templates` has its own 100 requests, `/v1/submissions` too. The same holds for `/v1/settings` and `/v1/server/settings`.
 
-**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/{token}` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
+A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client. With `compose.yaml`, visitors who come to nginx directly over IPv6 can all have the address `10.21.0.1`: they share the limits of one client, and ten wrong passwords of one of them block that account for the others for 15 minutes.
+
+A successful sign-in clears the failures of the first row. A password reset clears both counters of failed sign-ins. After 50 failures the account still accepts sign-ins from the clients of its last two sign-ins since the last password reset.
 
 ### Response When Limit Exceeded
 
 ```json
 {
   "success": false,
-  "message": "Rate limit exceeded. Please try again later."
+  "message": "Too many requests. Try again in 42 seconds",
+  "code": "rate_limited"
 }
 ```
 
-**HTTP Status:** 429 Too Many Requests
+**HTTP Status:** 429 Too Many Requests. The header `Retry-After` has the seconds to wait.
 
 ### Usage Examples
 
@@ -305,11 +335,9 @@ curl -H "X-API-Key: abc123...xyz" \
 - Format: base64 URL-safe encoding
 
 ### Rate Limiter
-- Engine: Fiber built-in middleware
-- Storage: In-memory (Redis planned for clusters)
-- Key format:
-  - `apikey:{organization_id}` for API keys
-  - `user:{user_id}` for JWT
+- Counters are in Redis, shared by all server processes. A window starts with the first request
+- Keys start with `rate:`. An email address is in them only as an HMAC
+- While Redis is down, requests are not limited, and the server logs an error once a minute. Nobody can sign in at that time
 
 ### Authentication Flow
 
@@ -328,6 +356,7 @@ The role and the session version are read on every request. If the user was remo
 | Event | Sessions of the user |
 | --- | --- |
 | Password reset by the link from the email | All end. The user signs in with the new password |
+| Change of the email address, confirmed by the link | All end. The user signs in with the new address |
 | Change of the own password | All end. The answer has a new pair for the caller |
 | 2FA turned on (first right code) or off | All end. The answer has a new pair for the caller |
 | Sign-out | The refresh token sent in the body stops working. The access token works until it expires |
@@ -367,7 +396,7 @@ The addresses and answers that changed with organizations are listed in the READ
 ### For Developers
 - Protect a route with `authz.Require(action)` after `middleware.Protected()`
 - Use `authz.From(c)` to get the user and the organization of the request
-- Rate limiting is applied automatically to protected routes
+- Rate limiting is applied automatically to protected routes. Another limit is one `middleware.RateLimit` in `internal/routes/api_routes.go`, or a `middleware.Limit` in a handler if the key is in the body
 
 ## Password Management
 
@@ -413,6 +442,36 @@ Content-Type: application/json
 
 The answer has the same fields as sign-in. The old tokens and the unused password reset links of the user no longer work. A wrong current password answers 400 with the code `current_password_invalid`.
 
+An account that was made with Google or GitHub has no password. This request answers 400 `password_not_set` for it. The person sets the first password with the link for a forgotten one.
+
+### Change the Email Address
+
+```bash
+POST /v1/users/me/email
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "password": "SecureP@ssw0rd123",
+  "new_email": "new@example.com"
+}
+```
+
+The server emails a link `/auth/change-email#token={token}` to the new address. It works for 24 hours. If another account has the address, the answer is the same but no email goes out. A second request for another address makes the first link useless, and so does a new password.
+
+The address changes when the person opens the link and confirms:
+
+```bash
+POST /v1/auth/change-email
+Content-Type: application/json
+
+{
+  "token": "token-from-the-link"
+}
+```
+
+This needs no login, because the link may be opened in another browser. All sessions of the user end, and the unused password reset links stop working. The old address gets a notice without a link. The errors are 400 `token_invalid`, and 409 `email_taken` if another account has taken the address in the meantime. In both cases nothing changes.
+
 ## Error Codes
 
 | Code | Where |
@@ -420,15 +479,27 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 | `invalid_credentials` | Sign-in: wrong email or password |
 | `invalid_2fa_code` | Sign-in, 2FA |
 | `email_not_verified` | Sign-in |
-| `email_taken` | Sign-up |
-| `email_not_configured` | Sign-up, forgotten password, invitations |
+| `email_taken` | Sign-up, confirming a change of the email address |
+| `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a submission to its signers |
+| `document_closed` | `send` and `resend`: the submission is completed, declined, expired or cancelled, or the signer has completed |
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 | `invitation_email_mismatch` | The invitation is for another address |
-| `token_invalid` | Refresh, email verification, password reset |
-| `current_password_invalid` | Change of the password, 2FA |
+| `token_invalid` | Refresh, email verification, change of the email address, password reset |
+| `current_password_invalid` | Change of the password or the email address, 2FA |
+| `password_not_set` | Change of the password or the email address: the account has no password yet |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
+| `webhook_url_forbidden` | Creating or changing a webhook: the address is not `http` or `https`, has a user name or a password, or leads into the internal network |
+| `smtp_auth_insecure` | Saving or testing the email settings: a password without encryption |
+| `smtp_password_required` | Saving the email settings: the host or the port has changed, and the password is missing |
+| `smtp_failed` | Test email: `data.stage` has the step that failed, `data.error` the answer of the mail server |
+| `email_template_invalid` | Replacing the text of an email: it has a mistake. The message names it, with the line if there is one |
+| `email_template_protected` | Replacing or restoring an email for signing in: its text cannot be changed |
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
+| `job_not_dead` | Retry of a job that waits, runs or is done |
+| `storage_secret_required` | Checking or saving the storage: the address or the access key has changed, and the secret is missing |
+| `storage_failed` | Checking the storage: `data.error` has the step and the code of S3 |
+| `rate_limited` | Any route, status 429: too many requests. The header `Retry-After` has the seconds to wait |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
 
@@ -437,8 +508,15 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 ### Verify Email
 
 ```bash
-GET /v1/auth/verify-email?token=<verification-token>
+POST /v1/auth/verify-email
+Content-Type: application/json
+
+{
+  "token": "token-from-the-link"
+}
 ```
+
+In all links from emails the token comes after `#token=`. A browser does not send this part of an address, so no server or proxy can log it. The page takes the token out of the address bar and sends it in the body of a `POST`. Opening the page uses nothing up, because the person has to press a button. A mail scanner that opens links therefore does no harm.
 
 **Response:**
 ```json
@@ -522,6 +600,8 @@ GET /v1/auth/oauth/google
 GET /v1/auth/oauth/google/callback?code=<auth-code>&state=<state>
 ```
 
+The server redirects to `/auth/callback#access_token=...&refresh_token=...` in the web app. GitHub works the same way.
+
 ### GitHub OAuth
 
 1. **Initiate OAuth:**
@@ -549,7 +629,6 @@ Revokes the refresh token. The body is required, an access token is not: it may 
 
 ## Roadmap
 
-- [ ] Redis backend for rate limiting (currently in-memory)
 - [ ] IP whitelist for API keys
 - [ ] Webhook signatures with API keys
 - [ ] Audit log for API key usage

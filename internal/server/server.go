@@ -15,6 +15,7 @@ import (
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/postgres"
@@ -71,6 +72,14 @@ func Run() error {
 		log.Err(err).Send()
 		return err
 	}
+	if err := secrets.SetKey(cfg.SecretKey); err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	if err := queries.CheckSecretKey(context.Background(), pool); err != nil {
+		log.Err(err).Send()
+		return err
+	}
 
 	// Internal authenticated gRPC client to worker replicas (lazy connect;
 	// the API works without workers, degrading geolocation and health data).
@@ -83,7 +92,6 @@ func Run() error {
 
 	app := newApp(deps{
 		cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir,
-		notifications: initNotificationService(queries.NewSettingQueries(pool)),
 	})
 
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)

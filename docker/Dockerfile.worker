@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# goSign background worker (cmd/worker): Adobe trust lists + GeoLite2 updates.
+# goSign background worker (cmd/worker): job queue, Adobe trust lists, GeoLite2 updates.
 
 ### Build stage
 FROM golang:1.27-alpine AS builder

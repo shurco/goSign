@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -25,7 +26,7 @@ type stand struct {
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "mail", "page", "blob",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "blob", "job",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
 }
 
@@ -33,7 +34,7 @@ const standTOTP = "JBSWY3DPEHPK3PXP"
 
 const standSQL = `
 INSERT INTO "user" (id, first_name, last_name, email, role, email_verified, password, otp_secret)
-SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{"secret":"` + standTOTP + `"}'
+SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{"secret":"{totp}"}'
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
 WHERE u.email = 'user1@gosign.local';
@@ -61,7 +62,8 @@ INSERT INTO event (type, actor_id, resource_type, resource_id) VALUES ('submissi
 INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'));
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
-INSERT INTO email_template (id, organization_id, name, subject, content) VALUES ('{mail}', '{organization}', 'mail-{mark}', '{mark}', '{mark}');
+INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
+INSERT INTO job (id, kind, payload, status, attempts, run_at, finished_at) VALUES ('{job}', 'test', '{"name":"{mark}"}', 'dead', 7, now(), now());
 `
 
 // newStand creates a stand. The limits of requests count per user and per key, so a stand
@@ -91,10 +93,18 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 		switch name := strings.Trim(found, "{}"); name {
 		case "mark":
 			return s.mark
-		case "mail_name":
-			return "mail-" + s.mark
+		case "mail": // the same name in every organization
+			return "invitation?locale=en"
+		case "letter": // the text of an email, in JSON
+			return `{{define \"content\"}}New {{.SigningLink}}{{end}}`
 		case "token":
 			return sender + "-" + s.mark
+		case "totp": // as the server stores it
+			stored, err := secrets.Encrypt([]byte(standTOTP))
+			if err != nil {
+				t.Fatalf("encrypt: %v", err)
+			}
+			return stored
 		case "code":
 			return totpCode(t, standTOTP)
 		case "pdf":
@@ -112,7 +122,7 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 func (r route) objects() []string {
 	var found []string
 	for _, name := range placeholder.FindAllString(r.path+r.body, -1) {
-		if name == "{mail_name}" || slices.Contains(standObjects, strings.Trim(name, "{}")) {
+		if slices.Contains(standObjects, strings.Trim(name, "{}")) {
 			found = append(found, name)
 		}
 	}

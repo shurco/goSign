@@ -126,12 +126,19 @@ services:
       GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
       GOSIGN_DEV_MODE: "false"
       GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
+      # The same key for the server and the worker: it encrypts the secrets in the database.
+      GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
       GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=10"
       GOSIGN_REDIS_ADDRESS: "redis:6379"
       GOSIGN_REDIS_PASSWORD: "${REDIS_PASSWORD:-redisPassword}"
       # Public URL of the web app: used in signing links, OAuth redirects, /embed iframe.
       GOSIGN_APP_URL: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
       GOSIGN_CORS_ALLOWED_ORIGINS: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
+      # nginx, and what .env adds. Not the whole private network: Docker shows some visitors
+      # (over IPv6, for example) as its gateway 10.21.0.1, and they could forge their address.
+      GOSIGN_TRUSTED_PROXIES: "10.21.255.254,${GOSIGN_TRUSTED_PROXIES:-}"
+      # The same for the server and the worker: internal networks where webhooks may go.
+      GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     volumes:
       - gosign_lc_pages:/app/lc_pages
       - gosign_lc_signed:/app/lc_signed
@@ -151,12 +158,13 @@ services:
       - private
     logging: *default-logging
 
-  # Background worker: GeoLite2 (download + IP lookups over gRPC) and Adobe
-  # trust lists. Serves authenticated gRPC requests from the API server and
-  # opens no public web ports (8089 is reachable only inside the private
-  # network, never published). Scalable: docker compose up --scale worker=N;
-  # a Postgres advisory lock guarantees only one replica updates the shared
-  # database file at a time (no container_name so replicas can start).
+  # Background worker: the job queue (four jobs at a time in every replica),
+  # GeoLite2 (download + IP lookups over gRPC) and Adobe trust lists. Serves
+  # authenticated gRPC requests from the API server and opens no public web
+  # ports (8089 is reachable only inside the private network, never published).
+  # Scalable: docker compose up --scale worker=N; a Postgres advisory lock
+  # guarantees only one replica updates the shared database file at a time
+  # (no container_name so replicas can start).
   worker:
     image: ghcr.io/shurco/gosign-worker:latest
     restart: always
@@ -165,10 +173,14 @@ services:
         condition: service_completed_successfully
     environment:
       GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
-      GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=4"
+      # The same key for the server and the worker: it encrypts the secrets in the database.
+      GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
+      GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=8"
       GOSIGN_WORKER_GRPC_ADDR: "0.0.0.0:8089"
       GOSIGN_APP_URL: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
       GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
+      # The same for the server and the worker: internal networks where webhooks may go.
+      GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     expose:
       - "8089"
     volumes:
@@ -228,6 +240,7 @@ services:
     deploy:
       resources: *res-xsmall
     networks:
-      - private
-      - public
+      private:
+        ipv4_address: 10.21.255.254 # in GOSIGN_TRUSTED_PROXIES of gosign
+      public:
     logging: *default-logging

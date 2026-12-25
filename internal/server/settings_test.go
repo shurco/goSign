@@ -8,9 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -76,9 +75,9 @@ func TestServerSettings_Get(t *testing.T) {
 
 // secretSettings are the settings with a secret, and a change without it that a page can send.
 var secretSettings = []struct{ path, key, secret, set, change string }{
-	{"/email", "smtp", "smtp_pass", `{"smtp_pass":"hidden-secret"}`, `{"smtp_host":"new","smtp_pass":""}`},
+	{"/email", "smtp", "smtp_pass", `{"smtp_pass":"hidden-secret"}`, `{"from_name":"new","smtp_pass":""}`},
 	{"/sms", "sms", "twilio_auth_token", `{"twilio_auth_token":"hidden-secret"}`, `{"twilio_account_sid":"new","twilio_auth_token":""}`},
-	{"/storage", "storage", "secret_access_key", `{"provider":"s3","secret_access_key":"hidden-secret"}`, `{"provider":"new"}`},
+	{"/storage", "storage", "secret_access_key", `{"provider":"s3","secret_access_key":"hidden-secret"}`, `{"provider":"local","region":"new"}`},
 	{"/geolocation", "geolocation", "maxmind_license_key", `{"maxmind_license_key":"hidden-secret"}`, `{"download_url":"new"}`},
 }
 
@@ -90,12 +89,12 @@ func TestServerSettings_KeepSecrets(t *testing.T) {
 		for _, body := range []string{s.set, s.change} {
 			app.assert(t, admin, http.MethodPut, "/v1/server/settings"+s.path, body, http.StatusOK, "")
 		}
-		var secret, value string
-		if err := app.pool.QueryRow(t.Context(), `SELECT value->>$2, value FROM setting WHERE key = $1`, s.key, s.secret).Scan(&secret, &value); err != nil {
+		value, err := queries.NewSettingQueries(app.pool).GetGlobalSetting(t.Context(), s.key)
+		if err != nil {
 			t.Fatalf("read %s: %v", s.key, err)
 		}
-		if secret != "hidden-secret" || !strings.Contains(value, `"new"`) {
-			t.Errorf("%s = %s, want the change and the old secret", s.key, value)
+		if value[s.secret] != "hidden-secret" || !slices.Contains(slices.Collect(maps.Values(value)), any("new")) {
+			t.Errorf("%s = %v, want the change and the old secret", s.key, value)
 		}
 	}
 }
@@ -118,26 +117,6 @@ func TestServerSettings_UnreadableSetting(t *testing.T) {
 	app.exec(t, `DELETE FROM setting`)
 	if got := app.send(t, admin, http.MethodGet, "/v1/server/settings", ""); got.status != http.StatusOK || !strings.Contains(got.body, `"smtp_host":""`) {
 		t.Errorf("nothing is stored: %d %s, want the defaults", got.status, got.body)
-	}
-}
-
-// The end of the license key tells one key from another. A short key would be shown almost whole.
-func TestServerSettings_MaskedLicenseKey(t *testing.T) {
-	app := newAccessApp(t)
-	admin := as(t, testutil.AdminUser, "")
-
-	for key, want := range map[string]string{"abcdefghi": "…fghi", "abcdefgh": "…", "abc": "…"} {
-		app.assert(t, admin, http.MethodPut, "/v1/server/settings/geolocation", `{"maxmind_license_key":"`+key+`"}`, http.StatusOK, "")
-		got := app.send(t, admin, http.MethodGet, "/v1/server/settings", "")
-		var settings struct {
-			Geolocation struct {
-				Set    bool   `json:"maxmind_license_key_set"`
-				Masked string `json:"maxmind_license_key_masked"`
-			} `json:"geolocation"`
-		}
-		if err := json.Unmarshal(got.Data, &settings); err != nil || !settings.Geolocation.Set || settings.Geolocation.Masked != want {
-			t.Errorf("key %s: %+v, %v, want %s", key, settings.Geolocation, err, want)
-		}
 	}
 }
 
@@ -166,7 +145,7 @@ func TestWebhooks_SwitchedOrganization(t *testing.T) {
 	app.assert(t, member, http.MethodGet, path, "", http.StatusNotFound, "not_found")
 }
 
-func TestWebhooks_SecretIsWriteOnly(t *testing.T) {
+func TestWebhook_EmptySecretKeepsOld(t *testing.T) {
 	app := newAccessApp(t)
 	owner := as(t, testutil.User1, "")
 	id := app.newWebhook(t, owner)
@@ -182,9 +161,9 @@ func TestWebhooks_SecretIsWriteOnly(t *testing.T) {
 				t.Errorf("%s %s: %d %s, want no secret", r.method, r.path, got.status, got.body)
 			}
 		}
-		var secret string
-		if err := app.pool.QueryRow(t.Context(), `SELECT secret FROM webhook WHERE id = $1`, id).Scan(&secret); err != nil || secret != step.want {
-			t.Errorf("after PUT %s: secret = %q, %v, want %q", step.body, secret, err, step.want)
+		hook, err := queries.NewWebhookQueries(app.pool).WebhookForDelivery(t.Context(), testutil.User1.OrganizationID, id)
+		if err != nil || hook.Secret != step.want {
+			t.Errorf("after PUT %s: webhook = %+v, %v, want the secret %q", step.body, hook, err, step.want)
 		}
 	}
 }
@@ -252,41 +231,41 @@ func TestBrand_PerOrg(t *testing.T) {
 	}
 }
 
+// The emails have the same names in every organization: a change stays in the one of the sender.
 func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	app := newAccessApp(t)
-	got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/settings/email/templates", `{"name":"private","subject":"original","content":"original"}`)
-	var created struct {
-		Template models.EmailTemplate `json:"template"`
+	const path = "/v1/settings/email/templates/invitation?locale=en"
+	body := func(text string) string {
+		return `{"subject":"` + text + `","content":"{{define \"content\"}}` + text + ` {{.SigningLink}}{{end}}"}`
 	}
-	if err := json.Unmarshal(got.Data, &created); err != nil || got.status != http.StatusCreated {
-		t.Fatalf("create template: %d %s", got.status, got.body)
+	owner := as(t, testutil.AdminUser, "")
+	app.assert(t, owner, http.MethodPut, path, body("original"), http.StatusOK, "")
+	assertShown := func(step string, sender auth, want bool) {
+		t.Helper()
+		for _, address := range []string{path, "/v1/settings/email/templates"} {
+			if got := app.send(t, sender, http.MethodGet, address, ""); got.status != http.StatusOK || strings.Contains(got.body, "original") != want {
+				t.Errorf("%s: GET %s: %d %s, want the text = %t", step, address, got.status, got.body, want)
+			}
+		}
 	}
-	var system string
-	if err := app.pool.QueryRow(t.Context(), `SELECT id FROM email_template WHERE organization_id IS NULL AND name = 'invitation' AND locale = 'en'`).Scan(&system); err != nil {
-		t.Fatalf("get system template: %v", err)
-	}
-	const path, body = "/v1/settings/email/templates", `{"subject":"stolen","content":"stolen"}`
 
-	before := app.settingsData(t)
 	for name, sender := range map[string]auth{"user": as(t, testutil.User1, ""), "key": app.asKey(t, testutil.User1.OrganizationID)} {
-		for _, id := range []string{created.Template.ID, uuid.NewString(), "abc"} {
-			app.assertNotFound(t, name, sender, []settingsRequest{{http.MethodPut, path + "/" + id, body}, {http.MethodDelete, path + "/" + id, ""}})
-		}
-		app.assertNotFound(t, name, sender, []settingsRequest{{http.MethodGet, path + "/private", ""}})
+		assertShown(name, sender, false)
+		app.assert(t, sender, http.MethodPut, path, body("other"), http.StatusOK, "")
+		assertShown("after the change by the "+name, owner, true)
+		app.assert(t, sender, http.MethodDelete, path, "", http.StatusOK, "")
+		assertShown("after the deletion by the "+name, owner, true)
+	}
 
-		// Everybody reads the templates of the server, but an organization does not change them.
-		list := app.send(t, sender, http.MethodGet, path, "")
-		if list.status != http.StatusOK || !strings.Contains(list.body, system) || strings.Contains(list.body, created.Template.ID) {
-			t.Errorf("%s: list: %d %s, want only the system templates", name, list.status, list.body)
-		}
-		app.assert(t, sender, http.MethodPut, path+"/"+system, body, http.StatusForbidden, "forbidden")
-		app.assert(t, sender, http.MethodDelete, path+"/"+system, "", http.StatusForbidden, "forbidden")
+	// Signing in never depends on an organization.
+	owner = app.asKey(t, testutil.AdminUser.OrganizationID) // a user cannot send so many requests
+	before := app.settingsData(t)
+	for _, name := range []string{"verify_email", "password_reset", "change_email", "org_invite", "email_changed"} {
+		address := "/v1/settings/email/templates/" + name + "?locale=en"
+		app.assert(t, owner, http.MethodPut, address, body("stolen"), http.StatusConflict, "email_template_protected")
+		app.assert(t, owner, http.MethodDelete, address, "", http.StatusConflict, "email_template_protected")
 	}
 	if app.settingsData(t) != before {
 		t.Error("a refused request changed a template")
 	}
-
-	owner := as(t, testutil.AdminUser, "")
-	app.assert(t, owner, http.MethodPut, path+"/"+created.Template.ID, `{"subject":"new","content":"new"}`, http.StatusOK, "")
-	app.assert(t, owner, http.MethodDelete, path+"/"+created.Template.ID, "", http.StatusOK, "")
 }

@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/pkg/logging"
 )
 
 // SettingQueries handles global settings database operations
@@ -20,7 +23,8 @@ func NewSettingQueries(pool *pgxpool.Pool) *SettingQueries {
 	return &SettingQueries{pool: pool}
 }
 
-// GetGlobalSetting retrieves a global setting by key
+// GetGlobalSetting retrieves a global setting by key. If a secret in it cannot be read, the secret is
+// empty and the error is ErrSecretUnreadable: for most callers there is no setting to work with then.
 func (q *SettingQueries) GetGlobalSetting(ctx context.Context, key string) (map[string]any, error) {
 	var valueJSON []byte
 	err := q.pool.QueryRow(ctx, `
@@ -36,11 +40,11 @@ func (q *SettingQueries) GetGlobalSetting(ctx context.Context, key string) (map[
 	if err := json.Unmarshal(valueJSON, &value); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal setting value: %w", err)
 	}
-
-	return value, nil
+	return value, openSetting(key, value)
 }
 
-// GetAllGlobalSettings retrieves all global settings grouped by category
+// GetAllGlobalSettings retrieves all global settings grouped by category. A secret that cannot be
+// read is empty, so that the administrator can open the page and enter it again.
 func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]map[string]any, error) {
 	rows, err := q.pool.Query(ctx, `
 		SELECT key, value, category
@@ -65,6 +69,9 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 		if err := json.Unmarshal(valueJSON, &value); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal setting value: %w", err)
 		}
+		if err := openSetting(key, value); err != nil {
+			logging.Log.Warn().Err(err).Send()
+		}
 
 		result[key] = value
 	}
@@ -73,15 +80,65 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 }
 
 // PatchGlobalSetting writes the given fields over a global setting and returns the stored value.
-// One statement keeps the other fields, also when two changes come at the same time.
+// One statement keeps the other fields, also when two changes come at the same time. A stored
+// secret that cannot be read stays in the database and is empty in the returned value.
 func (q *SettingQueries) PatchGlobalSetting(ctx context.Context, key string, patch map[string]any, category string) (map[string]any, error) {
-	patchJSON, err := json.Marshal(patch)
+	return patchGlobalSetting(ctx, q.pool, key, patch, category)
+}
+
+// PatchGlobalSettingIf is PatchGlobalSetting with a check of the saved value, which nobody can
+// change until the patch is written. An error of the check is returned as it is, and nothing is
+// written. hasSecret is also true for a stored secret that cannot be read, which is empty in saved.
+func (q *SettingQueries) PatchGlobalSettingIf(ctx context.Context, key string, patch map[string]any, category string, check func(saved map[string]any, hasSecret bool) error) (map[string]any, error) {
+	var value map[string]any
+	err := pgx.BeginFunc(ctx, q.pool, func(tx pgx.Tx) error {
+		saved, hasSecret, err := lockGlobalSetting(ctx, tx, key, category)
+		if err != nil {
+			return err
+		}
+		if err := check(saved, hasSecret); err != nil {
+			return err
+		}
+		value, err = patchGlobalSetting(ctx, tx, key, patch, category)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return value, nil
+}
+
+// lockGlobalSetting reads a global setting for a change in the same transaction. A missing one
+// is created empty, because there is no other row to lock.
+func lockGlobalSetting(ctx context.Context, tx pgx.Tx, key, category string) (value map[string]any, hasSecret bool, err error) {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO setting (key, value, category) VALUES ($1, '{}', $2)
+		ON CONFLICT (key) DO NOTHING
+	`, key, category); err != nil {
+		return nil, false, fmt.Errorf("failed to create global setting %s: %w", key, err)
+	}
+	if err := tx.QueryRow(ctx, `SELECT value FROM setting WHERE key = $1 FOR UPDATE`, key).Scan(&value); err != nil {
+		return nil, false, fmt.Errorf("failed to lock global setting %s: %w", key, err)
+	}
+	hasSecret = slices.ContainsFunc(secretFields, func(field string) bool {
+		return value[field] != nil && value[field] != ""
+	})
+	_ = openSetting(key, value) // the patch reports a secret that cannot be read
+	return value, hasSecret, nil
+}
+
+func patchGlobalSetting(ctx context.Context, db Querier, key string, patch map[string]any, category string) (map[string]any, error) {
+	sealed, err := sealSetting(key, patch)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encrypt setting value: %w", err)
+	}
+	patchJSON, err := json.Marshal(sealed)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal setting value: %w", err)
 	}
 
 	var value map[string]any
-	err = q.pool.QueryRow(ctx, `
+	err = db.QueryRow(ctx, `
 		INSERT INTO setting (key, value, category, updated_at)
 		VALUES ($1, $2::jsonb, $3, NOW())
 		ON CONFLICT (key) DO UPDATE SET
@@ -96,6 +153,9 @@ func (q *SettingQueries) PatchGlobalSetting(ctx context.Context, key string, pat
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to save global setting: %w", err)
+	}
+	if err := openSetting(key, value); err != nil {
+		logging.Log.Warn().Err(err).Send()
 	}
 	return value, nil
 }

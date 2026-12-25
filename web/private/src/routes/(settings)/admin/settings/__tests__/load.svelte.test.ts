@@ -49,10 +49,30 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("tells that the license key is set, and an empty field keeps it", async () => {
+  const withKey = (set: boolean) => ({
+    data: { geolocation: { ...settings.geolocation, maxmind_license_key_set: set } }
+  });
+  load = () => Promise.resolve(withKey(true));
+  page = mount(Geolocation, { target: document.body });
+  await settle();
+  expect(document.body.textContent).toContain("Saved key");
+  expect(document.querySelector('[aria-label="Delete key"]')).not.toBeNull();
+
+  await clickSave();
+  expect(apiPut).toHaveBeenCalledWith("/server/settings/geolocation", { download_method: "maxmind" });
+
+  unmount(page);
+  load = () => Promise.resolve(withKey(false));
+  page = mount(Geolocation, { target: document.body });
+  await settle();
+  expect(document.body.textContent).not.toContain("Saved key");
+});
+
 describe.each([
   ["smtp", Smtp, { smtp_host: "mail.example", smtp_port: "2525", from_name: "Acme" }],
   ["sms", Sms, { twilio_account_sid: "AC1", twilio_from_number: "+1" }],
-  ["storage", Storage, { provider: "s3", s3_bucket: "acme", s3_region: "eu-west-1" }],
+  ["storage", Storage, { provider: "s3", bucket: "acme", region: "eu-west-1" }],
   ["geolocation", Geolocation, { download_url: "https://example.com/db.mmdb" }]
 ])("%s", (_name, Page, saved) => {
   it("shows an error instead of the form when the settings do not load", async () => {

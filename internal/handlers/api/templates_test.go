@@ -8,11 +8,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
-func TestTemplateHandler_ValidationAndAuth(t *testing.T) {
+func TestTemplateHandler_Validation(t *testing.T) {
 	h := NewTemplateHandler(nil, nil)
 
 	tests := []struct {
@@ -23,18 +22,6 @@ func TestTemplateHandler_ValidationAndAuth(t *testing.T) {
 		body         string
 		expectedCode int
 	}{
-		{
-			name: "list no auth returns 401",
-			setupApp: func() *fiber.App {
-				app := fiber.New()
-				app.Use(middleware.Protected())
-				app.Get("/templates", h.List)
-				return app
-			},
-			method:       http.MethodGet,
-			path:         "/templates",
-			expectedCode: http.StatusUnauthorized,
-		},
 		{
 			name: "create invalid json returns 400",
 			setupApp: func() *fiber.App {

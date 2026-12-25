@@ -14,20 +14,26 @@ import (
 var noOrganization = map[string][]string{
 	"settings of the whole server": {
 		"SettingQueries.GetGlobalSetting", "SettingQueries.GetAllGlobalSettings", "SettingQueries.PatchGlobalSetting",
-		"SettingQueries.DeleteGeolocationLicenseKey",
+		"SettingQueries.PatchGlobalSettingIf", "SettingQueries.DeleteGeolocationLicenseKey",
 	},
 	"trust lists of the whole server": {
 		"TrustQueries.CheckAKI", "TrustQueries.AddAdobeTL", "TrustQueries.TimeUpdateAdobeTL", "TrustQueries.DeleteAdobeTL",
 	},
+	"jobs belong to the server and run for all organizations": {
+		"JobQueries.AddJob", "JobQueries.ClaimJob", "JobQueries.FinishJob", "JobQueries.RetryJob", "JobQueries.KillJob",
+		"JobQueries.ReturnJob", "JobQueries.KillLostJobs", "JobQueries.DeleteFinishedJobs", "JobQueries.OverdueKindsExcept", "JobQueries.OldestOverdue",
+		"JobQueries.ListJobs", "JobQueries.ReviveJob",
+	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
-		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo",
+		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo", "UserQueries.HasSignedInFrom",
 		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
-		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken", "UserQueries.HasRecentEmailVerificationToken",
+		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
 		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
-		"UserQueries.HasRecentPasswordResetToken", "UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
-		"UserQueries.Enable2FA", "UserQueries.Disable2FA",
+		"UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
+		"UserQueries.RequestEmailChange", "UserQueries.RenewEmailChangeToken", "UserQueries.UndoEmailChangeToken", "UserQueries.ChangeEmail",
+		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA",
 	},
 	"finds the organization of a user": {
 		"UserQueries.ResolveSession",
@@ -35,9 +41,13 @@ var noOrganization = map[string][]string{
 	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
 	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
 	"a signer has only the slug of the link":     {"SubmissionRepository.GetSubmitterBySlug"},
+	"the methods of its repository take it":      {"SubmissionRepository.InTx"},
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",
+	},
+	"the job of an invitation has only its id": {
+		"OrganizationQueries.RenewInvitationToken", "OrganizationQueries.UndoInvitationToken",
 	},
 	"a blob belongs to a template only after CreateStorageAttachment": {"TemplateQueries.CreateStorageBlob"},
 }

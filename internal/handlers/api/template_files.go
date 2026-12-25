@@ -64,18 +64,8 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 	orgID := authz.From(c).OrgID
 
 	var req AttachFileToTemplateRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.Type == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "type is required", nil)
-	}
-	if req.Type != "pdf" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Unsupported file type", nil)
-	}
-	if req.FileBase64 == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "file_base64 is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	// Decode file
@@ -130,16 +120,8 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 // @Router /v1/templates/from-file [post]
 func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 	var req CreateFromTypeRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.Name == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
-	}
-
-	if req.Type == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "type is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if req.FileBase64 == "" && req.FileURL == "" {
@@ -168,8 +150,6 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 		template = h.processPDF(req.Name, req.Description, fileData, req.Settings, req.Category)
 	case "html", "docx":
 		return webutil.Response(c, fiber.StatusNotImplemented, fmt.Sprintf("%s conversion not yet supported", req.Type), nil)
-	default:
-		return webutil.Response(c, fiber.StatusBadRequest, "Unsupported file type", nil)
 	}
 
 	orgID := authz.From(c).OrgID
