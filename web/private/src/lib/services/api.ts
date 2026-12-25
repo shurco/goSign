@@ -1,3 +1,4 @@
+import { t } from "@/i18n/index.svelte";
 import { fetchWithAuth } from "@/utils/auth";
 import { apiUrl } from "@/services/api-base";
 
@@ -22,10 +23,19 @@ export class ApiError extends Error {
 
 /**
  * Backend error format: { success, message, data: { error } } (webutil.Response).
- * Prefer the detailed data.error over the generic message.
+ * Prefer the detailed data.error over the generic message. A role that is too low is translated:
+ * any button can meet it.
  */
 export function extractErrorMessage(errorData: any, status: number): string {
+  if (errorData?.code === "forbidden") {
+    return t("errors.forbidden");
+  }
   return errorData?.data?.error || errorData?.error || errorData?.message || `HTTP ${status}`;
+}
+
+/** What to show in place of data that did not load. */
+export function loadErrorText(error: unknown): string {
+  return error instanceof ApiError && error.code === "forbidden" ? error.message : t("errors.loadFailed");
 }
 
 async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -47,7 +57,8 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}):
     throw new ApiError(response.status, extractErrorMessage(errorData, response.status), errorData.code);
   }
 
-  return await response.json();
+  const body = await response.text(); // empty if there is nothing to tell, e.g. after a deletion
+  return (body ? JSON.parse(body) : {}) as T;
 }
 
 export async function apiGet<T = any>(endpoint: string): Promise<ApiResponse<T>> {

@@ -281,7 +281,6 @@
       "missingSubmissionId": "ID da submissão ausente",
       "failedToLoad": "Falha ao carregar detalhes da submissão",
       "notCompletedYet": "O documento ainda não foi assinado.",
-      "onlyOwnerCanView": "Somente o proprietário pode ver o documento assinado.",
       "failedToLoadDocument": "Falha ao carregar o documento assinado."
     }
   },
@@ -430,7 +429,8 @@
     "generic": "Ocorreu um erro",
     "network": "Erro de rede",
     "unauthorized": "Não autorizado",
-    "forbidden": "Proibido",
+    "forbidden": "Você não tem permissão para fazer isso.",
+    "loadFailed": "Falha ao carregar os dados. Recarregue a página e tente novamente.",
     "notFound": "Não encontrado",
     "serverError": "Erro do servidor",
     "validation": "Erro de validação"
@@ -571,6 +571,7 @@
     "removeMember": "Remover membro",
     "removeMemberConfirm": "Tem certeza de que deseja remover este membro da organização?",
     "removeMemberError": "Erro ao remover membro",
+    "changeRoleError": "Falha ao alterar a função",
     "revokeInvitation": "Revogar convite",
     "revokeInvitationConfirm": "Tem certeza de que deseja revogar o convite para {email}?",
     "revokeInvitationError": "Erro ao revogar convite",

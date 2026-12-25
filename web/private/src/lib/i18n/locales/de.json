@@ -281,7 +281,6 @@
       "missingSubmissionId": "Fehlende Submission-ID",
       "failedToLoad": "Details konnten nicht geladen werden",
       "notCompletedYet": "Dokument ist noch nicht unterschrieben.",
-      "onlyOwnerCanView": "Nur der Eigentümer kann das unterschriebene Dokument ansehen.",
       "failedToLoadDocument": "Unterschriebenes Dokument konnte nicht geladen werden."
     }
   },
@@ -430,7 +429,8 @@
     "generic": "Ein Fehler ist aufgetreten",
     "network": "Netzwerkfehler",
     "unauthorized": "Nicht autorisiert",
-    "forbidden": "Verboten",
+    "forbidden": "Sie haben keine Berechtigung für diese Aktion.",
+    "loadFailed": "Die Daten konnten nicht geladen werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "notFound": "Nicht gefunden",
     "serverError": "Serverfehler",
     "validation": "Validierungsfehler"
@@ -571,6 +571,7 @@
     "removeMember": "Mitglied entfernen",
     "removeMemberConfirm": "Sind Sie sicher, dass Sie dieses Mitglied aus der Organisation entfernen möchten?",
     "removeMemberError": "Fehler beim Entfernen des Mitglieds",
+    "changeRoleError": "Die Rolle konnte nicht geändert werden",
     "revokeInvitation": "Einladung widerrufen",
     "revokeInvitationConfirm": "Sind Sie sicher, dass Sie die Einladung für {email} widerrufen möchten?",
     "revokeInvitationError": "Fehler beim Widerrufen der Einladung",

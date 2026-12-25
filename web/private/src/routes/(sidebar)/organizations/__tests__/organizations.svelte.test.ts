@@ -14,6 +14,7 @@ const apiPost = vi.fn(async (_path: string, _body: unknown): Promise<unknown> =>
   data: { organization: { id: "new" } }
 }));
 const apiDelete = vi.fn(async (_path: string): Promise<unknown> => ({}));
+const apiPut = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
 const alert = vi.fn();
 
 vi.mock("$app/state", () => ({ page: { params: { organization_id: "acme" } } }));
@@ -23,6 +24,7 @@ vi.mock("@/services/api", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   apiGet: (path: string) => apiGet(path),
   apiPost: (path: string, body: unknown) => apiPost(path, body),
+  apiPut: (path: string, body: unknown) => apiPut(path, body),
   apiDelete: (path: string) => apiDelete(path)
 }));
 
@@ -182,6 +184,20 @@ describe("members", () => {
     await click("Delete Organization");
     expect(apiDelete).toHaveBeenCalledExactlyOnceWith("/organizations/acme");
     expect(goto).toHaveBeenCalledExactlyOnceWith("/organizations");
+  });
+
+  it("goes back to the old role when the server refuses the new one", async () => {
+    signedInAs("owner");
+    apiPut.mockRejectedValueOnce(new ApiError(409, "The organization needs an owner", "last_owner"));
+    await open(Members);
+    const role = document.querySelector<HTMLSelectElement>("table select")!;
+    role.value = "viewer";
+    role.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+
+    expect(apiPut).toHaveBeenCalledExactlyOnceWith("/members/m-bob", { role: "viewer" });
+    expect(alert).toHaveBeenCalledExactlyOnceWith("Failed to change the role");
+    expect(document.querySelector<HTMLSelectElement>("table select")!.value).toBe("owner");
   });
 
   it.each([

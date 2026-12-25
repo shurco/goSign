@@ -281,7 +281,6 @@
       "missingSubmissionId": "Identifiant de soumission manquant",
       "failedToLoad": "Impossible de charger les détails de la soumission",
       "notCompletedYet": "Le document n'est pas encore signé.",
-      "onlyOwnerCanView": "Seul le propriétaire peut voir le document signé.",
       "failedToLoadDocument": "Impossible de charger le document signé."
     }
   },
@@ -430,7 +429,8 @@
     "generic": "Une erreur s'est produite",
     "network": "Erreur réseau",
     "unauthorized": "Non autorisé",
-    "forbidden": "Interdit",
+    "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
+    "loadFailed": "Échec du chargement des données. Rechargez la page et réessayez.",
     "notFound": "Non trouvé",
     "serverError": "Erreur serveur",
     "validation": "Erreur de validation"
@@ -571,6 +571,7 @@
     "removeMember": "Supprimer le membre",
     "removeMemberConfirm": "Êtes-vous sûr de vouloir supprimer ce membre de l'organisation?",
     "removeMemberError": "Erreur lors de la suppression du membre",
+    "changeRoleError": "Échec du changement de rôle",
     "revokeInvitation": "Révoquer l'invitation",
     "revokeInvitationConfirm": "Êtes-vous sûr de vouloir révoquer l'invitation pour {email}?",
     "revokeInvitationError": "Erreur lors de la révocation de l'invitation",

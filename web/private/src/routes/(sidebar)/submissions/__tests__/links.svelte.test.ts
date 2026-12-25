@@ -7,17 +7,23 @@ Element.prototype.animate = () => ({ cancel: () => {} }) as unknown as Animation
 
 let signings: object[];
 let templates: object[] = [];
+let createdLinks: object[];
+let reload: Promise<void> | undefined; // holds the list back after a submission was created
 
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/submissions") } }));
 vi.mock("$app/navigation", () => ({ goto: () => {} }));
 vi.mock("@/services/api", () => ({
   apiGet: async (path: string) => {
     if (path === "/signing-links") {
+      await reload;
       return { data: { items: signings } };
+    }
+    if (path === "/templates/t1") {
+      return { data: { submitters: [{ name: "Ann" }] } };
     }
     return { data: path === "/templates/folders" ? null : { items: templates, total: templates.length, limit: 100 } };
   },
-  apiPost: async () => ({})
+  apiPost: async () => ({ data: { links: createdLinks } })
 }));
 
 let page: Record<string, never>;
@@ -48,6 +54,7 @@ async function open(links: object): Promise<HTMLButtonElement | null> {
 
 afterEach(() => {
   unmount(page);
+  reload = undefined;
 });
 
 it("shows the button with links", async () => {
@@ -79,4 +86,23 @@ it("offers the last changed template first", async () => {
 
   const options = [...document.querySelectorAll("select option")].map((option) => option.textContent);
   expect(options).toEqual(["Select a template", "Changed", "New", "Oldest"]);
+});
+
+it("shows the new links as the server gives them", async () => {
+  templates = [{ id: "t1", name: "Lease", updated_at: "2026-12-24T10:00:00Z" }];
+  createdLinks = [{ submitter_id: "s1", slug: "abc", direct_url: "https://app.example.com/s/abc" }];
+  const click = async (text: string) => {
+    [...document.querySelectorAll("button")].findLast((b) => b.textContent?.trim() === text)!.click();
+    await settle();
+  };
+  await open({ submitters: [] });
+  await click("New Submission");
+  const template = document.querySelector("select")!;
+  template.value = "t1";
+  template.dispatchEvent(new Event("change", { bubbles: true }));
+  await settle();
+  reload = new Promise(() => {});
+  await click("Save");
+
+  expect(document.querySelector<HTMLInputElement>("input[readonly]")?.value).toBe("https://app.example.com/s/abc");
 });
