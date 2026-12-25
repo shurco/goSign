@@ -245,8 +245,7 @@
     "submitters": "Signatários",
     "thisMonth": "Este mês",
     "recentActivity": "Atividade recente",
-    "noActivity": "Nenhuma atividade recente",
-    "active": "ativos"
+    "noActivity": "Nenhuma atividade recente"
   },
   "submissionStatus": {
     "title": "Status do documento",

@@ -306,7 +306,7 @@ func TestStats_OnlyOwnOrg(t *testing.T) {
 	}
 	own := map[string]int{
 		"total_submissions": 2, "pending_submissions": 1, "in_progress_submissions": 0, "completed_submissions": 1,
-		"total_templates": 2, "active_templates": 1, "total_submitters": 2,
+		"total_templates": 1, "total_submitters": 2, // without the deleted one
 	}
 	assert("viewer", as(t, testutil.User2, org), own)
 	assert("key", key, own)

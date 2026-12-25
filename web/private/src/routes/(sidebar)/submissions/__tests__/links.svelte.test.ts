@@ -2,7 +2,11 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, it, vi } from "vitest";
 import Submissions from "../+page.svelte";
 
+// jsdom has no Web Animations API, which the modal transition uses
+Element.prototype.animate = () => ({ cancel: () => {} }) as unknown as Animation;
+
 let signing: object;
+let templates: object[] = [];
 
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/submissions") } }));
 vi.mock("$app/navigation", () => ({ goto: () => {} }));
@@ -11,7 +15,7 @@ vi.mock("@/services/api", () => ({
     if (path === "/signing-links") {
       return { data: { items: [signing] } };
     }
-    return { data: path === "/templates/folders" ? null : { items: [], total: 0, limit: 100 } };
+    return { data: path === "/templates/folders" ? null : { items: templates, total: templates.length, limit: 100 } };
   },
   apiPost: async () => ({})
 }));
@@ -59,4 +63,18 @@ it("hides the button without links", async () => {
 
   expect(button).toBeNull();
   expect(document.body.innerHTML).not.toContain("undefined");
+});
+
+it("offers the last changed template first", async () => {
+  templates = [
+    { id: "t1", name: "Oldest", updated_at: "2026-12-24T10:00:00Z" },
+    { id: "t2", name: "Changed", updated_at: "2026-12-25T10:00:00.5Z" },
+    { id: "t3", name: "New", updated_at: "2026-12-25T10:00:00Z" }
+  ];
+  await open({ submitters: [] });
+  [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "New Submission")!.click();
+  await settle();
+
+  const options = [...document.querySelectorAll("select option")].map((option) => option.textContent);
+  expect(options).toEqual(["Select a template", "Changed", "New", "Oldest"]);
 });

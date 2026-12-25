@@ -245,8 +245,7 @@
     "submitters": "Подписанты",
     "thisMonth": "В этом месяце",
     "recentActivity": "Последняя активность",
-    "noActivity": "Нет недавней активности",
-    "active": "активных"
+    "noActivity": "Нет недавней активности"
   },
   "submissionStatus": {
     "title": "Статус документа",

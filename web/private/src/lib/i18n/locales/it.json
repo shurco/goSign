@@ -245,8 +245,7 @@
     "submitters": "Firmatari",
     "thisMonth": "Questo mese",
     "recentActivity": "Attività recente",
-    "noActivity": "Nessuna attività recente",
-    "active": "attivi"
+    "noActivity": "Nessuna attività recente"
   },
   "submissionStatus": {
     "title": "Stato del documento",

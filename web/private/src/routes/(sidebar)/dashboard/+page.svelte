@@ -34,7 +34,6 @@
     pending_submissions: number;
     completed_submissions: number;
     total_templates: number;
-    active_templates: number;
     total_submitters: number;
   }
 
@@ -43,7 +42,6 @@
     pending_submissions: 0,
     completed_submissions: 0,
     total_templates: 0,
-    active_templates: 0,
     total_submitters: 0
   });
 
@@ -190,7 +188,6 @@
       <div class="widget-body">
         <h4 class="widget-title text-overline">{t("dashboard.totalTemplates")}</h4>
         <div class="widget-value tone-accent">{stats.total_templates}</div>
-        <div class="widget-subtitle">{stats.active_templates || 0} {t("dashboard.active")}</div>
       </div>
       <SvgIcon name="templates" class="widget-icon" />
     </div>

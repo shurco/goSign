@@ -245,8 +245,7 @@
     "submitters": "Submitters",
     "thisMonth": "This month",
     "recentActivity": "Recent Activity",
-    "noActivity": "No recent activity",
-    "active": "active"
+    "noActivity": "No recent activity"
   },
   "submissionStatus": {
     "title": "Document status",

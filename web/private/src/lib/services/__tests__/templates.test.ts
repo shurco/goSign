@@ -4,45 +4,75 @@ import { loadTemplates } from "../templates";
 const apiGet = vi.hoisted(() => vi.fn());
 vi.mock("@/services/api", () => ({ apiGet }));
 
-let stored: { id: string }[];
+let stored: string[];
 let limit: number;
+/** Changes the stored templates after the answer with this number, counted from 1. */
+let afterAnswer: (request: number) => void;
 
 beforeEach(() => {
   // The server cuts the limit and says so.
   limit = 100;
+  afterAnswer = () => {};
   apiGet.mockReset().mockImplementation(async (path: string) => {
     const offset = Number(new URL(path, "http://localhost").searchParams.get("offset"));
-    return { data: { items: stored.slice(offset, offset + limit), total: stored.length, limit, offset } };
+    const items = stored.slice(offset, offset + limit).map((id) => ({ id }));
+    const data = { items, total: stored.length, limit, offset };
+    afterAnswer(apiGet.mock.calls.length);
+    return { data };
   });
 });
 
-const templates = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `t${i}` }));
+const names = (count: number) => Array.from({ length: count }, (_, i) => `t${i}`);
+const remove = (id: string) => (stored = stored.filter((other) => other !== id));
+const load = async () => (await loadTemplates()).map((template) => template.id);
 
-it.each([
-  [0, 1],
-  [100, 1],
-  [250, 3]
-])("loads %d templates with %d requests", async (count, requests) => {
-  stored = templates(count);
+it.each([0, 1, 99, 100, 199, 205])("loads %d templates", async (count) => {
+  stored = names(count);
 
-  expect(await loadTemplates()).toEqual(stored);
-  expect(apiGet).toHaveBeenCalledTimes(requests);
+  expect(await load()).toEqual(stored);
+  expect(apiGet.mock.calls.length).toBeLessThanOrEqual(3);
 });
 
 it("follows a server with a smaller limit", async () => {
   limit = 30;
-  stored = templates(70);
+  stored = names(70);
 
-  expect(await loadTemplates()).toEqual(stored);
+  expect(await load()).toEqual(stored);
 });
 
-// A list with the same key twice breaks the page.
-it("takes a template that has moved to the next page once", async () => {
-  limit = 1;
-  const answers = [["a"], ["a"], ["b"]];
-  apiGet.mockImplementation(async () => ({
-    data: { items: answers.shift()!.map((id) => ({ id })), total: 3, limit }
-  }));
+// The rows after a deleted one move to the front, over the border of the pages.
+it.each([
+  ["a deletion", () => remove("t5")],
+  ["the last known template deleted", () => remove("t99")],
+  [
+    "a deletion and an addition",
+    () => {
+      remove("t5");
+      stored = [...stored, "new"];
+    }
+  ],
+  ["many deletions", () => names(150).forEach(remove)]
+])("shows every template after %s between two pages", async (_name, change) => {
+  stored = names(205);
+  afterAnswer = (request) => request === 1 && change();
 
-  expect(await loadTemplates()).toEqual([{ id: "a" }, { id: "b" }]);
+  expect(await load()).toEqual(stored);
+});
+
+it("ends when the list never stops changing", async () => {
+  stored = names(1000);
+  afterAnswer = (request) => remove(`t${request}`);
+
+  const loaded = await load();
+  expect(new Set(loaded).size).toBe(loaded.length); // the same key twice breaks the page
+  expect(loaded.length).toBeGreaterThan(900);
+  expect(apiGet.mock.calls.length).toBeLessThan(50);
+});
+
+it("ends with a server that gives one template at a time", async () => {
+  limit = 1;
+  stored = names(3);
+
+  expect(await load()).toEqual(stored);
+  expect(apiGet.mock.calls.length).toBeLessThan(15);
 });
