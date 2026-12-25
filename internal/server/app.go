@@ -96,7 +96,7 @@ func newApp(d deps) *fiber.App {
 		Submissions:    api.NewSubmissionHandler(submissionRepo, submissionService),
 		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
-		Templates:      api.NewTemplateHandler(templateQueries),
+		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
 		Webhooks:       api.NewWebhookHandler(webhookQueries),
 		Settings:       api.NewSettingsHandler(d.notifications, d.worker, settingQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),

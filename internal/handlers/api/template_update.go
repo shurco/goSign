@@ -100,6 +100,13 @@ func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
 		}
 	}
 
+	if patch == (queries.TemplateUpdatePatch{}) {
+		if _, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, templateID); err != nil {
+			return queryFailure(c, err, "Template not found", "Failed to retrieve template")
+		}
+		return webutil.Response(c, fiber.StatusBadRequest, "Nothing to update", nil)
+	}
+
 	err = h.templateQueries.UpdateTemplatePatch(c.Context(), authz.From(c).OrgID, templateID, patch)
 	if errors.Is(err, queries.ErrForeignAttachment) {
 		return webutil.Response(c, fiber.StatusBadRequest, "The schema has a page that does not belong to the template", nil)

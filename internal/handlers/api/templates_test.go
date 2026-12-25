@@ -13,7 +13,7 @@ import (
 )
 
 func TestTemplateHandler_ValidationAndAuth(t *testing.T) {
-	h := NewTemplateHandler(nil)
+	h := NewTemplateHandler(nil, nil)
 
 	tests := []struct {
 		name         string

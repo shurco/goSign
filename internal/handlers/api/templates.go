@@ -10,6 +10,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/services/field"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -17,11 +18,12 @@ import (
 // TemplateHandler handles requests to templates
 type TemplateHandler struct {
 	templateQueries *queries.TemplateQueries
+	cloner          *services.TemplateCloner
 }
 
 // NewTemplateHandler creates new handler
-func NewTemplateHandler(templateQueries *queries.TemplateQueries) *TemplateHandler {
-	return &TemplateHandler{templateQueries: templateQueries}
+func NewTemplateHandler(templateQueries *queries.TemplateQueries, cloner *services.TemplateCloner) *TemplateHandler {
+	return &TemplateHandler{templateQueries: templateQueries, cloner: cloner}
 }
 
 // Get returns a template of the organization
@@ -96,6 +98,62 @@ func (h *TemplateHandler) Create(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusCreated, "template", template)
 }
 
+// CopyTemplateRequest request body for copying a template
+type CopyTemplateRequest struct {
+	Name string `json:"name" validate:"required,max=255"`
+}
+
+// Copy makes a copy of a template
+// @Summary Copy template
+// @Description Makes a copy in the same folder. It has its own pages, so a change of one template does not touch the other. It is not a favorite.
+// @Tags templates
+// @Accept json
+// @Produce json
+// @Param id path string true "Template ID"
+// @Param body body CopyTemplateRequest true "Name of the copy"
+// @Success 201 {object} models.Template
+// @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Router /v1/templates/{id}/copy [post]
+func (h *TemplateHandler) Copy(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	var req CopyTemplateRequest
+	if err := parseAndValidateJSON(c, &req); err != nil {
+		return err
+	}
+
+	template, err := h.cloner.CloneTemplate(c.Context(), authz.From(c).OrgID, id, req.Name)
+	if err != nil {
+		return queryFailure(c, err, "Template not found", "Failed to copy template")
+	}
+
+	return webutil.Response(c, fiber.StatusCreated, "template", template)
+}
+
+// Delete deletes a template
+// @Summary Delete template
+// @Description Nobody can use the template any more. The documents that were made from it still open.
+// @Tags templates
+// @Param id path string true "Template ID"
+// @Success 200 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Router /v1/templates/{id} [delete]
+func (h *TemplateHandler) Delete(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+
+	if err := h.templateQueries.ArchiveTemplate(c.Context(), authz.From(c).OrgID, id); err != nil {
+		return queryFailure(c, err, "Template not found", "Failed to delete template")
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "Template deleted", map[string]string{"id": id})
+}
+
 // ValidateConditionsRequest request body for validating conditions
 type ValidateConditionsRequest struct {
 	Fields []models.Field `json:"fields" validate:"required"`
@@ -161,8 +219,11 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	// Template movement (specific pattern before /:id)
 	router.Put("/:template_id/move", write, h.MoveTemplate)
 
+	router.Post("/:id/copy", write, h.Copy)
+
 	router.Get("/", read, h.List)
 	router.Post("/", write, h.Create)
 	router.Get("/:id", read, h.Get)
 	router.Put("/:id", write, h.UpdateTemplate)
+	router.Delete("/:id", write, h.Delete)
 }

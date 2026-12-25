@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -20,7 +19,6 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/notification"
 )
 
@@ -206,10 +204,7 @@ func TestDocuments_ViewerGetsNoSigningLinks(t *testing.T) {
 }
 
 func TestDocuments_KeyGetsFinishedPDF(t *testing.T) {
-	useDataDir(t)
-	if err := os.CopyFS(appdir.LcPages(), os.DirFS("../../fixtures/pages")); err != nil {
-		t.Fatalf("copy pages: %v", err)
-	}
+	useFixturePages(t)
 	d := testDeps(t)
 	files, err := assets.EnsureOnDisk(t.TempDir())
 	if err != nil {
