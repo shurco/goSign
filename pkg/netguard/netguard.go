@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -40,7 +41,7 @@ var (
 
 // Allow returns the policy that also allows these networks, except the metadata of clouds.
 func (p Policy) Allow(nets ...netip.Prefix) Policy {
-	p.allowed = nets
+	p.allowed = slices.Concat(p.allowed, nets)
 	return p
 }
 
