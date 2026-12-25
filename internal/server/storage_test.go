@@ -176,6 +176,7 @@ var sameStorage = map[string]func(*storageForm){
 	"same":             func(*storageForm) {},
 	"slash at the end": func(f *storageForm) { f.Endpoint += "/" },
 	"empty access key": func(f *storageForm) { f.KeyID = "" }, // the page does not know it
+	"new secret":       func(f *storageForm) { f.KeyID, f.Secret = "", "hidden-new" },
 }
 
 func otherStorage(address string) map[string]func(*storageForm) {

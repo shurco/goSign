@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -30,13 +32,37 @@ type S3Config struct {
 	Endpoint        string // the URL of MinIO or another S3-compatible storage, empty for AWS
 }
 
+var regionName = regexp.MustCompile(`^[A-Za-z0-9-]*$`)
+
+// CheckAddress tells what is wrong with a region or an endpoint, both of which can be empty. The
+// region becomes a part of the host at AWS. A path in the endpoint would be lost without a word.
+func CheckAddress(region, endpoint string) error {
+	if !regionName.MatchString(region) {
+		return errors.New("the region may have only letters, digits and hyphens")
+	}
+	if endpoint == "" {
+		return nil
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
+		return errors.New("the address of the storage is not a valid URL")
+	}
+	if u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("the address of the storage may have only a host and a port")
+	}
+	return nil
+}
+
 // NewS3Storage creates new S3 storage
 func NewS3Storage(ctx context.Context, cfg S3Config) (*S3Storage, error) {
+	if err := CheckAddress(cfg.Region, cfg.Endpoint); err != nil {
+		return nil, err
+	}
 	if cfg.Region == "" {
 		cfg.Region = "us-east-1"
 	}
 	endpoint, err := url.Parse(cmp.Or(cfg.Endpoint, fmt.Sprintf("https://s3.%s.amazonaws.com", cfg.Region)))
-	if err != nil || endpoint.Host == "" {
+	if err != nil {
 		return nil, errors.New("the address of the storage is not a valid URL")
 	}
 

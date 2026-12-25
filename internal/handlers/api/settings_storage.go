@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -49,6 +50,14 @@ func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
 	}
 
+	var endpoint string
+	if req.Endpoint != nil {
+		endpoint = storageAddress(*req.Endpoint)
+	}
+	if err := storage.CheckAddress(req.Region, endpoint); err != nil {
+		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeValidationFailed, err.Error())
+	}
+
 	// Only what the request has: the other fields stay
 	patch := map[string]any{"provider": req.Provider}
 	if req.Bucket != "" {
@@ -58,7 +67,7 @@ func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 		patch["region"] = req.Region
 	}
 	if req.Endpoint != nil {
-		patch["endpoint"] = storageAddress(*req.Endpoint)
+		patch["endpoint"] = endpoint
 	}
 	if req.AccessKeyID = strings.TrimSpace(req.AccessKeyID); req.AccessKeyID != "" {
 		patch["access_key_id"] = req.AccessKeyID
@@ -157,7 +166,7 @@ func checkStorage(ctx context.Context, config storage.Config) (warning string, e
 // the form it would be used where nobody has entered it.
 func (h *SettingsHandler) testStorageConfig(ctx context.Context, req TestStorageRequest) (storage.Config, error) {
 	endpoint, keyID, secret := storageAddress(req.Endpoint), strings.TrimSpace(req.AccessKeyID), req.SecretAccessKey
-	if secret == "" {
+	if secret == "" || keyID == "" {
 		settings, err := h.settingQueries.GetAllGlobalSettings(ctx)
 		if err != nil {
 			return storage.Config{}, err
@@ -165,7 +174,7 @@ func (h *SettingsHandler) testStorageConfig(ctx context.Context, req TestStorage
 		saved := settings["storage"]
 		if sameStorage(saved, endpoint, keyID) {
 			keyID = utils.GetStringFromMap(saved, "access_key_id", "")
-			secret = utils.GetStringFromMap(saved, "secret_access_key", "")
+			secret = cmp.Or(secret, utils.GetStringFromMap(saved, "secret_access_key", ""))
 		}
 	}
 	return storage.Config{
