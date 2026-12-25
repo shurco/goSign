@@ -126,6 +126,8 @@ services:
       GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
       GOSIGN_DEV_MODE: "false"
       GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
+      # The same key for the server and the worker: it encrypts the secrets in the database.
+      GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
       GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=10"
       GOSIGN_REDIS_ADDRESS: "redis:6379"
       GOSIGN_REDIS_PASSWORD: "${REDIS_PASSWORD:-redisPassword}"
@@ -166,6 +168,8 @@ services:
         condition: service_completed_successfully
     environment:
       GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
+      # The same key for the server and the worker: it encrypts the secrets in the database.
+      GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
       GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=8"
       GOSIGN_WORKER_GRPC_ADDR: "0.0.0.0:8089"
       GOSIGN_APP_URL: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"

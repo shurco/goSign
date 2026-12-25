@@ -41,7 +41,6 @@ type UserRecord struct {
 	Role            int
 	EmailVerified   bool
 	EmailVerifiedAt *time.Time
-	OTPSecret       string
 	OTPEnabled      bool
 	SessionVersion  int
 	CreatedAt       time.Time
@@ -164,14 +163,14 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
 		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
-		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret, 
+		       email_verified, email_verified_at,
 		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
 		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
 		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPSecret, &user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
+		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
@@ -184,14 +183,14 @@ func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserReco
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
 		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
-		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret,
+		       email_verified, email_verified_at,
 		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
 		WHERE id = $1 AND archived_at IS NULL
 	`, userID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
 		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPSecret, &user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
+		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by ID: %w", err)
@@ -244,7 +243,7 @@ func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
 	return nil
 }
 
-// CreateEmailVerificationToken creates an email verification token
+// CreateEmailVerificationToken creates an email verification token. The database keeps only its hash.
 func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
 	token, err := generateSecureToken(32)
 	if err != nil {
@@ -255,7 +254,7 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 	_, err = q.pool.Exec(ctx, `
 		INSERT INTO email_verification_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())
-	`, userID, token, expiresAt)
+	`, userID, hashToken(token), expiresAt)
 	if err != nil {
 		return "", fmt.Errorf("failed to create email verification token: %w", err)
 	}
@@ -294,7 +293,7 @@ func (q *UserQueries) ValidateEmailVerificationToken(ctx context.Context, token 
 		SELECT user_id, expires_at, used_at
 		FROM email_verification_token
 		WHERE token = $1
-	`, token).Scan(&userID, &expiresAt, &usedAt)
+	`, hashToken(token)).Scan(&userID, &expiresAt, &usedAt)
 	if err != nil {
 		return "", fmt.Errorf("invalid or expired token: %w", err)
 	}
@@ -316,7 +315,7 @@ func (q *UserQueries) MarkEmailVerificationTokenAsUsed(ctx context.Context, toke
 		UPDATE email_verification_token
 		SET used_at = NOW()
 		WHERE token = $1
-	`, token)
+	`, hashToken(token))
 	if err != nil {
 		return fmt.Errorf("failed to mark token as used: %w", err)
 	}
@@ -364,7 +363,7 @@ func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, prov
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
 		SELECT u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), u.email, u.password, u.role,
-		       u.email_verified, u.email_verified_at, COALESCE((u.otp_secret->>'secret')::text, '') as otp_secret,
+		       u.email_verified, u.email_verified_at,
 		       u.otp_enabled, u.session_version, u.created_at, u.updated_at
 		FROM "user" u
 		JOIN oauth_account oa ON oa.user_id = u.id
@@ -372,7 +371,7 @@ func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, prov
 	`, provider, providerUserID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
 		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPSecret, &user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
+		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by OAuth provider: %w", err)

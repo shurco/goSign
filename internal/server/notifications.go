@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/notification"
 	"github.com/shurco/gosign/pkg/utils"
 )
@@ -15,7 +16,10 @@ func initNotificationService(settingQueries *queries.SettingQueries) *notificati
 	svc := notification.NewService()
 	ctx := context.Background()
 
-	if smtpMap, err := settingQueries.GetGlobalSetting(ctx, "smtp"); err == nil && utils.GetStringFromMap(smtpMap, "provider", "smtp") == "smtp" {
+	smtpMap, err := settingQueries.GetGlobalSetting(ctx, "smtp")
+	if err != nil {
+		logging.Log.Warn().Err(err).Msg("Email is not configured")
+	} else if utils.GetStringFromMap(smtpMap, "provider", "smtp") == "smtp" {
 		port, _ := strconv.Atoi(utils.GetStringFromMap(smtpMap, "smtp_port", "1025"))
 		if port == 0 {
 			port = 1025
@@ -30,7 +34,10 @@ func initNotificationService(settingQueries *queries.SettingQueries) *notificati
 		}))
 	}
 
-	if smsMap, err := settingQueries.GetGlobalSetting(ctx, "sms"); err == nil && utils.GetBoolFromMap(smsMap, "twilio_enabled", false) {
+	smsMap, err := settingQueries.GetGlobalSetting(ctx, "sms")
+	if err != nil {
+		logging.Log.Warn().Err(err).Msg("SMS is not configured")
+	} else if utils.GetBoolFromMap(smsMap, "twilio_enabled", false) {
 		svc.RegisterProvider(notification.NewSMSProvider(notification.TwilioConfig{
 			AccountSID: utils.GetStringFromMap(smsMap, "twilio_account_sid", ""),
 			AuthToken:  utils.GetStringFromMap(smsMap, "twilio_auth_token", ""),

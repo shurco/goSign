@@ -15,6 +15,7 @@ import (
 
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -261,7 +262,10 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	receiver := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { hooks <- r.URL.Path }))
 	t.Cleanup(receiver.Close)
 	for _, id := range []string{org, live} {
-		app.exec(t, `INSERT INTO webhook (organization_id, url, events, secret, enabled) VALUES ($1, $2, '["*"]', 's', true)`, id, receiver.URL+"/"+id)
+		hook := &models.Webhook{URL: receiver.URL + "/" + id, Events: []string{"*"}, Secret: "s", Enabled: true}
+		if err := queries.NewWebhookQueries(app.pool).CreateWebhook(t.Context(), id, hook); err != nil {
+			t.Fatalf("create webhook: %v", err)
+		}
 	}
 	app.exec(t, `UPDATE template SET organization_id = $1, folder_id = NULL WHERE id = $2`, org, fixtureTemplate)
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)

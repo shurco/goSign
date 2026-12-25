@@ -174,8 +174,11 @@ func SignIn(c fiber.Ctx) error {
 		}
 
 		// Validate TOTP code
-		valid := totp.Validate(request.Code, user.OTPSecret)
-		if !valid {
+		secret, err := queries.DB.GetOTPSecret(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		if !totp.Validate(request.Code, secret) {
 			return errInvalid2FACode
 		}
 	}

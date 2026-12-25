@@ -49,9 +49,10 @@ func TestInitNotificationService_Email(t *testing.T) {
 	}
 
 	// Settings saved without a provider work after a restart as they did when they were saved.
-	if _, err := pool.Exec(t.Context(), `
-		UPDATE setting SET value = (value || '{"smtp_pass":"pass"}') - 'provider' WHERE key = 'smtp'
-	`); err != nil {
+	if _, err := settings.PatchGlobalSetting(t.Context(), "smtp", map[string]any{"smtp_pass": "pass"}, "email"); err != nil {
+		t.Fatalf("save password: %v", err)
+	}
+	if _, err := pool.Exec(t.Context(), `UPDATE setting SET value = value - 'provider' WHERE key = 'smtp'`); err != nil {
 		t.Fatalf("remove provider: %v", err)
 	}
 	assertCanSend("no provider", true)

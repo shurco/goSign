@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/pkg/logging"
 )
 
 // SettingQueries handles global settings database operations
@@ -20,7 +22,8 @@ func NewSettingQueries(pool *pgxpool.Pool) *SettingQueries {
 	return &SettingQueries{pool: pool}
 }
 
-// GetGlobalSetting retrieves a global setting by key
+// GetGlobalSetting retrieves a global setting by key. The error tells if a secret in it cannot be
+// read: then there is no setting to work with.
 func (q *SettingQueries) GetGlobalSetting(ctx context.Context, key string) (map[string]any, error) {
 	var valueJSON []byte
 	err := q.pool.QueryRow(ctx, `
@@ -36,11 +39,15 @@ func (q *SettingQueries) GetGlobalSetting(ctx context.Context, key string) (map[
 	if err := json.Unmarshal(valueJSON, &value); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal setting value: %w", err)
 	}
+	if err := openSetting(key, value); err != nil {
+		return nil, err
+	}
 
 	return value, nil
 }
 
-// GetAllGlobalSettings retrieves all global settings grouped by category
+// GetAllGlobalSettings retrieves all global settings grouped by category. A secret that cannot be
+// read is empty, so that the administrator can open the page and enter it again.
 func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]map[string]any, error) {
 	rows, err := q.pool.Query(ctx, `
 		SELECT key, value, category
@@ -65,6 +72,9 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 		if err := json.Unmarshal(valueJSON, &value); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal setting value: %w", err)
 		}
+		if err := openSetting(key, value); err != nil {
+			logging.Log.Warn().Err(err).Send()
+		}
 
 		result[key] = value
 	}
@@ -73,9 +83,14 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 }
 
 // PatchGlobalSetting writes the given fields over a global setting and returns the stored value.
-// One statement keeps the other fields, also when two changes come at the same time.
+// One statement keeps the other fields, also when two changes come at the same time. A stored
+// secret that cannot be read stays in the database and is empty in the returned value.
 func (q *SettingQueries) PatchGlobalSetting(ctx context.Context, key string, patch map[string]any, category string) (map[string]any, error) {
-	patchJSON, err := json.Marshal(patch)
+	sealed, err := sealSetting(key, patch)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encrypt setting value: %w", err)
+	}
+	patchJSON, err := json.Marshal(sealed)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal setting value: %w", err)
 	}
@@ -96,6 +111,9 @@ func (q *SettingQueries) PatchGlobalSetting(ctx context.Context, key string, pat
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to save global setting: %w", err)
+	}
+	if err := openSetting(key, value); err != nil {
+		logging.Log.Warn().Err(err).Send()
 	}
 	return value, nil
 }

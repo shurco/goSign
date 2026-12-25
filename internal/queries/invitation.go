@@ -2,8 +2,6 @@ package queries
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"time"
 
@@ -31,12 +29,6 @@ func lowerEmail(expr string) string {
 const openInvitation = `i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
 		AND o.id = i.organization_id AND o.archived_at IS NULL`
 
-// hashInvitationToken returns what the database keeps of an invitation token
-func hashInvitationToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
-}
-
 // CreateOrganizationInvitation stores the invitation and fills its other fields. An earlier one
 // for the address, whatever has become of it, is replaced: its link stops working. It gives
 // pgx.ErrNoRows if there is no such organization or it is archived.
@@ -48,7 +40,7 @@ func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, 
 		SET role = EXCLUDED.role, token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at,
 		    invited_by_id = EXCLUDED.invited_by_id, created_at = now(), accepted_at = NULL
 		RETURNING id, organization_id, email, created_at
-	`, orgID, invitation.Email, invitation.Role, hashInvitationToken(invitation.Token), invitation.ExpiresAt, invitation.InvitedByID,
+	`, orgID, invitation.Email, invitation.Role, hashToken(invitation.Token), invitation.ExpiresAt, invitation.InvitedByID,
 	).Scan(&invitation.ID, &invitation.OrganizationID, &invitation.Email, &invitation.CreatedAt)
 }
 
@@ -59,7 +51,7 @@ func (q *OrganizationQueries) GetOrganizationInvitation(ctx context.Context, tok
 		SELECT i.email, i.role, o.name, concat_ws(' ', NULLIF(u.first_name, ''), NULLIF(u.last_name, '')), i.expires_at
 		FROM organization_invitation i, organization o, "user" u
 		WHERE `+openInvitation+` AND u.id = i.invited_by_id
-	`, hashInvitationToken(token)).Scan(&details.Email, &details.Role, &details.OrganizationName, &details.InvitedBy, &details.ExpiresAt)
+	`, hashToken(token)).Scan(&details.Email, &details.Role, &details.OrganizationName, &details.InvitedBy, &details.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrInvitationInvalid
 	}
@@ -76,7 +68,7 @@ func (q *OrganizationQueries) CheckOrganizationInvitation(ctx context.Context, t
 	err := q.QueryRow(ctx, `
 		SELECT `+lowerEmail("i.email")+` = `+lowerEmail("$2")+`
 		FROM organization_invitation i, organization o
-		WHERE `+openInvitation, hashInvitationToken(token), email).Scan(&sameEmail)
+		WHERE `+openInvitation, hashToken(token), email).Scan(&sameEmail)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrInvitationInvalid
 	}
@@ -113,7 +105,7 @@ func acceptInvitation(ctx context.Context, tx pgx.Tx, token, userID string) (Acc
 		sameEmail bool
 		role      models.OrganizationRole
 	)
-	hash := hashInvitationToken(token)
+	hash := hashToken(token)
 
 	// The same lock as in changeMember: nobody archives the organization until the member is in it.
 	err := tx.QueryRow(ctx, `

@@ -56,6 +56,8 @@ Create the configuration and replace every `change_me_in_production` in it. `ope
 cp .env.example .env
 ```
 
+Set `GOSIGN_SECRET_KEY` to the output of `openssl rand -base64 32`. The key encrypts the SMTP password and the other secrets in the database. Keep a copy of it, apart from the database backups: without the key you have to enter every secret again.
+
 Start the stack:
 
 ```bash
@@ -140,6 +142,10 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
+
+`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). Enter the SMTP password, the Twilio token, the storage key, the MaxMind key and the webhook secrets again after the upgrade: goSign does not use the ones that were stored without encryption. Users with two-factor authentication must turn it off before the upgrade and on again after it. Links for password reset and email verification that were sent before stop working.
+
+The backup above has the key in `env` and the database in `gosign.sql`. Store the two files in different places.
 
 The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it. If you have your own compose file or start the binaries yourself, add it.
 
@@ -302,7 +308,7 @@ You need:
 ### Backend
 
 ```bash
-cp .env.example .env
+cp .env.example .env            # set GOSIGN_SECRET_KEY in it
 docker compose -f compose.dev.yaml up -d postgres redis
 ./scripts/migration up
 
@@ -387,6 +393,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | Variable | Default | Description |
 | --- | --- | --- |
 | `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
+| `GOSIGN_SECRET_KEY` | none, required | Key that encrypts the secrets in the database, 32 bytes in base64. Make one with `openssl rand -base64 32`. The server and the worker need the same key and do not start with another one |
 | `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
 | `GOSIGN_APP_URL` | none, required | Public address of the web app with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
@@ -398,7 +405,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
 | `GOSIGN_DATA_DIR` | folder of the binary | Where documents and the GeoLite2 database are stored |
 
-`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_WORKER_GRPC_TOKEN`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
 
 ## API
 

@@ -58,7 +58,8 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 					"smtp_user":  utils.GetStringFromMap(smtpMap, "smtp_user", ""),
 					"from_email": utils.GetStringFromMap(smtpMap, "from_email", ""),
 					"from_name":  utils.GetStringFromMap(smtpMap, "from_name", ""),
-					// hide smtp_pass
+					// the password is hidden
+					"smtp_pass_set": utils.GetStringFromMap(smtpMap, "smtp_pass", "") != "",
 				}
 			}
 
@@ -78,7 +79,8 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 					"provider": utils.GetStringFromMap(storageMap, "provider", ""),
 					"bucket":   utils.GetStringFromMap(storageMap, "bucket", ""),
 					"region":   utils.GetStringFromMap(storageMap, "region", ""),
-					// hide access_key_id and secret_access_key
+					// access_key_id and secret_access_key are hidden
+					"secret_access_key_set": utils.GetStringFromMap(storageMap, "secret_access_key", "") != "",
 				}
 			}
 
@@ -105,7 +107,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		if _, ok := safSettings["email"]; !ok {
 			safSettings["email"] = map[string]any{
 				"provider": "", "smtp_host": "", "smtp_port": "", "smtp_user": "",
-				"from_email": "", "from_name": "",
+				"from_email": "", "from_name": "", "smtp_pass_set": false,
 			}
 		}
 		if _, ok := safSettings["sms"]; !ok {
@@ -116,7 +118,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		}
 		if _, ok := safSettings["storage"]; !ok {
 			safSettings["storage"] = map[string]any{
-				"provider": "", "bucket": "", "region": "",
+				"provider": "", "bucket": "", "region": "", "secret_access_key_set": false,
 			}
 		}
 		if _, ok := safSettings["geolocation"]; !ok {

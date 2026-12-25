@@ -1,0 +1,110 @@
+package queries
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"maps"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/internal/secrets"
+)
+
+// secretFields are the fields of global settings that the database keeps encrypted.
+var secretFields = []string{"smtp_pass", "twilio_auth_token", "secret_access_key", "maxmind_license_key"}
+
+// secretKeyCheck is the setting that shows whether the key is the one of the first start.
+const secretKeyCheck = "secret_key_check"
+
+// CheckSecretKey tells whether the database was encrypted with the key of this process, so that a
+// wrong one is found before anything is written with it. The first process that starts stores the
+// check record, the others compare.
+func CheckSecretKey(ctx context.Context, pool *pgxpool.Pool) error {
+	check, err := secrets.Encrypt([]byte(secretKeyCheck))
+	if err != nil {
+		return err
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO setting (key, value, category) VALUES ($1, jsonb_build_object('value', $2::text), 'system')
+		ON CONFLICT (key) DO NOTHING
+	`, secretKeyCheck, check); err != nil {
+		return fmt.Errorf("queries: store the check of the secret key: %w", err)
+	}
+
+	var stored string
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(value->>'value', '') FROM setting WHERE key = $1`, secretKeyCheck).Scan(&stored); err != nil {
+		return fmt.Errorf("queries: read the check of the secret key: %w", err)
+	}
+	if _, err := secrets.Decrypt(stored); err != nil {
+		return fmt.Errorf("GOSIGN_SECRET_KEY is not the key that this database was first started with. Set that key. If it is lost, delete the record %s from the table setting and enter all secrets again", secretKeyCheck)
+	}
+	return nil
+}
+
+// sealSecret returns what the database keeps of a secret. An empty one stays empty.
+func sealSecret(secret string) (string, error) {
+	if secret == "" {
+		return "", nil
+	}
+	return secrets.Encrypt([]byte(secret))
+}
+
+// openSecret is the reverse of sealSecret. The error names the place of the secret, not its value.
+func openSecret(table, record, stored string) (string, error) {
+	if stored == "" {
+		return "", nil
+	}
+	secret, err := secrets.Decrypt(stored)
+	if err != nil {
+		return "", fmt.Errorf("the secret in the table %s, record %s, cannot be read, enter it again: %w", table, record, err)
+	}
+	return string(secret), nil
+}
+
+// sealSetting returns the fields of a global setting with the secrets encrypted.
+func sealSetting(key string, value map[string]any) (map[string]any, error) {
+	sealed := maps.Clone(value)
+	for _, field := range secretFields {
+		v, ok := value[field]
+		if !ok {
+			continue
+		}
+		secret, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("%s.%s must be a string", key, field)
+		}
+		stored, err := sealSecret(secret)
+		if err != nil {
+			return nil, err
+		}
+		sealed[field] = stored
+	}
+	return sealed, nil
+}
+
+// openSetting decrypts the secrets of a global setting in place. One that cannot be read becomes
+// empty, and the error names it.
+func openSetting(key string, value map[string]any) error {
+	var unreadable []error
+	for _, field := range secretFields {
+		stored, ok := value[field].(string)
+		if !ok {
+			continue
+		}
+		secret, err := openSecret("setting", key+"."+field, stored)
+		if err != nil {
+			unreadable = append(unreadable, err)
+		}
+		value[field] = secret
+	}
+	return errors.Join(unreadable...)
+}
+
+// hashToken returns what the database keeps of a token that a link in an email has.
+func hashToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}

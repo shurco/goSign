@@ -15,6 +15,7 @@ import (
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/postgres"
@@ -68,6 +69,14 @@ func Run() error {
 
 	// migrations are applied externally (scripts/migration or migrate container)
 	if err := queries.CheckSchema(context.Background(), pool); err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	if err := secrets.SetKey(cfg.SecretKey); err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	if err := queries.CheckSecretKey(context.Background(), pool); err != nil {
 		log.Err(err).Send()
 		return err
 	}

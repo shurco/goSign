@@ -31,7 +31,7 @@ var noOrganization = map[string][]string{
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
 		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
 		"UserQueries.HasRecentPasswordResetToken", "UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
-		"UserQueries.Enable2FA", "UserQueries.Disable2FA",
+		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA",
 	},
 	"finds the organization of a user": {
 		"UserQueries.ResolveSession",
