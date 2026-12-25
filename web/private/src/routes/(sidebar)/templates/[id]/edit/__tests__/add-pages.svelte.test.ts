@@ -1,5 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/services/api";
 import EditPage from "../+page.svelte";
 
 // jsdom has no Web Animations API, which the modal transition uses
@@ -37,7 +38,15 @@ vi.mock("@/services/api", () => ({
     return new Promise(() => {}); // the upload is still running when a test ends
   },
   apiUrl: (path: string) => path,
-  extractErrorMessage: (data: { message: string }) => data.message
+  extractErrorMessage: (data: { message: string }) => data.message,
+  ApiError: class extends Error {
+    constructor(
+      public status: number,
+      message: string
+    ) {
+      super(message);
+    }
+  }
 }));
 
 const fieldRows = () => document.querySelectorAll("[data-uuid]").length;
@@ -245,11 +254,11 @@ describe("template editor: add pages", () => {
 it("shows no editor for a template that is not there", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   loaded = () => {
-    throw new Error("Template not found");
+    throw new ApiError(404, "Template not found");
   };
   const component = mount(EditPage, { target: document.body });
 
-  await vi.waitFor(() => expect(document.body.textContent).toContain("Template not found"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Not found"));
   expect(document.querySelector('input[type="file"]')).toBeNull();
   unmount(component);
 });

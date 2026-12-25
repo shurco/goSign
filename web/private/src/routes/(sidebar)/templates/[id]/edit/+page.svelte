@@ -11,7 +11,7 @@
   import LoadingSpinner from "@/components/ui/LoadingSpinner.svelte";
   import FormModal from "@/components/common/FormModal.svelte";
   import type { Template } from "@/models";
-  import { apiGet, apiPost, extractErrorMessage } from "@/services/api";
+  import { ApiError, apiGet, apiPost, extractErrorMessage } from "@/services/api";
   import { fetchWithAuth } from "@/utils/auth";
   import { fileToBase64Payload } from "@/utils/file";
   import { dedupeFields, findField, removeDocument } from "@/utils/template-fields";
@@ -213,7 +213,7 @@
       applyLoadedTemplate(res.data);
     } catch (error: any) {
       console.error("Failed to load template:", error);
-      loadError = error?.message || t("errors.notFound");
+      loadError = error instanceof ApiError && error.status === 404 ? t("errors.notFound") : error?.message;
     }
 
     try {
