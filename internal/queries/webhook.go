@@ -3,7 +3,6 @@ package queries
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -13,7 +12,7 @@ import (
 )
 
 // webhookColumns leave out the secret: only a delivery needs it.
-const webhookColumns = `id, organization_id, url, events, enabled, last_triggered_at, failure_count, created_at, updated_at`
+const webhookColumns = `id, organization_id, url, events, enabled, last_triggered_at, failure_count, created_at, updated_at, secret <> ''`
 
 // WebhookQueries keeps the webhooks of organizations.
 type WebhookQueries struct {
@@ -41,6 +40,7 @@ func scanWebhook(row pgx.Row, more ...any) (*models.Webhook, error) {
 		&webhook.FailureCount,
 		&webhook.CreatedAt,
 		&webhook.UpdatedAt,
+		&webhook.SecretSet,
 	}, more...)...); err != nil {
 		return nil, err
 	}
@@ -110,6 +110,7 @@ func (q *WebhookQueries) CreateWebhook(ctx context.Context, orgID string, webhoo
 	if err := row.Scan(&webhook.ID, &webhook.OrganizationID, &webhook.CreatedAt, &webhook.UpdatedAt); err != nil {
 		return fmt.Errorf("queries: create webhook: %w", err)
 	}
+	webhook.SecretSet = webhook.Secret != ""
 	return nil
 }
 
@@ -143,49 +144,39 @@ func (q *WebhookQueries) DeleteWebhook(ctx context.Context, orgID, id string) er
 	return changeOne(ctx, q.pool, `DELETE FROM webhook WHERE id = $1 AND organization_id = $2`, id, orgID)
 }
 
-// EnabledWebhooksForEvent returns the enabled webhooks of the organization that want the event type,
-// none if it is archived: its signers still finish their documents. They are the only ones with a
-// secret. If the secret of some cannot be read, the others come together with an error that names them.
-func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, orgID, eventType string) ([]models.Webhook, error) {
-	eventsJSON, err := json.Marshal([]string{eventType})
+// openWebhookSQL is true for a webhook that gets events. An archived organization has none, though
+// its signers still finish their documents.
+const openWebhookSQL = `enabled AND EXISTS (SELECT 1 FROM organization o WHERE o.id = organization_id AND o.archived_at IS NULL)`
+
+// EnabledWebhooksForEvent returns the ids of the webhooks of the organization that want the event type.
+func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, orgID, eventType string) ([]string, error) {
+	rows, err := q.pool.Query(ctx, `
+		SELECT id
+		FROM webhook
+		WHERE organization_id = $1 AND `+openWebhookSQL+`
+		  AND (events @> jsonb_build_array($2::text) OR events @> '["*"]'::jsonb)
+	`, orgID, eventType)
 	if err != nil {
 		return nil, fmt.Errorf("queries: webhooks for event: %w", err)
 	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
 
-	rows, err := q.pool.Query(ctx, `
+// WebhookForDelivery returns a webhook with its secret, as no other query does. It gives
+// pgx.ErrNoRows if the webhook is deleted or disabled or its organization is archived, and
+// ErrSecretUnreadable.
+func (q *WebhookQueries) WebhookForDelivery(ctx context.Context, orgID, id string) (*models.Webhook, error) {
+	var stored string
+	webhook, err := scanWebhook(q.pool.QueryRow(ctx, `
 		SELECT `+webhookColumns+`, secret
 		FROM webhook
-		WHERE organization_id = $1
-		  AND enabled = true
-		  AND EXISTS (SELECT 1 FROM organization o WHERE o.id = organization_id AND o.archived_at IS NULL)
-		  AND (events @> $2::jsonb OR events @> '["*"]'::jsonb)
-		ORDER BY last_triggered_at ASC NULLS FIRST
-	`, orgID, string(eventsJSON))
+		WHERE id = $1 AND organization_id = $2 AND `+openWebhookSQL+`
+	`, id, orgID), &stored)
 	if err != nil {
-		return nil, fmt.Errorf("queries: webhooks for event: %w", err)
-	}
-	defer rows.Close()
-
-	var (
-		webhooks   []models.Webhook
-		unreadable []error
-	)
-	for rows.Next() {
-		var stored string
-		webhook, err := scanWebhook(rows, &stored)
-		if err != nil {
-			return nil, err
-		}
-		if webhook.Secret, err = openSecret("webhook", webhook.ID, stored); err != nil {
-			unreadable = append(unreadable, err)
-			continue
-		}
-		webhooks = append(webhooks, *webhook)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return webhooks, errors.Join(unreadable...)
+	webhook.Secret, err = openSecret("webhook", webhook.ID, stored)
+	return webhook, err
 }
 
 // MarkTriggered records a successful delivery and resets the failure counter.

@@ -21,8 +21,8 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// afterCompletion is the time for the webhooks and the PDF of a finished document.
-const afterCompletion = 30 * time.Second
+// buildTimeout is the time for the PDF of a finished document.
+const buildTimeout = 30 * time.Second
 
 type completeRequest struct {
 	Fields map[string]any `json:"fields" validate:"required"`
@@ -69,7 +69,7 @@ func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to complete signing", nil)
 	}
 	if finished != nil {
-		go h.afterCompletion(*finished)
+		go h.buildDocument(finished.ID)
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "completed", map[string]any{"slug": slug})
@@ -91,7 +91,7 @@ func (h *PublicSigningHandler) location(ip string) map[string]any {
 type finishedDocument struct{ ID, OrgID string }
 
 // complete stores the signature. The last one of the document also puts the messages to all signers
-// into the queue, in the same transaction, and returns the document. It gives pgx.ErrNoRows if the
+// and the event for the webhooks into the queue, in the same transaction, and returns the document. It gives pgx.ErrNoRows if the
 // signer cannot sign.
 func (h *PublicSigningHandler) complete(ctx context.Context, slug, metadata, ip string) (*finishedDocument, error) {
 	// Read before the transaction: with its connection in hand, a wait for another one could be a
@@ -116,6 +116,10 @@ func (h *PublicSigningHandler) complete(ctx context.Context, slug, metadata, ip 
 			return err
 		}
 		if finished, err = markFinished(ctx, tx, submissionID); err != nil || finished == nil {
+			return err
+		}
+		err = jobs.EnqueueWebhookEvent(ctx, tx, finished.OrgID, models.EventSubmissionCompleted, map[string]any{"submission_id": finished.ID})
+		if err != nil {
 			return err
 		}
 		skipped, err = enqueueCompleted(ctx, tx, *finished, sendEmail, sendSMS)
@@ -208,23 +212,15 @@ func enqueueCompleted(ctx context.Context, tx pgx.Tx, document finishedDocument,
 	return skipped, nil
 }
 
-// afterCompletion does what can fail without harm: the webhooks, and the PDF, which is built again
-// when somebody asks for it.
-func (h *PublicSigningHandler) afterCompletion(document finishedDocument) {
-	ctx, cancel := context.WithTimeout(context.Background(), afterCompletion)
-	defer cancel()
-
-	if h.webhooks != nil {
-		h.webhooks.SendEvent(ctx, document.OrgID, &models.WebhookEvent{
-			Type:      models.EventSubmissionCompleted,
-			Timestamp: time.Now(),
-			Data:      map[string]any{"submission_id": document.ID},
-		})
-	}
+// buildDocument makes the PDF of a finished document. If it fails, the PDF is built when somebody asks
+// for it.
+func (h *PublicSigningHandler) buildDocument(submissionID string) {
 	if h.completedDoc == nil {
 		return
 	}
-	if _, err := h.completedDoc.EnsureCompletedPDF(ctx, document.ID); err != nil {
-		log.Warn().Err(err).Str("submission_id", document.ID).Msg("Failed to build the completed document")
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
+	defer cancel()
+	if _, err := h.completedDoc.EnsureCompletedPDF(ctx, submissionID); err != nil {
+		log.Warn().Err(err).Str("submission_id", submissionID).Msg("Failed to build the completed document")
 	}
 }

@@ -671,17 +671,10 @@ export interface Webhook {
   organization_id: string;
   url: string;
   events: string[]; // ["submission.created", "submission.completed", etc.]
+  secret_set: boolean;
   enabled: boolean;
   last_triggered_at?: any /* time.Time */;
   failure_count: number /* int */;
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
-}
-/**
- * WebhookEvent represents event for webhook
- */
-export interface WebhookEvent {
-  type: string;
-  timestamp: any /* time.Time */;
-  data: { [key: string]: any };
 }

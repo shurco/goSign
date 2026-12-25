@@ -1,7 +1,9 @@
 package api
 
 import (
+	"cmp"
 	"context"
+	"crypto/rand"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -34,7 +36,14 @@ func NewWebhookHandler(store WebhookStore, policy netguard.Policy) *WebhookHandl
 	return &WebhookHandler{store: store, policy: policy}
 }
 
-// webhookRequest is the create/update payload. An update with an empty secret keeps the stored one.
+// createdWebhook is the only answer with the secret. Nobody can read it later.
+type createdWebhook struct {
+	*models.Webhook
+	Secret string `json:"secret"`
+}
+
+// webhookRequest is the create/update payload. With an empty secret, create makes one and update keeps
+// the stored one.
 type webhookRequest struct {
 	URL     string   `json:"url"`
 	Events  []string `json:"events"`
@@ -109,12 +118,12 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 
 // Create creates a new webhook
 // @Summary Create webhook
-// @Description Creates a webhook of the current organization. The secret is write-only. 400 webhook_url_forbidden if the address leads into the internal network
+// @Description Creates a webhook of the current organization. Only this answer has the secret, which is made if the request has none. 400 webhook_url_forbidden if the address leads into the internal network
 // @Tags webhooks
 // @Accept json
 // @Produce json
 // @Param body body webhookRequest true "Webhook data"
-// @Success 201 {object} models.Webhook
+// @Success 201 {object} createdWebhook
 // @Failure 400 {object} map[string]any
 // @Security BearerAuth
 // @Security ApiKeyAuth
@@ -134,19 +143,19 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	webhook := &models.Webhook{
 		URL:     req.URL,
 		Events:  req.Events,
-		Secret:  req.Secret,
+		Secret:  cmp.Or(req.Secret, rand.Text()),
 		Enabled: req.enabledOrDefault(),
 	}
 	if err := h.store.CreateWebhook(c.Context(), authz.From(c).OrgID, webhook); err != nil {
 		return queryFailure(c, err, webhookNotFound, "Failed to create webhook")
 	}
 
-	return webutil.Response(c, fiber.StatusCreated, "webhook", webhook)
+	return webutil.Response(c, fiber.StatusCreated, "webhook", createdWebhook{webhook, webhook.Secret})
 }
 
 // Update updates an existing webhook
 // @Summary Update webhook
-// @Description Updates a webhook by ID. The secret is write-only: an empty one keeps the stored one. 400 webhook_url_forbidden if the address leads into the internal network
+// @Description Updates a webhook by ID. The answer has no secret, and an empty one in the request keeps the stored one. 400 webhook_url_forbidden if the address leads into the internal network
 // @Tags webhooks
 // @Accept json
 // @Produce json

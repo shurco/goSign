@@ -670,6 +670,7 @@
     "events": "Eventos",
     "status": "Estado",
     "secret": "Secreto (para verificación de firma)",
+    "saveThisSecret": "¡Guarde este secreto! Su servidor lo usa para comprobar la firma de cada solicitud.",
     "saveError": "Error al guardar webhook",
     "urlForbidden": "Esta dirección no está permitida. Introduzca una dirección http o https de Internet, sin nombre de usuario ni contraseña. El administrador del servidor puede permitir direcciones internas.",
     "deleteConfirm": "¿Está seguro de que desea eliminar este webhook?",

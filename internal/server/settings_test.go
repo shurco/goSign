@@ -145,7 +145,7 @@ func TestWebhooks_SwitchedOrganization(t *testing.T) {
 	app.assert(t, member, http.MethodGet, path, "", http.StatusNotFound, "not_found")
 }
 
-func TestWebhooks_SecretIsWriteOnly(t *testing.T) {
+func TestWebhook_EmptySecretKeepsOld(t *testing.T) {
 	app := newAccessApp(t)
 	owner := as(t, testutil.User1, "")
 	id := app.newWebhook(t, owner)
@@ -161,9 +161,9 @@ func TestWebhooks_SecretIsWriteOnly(t *testing.T) {
 				t.Errorf("%s %s: %d %s, want no secret", r.method, r.path, got.status, got.body)
 			}
 		}
-		hooks, err := queries.NewWebhookQueries(app.pool).EnabledWebhooksForEvent(t.Context(), testutil.User1.OrganizationID, "submission.completed")
-		if err != nil || len(hooks) != 1 || hooks[0].Secret != step.want {
-			t.Errorf("after PUT %s: webhooks = %+v, %v, want the secret %q", step.body, hooks, err, step.want)
+		hook, err := queries.NewWebhookQueries(app.pool).WebhookForDelivery(t.Context(), testutil.User1.OrganizationID, id)
+		if err != nil || hook.Secret != step.want {
+			t.Errorf("after PUT %s: webhook = %+v, %v, want the secret %q", step.body, hook, err, step.want)
 		}
 	}
 }

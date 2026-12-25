@@ -118,6 +118,38 @@ it("tells that the address of a webhook is not allowed", async () => {
   expect(alert).toHaveBeenLastCalledWith("Failed to save webhook");
 });
 
+it("shows the secret that the server has made for a webhook once", async () => {
+  answer = () => json({ data: { items: [] } });
+  await open(Webhooks);
+  openModal.value!();
+  await settle();
+  await type('input[type="text"]', "https://example.com/hook");
+  answer = (method) => json({ data: method === "POST" ? { id: "w1", secret: "made" } : { items: [] } }, 201);
+  await click("Submit");
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain("made");
+
+  await click("Close");
+  expect(changes).toHaveLength(1);
+  expect(document.body.textContent).not.toContain("made");
+  openModal.value!();
+  await settle();
+  expect(document.querySelector('input[type="text"]')).not.toBeNull();
+  expect(document.body.textContent).not.toContain("made");
+});
+
+it("closes the form of a webhook whose secret the person has chosen", async () => {
+  answer = () => json({ data: { items: [] } });
+  await open(Webhooks);
+  openModal.value!();
+  await settle();
+  await type('input[placeholder="https://example.com/webhook"]', "https://example.com/hook");
+  await type('input[placeholder="Optional"]', "mine");
+  answer = (method) => json({ data: method === "POST" ? { id: "w1", secret: "mine" } : { items: [] } }, 201);
+  await click("Submit");
+  expect(changes[0].body).toMatchObject({ url: "https://example.com/hook", secret: "mine" });
+  expect(document.querySelector('input[type="text"]')).toBeNull();
+});
+
 it("creates an API key that works until the end of the chosen day, and deletes it", async () => {
   answer = () => json({ data: [] });
   await open(ApiKeys);

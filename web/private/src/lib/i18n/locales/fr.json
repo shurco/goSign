@@ -670,6 +670,7 @@
     "events": "Événements",
     "status": "Statut",
     "secret": "Secret (pour vérification de signature)",
+    "saveThisSecret": "Enregistrez ce secret ! Votre serveur s’en sert pour vérifier la signature de chaque requête.",
     "saveError": "Échec de l'enregistrement du webhook",
     "urlForbidden": "Cette adresse n'est pas autorisée. Saisissez une adresse http ou https sur Internet, sans nom d'utilisateur ni mot de passe. L'administrateur du serveur peut autoriser des adresses internes.",
     "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ce webhook ?",

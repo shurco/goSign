@@ -22,7 +22,13 @@ import (
 )
 
 const (
-	concurrency    = 4
+	concurrency = 4
+	// maxDeliveries is how many of them may wait for the receivers of webhooks, which can take their
+	// time with every answer. The others stay free for the emails.
+	//
+	// ponytail: one limit for all webhooks, so many events for a dead receiver still delay the
+	// webhooks of others. A limit for each webhook if that happens.
+	maxDeliveries  = 2
 	pollInterval   = time.Second
 	handlerTimeout = 2 * time.Minute
 	// lease is how long a job belongs to the worker that took it. Then the worker counts as dead.
@@ -99,9 +105,15 @@ func (w *worker) run(ctx context.Context) error {
 	work, abort := context.WithCancel(context.WithoutCancel(ctx))
 	defer abort()
 
+	noDeliveries := *w
+	noDeliveries.kinds = slices.DeleteFunc(slices.Clone(w.kinds), func(kind string) bool { return kind == KindWebhookDeliver })
 	var wg sync.WaitGroup
-	for range concurrency {
-		wg.Go(func() { w.runJobs(ctx, work) })
+	for i := range concurrency {
+		runner := w
+		if i >= maxDeliveries {
+			runner = &noDeliveries
+		}
+		wg.Go(func() { runner.runJobs(ctx, work) })
 	}
 	wg.Go(func() { w.cleanUpRegularly(ctx) })
 
@@ -194,7 +206,7 @@ func (w *worker) outcome(job Job, result error, aborted bool) func(context.Conte
 		return func(ctx context.Context) error { return w.queries.FinishJob(ctx, job, now) }
 	case aborted && !isPermanent(result):
 		return func(ctx context.Context) error { return w.queries.ReturnJob(ctx, job) }
-	case job.Attempt >= maxAttempts || isPermanent(result):
+	case IsFinal(job, result):
 		logJob(logging.Log.Err(result), job).Msg("A job failed for good")
 		return func(ctx context.Context) error { return w.queries.KillJob(ctx, job, now, errorText(result)) }
 	default:

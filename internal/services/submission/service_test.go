@@ -17,6 +17,9 @@ import (
 // inviteNobody is an InvitationSender that always succeeds.
 func inviteNobody(context.Context, pgx.Tx, string, string) error { return nil }
 
+// publishNothing is an EventPublisher that always succeeds.
+func publishNothing(context.Context, pgx.Tx, string, string, map[string]any) error { return nil }
+
 // Mock repository for testing
 type mockRepository struct {
 	submissions map[string]*models.Submission
@@ -123,7 +126,7 @@ func TestResendInvitation(t *testing.T) {
 			repo := newMockRepository()
 			tt.setupFunc(repo)
 
-			service := NewService(repo, inviteNobody, nil)
+			service := NewService(repo, inviteNobody, publishNothing)
 
 			err := service.ResendInvitation(context.Background(), "org", tt.submitterID)
 
@@ -197,7 +200,7 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 				repo.submitters[submitter.ID] = submitter
 			}
 
-			service := NewService(repo, inviteNobody, nil)
+			service := NewService(repo, inviteNobody, publishNothing)
 			err := service.Send(context.Background(), "org", submission.ID)
 
 			if tt.wantErr {
@@ -209,10 +212,6 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 		})
 	}
 }
-
-type countWebhooks int
-
-func (c *countWebhooks) SendEvent(context.Context, string, *models.WebhookEvent) { *c++ }
 
 // A closed document gets no email, and nobody hears that it was sent.
 func TestService_ClosedDocument(t *testing.T) {
@@ -231,18 +230,20 @@ func TestService_ClosedDocument(t *testing.T) {
 			repo.archived = tt.archived
 			repo.submissions["d"] = &models.Submission{ID: "d", SigningMode: models.SigningModeParallel, Status: tt.status}
 			repo.submitters["s"] = &models.Submitter{ID: "s", SubmissionID: "d", Email: "a@example.com", Status: models.SubmitterStatusPending}
-			invited, webhooks := 0, countWebhooks(0)
-			service := NewService(repo, func(context.Context, pgx.Tx, string, string) error { invited++; return nil }, &webhooks)
+			invited, published := 0, 0
+			service := NewService(repo,
+				func(context.Context, pgx.Tx, string, string) error { invited++; return nil },
+				func(context.Context, pgx.Tx, string, string, map[string]any) error { published++; return nil })
 
 			assert.ErrorIs(t, service.Send(t.Context(), "org", "d"), tt.wantErr)
 			assert.ErrorIs(t, service.ResendInvitation(t.Context(), "org", "s"), tt.wantErr)
 			if tt.wantErr == nil {
 				assert.Equal(t, 2, invited)
-				assert.EqualValues(t, 1, webhooks)
+				assert.Equal(t, 1, published)
 				return
 			}
 			assert.Zero(t, invited)
-			assert.Zero(t, webhooks)
+			assert.Zero(t, published)
 			assert.Equal(t, tt.status, repo.submissions["d"].Status)
 		})
 	}

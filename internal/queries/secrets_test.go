@@ -129,10 +129,10 @@ func TestSecrets_PlaintextRejected(t *testing.T) {
 			t.Fatalf("store plain text: %v", err)
 		}
 
-		hooks, err := q.EnabledWebhooksForEvent(t.Context(), org, "submission.completed")
+		_, err := q.WebhookForDelivery(t.Context(), org, old.ID)
 		assertError(t, err, "webhook", old.ID)
-		if len(hooks) != 1 || hooks[0].ID != good.ID || hooks[0].Secret != "good-secret" {
-			t.Errorf("webhooks = %+v, want the one with a good secret", hooks)
+		if hook, err := q.WebhookForDelivery(t.Context(), org, good.ID); err != nil || hook.Secret != "good-secret" {
+			t.Errorf("the other webhook = %+v, %v, want it with its secret", hook, err)
 		}
 		if list, err := q.ListWebhooks(t.Context(), org); err != nil || len(list) != 2 {
 			t.Errorf("list = %+v, %v, want both", list, err)
