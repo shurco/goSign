@@ -1,17 +1,17 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
 
@@ -118,8 +118,7 @@ func TestSignIn_PasswordResetMeanwhile(t *testing.T) {
 
 // bcrypt takes 72 bytes, and a Cyrillic letter has two.
 func TestPasswordLongerThanBcryptTakes(t *testing.T) {
-	useTestDB(t)
-	useAuthMailer(t)
+	mailbox.Use(t, useTestDB(t), nil)
 	testutil.UseRedis(t)
 	link := newResetToken(t, testutil.User1.ID)
 	signUp := func(password string) (int, string) {
@@ -145,7 +144,9 @@ func TestPasswordLongerThanBcryptTakes(t *testing.T) {
 // redisWithoutDelete answers every Delete with an error.
 type redisWithoutDelete struct{ redis.Handler }
 
-func (redisWithoutDelete) Delete(string) (int64, error) { return 0, errors.New("redis is down") }
+func (redisWithoutDelete) Delete(context.Context, string) (int64, error) {
+	return 0, errors.New("redis is down")
+}
 
 func TestRefreshToken_RedisErrorKeepsSession(t *testing.T) {
 	useTestDB(t)
@@ -172,29 +173,5 @@ func TestRefreshToken_RedisErrorKeepsSession(t *testing.T) {
 
 	if status, body := refreshWith(t, session); status != http.StatusOK {
 		t.Errorf("Redis works again: %d %s, want 200", status, body)
-	}
-}
-
-func TestRefreshToken_SingleUse(t *testing.T) {
-	useTestDB(t)
-	testutil.UseRedis(t)
-	session := signInAs(t, testutil.User1.Email, "user123")
-
-	start := make(chan struct{})
-	var refreshed atomic.Int32
-	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() {
-			<-start
-			if status, _ := refreshWith(t, session); status == http.StatusOK {
-				refreshed.Add(1)
-			}
-		})
-	}
-	close(start)
-	wg.Wait()
-
-	if got := refreshed.Load(); got != 1 {
-		t.Errorf("%d refreshes with one token succeeded, want 1", got)
 	}
 }

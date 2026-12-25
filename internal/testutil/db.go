@@ -20,6 +20,8 @@ import (
 	"github.com/peterldowns/pgtestdb"
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
 	"github.com/pressly/goose/v3"
+
+	"github.com/shurco/gosign/pkg/storage/redis"
 )
 
 const (
@@ -117,6 +119,10 @@ func NewTestDBAt(t *testing.T, version int64) *pgxpool.Pool {
 
 func newPool(t *testing.T, migrator pgtestdb.Migrator) *pgxpool.Pool {
 	t.Helper()
+	UseSecretKey(t)
+	if redis.Conn == nil { // the limits of requests count there
+		UseRedis(t)
+	}
 
 	if !isTestPostgresAvailable() {
 		t.Skipf("skip: pgtestdb unavailable at %s:%s", testDBHost, testDBPort)

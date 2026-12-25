@@ -1,197 +1,119 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/gofiber/fiber/v3"
-
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-func TestEmailTemplateHandler(t *testing.T) {
-	pool := testutil.NewTestDB(t)
-	emailQ := &queries.EmailTemplateQueries{Pool: pool}
-	h := NewEmailTemplateHandler(emailQ)
+const emailTemplates = "/settings/email/templates"
 
-	routes := func(app *fiber.App) {
-		app.Get("/settings/email/templates", h.GetAllEmailTemplates)
-		app.Get("/settings/email/templates/:name", h.GetEmailTemplate)
-		app.Post("/settings/email/templates", h.CreateEmailTemplate)
-		app.Delete("/settings/email/templates/:id", h.DeleteEmailTemplate)
-	}
+// emailTemplateAnswer is what the routes answer.
+type emailTemplateAnswer struct {
+	status  int
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Data    struct {
+		Template  models.EmailTemplate   `json:"template"`
+		Templates []models.EmailTemplate `json:"templates"`
+	} `json:"data"`
+}
 
-	tplName := fmt.Sprintf("test-template-%d", time.Now().UnixNano())
-
-	t.Run("GetAllEmailTemplates no auth returns 401", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(middleware.Protected())
-		routes(app)
-
-		req := httptest.NewRequest(http.MethodGet, "/settings/email/templates", nil)
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
-		}
-	})
-
-	t.Run("GetAllEmailTemplates valid returns 200", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
-		routes(app)
-
-		req := httptest.NewRequest(http.MethodGet, "/settings/email/templates", nil)
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
-		}
-	})
-
-	t.Run("CreateEmailTemplate missing fields returns 400", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
-		routes(app)
-
-		req := httptest.NewRequest(http.MethodPost, "/settings/email/templates", bytes.NewReader([]byte(`{}`)))
+func TestEmailTemplates_ReplaceAndRestore(t *testing.T) {
+	app := settingsApp(testutil.User1)
+	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: testutil.NewTestDB(t)}).RegisterRoutes(app.Group(emailTemplates))
+	send := func(method, path, body string) emailTemplateAnswer {
+		t.Helper()
+		req := httptest.NewRequest(method, emailTemplates+path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
-		if resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
+		got := emailTemplateAnswer{status: resp.StatusCode}
+		if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+			t.Fatalf("%s %s: decode: %v", method, path, err)
 		}
-	})
-
-	t.Run("CreateEmailTemplate valid returns 201", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
-		routes(app)
-
-		body := map[string]any{
-			"name":    tplName,
-			"content": "<p>hello</p>",
-		}
-		b, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal body: %v", err)
-		}
-
-		req := httptest.NewRequest(http.MethodPost, "/settings/email/templates", bytes.NewReader(b))
-		req.Header.Set("Content-Type", "application/json")
-
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusCreated {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusCreated)
-		}
-	})
-
-	t.Run("GetEmailTemplate not found returns 404", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
-		routes(app)
-
-		req := httptest.NewRequest(http.MethodGet, "/settings/email/templates/"+tplName+"-missing", nil)
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
-		}
-	})
-
-	t.Run("DeleteEmailTemplate not found returns 404", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
-		routes(app)
-
-		req := httptest.NewRequest(http.MethodDelete, "/settings/email/templates/11111111-1111-1111-1111-111111111111", nil)
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
-		}
-	})
-}
-
-// foreignAccountTemplate creates a template owned by User1 and an app authenticated as User2.
-func foreignAccountTemplate(t *testing.T) (*fiber.App, *EmailTemplateHandler, *queries.EmailTemplateQueries, *models.EmailTemplate) {
-	t.Helper()
-
-	pool := testutil.NewTestDB(t)
-	emailQ := &queries.EmailTemplateQueries{Pool: pool}
-	h := NewEmailTemplateHandler(emailQ)
-
-	tpl := &models.EmailTemplate{Name: "foreign-organization", Subject: "original", Content: "<p>original</p>"}
-	if err := emailQ.CreateEmailTemplate(t.Context(), testutil.User1.OrganizationID, tpl); err != nil {
-		t.Fatalf("create template: %v", err)
+		return got
 	}
+	assertTemplate := func(step string, got models.EmailTemplate, custom bool, subject, content string) {
+		t.Helper()
+		if got.Name != "invitation" || got.Locale != "ru" || got.Subject != subject || got.Content != content ||
+			got.Custom != custom || !got.Editable || (got.UpdatedAt != nil) != custom {
+			t.Errorf("%s: %+v, want custom = %t with the subject %q", step, got, custom, subject)
+		}
+	}
+	const path = "/invitation?locale=ru"
+	builtIn := mail.BuiltIn("invitation", "ru")
 
-	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
-	app.Use(testutil.AuthMiddleware(testutil.User2))
-	return app, h, emailQ, tpl
-}
+	all := send(http.MethodGet, "", "").Data.Templates
+	seen, editable := map[string]bool{}, 0
+	for _, template := range all {
+		seen[template.Name+template.Locale] = true
+		if template.Custom || template.Content == "" {
+			t.Errorf("list: %s/%s: custom = %t with %q", template.Name, template.Locale, template.Custom, template.Content)
+		}
+		if template.Editable {
+			editable++
+		}
+	}
+	if len(seen) != 9*7 || len(all) != 9*7 || editable != 4*7 {
+		t.Errorf("list: %d emails, %d different, %d editable, want 63, 63, 28", len(all), len(seen), editable)
+	}
+	assertTemplate("before", send(http.MethodGet, path, "").Data.Template, false, builtIn.Subject, builtIn.Content)
 
-func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
-	app, h, emailQ, tpl := foreignAccountTemplate(t)
-	app.Put("/settings/email/templates/:id", h.UpdateEmailTemplate)
-
-	req := httptest.NewRequest(http.MethodPut, "/settings/email/templates/"+tpl.ID,
-		strings.NewReader(`{"subject":"hijacked","content":"<p>hijacked</p>"}`))
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := app.Test(req)
+	const content = `{{define "content"}}Привет, {{.RecipientName}}: {{.SigningLink}}{{end}}`
+	body, err := json.Marshal(models.EmailTemplateRequest{Subject: "Подпишите", Content: content})
 	if err != nil {
-		t.Fatalf("app.Test: %v", err)
+		t.Fatal(err)
 	}
-	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+	assertTemplate("saved", send(http.MethodPut, "/invitation?locale=ru-RU", string(body)).Data.Template, true, "Подпишите", content)
+	assertTemplate("read", send(http.MethodGet, path, "").Data.Template, true, "Подпишите", content)
+	custom := 0
+	for _, template := range send(http.MethodGet, "", "").Data.Templates {
+		if template.Custom {
+			custom++
+			assertTemplate("list", template, true, "Подпишите", content)
+		}
+	}
+	if custom != 1 {
+		t.Errorf("list: %d custom emails, want 1", custom)
 	}
 
-	stored, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.OrganizationID, tpl.ID)
-	if err != nil {
-		t.Fatalf("get template: %v", err)
+	for step, tt := range map[string]struct {
+		method, path, body string
+		status             int
+		code, message      string
+	}{
+		"invalid":         {http.MethodPut, path, `{"content":"{{define \"content\"}}\n{{.Password}}{{end}}"}`, http.StatusBadRequest, "email_template_invalid", "line 2: {{.Password}}"},
+		"no link":         {http.MethodPut, path, `{"content":"{{define \"content\"}}{{end}}"}`, http.StatusBadRequest, "email_template_invalid", "{{.SigningLink}} is missing"},
+		"empty":           {http.MethodPut, path, `{}`, http.StatusBadRequest, "email_template_invalid", "{{define"},
+		"not JSON":        {http.MethodPut, path, `{`, http.StatusBadRequest, "validation_failed", ""},
+		"unknown":         {http.MethodPut, "/letter?locale=ru", string(body), http.StatusNotFound, "not_found", ""},
+		"no language":     {http.MethodPut, "/invitation", string(body), http.StatusBadRequest, "validation_failed", "locale must be one of de, en"},
+		"other language":  {http.MethodGet, "/invitation?locale=zh", "", http.StatusBadRequest, "validation_failed", "locale"},
+		"sign-in":         {http.MethodPut, "/password_reset?locale=ru", string(body), http.StatusConflict, "email_template_protected", ""},
+		"restore sign-in": {http.MethodDelete, "/org_invite?locale=ru", "", http.StatusConflict, "email_template_protected", ""},
+	} {
+		if got := send(tt.method, tt.path, tt.body); got.status != tt.status || got.Code != tt.code || !strings.Contains(got.Message, tt.message) {
+			t.Errorf("%s: %+v, want %d %s %q", step, got, tt.status, tt.code, tt.message)
+		}
 	}
-	if stored.Subject != "original" {
-		t.Errorf("subject = %q, want %q", stored.Subject, "original")
-	}
-}
+	assertTemplate("after the refusals", send(http.MethodGet, path, "").Data.Template, true, "Подпишите", content)
 
-func TestDeleteEmailTemplate_ForeignAccount(t *testing.T) {
-	app, h, emailQ, tpl := foreignAccountTemplate(t)
-	app.Delete("/settings/email/templates/:id", h.DeleteEmailTemplate)
-
-	resp, err := app.Test(httptest.NewRequest(http.MethodDelete, "/settings/email/templates/"+tpl.ID, nil))
-	if err != nil {
-		t.Fatalf("app.Test: %v", err)
+	for _, step := range []string{"restored", "restored again"} {
+		assertTemplate(step, send(http.MethodDelete, path, "").Data.Template, false, builtIn.Subject, builtIn.Content)
 	}
-	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
-	}
-	if _, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.OrganizationID, tpl.ID); err != nil {
-		t.Errorf("template was deleted: %v", err)
+	if got := send(http.MethodGet, "/verify_email?locale=ru", ""); got.status != http.StatusOK || got.Data.Template.Editable {
+		t.Errorf("sign-in email: %+v, want it readable and not editable", got)
 	}
 }
 
@@ -200,9 +122,9 @@ func TestEmailTemplates_DatabaseFailure(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	pool.Close()
 	app := settingsApp(testutil.User1)
-	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: pool}).RegisterRoutes(app.Group("/settings/email/templates"))
+	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: pool}).RegisterRoutes(app.Group(emailTemplates))
 
-	for _, path := range []string{"/settings/email/templates", "/settings/email/templates/invitation"} {
+	for _, path := range []string{emailTemplates, emailTemplates + "/invitation?locale=en"} {
 		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil))
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { apiUrl } from "@/services/api";
+  import { apiUrl, rateLimitText } from "@/services/api";
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
-  import { openInvitation } from "@/utils/invitation";
+  import { openInvitation, pageAfterSignIn } from "@/utils/invitation";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
 
@@ -38,7 +38,7 @@
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to sign in");
+        throw new Error(rateLimitText(response) || data.message || "Failed to sign in");
       }
 
       // Check if 2FA is required
@@ -56,10 +56,7 @@
       }
 
       // Redirect to the redirect query parameter if present, to the open invitation or to the dashboard
-      const invitation = openInvitation();
-      const redirectPath =
-        page.url.searchParams.get("redirect") || (invitation ? `/invite/${invitation.token}` : "/dashboard");
-      goto(redirectPath);
+      goto(page.url.searchParams.get("redirect") || pageAfterSignIn());
     } catch (err) {
       error = err instanceof Error ? err.message : "An error occurred";
     } finally {

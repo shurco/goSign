@@ -11,9 +11,23 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// InvitationHandler is for the person who has got an invitation. The token from the email is in the path.
+// InvitationHandler is for the person who has got an invitation. The token from the email is in
+// the body, never in the path: a log would keep it there.
 type InvitationHandler struct {
 	organizationQueries *queries.OrganizationQueries
+}
+
+type invitationRequest struct {
+	Token string `json:"token" validate:"required"`
+	switchRequest
+}
+
+func readInvitationRequest(c fiber.Ctx) (invitationRequest, error) {
+	var req invitationRequest
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return req, err
+	}
+	return req, nil
 }
 
 // NewInvitationHandler creates a new invitation handler
@@ -40,27 +54,26 @@ func invitationFailure(c fiber.Ctx, err error) error {
 // @Tags invitations
 // @Accept json
 // @Produce json
-// @Param token path string true "Invitation token"
-// @Param request body switchRequest false "The refresh token to revoke"
+// @Param request body invitationRequest true "Invitation token, and the refresh token to revoke"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/invitations/{token}/accept [post]
+// @Router /v1/invitations/accept [post]
 func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
-	refreshToken, err := usedRefreshToken(c)
+	req, err := readInvitationRequest(c)
 	if err != nil {
 		return err
 	}
 
-	accepted, err := h.organizationQueries.AcceptOrganizationInvitation(c.Context(), c.Params("token"), authz.From(c).UserID)
+	accepted, err := h.organizationQueries.AcceptOrganizationInvitation(c.Context(), req.Token, authz.From(c).UserID)
 	if err != nil {
 		return invitationFailure(c, err)
 	}
 
-	data, err := openOrganization(c, accepted.OrganizationID, refreshToken)
+	data, err := openOrganization(c, accepted.OrganizationID, req.RefreshToken)
 	if err != nil {
 		// The person is a member already and the link is used up, so an error would be wrong.
 		log.Error().Err(err).Str("organization_id", accepted.OrganizationID).Msg("Failed to open the organization of an accepted invitation")
@@ -75,14 +88,20 @@ func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
 // @Summary Get invitation details
 // @Description Get the organization, the role, the name of the inviter and the invited address by the token. 404 invitation_invalid if the link does not work any more
 // @Tags invitations
+// @Accept json
 // @Produce json
-// @Param token path string true "Invitation token"
+// @Param request body invitationRequest true "Invitation token"
 // @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/invitations/{token} [get]
+// @Router /v1/invitations/preview [post]
 func (h *InvitationHandler) GetInvitationDetails(c fiber.Ctx) error {
-	details, err := h.organizationQueries.GetOrganizationInvitation(c.Context(), c.Params("token"))
+	req, err := readInvitationRequest(c)
+	if err != nil {
+		return err
+	}
+	details, err := h.organizationQueries.GetOrganizationInvitation(c.Context(), req.Token)
 	if err != nil {
 		return invitationFailure(c, err)
 	}
@@ -91,6 +110,6 @@ func (h *InvitationHandler) GetInvitationDetails(c fiber.Ctx) error {
 
 // RegisterRoutes registers all invitation routes
 func (h *InvitationHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/:token", h.GetInvitationDetails) // public, no auth required
-	router.Post("/:token/accept", authz.Require(authz.ProfileManage), h.AcceptInvitation)
+	router.Post("/preview", h.GetInvitationDetails) // public, no auth required
+	router.Post("/accept", authz.Require(authz.ProfileManage), h.AcceptInvitation)
 }

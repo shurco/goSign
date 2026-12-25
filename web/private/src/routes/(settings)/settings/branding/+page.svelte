@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { apiGet, apiPut } from "@/services/api";
+  import { apiGet, apiPut, refusalText } from "@/services/api";
   import { t } from "@/i18n/index.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
   import Input from "@/components/ui/Input.svelte";
@@ -43,7 +43,7 @@
       alert(t("success.saved"));
     } catch (error) {
       console.error("Failed to save branding settings:", error);
-      alert(t("settings.brandingSaveError"));
+      alert(refusalText(error, t("settings.brandingSaveError")));
     }
   }
 

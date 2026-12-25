@@ -1,8 +1,6 @@
 package api
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"strings"
 	"time"
 
@@ -10,17 +8,17 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/handlers/requires"
+	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 const invitationTTL = 7 * 24 * time.Hour // the email names it too
 
-// InvitationMailer sends the link of an invitation.
-type InvitationMailer interface {
-	Ready() bool
-	SendInvitation(email, orgName, token string) error
-}
+var invitationsPerOrganization = middleware.Limit{Name: "invite", Max: 50, Window: time.Hour}
 
 type inviteRequest struct {
 	Email string     `json:"email" validate:"required,email,max=255"`
@@ -29,7 +27,7 @@ type inviteRequest struct {
 
 // InviteMember sends an invitation to join the organization
 // @Summary Invite member
-// @Description Email a link to the current organization. Administrators invite members and viewers, only an owner invites administrators. An address can be invited again: the new link replaces the old one. Errors: 409 already_member, 502 if the mail server refuses the email, 503 email_not_configured. After an error nothing is stored
+// @Description Email a link to the current organization. Administrators invite members and viewers, only an owner invites administrators. An address can be invited again: the new link replaces the old one. The email goes out in the background, once a minute at most for an address. Errors: 409 already_member, 429 rate_limited after 50 invitations of the organization in an hour, 503 email_not_configured. After an error nothing is stored
 // @Tags members
 // @Accept json
 // @Produce json
@@ -39,26 +37,22 @@ type inviteRequest struct {
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 409 {object} map[string]any
+// @Failure 429 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Failure 502 {object} map[string]any
 // @Failure 503 {object} map[string]any
 // @Router /v1/members/invitations [post]
 func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 	var req inviteRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	req.Email = strings.TrimSpace(req.Email)
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req, func() { req.Email = strings.TrimSpace(req.Email) }); err != nil {
+		return err
 	}
 
 	principal := authz.From(c)
 	if !canGiveRole(principal, req.Role) {
 		return fiber.NewError(fiber.StatusForbidden, "Insufficient permissions to invite with this role")
 	}
-	if !h.mailer.Ready() {
-		return webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, "Email is not configured. Contact the administrator.")
+	if err := requires.Email(c.Context()); err != nil {
+		return err
 	}
 
 	isMember, err := h.organizationQueries.HasMember(c.Context(), principal.OrgID, req.Email)
@@ -68,31 +62,21 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 	if isMember {
 		return webutil.NewError(fiber.StatusConflict, webutil.CodeAlreadyMember, "This person is already a member of the organization")
 	}
-	org, err := h.organizationQueries.GetOrganization(c.Context(), principal.OrgID)
-	if err != nil {
-		return queryFailure(c, err, "Organization not found", "Failed to get organization")
-	}
-	if org == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
+
+	if err := invitationsPerOrganization.Take(c, principal.OrgID); err != nil {
+		return err
 	}
 
-	raw := make([]byte, 32)
-	_, _ = rand.Read(raw) // never fails
 	invitation := &models.OrganizationInvitation{
 		Email:       req.Email,
 		Role:        req.Role,
-		Token:       hex.EncodeToString(raw),
 		ExpiresAt:   time.Now().Add(invitationTTL),
 		InvitedByID: principal.UserID,
 	}
-
-	// First the email: an invitation that nobody has got must not be in the list, and an earlier
-	// link must not stop working because of it.
-	if err := h.mailer.SendInvitation(invitation.Email, org.Name, invitation.Token); err != nil {
-		log.Error().Err(err).Str("organization_id", principal.OrgID).Msg("Failed to send invitation")
-		return fiber.NewError(fiber.StatusBadGateway, "The email could not be sent, so nobody was invited. Try again later.")
-	}
-	if err := h.organizationQueries.CreateOrganizationInvitation(c.Context(), principal.OrgID, invitation); err != nil {
+	err = h.organizationQueries.CreateOrganizationInvitation(c.Context(), principal.OrgID, invitation, func(tx queries.Querier) error {
+		return jobs.Enqueue(c.Context(), tx, jobs.KindInvite, jobs.Invite{InvitationID: invitation.ID}, time.Time{})
+	})
+	if err != nil {
 		return queryFailure(c, err, "Organization not found", "Failed to create invitation")
 	}
 

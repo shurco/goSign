@@ -15,14 +15,12 @@ import (
 // MemberHandler handles organization member-related requests
 type MemberHandler struct {
 	organizationQueries *queries.OrganizationQueries
-	mailer              InvitationMailer
 }
 
 // NewMemberHandler creates a new member handler
-func NewMemberHandler(organizationQueries *queries.OrganizationQueries, mailer InvitationMailer) *MemberHandler {
+func NewMemberHandler(organizationQueries *queries.OrganizationQueries) *MemberHandler {
 	return &MemberHandler{
 		organizationQueries: organizationQueries,
-		mailer:              mailer,
 	}
 }
 
@@ -96,11 +94,8 @@ func (h *MemberHandler) UpdateMemberRole(c fiber.Ctx) error {
 		return err
 	}
 	var req memberRoleRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	principal := authz.From(c)

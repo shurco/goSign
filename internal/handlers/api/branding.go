@@ -75,8 +75,8 @@ type UpdateBrandingSettingsRequest struct {
 // @Router /v1/settings/branding [put]
 func (h *BrandingHandler) UpdateBranding(c fiber.Ctx) error {
 	var req UpdateBrandingSettingsRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	var typed models.BrandingSettings

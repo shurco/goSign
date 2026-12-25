@@ -143,7 +143,7 @@ func (s *rpcService) SyncGeoLite2(ctx context.Context, req *workerv1.SyncGeoLite
 	acquired, err := s.withMaintenanceLock(ctx, func(ctx context.Context) error {
 		s.markRun()
 		var syncErr error
-		outcome, syncErr = tasks.SyncGeoLite2OnDemand(ctx, s.pool, s.log, tasks.SyncParams{
+		outcome, syncErr = tasks.SyncGeoLite2OnDemand(ctx, s.pool, tasks.SyncParams{
 			Force:      req.GetForce(),
 			Method:     req.GetMethod(),
 			URL:        req.GetUrl(),

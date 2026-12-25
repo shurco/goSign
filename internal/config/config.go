@@ -1,12 +1,16 @@
 package config
 
 import (
+	"encoding/base64"
+	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
 	"sync"
 
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
@@ -32,7 +36,12 @@ type Config struct {
 	WorkerGRPCToken    string
 	DevMode            bool
 	JWTSecret          string
+	SecretKey          [secrets.KeySize]byte // encrypts the secrets in the database
 	CORSAllowedOrigins []string
+	// TrustedProxies are the proxies that X-Forwarded-For is accepted from. Empty: from nobody.
+	TrustedProxies []netip.Prefix
+	// AllowedPrivateNets are the internal networks where users may send webhooks. Empty: none.
+	AllowedPrivateNets []netip.Prefix
 	// AppURL is the public URL of the web app (e.g. https://app.example.com).
 	// Used for links that leave the API origin: signing links in emails and in the QR code,
 	// OAuth redirects, the /embed iframe. Never taken from a request: anybody can choose its Host.
@@ -121,6 +130,37 @@ func loadAppURL(devMode bool) (string, error) {
 	return appURL, nil
 }
 
+// loadNets reads addresses and subnets, separated by commas. A subnet of all addresses is
+// an error, and why tells the reason.
+func loadNets(key, why string) ([]netip.Prefix, error) {
+	var nets []netip.Prefix
+	for _, value := range splitCommaNonEmpty(getenv(key, "")) {
+		subnet, err := netip.ParsePrefix(value)
+		if addr, addrErr := netip.ParseAddr(value); addrErr == nil {
+			addr = addr.Unmap()
+			subnet, err = netip.PrefixFrom(addr, addr.BitLen()), nil
+		}
+		if err != nil || subnet.Addr().Is4In6() {
+			return nil, fmt.Errorf("%s must have addresses and subnets like 192.0.2.7 or 192.0.2.0/24, separated by commas, got %q", envPrefix+key, value)
+		}
+		if subnet.Bits() == 0 {
+			return nil, fmt.Errorf("%s must not have %q: %s", envPrefix+key, value, why)
+		}
+		nets = append(nets, subnet)
+	}
+	return nets, nil
+}
+
+// loadSecretKey reads the key of the secrets in the database. There is no default, and the server
+// does not make a key itself: it would be lost together with the container.
+func loadSecretKey() ([secrets.KeySize]byte, error) {
+	key, err := base64.StdEncoding.DecodeString(getenv("SECRET_KEY", ""))
+	if err != nil || len(key) != secrets.KeySize {
+		return [secrets.KeySize]byte{}, errors.New("GOSIGN_SECRET_KEY environment variable must have 32 bytes in base64. Make a key once with `openssl rand -base64 32` and keep it: the secrets in the database cannot be read without it")
+	}
+	return [secrets.KeySize]byte(key), nil
+}
+
 // Load reads configuration from environment variables and sets global config.
 func Load() error {
 	config := Default()
@@ -134,12 +174,25 @@ func Load() error {
 	if config.JWTSecret == "" {
 		return fmt.Errorf("GOSIGN_JWT_SECRET environment variable is required")
 	}
+	secretKey, err := loadSecretKey()
+	if err != nil {
+		return err
+	}
+	config.SecretKey = secretKey
 	config.WorkerGRPCToken = getenv("WORKER_GRPC_TOKEN", config.JWTSecret)
 	appURL, err := loadAppURL(config.DevMode)
 	if err != nil {
 		return err
 	}
 	config.AppURL = appURL
+	config.TrustedProxies, err = loadNets("TRUSTED_PROXIES", "it trusts everybody, and every client could forge its address")
+	if err != nil {
+		return err
+	}
+	config.AllowedPrivateNets, err = loadNets("ALLOWED_PRIVATE_NETS", "it opens the whole internal network and the server itself to every user")
+	if err != nil {
+		return err
+	}
 	if raw := getenv("CORS_ALLOWED_ORIGINS", ""); raw != "" {
 		config.CORSAllowedOrigins = splitCommaNonEmpty(raw)
 	} else if config.DevMode {

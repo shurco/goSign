@@ -59,7 +59,7 @@ func RevokeRefreshToken(raw string) {
 	if err != nil {
 		return
 	}
-	if _, err := redis.Conn.Delete(RefreshTokenKey(claims.ID)); err != nil {
+	if _, err := redis.Conn.Delete(context.Background(), RefreshTokenKey(claims.ID)); err != nil {
 		log.Error().Err(err).Msg("Failed to delete refresh token")
 	}
 }

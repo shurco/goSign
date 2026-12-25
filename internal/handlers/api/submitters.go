@@ -1,10 +1,13 @@
 package api
 
 import (
+	"fmt"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/submission"
@@ -62,7 +65,7 @@ type ResendRequest struct {
 
 // Resend resends invitation to submitter
 // @Summary Resend invitation
-// @Description Resends invitation email to a submitter
+// @Description Emails the link to the signer again, in the background and once a minute at most. Errors: 409 document_closed if the signer cannot sign any more, 409 the signer has no email address, 503 email_not_configured
 // @Tags submitters
 // @Accept json
 // @Produce json
@@ -71,36 +74,25 @@ type ResendRequest struct {
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
+// @Failure 503 {object} map[string]any
 // @Router /v1/submitters/resend [post]
 func (h *SubmitterHandler) Resend(c fiber.Ctx) error {
 	var req ResendRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
-	if req.SubmitterID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "submitter_id is required", nil)
-	}
-
-	// Get submitter
 	orgID := authz.From(c).OrgID
-	submitter, err := h.repo.GetSubmitter(c.Context(), orgID, req.SubmitterID)
-	if err != nil {
+	if _, err := h.repo.GetSubmitter(c.Context(), orgID, req.SubmitterID); err != nil {
 		return queryFailure(c, err, "Submitter not found", "Failed to retrieve submitter")
 	}
-
-	// Check if already completed or declined
-	if submitter.Status == models.SubmitterStatusCompleted {
-		return webutil.Response(c, fiber.StatusConflict, "Cannot resend to completed submitter", nil)
-	}
-	if submitter.Status == models.SubmitterStatusDeclined {
-		return webutil.Response(c, fiber.StatusConflict, "Cannot resend to declined submitter", nil)
+	if err := requires.Email(c.Context()); err != nil {
+		return err
 	}
 
 	// Resend invitation via submission service
 	if err := h.submissionService.ResendInvitation(c.Context(), orgID, req.SubmitterID); err != nil {
-		log.Error().Err(err).Str("submitter_id", req.SubmitterID).Msg("Failed to resend invitation")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resend invitation", nil)
+		return sendFailure(c, fmt.Errorf("submitter %s: %w", req.SubmitterID, err), "Submitter not found", "Failed to resend invitation")
 	}
 
 	log.Info().Str("submitter_id", req.SubmitterID).Msg("Invitation resent")

@@ -1,15 +1,18 @@
 package server
 
 import (
+	"context"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/routes"
@@ -19,19 +22,27 @@ import (
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/notification"
+	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/utils/webutil"
-	"github.com/shurco/gosign/pkg/webhook"
 )
 
 // deps is what the app needs from outside. Run fills it from the environment,
 // tests from a test database.
 type deps struct {
-	cfg           *config.Config
-	pool          *pgxpool.Pool
-	worker        workerv1.WorkerServiceClient // nil disables worker-backed features
-	assetsDir     string                       // fonts and images for certificate rendering
-	notifications *notification.Service
+	cfg       *config.Config
+	pool      *pgxpool.Pool
+	worker    workerv1.WorkerServiceClient // nil disables worker-backed features
+	assetsDir string                       // fonts and images for certificate rendering
+}
+
+// inviteSigner is the submission.InvitationSender of the server.
+func inviteSigner(ctx context.Context, tx pgx.Tx, orgID, submitterID string) error {
+	return jobs.Enqueue(ctx, tx, jobs.KindMail, jobs.Mail{OrgID: orgID, Template: "invitation", SignerID: submitterID}, time.Time{})
+}
+
+// publishEvent is the submission.EventPublisher of the server.
+func publishEvent(ctx context.Context, tx pgx.Tx, orgID, eventType string, data map[string]any) error {
+	return jobs.EnqueueWebhookEvent(ctx, tx, orgID, eventType, data)
 }
 
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
@@ -48,23 +59,25 @@ func newApp(d deps) *fiber.App {
 	// Initialize submission repository and service
 	submissionRepo := queries.NewSubmissionRepository(d.pool)
 
-	authMailer := services.NewAuthMailer(d.notifications, d.cfg.AppURL)
-	public.SetAuthMailer(authMailer)
-
-	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
-	webhookQueries := queries.NewWebhookQueries(d.pool)
-	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second))
-
-	submissionService := submission.NewService(submissionRepo, d.notifications, webhookNotifier)
+	submissionService := submission.NewService(submissionRepo, inviteSigner, publishEvent)
 
 	// web init
+	trustedProxies := make([]string, len(d.cfg.TrustedProxies))
+	for i, proxy := range d.cfg.TrustedProxies {
+		trustedProxies[i] = proxy.String()
+	}
 	app := fiber.New(fiber.Config{
 		BodyLimit:    50 * 1024 * 1024,
 		ErrorHandler: webutil.ErrorHandler,
+		// c.IP() is the address of the client: see clientIP in internal/middleware.
+		TrustProxy:         true,
+		TrustProxyConfig:   fiber.TrustProxyConfig{Proxies: trustedProxies},
+		ProxyHeader:        fiber.HeaderXForwardedFor,
+		EnableIPValidation: true, // without it c.IP() is empty if the header is missing
 	})
 
 	middleware.Fiber(app, logging.Log, d.cfg)
-	routes.SiteRoutes(app, public.NewHealthHandler(d.worker))
+	routes.SiteRoutes(app, public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool)))
 	app.Use("/drive/pages", static.New(appdir.LcPages()))
 	app.Use("/drive/signed", static.New(appdir.LcSigned()))
 	app.Use("/drive/uploads", static.New(appdir.LcUploads()))
@@ -97,19 +110,20 @@ func newApp(d deps) *fiber.App {
 		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
-		Webhooks:       api.NewWebhookHandler(webhookQueries),
-		Settings:       api.NewSettingsHandler(d.notifications, d.worker, settingQueries),
+		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
+		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
+		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
 		Events:         api.NewEventHandler(d.pool),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
-		Members:        api.NewMemberHandler(organizationQueries, authMailer),
+		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
 		Users:          api.NewUserHandler(userQueries),
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, d.notifications, completedDoc, geoLocator, webhookNotifier),
+		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, completedDoc, geoLocator),
 		Embed:          public.NewEmbedHandler(submissionRepo),
 	}
 

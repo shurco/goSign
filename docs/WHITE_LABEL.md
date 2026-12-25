@@ -16,7 +16,8 @@ app at `/settings/branding`, and API keys through the API.
 |------------|--------|
 | Branding settings storage (get/update via API) | Implemented |
 | Company name, logo, colors in settings UI | Implemented (logo is stored as a data URL) |
-| Applying branding to the signing page / emails | Planned |
+| Applying branding to the invitation and to the email about a finished document | Implemented: `company_name`, `primary_color`, `logo_url` if it is an `http` or `https` address, `email_footer_text`, `terms_url`, `privacy_url`, `custom_css` |
+| Applying branding to the signing page | Planned |
 | Asset upload endpoint (logo/favicon files) | Planned |
 | Custom domains | Planned |
 

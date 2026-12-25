@@ -12,6 +12,8 @@ var DB *Base
 
 // Base aggregates all query structs for convenient access.
 type Base struct {
+	Pool *pgxpool.Pool
+
 	SystemQueries
 	TrustQueries
 	TemplateQueries
@@ -19,11 +21,14 @@ type Base struct {
 	EmailTemplateQueries
 	MembershipQueries
 	OrganizationQueries
+	BrandQueries
+	SettingQueries
 }
 
 // New creates the global DB instance with all query structs.
 func New(pool *pgxpool.Pool) {
 	DB = &Base{
+		Pool:                 pool,
 		SystemQueries:        SystemQueries{pool},
 		TrustQueries:         TrustQueries{pool},
 		TemplateQueries:      TemplateQueries{pool},
@@ -31,12 +36,14 @@ func New(pool *pgxpool.Pool) {
 		EmailTemplateQueries: EmailTemplateQueries{pool},
 		MembershipQueries:    MembershipQueries{pool},
 		OrganizationQueries:  OrganizationQueries{pool},
+		BrandQueries:         BrandQueries{pool},
+		SettingQueries:       SettingQueries{pool},
 	}
 }
 
 // changeOne runs a statement that must find a row, else it gives pgx.ErrNoRows.
-func changeOne(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) error {
-	tag, err := pool.Exec(ctx, query, args...)
+func changeOne(ctx context.Context, q Querier, query string, args ...any) error {
+	tag, err := q.Exec(ctx, query, args...)
 	if err != nil {
 		return err
 	}

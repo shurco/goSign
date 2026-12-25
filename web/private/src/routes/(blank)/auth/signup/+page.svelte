@@ -1,7 +1,7 @@
 <script lang="ts">
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
-  import { apiUrl } from "@/services/api";
+  import { apiUrl, rateLimitText } from "@/services/api";
   import { t } from "@/i18n/index.svelte";
   import { forgetInvitation, openInvitation } from "@/utils/invitation";
   // import { goto } from "$app/navigation";
@@ -56,7 +56,7 @@
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to sign up");
+        throw new Error(rateLimitText(response) || data.message || "Failed to sign up");
       }
 
       success = data.message;

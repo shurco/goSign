@@ -2,7 +2,7 @@
 
 # Multilingual Support (i18n)
 
-**Last Updated**: 2026-07-28
+**Last Updated**: 2026-12-25
 
 ## Overview
 
@@ -87,6 +87,54 @@ const field: Field = {
   }
 }
 ```
+
+## Emails
+
+The 9 emails exist in the 7 UI languages. `internal/mail/templates/<name>.html` has the markup of an email, and `internal/mail/templates/locales/<language>.json` all texts of a language. A text goes to the place with its key, for example `[[greeting]]`. `base.html` is the frame around all the others. The four emails that let people in share `sign_in.html`: there `[[.intro]]` is `verify_email.intro` in one email and `org_invite.intro` in another.
+
+To add a language to the emails, copy `en.json` to a file with the code of the language and translate the texts. Keep the keys, the variables like `{{.RecipientName}}` and the tags. A missing or an unknown key stops the server at the start, and `go test ./internal/mail` compares the variables and tags with English.
+
+| Name | Sent when | Can be replaced |
+|------|-----------|-----------------|
+| `base` | Frame of every email | Yes |
+| `invitation` | A signer gets a document | Yes |
+| `reminder` | A signer has not signed yet | Yes |
+| `completed` | Everybody has signed | Yes |
+| `verify_email`, `password_reset`, `change_email`, `org_invite` | A person signs up, forgets the password, changes the address or is invited to an organization | No, and they always have the built-in frame and the name goSign |
+| `email_changed` | The address was changed. The notice goes to the old one, without a link | No, like the four above |
+
+goSign does not send `reminder` yet. The test email of the settings and the SMS about a finished document are always in English.
+
+### Which text is sent
+
+1. The text of the organization in the language of the recipient.
+2. The built-in text in this language.
+3. The text of the organization in its own language, if goSign has no emails in the language of the recipient.
+4. The built-in English text.
+
+If the language of the recipient is not known, the language of the organization takes its place. For a signer it is known only if `POST /v1/signing-links` had `locale`. The web app does not send it, and `POST /v1/submissions/bulk` does not take it. `en-US` counts as `en`. The frame has the language of the text.
+
+### Writing a template
+
+Owners and administrators change the texts at `/settings/email/templates`, API keys with `PUT /v1/settings/email/templates/:name?locale=`. `DELETE` on the same address brings back the built-in text.
+
+The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The frame is a whole HTML page with `{{template "content" .}}` in the place of the text. This place must be visible and outside of every `{{if}}`. An `invitation` and a `reminder` need `{{.SigningLink}}`, also when the other variables are empty. The link must stand there as it is: inside the address of a click tracker, such as `https://track.example/?u={{.SigningLink}}`, it does not count. An empty subject means the built-in one.
+
+```html
+{{define "content"}}
+<p>Hello {{.RecipientName}},</p>
+<p><a href="{{.SigningLink}}">Sign {{.DocumentName}}</a></p>
+{{if .ExpiresAt}}<p>Until {{.ExpiresAt}}</p>{{end}}
+{{end}}
+```
+
+- Variables: `.RecipientName`, `.DocumentName`, `.SigningLink`, `.ExpiresAt`, `.SenderName`, `.CustomMessage`. A variable without a value is an empty text. In `completed`, `.SigningLink` opens the page where the signer downloads the document.
+- Brand of the organization: `.Branding.CompanyName`, `.Branding.PrimaryColor`, `.Branding.LogoURL`, `.Branding.CustomCSS`, `.Branding.EmailFooterText`, `.Branding.TermsURL`, `.Branding.PrivacyURL`.
+- Conditions: `{{if}}`, `{{else if}}` and `{{else}}` with `and`, `or`, `not`, `eq` and `ne`. Loops, own variables and other functions are refused.
+- A template and the finished email can have up to 256 KB each, a subject 255 characters.
+- A template can have up to 20,000 `<`, up to 1,000 `\` and backticks together (also when written as `&#92;` or `&#96;`), and up to 32 KB without a `<`. Reading more than that would keep the server busy for seconds. Images belong on a web server, because an image inside the HTML (`data:`) soon reaches the last limit.
+
+goSign checks a text before it is saved and answers `email_template_invalid` with the line of the mistake. If a saved text does not work when an email is sent, or an `invitation` or a `reminder` comes out without the signing link, the built-in one goes out and the reason is in the log.
 
 ## API Endpoints
 

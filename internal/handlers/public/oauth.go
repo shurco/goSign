@@ -5,10 +5,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -113,7 +115,7 @@ func GoogleCallback(c fiber.Ctx) error {
 	}
 
 	// Delete used state token
-	_, _ = redis.Conn.Delete(stateKey) // best-effort: state is one-time
+	_, _ = redis.Conn.Delete(c.Context(), stateKey) // best-effort: state is one-time
 
 	oauthCfg := getGoogleOAuthConfig()
 
@@ -151,8 +153,7 @@ func GoogleCallback(c fiber.Ctx) error {
 		existingUser, _ := queries.DB.GetUserByEmail(ctx, email)
 		if existingUser != nil {
 			// Link OAuth to existing account
-			expiresAt := time.Now().Add(time.Duration(tokenResp.ExpiresIn) * time.Second)
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "google", googleID, tokenResp.AccessToken, tokenResp.RefreshToken, &expiresAt); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "google", googleID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 			}
@@ -160,6 +161,9 @@ func GoogleCallback(c fiber.Ctx) error {
 		} else {
 			// Create new user
 			newUser, err := queries.DB.CreateUser(ctx, email, "", firstName, lastName)
+			if errors.Is(err, queries.ErrEmailTaken) { // by an archived user, or at this moment
+				return errEmailTaken
+			}
 			if err != nil {
 				log.Err(err).Msg("Failed to create user")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
@@ -171,8 +175,7 @@ func GoogleCallback(c fiber.Ctx) error {
 			}
 
 			// Link OAuth account
-			expiresAt := time.Now().Add(time.Duration(tokenResp.ExpiresIn) * time.Second)
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "google", googleID, tokenResp.AccessToken, tokenResp.RefreshToken, &expiresAt); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "google", googleID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 			}
 
@@ -191,9 +194,7 @@ func GoogleCallback(c fiber.Ctx) error {
 		log.Err(err).Msg("Failed to update login info")
 	}
 
-	// Redirect to the web app with tokens
-	frontendURL := config.Data().AppLink(fmt.Sprintf("/auth/callback?access_token=%s&refresh_token=%s", accessToken, refreshToken))
-	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(frontendURL)
+	return openApp(c, accessToken, refreshToken)
 }
 
 // GitHubLogin redirects to GitHub OAuth
@@ -248,7 +249,7 @@ func GitHubCallback(c fiber.Ctx) error {
 	}
 
 	// Delete used state token
-	_, _ = redis.Conn.Delete(stateKey) // best-effort: state is one-time
+	_, _ = redis.Conn.Delete(c.Context(), stateKey) // best-effort: state is one-time
 
 	oauthCfg := getGitHubOAuthConfig()
 
@@ -305,7 +306,7 @@ func GitHubCallback(c fiber.Ctx) error {
 		existingUser, _ := queries.DB.GetUserByEmail(ctx, email)
 		if existingUser != nil {
 			// Link OAuth to existing account
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "github", githubID, tokenResp.AccessToken, tokenResp.RefreshToken, nil); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "github", githubID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 			}
@@ -313,6 +314,9 @@ func GitHubCallback(c fiber.Ctx) error {
 		} else {
 			// Create new user
 			newUser, err := queries.DB.CreateUser(ctx, email, "", firstName, lastName)
+			if errors.Is(err, queries.ErrEmailTaken) { // by an archived user, or at this moment
+				return errEmailTaken
+			}
 			if err != nil {
 				log.Err(err).Msg("Failed to create user")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
@@ -324,7 +328,7 @@ func GitHubCallback(c fiber.Ctx) error {
 			}
 
 			// Link OAuth account
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "github", githubID, tokenResp.AccessToken, tokenResp.RefreshToken, nil); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "github", githubID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 			}
 
@@ -343,19 +347,22 @@ func GitHubCallback(c fiber.Ctx) error {
 		log.Err(err).Msg("Failed to update login info")
 	}
 
-	// Redirect to the web app with tokens
-	frontendURL := config.Data().AppLink(fmt.Sprintf("/auth/callback?access_token=%s&refresh_token=%s", accessToken, refreshToken))
-	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(frontendURL)
+	return openApp(c, accessToken, refreshToken)
 }
 
 // Helper functions
 
+// openApp redirects to the web app with a token pair. It is in the fragment, which a browser never
+// sends, so no server can log it.
+func openApp(c fiber.Ctx, accessToken, refreshToken string) error {
+	tokens := url.Values{"access_token": {accessToken}, "refresh_token": {refreshToken}}
+	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(config.Data().AppLink("/auth/callback#" + tokens.Encode()))
+}
+
 type TokenResponse struct {
-	AccessToken  string `json:"access_token"`
-	TokenType    string `json:"token_type"`
-	ExpiresIn    int    `json:"expires_in"`
-	RefreshToken string `json:"refresh_token"`
-	Scope        string `json:"scope"`
+	AccessToken string `json:"access_token"`
+	TokenType   string `json:"token_type"`
+	Scope       string `json:"scope"`
 }
 
 func exchangeCodeForToken(oauthCfg *OAuthConfig, code string) (*TokenResponse, error) {
@@ -366,12 +373,13 @@ func exchangeCodeForToken(oauthCfg *OAuthConfig, code string) (*TokenResponse, e
 	data.Set("redirect_uri", oauthCfg.RedirectURL)
 	data.Set("grant_type", "authorization_code")
 
-	req, err := http.NewRequest("POST", oauthCfg.TokenURL, nil)
+	// In the body: a failed request gives an error with the whole URL, which goes to the log.
+	req, err := http.NewRequest("POST", oauthCfg.TokenURL, strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, err
 	}
 
-	req.URL.RawQuery = data.Encode()
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 
 	client := &http.Client{Timeout: 10 * time.Second}

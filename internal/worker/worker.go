@@ -1,6 +1,6 @@
-// Package worker runs scheduled maintenance tasks (Adobe trust lists,
-// GeoLite2 database updates) and serves internal gRPC requests coming
-// from the API server. It opens no public web ports, so the API stays
+// Package worker runs the job queue and scheduled maintenance tasks (Adobe
+// trust lists, GeoLite2 database updates), and serves internal gRPC requests
+// coming from the API server. It opens no public web ports, so the API stays
 // the single HTTP entry point.
 package worker
 
@@ -11,7 +11,10 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/secrets"
+	"github.com/shurco/gosign/internal/worker/handlers"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
@@ -55,6 +58,14 @@ func Run() error {
 		log.Err(err).Send()
 		return err
 	}
+	if err := secrets.SetKey(cfg.SecretKey); err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	if err := queries.CheckSecretKey(context.Background(), pool); err != nil {
+		log.Err(err).Send()
+		return err
+	}
 
 	ctx, stop := utils.ShutdownContext(context.Background())
 	defer stop()
@@ -79,12 +90,24 @@ func Run() error {
 	fmt.Printf("├─[🔌] gRPC: %s (internal, requests from the API server)\n", cfg.WorkerGRPCAddr)
 	fmt.Printf("└─[⚙️] Maintenance tasks scheduled every %s\n", checkInterval)
 
+	handlers.Register()
+	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.
+	jobsStopped := make(chan error, 1)
+	go func() {
+		defer stop() // without the queue the worker is useless: let the supervisor restart it
+		jobsStopped <- jobs.Run(ctx, pool)
+	}()
+
 	runEvery(ctx, checkInterval, func() {
 		svc.runScheduled(ctx)
 	})
 
 	fmt.Print("\n✍️ Shutting down worker...\n")
 	stopGRPC(grpcSrv, utils.ShutdownTimeout)
+	if err := <-jobsStopped; err != nil {
+		log.Err(err).Send()
+		return err
+	}
 	return nil
 }
 

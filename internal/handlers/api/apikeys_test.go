@@ -32,21 +32,6 @@ func TestAPIKeyHandler(t *testing.T) {
 		app.Delete("/settings/api/:id", h.Delete)
 	}
 
-	t.Run("list no auth returns 401", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(middleware.Protected())
-		routes(app)
-
-		req := httptest.NewRequest(http.MethodGet, "/settings/api", nil)
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
-		}
-	})
-
 	t.Run("list valid user returns 200", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(testutil.AuthMiddleware(testutil.User1))

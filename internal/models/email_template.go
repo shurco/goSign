@@ -2,23 +2,19 @@ package models
 
 import "time"
 
-// EmailTemplate represents an email template stored in the database
+// EmailTemplate is the text of an email in one language.
 type EmailTemplate struct {
-	ID             string    `json:"id"`
-	OrganizationID *string   `json:"organization_id,omitempty"` // NULL for system templates
-	Name           string    `json:"name"`                      // 'base', 'invitation', 'reminder', 'completed'
-	Locale         string    `json:"locale"`                    // Language code (en, ru, es, fr, de, it, pt)
-	Subject        string    `json:"subject,omitempty"`         // Email subject (for content templates)
-	Content        string    `json:"content"`                   // HTML template content
-	IsSystem       bool      `json:"is_system"`                 // System templates cannot be deleted
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	Name      string     `json:"name"`              // base, invitation, ... see internal/mail
+	Locale    string     `json:"locale"`            // language code (en, ru, es, fr, de, it, pt)
+	Subject   string     `json:"subject,omitempty"` // empty for the frame, and if the built-in one is used
+	Content   string     `json:"content"`
+	Custom    bool       `json:"custom"`               // written by the organization
+	Editable  bool       `json:"editable"`             // the organization can write it
+	UpdatedAt *time.Time `json:"updated_at,omitempty"` // of a custom one
 }
 
-// EmailTemplateRequest represents a request to create/update an email template
+// EmailTemplateRequest is the text that replaces the built-in one.
 type EmailTemplateRequest struct {
-	Name    string `json:"name" validate:"required"`
-	Locale  string `json:"locale" validate:"required"` // Language code
-	Subject string `json:"subject,omitempty"`
-	Content string `json:"content" validate:"required"`
+	Subject string `json:"subject"`
+	Content string `json:"content"`
 }

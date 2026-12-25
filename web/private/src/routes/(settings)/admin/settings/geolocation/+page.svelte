@@ -30,7 +30,6 @@
   let maxmindLicenseKeyForDownload = $state("");
 
   let maxmindLicenseKeySet = $state(false);
-  let maxmindLicenseKeyMasked = $state("");
   let savedDownloadUrl = $state("");
   let lastUpdatedAt = $state<string>("");
   let lastUpdatedSource = $state<string>("");
@@ -40,7 +39,6 @@
       const response = await apiGet("/server/settings");
       if (response.data?.geolocation) {
         maxmindLicenseKeySet = response.data.geolocation.maxmind_license_key_set === true;
-        maxmindLicenseKeyMasked = response.data.geolocation.maxmind_license_key_masked || "";
         savedDownloadUrl = response.data.geolocation.download_url || "";
         lastUpdatedAt = response.data.geolocation.last_updated_at || "";
         lastUpdatedSource = response.data.geolocation.last_updated_source || "";
@@ -312,19 +310,14 @@
             {t("settings.downloadFromMaxMindDescription")}
           </p>
 
-          <!-- Saved key (more visible) -->
-          {#if maxmindLicenseKeyMasked}
+          <!-- Saved key -->
+          {#if maxmindLicenseKeySet}
             <div class="mb-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
-              <div class="flex items-start justify-between gap-3">
-                <div>
-                  <div class="text-xs font-medium text-gray-600">{t("settings.savedKeyLabel")}</div>
-                  <div class="mt-1 font-mono text-base font-semibold text-gray-900">
-                    {maxmindLicenseKeyMasked}
-                  </div>
-                </div>
+              <div class="flex items-center justify-between gap-3">
+                <div class="text-sm font-medium text-gray-600">{t("settings.savedKeyLabel")}</div>
                 <button
                   class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
-                  disabled={deletingKey || !maxmindLicenseKeySet}
+                  disabled={deletingKey}
                   title={t("settings.deleteKey")}
                   aria-label={t("settings.deleteKey")}
                   type="button"

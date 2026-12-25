@@ -1,7 +1,7 @@
 <script lang="ts">
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
-  import { apiUrl } from "@/services/api";
+  import { apiUrl, rateLimitText } from "@/services/api";
 
   let email = $state("");
   let isLoading = $state(false);
@@ -28,7 +28,7 @@
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to send reset link");
+        throw new Error(rateLimitText(response) || data.message || "Failed to send reset link");
       }
 
       success = "If the email exists, a password reset link has been sent to your email";

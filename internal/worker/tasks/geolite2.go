@@ -3,20 +3,25 @@ package tasks
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/gosign/pkg/utils"
 )
 
 // SyncGeoLite2 downloads or refreshes the GeoLite2 database when needed:
@@ -29,17 +34,21 @@ func SyncGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) 
 	_, statErr := os.Stat(dbPath)
 	missing := statErr != nil
 
-	method, licenseKey, downloadURL, lastUpdatedAt := pickGeoLite2Settings(ctx, pool)
-	if method == "" {
+	settings, err := pickGeoLite2Settings(ctx, pool)
+	if err != nil {
+		log.Warn().Err(err).Msg("GeoLite2 settings cannot be read")
+		return
+	}
+	if settings.method == "" {
 		// Not configured; nothing to do.
 		return
 	}
 
-	if !missing && !shouldForceGeoLite2UpdateToday(time.Now().UTC(), lastUpdatedAt) {
+	if !missing && !shouldForceGeoLite2UpdateToday(time.Now().UTC(), settings.lastUpdatedAt) {
 		return
 	}
 
-	if err := downloadGeoLite2(ctx, pool, log, licenseKey, downloadURL, method); err != nil {
+	if err := downloadGeoLite2(ctx, pool, settings.licenseKey, settings.downloadURL, settings.method); err != nil {
 		log.Warn().Err(err).Msg("GeoLite2 update failed")
 	}
 }
@@ -86,7 +95,7 @@ type SyncParams struct {
 // back to saved settings for anything not provided. Unlike SyncGeoLite2 it
 // ignores the weekday schedule; the caller is expected to hold the
 // cross-replica maintenance lock.
-func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger, p SyncParams) (SyncOutcome, error) {
+func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, p SyncParams) (SyncOutcome, error) {
 	dbPath := appdir.GeoLite2()
 	if _, err := os.Stat(dbPath); err == nil && !p.Force {
 		return SyncOutcomeSkipped, nil
@@ -103,23 +112,29 @@ func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, log *logging.
 		}
 	case "maxmind":
 		if licenseKey == "" {
-			_, settingsKey, _, _ := pickGeoLite2Settings(ctx, pool)
-			licenseKey = settingsKey
+			settings, err := pickGeoLite2Settings(ctx, pool)
+			if err != nil {
+				return 0, err
+			}
+			licenseKey = settings.licenseKey
 		}
 		if licenseKey == "" {
 			return 0, fmt.Errorf("maxmind license key is not provided and not configured")
 		}
 	case "":
-		settingsMethod, settingsKey, settingsURL, _ := pickGeoLite2Settings(ctx, pool)
-		if settingsMethod == "" {
+		settings, err := pickGeoLite2Settings(ctx, pool)
+		if err != nil {
+			return 0, err
+		}
+		if settings.method == "" {
 			return 0, fmt.Errorf("geolocation download is not configured")
 		}
-		method, licenseKey, downloadURL = settingsMethod, settingsKey, settingsURL
+		method, licenseKey, downloadURL = settings.method, settings.licenseKey, settings.downloadURL
 	default:
 		return 0, fmt.Errorf("unknown geolocation download method: %s", method)
 	}
 
-	if err := downloadGeoLite2(ctx, pool, log, licenseKey, downloadURL, method); err != nil {
+	if err := downloadGeoLite2(ctx, pool, licenseKey, downloadURL, method); err != nil {
 		return 0, err
 	}
 	return SyncOutcomeSuccess, nil
@@ -138,30 +153,35 @@ func updateGlobalGeolocationLastUpdate(ctx context.Context, pool *pgxpool.Pool, 
 	}
 }
 
+// geoLite2Settings say where the database comes from. An empty method means that nothing is configured.
+type geoLite2Settings struct {
+	method, licenseKey, downloadURL, lastUpdatedAt string
+}
+
 // pickGeoLite2Settings reads the global geolocation settings. A MaxMind key wins over a URL.
-func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (method, licenseKey, downloadURL, lastUpdatedAt string) {
-	err := pool.QueryRow(ctx, `
-		SELECT COALESCE(value->>'maxmind_license_key', ''), COALESCE(value->>'download_url', ''), COALESCE(value->>'last_updated_at', '')
-		FROM setting
-		WHERE key = 'geolocation'
-	`).Scan(&licenseKey, &downloadURL, &lastUpdatedAt)
+func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (geoLite2Settings, error) {
+	value, err := queries.NewSettingQueries(pool).GetGlobalSetting(ctx, "geolocation")
+	if errors.Is(err, pgx.ErrNoRows) {
+		return geoLite2Settings{}, nil
+	}
 	if err != nil {
-		return "", "", "", ""
+		return geoLite2Settings{}, err
 	}
 
-	licenseKey = strings.TrimSpace(licenseKey)
-	downloadURL = strings.TrimSpace(downloadURL)
+	licenseKey := strings.TrimSpace(utils.GetStringFromMap(value, "maxmind_license_key", ""))
+	downloadURL := strings.TrimSpace(utils.GetStringFromMap(value, "download_url", ""))
+	lastUpdatedAt := utils.GetStringFromMap(value, "last_updated_at", "")
 	switch {
 	case licenseKey != "":
-		return "maxmind", licenseKey, "", lastUpdatedAt
+		return geoLite2Settings{method: "maxmind", licenseKey: licenseKey, lastUpdatedAt: lastUpdatedAt}, nil
 	case downloadURL != "":
-		return "url", "", downloadURL, lastUpdatedAt
+		return geoLite2Settings{method: "url", downloadURL: downloadURL, lastUpdatedAt: lastUpdatedAt}, nil
 	default:
-		return "", "", "", ""
+		return geoLite2Settings{}, nil
 	}
 }
 
-func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger, licenseKey, downloadURL, method string) error {
+func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, licenseKey, downloadURL, method string) error {
 	baseDir := appdir.Base()
 	dbPath := appdir.GeoLite2()
 
@@ -178,14 +198,14 @@ func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logg
 		if licenseKey == "" {
 			return fmt.Errorf("download method maxmind selected but license key is empty")
 		}
-		downloadURL = fmt.Sprintf("https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City&license_key=%s&suffix=tar.gz", licenseKey)
+		downloadURL = fmt.Sprintf("https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City&license_key=%s&suffix=tar.gz", url.QueryEscape(licenseKey))
 	default:
 		return fmt.Errorf("unknown geolocation download method: %s", method)
 	}
 
 	fmt.Printf("├─[🌍] Updating GeoLite2 database (%s)\n", method)
 
-	if err := fetchGeoLite2(ctx, downloadURL, dbPath, log); err != nil {
+	if err := newGeoLite2Client(netguard.Public).fetch(ctx, downloadURL, dbPath); err != nil {
 		return err
 	}
 
@@ -193,83 +213,56 @@ func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logg
 	return nil
 }
 
-// fetchGeoLite2 downloads the database and stores it at dbPath.
-// Plain .mmdb URLs are saved as-is; anything else is treated as a tar.gz/gzip archive.
-// The database is staged into a temp file next to dbPath and atomically
-// renamed into place, so concurrent readers (server and other worker
-// replicas via the shared volume) never observe a partially written file.
-func fetchGeoLite2(ctx context.Context, downloadURL, dbPath string, log *logging.Logger) error {
-	client := &http.Client{Timeout: 5 * time.Minute}
+// geoLite2Client downloads the database from an address that an administrator chose.
+type geoLite2Client struct {
+	http                     *http.Client
+	maxDownload, maxUnpacked int64 // bytes
+}
+
+func newGeoLite2Client(policy netguard.Policy) geoLite2Client {
+	const maxRedirects = 5
+	client := netguard.Client(policy, 5*time.Minute)
+	// MaxMind answers with a redirect to its storage.
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > maxRedirects {
+			return http.ErrUseLastResponse
+		}
+		req.Header.Del("Referer") // it is the address before, with the license key
+		return nil
+	}
+	return geoLite2Client{http: client, maxDownload: 200 << 20, maxUnpacked: 500 << 20}
+}
+
+// fetch downloads the database and stores it at dbPath. It is staged next to dbPath, checked and
+// then renamed, so after any error the database before stays, and readers (this and other worker
+// replicas via the shared volume) never see a part of a file.
+// No error has the address or an answer of the server in it: both can repeat the license key.
+func (c geoLite2Client) fetch(ctx context.Context, downloadURL, dbPath string) error {
+	// A worker that was killed leaves its file. Only one download runs at a time, see withMaintenanceLock.
+	if stale, err := filepath.Glob(dbPath + ".tmp-*"); err == nil {
+		for _, path := range stale {
+			_ = os.Remove(path)
+		}
+	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
-		return fmt.Errorf("failed to build download request: %w", withoutURL(err))
+		return errors.New("the download address of the GeoLite2 database is not valid")
 	}
-
-	resp, err := client.Do(req)
+	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("failed to download GeoLite2 database: %w", withoutURL(err))
+		return fmt.Errorf("failed to download GeoLite2 database: %w", netguard.Describe(err))
 	}
-	defer resp.Body.Close()
-
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		log.Error().Int("status", resp.StatusCode).Bytes("body", body).Msg("GeoLite2 download error")
 		return fmt.Errorf("GeoLite2 download returned status %d", resp.StatusCode)
 	}
 
-	// PID suffix keeps staging files of different replicas apart.
-	stagePath := fmt.Sprintf("%s.tmp-%d", dbPath, os.Getpid())
-	defer os.Remove(stagePath)
-
-	urlLower := strings.ToLower(downloadURL)
-	if strings.HasSuffix(urlLower, ".mmdb") {
-		if err := saveToFile(stagePath, resp.Body); err != nil {
-			return err
-		}
-		return replaceDBFile(stagePath, dbPath)
+	stagePath := dbPath + ".tmp-" + rand.Text()
+	defer func() { _ = os.Remove(stagePath) }()
+	if err := geolocation.SaveDatabase(http.MaxBytesReader(nil, resp.Body, c.maxDownload), stagePath, c.maxUnpacked); err != nil {
+		return err
 	}
-
-	tmpFile, err := os.CreateTemp("", "geolite2-*")
-	if err != nil {
-		return fmt.Errorf("failed to create temporary file: %w", err)
-	}
-	defer os.Remove(tmpFile.Name())
-	defer tmpFile.Close()
-
-	if _, err := io.Copy(tmpFile, resp.Body); err != nil {
-		return fmt.Errorf("failed to save archive: %w", err)
-	}
-
-	if err := geolocation.ExtractFromTarGz(tmpFile.Name(), stagePath); err != nil {
-		if gzErr := geolocation.ExtractFromGzip(tmpFile.Name(), stagePath); gzErr != nil {
-			return fmt.Errorf("failed to extract database: tar.gz error: %w; gzip error: %v", err, gzErr)
-		}
-	}
-	return replaceDBFile(stagePath, dbPath)
-}
-
-// withoutURL returns the cause of a *url.Error: its own text has the whole URL, with the license key.
-func withoutURL(err error) error {
-	if urlErr, ok := errors.AsType[*url.Error](err); ok {
-		return urlErr.Err
-	}
-	return err
-}
-
-func saveToFile(path string, r io.Reader) error {
-	out, err := os.Create(path)
-	if err != nil {
-		return fmt.Errorf("failed to create database file: %w", err)
-	}
-	defer out.Close()
-	if _, err := io.Copy(out, r); err != nil {
-		return fmt.Errorf("failed to save database file: %w", err)
-	}
-	return nil
-}
-
-// replaceDBFile atomically moves the staged database into place.
-func replaceDBFile(stagePath, dbPath string) error {
 	if err := os.Rename(stagePath, dbPath); err != nil {
 		return fmt.Errorf("failed to replace database file: %w", err)
 	}

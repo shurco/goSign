@@ -296,14 +296,14 @@ func TestAuth_ErrorCodes(t *testing.T) {
 	} {
 		app.assert(t, auth{}, http.MethodPost, "/v1/auth/"+r.path, r.body, r.wantStatus, r.wantCode)
 	}
-	app.assert(t, auth{}, http.MethodGet, "/v1/auth/verify-email?token="+unknown, "", http.StatusBadRequest, "token_invalid")
+	app.assert(t, auth{}, http.MethodPost, verifyPath, tokenBody(unknown), http.StatusBadRequest, "token_invalid")
 }
 
 // An invitation stores the address in lower case, so two spellings of it must not be two people.
 func TestAccount_AddressCase(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
-	mail := app.useMailbox(t)
+	mail := app.useMail(t)
 	signUp := func(email string) answer {
 		return app.send(t, auth{}, http.MethodPost, "/v1/auth/signup", `{"email":"`+email+`","password":"SecureP@ss1","first_name":"New","last_name":"User"}`)
 	}
@@ -321,7 +321,9 @@ func TestAccount_AddressCase(t *testing.T) {
 		app.signIn(t, email, "SecureP@ss1")
 	}
 	app.assert(t, auth{}, http.MethodPost, "/v1/auth/password/forgot", `{"email":"ann@example.COM"}`, http.StatusOK, "")
-	mail.waitFor(t, "Reset your password")
+	if got := mail.One(t, "Ann@Example.com"); got.Subject != "Reset your password" {
+		t.Errorf("email %q, want the link for a new password", got.Subject)
+	}
 
 	// An archived user keeps the address.
 	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE email = 'Ann@Example.com'`)

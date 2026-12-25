@@ -4,12 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -254,20 +252,18 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		t.Fatalf("assets: %v", err)
 	}
 	d.assetsDir = files.Dir
-	app := accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
+	app := accessApp{App: newApp(d), pool: d.pool}
 
 	org, live := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)
-	hooks := make(chan string, 10)
-	receiver := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { hooks <- r.URL.Path }))
-	t.Cleanup(receiver.Close)
+	receiver := useReceiver(t)
 	for _, id := range []string{org, live} {
-		app.exec(t, `INSERT INTO webhook (organization_id, url, events, secret, enabled) VALUES ($1, $2, '["*"]', 's', true)`, id, receiver.URL+"/"+id)
+		app.addWebhook(t, id, receiver.URL+"/"+id)
 	}
 	app.exec(t, `UPDATE template SET organization_id = $1, folder_id = NULL WHERE id = $2`, org, fixtureTemplate)
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)
 	owner = sessionFrom(t, app.switchTo(t, owner, org))
 	doc := app.newDocument(t, owner.auth(), fixtureTemplate, 3)
-	token := app.invite(t, app.useMailbox(t), owner.auth(), testutil.AdminUser.Email, "admin")
+	token := app.invite(t, app.useMail(t), owner.auth(), testutil.AdminUser.Email, "admin")
 
 	path := organizationsPath + "/" + org
 	app.assert(t, member.auth(), http.MethodDelete, path, "", http.StatusForbidden, "forbidden")
@@ -281,7 +277,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	}
 	assertOrganization(t, app.signIn(t, testutil.User1.Email, "user123"), testutil.User1.OrganizationID)
 	app.assert(t, key, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "unauthorized")
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusNotFound, "invitation_invalid")
 	if list := app.send(t, as(t, testutil.User2, ""), http.MethodGet, organizationsPath, ""); strings.Contains(list.body, org) {
 		t.Errorf("the archived organization is in the list: %s", list.body)
 	}
@@ -302,14 +298,8 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	// The same event in an organization that is not archived shows that the webhooks work.
 	user := as(t, testutil.User2, live)
 	app.sign(t, app.newDocument(t, user, app.newSignable(t, user), 1).Links[0].Slug, "complete")
-	select {
-	case got := <-hooks:
-		if got != "/"+live {
-			t.Errorf("a webhook of the archived organization was called: %s", got)
-		}
-	case <-time.After(10 * time.Second):
-		t.Error("no webhook was called")
-	}
+	app.runWebhooks(t, 0)
+	receiver.assertPaths(t, "completed", "/"+live)
 }
 
 func TestDeleteOrg_Personal(t *testing.T) {

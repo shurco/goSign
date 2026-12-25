@@ -20,7 +20,7 @@ type SignUp struct {
 
 // ForgotPassword represents password reset request
 type ForgotPassword struct {
-	Email string `json:"email" validate:"required,email"`
+	Email string `json:"email" validate:"required,email,max=255"`
 }
 
 // ResetPassword represents password reset confirmation
@@ -35,8 +35,14 @@ type ChangePassword struct {
 	NewPassword     string `json:"new_password" validate:"required,min=8,bcrypt"`
 }
 
-// VerifyEmail represents email verification request
-type VerifyEmail struct {
+// ChangeEmail represents a request for another email address
+type ChangeEmail struct {
+	Password string `json:"password" validate:"required,max=128"`
+	NewEmail string `json:"new_email" validate:"required,email,min=5,max=255"`
+}
+
+// EmailLink represents the token from a link in an email
+type EmailLink struct {
 	Token string `json:"token" validate:"required,min=32,max=255"`
 }
 

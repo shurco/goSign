@@ -146,9 +146,16 @@ export interface ChangePassword {
   new_password: string;
 }
 /**
- * VerifyEmail represents email verification request
+ * ChangeEmail represents a request for another email address
  */
-export interface VerifyEmail {
+export interface ChangeEmail {
+  password: string;
+  new_email: string;
+}
+/**
+ * EmailLink represents the token from a link in an email
+ */
+export interface EmailLink {
   token: string;
 }
 /**
@@ -250,47 +257,6 @@ export const EventTemplateUpdated = "template.updated";
  * EventType constants for event types
  */
 export const EventTemplateDeleted = "template.deleted";
-
-//////////
-// source: notification.go
-
-/**
- * NotificationType represents the type of notification
- */
-export type NotificationType = string;
-export const NotificationTypeEmail: NotificationType = "email";
-export const NotificationTypeSMS: NotificationType = "sms";
-export const NotificationTypeReminder: NotificationType = "reminder";
-/**
- * NotificationStatus represents notification status
- */
-export type NotificationStatus = string;
-export const NotificationStatusPending: NotificationStatus = "pending";
-export const NotificationStatusSending: NotificationStatus = "sending";
-export const NotificationStatusSent: NotificationStatus = "sent";
-export const NotificationStatusFailed: NotificationStatus = "failed";
-export const NotificationStatusCancelled: NotificationStatus = "cancelled";
-/**
- * Notification represents a universal model for all notification types
- */
-export interface Notification {
-  id: string;
-  type: NotificationType;
-  recipient: string;
-  template: string;
-  subject?: string;
-  body?: string;
-  context: { [key: string]: any };
-  status: NotificationStatus;
-  scheduled_at?: any /* time.Time */;
-  sent_at?: any /* time.Time */;
-  related_type?: string;
-  related_id?: string;
-  error_message?: string;
-  retry_count: number /* int */;
-  created_at: any /* time.Time */;
-  updated_at: any /* time.Time */;
-}
 
 //////////
 // source: sign.go
@@ -705,17 +671,10 @@ export interface Webhook {
   organization_id: string;
   url: string;
   events: string[]; // ["submission.created", "submission.completed", etc.]
+  secret_set: boolean;
   enabled: boolean;
   last_triggered_at?: any /* time.Time */;
   failure_count: number /* int */;
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
-}
-/**
- * WebhookEvent represents event for webhook
- */
-export interface WebhookEvent {
-  type: string;
-  timestamp: any /* time.Time */;
-  data: { [key: string]: any };
 }

@@ -1,0 +1,66 @@
+package mail
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/utils"
+)
+
+// Vars is what an email is about.
+type Vars struct {
+	// ID is the one of Message: the same for every attempt to send this email. Empty: a random one.
+	ID string
+	// OrgID is the organization that sends the email. The emails for signing in need none.
+	OrgID string
+	// Data has texts for the variables of the email. Links start with GOSIGN_APP_URL, never with
+	// an address from a request.
+	Data map[string]any
+}
+
+// Ready tells whether emails can be sent and their links lead to the app. An error means that nobody
+// knows: the settings could not be read. For a password it is queries.ErrSecretUnreadable.
+func Ready(ctx context.Context) (bool, error) {
+	server, err := smtpSettings(ctx)
+	if errors.Is(err, ErrIncomplete) {
+		return false, nil
+	}
+	return err == nil && server.Validate() == nil && config.Data().AppURL != "", err
+}
+
+// Send writes one of Names in the language of the recipient and sends it. An empty locale is the
+// language of the organization. If a repetition cannot help, the error is an *Error with
+// Permanent. The errors of SMTPConfig.Send come unchanged.
+func Send(ctx context.Context, name, locale, to string, vars Vars) error {
+	subject, html, err := write(ctx, name, locale, vars)
+	if err != nil {
+		return err
+	}
+	server, err := smtpSettings(ctx)
+	if err != nil {
+		return err
+	}
+	return server.Send(ctx, Message{ID: vars.ID, To: to, Subject: subject, Text: plainText(html), HTML: html})
+}
+
+// smtpSettings reads the settings for every email: another process may have changed them.
+func smtpSettings(ctx context.Context) (SMTPConfig, error) {
+	setting, err := queries.DB.GetGlobalSetting(ctx, "smtp")
+	unreadable := errors.Is(err, queries.ErrSecretUnreadable)
+	if err != nil && !unreadable && !errors.Is(err, pgx.ErrNoRows) {
+		return SMTPConfig{}, fmt.Errorf("mail: %w", err)
+	}
+	if utils.GetStringFromMap(setting, "provider", "smtp") != "smtp" {
+		return SMTPConfig{}, &Error{Stage: StageSettings, Answer: ErrIncomplete.Error(), err: ErrIncomplete}
+	}
+	server := SMTPFromSettings(setting)
+	if unreadable && server.Validate() != nil { // a server without a sign-in needs no password
+		return SMTPConfig{}, fmt.Errorf("mail: %w", err)
+	}
+	return server, nil
+}

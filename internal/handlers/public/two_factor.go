@@ -36,7 +36,7 @@ func twoFactorSetupKey(userID string) string {
 // change, only when Verify2FA gets the first code.
 func Enable2FA(c fiber.Ctx) error {
 	request := &models.Enable2FA{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -84,7 +84,7 @@ func Enable2FA(c fiber.Ctx) error {
 // of the user, which were opened without a code; the caller goes on with the returned token pair.
 func Verify2FA(c fiber.Ctx) error {
 	request := &models.Verify2FA{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -105,7 +105,7 @@ func Verify2FA(c fiber.Ctx) error {
 	if err != nil {
 		return changeFailed(err)
 	}
-	if _, err := redis.Conn.Delete(setupKey); err != nil {
+	if _, err := redis.Conn.Delete(c.Context(), setupKey); err != nil {
 		logging.Log.Err(err).Msg("Failed to delete the 2FA setup")
 	}
 
@@ -118,7 +118,7 @@ func Verify2FA(c fiber.Ctx) error {
 // goes on with the returned token pair.
 func Disable2FA(c fiber.Ctx) error {
 	request := &models.Disable2FA{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -129,7 +129,11 @@ func Disable2FA(c fiber.Ctx) error {
 	if !password.ComparePasswords(user.Password, request.Password) {
 		return errInvalidPassword
 	}
-	if !totp.Validate(request.Code, user.OTPSecret) {
+	secret, err := queries.DB.GetOTPSecret(c.Context(), user.ID)
+	if err != nil {
+		return err
+	}
+	if !totp.Validate(request.Code, secret) {
 		return errInvalid2FACode
 	}
 

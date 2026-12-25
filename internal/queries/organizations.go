@@ -66,6 +66,12 @@ func (q *OrganizationQueries) GetOrganization(ctx context.Context, orgID string)
 	return org, err
 }
 
+// GetSender returns the organization that sends an email, also an archived one: a finished document
+// goes to its signers all the same. It gives pgx.ErrNoRows if there is none.
+func (q *OrganizationQueries) GetSender(ctx context.Context, orgID string) (*models.Organization, error) {
+	return scanOrganization(q.QueryRow(ctx, `SELECT `+organizationColumns+` FROM organization WHERE id = $1`, orgID))
+}
+
 // GetUserOrganizations returns the organizations where the user is a member. The one with
 // orgID is marked as the current one.
 func (q *OrganizationQueries) GetUserOrganizations(ctx context.Context, orgID, userID string) ([]models.UserOrganization, error) {

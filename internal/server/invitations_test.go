@@ -6,77 +6,50 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 )
 
-const invitePath = membersPath + "/invitations"
+const (
+	invitePath  = membersPath + "/invitations"
+	previewPath = "/v1/invitations/preview"
+	acceptPath  = "/v1/invitations/accept"
+)
 
-// mailbox takes the emails of the app. With err it refuses them.
-type mailbox struct {
-	mu   sync.Mutex
-	sent []models.Notification
-	err  error
-}
+// tokenBody is a request with the token from the link of an email.
+func tokenBody(token string) string { return fmt.Sprintf(`{"token":%q}`, token) }
 
-func (m *mailbox) Type() models.NotificationType { return models.NotificationTypeEmail }
-
-func (m *mailbox) Send(_ context.Context, n *models.Notification) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.err != nil {
-		return fmt.Errorf("%w: %s", m.err, n.Body) // a server may quote the message
-	}
-	m.sent = append(m.sent, *n)
-	return nil
-}
-
-func (a accessApp) useMailbox(t *testing.T) *mailbox {
+// invitationToken returns the token of the invitation in the only new email, which must be to the address.
+func invitationToken(t *testing.T, m *mailbox.Mailbox, email string) string {
 	t.Helper()
 
-	m := &mailbox{}
-	a.notifications.RegisterProvider(m)
-	return m
-}
-
-var invitationLink = regexp.MustCompile(regexp.QuoteMeta(testAppURL) + `/invite/([0-9a-f]{64})\s`)
-
-// token returns the token of the invitation in the last email, which must be to the address.
-func (m *mailbox) token(t *testing.T, email string) string {
-	t.Helper()
-
-	if len(m.sent) == 0 {
-		t.Fatal("no email")
+	token := m.One(t, strings.ToLower(strings.TrimSpace(email))).Link(t, inviteLink)
+	if len(token) != 64 {
+		t.Fatalf("token = %q", token)
 	}
-	last := m.sent[len(m.sent)-1]
-	link := invitationLink.FindStringSubmatch(last.Body)
-	if last.Recipient != strings.TrimSpace(email) || link == nil {
-		t.Fatalf("email to %q: %s, want an invitation to %q", last.Recipient, last.Body, email)
-	}
-	return link[1]
+	return token
 }
 
 func inviteBody(email, role string) string { return fmt.Sprintf(`{"email":%q,"role":%q}`, email, role) }
 
 // invite sends an invitation through the API and returns the token from the email.
-func (a accessApp) invite(t *testing.T, m *mailbox, sender auth, email, role string) string {
+func (a accessApp) invite(t *testing.T, m *mailbox.Mailbox, sender auth, email, role string) string {
 	t.Helper()
 
 	if got := a.send(t, sender, http.MethodPost, invitePath, inviteBody(email, role)); got.status != http.StatusCreated {
 		t.Fatalf("invite: %d %s", got.status, got.body)
 	}
-	return m.token(t, email)
+	return invitationToken(t, m, email)
 }
 
 func (a accessApp) accept(t *testing.T, s session, token string) answer {
 	t.Helper()
-	return a.send(t, s.auth(), http.MethodPost, "/v1/invitations/"+token+"/accept", fmt.Sprintf(`{"refresh_token":%q}`, s.Refresh))
+	return a.send(t, s.auth(), http.MethodPost, acceptPath, fmt.Sprintf(`{"token":%q,"refresh_token":%q}`, token, s.Refresh))
 }
 
 func (a accessApp) signUp(t *testing.T, email, invitation string) answer {
@@ -109,22 +82,21 @@ func (a accessApp) role(t *testing.T, orgID, email string) string {
 }
 
 // inviteStand is an organization of User1 where nobody else is, and a session of User1 in it.
-func inviteStand(t *testing.T) (app accessApp, m *mailbox, org string, owner auth) {
+func inviteStand(t *testing.T) (app accessApp, m *mailbox.Mailbox, org string, owner auth) {
 	t.Helper()
 
 	testutil.UseRedis(t)
 	app = newAccessApp(t)
 	org = app.organization(t, models.OrganizationRoleMember)
 	app.exec(t, `DELETE FROM organization_member WHERE organization_id = $1 AND user_id = $2`, org, testutil.User2.ID)
-	return app, app.useMailbox(t), org, as(t, testutil.User1, org)
+	return app, app.useMail(t), org, as(t, testutil.User1, org)
 }
 
 func TestInvite_AcceptExistingUser(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
 	token := app.invite(t, mail, owner, " User2@GoSign.local ", "viewer")
-	path := "/v1/invitations/" + token
 
-	preview := app.send(t, auth{}, http.MethodGet, path, "")
+	preview := app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token))
 	for key, want := range map[string]any{
 		"organization_name": "Acme", "role": "viewer", "invited_by": testutil.User1.Name, "email": testutil.User2.Email,
 	} {
@@ -136,8 +108,8 @@ func TestInvite_AcceptExistingUser(t *testing.T) {
 		}
 	}
 
-	app.assert(t, auth{}, http.MethodPost, path+"/accept", "", http.StatusUnauthorized, "unauthorized")
-	app.assert(t, app.asKey(t, org), http.MethodPost, path+"/accept", "", http.StatusForbidden, "forbidden")
+	app.assert(t, auth{}, http.MethodPost, acceptPath, tokenBody(token), http.StatusUnauthorized, "unauthorized")
+	app.assert(t, app.asKey(t, org), http.MethodPost, acceptPath, tokenBody(token), http.StatusForbidden, "forbidden")
 
 	s := app.signIn(t, testutil.User2.Email, user2Password)
 	got := app.accept(t, s, token)
@@ -153,7 +125,7 @@ func TestInvite_AcceptExistingUser(t *testing.T) {
 	}
 
 	assertAnswer(t, "second use", app.accept(t, joined, token), http.StatusNotFound, "invitation_invalid")
-	app.assert(t, auth{}, http.MethodGet, path, "", http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusNotFound, "invitation_invalid")
 }
 
 // Who has become a member in another way keeps the role, and the link stops working.
@@ -176,24 +148,20 @@ func TestInvite_AcceptByMember(t *testing.T) {
 func TestInvite_SignUpVerifies(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
 	token := app.invite(t, mail, owner, "new@example.com", "member")
-	mail.sent = nil
 	// Email that has stopped working later is no obstacle: the sign-up needs none.
-	app.notifications.RegisterProvider(disabledMail{mail})
+	app.exec(t, `UPDATE setting SET value = value || '{"smtp_host":""}' WHERE key = 'smtp'`)
 
 	assertData(t, "sign-up", app.signUp(t, "New@Example.com", token), "invitation", "accepted")
 	assertOrganization(t, app.signIn(t, "New@Example.com", "SecureP@ss1"), org)
 	if role := app.role(t, org, "New@Example.com"); role != "member" {
 		t.Errorf("role = %q, want member", role)
 	}
-	if len(mail.sent) != 0 {
-		t.Errorf("sent %v, want no email", mail.sent)
+	mail.Up(t)
+	if sent := mail.RunIn(t, time.Hour); len(sent) != 0 {
+		t.Errorf("sent %+v, want no email", sent)
 	}
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusNotFound, "invitation_invalid")
 }
-
-type disabledMail struct{ *mailbox }
-
-func (disabledMail) Enabled() bool { return false }
 
 // kelvinEmail has the Kelvin sign, which Unicode turns into the k of another address in lower case.
 const kelvinEmail = "mi\u212Ae@example.com"
@@ -211,18 +179,15 @@ func TestInvite_SignUpOtherEmail(t *testing.T) {
 		{"unknown@example.com", strings.Repeat("a", 64), "invitation_invalid"},
 		{kelvinEmail, app.invite(t, mail, owner, "mike@example.com", "member"), "invitation_email_mismatch"},
 	} {
-		mail.sent = nil
 		assertData(t, tt.email, app.signUp(t, tt.email, tt.token), "invitation", tt.want)
-		if len(mail.sent) != 1 || !strings.Contains(mail.sent[0].Body, "/auth/verify-email") {
-			t.Errorf("%s: sent %v, want the link that verifies the address", tt.email, mail.sent)
-		}
+		mail.One(t, tt.email).Link(t, verifyLink)
 		assertAnswer(t, tt.email, app.trySignIn(t, tt.email, "SecureP@ss1", ""), http.StatusBadRequest, "email_not_verified")
 		if role := app.role(t, org, tt.email); role != "" {
 			t.Errorf("%s has become %s", tt.email, role)
 		}
 	}
 	assertData(t, "sign-up without a token", app.signUp(t, "plain@example.com", ""), "invitation", nil)
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusOK, "")
 }
 
 func TestInvite_EmailMismatch(t *testing.T) {
@@ -253,7 +218,9 @@ func TestInvite_EmailMismatch(t *testing.T) {
 // The address is unique in an organization, but it can be invited again at any time.
 func TestInvite_Reinvite(t *testing.T) {
 	for name, before := range map[string]func(t *testing.T, app accessApp, org, token string, owner auth){
-		"pending": func(*testing.T, accessApp, string, string, auth) {},
+		"pending": func(t *testing.T, app accessApp, _, _ string, _ auth) {
+			app.exec(t, `UPDATE job SET created_at = created_at - interval '61 seconds'`) // sooner it is a double click
+		},
 		"expired": func(t *testing.T, app accessApp, _, _ string, _ auth) {
 			app.exec(t, `UPDATE organization_invitation SET expires_at = now() - interval '1 day'`)
 		},
@@ -399,25 +366,47 @@ func TestInvite_NotSent(t *testing.T) {
 	org := app.organization(t, models.OrganizationRoleMember)
 	owner := as(t, testutil.User1, org)
 	body := inviteBody("new@example.com", "member")
-	before := app.organizationData(t)
+	before := app.data(t, "")
 
 	app.assert(t, owner, http.MethodPost, invitePath, body, http.StatusServiceUnavailable, "email_not_configured")
-	mail := app.useMailbox(t)
-	mail.err = errors.New("554 rejected")
-	app.assert(t, owner, http.MethodPost, invitePath, body, http.StatusBadGateway, "internal")
+	app.assertUnchanged(t, "an invitation without a mail server", "", before)
+	mail := app.useMail(t)
+	before = app.data(t, "")
 	for _, bad := range []string{`{`, `{}`, inviteBody("new", "member"), inviteBody("new@example.com", "owner"), inviteBody("new@example.com", "boss")} {
 		app.assert(t, owner, http.MethodPost, invitePath, bad, http.StatusBadRequest, "validation_failed")
 	}
-	if app.organizationData(t) != before {
-		t.Error("an invitation that was not sent is stored")
-	}
+	app.assertUnchanged(t, "refused invitations", "", before)
 
-	// The link that was sent before goes on working.
-	mail.err = nil
-	token := app.invite(t, mail, owner, "new@example.com", "member")
-	mail.err = errors.New("554 rejected")
-	app.assert(t, owner, http.MethodPost, invitePath, body, http.StatusBadGateway, "internal")
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusOK, "")
+	// The link that was sent before goes on working until the next one is delivered.
+	old := app.invite(t, mail, owner, "new@example.com", "member")
+	app.exec(t, `UPDATE job SET created_at = created_at - interval '61 seconds'`)
+	mail.Down(t)
+	app.assert(t, owner, http.MethodPost, invitePath, body, http.StatusCreated, "")
+	if sent := mail.Run(t); len(sent) != 0 {
+		t.Fatalf("sent %+v without a mail server", sent)
+	}
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(old), http.StatusOK, "")
+	mail.Up(t)
+	sent := mail.RunIn(t, time.Minute)
+	if len(sent) != 1 {
+		t.Fatalf("emails = %+v, want one", sent)
+	}
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(old), http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(sent[0].Link(t, inviteLink)), http.StatusOK, "")
+}
+
+// A double click is one email, and the invitation of the second click still has its job.
+func TestInvite_DoubleClick(t *testing.T) {
+	app, mail, _, owner := inviteStand(t)
+	for _, role := range []string{"member", "viewer"} {
+		app.assert(t, owner, http.MethodPost, invitePath, inviteBody("new@example.com", role), http.StatusCreated, "")
+	}
+	token := invitationToken(t, mail, "new@example.com")
+	app.assert(t, owner, http.MethodPost, invitePath, inviteBody("new@example.com", "viewer"), http.StatusCreated, "")
+	if sent := mail.Run(t); len(sent) != 0 {
+		t.Errorf("sent %+v again", sent)
+	}
+	assertData(t, "the link", app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token)), "role", "viewer")
 }
 
 // The email proves who owns the address, so nothing but the email may have the token.
@@ -425,24 +414,17 @@ func TestInvite_TokenNeverReturned(t *testing.T) {
 	app, mail, _, owner := inviteStand(t)
 	body := inviteBody("new@example.com", "member")
 	answers := map[string]answer{"invite": app.send(t, owner, http.MethodPost, invitePath, body)}
-	token := mail.token(t, "new@example.com")
+	token := invitationToken(t, mail, "new@example.com")
 	answers["list"] = app.send(t, owner, http.MethodGet, invitePath, "")
 	answers["members"] = app.send(t, owner, http.MethodGet, membersPath, "")
-	answers["preview"] = app.send(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "")
+	answers["preview"] = app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token))
 	answers["wrong address"] = app.accept(t, issue(t, ""), token)
 	answers["sign-up"] = app.signUp(t, "new@example.com", token)
-	answers["used"] = app.send(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "")
+	answers["used"] = app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token))
 	for name, got := range answers {
 		if strings.Contains(got.body, token) || strings.Contains(got.body, "token") {
 			t.Errorf("%s: the answer has a token: %s", name, got.body)
 		}
 	}
-	if strings.Contains(app.organizationData(t), token) {
-		t.Error("the database has the open token")
-	}
-
-	mail.err = errors.New("554 rejected")
-	if got := app.send(t, owner, http.MethodPost, invitePath, inviteBody("b@example.com", "member")); strings.Contains(got.body, "/invite/") {
-		t.Errorf("the error has the link: %s", got.body)
-	}
+	app.assertUnchanged(t, "the open token in the database", token, map[string]string{})
 }

@@ -2,142 +2,59 @@ package queries
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
-	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
 )
 
-// EmailTemplateQueries handles email template database operations
+// EmailTemplateQueries handles the emails that organizations have written themselves
 type EmailTemplateQueries struct {
 	*pgxpool.Pool
 }
 
-const emailTemplateColumns = `id, organization_id, name, locale, subject, content, is_system, created_at, updated_at`
-
-func scanEmailTemplate(row pgx.Row) (*models.EmailTemplate, error) {
-	var template models.EmailTemplate
-	var subject sql.NullString
-	err := row.Scan(
-		&template.ID,
-		&template.OrganizationID,
-		&template.Name,
-		&template.Locale,
-		&subject,
-		&template.Content,
-		&template.IsSystem,
-		&template.CreatedAt,
-		&template.UpdatedAt,
-	)
-	if err != nil {
-		return nil, err
-	}
-	template.Subject = subject.String
-	return &template, nil
-}
-
-// GetEmailTemplate retrieves an email template by name and locale: the one of the organization, else the system one.
-// An empty orgID looks for the system template only.
-func (q *EmailTemplateQueries) GetEmailTemplate(ctx context.Context, orgID, name, locale string) (*models.EmailTemplate, error) {
-	if locale == "" {
-		locale = "en"
-	}
-
-	return scanEmailTemplate(q.QueryRow(ctx, `
-		SELECT `+emailTemplateColumns+`
-		FROM email_template
-		WHERE name = $1 AND locale = $2 AND (organization_id = NULLIF($3, '')::uuid OR organization_id IS NULL)
-		ORDER BY organization_id NULLS LAST
-		LIMIT 1
-	`, name, locale, orgID))
-}
-
-// GetAllEmailTemplates retrieves the email templates of the organization and the system ones.
-// An empty orgID gives the system templates only.
-func (q *EmailTemplateQueries) GetAllEmailTemplates(ctx context.Context, orgID string, locale *string) ([]models.EmailTemplate, error) {
+// GetEmailTemplates returns what the organization has written for the names and locales.
+func (q *EmailTemplateQueries) GetEmailTemplates(ctx context.Context, orgID string, names, locales []string) ([]models.EmailTemplate, error) {
 	rows, err := q.Query(ctx, `
-		SELECT `+emailTemplateColumns+`
+		SELECT name, locale, COALESCE(subject, ''), content, updated_at
 		FROM email_template
-		WHERE (organization_id = NULLIF($1, '')::uuid OR organization_id IS NULL) AND ($2::text IS NULL OR locale = $2)
-		ORDER BY name, locale, organization_id NULLS LAST
-	`, orgID, locale)
+		WHERE organization_id = $1 AND name = ANY($2) AND locale = ANY($3)
+	`, orgID, names, locales)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query email templates: %w", err)
+		return nil, fmt.Errorf("failed to get email templates: %w", err)
 	}
-	defer rows.Close()
-
-	var templates []models.EmailTemplate
-	for rows.Next() {
-		template, err := scanEmailTemplate(rows)
-		if err != nil {
-			return nil, err
-		}
-		templates = append(templates, *template)
+	templates, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.EmailTemplate, error) {
+		template := models.EmailTemplate{Custom: true}
+		err := row.Scan(&template.Name, &template.Locale, &template.Subject, &template.Content, &template.UpdatedAt)
+		return template, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get email templates: %w", err)
 	}
-
-	return templates, rows.Err()
+	return templates, nil
 }
 
-// CreateEmailTemplate creates a new email template of the organization.
-func (q *EmailTemplateQueries) CreateEmailTemplate(ctx context.Context, orgID string, template *models.EmailTemplate) error {
-	if template.Locale == "" {
-		template.Locale = "en"
-	}
-
-	template.ID = uuid.New().String()
-	template.OrganizationID = &orgID
-	now := time.Now()
-	if template.CreatedAt.IsZero() {
-		template.CreatedAt = now
-	}
-	if template.UpdatedAt.IsZero() {
-		template.UpdatedAt = now
-	}
-
+// SaveEmailTemplate stores the text of the organization for the name and locale.
+func (q *EmailTemplateQueries) SaveEmailTemplate(ctx context.Context, orgID, name, locale, subject, content string) error {
 	_, err := q.Exec(ctx, `
-		INSERT INTO email_template (id, organization_id, name, locale, subject, content, is_system, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-	`,
-		template.ID,
-		orgID,
-		template.Name,
-		template.Locale,
-		template.Subject,
-		template.Content,
-		template.IsSystem,
-		template.CreatedAt,
-		template.UpdatedAt,
-	)
-	return err
+		INSERT INTO email_template (organization_id, name, locale, subject, content)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (organization_id, name, locale) WHERE organization_id IS NOT NULL
+		DO UPDATE SET subject = EXCLUDED.subject, content = EXCLUDED.content, updated_at = now()
+	`, orgID, name, locale, subject, content)
+	if err != nil {
+		return fmt.Errorf("failed to save email template: %w", err)
+	}
+	return nil
 }
 
-// UpdateEmailTemplate changes the subject and the content of a template,
-// pgx.ErrNoRows if the organization has no such template.
-func (q *EmailTemplateQueries) UpdateEmailTemplate(ctx context.Context, orgID, id string, template *models.EmailTemplate) error {
-	template.UpdatedAt = time.Now()
-
-	return changeOne(ctx, q.Pool, `
-		UPDATE email_template
-		SET subject = $3, content = $4, updated_at = $5
-		WHERE id = $1 AND organization_id = $2 AND is_system = FALSE
-	`, id, orgID, template.Subject, template.Content, template.UpdatedAt)
-}
-
-// DeleteEmailTemplate deletes a template, pgx.ErrNoRows if the organization has no such template.
-func (q *EmailTemplateQueries) DeleteEmailTemplate(ctx context.Context, orgID, id string) error {
-	return changeOne(ctx, q.Pool, `DELETE FROM email_template WHERE id = $1 AND organization_id = $2 AND is_system = FALSE`, id, orgID)
-}
-
-// GetEmailTemplateByID retrieves a template of the organization or a system one by ID, pgx.ErrNoRows if there is none.
-func (q *EmailTemplateQueries) GetEmailTemplateByID(ctx context.Context, orgID, id string) (*models.EmailTemplate, error) {
-	return scanEmailTemplate(q.QueryRow(ctx, `
-		SELECT `+emailTemplateColumns+`
-		FROM email_template
-		WHERE id = $1 AND (organization_id = $2 OR organization_id IS NULL)
-	`, id, orgID))
+// DeleteEmailTemplate removes the text of the organization, if there is one.
+func (q *EmailTemplateQueries) DeleteEmailTemplate(ctx context.Context, orgID, name, locale string) error {
+	_, err := q.Exec(ctx, `DELETE FROM email_template WHERE organization_id = $1 AND name = $2 AND locale = $3`, orgID, name, locale)
+	if err != nil {
+		return fmt.Errorf("failed to delete email template: %w", err)
+	}
+	return nil
 }

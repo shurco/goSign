@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { apiDelete, apiGet, apiPost, loadErrorText } from "@/services/api";
+  import { ApiError, apiDelete, apiGet, apiPost, loadErrorText, refusalText } from "@/services/api";
   import { onMount, getContext } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
@@ -10,6 +10,7 @@
   import Alert from "@/components/ui/Alert.svelte";
   import Badge from "@/components/ui/Badge.svelte";
   import Switch from "@/components/ui/Switch.svelte";
+  import SvgIcon from "@/components/SvgIcon.svelte";
 
   interface Webhook {
     id: string;
@@ -21,6 +22,8 @@
   let webhooks = $state<Webhook[]>([]);
   let loadError = $state("");
   let showWebhookModal = $state(false);
+  // The secret that the server has made. Only the answer to the creation has it.
+  let newSecret = $state("");
 
   // Get trigger ref from parent and register open function
   const webhookModalTrigger = getContext<{ value: (() => void) | null }>("webhookModalTrigger");
@@ -45,6 +48,7 @@
   });
 
   function openWebhookModal(): void {
+    newSecret = "";
     showWebhookModal = true;
   }
 
@@ -73,13 +77,23 @@
   }
 
   async function saveWebhook(formData: Record<string, unknown>): Promise<void> {
-    try {
-      await apiPost("/settings/webhooks", formData);
+    if (newSecret) {
       showWebhookModal = false;
+      return;
+    }
+
+    try {
+      const data = await apiPost("/settings/webhooks", formData);
+      if (formData.secret) {
+        showWebhookModal = false;
+      } else {
+        newSecret = data.data.secret;
+      }
       await loadWebhooks();
     } catch (error) {
       console.error("Failed to save webhook:", error);
-      alert(t("webhooks.saveError"));
+      const forbidden = error instanceof ApiError && error.code === "webhook_url_forbidden";
+      alert(forbidden ? t("webhooks.urlForbidden") : refusalText(error, t("webhooks.saveError")));
     }
   }
 
@@ -96,7 +110,7 @@
       await loadWebhooks();
     } catch (error) {
       console.error("Failed to delete webhook:", error);
-      alert(t("webhooks.deleteError"));
+      alert(refusalText(error, t("webhooks.deleteError")));
     }
   }
 
@@ -155,28 +169,49 @@
   {/if}
 
   <!-- Webhook Modal -->
-  <FormModal bind:open={showWebhookModal} title={t("webhooks.configureWebhook")} onSubmit={saveWebhook}>
+  <FormModal
+    bind:open={showWebhookModal}
+    title={t("webhooks.configureWebhook")}
+    submitText={newSecret ? t("common.close") : undefined}
+    showCancel={!newSecret}
+    closeOnOutsideClick={!newSecret}
+    closeOnEscape={!newSecret}
+    onSubmit={saveWebhook}
+  >
     {#snippet children(formData)}
-      <div class="space-y-4">
-        <FieldInput bind:value={formData.url} type="text" placeholder="https://example.com/webhook" required />
-
-        <FormControl label={t("webhooks.eventsToSubscribe")}>
-          <div class="space-y-2">
-            {#each availableEvents as event (event)}
-              <label class="flex cursor-pointer items-center gap-3">
-                <Switch
-                  size="sm"
-                  checked={Array.isArray(formData.events) && formData.events.includes(event)}
-                  onchange={() => toggleEvent(formData, event)}
-                />
-                <span class="text-sm text-gray-700">{event}</span>
-              </label>
-            {/each}
+      {#if newSecret}
+        <Alert variant="info">
+          {#snippet icon()}
+            <SvgIcon name="info" class="h-6 w-6 shrink-0" />
+          {/snippet}
+          <div>
+            <p class="font-bold">{t("webhooks.saveThisSecret")}</p>
+            <p class="text-sm break-all">{newSecret}</p>
+            <p class="mt-1 text-xs">{t("apikeys.wontBeShownAgain")}</p>
           </div>
-        </FormControl>
+        </Alert>
+      {:else}
+        <div class="space-y-4">
+          <FieldInput bind:value={formData.url} type="text" placeholder="https://example.com/webhook" required />
 
-        <FieldInput bind:value={formData.secret} type="text" placeholder={t("common.optional")} />
-      </div>
+          <FormControl label={t("webhooks.eventsToSubscribe")}>
+            <div class="space-y-2">
+              {#each availableEvents as event (event)}
+                <label class="flex cursor-pointer items-center gap-3">
+                  <Switch
+                    size="sm"
+                    checked={Array.isArray(formData.events) && formData.events.includes(event)}
+                    onchange={() => toggleEvent(formData, event)}
+                  />
+                  <span class="text-sm text-gray-700">{event}</span>
+                </label>
+              {/each}
+            </div>
+          </FormControl>
+
+          <FieldInput bind:value={formData.secret} type="text" placeholder={t("common.optional")} />
+        </div>
+      {/if}
     {/snippet}
   </FormModal>
 </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ApiError, apiGet, apiPost, apiPut } from "@/services/api";
+  import { ApiError, apiGet, apiPost, apiPut, refusalText } from "@/services/api";
   import { t } from "@/i18n/index.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
   import Input from "@/components/ui/Input.svelte";
@@ -56,7 +56,7 @@
       alert("SMS settings saved successfully");
     } catch (e) {
       console.error("Failed to save SMS settings:", e);
-      alert("Failed to save SMS settings");
+      alert(refusalText(e, "Failed to save SMS settings"));
     }
   }
 
