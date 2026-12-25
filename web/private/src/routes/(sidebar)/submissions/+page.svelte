@@ -32,7 +32,6 @@
     submitter_id: string;
     slug: string;
     direct_url: string;
-    full_url: string;
   }
 
   interface Signing {
@@ -264,11 +263,7 @@
       });
 
       const payload = data.data || data;
-      const links = (payload.links || []) as Array<{ submitter_id: string; slug: string; direct_url: string }>;
-      createdLinks = links.map((l) => ({
-        ...l,
-        full_url: `${window.location.origin}${l.direct_url}`
-      }));
+      createdLinks = payload.links || [];
 
       await loadSubmissions();
       // Close modal after successful creation (requested UX).
@@ -296,7 +291,7 @@
     if (!createdLinks.length) {
       return;
     }
-    await copyText(createdLinks.map((l) => l.full_url).join("\n"));
+    await copyText(createdLinks.map((l) => l.direct_url).join("\n"));
   }
 
   function openLinksModal(signing: Signing): void {
@@ -564,7 +559,7 @@
                   >
                     <input
                       class="min-w-0 flex-1 rounded border-0 bg-transparent px-2 py-1.5 text-sm focus:outline-none"
-                      value={l.full_url}
+                      value={l.direct_url}
                       readonly
                     />
                     <div class="flex gap-1">
@@ -573,7 +568,7 @@
                         class="rounded p-1.5 transition-colors hover:bg-[var(--color-base-content)]/10"
                         title={t("signing.copyLink")}
                         aria-label={t("signing.copyLink")}
-                        onclick={() => copyText(l.full_url)}
+                        onclick={() => copyText(l.direct_url)}
                       >
                         <SvgIcon name="copy" class="h-4 w-4" />
                       </button>
@@ -582,7 +577,7 @@
                         class="rounded p-1.5 transition-colors hover:bg-[var(--color-base-content)]/10"
                         title={t("submissionStatus.signers.openLink")}
                         aria-label={t("submissionStatus.signers.openLink")}
-                        onclick={() => openUrl(l.full_url)}
+                        onclick={() => openUrl(l.direct_url)}
                       >
                         <SvgIcon name="arrow-left" class="h-4 w-4 rotate-180" />
                       </button>

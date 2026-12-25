@@ -281,7 +281,6 @@
       "missingSubmissionId": "Missing submission id",
       "failedToLoad": "Failed to load submission details",
       "notCompletedYet": "Document is not signed yet.",
-      "onlyOwnerCanView": "Only the owner can view the signed document.",
       "failedToLoadDocument": "Failed to load signed document."
     }
   },
@@ -430,7 +429,8 @@
     "generic": "An error occurred",
     "network": "Network error",
     "unauthorized": "Unauthorized",
-    "forbidden": "Forbidden",
+    "forbidden": "You do not have permission to do this.",
+    "loadFailed": "Failed to load the data. Reload the page and try again.",
     "notFound": "Not found",
     "serverError": "Server error",
     "validation": "Validation error"
@@ -573,6 +573,7 @@
     "removeMember": "Remove Member",
     "removeMemberConfirm": "Are you sure you want to remove this member from the organization?",
     "removeMemberError": "Failed to remove member",
+    "changeRoleError": "Failed to change the role",
     "revokeInvitation": "Revoke Invitation",
     "revokeInvitationConfirm": "Are you sure you want to revoke the invitation for {email}?",
     "revokeInvitationError": "Failed to revoke invitation",

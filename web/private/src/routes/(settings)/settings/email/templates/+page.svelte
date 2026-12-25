@@ -2,8 +2,9 @@
   import type { Snippet } from "svelte";
   import { onMount, tick } from "svelte";
   import { t, getLocale, SUPPORTED_LOCALES } from "@/i18n/index.svelte";
-  import { ApiError, apiDelete, apiGet, apiPost, apiPut } from "@/services/api";
+  import { ApiError, apiDelete, apiGet, apiPost, apiPut, loadErrorText } from "@/services/api";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
+  import Alert from "@/components/ui/Alert.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
   import Input from "@/components/ui/Input.svelte";
   import FormModal from "@/components/common/FormModal.svelte";
@@ -22,6 +23,7 @@
   }
 
   let templates = $state<EmailTemplate[]>([]);
+  let loadError = $state("");
   let editingTemplate = $state<EmailTemplate | null>(null);
   let isEditModalOpen = $state(false);
   let formModalRef: ReturnType<typeof FormModal> | undefined = $state();
@@ -54,9 +56,10 @@
       } else {
         templates = [];
       }
+      loadError = "";
     } catch (error) {
       console.error("Failed to load email templates:", error);
-      templates = [];
+      loadError = loadErrorText(error);
     }
   }
 
@@ -268,22 +271,26 @@
     </FormControl>
   </div>
 
-  <ResourceTable
-    data={templates}
-    columns={templateColumns}
-    hasActions={true}
-    showPagination={false}
-    searchable={false}
-    showFilters={false}
-    showEdit={false}
-    showDelete={false}
-    emptyMessage={t("settings.noEmailTemplates")}
-    cellSnippets={{
-      name: nameCell as Snippet<[item: unknown, value: string]>,
-      subject: subjectCell as Snippet<[item: unknown, value: string]>
-    }}
-    actions={actionsCell}
-  />
+  {#if loadError}
+    <Alert variant="error">{loadError}</Alert>
+  {:else}
+    <ResourceTable
+      data={templates}
+      columns={templateColumns}
+      hasActions={true}
+      showPagination={false}
+      searchable={false}
+      showFilters={false}
+      showEdit={false}
+      showDelete={false}
+      emptyMessage={t("settings.noEmailTemplates")}
+      cellSnippets={{
+        name: nameCell as Snippet<[item: unknown, value: string]>,
+        subject: subjectCell as Snippet<[item: unknown, value: string]>
+      }}
+      actions={actionsCell}
+    />
+  {/if}
 
   <!-- Edit Modal -->
   {#if editingTemplate}

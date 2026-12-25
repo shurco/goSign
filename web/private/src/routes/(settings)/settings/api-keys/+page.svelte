@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { apiDelete, apiGet, apiPatch, apiPost } from "@/services/api";
+  import { apiDelete, apiGet, apiPatch, apiPost, loadErrorText } from "@/services/api";
   import { onMount, getContext } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
   import FormModal from "@/components/common/FormModal.svelte";
   import FieldInput from "@/components/common/FieldInput.svelte";
+  import FormControl from "@/components/ui/FormControl.svelte";
   import Button from "@/components/ui/Button.svelte";
   import Badge from "@/components/ui/Badge.svelte";
   import Alert from "@/components/ui/Alert.svelte";
@@ -20,6 +21,7 @@
   }
 
   let apiKeys = $state<APIKey[]>([]);
+  let loadError = $state("");
   let showAPIKeyModal = $state(false);
   let newAPIKey = $state("");
 
@@ -61,16 +63,24 @@
     try {
       const data = await apiGet("/settings/api");
       apiKeys = Array.isArray(data.data) ? data.data : [];
+      loadError = "";
     } catch (error) {
-      if (!window.location.pathname.includes("/auth/") && !window.location.pathname.includes("/signin")) {
-        console.error("Failed to load API keys:", error);
-      }
+      console.error("Failed to load API keys:", error);
+      loadError = loadErrorText(error);
     }
+  }
+
+  /** The last second of a day like 2026-12-25 here, in Unix seconds: the list shows this day too. */
+  function endOfDay(date: string): number {
+    return new Date(`${date}T23:59:59`).getTime() / 1000;
   }
 
   async function saveAPIKey(formData: Record<string, unknown>): Promise<void> {
     try {
-      const data = await apiPost("/settings/api", formData);
+      const data = await apiPost("/settings/api", {
+        name: formData.name,
+        expires_at: formData.expires_at ? endOfDay(String(formData.expires_at)) : undefined
+      });
       newAPIKey = data.data.key;
       await loadAPIKeys();
       setTimeout(() => {
@@ -120,29 +130,35 @@
 {/snippet}
 
 {#snippet actionsCell(item: unknown)}
-  <Button
-    size="sm"
-    variant={(item as APIKey).enabled ? "warning" : "success"}
-    onclick={() => toggleAPIKey(item as APIKey)}
-  >
-    {(item as APIKey).enabled ? t("apikeys.disable") : t("apikeys.enable")}
-  </Button>
+  <div class="flex justify-end gap-2">
+    <Button
+      size="sm"
+      variant={(item as APIKey).enabled ? "warning" : "success"}
+      onclick={() => toggleAPIKey(item as APIKey)}
+    >
+      {(item as APIKey).enabled ? t("apikeys.disable") : t("apikeys.enable")}
+    </Button>
+    <Button size="sm" variant="error" onclick={() => deleteAPIKey(item as APIKey)}>{t("common.delete")}</Button>
+  </div>
 {/snippet}
 
 <div class="space-y-4">
-  <ResourceTable
-    data={apiKeys}
-    columns={apiKeyColumns}
-    hasActions={true}
-    showPagination={false}
-    searchable={false}
-    showFilters={false}
-    showEdit={false}
-    emptyMessage={t("apikeys.noApiKeys")}
-    cellSnippets={{ enabled: enabledCell as Snippet<[item: unknown, value: string]> }}
-    actions={actionsCell}
-    onDelete={(item) => deleteAPIKey(item as APIKey)}
-  />
+  {#if loadError}
+    <Alert variant="error">{loadError}</Alert>
+  {:else}
+    <ResourceTable
+      data={apiKeys}
+      columns={apiKeyColumns}
+      hasActions={true}
+      showPagination={false}
+      searchable={false}
+      showFilters={false}
+      showEdit={false}
+      emptyMessage={t("apikeys.noApiKeys")}
+      cellSnippets={{ enabled: enabledCell as Snippet<[item: unknown, value: string]> }}
+      actions={actionsCell}
+    />
+  {/if}
 
   <!-- API Key Modal -->
   <FormModal bind:open={showAPIKeyModal} title={t("apikeys.createApiKey")} onSubmit={saveAPIKey}>
@@ -150,7 +166,9 @@
       <div class="space-y-4">
         <FieldInput bind:value={formData.name} type="text" placeholder={t("apikeys.keyNamePlaceholder")} required />
 
-        <FieldInput bind:value={formData.expires_at} type="date" />
+        <FormControl label={t("apikeys.expiresAt")}>
+          <FieldInput bind:value={formData.expires_at} type="date" />
+        </FormControl>
 
         {#if newAPIKey}
           <Alert variant="info">

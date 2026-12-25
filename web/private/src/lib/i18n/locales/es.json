@@ -281,7 +281,6 @@
       "missingSubmissionId": "Falta el id del envío",
       "failedToLoad": "No se pudieron cargar los detalles del envío",
       "notCompletedYet": "El documento aún no está firmado.",
-      "onlyOwnerCanView": "Solo el propietario puede ver el documento firmado.",
       "failedToLoadDocument": "No se pudo cargar el documento firmado."
     }
   },
@@ -430,7 +429,8 @@
     "generic": "Ocurrió un error",
     "network": "Error de red",
     "unauthorized": "No autorizado",
-    "forbidden": "Prohibido",
+    "forbidden": "No tiene permiso para hacer esto.",
+    "loadFailed": "No se pudieron cargar los datos. Recargue la página e inténtelo de nuevo.",
     "notFound": "No encontrado",
     "serverError": "Error del servidor",
     "validation": "Error de validación"
@@ -571,6 +571,7 @@
     "removeMember": "Eliminar miembro",
     "removeMemberConfirm": "¿Está seguro de que desea eliminar este miembro de la organización?",
     "removeMemberError": "Error al eliminar miembro",
+    "changeRoleError": "No se pudo cambiar el rol",
     "revokeInvitation": "Revocar invitación",
     "revokeInvitationConfirm": "¿Está seguro de que desea revocar la invitación para {email}?",
     "revokeInvitationError": "Error al revocar invitación",

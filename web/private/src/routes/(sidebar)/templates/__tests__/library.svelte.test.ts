@@ -1,5 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/services/api";
 import TemplateLibrary from "../TemplateLibrary.svelte";
 
 interface Stored {
@@ -16,7 +17,8 @@ const post = vi.fn();
 
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/templates") } }));
 vi.mock("$app/navigation", () => ({ goto: () => {} }));
-vi.mock("@/services/api", () => ({
+vi.mock("@/services/api", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   // The answer has the data of the moment of the request, also when it comes late.
   apiGet: (path: string) => {
     if (path === "/templates/folders") {
@@ -92,6 +94,27 @@ it("shows and finds templates after the first hundred", async () => {
   expect(text()).toContain("of 205 entries");
   type("204");
   expect(text()).toContain("Lease 204");
+});
+
+it("tells that the library did not load, and keeps what it has shown", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = () => document.querySelector('[role="alert"]')?.textContent;
+  templates = [lease(1)];
+  answer = () => Promise.reject(new ApiError(403, "You do not have permission to do this.", "forbidden"));
+  await open();
+  expect(error()).toContain("You do not have permission to do this.");
+  expect(text()).not.toContain("No items found");
+  unmount(library);
+
+  answer = async (data) => data;
+  await open();
+  expect(error()).toBeUndefined();
+  answer = () => Promise.reject(new Error("no network"));
+  post.mockResolvedValue({});
+  byTitle("Copy template");
+  await settle();
+  expect(error()).toContain("Failed to load the data.");
+  expect(text()).toContain("Lease 001");
 });
 
 it("goes back to a page that exists when a filter leaves fewer rows", async () => {

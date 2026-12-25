@@ -3,11 +3,13 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { t } from "@/i18n/index.svelte";
+  import Alert from "@/components/ui/Alert.svelte";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
-  import { apiDelete, apiPost } from "@/services/api";
+  import { apiDelete, apiPost, loadErrorText } from "@/services/api";
   import { loadFolders, loadTemplates } from "@/services/templates";
+  import { formatDate } from "@/utils/time";
   import type { Template, TemplateFolder } from "@/models";
   import CreateFolderModal from "./CreateFolderModal.svelte";
   import CreateTemplateModal from "./CreateTemplateModal.svelte";
@@ -22,6 +24,7 @@
   let folders = $state<TemplateFolder[]>([]);
   let loading = $state(false);
   let loaded = $state(false);
+  let loadError = $state("");
   let selectedFolderId = $state<string | null>(null);
 
   // Modals
@@ -48,7 +51,7 @@
       key: "created_at",
       label: t("submissions.created"),
       sortable: true,
-      formatter: (value: unknown): string => (value ? formatDate(value as string) : "")
+      formatter: (value: unknown): string => formatDate(value as string)
     }
   ]);
 
@@ -98,9 +101,13 @@
       if (load === lastLoad) {
         [folders, templates] = library;
         loaded = true;
+        loadError = "";
       }
     } catch (error) {
       console.error("Failed to load the template library:", error);
+      if (load === lastLoad) {
+        loadError = loadErrorText(error);
+      }
     } finally {
       if (load === lastLoad) {
         loading = false;
@@ -169,10 +176,6 @@
       const errorMessage = error?.message || "Failed to update favorite status. Please try again.";
       alert(errorMessage);
     }
-  };
-
-  const formatDate = (date: string | Date) => {
-    return new Date(date).toLocaleDateString();
   };
 
   const translateCategory = (category: string): string => {
@@ -308,23 +311,28 @@
   </div>
 
   <!-- Templates and Folders Table -->
-  <ResourceTable
-    data={folderMissing ? [] : libraryItems}
-    {columns}
-    isLoading={loading && libraryItems.length === 0}
-    searchable={false}
-    emptyMessage={t(folderMissing ? "errors.notFound" : "templates.noItemsFound")}
-    showEdit={false}
-    showDelete={false}
-    idKey="id"
-    cellSnippets={{
-      name: cellName,
-      category: cellCategory,
-      signers: cellSigners,
-      created_at: cellCreatedAt
-    }}
-    actions={rowActions}
-  />
+  {#if loadError}
+    <Alert variant="error" class="mb-4">{loadError}</Alert>
+  {/if}
+  {#if loaded || !loadError}
+    <ResourceTable
+      data={folderMissing ? [] : libraryItems}
+      {columns}
+      isLoading={loading && libraryItems.length === 0}
+      searchable={false}
+      emptyMessage={t(folderMissing ? "errors.notFound" : "templates.noItemsFound")}
+      showEdit={false}
+      showDelete={false}
+      idKey="id"
+      cellSnippets={{
+        name: cellName,
+        category: cellCategory,
+        signers: cellSigners,
+        created_at: cellCreatedAt
+      }}
+      actions={rowActions}
+    />
+  {/if}
 
   <CreateFolderModal bind:open={showCreateFolderModal} onSaved={loadLibrary} />
   <RenameFolderModal bind:open={showRenameFolderModal} folder={folderToRename} onSaved={loadLibrary} />

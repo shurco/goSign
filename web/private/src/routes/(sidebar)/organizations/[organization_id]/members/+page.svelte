@@ -66,16 +66,17 @@
     return currentUserRole === "owner" || (canManage && (member.role === "member" || member.role === "viewer"));
   };
 
-  const changeMemberRole = async (member: OrganizationMember, newRole: string) => {
+  const changeMemberRole = async (member: OrganizationMember, select: HTMLSelectElement) => {
+    const role = select.value as OrganizationMember["role"];
     try {
-      await apiPut(`/members/${member.id}`, {
-        role: newRole
-      });
+      await apiPut(`/members/${member.id}`, { role });
 
-      member.role = newRole as any; // TODO: Fix type casting
+      member.role = role;
     } catch (error) {
       console.error("Failed to change member role:", error);
-      // Revert on error - reload members
+      select.value = member.role; // the data has not changed, so the page would not do it
+      alert(t("organizationMembers.changeRoleError"));
+      // Somebody else may have changed the member
       await loadMembers();
     }
   };
@@ -208,7 +209,7 @@
         <div class="w-32">
           <Select
             value={(item as OrganizationMember).role}
-            onchange={(e) => changeMemberRole(item as OrganizationMember, String(e.currentTarget.value))}
+            onchange={(e) => changeMemberRole(item as OrganizationMember, e.currentTarget)}
           >
             <option value="viewer">{t("organizationMembers.viewer")}</option>
             <option value="member">{t("organizationMembers.member")}</option>
