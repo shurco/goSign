@@ -257,7 +257,7 @@ func transmit(client *smtp.Client, msg *gomail.Msg) error {
 		return err
 	}
 	if err := client.Mail(from); err != nil {
-		return err
+		return senderRefused{err}
 	}
 	for _, recipient := range recipients {
 		if err := client.Rcpt(recipient); err != nil {

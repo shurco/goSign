@@ -38,7 +38,7 @@ func Send(ctx context.Context, name, locale, to string, vars Vars) error {
 	if err != nil {
 		return err
 	}
-	return server.Send(ctx, Message{ID: vars.ID, To: to, Subject: subject, HTML: html})
+	return server.Send(ctx, Message{ID: vars.ID, To: to, Subject: subject, Text: plainText(html), HTML: html})
 }
 
 // smtpSettings reads the settings for every email: another process may have changed them.

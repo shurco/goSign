@@ -54,12 +54,23 @@ func (e *Error) Unwrap() error { return e.err }
 // settingsCodes are the permanent answers that are about the sign-in or the encryption.
 var settingsCodes = []int{530, 535, 538}
 
+// senderRefused marks the answer to the address of the sender, which is one of the settings.
+type senderRefused struct{ error }
+
+func (e senderRefused) Unwrap() error { return e.error }
+
+// isPermanent tells whether an answer that refuses the message is about the message itself.
+func isPermanent(code int, err error) bool {
+	_, bySender := errors.AsType[senderRefused](err)
+	return code/100 == 5 && !bySender && !slices.Contains(settingsCodes, code)
+}
+
 func (c SMTPConfig) failure(ctx context.Context, stage Stage, err error) *Error {
 	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		return &Error{
 			Stage:     stage,
 			Answer:    c.clean(fmt.Sprintf("%d %s", reply.Code, reply.Msg)),
-			Permanent: stage == StageSend && reply.Code/100 == 5 && !slices.Contains(settingsCodes, reply.Code),
+			Permanent: stage == StageSend && isPermanent(reply.Code, err),
 			err:       fmt.Errorf("the server answered %d", reply.Code),
 		}
 	}

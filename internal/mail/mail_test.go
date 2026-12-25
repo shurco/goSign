@@ -2,10 +2,6 @@ package mail
 
 import (
 	"encoding/json"
-	"io"
-	"mime"
-	"mime/quotedprintable"
-	netmail "net/mail"
 	"strings"
 	"testing"
 
@@ -68,7 +64,7 @@ func (p post) replace(t *testing.T, orgID, name, locale, subject, content string
 		orgID, name, locale, subject, content)
 }
 
-type letter struct{ to, id, subject, body string }
+type letter struct{ to, id, subject, body, text string }
 
 // send sends an email and returns what the mail server got.
 func (p post) send(t *testing.T, name, locale string, vars Vars) letter {
@@ -82,19 +78,8 @@ func (p post) send(t *testing.T, name, locale string, vars Vars) letter {
 	if len(mails) != before+1 {
 		t.Fatalf("%d emails, want one more than %d", len(mails), before)
 	}
-	message, err := netmail.ReadMessage(strings.NewReader(strings.ReplaceAll(mails[before].Data, "\n..", "\n."))) // SMTP doubles a dot that starts a line
-	if err != nil {
-		t.Fatalf("read email: %v", err)
-	}
-	subject, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
-	if err != nil {
-		t.Fatalf("decode subject: %v", err)
-	}
-	body, err := io.ReadAll(quotedprintable.NewReader(message.Body))
-	if err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	return letter{mails[before].To, message.Header.Get("Message-ID"), subject, string(body)}
+	got := mails[before].Read(t)
+	return letter{mails[before].To, got.ID, got.Subject, got.HTML, got.Text}
 }
 
 func (l letter) assert(t *testing.T, step, subject string, parts ...string) {
