@@ -51,7 +51,7 @@ func TestNewApp_Health(t *testing.T) {
 		t.Fatalf("read body: %v", err)
 	}
 
-	const want = `{"success":true,"message":"Pong","data":{"worker":"unavailable"}}`
+	const want = `{"success":true,"message":"Pong","data":{"jobs":{"dead":0,"oldest_overdue_seconds":0},"worker":"unavailable"}}`
 	if got := strings.TrimSpace(string(body)); resp.StatusCode != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", resp.StatusCode, got, want)
 	}

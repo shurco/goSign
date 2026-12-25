@@ -35,8 +35,8 @@ func New(pool *pgxpool.Pool) {
 }
 
 // changeOne runs a statement that must find a row, else it gives pgx.ErrNoRows.
-func changeOne(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) error {
-	tag, err := pool.Exec(ctx, query, args...)
+func changeOne(ctx context.Context, q Querier, query string, args ...any) error {
+	tag, err := q.Exec(ctx, query, args...)
 	if err != nil {
 		return err
 	}

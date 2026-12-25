@@ -19,6 +19,10 @@ var noOrganization = map[string][]string{
 	"trust lists of the whole server": {
 		"TrustQueries.CheckAKI", "TrustQueries.AddAdobeTL", "TrustQueries.TimeUpdateAdobeTL", "TrustQueries.DeleteAdobeTL",
 	},
+	"jobs belong to the server and run for all organizations": {
+		"JobQueries.AddJob", "JobQueries.ClaimJob", "JobQueries.FinishJob", "JobQueries.RetryJob", "JobQueries.KillJob",
+		"JobQueries.ReturnJob", "JobQueries.KillLostJobs", "JobQueries.DeleteFinishedJobs", "JobQueries.JobStats",
+	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
 		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo",
