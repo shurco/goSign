@@ -205,6 +205,32 @@ func TestDeleteFolder_WithTemplates(t *testing.T) {
 	app.assert(t, user, http.MethodDelete, "/v1/templates/folders/"+user1Folder, "", http.StatusNotFound, "not_found")
 }
 
+// A folder is deleted while a template is on its way into it.
+func TestDeleteFolder_WhileTemplateArrives(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+
+	for _, prepare := range map[string]func(template, folder string) (method, path, body string){
+		"move": func(template, folder string) (string, string, string) {
+			return http.MethodPut, "/v1/templates/" + template + "/move", `{"folder_id":"` + folder + `"}`
+		},
+		"copy": func(template, folder string) (string, string, string) {
+			app.exec(t, `UPDATE template SET folder_id = $2 WHERE id = $1`, template, folder)
+			return http.MethodPost, "/v1/templates/" + template + "/copy", `{"name":"Copy"}`
+		},
+	} {
+		method, path, body := prepare(app.newTemplate(t, user), app.newFolder(t, user))
+		release := app.holdUntilWaiting(t, `DELETE FROM template_folder`)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			app.assert(t, user, method, path, body, http.StatusNotFound, "not_found")
+		}()
+		release(1)
+		<-done
+	}
+}
+
 func schemaBody(ids ...string) string {
 	schema := make([]models.Schema, len(ids))
 	for i, id := range ids {

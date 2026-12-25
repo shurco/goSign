@@ -116,5 +116,3 @@ func (h *SettingsHandler) TestSMS(c fiber.Ctx) error {
 	}
 	return webutil.Response(c, fiber.StatusOK, "test_sms", map[string]any{"status": "success"})
 }
-
-// (maskSecret removed: SID isn't secret; token is write-only)

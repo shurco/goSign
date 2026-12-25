@@ -14,9 +14,3 @@ type APIKey struct {
 	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
 }
-
-// APIKeyWithPlainKey is used only when creating a new key
-type APIKeyWithPlainKey struct {
-	APIKey
-	PlainKey string `json:"api_key"` // shown only once during creation
-}
