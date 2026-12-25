@@ -142,8 +142,10 @@ func newPool(t *testing.T, migrator pgtestdb.Migrator) *pgxpool.Pool {
 		t.Fatalf("get clone db name: %v", err)
 	}
 
+	// As many connections as the app has by default. The default of pgxpool depends on the number
+	// of CPUs, and tests that hold a lock while others wait for it need more than its minimum of 4.
 	poolDSN := fmt.Sprintf(
-		"postgres://%s:%s@%s:%s/%s?%s",
+		"postgres://%s:%s@%s:%s/%s?%s&pool_max_conns=10",
 		pgtestdb.DefaultRoleUsername,
 		pgtestdb.DefaultRolePassword,
 		testDBHost,
