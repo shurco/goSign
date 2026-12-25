@@ -250,7 +250,8 @@ func isBuilt(path string) bool {
 }
 
 // writeWhole puts a complete file in its place at once. The last signature and a download can
-// build the same file at the same moment, so nobody may see it half written, or lose it while reading.
+// build the same file at the same moment: nobody may see it half written, and the first finished
+// file stays, because its bytes may be on the way to a reader.
 func writeWhole(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -260,12 +261,16 @@ func writeWhole(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.Remove(file.Name()) }() // after the rename there is nothing to remove
+	defer func() { _ = os.Remove(file.Name()) }()
 
 	_, err = file.Write(data)
 	if err := errors.Join(err, file.Chmod(0o644), file.Close()); err != nil {
 		return err
 	}
+	if err := os.Link(file.Name(), path); err == nil || isBuilt(path) {
+		return nil
+	}
+	// An empty file is in the way, or the file system has no hard links.
 	return os.Rename(file.Name(), path)
 }
 
