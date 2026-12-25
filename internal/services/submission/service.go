@@ -38,7 +38,8 @@ type Repository interface {
 	// InTx runs fn with a repository inside a transaction. An error of fn undoes everything.
 	InTx(ctx context.Context, fn func(repo Repository, tx pgx.Tx) error) error
 	CreateSubmission(ctx context.Context, orgID string, submission *models.Submission) error
-	// LockSubmission keeps the document as it is until the end of the transaction.
+	// LockSubmission keeps the document as it is until the end of the transaction. Only a signer can
+	// still decline.
 	LockSubmission(ctx context.Context, orgID, id string) (archived bool, err error)
 	GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error)
 	UpdateSubmissionState(ctx context.Context, orgID, id string, state SubmissionState) error
@@ -138,8 +139,7 @@ func create(ctx context.Context, repo Repository, orgID string, submission *mode
 }
 
 // Send invites the signers, changes the status to in progress and tells the webhooks. All of it
-// happens or nothing. It gives
-// ErrNoEmail if nobody can be invited, and ErrClosed if nobody can sign.
+// happens or nothing. It gives ErrNoEmail if nobody can be invited, and ErrClosed if nobody can sign.
 func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
 	var sent *models.Submission
 	err := s.repo.InTx(ctx, func(repo Repository, tx pgx.Tx) (err error) {
@@ -191,7 +191,7 @@ func (s *Service) send(ctx context.Context, repo Repository, tx pgx.Tx, orgID, s
 	return submission, nil
 }
 
-// lockOpen returns the document and keeps it open until the end of the transaction. It gives ErrClosed
+// lockOpen returns the document and locks it until the end of the transaction. It gives ErrClosed
 // if the document is completed, declined, expired or cancelled.
 func lockOpen(ctx context.Context, repo Repository, orgID, submissionID string) (*models.Submission, error) {
 	archived, err := repo.LockSubmission(ctx, orgID, submissionID)
@@ -214,12 +214,15 @@ func hasFinished(signer *models.Submitter) bool {
 }
 
 // firstToSign returns who gets an invitation when the document is sent: everybody who has not signed
-// yet, or only the next one if they sign one after another.
+// yet, or only the next one if they sign one after another. It gives ErrClosed if nobody is left.
 func firstToSign(mode models.SigningMode, submitters []*models.Submitter) ([]*models.Submitter, error) {
 	if len(submitters) == 0 {
 		return nil, errors.New("no submitters found for submission")
 	}
 	waiting := slices.DeleteFunc(slices.Clone(submitters), hasFinished)
+	if len(waiting) == 0 {
+		return nil, ErrClosed // the last one has declined at this moment
+	}
 	switch mode {
 	case models.SigningModeParallel:
 		return waiting, nil

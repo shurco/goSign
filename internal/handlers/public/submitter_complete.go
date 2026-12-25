@@ -91,12 +91,14 @@ func (h *PublicSigningHandler) location(ip string) map[string]any {
 type finishedDocument struct{ ID, OrgID string }
 
 // complete stores the signature. The last one of the document also puts the messages to all signers
-// and the event for the webhooks into the queue, in the same transaction, and returns the document. It gives pgx.ErrNoRows if the
-// signer cannot sign.
+// and the event for the webhooks into the queue, in the same transaction, and returns the document.
+// It gives pgx.ErrNoRows if the signer cannot sign.
 func (h *PublicSigningHandler) complete(ctx context.Context, slug, metadata, ip string) (*finishedDocument, error) {
 	// Read before the transaction: with its connection in hand, a wait for another one could be a
 	// deadlock. Without a mail server the emails would only fail for a day.
-	sendEmail, sendSMS := canSend(mail.Ready(ctx)), canSend(sms.Ready(ctx))
+	emailReady, emailErr := mail.Ready(ctx)
+	smsReady, smsErr := sms.Ready(ctx)
+	settingsErr := errors.Join(emailErr, smsErr)
 
 	var (
 		finished *finishedDocument
@@ -122,9 +124,12 @@ func (h *PublicSigningHandler) complete(ctx context.Context, slug, metadata, ip 
 		if err != nil {
 			return err
 		}
-		skipped, err = enqueueCompleted(ctx, tx, *finished, sendEmail, sendSMS)
+		skipped, err = enqueueCompleted(ctx, tx, *finished, canSend(emailReady, emailErr), canSend(smsReady, smsErr))
 		return err
 	})
+	if err == nil && finished != nil && settingsErr != nil {
+		warnSettings(settingsErr)
+	}
 	if err == nil && skipped > 0 {
 		logging.Log.Warn().Str("submission_id", finished.ID).Int("signers", skipped).
 			Msg("The document is finished, but signers get no message: email or SMS is not configured")
@@ -135,11 +140,11 @@ func (h *PublicSigningHandler) complete(ctx context.Context, slug, metadata, ip 
 // canSend tells whether to queue a message. It is also true if the settings could not be read: the
 // worker reads them again, and nothing else would queue the message later.
 func canSend(ready bool, err error) bool {
-	if err != nil {
-		log.Warn().Err(err).Msg("The settings cannot be read, the messages are queued anyway")
-		return true
-	}
-	return ready
+	return ready || err != nil
+}
+
+func warnSettings(err error) {
+	logging.Log.Warn().Err(err).Msg("The settings cannot be read, the messages are queued anyway")
 }
 
 func storeSignature(ctx context.Context, tx pgx.Tx, slug, metadata, ip string) error {

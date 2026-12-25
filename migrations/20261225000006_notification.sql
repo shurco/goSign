@@ -10,7 +10,7 @@ BEGIN
   LOCK TABLE notification;
   SELECT count(*) INTO found FROM notification;
   IF found > 0 THEN
-    RAISE EXCEPTION 'The table notification has % row(s) that are not from goSign. Nothing was changed. Save them if you need them, empty the table with DELETE FROM notification, and run the migration again.', found;
+    RAISE EXCEPTION 'The table notification has % row(s) that are not from goSign. This migration changed nothing. Save them if you need them, empty the table with DELETE FROM notification, and run the migration again.', found;
   END IF;
 END $$;
 -- +goose StatementEnd

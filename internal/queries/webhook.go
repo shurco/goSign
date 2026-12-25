@@ -116,6 +116,7 @@ func (q *WebhookQueries) CreateWebhook(ctx context.Context, orgID string, webhoo
 
 // UpdateWebhook changes a webhook of the organization and fills the model with the stored row,
 // pgx.ErrNoRows if the organization has no such webhook. An empty secret keeps the stored one.
+// To enable a disabled webhook also resets its failure counter.
 func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error {
 	eventsJSON, err := json.Marshal(webhook.Events)
 	if err != nil {
@@ -128,7 +129,8 @@ func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID string, webhoo
 
 	stored, err := scanWebhook(q.pool.QueryRow(ctx, `
 		UPDATE webhook
-		SET url = $3, events = $4::jsonb, secret = COALESCE(NULLIF($5, ''), secret), enabled = $6, updated_at = NOW()
+		SET url = $3, events = $4::jsonb, secret = COALESCE(NULLIF($5, ''), secret), enabled = $6, updated_at = NOW(),
+		    failure_count = CASE WHEN $6 AND NOT enabled THEN 0 ELSE failure_count END
 		WHERE id = $1 AND organization_id = $2
 		RETURNING `+webhookColumns+`
 	`, webhook.ID, orgID, webhook.URL, string(eventsJSON), secret, webhook.Enabled))

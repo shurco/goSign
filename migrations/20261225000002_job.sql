@@ -32,7 +32,7 @@ DECLARE
 BEGIN
   SELECT count(*) INTO unfinished FROM job WHERE status IN ('queued', 'running');
   IF unfinished > 0 THEN
-    RAISE EXCEPTION 'The table job has % unfinished jobs. Nothing was changed. Let the worker finish them or delete them, and run the migration again.', unfinished;
+    RAISE EXCEPTION 'The table job has % unfinished jobs. This migration changed nothing. Let the worker finish them or delete them, and run the migration again.', unfinished;
   END IF;
 END $$;
 -- +goose StatementEnd

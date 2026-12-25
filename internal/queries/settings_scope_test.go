@@ -92,6 +92,7 @@ func TestWebhook_MarkOwn(t *testing.T) {
 		t.Fatalf("create webhook: %v", err)
 	}
 
+	enable := func() error { hook.Enabled = true; return q.UpdateWebhook(t.Context(), org, hook) }
 	for _, step := range []struct {
 		name     string
 		mark     func() error
@@ -102,6 +103,9 @@ func TestWebhook_MarkOwn(t *testing.T) {
 		{"success", func() error { return q.MarkTriggered(t.Context(), org, hook.ID) }, 0, true},
 		{"failure again", func() error { return q.MarkFailed(t.Context(), org, hook.ID, 2) }, 1, true},
 		{"too many failures", func() error { return q.MarkFailed(t.Context(), org, hook.ID, 2) }, 2, false},
+		{"enabled again", enable, 0, true}, // else the next failure would disable it
+		{"failure after that", func() error { return q.MarkFailed(t.Context(), org, hook.ID, 2) }, 1, true},
+		{"a change of an enabled one", enable, 1, true},
 	} {
 		if err := step.mark(); err != nil {
 			t.Fatalf("%s: %v", step.name, err)

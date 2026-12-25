@@ -22,7 +22,6 @@ type SubmissionRepository struct {
 // submissionDB is the pool or a transaction.
 type submissionDB interface {
 	Querier
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
@@ -152,7 +151,8 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id stri
 }
 
 // LockSubmission keeps the document as it is until the end of the transaction: nobody completes,
-// expires or cancels it meanwhile. It tells whether the document is archived.
+// expires or cancels it meanwhile. Only a signer can still decline. It tells whether the document is
+// archived.
 func (r *SubmissionRepository) LockSubmission(ctx context.Context, orgID, id string) (archived bool, err error) {
 	err = r.db.QueryRow(ctx, `
 		SELECT archived_at IS NOT NULL FROM submission WHERE id = $1 AND organization_id = $2 FOR NO KEY UPDATE
