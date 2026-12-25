@@ -42,13 +42,22 @@ func TestMailTemplatesMigration_RoundTrip(t *testing.T) {
 	}
 
 	// Nobody knows whose the row is, so nothing is deleted.
-	for _, row := range []string{`'letter', FALSE`, `'letter', NULL`, `'letter', TRUE`} {
-		exec(`INSERT INTO email_template (name, is_system, content) VALUES (` + row + `, 'text')`)
-		if _, err := migrations.UpTo(t.Context(), migration); err == nil || !strings.Contains(err.Error(), "1 email template(s) without an organization") {
-			t.Errorf("up with the row %s: %v, want a refusal", row, err)
+	for _, row := range []string{
+		`'letter', FALSE, 'en'`, `'letter', NULL, 'en'`, `'letter', TRUE, 'en'`,
+		`'invitation', TRUE, 'zh'`, `'invitation', TRUE, NULL`,
+	} {
+		exec(`INSERT INTO email_template (name, is_system, locale, content) VALUES (` + row + `, 'strange')`)
+		_, err := migrations.UpTo(t.Context(), migration)
+		if err == nil || !strings.Contains(err.Error(), "1 email template(s) without an organization") {
+			t.Fatalf("up with the row %s: %v, want a refusal", row, err)
 		}
 		assertState("refused", "29")
-		exec(`DELETE FROM email_template WHERE name = 'letter'`)
+		_, query, _ := strings.Cut(err.Error(), "Find them with ")
+		query, _, _ = strings.Cut(query, ", give each one")
+		if got := text(t, pool, `SELECT string_agg(content, ',') FROM (`+query+`) found`); got != "strange" {
+			t.Errorf("the query of the message for the row %s finds %s", row, got)
+		}
+		exec(`DELETE FROM email_template WHERE content = 'strange'`)
 	}
 
 	for _, step := range []string{"up", "up again"} {

@@ -95,7 +95,7 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 		case "mail": // the same name in every organization
 			return "invitation?locale=en"
 		case "letter": // the text of an email, in JSON
-			return `{{define \"content\"}}New{{end}}`
+			return `{{define \"content\"}}New {{.SigningLink}}{{end}}`
 		case "token":
 			return sender + "-" + s.mark
 		case "totp": // as the server stores it

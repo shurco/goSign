@@ -2,6 +2,7 @@ package mail
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"html/template"
@@ -17,6 +18,7 @@ import (
 
 const (
 	maxSize          = 256 << 10 // of a template and of a finished email, in bytes
+	maxRead          = 1 << 20   // of the values that a template reads, in bytes
 	maxSubjectLength = 255       // of a template, as in the database
 
 	insertContent = `{{template "content" .}}`
@@ -62,18 +64,27 @@ func Check(name string, text Template) error {
 		return &TemplateError{Reason: "the frame of the emails has no subject"}
 	}
 
-	const sample = "sample of the content"
+	const sampleText, sampleLink = "https://example.com/sample", "https://example.com/sign"
 	frame, content := insertContent, text // alone, so that a tag that stays open is seen
-	if name == nameBase {
-		frame, content = text.Content, Template{Content: `{{define "content"}}` + sample + `{{end}}`}
+	needed, reason := "", ""
+	switch name {
+	case nameBase:
+		frame, content = text.Content, BuiltIn("invitation", "en")
+		needed, reason = `<a href="`+sampleLink+`"`, "the frame must always show the text of the email: "+insertContent
+	case "invitation", "reminder":
+		needed, reason = sampleLink, "{{.SigningLink}} is missing, without it nobody can open the document"
 	}
-	for _, value := range []string{"https://example.com/sample", ""} { // both ways of every {{if}}
-		_, html, err := render(frame, content, sampleValues(name, value))
+	for _, value := range []string{sampleText, ""} { // both ways of every {{if}}
+		values := sampleValues(name, value)
+		if needed != "" {
+			values["SigningLink"] = sampleLink // these emails always have one
+		}
+		_, html, err := render(frame, content, values)
 		if err != nil {
 			return templateError(err, text.Content)
 		}
-		if name == nameBase && !strings.Contains(html, sample) {
-			return &TemplateError{Reason: "the frame must always show the text of the email: " + insertContent}
+		if !strings.Contains(html, needed) {
+			return &TemplateError{Reason: reason}
 		}
 	}
 	return nil
@@ -141,8 +152,12 @@ func parsePage(frame, content string, values map[string]any) (*template.Template
 	}); err != nil {
 		return nil, err
 	}
-	if places != 1 || len(page.Templates()) != 1 {
-		return nil, &TemplateError{Reason: "the frame needs " + insertContent + " exactly once, and no {{define}}"}
+	alwaysShown := slices.ContainsFunc(page.Tree.Root.Nodes, func(n parse.Node) bool { return n.String() == insertContent })
+	if places != 1 || !alwaysShown || len(page.Templates()) != 1 {
+		return nil, &TemplateError{Reason: "the frame needs " + insertContent + " exactly once, outside of every {{if}}, and no {{define}}"}
+	}
+	if err := limitWork(frame, page.Tree); err != nil {
+		return nil, err
 	}
 
 	text, err := template.New("text").Parse(content)
@@ -153,7 +168,7 @@ func parsePage(frame, content string, values map[string]any) (*template.Template
 	if inner == nil || len(text.Templates()) != 2 || !parse.IsEmptyTree(text.Tree.Root) {
 		return nil, &TemplateError{Reason: `the whole text must be between {{define "content"}} and {{end}}`}
 	}
-	if err := checkTree(inner.Tree, values, nil); err != nil {
+	if err := cmp.Or(checkTree(inner.Tree, values, nil), limitWork(content, inner.Tree)); err != nil {
 		return nil, err
 	}
 	_, err = page.AddParseTree("content", inner.Tree)
@@ -184,18 +199,23 @@ func renderSubject(subject string, values map[string]any) (string, error) {
 // functions are the ones that cannot make a text longer or call anything.
 var functions = []string{"and", "or", "not", "eq", "ne"}
 
-// isVariable tells whether the values have a text for the name, like DocumentName or Branding.LogoURL.
-func isVariable(values map[string]any, name []string) bool {
+// lookup returns the text for a name like DocumentName or Branding.LogoURL, nil if there is none.
+func lookup(values map[string]any, name []string) any {
 	brand, _ := values["Branding"].(map[string]any)
 	if len(name) == 2 && name[0] == "Branding" {
-		return brand[name[1]] != nil
+		return brand[name[1]]
 	}
-	return len(name) == 1 && name[0] != "Branding" && values[name[0]] != nil
+	if len(name) == 1 && name[0] != "Branding" {
+		return values[name[0]]
+	}
+	return nil
 }
 
 // checkTree refuses everything but text, the variables and conditions. A template comes from a
-// user: without loops, calls of other templates and own variables, its work is proportional to
-// its length. mayInsert decides about {{template}}; nil refuses it.
+// user: without loops, calls of other templates and own variables, every part of it runs once at
+// most. The values that it reads have a limit too, because a place like the name of an attribute
+// drops a long value after reading it. What html/template does before that is up to limitWork.
+// mayInsert decides about {{template}}; nil refuses it.
 func checkTree(tree *parse.Tree, values map[string]any, mayInsert func(*parse.TemplateNode) bool) error {
 	refuse := func(node parse.Node, reason string) error {
 		place, _ := tree.ErrorContext(node) // "name:line:column"
@@ -203,6 +223,7 @@ func checkTree(tree *parse.Tree, values map[string]any, mayInsert func(*parse.Te
 		return &TemplateError{Line: line, Reason: reason}
 	}
 
+	read := 0 // bytes of values
 	var check func(node parse.Node) error
 	checkAll := func(nodes ...parse.Node) error {
 		for _, node := range nodes {
@@ -241,10 +262,14 @@ func checkTree(tree *parse.Tree, values map[string]any, mayInsert func(*parse.Te
 			}
 			return refuse(n, "the function "+n.Ident+" is not allowed, only "+strings.Join(functions, ", "))
 		case *parse.FieldNode:
-			if isVariable(values, n.Ident) {
-				return nil
+			value := lookup(values, n.Ident)
+			if value == nil {
+				return refuse(n, "{{"+n.String()+"}} is not a variable of this email")
 			}
-			return refuse(n, "{{"+n.String()+"}} is not a variable of this email")
+			if read += len(fmt.Sprint(value)); read > maxRead {
+				return errTooLarge
+			}
+			return nil
 		case *parse.TemplateNode:
 			if mayInsert != nil && mayInsert(n) {
 				return nil

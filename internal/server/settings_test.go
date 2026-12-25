@@ -236,7 +236,7 @@ func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	app := newAccessApp(t)
 	const path = "/v1/settings/email/templates/invitation?locale=en"
 	body := func(text string) string {
-		return `{"subject":"` + text + `","content":"{{define \"content\"}}` + text + `{{end}}"}`
+		return `{"subject":"` + text + `","content":"{{define \"content\"}}` + text + ` {{.SigningLink}}{{end}}"}`
 	}
 	owner := as(t, testutil.AdminUser, "")
 	app.assert(t, owner, http.MethodPut, path, body("original"), http.StatusOK, "")

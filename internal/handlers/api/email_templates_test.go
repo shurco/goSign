@@ -70,7 +70,7 @@ func TestEmailTemplates_ReplaceAndRestore(t *testing.T) {
 	}
 	assertTemplate("before", send(http.MethodGet, path, "").Data.Template, false, builtIn.Subject, builtIn.Content)
 
-	const content = `{{define "content"}}Привет, {{.RecipientName}}{{end}}`
+	const content = `{{define "content"}}Привет, {{.RecipientName}}: {{.SigningLink}}{{end}}`
 	body, err := json.Marshal(models.EmailTemplateRequest{Subject: "Подпишите", Content: content})
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +94,7 @@ func TestEmailTemplates_ReplaceAndRestore(t *testing.T) {
 		code, message      string
 	}{
 		"invalid":         {http.MethodPut, path, `{"content":"{{define \"content\"}}\n{{.Password}}{{end}}"}`, http.StatusBadRequest, "email_template_invalid", "line 2: {{.Password}}"},
+		"no link":         {http.MethodPut, path, `{"content":"{{define \"content\"}}{{end}}"}`, http.StatusBadRequest, "email_template_invalid", "{{.SigningLink}} is missing"},
 		"empty":           {http.MethodPut, path, `{}`, http.StatusBadRequest, "email_template_invalid", "{{define"},
 		"not JSON":        {http.MethodPut, path, `{`, http.StatusBadRequest, "validation_failed", ""},
 		"unknown":         {http.MethodPut, "/letter?locale=ru", string(body), http.StatusNotFound, "not_found", ""},
