@@ -1,15 +1,19 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/models"
 )
@@ -117,5 +121,24 @@ func TestEmbedHandler_GetEmbedPage_Completed(t *testing.T) {
 
 	if resp.StatusCode != http.StatusGone {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusGone)
+	}
+}
+
+// The slug lets people sign. A wrong one can be a typing mistake in a right one.
+func TestEmbedHandler_LogHidesSlug(t *testing.T) {
+	var buf bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&buf)
+	t.Cleanup(func() { log.Logger = previous })
+
+	app := fiber.New()
+	NewEmbedHandler(&fakeSubmitterRepo{}).RegisterRoutes(app)
+	for _, path := range []string{"/embed/s3cret", "/embed/s3cret/config"} {
+		if _, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil)); err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+	}
+	if strings.Contains(buf.String(), "s3cret") {
+		t.Errorf("log = %s, want no slug", buf.String())
 	}
 }
