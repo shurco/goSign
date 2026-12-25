@@ -99,7 +99,8 @@ func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, orgID, templa
 		return fmt.Errorf("no fields to update")
 	}
 
-	// The template is found, but not updated, only if its pages do not pass.
+	// The template is found, but not updated, if its pages do not pass or if it was archived while
+	// the statement was waiting for its row.
 	var updated bool
 	err := q.QueryRow(ctx, `
 		WITH updated AS (
@@ -110,8 +111,11 @@ func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, orgID, templa
 	if err != nil {
 		return err
 	}
-	if !updated {
-		return ErrForeignAttachment
+	if updated {
+		return nil
 	}
-	return nil
+	if _, err := q.Template(ctx, orgID, templateID); err != nil {
+		return err
+	}
+	return ErrForeignAttachment
 }

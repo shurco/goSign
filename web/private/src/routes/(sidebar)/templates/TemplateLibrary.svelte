@@ -221,6 +221,37 @@
     showMoveTemplateModal = true;
   };
 
+  let copying = $state(false);
+
+  const copyTemplate = async (template: Template) => {
+    copying = true;
+    try {
+      // The server takes a name of up to 255 characters, with the word that marks the copy.
+      const name = [...template.name].slice(0, 230).join("");
+      await apiPost(`/templates/${template.id}/copy`, { name: t("templates.copyName", { name }) });
+      await loadLibrary();
+    } catch (error) {
+      console.error("Failed to copy template:", error);
+      alert(t("templates.copyTemplateError"));
+    } finally {
+      copying = false;
+    }
+  };
+
+  const deleteTemplate = async (template: Template) => {
+    if (!confirm(t("templates.deleteTemplateConfirm", { name: template.name }))) {
+      return;
+    }
+
+    try {
+      await apiDelete(`/templates/${template.id}`);
+    } catch (error) {
+      console.error("Failed to delete template:", error);
+      alert(t("templates.deleteTemplateError"));
+    }
+    await loadLibrary();
+  };
+
   const showMovedTemplate = async (folderId: string | null) => {
     await loadLibrary();
 
@@ -370,5 +401,8 @@
     onMoveTemplate={showMoveModal}
     onOpenEditor={openTemplateEditor}
     onEditTemplate={editTemplate}
+    onCopyTemplate={copyTemplate}
+    onDeleteTemplate={deleteTemplate}
+    {copying}
   />
 {/snippet}

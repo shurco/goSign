@@ -371,6 +371,8 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | POST | `/v1/templates/:id/from-file` | Add PDF pages to a template |
 | GET | `/v1/templates/:id` | Get a template |
 | PUT | `/v1/templates/:id` | Update a template |
+| DELETE | `/v1/templates/:id` | Delete a template. Documents that were made from it still open |
+| POST | `/v1/templates/:id/copy` | Copy a template with its pages |
 | PUT | `/v1/templates/:id/move` | Move a template to a folder |
 | POST | `/v1/templates/favorites` | Add a template to your favorites |
 | DELETE | `/v1/templates/favorites/:template_id` | Remove it from your favorites |

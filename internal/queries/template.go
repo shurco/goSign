@@ -205,6 +205,15 @@ func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, temp
 	return nil
 }
 
+// ArchiveTemplate deletes a template of the organization for its users. The row and the files stay:
+// the documents that were made from the template need them.
+func (q *TemplateQueries) ArchiveTemplate(ctx context.Context, orgID, id string) error {
+	return changeOne(ctx, q.Pool, `
+		UPDATE "template" SET "archived_at" = NOW()
+		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
+	`, id, orgID)
+}
+
 // CreateStorageBlob creates a new storage_blob record
 func (q *TemplateQueries) CreateStorageBlob(ctx context.Context, blobID, filename, contentType string, byteSize int64, metadata map[string]any) error {
 	metadataJSON, err := json.Marshal(metadata)

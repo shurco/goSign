@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -115,6 +116,9 @@ func TestTemplates_ForeignOrg(t *testing.T) {
 			{http.MethodPut, path, `{"schema":[]}`},
 			{http.MethodPost, path + "/from-file", pdf},
 			{http.MethodPost, path + "/conditions/validate", `{"fields":[]}`},
+			{http.MethodPut, path, `{"unknown":1}`},
+			{http.MethodPost, path + "/copy", `{"name":"Stolen"}`},
+			{http.MethodDelete, path, ""},
 			{http.MethodPut, path + "/move", `{"folder_id":""}`},
 			{http.MethodPut, path + "/move", `{"folder_id":"` + user1Folder + `"}`},
 			{http.MethodPut, "/v1/templates/" + own + "/move", `{"folder_id":"` + folder + `"}`},
@@ -303,4 +307,35 @@ func TestTemplates_Archived(t *testing.T) {
 	app.assert(t, user, http.MethodPut, path, `{"name":"x"}`, http.StatusNotFound, "not_found")
 	app.assert(t, user, http.MethodPut, path+"/move", `{"folder_id":""}`, http.StatusNotFound, "not_found")
 	app.assert(t, user, http.MethodPost, "/v1/templates/favorites", `{"template_id":"`+id+`"}`, http.StatusNotFound, "not_found")
+}
+
+func TestUpdateTemplate_NothingKnown(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+	id := app.newTemplate(t, user)
+	before := app.templateData(t)
+
+	for _, body := range []string{`{}`, `null`, `{"template":{"name":"x"}}`} {
+		app.assert(t, user, http.MethodPut, "/v1/templates/"+id, body, http.StatusBadRequest, "validation_failed")
+	}
+	if app.templateData(t) != before {
+		t.Error("an empty change has changed the template")
+	}
+}
+
+// The update waits for the deletion, so it still sees the template when it begins.
+func TestUpdateTemplate_DeletedMeanwhile(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+
+	for _, body := range []string{`{"name":"x"}`, `{"schema":[]}`} {
+		id := app.newTemplate(t, user)
+		release := app.holdUntilWaiting(t, `UPDATE template SET archived_at = now() WHERE id = $1`, id)
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			app.assert(t, user, http.MethodPut, "/v1/templates/"+id, body, http.StatusNotFound, "not_found")
+		})
+		release(1)
+		wg.Wait()
+	}
 }

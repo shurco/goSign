@@ -12,10 +12,24 @@
     onMoveTemplate: (template: Template) => void;
     onOpenEditor: (template: Template) => void;
     onEditTemplate: (template: Template) => void;
+    onCopyTemplate: (template: Template) => void;
+    onDeleteTemplate: (template: Template) => void;
+    /** A copy is being made: a second click would make another one. */
+    copying: boolean;
   }
 
-  let { item, onRenameFolder, onDeleteFolder, onToggleFavorite, onMoveTemplate, onOpenEditor, onEditTemplate }: Props =
-    $props();
+  let {
+    item,
+    onRenameFolder,
+    onDeleteFolder,
+    onToggleFavorite,
+    onMoveTemplate,
+    onOpenEditor,
+    onEditTemplate,
+    onCopyTemplate,
+    onDeleteTemplate,
+    copying
+  }: Props = $props();
 </script>
 
 <div class="flex items-center justify-end gap-2">
@@ -86,6 +100,27 @@
       }}
     >
       <SvgIcon name="settings" class="h-5 w-5 stroke-[2]" />
+    </button>
+    <button
+      class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-gray-600 disabled:cursor-wait"
+      title={t("templates.copyTemplate")}
+      disabled={copying}
+      onclick={(e) => {
+        e.stopPropagation();
+        onCopyTemplate(item.data as Template);
+      }}
+    >
+      <SvgIcon name="copy" class="h-5 w-5 stroke-[2]" />
+    </button>
+    <button
+      class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
+      title={t("template.delete")}
+      onclick={(e) => {
+        e.stopPropagation();
+        onDeleteTemplate(item.data as Template);
+      }}
+    >
+      <SvgIcon name="trash-x" class="h-5 w-5 stroke-[2]" />
     </button>
   {/if}
 </div>
