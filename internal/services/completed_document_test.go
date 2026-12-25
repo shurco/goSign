@@ -30,8 +30,8 @@ func newFinishedDocument(t *testing.T) (builder *CompletedDocumentBuilder, docum
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order, preferences)
-			VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0', '{"public_base_url":"https://example.com"}')`,
+		{`INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order)
+			VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0')`,
 			[]any{document, template, testutil.User1.OrganizationID}},
 		{`INSERT INTO submitter (submission_id, name, slug, status, completed_at)
 			VALUES ($1, 'Signer', gen_random_uuid(), 'completed', now())`, []any{document}},

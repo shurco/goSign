@@ -37,11 +37,12 @@ type SigningLinkDetail struct {
 // @Produce json
 // @Param submission_id path string true "Submission ID"
 // @Success 200 {object} map[string]any
+// @Failure 404 {object} map[string]any
 // @Router /v1/signing-links/{submission_id} [get]
 func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
-	submissionID := c.Params("submission_id")
-	if submissionID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
+	submissionID, err := webutil.UUIDParam(c, "submission_id")
+	if err != nil {
+		return err
 	}
 
 	if h.pool == nil {
@@ -137,7 +138,7 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 		LIMIT 1`
 
 	principal := authz.From(c)
-	err := h.pool.QueryRow(c.Context(), detailQuery, submissionID, principal.OrgID).
+	err = h.pool.QueryRow(c.Context(), detailQuery, submissionID, principal.OrgID).
 		Scan(&submissionID, &templateID, &templateName, &createdAt, &createdIP, &status, &completedCount, &totalCount, &submittersJSON)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Signing not found", nil)

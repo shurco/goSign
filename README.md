@@ -78,10 +78,9 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 ### Email
 
-Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`. You need both of these:
+Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`.
 
-- `GOSIGN_APP_URL`, the public address of the web app. The links in the emails start with it. `compose.yaml` builds it from `PUBLIC_SCHEME` and `APP_DOMAIN`.
-- SMTP settings, entered by an administrator at `/admin/settings/smtp`: host, port, user, password and sender address.
+An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port, user, password and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 
 The SMTP server must support STARTTLS (usually port 587), have a certificate the system trusts, and accept a user name and password with PLAIN authentication. Implicit TLS on port 465 does not work. The **Encryption** choice on the settings page has no effect yet.
 
@@ -141,6 +140,8 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
+
+The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it. If you have your own compose file or start the binaries yourself, add it.
 
 Only administrators can open the server settings now. An installation that already has users does not get an administrator automatically, so use [`make-admin`](#first-user-and-administrators).
 
@@ -378,9 +379,9 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | --- | --- | --- |
 | `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
 | `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
-| `GOSIGN_APP_URL` | empty | Public address of the web app, used in signing links, emails and the QR code of finished PDFs. Sign-up, password reset and invitations need it. |
+| `GOSIGN_APP_URL` | none, required | Public address of the web app with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
-| `GOSIGN_DEV_MODE` | `false` | If no origins are set, allow the usual localhost ports |
+| `GOSIGN_DEV_MODE` | `false` | For local work. If no origins are set, allow the usual localhost ports. `GOSIGN_APP_URL` is then `http://localhost:5173` by default |
 | `GOSIGN_POSTGRES_URL` | `postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10` | PostgreSQL connection |
 | `GOSIGN_REDIS_ADDRESS` | `localhost:6379` | Redis address |
 | `GOSIGN_REDIS_PASSWORD` | `redisPassword` | Redis password |
@@ -463,8 +464,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/public/sign/:slug` | Document and signer data |
-| POST | `/v1/public/sign/:slug/open` | Mark the document as opened |
+| GET | `/v1/public/sign/:slug` | Document and signer data. Of a finished or declined one only the names, the status, the dates and the address of the finished document |
+| POST | `/v1/public/sign/:slug/open` | Mark the document as opened. Changes nothing once it is finished, declined or expired |
 | POST | `/v1/public/sign/:slug/update` | Set a missing name and email. Sends an email with the signing link if email is configured. |
 | POST | `/v1/public/sign/:slug/complete` | Submit the fields |
 | POST | `/v1/public/sign/:slug/decline` | Decline to sign |

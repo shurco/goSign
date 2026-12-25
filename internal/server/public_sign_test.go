@@ -1,7 +1,9 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -80,18 +82,66 @@ func TestPublicSign_Finished(t *testing.T) {
 	}
 }
 
-// A finished signer may look at the document again. That is an event, but it changes no status.
-func TestPublicSign_OpenKeepsStatus(t *testing.T) {
+// The slug is printed on the finished document. Who holds the paper sees no more than the paper
+// shows, and leaves no trace in the history.
+func TestPublicSign_FinishedPage(t *testing.T) {
 	app := newAccessApp(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
+	app.exec(t, `UPDATE submitter SET phone = '+15550100', email = 'signer@example.com'`)
 
-	for i, last := range []struct{ action, status string }{{"complete", "completed"}, {"decline", "declined"}} {
-		signer := doc.Links[i]
-		app.sign(t, signer.Slug, last.action)
-		app.sign(t, signer.Slug, "open")
-		var status string
-		if err := app.pool.QueryRow(t.Context(), `SELECT status FROM submitter WHERE id = $1`, signer.ID).Scan(&status); err != nil || status != last.status {
-			t.Errorf("open after %s: status = %q, %v, want %q", last.action, status, err, last.status)
+	for i, last := range []struct{ action, document string }{{"complete", "in_progress"}, {"decline", "declined"}, {"", "declined"}} {
+		slug := doc.Links[i].Slug
+		if last.action != "" {
+			app.sign(t, slug, last.action)
+		}
+		before := app.signerData(t)
+		if got := app.send(t, auth{}, http.MethodPost, "/v1/public/sign/"+slug+"/open", "", "X-Forwarded-For", "203.0.113.9"); got.status != http.StatusOK {
+			t.Errorf("signer %d: open: %d %s, want 200", i, got.status, got.body)
+		}
+		if app.signerData(t) != before {
+			t.Errorf("signer %d: open changed the signer or the history", i)
+		}
+
+		got := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug, "")
+		var page struct {
+			Template  map[string]any `json:"template"`
+			Submitter map[string]any `json:"submitter"`
+			Status    string         `json:"submission_status"`
+		}
+		if err := json.Unmarshal(got.Data, &page); err != nil || got.status != http.StatusOK {
+			t.Fatalf("signer %d: %d %s", i, got.status, got.body)
+		}
+		if page.Template["name"] == "" || page.Submitter["name"] != "Signer" || page.Status != last.document {
+			t.Errorf("signer %d: %s, want the names and the status %s", i, got.body, last.document)
+		}
+		for _, secret := range []string{"+15550100", "signer@example.com", "attachment_id", "preview_images", `"areas"`, doc.ID} {
+			if strings.Contains(got.body, secret) {
+				t.Errorf("signer %d: the page has %s", i, secret)
+			}
+		}
+	}
+}
+
+// The address in the history is an IP address, whatever the header says.
+func TestPublicSign_ForwardedFor(t *testing.T) {
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+
+	for i, header := range []string{"unknown", "203.0.113.9:4711", "'", "fe80::1%eth0", ", 203.0.113.9"} {
+		body := `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
+		if got := app.send(t, admin, http.MethodPost, "/v1/signing-links", body, "X-Forwarded-For", header); got.status != http.StatusCreated {
+			t.Errorf("%q: create: %d %s, want 201", header, got.status, got.body)
+		}
+		signers := app.newDocument(t, admin, fixtureTemplate, 3).Links
+		for j, action := range []string{"open", "complete", "decline"} {
+			path := "/v1/public/sign/" + signers[j].Slug + "/" + action
+			if got := app.send(t, auth{}, http.MethodPost, path, signBody, "X-Forwarded-For", header); got.status != http.StatusOK {
+				t.Errorf("%q: %s: %d %s, want 200", header, action, got.status, got.body)
+			}
+		}
+		var events int
+		if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM event WHERE ip IS NOT NULL`).Scan(&events); err != nil || events != (i+1)*5 {
+			t.Fatalf("%q: events with an address = %d, %v, want %d", header, events, err, (i+1)*5)
 		}
 	}
 }

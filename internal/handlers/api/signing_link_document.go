@@ -6,7 +6,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -23,26 +22,18 @@ import (
 // @Failure 409 {object} map[string]any
 // @Router /v1/signing-links/{submission_id}/document [get]
 func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
-	submissionID := c.Params("submission_id")
-	if submissionID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
+	submissionID, err := webutil.UUIDParam(c, "submission_id")
+	if err != nil {
+		return err
 	}
 	if h.completedDoc == nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Document builder not configured", nil)
 	}
 
-	// Ensure the submission belongs to the organization.
-	orgID := authz.From(c).OrgID
-	var ok bool
-	err := h.pool.QueryRow(c.Context(), `
-		SELECT EXISTS(
-			SELECT 1
-			FROM submission
-			WHERE id = $1
-			  AND organization_id = $2
-		)
-	`, submissionID, orgID).Scan(&ok)
-	if err != nil || !ok {
+	// Ensure the submission belongs to the organization. The id of the database names the file.
+	err = h.pool.QueryRow(c.Context(), `SELECT id FROM submission WHERE id = $1 AND organization_id = $2`,
+		submissionID, authz.From(c).OrgID).Scan(&submissionID)
+	if err != nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Submission not found", nil)
 	}
 
@@ -53,17 +44,6 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 	if !isDone {
 		return webutil.Response(c, fiber.StatusConflict, "Submission not completed yet", nil)
 	}
-
-	// Ensure we have an absolute base URL stored for QR codes in the certificate.
-	baseURL := config.Data().BaseURL(c.BaseURL())
-	_, _ = h.pool.Exec(c.Context(), `
-		UPDATE submission
-		SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{public_base_url}', to_jsonb($2::text), true),
-		    updated_at = NOW()
-		WHERE id = $1
-		  AND organization_id = $3
-		  AND COALESCE(preferences->>'public_base_url', '') NOT LIKE 'http%' -- older versions stored HTTP/1.1://
-	`, submissionID, baseURL, orgID)
 
 	path, err := h.completedDoc.EnsureCompletedPDF(c.Context(), submissionID)
 	if err != nil {

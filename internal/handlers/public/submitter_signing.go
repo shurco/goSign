@@ -65,15 +65,34 @@ func NewPublicSigningHandler(
 }
 
 type getBySlugResponse struct {
-	Template             *models.Template  `json:"template"`
-	Submitter            *models.Submitter `json:"submitter"`
-	SubmissionStatus     string            `json:"submission_status"`
-	CompletedDocumentURL string            `json:"completed_document_url,omitempty"`
+	Template         *models.Template  `json:"template"`
+	Submitter        *models.Submitter `json:"submitter"`
+	SubmissionStatus string            `json:"submission_status"`
+}
+
+// finishedResponse is what the page shows of a finished or declined signing. The slug is in the QR
+// code of the document, so any reader of a paper copy can ask for it.
+type finishedResponse struct {
+	Template             finishedTemplate `json:"template"`
+	Submitter            finishedSigner   `json:"submitter"`
+	SubmissionStatus     string           `json:"submission_status"`
+	CompletedDocumentURL string           `json:"completed_document_url,omitempty"`
+}
+
+type finishedTemplate struct {
+	Name string `json:"name"`
+}
+
+type finishedSigner struct {
+	Name        string                 `json:"name"`
+	Status      models.SubmitterStatus `json:"status"`
+	CompletedAt *time.Time             `json:"completed_at,omitempty"`
+	DeclinedAt  *time.Time             `json:"declined_at,omitempty"`
 }
 
 // GetBySlug returns template + submitter data for the signing portal.
 // @Summary Get signing data by slug
-// @Description Returns submitter and resolved template data for public signing UI
+// @Description Returns submitter and resolved template data for public signing UI. Once the signer or the document is finished or declined: only the names, the status, the dates and the address of the finished document.
 // @Tags public-signing
 // @Produce json
 // @Param slug path string true "Submitter slug"
@@ -193,6 +212,19 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 		}
 	}
 
+	// A completed document has only signers who have completed.
+	if submitter.Status == models.SubmitterStatusCompleted || submissionStatus == "declined" {
+		resp := finishedResponse{
+			Template:         finishedTemplate{Name: tpl.Name},
+			Submitter:        finishedSigner{submitter.Name, submitter.Status, submitter.CompletedAt, submitter.DeclinedAt},
+			SubmissionStatus: submissionStatus,
+		}
+		if submissionStatus == "completed" {
+			resp.CompletedDocumentURL = fmt.Sprintf("/public/sign/%s/document", slug)
+		}
+		return webutil.Response(c, fiber.StatusOK, "ok", resp)
+	}
+
 	// Resolve template fields for this particular submitter.
 	// - Multi-signer templates have fields assigned to template submitter IDs.
 	// - We store the mapping in submitter.metadata.template_submitter_id when creating the signing.
@@ -219,9 +251,6 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 		Submitter:        submitter,
 		SubmissionStatus: submissionStatus,
 	}
-	if submissionStatus == "completed" {
-		resp.CompletedDocumentURL = fmt.Sprintf("/public/sign/%s/document", slug)
-	}
 
 	return webutil.Response(c, fiber.StatusOK, "ok", resp)
 }
@@ -247,9 +276,9 @@ type completeRequest struct {
 	Fields map[string]any `json:"fields" validate:"required"`
 }
 
-// Open marks the submitter as opened (best-effort).
+// Open marks the submitter as opened (best-effort). A finished signing stays as it is.
 // @Summary Mark submitter opened
-// @Description Marks the submitter as opened (best-effort) and records a dashboard activity event.
+// @Description Marks the submitter as opened (best-effort) and records a dashboard activity event. Changes nothing once the signing is completed, declined or expired.
 // @Tags public-signing
 // @Param slug path string true "Submitter slug"
 // @Success 200 {object} map[string]any
@@ -264,13 +293,13 @@ func (h *PublicSigningHandler) Open(c fiber.Ctx) error {
 	clientIP := webutil.ClientIP(c)
 	_, _ = h.pool.Exec(c.Context(), `
 		WITH upd AS (
-			UPDATE submitter
-			SET opened_at = COALESCE(opened_at, NOW()),
-			    status = CASE WHEN status = 'pending' THEN 'opened' ELSE status END,
+			UPDATE submitter s
+			SET opened_at = COALESCE(s.opened_at, NOW()),
+			    status = 'opened',
 			    updated_at = NOW(),
-			    ip = COALESCE(ip, $2::inet)
-			WHERE slug = $1
-			RETURNING id, submission_id
+			    ip = COALESCE(s.ip, $2::inet)
+			WHERE s.slug = $1 AND `+unfinishedSQL+`
+			RETURNING s.id, s.submission_id
 		)
 		INSERT INTO event (id, type, resource_type, resource_id, metadata_json, ip, created_at)
 		SELECT gen_random_uuid(), 'submitter.opened', 'submission', submission_id,
@@ -315,8 +344,6 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	}
 
 	ctx := c.Context()
-	baseURL := config.Data().BaseURL(c.BaseURL())
-
 	tag, err := h.pool.Exec(ctx, `
 		UPDATE submitter s
 		SET name = $2,
@@ -335,7 +362,7 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 
 	// Send confirmation email (best-effort)
 	if h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeEmail) {
-		signingURL := baseURL + "/s/" + slug
+		signingURL := config.Data().AppLink("/s/" + slug)
 		n := &models.Notification{
 			ID:        uuid.NewString(),
 			Type:      models.NotificationTypeEmail,
@@ -444,11 +471,10 @@ func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
 
 	// Best-effort finalization (generate completed PDF + auto-send links).
 	// Uses a DB idempotency flag in submission.preferences, so concurrent completions won't double-send.
-	baseURL := config.Data().BaseURL(c.BaseURL())
 	ctxAsync, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	go func() {
 		defer cancel()
-		h.finalizeIfCompleted(ctxAsync, submissionID, baseURL)
+		h.finalizeIfCompleted(ctxAsync, submissionID)
 	}()
 
 	return webutil.Response(c, fiber.StatusOK, "completed", map[string]any{"slug": slug})
@@ -535,16 +561,6 @@ func (h *PublicSigningHandler) GetCompletedDocument(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusConflict, "Submission not completed yet", nil)
 	}
 
-	// Ensure we have an absolute base URL stored for QR codes in the certificate.
-	baseURL := config.Data().BaseURL(c.BaseURL())
-	_, _ = h.pool.Exec(c.Context(), `
-		UPDATE submission
-		SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{public_base_url}', to_jsonb($2::text), true),
-		    updated_at = NOW()
-		WHERE id = $1
-		  AND COALESCE(preferences->>'public_base_url', '') NOT LIKE 'http%' -- older versions stored HTTP/1.1://
-	`, submissionID, baseURL)
-
 	path, err := h.completedDoc.EnsureCompletedPDF(c.Context(), submissionID)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to build completed document", map[string]any{"error": err.Error()})
@@ -583,16 +599,6 @@ func (h *PublicSigningHandler) GetCertificate(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusConflict, "Submission not completed yet", nil)
 	}
 
-	// Ensure we have an absolute base URL stored for QR codes.
-	baseURL := config.Data().BaseURL(c.BaseURL())
-	_, _ = h.pool.Exec(c.Context(), `
-		UPDATE submission
-		SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{public_base_url}', to_jsonb($2::text), true),
-		    updated_at = NOW()
-		WHERE id = $1
-		  AND COALESCE(preferences->>'public_base_url', '') NOT LIKE 'http%' -- older versions stored HTTP/1.1://
-	`, submissionID, baseURL)
-
 	path, err := h.completedDoc.EnsureCertificatePDF(c.Context(), submissionID)
 	if err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to build certificate", map[string]any{"error": err.Error()})
@@ -611,7 +617,7 @@ func (h *PublicSigningHandler) RegisterRoutes(router fiber.Router) {
 	router.Post("/sign/:slug/decline", h.Decline)
 }
 
-func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissionID string, baseURL string) {
+func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissionID string) {
 	if h.pool == nil || h.completedDoc == nil {
 		return
 	}
@@ -626,11 +632,8 @@ func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissi
 		), upd AS (
 			UPDATE submission
 			SET preferences = jsonb_set(
-				jsonb_set(
-					jsonb_set(COALESCE(preferences, '{}'::jsonb), '{completed_at}', to_jsonb(NOW()), true),
-					'{completed_notified_at}', to_jsonb(NOW()), true
-				),
-				'{public_base_url}', to_jsonb($2::text), true
+				jsonb_set(COALESCE(preferences, '{}'::jsonb), '{completed_at}', to_jsonb(NOW()), true),
+				'{completed_notified_at}', to_jsonb(NOW()), true
 			),
 			    updated_at = NOW()
 			WHERE id = $1
@@ -639,7 +642,7 @@ func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissi
 			RETURNING id::text
 		)
 		SELECT id FROM upd
-	`, submissionID, baseURL).Scan(&marked)
+	`, submissionID).Scan(&marked)
 	if err != nil || marked == "" {
 		return // not completed yet OR already sent
 	}
@@ -668,7 +671,7 @@ func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissi
 
 	for _, r := range recipients {
 		email, phone, slug := r.Email, r.Phone, r.Slug
-		downloadURL := baseURL + "/s/" + slug // the page of the signer has the button
+		downloadURL := config.Data().AppLink("/s/" + slug) // the page of the signer has the button
 
 		if strings.TrimSpace(email) != "" && h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeEmail) {
 			n := &models.Notification{
@@ -717,5 +720,3 @@ func (h *PublicSigningHandler) sendSubmissionWebhook(ctx context.Context, submis
 		Data:      map[string]any{"submission_id": submissionID},
 	})
 }
-
-// NOTE: Do not add helpers that discard context cancel funcs; always call cancel().

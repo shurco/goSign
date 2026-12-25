@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/pdf"
@@ -60,18 +61,11 @@ type submissionData struct {
 	values         map[string]any
 	submitters     []loadedSubmitter
 	completedAtMax *time.Time
-	publicBaseURL  string
 }
 
 func (b *CompletedDocumentBuilder) loadSubmissionData(ctx context.Context, submissionID string) (*submissionData, error) {
-	// Load the organization + public_base_url (for QR).
 	var organizationID string
-	var publicBaseURL string
-	if err := b.Pool.QueryRow(ctx, `
-		SELECT organization_id, COALESCE(preferences->>'public_base_url', '')
-		FROM submission
-		WHERE id = $1
-	`, submissionID).Scan(&organizationID, &publicBaseURL); err != nil {
+	if err := b.Pool.QueryRow(ctx, `SELECT organization_id FROM submission WHERE id = $1`, submissionID).Scan(&organizationID); err != nil {
 		return nil, fmt.Errorf("failed to load submission: %w", err)
 	}
 
@@ -199,7 +193,6 @@ func (b *CompletedDocumentBuilder) loadSubmissionData(ctx context.Context, submi
 		values:         values,
 		submitters:     submitters,
 		completedAtMax: completedAtMax,
-		publicBaseURL:  strings.TrimRight(publicBaseURL, "/"),
 	}, nil
 }
 
@@ -391,13 +384,10 @@ func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submi
 	if strings.TrimSpace(b.AssetsDir) == "" {
 		return "", fmt.Errorf("assets dir not configured")
 	}
-	if strings.TrimSpace(data.publicBaseURL) == "" {
-		return "", fmt.Errorf("public_base_url is not set for submission")
-	}
 	if strings.TrimSpace(qrSlug) == "" {
 		return "", fmt.Errorf("missing submitter slug for certificate QR url")
 	}
-	qrURL := data.publicBaseURL + "/s/" + qrSlug // the page of the signer, it has the finished document
+	qrURL := config.Data().AppLink("/s/" + qrSlug) // the page of the signer, it has the finished document
 
 	certBytes, err := pdf.GenerateSignatureCertificatePDF(pdf.SignatureCertificateInput{
 		DocumentName: tpl.Name,
@@ -517,13 +507,10 @@ func (b *CompletedDocumentBuilder) EnsureCertificatePDF(ctx context.Context, sub
 	if strings.TrimSpace(b.AssetsDir) == "" {
 		return "", fmt.Errorf("assets dir not configured")
 	}
-	if strings.TrimSpace(data.publicBaseURL) == "" {
-		return "", fmt.Errorf("public_base_url is not set for submission")
-	}
 	if strings.TrimSpace(qrSlug) == "" {
 		return "", fmt.Errorf("missing submitter slug for certificate QR url")
 	}
-	qrURL := data.publicBaseURL + "/s/" + qrSlug // the page of the signer, it has the finished document
+	qrURL := config.Data().AppLink("/s/" + qrSlug) // the page of the signer, it has the finished document
 
 	certBytes, err := pdf.GenerateSignatureCertificatePDF(pdf.SignatureCertificateInput{
 		DocumentName: tpl.Name,
