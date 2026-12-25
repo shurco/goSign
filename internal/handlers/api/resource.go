@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"strconv"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -28,27 +27,4 @@ func queryFailure(c fiber.Ctx, err error, notFound, failed string) error {
 	}
 	log.Error().Err(err).Str("path", webutil.LogPath(c)).Msg(failed)
 	return webutil.Response(c, fiber.StatusInternalServerError, failed, nil)
-}
-
-// pageParams reads the number and the size of the page from the query.
-func pageParams(c fiber.Ctx) (page, pageSize int) {
-	page, err := strconv.Atoi(c.Query("page"))
-	if err != nil || page < 1 {
-		page = 1
-	}
-	pageSize, err = strconv.Atoi(c.Query("page_size"))
-	if err != nil || pageSize < 1 {
-		pageSize = 20
-	}
-	return page, min(pageSize, 100)
-}
-
-func pageOf[T any](items []T, total, page, pageSize int) map[string]any {
-	return map[string]any{
-		"items":       items,
-		"total":       total,
-		"page":        page,
-		"page_size":   pageSize,
-		"total_pages": (total + pageSize - 1) / pageSize,
-	}
 }

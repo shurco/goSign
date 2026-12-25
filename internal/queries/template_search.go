@@ -25,12 +25,13 @@ type TemplateSearchRequest struct {
 	SortOrder string   `json:"sort_order,omitempty"` // asc, desc
 }
 
-// TemplateSearchResult represents search result with metadata
+// TemplateSearchResult is a part of the templates that were found. Limit and Offset are the values
+// that were used, Total counts all the templates found.
 type TemplateSearchResult struct {
-	Templates  []models.Template `json:"templates"`
-	Total      int               `json:"total"`
-	HasMore    bool              `json:"has_more"`
-	NextOffset int               `json:"next_offset,omitempty"`
+	Items  []models.Template `json:"items"`
+	Total  int               `json:"total"`
+	Limit  int               `json:"limit"`
+	Offset int               `json:"offset"`
 }
 
 // SearchTemplates searches templates of the organization with filters and pagination
@@ -39,9 +40,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	if req.Limit <= 0 {
 		req.Limit = 20
 	}
-	if req.Limit > 100 {
-		req.Limit = 100
-	}
+	req.Limit = min(req.Limit, 100)
 	req.Offset = max(req.Offset, 0)
 	if req.SortBy == "" {
 		req.SortBy = "updated_at"
@@ -55,10 +54,10 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	args := []any{orgID}
 	argIndex := 2
 
-	// Search query - removed description search as column doesn't exist
+	// Part of the name. Not LIKE, where %, _ and \ of the user have a meaning of their own.
 	if req.Query != "" {
-		whereConditions = append(whereConditions, `LOWER("template"."name") LIKE LOWER($`+fmt.Sprintf("%d", argIndex)+`)`)
-		args = append(args, "%"+req.Query+"%")
+		whereConditions = append(whereConditions, `strpos(LOWER("template"."name"), LOWER($`+fmt.Sprintf("%d", argIndex)+`)) > 0`)
+		args = append(args, req.Query)
 		argIndex++
 	}
 
@@ -108,10 +107,11 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		orderBy = `ORDER BY "template"."updated_at"`
 	}
 
+	// The id makes the order of equal rows the same on every page.
 	if req.SortOrder == "asc" {
-		orderBy += " ASC"
+		orderBy += ` ASC, "template"."id" ASC`
 	} else {
-		orderBy += " DESC"
+		orderBy += ` DESC, "template"."id" DESC`
 	}
 
 	countQuery := `
@@ -171,7 +171,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	}
 	defer rows.Close()
 
-	var templates []models.Template
+	templates := []models.Template{}
 	for rows.Next() {
 		var template models.Template
 		var isUserFavorite bool
@@ -226,12 +226,5 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		return nil, err
 	}
 
-	result := &TemplateSearchResult{
-		Templates:  templates,
-		Total:      total,
-		HasMore:    req.Offset+len(templates) < total,
-		NextOffset: req.Offset + len(templates),
-	}
-
-	return result, nil
+	return &TemplateSearchResult{Items: templates, Total: total, Limit: req.Limit, Offset: req.Offset}, nil
 }

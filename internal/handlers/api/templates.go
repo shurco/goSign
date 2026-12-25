@@ -46,31 +46,26 @@ func (h *TemplateHandler) Get(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "template", template)
 }
 
-// CreateEmptyTemplateRequest request body for creating empty template
-type CreateEmptyTemplateRequest struct {
-	Name        string  `json:"name" validate:"required"`
-	Description string  `json:"description,omitempty"`
-	Category    *string `json:"category,omitempty"`
+// CreateTemplateRequest request body for creating empty template
+type CreateTemplateRequest struct {
+	Name     string  `json:"name" validate:"required,max=255"`
+	Category *string `json:"category,omitempty" validate:"omitempty,max=100"`
 }
 
-// CreateEmptyTemplate creates an empty template
-// @Summary Create empty template
-// @Description Creates a new empty template with default structure
+// Create creates an empty template
+// @Summary Create template
+// @Description Creates a template without pages. Pages come from /v1/templates/{id}/from-file
 // @Tags templates
 // @Accept json
 // @Produce json
-// @Param body body CreateEmptyTemplateRequest true "Create empty template request"
+// @Param body body CreateTemplateRequest true "Create template request"
 // @Success 201 {object} models.Template
 // @Failure 400 {object} map[string]any
-// @Router /api/templates/empty [post]
-func (h *TemplateHandler) CreateEmptyTemplate(c fiber.Ctx) error {
-	var req CreateEmptyTemplateRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.Name == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "name is required", nil)
+// @Router /v1/templates [post]
+func (h *TemplateHandler) Create(c fiber.Ctx) error {
+	var req CreateTemplateRequest
+	if err := parseAndValidateJSON(c, &req); err != nil {
+		return err
 	}
 
 	// Create empty template with all required fields
@@ -141,14 +136,12 @@ func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
 // RegisterRoutes registers all routes for templates
 func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	// IMPORTANT: Register specific routes BEFORE /:id
-	// Otherwise, routes like /search will be matched by /:id pattern
+	// Otherwise, routes like /folders will be matched by /:id pattern
 
 	read, write := authz.Require(authz.TemplateRead), authz.Require(authz.TemplateWrite)
 	self := authz.Require(authz.ProfileManage) // favorites belong to a person
 
 	// Library operations (must be before /:id)
-	router.Get("/search", read, h.SearchTemplates)
-	router.Get("/favorites", self, h.GetUserFavorites)
 	router.Post("/favorites", self, h.AddToFavorites)
 	router.Delete("/favorites/:template_id", self, h.RemoveFromFavorites)
 
@@ -159,7 +152,6 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	router.Delete("/folders/:folder_id", write, h.DeleteFolder)
 
 	// Specific operations (must be before /:id)
-	router.Post("/empty", write, h.CreateEmptyTemplate)
 	router.Post("/from-file", write, h.CreateFromType)
 	router.Post("/:template_id/from-file", write, h.AttachFileToTemplate)
 
@@ -170,6 +162,7 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	router.Put("/:template_id/move", write, h.MoveTemplate)
 
 	router.Get("/", read, h.List)
+	router.Post("/", write, h.Create)
 	router.Get("/:id", read, h.Get)
 	router.Put("/:id", write, h.UpdateTemplate)
 }

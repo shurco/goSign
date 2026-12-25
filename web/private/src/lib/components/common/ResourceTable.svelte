@@ -70,7 +70,7 @@
   }: Props = $props();
 
   let searchQuery = $state("");
-  let currentPage = $state(1);
+  let chosenPage = $state(1);
   let sortBy = $state("");
   let sortOrder = $state<"asc" | "desc">("asc");
   const selectedItems = new SvelteSet<unknown>();
@@ -120,6 +120,9 @@
 
   const totalPages = $derived(Math.ceil(filteredData.length / pageSize));
 
+  // Fewer rows, after a filter or a deletion, can leave the chosen page without a place.
+  const currentPage = $derived(Math.max(1, Math.min(chosenPage, totalPages)));
+
   const startIndex = $derived((currentPage - 1) * pageSize);
   const endIndex = $derived(startIndex + pageSize);
 
@@ -158,7 +161,7 @@
   }
 
   function handleSearch(): void {
-    currentPage = 1;
+    chosenPage = 1;
     onSearch?.(searchQuery);
   }
 
@@ -169,7 +172,7 @@
       sortBy = key;
       sortOrder = "asc";
     }
-    currentPage = 1;
+    chosenPage = 1;
   }
 
   function toggleSelect(item: unknown): void {
@@ -199,7 +202,7 @@
 
   function updateFilter(key: string, value: unknown): void {
     filtersState[key] = value;
-    currentPage = 1;
+    chosenPage = 1;
   }
 
   export function clearSelection(): void {
@@ -215,7 +218,7 @@
   }
 
   export function resetPage(): void {
-    currentPage = 1;
+    chosenPage = 1;
   }
 </script>
 
@@ -336,7 +339,7 @@
   <!-- Pagination -->
   {#if showPagination && totalPages > 1}
     <Pagination
-      bind:currentPage
+      bind:currentPage={() => currentPage, (page) => (chosenPage = page)}
       {pageSize}
       total={filteredData.length}
       class="mt-4"

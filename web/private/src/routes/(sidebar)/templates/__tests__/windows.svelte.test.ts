@@ -6,14 +6,13 @@ import TemplateLibrary from "../TemplateLibrary.svelte";
 Element.prototype.animate = () => ({ cancel: () => {} }) as unknown as Animation;
 
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/templates") } }));
-vi.mock("$app/navigation", () => ({ goto: () => {} }));
-
-const save = vi.hoisted(() => vi.fn());
+const { save, goto } = vi.hoisted(() => ({ save: vi.fn(), goto: vi.fn() }));
+vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("@/services/api", () => ({
   apiGet: async (path: string) =>
     path === "/templates/folders"
       ? { data: [{ id: "f1", name: "Contracts" }] }
-      : { data: { templates: [{ id: "t1", name: "Lease", folder_id: "" }] } },
+      : { data: { items: [{ id: "t1", name: "Lease", folder_id: "" }], total: 1, limit: 100 } },
   apiDelete: save,
   apiPost: save,
   apiPut: save
@@ -28,6 +27,7 @@ const settle = async (): Promise<void> => {
 
 beforeEach(async () => {
   save.mockReset().mockResolvedValue({ data: {} });
+  goto.mockReset();
   vi.stubGlobal("alert", vi.fn());
   library = mount(TemplateLibrary, { target: document.body });
   await settle();
@@ -78,4 +78,27 @@ it.each([
 
   await submit(open, label, input);
   expect(save).toHaveBeenCalledTimes(3);
+});
+
+it("opens the editor of a new template", async () => {
+  save.mockResolvedValue({ data: { id: "t2" } });
+  byText("New Template").click();
+  await settle();
+  byText("Create").click();
+  await settle();
+
+  expect(save).toHaveBeenCalledExactlyOnceWith("/templates", { name: "New Template", category: null });
+  expect(goto).toHaveBeenCalledExactlyOnceWith("/templates/t2/edit");
+});
+
+it("tells once that a template was not created", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  save.mockRejectedValue(new Error("The server is busy"));
+  byText("New Template").click();
+  await settle();
+  byText("Create").click();
+  await settle();
+
+  expect(alert).toHaveBeenCalledExactlyOnceWith("The server is busy");
+  expect(goto).not.toHaveBeenCalled();
 });

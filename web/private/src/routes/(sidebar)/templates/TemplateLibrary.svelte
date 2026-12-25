@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
-  import { apiDelete, apiGet, apiPost } from "@/services/api";
+  import { apiDelete, apiPost } from "@/services/api";
+  import { loadFolders, loadTemplates } from "@/services/templates";
   import type { Template, TemplateFolder } from "@/models";
   import CreateFolderModal from "./CreateFolderModal.svelte";
   import CreateTemplateModal from "./CreateTemplateModal.svelte";
@@ -81,105 +82,28 @@
     }
   });
 
-  // Methods
-  let loadTemplatesPromise: Promise<void> | null = null;
+  // Loads everything again after every change, also while another load is running: that one may
+  // have started before the change, so only the last one counts.
+  let lastLoad = 0;
 
-  const loadFolders = async () => {
-    try {
-      const response = await apiGet("/templates/folders");
-
-      if (response && response.data) {
-        // API returns: { success: true, message: "folders", data: [...TemplateFolder] }
-        const result = response.data;
-        if (Array.isArray(result)) {
-          folders = result as TemplateFolder[];
-        } else if (result.folders && Array.isArray(result.folders)) {
-          folders = result.folders as TemplateFolder[];
-        } else {
-          folders = [];
-        }
-      } else {
-        console.warn("Failed to load folders from API:", response);
-        folders = [];
-      }
-
-      if (!Array.isArray(folders)) {
-        folders = [];
-      }
-    } catch (error) {
-      console.error("Failed to load folders:", error);
-      folders = [];
-    }
-  };
-
-  const loadTemplates = async () => {
-    // Prevent multiple simultaneous loads
-    if (loading || loadTemplatesPromise) {
-      return loadTemplatesPromise || Promise.resolve();
-    }
-
+  const loadLibrary = async () => {
+    const load = ++lastLoad;
     loading = true;
-    loadTemplatesPromise = (async () => {
-      try {
-        // Load folders and templates in parallel
-        await Promise.all([loadFolders(), loadTemplatesData()]);
-      } finally {
-        loading = false;
-        loadTemplatesPromise = null;
-      }
-    })();
-
-    return loadTemplatesPromise;
-  };
-
-  const loadTemplatesData = async () => {
     try {
-      // Build query parameters
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient local value, never stored in reactive state
-      const params = new URLSearchParams();
-      if (searchQuery) {
-        params.append("query", searchQuery);
-      }
-      if (selectedCategory) {
-        params.append("category", selectedCategory);
-      }
-      params.append("sort_by", sortBy === "name" ? "name" : sortBy === "created_at" ? "created_at" : "updated_at");
-      params.append("sort_order", "desc");
-      params.append("limit", "100"); // Load all templates (max 100)
-      params.append("offset", "0");
-
-      const queryString = params.toString();
-      const endpoint = `/templates/search${queryString ? `?${queryString}` : ""}`;
-
-      const response = await apiGet(endpoint);
-
-      if (response && response.data) {
-        // API returns: { success: true, message: "templates", data: { templates: [...], total: number, ... } }
-        const result = response.data;
-        if (result.templates && Array.isArray(result.templates)) {
-          templates = result.templates as Template[];
-        } else if (Array.isArray(result)) {
-          // Fallback if API returns array directly
-          templates = result as Template[];
-        } else {
-          templates = [];
-        }
-      } else {
-        // API returned unsuccessful response
-        console.warn("Failed to load templates from API:", response);
-        templates = [];
-      }
-
-      // Ensure templates is always an array
-      if (!Array.isArray(templates)) {
-        templates = [];
+      const loaded = await Promise.all([loadFolders(), loadTemplates()]);
+      if (load === lastLoad) {
+        [folders, templates] = loaded;
       }
     } catch (error) {
-      console.error("Failed to load templates:", error);
-      // Show empty list instead of mock data
-      templates = [];
+      console.error("Failed to load the template library:", error);
+    } finally {
+      if (load === lastLoad) {
+        loading = false;
+      }
     }
   };
+
+  onMount(loadLibrary);
 
   const openTemplateView = (template: Template) => {
     // Open read-only view in a new tab/window
@@ -280,7 +204,7 @@
       const response = await apiDelete(`/templates/folders/${folder.id}`);
       if (response && response.data) {
         // The templates of the folder are in the root now
-        await loadTemplates();
+        await loadLibrary();
         // If deleted folder was selected, reset selection
         if (selectedFolderId === folder.id) {
           selectedFolderId = null;
@@ -297,71 +221,13 @@
     showMoveTemplateModal = true;
   };
 
-  const openCreatedTemplate = async (templateId: string) => {
-    await loadTemplates();
-    goto(`/templates/${templateId}/edit`);
-  };
-
   const showMovedTemplate = async (folderId: string | null) => {
-    await Promise.all([loadTemplates(), loadFolders()]);
+    await loadLibrary();
 
     // If moved to a folder, navigate to that folder to show the moved template
     selectedFolderId = folderId;
     goto(folderId ? `/templates/${folderId}/folder` : "/templates");
   };
-
-  // Lifecycle
-  let hasLoadedOnce = false;
-
-  onMount(() => {
-    loadTemplates().then(() => {
-      hasLoadedOnce = true;
-    });
-  });
-
-  // Reload templates when component is activated (reused by router)
-  // Only reload if we haven't loaded yet or data might be stale
-  $effect(() => {
-    const path = page.url.pathname;
-    if (
-      (path === "/templates" || path.match(/^\/templates\/[^/]+\/folder$/)) &&
-      (!hasLoadedOnce || templates.length === 0)
-    ) {
-      void tick().then(() => {
-        loadTemplates();
-      });
-    }
-  });
-
-  // Reload templates when navigating to this page via router
-  // Only if component is reused and data is empty or stale
-  let previousPath = $state<string | null>(null);
-
-  $effect(() => {
-    const newPath = page.url.pathname;
-    const oldPath = previousPath;
-    previousPath = newPath;
-
-    if (oldPath === null) {
-      return;
-    }
-
-    // Only reload if navigating TO this page (not from it) and we need fresh data
-    if ((newPath === "/templates" || newPath.match(/^\/templates\/[^/]+\/folder$/)) && oldPath !== newPath) {
-      // Only reload if data is empty or component was reused
-      if (templates.length === 0 || !hasLoadedOnce) {
-        void tick().then(() => {
-          setTimeout(() => {
-            if (newPath === page.url.pathname && !loading) {
-              loadTemplates().then(() => {
-                hasLoadedOnce = true;
-              });
-            }
-          }, 50);
-        });
-      }
-    }
-  });
 </script>
 
 <div class="template-library">
@@ -409,7 +275,7 @@
   <ResourceTable
     data={libraryItems}
     {columns}
-    isLoading={loading}
+    isLoading={loading && libraryItems.length === 0}
     searchable={false}
     emptyMessage={t("templates.noItemsFound")}
     showEdit={false}
@@ -424,10 +290,10 @@
     actions={rowActions}
   />
 
-  <CreateFolderModal bind:open={showCreateFolderModal} onSaved={loadFolders} />
-  <RenameFolderModal bind:open={showRenameFolderModal} folder={folderToRename} onSaved={loadFolders} />
-  <CreateTemplateModal bind:open={showCreateTemplateModal} onCreated={openCreatedTemplate} />
-  <EditTemplateModal bind:open={showEditTemplateModal} template={templateToEdit} onSaved={loadTemplates} />
+  <CreateFolderModal bind:open={showCreateFolderModal} onSaved={loadLibrary} />
+  <RenameFolderModal bind:open={showRenameFolderModal} folder={folderToRename} onSaved={loadLibrary} />
+  <CreateTemplateModal bind:open={showCreateTemplateModal} onCreated={openTemplateEditor} />
+  <EditTemplateModal bind:open={showEditTemplateModal} template={templateToEdit} onSaved={loadLibrary} />
   <MoveTemplateModal
     bind:open={showMoveTemplateModal}
     template={templateToMove}

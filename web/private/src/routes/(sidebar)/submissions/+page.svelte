@@ -12,7 +12,9 @@
   import Alert from "@/components/ui/Alert.svelte";
   import SigningModeSelector from "@/components/field/SigningModeSelector.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
+  import type { Template, TemplateFolder } from "@/models";
   import { apiGet, apiPost } from "@/services/api";
+  import { loadFolders, loadTemplates } from "@/services/templates";
   import { getBadgeVariantForSubmissionStatus, getBadgeVariantForSubmitterStatus, statusLabel } from "@/utils/status";
   import { openCompletedDocument } from "@/utils/file";
 
@@ -46,15 +48,9 @@
     links?: Array<{ submitter_id: string; slug: string; direct_url: string }>;
   }
 
-  interface Template {
-    id: string;
-    name: string;
-    folder_id?: string;
-  }
-
   let submissions = $state<Signing[]>([]);
   let templates = $state<Template[]>([]);
-  let folders = $state<{ id: string; name: string }[]>([]);
+  let folders = $state<TemplateFolder[]>([]);
   let isLoading = $state(false);
   let showModal = $state(false);
 
@@ -70,7 +66,6 @@
   let insertBeforeIndex = $state<number | null>(null);
 
   let loadSubmissionsPromise: Promise<void> | null = null;
-  let loadTemplatesPromise: Promise<void> | null = null;
 
   const columns = $derived([
     { key: "template_name", label: t("submissions.template"), sortable: true },
@@ -102,7 +97,7 @@
   const modalTitle = $derived(t("submissions.create"));
 
   onMount(async () => {
-    await Promise.all([loadSubmissions(), loadTemplates(), loadFolders()]);
+    await Promise.all([loadSubmissions(), loadLibrary()]);
   });
 
   async function loadSubmissions(): Promise<void> {
@@ -134,59 +129,11 @@
     return loadSubmissionsPromise;
   }
 
-  async function loadTemplates(): Promise<void> {
-    // Prevent multiple simultaneous loads
-    if (loadTemplatesPromise) {
-      return loadTemplatesPromise;
-    }
-
-    loadTemplatesPromise = (async () => {
-      try {
-        // Use search endpoint which properly filters by organization
-        // This will return all templates from root and folders in current organization
-        const response = await apiGet("/templates/search?limit=1000");
-
-        if (response && response.data) {
-          // Search endpoint returns: { success: true, message: "templates", data: { templates: [...], total: ... } }
-          const result = response.data;
-          if (result.templates && Array.isArray(result.templates)) {
-            templates = result.templates;
-          } else if (Array.isArray(result)) {
-            // Fallback if API returns array directly
-            templates = result;
-          } else {
-            templates = [];
-          }
-        } else {
-          templates = [];
-        }
-      } catch (error) {
-        console.error("Failed to load templates:", error);
-        templates = [];
-      } finally {
-        loadTemplatesPromise = null;
-      }
-    })();
-
-    return loadTemplatesPromise;
-  }
-
-  async function loadFolders(): Promise<void> {
+  async function loadLibrary(): Promise<void> {
     try {
-      const response = await apiGet("/templates/folders");
-      if (response && response.data) {
-        const result = response.data;
-        if (Array.isArray(result)) {
-          folders = result.map((f: any) => ({ id: f.id, name: f.name }));
-        } else if (result.folders && Array.isArray(result.folders)) {
-          folders = result.folders.map((f: any) => ({ id: f.id, name: f.name }));
-        } else {
-          folders = [];
-        }
-      }
+      [folders, templates] = await Promise.all([loadFolders(), loadTemplates()]);
     } catch (error) {
-      console.error("Failed to load folders:", error);
-      folders = [];
+      console.error("Failed to load templates:", error);
     }
   }
 

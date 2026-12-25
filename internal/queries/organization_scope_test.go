@@ -110,10 +110,10 @@ func TestSearchTemplates_Organization(t *testing.T) {
 		if err != nil {
 			t.Fatalf("search: %v", err)
 		}
-		if result.Total != len(result.Templates) {
-			t.Errorf("total = %d, templates = %d", result.Total, len(result.Templates))
+		if result.Total != len(result.Items) {
+			t.Errorf("total = %d, templates = %d", result.Total, len(result.Items))
 		}
-		return result.Templates
+		return result.Items
 	}
 
 	if got := search(false); len(got) != 1 || got[0].ID != template || got[0].IsFavorite {

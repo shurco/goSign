@@ -24,40 +24,40 @@ func TestTemplateHandler_ValidationAndAuth(t *testing.T) {
 		expectedCode int
 	}{
 		{
-			name: "search no auth returns 401",
+			name: "list no auth returns 401",
 			setupApp: func() *fiber.App {
 				app := fiber.New()
 				app.Use(middleware.Protected())
-				app.Get("/templates/search", h.SearchTemplates)
+				app.Get("/templates", h.List)
 				return app
 			},
 			method:       http.MethodGet,
-			path:         "/templates/search",
+			path:         "/templates",
 			expectedCode: http.StatusUnauthorized,
 		},
 		{
-			name: "create empty invalid json returns 400",
+			name: "create invalid json returns 400",
 			setupApp: func() *fiber.App {
 				app := fiber.New()
 				app.Use(testutil.AuthMiddleware(testutil.User1))
-				app.Post("/templates/empty", h.CreateEmptyTemplate)
+				app.Post("/templates", h.Create)
 				return app
 			},
 			method:       http.MethodPost,
-			path:         "/templates/empty",
+			path:         "/templates",
 			body:         `{"name":123}`,
 			expectedCode: http.StatusBadRequest,
 		},
 		{
-			name: "create empty missing name returns 400",
+			name: "create missing name returns 400",
 			setupApp: func() *fiber.App {
 				app := fiber.New()
 				app.Use(testutil.AuthMiddleware(testutil.User1))
-				app.Post("/templates/empty", h.CreateEmptyTemplate)
+				app.Post("/templates", h.Create)
 				return app
 			},
 			method:       http.MethodPost,
-			path:         "/templates/empty",
+			path:         "/templates",
 			body:         `{}`,
 			expectedCode: http.StatusBadRequest,
 		},
