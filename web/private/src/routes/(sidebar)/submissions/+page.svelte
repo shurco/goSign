@@ -402,6 +402,7 @@
     data={submissions}
     {columns}
     {isLoading}
+    idKey="submission_id"
     searchable
     searchKeys={["template_name", "status"]}
     searchPlaceholder={t("submissions.searchSubmissions")}

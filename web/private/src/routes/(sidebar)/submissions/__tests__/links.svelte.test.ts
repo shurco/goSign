@@ -5,7 +5,7 @@ import Submissions from "../+page.svelte";
 // jsdom has no Web Animations API, which the modal transition uses
 Element.prototype.animate = () => ({ cancel: () => {} }) as unknown as Animation;
 
-let signing: object;
+let signings: object[];
 let templates: object[] = [];
 
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/submissions") } }));
@@ -13,7 +13,7 @@ vi.mock("$app/navigation", () => ({ goto: () => {} }));
 vi.mock("@/services/api", () => ({
   apiGet: async (path: string) => {
     if (path === "/signing-links") {
-      return { data: { items: [signing] } };
+      return { data: { items: signings } };
     }
     return { data: path === "/templates/folders" ? null : { items: templates, total: templates.length, limit: 100 } };
   },
@@ -28,7 +28,7 @@ const settle = async (): Promise<void> => {
 };
 
 async function open(links: object): Promise<HTMLButtonElement | null> {
-  signing = {
+  const signing = {
     submission_id: "d1",
     template_id: "t1",
     template_name: "Lease",
@@ -38,9 +38,11 @@ async function open(links: object): Promise<HTMLButtonElement | null> {
     total_count: 1,
     ...links
   };
+  signings = [signing, { ...signing, submission_id: "d2", template_name: "Offer" }];
   page = mount(Submissions, { target: document.body });
   await settle();
   expect(document.body.textContent).toContain("Lease");
+  expect(document.body.textContent).toContain("Offer");
   return document.querySelector<HTMLButtonElement>('button[title="Signing links"]');
 }
 
