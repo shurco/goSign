@@ -59,7 +59,15 @@ func TestComplete_MailsAndSMS(t *testing.T) {
 	if jobs := app.jobs(t); len(jobs) != 0 {
 		t.Errorf("jobs after the first signature = %+v", jobs)
 	}
-	if won := atOnce(2, func(i int) int { return app.sign(t, doc.Links[i+1].Slug, "complete").status }); won != 2 {
+	// Neither signature is committed before both have done all their work or wait for each other.
+	app.exec(t, `CREATE FUNCTION hold() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$`)
+	app.exec(t, `CREATE CONSTRAINT TRIGGER hold AFTER INSERT ON event DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION hold()`)
+	release := app.holdUntilWaiting(t, `SELECT pg_advisory_xact_lock(1)`)
+	var released sync.WaitGroup
+	released.Go(func() { release(2) })
+	won := atOnce(2, func(i int) int { return app.sign(t, doc.Links[i+1].Slug, "complete").status })
+	released.Wait()
+	if won != 2 {
 		t.Fatalf("%d of 2 signatures", won)
 	}
 	if jobs := app.data(t, "")["job"]; strings.Contains(jobs, "/s/") || strings.Contains(jobs, doc.Links[2].Slug) || strings.Contains(jobs, "+1555") {
