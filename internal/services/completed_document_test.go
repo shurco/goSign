@@ -1,11 +1,16 @@
 package services
 
 import (
+	"bytes"
+	"context"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
@@ -13,12 +18,14 @@ import (
 	"github.com/shurco/gosign/internal/testutil"
 )
 
-// An old document can belong to another organization than its template, which may be archived.
-// It still has to give the finished PDF.
-func TestCompletedDocument_ForeignTemplate(t *testing.T) {
+// newFinishedDocument returns a builder and a document that everybody has signed. It is an old one:
+// it belongs to another organization than its template, which is archived.
+func newFinishedDocument(t *testing.T) (builder *CompletedDocumentBuilder, document string) {
+	t.Helper()
+
 	const template = "00c95859-98ef-42cd-a801-2023b75a9431" // of the administrator
 	pool := testutil.NewTestDB(t)
-	document := uuid.NewString()
+	document = uuid.NewString()
 	for _, q := range []struct {
 		sql  string
 		args []any
@@ -38,23 +45,102 @@ func TestCompletedDocument_ForeignTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("assets: %v", err)
 	}
-	builder := &CompletedDocumentBuilder{
+	return &CompletedDocumentBuilder{
 		Pool: pool, TemplateQueries: &queries.TemplateQueries{Pool: pool},
 		PagesDir: "../../fixtures/pages", SignedDir: t.TempDir(), AssetsDir: files.Dir,
-	}
+	}, document
+}
 
-	for name, build := range map[string]func() (string, error){
-		"document":    func() (string, error) { return builder.EnsureCompletedPDF(t.Context(), document) },
-		"certificate": func() (string, error) { return builder.EnsureCertificatePDF(t.Context(), document) },
-	} {
-		path, err := build()
-		if err != nil {
-			t.Errorf("%s: %v", name, err)
-			continue
-		}
-		if info, err := os.Stat(path); err != nil || info.Size() == 0 {
-			t.Errorf("%s: %v, want a file", name, err)
-		}
+// finishedFiles are the files that the builder makes of a document.
+var finishedFiles = map[string]func(b *CompletedDocumentBuilder, ctx context.Context, document string) (string, error){
+	"document":    (*CompletedDocumentBuilder).EnsureCompletedPDF,
+	"certificate": (*CompletedDocumentBuilder).EnsureCertificatePDF,
+}
+
+func assertPDF(t *testing.T, path string, err error) {
+	t.Helper()
+
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || !bytes.HasPrefix(data, []byte("%PDF")) {
+		t.Fatalf("%d bytes, %v, want a PDF", len(data), err)
+	}
+}
+
+// An old document still has to give its files.
+func TestCompletedDocument_ForeignTemplate(t *testing.T) {
+	builder, document := newFinishedDocument(t)
+	for name, build := range finishedFiles {
+		t.Run(name, func(t *testing.T) {
+			path, err := build(builder, t.Context(), document)
+			assertPDF(t, path, err)
+		})
+	}
+}
+
+// A crash or an older version may have left an empty file.
+func TestCompletedDocument_EmptyFile(t *testing.T) {
+	builder, document := newFinishedDocument(t)
+	for name, build := range finishedFiles {
+		t.Run(name, func(t *testing.T) {
+			path := map[string]string{"document": builder.CompletedPDFPath(document), "certificate": builder.CertificatePDFPath(document)}[name]
+			if err := os.WriteFile(path, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			path, err := build(builder, t.Context(), document)
+			assertPDF(t, path, err)
+		})
+	}
+}
+
+// The last signature builds the file in the background, while the signer already downloads it.
+// The slower build must replace the file: writing into it takes it away from who reads it.
+func TestCompletedDocument_TwoBuilds(t *testing.T) {
+	builder, document := newFinishedDocument(t)
+	for name, build := range finishedFiles {
+		t.Run(name, func(t *testing.T) {
+			started, release := make(chan struct{}, 100), make(chan struct{})
+			config := builder.Pool.Config()
+			config.PrepareConn = func(context.Context, *pgx.Conn) (bool, error) {
+				started <- struct{}{}
+				<-release
+				return true, nil
+			}
+			pool, err := pgxpool.NewWithConfig(t.Context(), config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer pool.Close()
+			slow := *builder
+			slow.Pool, slow.TemplateQueries = pool, &queries.TemplateQueries{Pool: pool}
+
+			done := make(chan error)
+			go func() {
+				_, err := build(&slow, t.Context(), document)
+				done <- err
+			}()
+			<-started // it has seen that there is no file
+
+			path, err := build(builder, t.Context(), document)
+			assertPDF(t, path, err)
+			read, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			close(release)
+			if err := <-done; err != nil {
+				t.Fatalf("slow build: %v", err)
+			}
+
+			assertPDF(t, path, nil)
+			if now, err := os.Stat(path); err != nil || os.SameFile(read, now) {
+				t.Errorf("the second build wrote into the file that is being read, %v", err)
+			}
+			if left, err := filepath.Glob(filepath.Join(builder.SignedDir, ".*")); err != nil || len(left) != 0 {
+				t.Errorf("temporary files = %v, %v, want none", left, err)
+			}
+		})
 	}
 }
 

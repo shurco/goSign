@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -242,6 +243,32 @@ func (b *CompletedDocumentBuilder) IsSubmissionFullyCompleted(ctx context.Contex
 	return ok, nil
 }
 
+// isBuilt reports whether the file is there. An empty one is left from an interrupted build.
+func isBuilt(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Size() > 0
+}
+
+// writeWhole puts a complete file in its place at once. The last signature and a download can
+// build the same file at the same moment, so nobody may see it half written, or lose it while reading.
+func writeWhole(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	file, err := os.CreateTemp(dir, ".build-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(file.Name()) }() // after the rename there is nothing to remove
+
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Chmod(0o644), file.Close()); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), path)
+}
+
 // EnsureCompletedPDF generates the completed PDF (if missing) and returns its path.
 // It does NOT check completion; caller must ensure submission is completed.
 func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submissionID string) (string, error) {
@@ -256,7 +283,7 @@ func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submi
 	}
 
 	outPath := b.CompletedPDFPath(submissionID)
-	if _, err := os.Stat(outPath); err == nil {
+	if isBuilt(outPath) {
 		return outPath, nil
 	}
 
@@ -383,10 +410,7 @@ func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submi
 		return "", fmt.Errorf("failed to append signature certificate: %w", err)
 	}
 
-	if err := os.MkdirAll(b.SignedDir, 0755); err != nil {
-		return "", fmt.Errorf("failed to ensure signed dir: %w", err)
-	}
-	if err := os.WriteFile(outPath, outBytes, 0644); err != nil {
+	if err := writeWhole(outPath, outBytes); err != nil {
 		return "", fmt.Errorf("failed to write completed PDF: %w", err)
 	}
 	return outPath, nil
@@ -406,7 +430,7 @@ func (b *CompletedDocumentBuilder) EnsureCertificatePDF(ctx context.Context, sub
 	}
 
 	outPath := b.CertificatePDFPath(submissionID)
-	if _, err := os.Stat(outPath); err == nil {
+	if isBuilt(outPath) {
 		return outPath, nil
 	}
 
@@ -508,10 +532,7 @@ func (b *CompletedDocumentBuilder) EnsureCertificatePDF(ctx context.Context, sub
 		return "", fmt.Errorf("failed to generate signature certificate: %w", err)
 	}
 
-	if err := os.MkdirAll(b.SignedDir, 0755); err != nil {
-		return "", fmt.Errorf("failed to ensure signed dir: %w", err)
-	}
-	if err := os.WriteFile(outPath, certBytes, 0644); err != nil {
+	if err := writeWhole(outPath, certBytes); err != nil {
 		return "", fmt.Errorf("failed to write certificate PDF: %w", err)
 	}
 	return outPath, nil

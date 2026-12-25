@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -282,9 +283,15 @@ func AssembleDocument(basePDF []byte, signatures []SignatureInfo, auditInput Gen
 // tempPDFFile writes data to a unique file under os.TempDir(); cleanup removes the file (no-op on write error).
 func tempPDFFile(data []byte, prefix string) (path string, cleanup func(), err error) {
 	cleanup = func() {}
-	p := filepath.Join(os.TempDir(), fmt.Sprintf("%s_%d.pdf", prefix, time.Now().UnixNano()))
-	if err = os.WriteFile(p, data, 0o644); err != nil {
+	file, err := os.CreateTemp("", prefix+"_*.pdf")
+	if err != nil {
 		return "", cleanup, err
 	}
-	return p, func() { _ = os.Remove(p) }, nil
+	remove := func() { _ = os.Remove(file.Name()) }
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Close()); err != nil {
+		remove()
+		return "", cleanup, err
+	}
+	return file.Name(), remove, nil
 }
