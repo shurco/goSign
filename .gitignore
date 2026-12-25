@@ -51,7 +51,7 @@ cmd/*/base/
 
 EXPERIMENT_*
 gosign.toml
-.cursor/
+.superpowers/
 bin/
 .playwright-mcp/
 graphify-out/
