@@ -242,3 +242,25 @@ func TestPromoteToAdmin(t *testing.T) {
 		}
 	}
 }
+
+// The columns of the names allow NULL, and such a person can sign in and change the password too.
+func TestGetUser_NoNames(t *testing.T) {
+	q, pool := emptyUserQueries(t)
+	user := createTestUser(t, q, "nameless@example.com")
+	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET first_name = NULL, last_name = NULL WHERE id = $1`, user.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := q.GetUserByID(t.Context(), user.ID); err != nil || got.FirstName != "" || got.LastName != "" {
+		t.Errorf("by id: %+v, %v", got, err)
+	}
+	if got, err := q.GetUserByEmail(t.Context(), user.Email); err != nil || got.FirstName != "" || got.LastName != "" {
+		t.Errorf("by email: %+v, %v", got, err)
+	}
+	if err := q.CreateOrUpdateOAuthAccount(t.Context(), user.ID, "google", "g-1", "access", "refresh", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := q.GetUserByOAuthProvider(t.Context(), "google", "g-1"); err != nil || got.FirstName != "" || got.LastName != "" {
+		t.Errorf("by provider: %+v, %v", got, err)
+	}
+}
