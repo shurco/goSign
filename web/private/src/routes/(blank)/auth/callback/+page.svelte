@@ -4,16 +4,19 @@
   import { t } from "@/i18n/index.svelte";
   import { takeFragment } from "@/utils/fragment";
   import { pageAfterSignIn } from "@/utils/invitation";
+  import { takeOAuthStart } from "@/utils/oauth";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
 
-  // The server comes back here from Google and GitHub.
+  // The server comes back here from Google and GitHub. A pair that this tab has not asked for is
+  // refused, and the present session stays.
   const tokens = takeFragment();
   const accessToken = tokens.get("access_token");
   const refreshToken = tokens.get("refresh_token");
+  const started = takeOAuthStart();
 
   onMount(() => {
-    if (accessToken && refreshToken) {
+    if (started && accessToken && refreshToken) {
       localStorage.setItem("access_token", accessToken);
       localStorage.setItem("refresh_token", refreshToken);
       void goto(pageAfterSignIn(), { replaceState: true });
@@ -30,7 +33,7 @@
       <h1 class="auth-title">goSign</h1>
     </div>
 
-    {#if accessToken && refreshToken}
+    {#if started && accessToken && refreshToken}
       <p class="auth-subtitle" role="status">{t("auth.callbackLoading")}</p>
     {:else}
       <div class="auth-error" role="alert">{t("auth.callbackFailed")}</div>

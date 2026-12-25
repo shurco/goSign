@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberInvitation } from "@/utils/invitation";
+import { OAUTH_STARTED } from "@/utils/oauth";
 import Callback from "../callback/+page.svelte";
 import ChangeEmail from "../change-email/+page.svelte";
 import Reset from "../password/reset/+page.svelte";
@@ -116,6 +117,14 @@ describe("new password", () => {
 });
 
 describe("return from Google and GitHub", () => {
+  const session = () => [store.get("access_token"), store.get("refresh_token")];
+
+  beforeEach(() => {
+    sessionStorage.setItem(OAUTH_STARTED, "1");
+    store.set("access_token", "old access");
+    store.set("refresh_token", "old refresh");
+  });
+
   it.each([
     ["the dashboard", false, "/dashboard"],
     ["the open invitation", true, "/invite"]
@@ -125,16 +134,29 @@ describe("return from Google and GitHub", () => {
     }
     await open(Callback, "#access_token=a&refresh_token=r");
 
-    expect([store.get("access_token"), store.get("refresh_token")]).toEqual(["a", "r"]);
+    expect(session()).toEqual(["a", "r"]);
     expect(goto).toHaveBeenCalledExactlyOnceWith(want);
+
+    // The start of one sign-in does not let a second pair in.
+    unmount(page);
+    await open(Callback, "#access_token=b&refresh_token=s");
+    expect(session()).toEqual(["a", "r"]);
+    expect(goto).toHaveBeenCalledOnce();
   });
 
-  it("keeps the session of the browser without a pair", async () => {
-    store.set("access_token", "old");
-    await open(Callback, "#access_token=a");
+  it.each([
+    ["a pair that this tab has not asked for", false, "#access_token=a&refresh_token=r"],
+    ["half a pair", true, "#access_token=a"]
+  ])("refuses %s and keeps the session", async (_, started, fragment) => {
+    if (!started) {
+      sessionStorage.removeItem(OAUTH_STARTED);
+    }
+    await open(Callback, fragment);
 
     expect(alertText()).toContain("The sign-in has failed");
-    expect(store.get("access_token")).toBe("old");
+    expect(buttons()).toEqual(["Sign In"]);
+    expect(session()).toEqual(["old access", "old refresh"]);
     expect(goto).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(OAUTH_STARTED)).toBeNull();
   });
 });
