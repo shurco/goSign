@@ -6,9 +6,11 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"uuid"
 
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/storage/redis"
@@ -72,7 +74,42 @@ func TestSignIn_LockAndReset(t *testing.T) {
 	reset := app.send(t, auth{}, http.MethodPost, "/v1/auth/password/reset",
 		fmt.Sprintf(`{"token":%q,"new_password":%q}`, resetLink(t, testutil.User1.ID), newPassword), "X-Forwarded-For", "203.0.113.1")
 	assertAnswer(t, "password reset", reset, http.StatusOK, "")
+	// Whoever knew the old password may be the reason for the reset, and may have signed in with it.
+	if known, err := queries.DB.HasSignedInFrom(t.Context(), email, "198.51.100.1/32"); err != nil || known {
+		t.Errorf("the address of a sign-in before the reset is known: %v, %v", known, err)
+	}
 	signIn("after the reset", "203.0.113.1", newPassword, http.StatusOK, "")
+}
+
+// Guesses that are sent at the same moment count too.
+func TestSignIn_ParallelGuesses(t *testing.T) {
+	app := limitApp(t)
+	var checked atomic.Int32
+	atOnce(20, func(int) int {
+		got := app.signInFrom(t, "203.0.113.1", testutil.User1.Email, "Wrong-Passw0rd", "")
+		if got.status == http.StatusBadRequest {
+			checked.Add(1)
+		}
+		return got.status
+	})
+	if checked.Load() != 10 {
+		t.Errorf("%d passwords were checked, want 10", checked.Load())
+	}
+}
+
+// A failure of the database is not the fault of the user.
+func TestSignIn_DatabaseFailureNotCounted(t *testing.T) {
+	app := limitApp(t)
+	try := func() answer {
+		t.Helper()
+		return app.signInFrom(t, "203.0.113.1", testutil.User1.Email, "user123", "")
+	}
+	app.exec(t, `ALTER TABLE "user" RENAME TO unreachable`)
+	for range 11 {
+		assertAnswer(t, "broken database", try(), http.StatusInternalServerError, "internal")
+	}
+	app.exec(t, `ALTER TABLE unreachable RENAME TO "user"`)
+	assertAnswer(t, "database works again", try(), http.StatusOK, "")
 }
 
 // The answer must not tell that nobody has the address.

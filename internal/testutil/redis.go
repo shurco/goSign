@@ -128,7 +128,7 @@ func (s *StubRedis) Increment(context.Context, string, time.Duration) (int64, ti
 
 func (s *StubRedis) Decrement(context.Context, string) error { return nil }
 
-func (s *StubRedis) Delete(key string) (int64, error) {
+func (s *StubRedis) Delete(_ context.Context, key string) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.values[key]; !ok {

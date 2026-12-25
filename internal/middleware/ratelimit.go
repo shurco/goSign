@@ -82,8 +82,11 @@ func (l Limit) GiveBack(ctx context.Context, key string) {
 }
 
 // Reset forgets all counted requests.
-func (l Limit) Reset(key string) {
-	if _, err := redis.Conn.Delete(l.key(key)); err != nil {
+func (l Limit) Reset(ctx context.Context, key string) {
+	ctx, cancel := context.WithTimeout(ctx, redisTimeout)
+	defer cancel()
+
+	if _, err := redis.Conn.Delete(ctx, l.key(key)); err != nil {
 		warnRedisDown(err)
 	}
 }

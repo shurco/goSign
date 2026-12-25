@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 	"github.com/pquerna/otp/totp"
 
 	"github.com/shurco/gosign/internal/middleware"
@@ -29,23 +30,24 @@ func SignIn(c fiber.Ctx) error {
 		return err
 	}
 
-	user, err := queries.DB.GetUserByEmail(c.Context(), request.Email)
-	if err != nil {
-		user = nil
-	}
-	if err := takeAttempt(c, request.Email, user); err != nil {
+	if err := takeAttempt(c, request.Email); err != nil {
 		return err
 	}
-	err = signIn(c, request, user)
+	err := signIn(c, request)
 	if !errors.Is(err, errInvalidCredentials) && !errors.Is(err, errInvalid2FACode) {
 		giveAttemptBack(c, request.Email)
 	}
 	return err
 }
 
-// signIn checks the password and the code. The user is nil if no account has the address.
-func signIn(c fiber.Ctx, request *models.SignIn, user *queries.UserRecord) error {
+// signIn checks the password and the code.
+func signIn(c fiber.Ctx, request *models.SignIn) error {
 	ctx := c.Context()
+
+	user, err := queries.DB.GetUserByEmail(ctx, request.Email) // nil if no account has the address
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 
 	hash := absentUserHash
 	if user != nil {
@@ -103,6 +105,6 @@ func signIn(c fiber.Ctx, request *models.SignIn, user *queries.UserRecord) error
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	failuresPerClient.Reset(clientKey(c, request.Email))
+	failuresPerClient.Reset(c.Context(), clientKey(c, request.Email))
 	return respondWithTokens(c, "Login Successfully", accessToken, refreshToken)
 }

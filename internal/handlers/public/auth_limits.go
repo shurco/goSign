@@ -28,9 +28,9 @@ func clientKey(c fiber.Ctx, email string) string {
 }
 
 // takeAttempt counts a sign-in as failed before the password is checked. Counting only afterwards
-// would let many guesses through at the same moment. The user is nil if no account has the address:
-// the answer is the same then.
-func takeAttempt(c fiber.Ctx, email string, user *queries.UserRecord) error {
+// would let many guesses through at the same moment. It does the same for an address that no account
+// has.
+func takeAttempt(c fiber.Ctx, email string) error {
 	if err := failuresPerClient.Take(c, clientKey(c, email)); err != nil {
 		return err
 	}
@@ -40,14 +40,12 @@ func takeAttempt(c fiber.Ctx, email string, user *queries.UserRecord) error {
 	}
 
 	// Strangers must not keep the user out for as long as they go on.
-	if user != nil {
-		known, err := queries.DB.HasSignedInFrom(c.Context(), user.ID, middleware.ClientNetwork(c))
-		if err != nil {
-			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to look for an earlier sign-in")
-		}
-		if known {
-			return nil
-		}
+	known, err := queries.DB.HasSignedInFrom(c.Context(), email, middleware.ClientNetwork(c))
+	if err != nil {
+		logging.Log.Err(err).Msg("Failed to look for an earlier sign-in")
+	}
+	if known {
+		return nil
 	}
 	return middleware.TooManyRequests(c, wait)
 }
@@ -65,6 +63,6 @@ func forgetFailures(c fiber.Ctx, userID string) {
 		logging.Log.Err(err).Str("user_id", userID).Msg("Failed to forget the failed sign-ins")
 		return
 	}
-	failuresPerClient.Reset(clientKey(c, user.Email))
-	failuresPerAccount.Reset(middleware.EmailKey(user.Email))
+	failuresPerClient.Reset(c.Context(), clientKey(c, user.Email))
+	failuresPerAccount.Reset(c.Context(), middleware.EmailKey(user.Email))
 }
