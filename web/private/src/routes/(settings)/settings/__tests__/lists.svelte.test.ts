@@ -4,8 +4,13 @@ import ApiKeys from "../api-keys/+page.svelte";
 import EmailTemplates from "../email/templates/+page.svelte";
 import Webhooks from "../webhooks/+page.svelte";
 
-// jsdom has no Web Animations, which the transitions of the modals use.
-Element.prototype.animate = () => ({ cancel: () => {} }) as unknown as Animation;
+// jsdom has no Web Animations, which the transitions of the modals use. These end at once: a closed
+// modal leaves the page only when its transition has ended.
+Element.prototype.animate = () => {
+  const animation = { cancel: () => {}, onfinish: () => {} };
+  queueMicrotask(() => animation.onfinish());
+  return animation as unknown as Animation;
+};
 
 /** The server: what it answers, and what it was asked to change. */
 let answer: (method: string) => Response;

@@ -3,6 +3,7 @@ package netguard
 import (
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -161,5 +162,31 @@ func TestNetguard_ClientChecksURL(t *testing.T) {
 	}
 	if hits.Load() != 0 {
 		t.Errorf("the receiver got %d requests", hits.Load())
+	}
+}
+
+// The default transport belongs to the whole process: whoever replaces it or gives it its own dial
+// function must not change where these clients connect.
+func TestNetguard_IgnoresDefaultTransport(t *testing.T) {
+	previous := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = previous })
+	address, hits := newReceiver(t, nil)
+	address = strings.Replace(address, host, "127.0.0.1", 1)
+
+	open := previous.(*http.Transport).Clone()
+	open.DialTLSContext = (&net.Dialer{}).DialContext
+	for name, replaced := range map[string]http.RoundTripper{
+		"another type":       http.NewFileTransport(http.Dir(t.TempDir())),
+		"with a dial of TLS": open,
+	} {
+		http.DefaultTransport = replaced
+		for _, scheme := range []string{"http", "https"} {
+			if _, err := get(t, Client(Public, timeout), strings.Replace(address, "http", scheme, 1)); !errors.Is(err, ErrForbidden) {
+				t.Errorf("%s, %s: %v, want ErrForbidden", name, scheme, err)
+			}
+		}
+	}
+	if hits.Load() != 0 {
+		t.Errorf("%d requests reached the receiver", hits.Load())
 	}
 }
