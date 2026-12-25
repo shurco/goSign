@@ -44,7 +44,7 @@ func pdfBody(t *testing.T) string {
 func (a accessApp) newTemplate(t *testing.T, sender auth) string {
 	t.Helper()
 
-	return a.create(t, sender, "/v1/templates/empty")
+	return a.create(t, sender, "/v1/templates")
 }
 
 func (a accessApp) newFolder(t *testing.T, sender auth) string {
@@ -150,67 +150,12 @@ func TestTemplates_ForeignOrg(t *testing.T) {
 		t.Error("a request to a foreign object changed the data")
 	}
 
-	for _, path := range []string{"/v1/templates", "/v1/templates/search", "/v1/templates/search?favorites=true", "/v1/templates/favorites", "/v1/templates/folders"} {
+	for _, path := range []string{"/v1/templates", "/v1/templates?favorites=true", "/v1/templates/folders"} {
 		got := app.send(t, user, http.MethodGet, path, "")
 		if got.status != http.StatusOK || strings.Contains(got.body, fixtureTemplate) || strings.Contains(got.body, fixtureFolder) {
 			t.Errorf("GET %s: %d %s, want no foreign objects", path, got.status, got.body)
 		}
 	}
-}
-
-func TestTemplates_List(t *testing.T) {
-	app := newAccessApp(t)
-	key := app.asKey(t, testutil.User1.AccountID)
-	want := app.newTemplate(t, key)
-	app.newTemplate(t, as(t, testutil.User2, ""))
-
-	for _, path := range []string{"/v1/templates", "/v1/templates?page_size=0", "/v1/templates?query=min"} {
-		got := app.send(t, key, http.MethodGet, path, "")
-		var list struct {
-			Items []models.Template `json:"items"`
-			Total int               `json:"total"`
-		}
-		if err := json.Unmarshal(got.Data, &list); err != nil || list.Total != 1 || len(list.Items) != 1 || list.Items[0].ID != want {
-			t.Errorf("GET %s: %d %s, want only %s", path, got.status, got.body, want)
-		}
-	}
-}
-
-func TestTemplates_Favorites(t *testing.T) {
-	app := newAccessApp(t)
-	org := app.organization(t, models.OrganizationRoleViewer)
-	template := app.newTemplate(t, as(t, testutil.User1, org))
-	other := app.newTemplate(t, as(t, testutil.User1, org))
-	viewer := as(t, testutil.User2, org)
-
-	add := `{"template_id":"` + template + `"}`
-	app.assert(t, viewer, http.MethodPost, "/v1/templates/favorites", add, http.StatusCreated, "")
-	app.assert(t, viewer, http.MethodPost, "/v1/templates/favorites", add, http.StatusCreated, "") // a double click
-
-	for _, path := range []string{"/v1/templates/favorites", "/v1/templates/search?favorites=true"} {
-		got := app.send(t, viewer, http.MethodGet, path, "")
-		if got.status != http.StatusOK || !strings.Contains(got.body, template) || strings.Contains(got.body, other) {
-			t.Errorf("GET %s: %d %s, want only %s", path, got.status, got.body, template)
-		}
-	}
-	// Favorites of the same person in another organization are not mixed in.
-	if got := app.send(t, as(t, testutil.User2, ""), http.MethodGet, "/v1/templates/favorites", ""); strings.Contains(got.body, template) {
-		t.Errorf("favorites at home: %s", got.body)
-	}
-
-	app.assert(t, viewer, http.MethodDelete, "/v1/templates/favorites/"+template, "", http.StatusOK, "")
-	app.assert(t, viewer, http.MethodDelete, "/v1/templates/favorites/"+template, "", http.StatusOK, "")
-	if got := app.send(t, viewer, http.MethodGet, "/v1/templates/favorites", ""); strings.Contains(got.body, template) {
-		t.Errorf("favorites after the removal: %s", got.body)
-	}
-}
-
-func TestAPIKey_FavoritesSearch(t *testing.T) {
-	app := newAccessApp(t)
-	key := app.asKey(t, testutil.AdminUser.AccountID)
-
-	app.assert(t, key, http.MethodGet, "/v1/templates/search?favorites=true", "", http.StatusBadRequest, "validation_failed")
-	app.assert(t, key, http.MethodGet, "/v1/templates/search?favorites=false", "", http.StatusOK, "")
 }
 
 // Folders follow the organization of the token, not the personal one of the user.

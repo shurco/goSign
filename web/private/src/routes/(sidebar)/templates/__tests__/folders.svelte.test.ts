@@ -12,7 +12,7 @@ vi.mock("@/services/api", () => ({
   apiGet: async (path: string) =>
     path === "/templates/folders"
       ? { data: folderDeleted ? [] : [{ id: "f1", name: "Contracts" }] }
-      : { data: { templates: [{ id: "t1", name: "Lease", folder_id: folderDeleted ? "" : "f1" }] } },
+      : { data: { items: [{ id: "t1", name: "Lease", folder_id: folderDeleted ? "" : "f1" }], total: 1, limit: 100 } },
   apiDelete: () => answerDelete(),
   apiPost: async () => ({}),
   apiPut: async () => ({})

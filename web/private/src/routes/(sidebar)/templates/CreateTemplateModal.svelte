@@ -6,15 +6,15 @@
   import SvgIcon from "@/components/SvgIcon.svelte";
   import { apiPost } from "@/services/api";
   import { fileToBase64Payload } from "@/utils/file";
+  import type { Template } from "@/models";
 
   interface Props {
     open: boolean;
-    onCreated: (templateId: string) => Promise<void>;
+    onCreated: (template: Template) => void;
   }
 
   let { open = $bindable(), onCreated }: Props = $props();
 
-  let modal: ReturnType<typeof FormModal> | undefined = $state();
   let templateFileInput = $state<HTMLInputElement | null>(null);
   let selectedFile = $state<File | null>(null);
 
@@ -67,137 +67,31 @@
     removeSelectedFile();
   };
 
-  const handleCreateTemplate = async (formData: any): Promise<void> => {
-    const templateName = (formData.name as string)?.trim() || t("templates.newTemplate");
+  const handleCreateTemplate = async (formData: Record<string, unknown>): Promise<void> => {
+    const template = {
+      name: (formData.name as string)?.trim() || t("templates.newTemplate"),
+      category: (formData.category as string) || null
+    };
 
     try {
-      if (selectedFile) {
-        // Create template from file
-        const file = selectedFile;
-
-        // Convert file to base64 (payload only)
-        const base64String = await fileToBase64Payload(file);
-
-        // Determine file type
-        let fileType = "pdf";
-        if (file.name.endsWith(".pdf")) {
-          fileType = "pdf";
-        } else if (file.name.endsWith(".html") || file.name.endsWith(".htm")) {
-          fileType = "html";
-        } else if (file.name.endsWith(".docx")) {
-          fileType = "docx";
-        }
-
-        const response = await apiPost("/templates/from-file", {
-          name: templateName,
-          type: fileType,
-          file_base64: base64String,
-          description: ""
-        });
-
-        if (response && response.data) {
-          let newTemplate = response.data;
-          if (newTemplate && typeof newTemplate === "object" && "template" in newTemplate) {
-            newTemplate = newTemplate.template;
-          }
-
-          const templateId =
-            newTemplate?.id ||
-            (newTemplate && typeof newTemplate === "object" && "id" in newTemplate ? newTemplate.id : null);
-
-          if (templateId) {
-            // Clean up
-            removeSelectedFile();
-
-            // Reset modal submitting state before closing
-            if (modal) {
-              modal.resetSubmitting();
-            }
-
-            // Close modal
-            open = false;
-
-            await onCreated(templateId);
-          } else {
-            console.error("Failed to get template ID from response:", response);
-            const errorMsg = t("templates.createTemplateError");
-            alert(errorMsg);
-            if (modal) {
-              modal.resetSubmitting();
-            }
-            throw new Error("Template ID not found in response");
-          }
-        } else {
-          console.error("Failed to create template: unexpected response", response);
-          const errorMsg = t("templates.createTemplateError");
-          alert(errorMsg);
-          if (modal) {
-            modal.resetSubmitting();
-          }
-          throw new Error("Unexpected response format");
-        }
-      } else {
-        // Create empty template
-        const category = formData.category as string;
-        const response = await apiPost("/templates/empty", {
-          name: templateName,
-          category: category && category.trim() !== "" ? category.trim() : null
-        });
-
-        if (response && response.data) {
-          let newTemplate = response.data;
-          if (newTemplate && typeof newTemplate === "object" && "template" in newTemplate) {
-            newTemplate = newTemplate.template;
-          }
-
-          const templateId =
-            newTemplate?.id ||
-            (newTemplate && typeof newTemplate === "object" && "id" in newTemplate ? newTemplate.id : null);
-
-          if (templateId) {
-            // Reset modal submitting state before closing
-            if (modal) {
-              modal.resetSubmitting();
-            }
-
-            // Close modal
-            open = false;
-
-            await onCreated(templateId);
-          } else {
-            console.error("Failed to get template ID from response:", response);
-            const errorMsg = t("templates.createTemplateError");
-            alert(errorMsg);
-            if (modal) {
-              modal.resetSubmitting();
-            }
-            throw new Error("Template ID not found in response");
-          }
-        } else {
-          console.error("Failed to create template: unexpected response", response);
-          const errorMsg = t("templates.createTemplateError");
-          alert(errorMsg);
-          if (modal) {
-            modal.resetSubmitting();
-          }
-          throw new Error("Unexpected response format");
-        }
-      }
+      const { data } = selectedFile
+        ? await apiPost<Template>("/templates/from-file", {
+            ...template,
+            type: "pdf",
+            file_base64: await fileToBase64Payload(selectedFile)
+          })
+        : await apiPost<Template>("/templates", template);
+      removeSelectedFile();
+      open = false;
+      onCreated(data);
     } catch (error: any) {
       console.error("Failed to create template:", error);
-      const errorMessage = error?.message || t("templates.createTemplateError");
-      alert(errorMessage);
-      // Reset submitting state on error
-      if (modal) {
-        modal.resetSubmitting();
-      }
-      // Don't re-throw - let user retry
+      alert(error?.message || t("templates.createTemplateError"));
     }
   };
 </script>
 
 <FormModal
-  bind:this={modal}
   bind:open
   title={t("templates.createTemplate")}
   submitText={t("templates.create")}

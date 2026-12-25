@@ -17,14 +17,14 @@ func TestRequire_ViewerForbidden(t *testing.T) {
 	org := app.organization(t, models.OrganizationRoleViewer)
 	viewer := as(t, testutil.User2, org)
 
-	app.assert(t, viewer, http.MethodGet, "/v1/templates/search", "", http.StatusOK, "")
-	app.assert(t, viewer, http.MethodPost, "/v1/templates/empty", `{"name":"x"}`, http.StatusForbidden, "forbidden")
+	app.assert(t, viewer, http.MethodGet, "/v1/templates", "", http.StatusOK, "")
+	app.assert(t, viewer, http.MethodPost, "/v1/templates", `{"name":"x"}`, http.StatusForbidden, "forbidden")
 	app.assert(t, viewer, http.MethodPost, "/v1/signing-links", `{}`, http.StatusForbidden, "forbidden")
 	app.assert(t, viewer, http.MethodGet, "/v1/settings/webhooks", "", http.StatusForbidden, "forbidden")
 
 	// The role is read from the database on every request.
 	app.exec(t, `UPDATE organization_member SET role = 'member' WHERE organization_id = $1 AND user_id = $2`, org, testutil.User2.ID)
-	app.assert(t, viewer, http.MethodPost, "/v1/templates/empty", `{"name":"x"}`, http.StatusCreated, "")
+	app.assert(t, viewer, http.MethodPost, "/v1/templates", `{"name":"x"}`, http.StatusCreated, "")
 }
 
 // The token of a removed member is still valid. The app refreshes it and gets the personal organization.
@@ -35,10 +35,10 @@ func TestProtected_RemovedMember(t *testing.T) {
 
 	s := issue(t, org)
 	member := s.auth()
-	app.assert(t, member, http.MethodGet, "/v1/templates/search", "", http.StatusOK, "")
+	app.assert(t, member, http.MethodGet, "/v1/templates", "", http.StatusOK, "")
 
 	app.assert(t, as(t, testutil.User1, org), http.MethodDelete, membersPath+"/"+app.memberID(t, org, testutil.User2.ID), "", http.StatusOK, "")
-	app.assert(t, member, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "session_revoked")
+	app.assert(t, member, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "session_revoked")
 
 	app.assertAlive(t, "refreshed session", sessionFrom(t, app.refresh(t, s.Refresh)))
 }
@@ -48,13 +48,13 @@ func TestProtected_ArchivedOrg(t *testing.T) {
 	org := app.organization(t, models.OrganizationRoleMember)
 	member, key := as(t, testutil.User2, org), app.asKey(t, org)
 	for _, sender := range []auth{member, key} {
-		app.assert(t, sender, http.MethodGet, "/v1/templates/search", "", http.StatusOK, "")
+		app.assert(t, sender, http.MethodGet, "/v1/templates", "", http.StatusOK, "")
 	}
 
 	app.exec(t, `UPDATE organization SET archived_at = now() WHERE id = $1`, org)
 
-	app.assert(t, member, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "session_revoked")
-	app.assert(t, key, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "unauthorized")
+	app.assert(t, member, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "session_revoked")
+	app.assert(t, key, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "unauthorized")
 }
 
 func TestProtected_ArchivedUser(t *testing.T) {
@@ -63,7 +63,7 @@ func TestProtected_ArchivedUser(t *testing.T) {
 
 	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE id = $1`, testutil.User2.ID)
 
-	app.assert(t, user, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "session_revoked")
+	app.assert(t, user, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "session_revoked")
 }
 
 func TestProtected_TokenWithoutOrganization(t *testing.T) {
@@ -119,15 +119,15 @@ func TestNoIdempotencyReplay(t *testing.T) {
 	app := newAccessApp(t)
 	header := []string{"X-Idempotency-Key", uuid.NewString()}
 
-	first := app.send(t, as(t, testutil.User1, ""), http.MethodPost, "/v1/templates/empty", `{"name":"private"}`, header...)
+	first := app.send(t, as(t, testutil.User1, ""), http.MethodPost, "/v1/templates", `{"name":"private"}`, header...)
 	if first.status != http.StatusCreated {
 		t.Fatalf("first request: %d %s", first.status, first.body)
 	}
 
-	if got := app.send(t, auth{}, http.MethodPost, "/v1/templates/empty", `{"name":"x"}`, header...); got.status != http.StatusUnauthorized {
+	if got := app.send(t, auth{}, http.MethodPost, "/v1/templates", `{"name":"x"}`, header...); got.status != http.StatusUnauthorized {
 		t.Errorf("no token: %d %s, want 401", got.status, got.body)
 	}
-	second := app.send(t, as(t, testutil.User2, ""), http.MethodPost, "/v1/templates/empty", `{"name":"mine"}`, header...)
+	second := app.send(t, as(t, testutil.User2, ""), http.MethodPost, "/v1/templates", `{"name":"mine"}`, header...)
 	if second.status != http.StatusCreated || strings.Contains(second.body, "private") {
 		t.Errorf("second user: %d %s, want an own template", second.status, second.body)
 	}
@@ -257,7 +257,7 @@ func TestAPIKey_ReadsWithoutUser(t *testing.T) {
 	key := app.asKey(t, testutil.User1.AccountID)
 
 	for _, path := range []string{
-		"/v1/stats", "/v1/events", "/v1/signing-links", "/v1/templates/search", "/v1/templates/folders",
+		"/v1/stats", "/v1/events", "/v1/signing-links", "/v1/templates", "/v1/templates/folders",
 		"/v1/organizations/" + testutil.User1.AccountID, "/v1/members",
 	} {
 		app.assert(t, key, http.MethodGet, path, "", http.StatusOK, "")

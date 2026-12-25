@@ -365,14 +365,15 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/templates` | List templates |
-| GET | `/v1/templates/search` | Search templates |
+| GET | `/v1/templates` | List and search templates. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
+| POST | `/v1/templates` | Create a template without pages |
 | POST | `/v1/templates/from-file` | Create a template from a PDF (base64 in JSON) |
-| POST | `/v1/templates/empty` | Create an empty template |
 | POST | `/v1/templates/:id/from-file` | Add PDF pages to a template |
 | GET | `/v1/templates/:id` | Get a template |
 | PUT | `/v1/templates/:id` | Update a template |
 | PUT | `/v1/templates/:id/move` | Move a template to a folder |
+| POST | `/v1/templates/favorites` | Add a template to your favorites |
+| DELETE | `/v1/templates/favorites/:template_id` | Remove it from your favorites |
 | POST | `/v1/templates/:id/conditions/validate` | Check conditional rules |
 | GET, POST | `/v1/templates/folders` | List or create folders |
 | PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename a folder, or delete it and move its templates to the root |

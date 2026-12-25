@@ -1,62 +1,11 @@
 package api
 
 import (
-	"strconv"
-
 	"github.com/gofiber/fiber/v3"
-	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
-
-// GetUserFavorites returns user's favorite templates
-// @Summary Get user favorites
-// @Description Get user's favorite templates with pagination
-// @Tags templates
-// @Produce json
-// @Param limit query int false "Limit (default 20, max 100)"
-// @Param offset query int false "Offset for pagination"
-// @Success 200 {object} map[string]any
-// @Failure 401 {object} map[string]any
-// @Failure 500 {object} map[string]any
-// @Router /v1/templates/favorites [get]
-func (h *TemplateHandler) GetUserFavorites(c fiber.Ctx) error {
-	principal := authz.From(c)
-
-	// Parse pagination
-	limit, err := strconv.Atoi(c.Query("limit", "20"))
-	if err != nil || limit < 1 {
-		limit = 20
-	}
-	if limit > 100 {
-		limit = 100
-	}
-
-	offset, err := strconv.Atoi(c.Query("offset", "0"))
-	if err != nil || offset < 0 {
-		offset = 0
-	}
-
-	// Get favorites
-	found, err := h.templateQueries.SearchTemplates(c.Context(), principal.OrgID, queries.TemplateSearchRequest{
-		UserID: principal.UserID, Favorites: true, Limit: limit, Offset: offset,
-	})
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to get user favorites")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get favorites", nil)
-	}
-
-	result := map[string]any{
-		"templates": found.Templates,
-		"total":     found.Total,
-		"limit":     limit,
-		"offset":    offset,
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "favorites", result)
-}
 
 // AddToFavorites adds template to user's favorites
 // @Summary Add to favorites

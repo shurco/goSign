@@ -7,7 +7,12 @@ let signing: object;
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/submissions") } }));
 vi.mock("$app/navigation", () => ({ goto: () => {} }));
 vi.mock("@/services/api", () => ({
-  apiGet: async (path: string) => (path === "/signing-links" ? { data: { items: [signing] } } : { data: [] }),
+  apiGet: async (path: string) => {
+    if (path === "/signing-links") {
+      return { data: { items: [signing] } };
+    }
+    return { data: path === "/templates/folders" ? null : { items: [], total: 0, limit: 100 } };
+  },
   apiPost: async () => ({})
 }));
 
