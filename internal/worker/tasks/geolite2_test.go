@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/shurco/gosign/internal/queries"
@@ -33,4 +34,14 @@ func TestPickGeoLite2Settings(t *testing.T) {
 	assertPicked("deleted key", "url", "", "https://example.com/db.mmdb")
 	save(map[string]any{})
 	assertPicked("nothing", "", "", "")
+}
+
+// The error goes to the settings page, and the URL has the license key in it.
+func TestFetchGeoLite2_ErrorWithoutURL(t *testing.T) {
+	for _, base := range []string{"http://127.0.0.1:1/db", "http://127.0.0.1:bad/db"} {
+		err := fetchGeoLite2(t.Context(), base+"?license_key=hidden", t.TempDir()+"/db.mmdb", nil)
+		if err == nil || strings.Contains(err.Error(), "hidden") {
+			t.Errorf("%s: %v, want an error without the URL", base, err)
+		}
+	}
 }

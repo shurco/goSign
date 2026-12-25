@@ -3,9 +3,11 @@ package tasks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -200,12 +202,12 @@ func fetchGeoLite2(ctx context.Context, downloadURL, dbPath string, log *logging
 	client := &http.Client{Timeout: 5 * time.Minute}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
-		return fmt.Errorf("failed to build download request: %w", err)
+		return fmt.Errorf("failed to build download request: %w", withoutURL(err))
 	}
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("failed to download GeoLite2 database: %w", err)
+		return fmt.Errorf("failed to download GeoLite2 database: %w", withoutURL(err))
 	}
 	defer resp.Body.Close()
 
@@ -244,6 +246,14 @@ func fetchGeoLite2(ctx context.Context, downloadURL, dbPath string, log *logging
 		}
 	}
 	return replaceDBFile(stagePath, dbPath)
+}
+
+// withoutURL returns the cause of a *url.Error: its own text has the whole URL, with the license key.
+func withoutURL(err error) error {
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
+		return urlErr.Err
+	}
+	return err
 }
 
 func saveToFile(path string, r io.Reader) error {
