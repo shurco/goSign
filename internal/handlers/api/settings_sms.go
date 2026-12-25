@@ -18,6 +18,18 @@ type UpdateSMSRequest struct {
 	TwilioFromNumber string `json:"twilio_from_number,omitempty"`
 }
 
+// UpdateSMS changes the SMS settings of the server
+// @Summary Update SMS settings
+// @Description Updates the Twilio settings of the server. A field that is missing or empty keeps its value. The token is write-only
+// @Tags settings
+// @Accept json
+// @Produce json
+// @Param body body UpdateSMSRequest true "SMS settings"
+// @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
+// @Failure 403 {object} map[string]any
+// @Failure 500 {object} map[string]any
+// @Router /v1/server/settings/sms [put]
 func (h *SettingsHandler) UpdateSMS(c fiber.Ctx) error {
 	var req UpdateSMSRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -67,6 +79,17 @@ type TestSMSRequest struct {
 	Message string `json:"message,omitempty"`
 }
 
+// TestSMS sends a test message with the saved SMS settings
+// @Summary Test SMS settings
+// @Description Sends a test message to a phone number. Answers 400 if SMS is not configured or Twilio refuses the message
+// @Tags settings
+// @Accept json
+// @Produce json
+// @Param body body TestSMSRequest true "The phone number and an optional text"
+// @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
+// @Failure 403 {object} map[string]any
+// @Router /v1/server/settings/sms/test [post]
 func (h *SettingsHandler) TestSMS(c fiber.Ctx) error {
 	var req TestSMSRequest
 	if err := c.Bind().JSON(&req); err != nil {

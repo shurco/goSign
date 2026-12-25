@@ -163,6 +163,13 @@ func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 }
 
 // DeleteGeolocationMaxMindKey removes the saved MaxMind license key.
+// @Summary Delete the MaxMind license key
+// @Tags settings
+// @Produce json
+// @Success 200 {object} map[string]any
+// @Failure 403 {object} map[string]any
+// @Failure 500 {object} map[string]any
+// @Router /v1/server/settings/geolocation/maxmind-key [delete]
 func (h *SettingsHandler) DeleteGeolocationMaxMindKey(c fiber.Ctx) error {
 	if h.settingQueries == nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
