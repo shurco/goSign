@@ -33,10 +33,10 @@ func NewWebhookNotifier(q *queries.WebhookQueries, d *webhook.Dispatcher) *Webho
 // SendEvent delivers the event to all enabled webhooks of the organization subscribed to
 // event.Type. Delivery runs in background goroutines and never blocks the caller.
 func (n *WebhookNotifier) SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent) {
+	// With an error there may still be webhooks that can be called.
 	hooks, err := n.queries.EnabledWebhooksForEvent(ctx, orgID, event.Type)
 	if err != nil {
 		log.Error().Err(err).Str("organization_id", orgID).Str("event", event.Type).Msg("Failed to load webhooks for event")
-		return
 	}
 
 	for i := range hooks {

@@ -1,12 +1,15 @@
 package config
 
 import (
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"strings"
 	"sync"
 
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
@@ -32,6 +35,7 @@ type Config struct {
 	WorkerGRPCToken    string
 	DevMode            bool
 	JWTSecret          string
+	SecretKey          [secrets.KeySize]byte // encrypts the secrets in the database
 	CORSAllowedOrigins []string
 	// AppURL is the public URL of the web app (e.g. https://app.example.com).
 	// Used for links that leave the API origin: signing links in emails and in the QR code,
@@ -121,6 +125,16 @@ func loadAppURL(devMode bool) (string, error) {
 	return appURL, nil
 }
 
+// loadSecretKey reads the key of the secrets in the database. There is no default, and the server
+// does not make a key itself: it would be lost together with the container.
+func loadSecretKey() ([secrets.KeySize]byte, error) {
+	key, err := base64.StdEncoding.DecodeString(getenv("SECRET_KEY", ""))
+	if err != nil || len(key) != secrets.KeySize {
+		return [secrets.KeySize]byte{}, errors.New("GOSIGN_SECRET_KEY environment variable must have 32 bytes in base64. Make a key once with `openssl rand -base64 32` and keep it: the secrets in the database cannot be read without it")
+	}
+	return [secrets.KeySize]byte(key), nil
+}
+
 // Load reads configuration from environment variables and sets global config.
 func Load() error {
 	config := Default()
@@ -134,6 +148,11 @@ func Load() error {
 	if config.JWTSecret == "" {
 		return fmt.Errorf("GOSIGN_JWT_SECRET environment variable is required")
 	}
+	secretKey, err := loadSecretKey()
+	if err != nil {
+		return err
+	}
+	config.SecretKey = secretKey
 	config.WorkerGRPCToken = getenv("WORKER_GRPC_TOKEN", config.JWTSecret)
 	appURL, err := loadAppURL(config.DevMode)
 	if err != nil {

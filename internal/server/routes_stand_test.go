@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -33,7 +34,7 @@ const standTOTP = "JBSWY3DPEHPK3PXP"
 
 const standSQL = `
 INSERT INTO "user" (id, first_name, last_name, email, role, email_verified, password, otp_secret)
-SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{"secret":"` + standTOTP + `"}'
+SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{"secret":"{totp}"}'
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
 WHERE u.email = 'user1@gosign.local';
@@ -95,6 +96,12 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return "mail-" + s.mark
 		case "token":
 			return sender + "-" + s.mark
+		case "totp": // as the server stores it
+			stored, err := secrets.Encrypt([]byte(standTOTP))
+			if err != nil {
+				t.Fatalf("encrypt: %v", err)
+			}
+			return stored
 		case "code":
 			return totpCode(t, standTOTP)
 		case "pdf":

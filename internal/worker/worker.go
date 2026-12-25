@@ -13,6 +13,7 @@ import (
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
@@ -53,6 +54,14 @@ func Run() error {
 
 	queries.New(pool)
 	if err := queries.CheckSchema(context.Background(), pool); err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	if err := secrets.SetKey(cfg.SecretKey); err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	if err := queries.CheckSecretKey(context.Background(), pool); err != nil {
 		log.Err(err).Send()
 		return err
 	}

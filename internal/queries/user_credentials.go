@@ -71,14 +71,14 @@ func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword s
 		SET password = $2, session_version = session_version + 1, updated_at = NOW()
 		WHERE id = (SELECT user_id FROM used WHERE token = $1)
 		RETURNING id
-	`, token, hashedPassword, time.Now().UTC()).Scan(&userID) // expires_at has no time zone
+	`, hashToken(token), hashedPassword, time.Now().UTC()).Scan(&userID) // expires_at has no time zone
 	if err != nil {
 		return "", fmt.Errorf("failed to reset password: %w", err)
 	}
 	return userID, nil
 }
 
-// CreatePasswordResetToken creates a password reset token
+// CreatePasswordResetToken creates a password reset token. The database keeps only its hash.
 func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
 	token, err := generateSecureToken(32)
 	if err != nil {
@@ -89,7 +89,7 @@ func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID strin
 	_, err = q.pool.Exec(ctx, `
 		INSERT INTO password_reset_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())
-	`, userID, token, expiresAt)
+	`, userID, hashToken(token), expiresAt)
 	if err != nil {
 		return "", fmt.Errorf("failed to create password reset token: %w", err)
 	}
@@ -107,7 +107,7 @@ func (q *UserQueries) ValidatePasswordResetToken(ctx context.Context, token stri
 		SELECT user_id, expires_at, used_at
 		FROM password_reset_token
 		WHERE token = $1
-	`, token).Scan(&userID, &expiresAt, &usedAt)
+	`, hashToken(token)).Scan(&userID, &expiresAt, &usedAt)
 	if err != nil {
 		return "", fmt.Errorf("invalid or expired token: %w", err)
 	}
@@ -129,7 +129,7 @@ func (q *UserQueries) MarkPasswordResetTokenAsUsed(ctx context.Context, token st
 		UPDATE password_reset_token
 		SET used_at = NOW()
 		WHERE token = $1
-	`, token)
+	`, hashToken(token))
 	if err != nil {
 		return fmt.Errorf("failed to mark token as used: %w", err)
 	}
@@ -141,9 +141,26 @@ func (q *UserQueries) HasRecentPasswordResetToken(ctx context.Context, userID st
 	return q.hasRecentToken(ctx, "password_reset_token", userID, within)
 }
 
+// GetOTPSecret returns the secret for the codes of the user, empty if 2FA was never enabled. It is
+// not a part of UserRecord: a secret that cannot be read must not stop anything but a code.
+func (q *UserQueries) GetOTPSecret(ctx context.Context, userID string) (string, error) {
+	var stored string
+	err := q.pool.QueryRow(ctx, `
+		SELECT COALESCE(otp_secret->>'secret', '') FROM "user" WHERE id = $1 AND archived_at IS NULL
+	`, userID).Scan(&stored)
+	if err != nil {
+		return "", fmt.Errorf("failed to get 2FA secret: %w", err)
+	}
+	return openSecret("user", userID, stored)
+}
+
 // Enable2FA enables 2FA for user and ends all their sessions, see endSessions.
 func (q *UserQueries) Enable2FA(ctx context.Context, userID, secret string, sessionVersion int) (int, error) {
-	return q.endSessions(ctx, `otp_secret = jsonb_build_object('secret', $3::text), otp_enabled = true`, userID, sessionVersion, secret)
+	stored, err := sealSecret(secret)
+	if err != nil {
+		return 0, fmt.Errorf("failed to encrypt 2FA secret: %w", err)
+	}
+	return q.endSessions(ctx, `otp_secret = jsonb_build_object('secret', $3::text), otp_enabled = true`, userID, sessionVersion, stored)
 }
 
 // Disable2FA disables 2FA for user and ends all their sessions, see endSessions.

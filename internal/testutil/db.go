@@ -117,6 +117,7 @@ func NewTestDBAt(t *testing.T, version int64) *pgxpool.Pool {
 
 func newPool(t *testing.T, migrator pgtestdb.Migrator) *pgxpool.Pool {
 	t.Helper()
+	UseSecretKey(t)
 
 	if !isTestPostgresAvailable() {
 		t.Skipf("skip: pgtestdb unavailable at %s:%s", testDBHost, testDBPort)

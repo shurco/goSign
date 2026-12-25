@@ -129,7 +129,11 @@ func Disable2FA(c fiber.Ctx) error {
 	if !password.ComparePasswords(user.Password, request.Password) {
 		return errInvalidPassword
 	}
-	if !totp.Validate(request.Code, user.OTPSecret) {
+	secret, err := queries.DB.GetOTPSecret(c.Context(), user.ID)
+	if err != nil {
+		return err
+	}
+	if !totp.Validate(request.Code, secret) {
 		return errInvalid2FACode
 	}
 

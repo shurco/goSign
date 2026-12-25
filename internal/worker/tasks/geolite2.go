@@ -12,11 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/utils"
 )
 
 // SyncGeoLite2 downloads or refreshes the GeoLite2 database when needed:
@@ -29,17 +32,21 @@ func SyncGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) 
 	_, statErr := os.Stat(dbPath)
 	missing := statErr != nil
 
-	method, licenseKey, downloadURL, lastUpdatedAt := pickGeoLite2Settings(ctx, pool)
-	if method == "" {
+	settings, err := pickGeoLite2Settings(ctx, pool)
+	if err != nil {
+		log.Warn().Err(err).Msg("GeoLite2 settings cannot be read")
+		return
+	}
+	if settings.method == "" {
 		// Not configured; nothing to do.
 		return
 	}
 
-	if !missing && !shouldForceGeoLite2UpdateToday(time.Now().UTC(), lastUpdatedAt) {
+	if !missing && !shouldForceGeoLite2UpdateToday(time.Now().UTC(), settings.lastUpdatedAt) {
 		return
 	}
 
-	if err := downloadGeoLite2(ctx, pool, log, licenseKey, downloadURL, method); err != nil {
+	if err := downloadGeoLite2(ctx, pool, log, settings.licenseKey, settings.downloadURL, settings.method); err != nil {
 		log.Warn().Err(err).Msg("GeoLite2 update failed")
 	}
 }
@@ -103,18 +110,24 @@ func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, log *logging.
 		}
 	case "maxmind":
 		if licenseKey == "" {
-			_, settingsKey, _, _ := pickGeoLite2Settings(ctx, pool)
-			licenseKey = settingsKey
+			settings, err := pickGeoLite2Settings(ctx, pool)
+			if err != nil {
+				return 0, err
+			}
+			licenseKey = settings.licenseKey
 		}
 		if licenseKey == "" {
 			return 0, fmt.Errorf("maxmind license key is not provided and not configured")
 		}
 	case "":
-		settingsMethod, settingsKey, settingsURL, _ := pickGeoLite2Settings(ctx, pool)
-		if settingsMethod == "" {
+		settings, err := pickGeoLite2Settings(ctx, pool)
+		if err != nil {
+			return 0, err
+		}
+		if settings.method == "" {
 			return 0, fmt.Errorf("geolocation download is not configured")
 		}
-		method, licenseKey, downloadURL = settingsMethod, settingsKey, settingsURL
+		method, licenseKey, downloadURL = settings.method, settings.licenseKey, settings.downloadURL
 	default:
 		return 0, fmt.Errorf("unknown geolocation download method: %s", method)
 	}
@@ -138,26 +151,31 @@ func updateGlobalGeolocationLastUpdate(ctx context.Context, pool *pgxpool.Pool, 
 	}
 }
 
+// geoLite2Settings say where the database comes from. An empty method means that nothing is configured.
+type geoLite2Settings struct {
+	method, licenseKey, downloadURL, lastUpdatedAt string
+}
+
 // pickGeoLite2Settings reads the global geolocation settings. A MaxMind key wins over a URL.
-func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (method, licenseKey, downloadURL, lastUpdatedAt string) {
-	err := pool.QueryRow(ctx, `
-		SELECT COALESCE(value->>'maxmind_license_key', ''), COALESCE(value->>'download_url', ''), COALESCE(value->>'last_updated_at', '')
-		FROM setting
-		WHERE key = 'geolocation'
-	`).Scan(&licenseKey, &downloadURL, &lastUpdatedAt)
+func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (geoLite2Settings, error) {
+	value, err := queries.NewSettingQueries(pool).GetGlobalSetting(ctx, "geolocation")
+	if errors.Is(err, pgx.ErrNoRows) {
+		return geoLite2Settings{}, nil
+	}
 	if err != nil {
-		return "", "", "", ""
+		return geoLite2Settings{}, err
 	}
 
-	licenseKey = strings.TrimSpace(licenseKey)
-	downloadURL = strings.TrimSpace(downloadURL)
+	licenseKey := strings.TrimSpace(utils.GetStringFromMap(value, "maxmind_license_key", ""))
+	downloadURL := strings.TrimSpace(utils.GetStringFromMap(value, "download_url", ""))
+	lastUpdatedAt := utils.GetStringFromMap(value, "last_updated_at", "")
 	switch {
 	case licenseKey != "":
-		return "maxmind", licenseKey, "", lastUpdatedAt
+		return geoLite2Settings{method: "maxmind", licenseKey: licenseKey, lastUpdatedAt: lastUpdatedAt}, nil
 	case downloadURL != "":
-		return "url", "", downloadURL, lastUpdatedAt
+		return geoLite2Settings{method: "url", downloadURL: downloadURL, lastUpdatedAt: lastUpdatedAt}, nil
 	default:
-		return "", "", "", ""
+		return geoLite2Settings{}, nil
 	}
 }
 

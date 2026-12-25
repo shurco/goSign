@@ -1,11 +1,15 @@
 package config
 
 import (
+	"encoding/base64"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
 )
+
+// secretKey is a valid GOSIGN_SECRET_KEY.
+var secretKey = base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
 
 func TestSplitCommaNonEmpty(t *testing.T) {
 	tests := []struct {
@@ -59,6 +63,34 @@ func TestLoadRequiresJWTSecret(t *testing.T) {
 	}
 }
 
+// The key is never made up: a new one after a restart could not read the secrets of the first.
+func TestConfig_SecretKeyRequired(t *testing.T) {
+	encode := func(size int) string { return base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", size))) }
+
+	for _, devMode := range []string{"false", "true"} {
+		t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+		t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+		t.Setenv(envPrefix+"DEV_MODE", devMode)
+
+		for name, value := range map[string]string{
+			"missing": "", "short": encode(31), "long": encode(33), "not base64": strings.Repeat("?", 44), "plain text": strings.Repeat("k", 32),
+		} {
+			t.Setenv(envPrefix+"SECRET_KEY", value)
+			err := Load()
+			if err == nil || !strings.Contains(err.Error(), "GOSIGN_SECRET_KEY") || !strings.Contains(err.Error(), "openssl rand -base64 32") {
+				t.Errorf("%s key, dev mode %s: %v, want an error that tells how to make a key", name, devMode, err)
+			} else if value != "" && strings.Contains(err.Error(), value) {
+				t.Errorf("%s key: the error has the key in it", name)
+			}
+		}
+
+		t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+		if err := Load(); err != nil || string(Data().SecretKey[:]) != strings.Repeat("k", 32) {
+			t.Errorf("good key, dev mode %s: %v", devMode, err)
+		}
+	}
+}
+
 func TestLoad_AppURL(t *testing.T) {
 	tests := []struct {
 		name, devMode, value string
@@ -76,6 +108,7 @@ func TestLoad_AppURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+			t.Setenv(envPrefix+"SECRET_KEY", secretKey)
 			t.Setenv(envPrefix+"DEV_MODE", tt.devMode)
 			t.Setenv(envPrefix+"APP_URL", tt.value)
 
@@ -95,6 +128,7 @@ func TestLoad_AppURL(t *testing.T) {
 
 func TestLoadAppliesDevCORSOriginsWhenDevMode(t *testing.T) {
 	t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+	t.Setenv(envPrefix+"SECRET_KEY", secretKey)
 	t.Setenv(envPrefix+"DEV_MODE", "true")
 	t.Setenv(envPrefix+"CORS_ALLOWED_ORIGINS", "")
 
@@ -113,6 +147,7 @@ func TestLoadAppliesDevCORSOriginsWhenDevMode(t *testing.T) {
 
 func TestLoadRespectsExplicitCORSOrigins(t *testing.T) {
 	t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+	t.Setenv(envPrefix+"SECRET_KEY", secretKey)
 	t.Setenv(envPrefix+"DEV_MODE", "true")
 	t.Setenv(envPrefix+"CORS_ALLOWED_ORIGINS", "https://example.com, https://foo.bar")
 

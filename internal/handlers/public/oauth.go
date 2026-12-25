@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -160,6 +161,9 @@ func GoogleCallback(c fiber.Ctx) error {
 		} else {
 			// Create new user
 			newUser, err := queries.DB.CreateUser(ctx, email, "", firstName, lastName)
+			if errors.Is(err, queries.ErrEmailTaken) { // by an archived user, or at this moment
+				return errEmailTaken
+			}
 			if err != nil {
 				log.Err(err).Msg("Failed to create user")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
@@ -313,6 +317,9 @@ func GitHubCallback(c fiber.Ctx) error {
 		} else {
 			// Create new user
 			newUser, err := queries.DB.CreateUser(ctx, email, "", firstName, lastName)
+			if errors.Is(err, queries.ErrEmailTaken) { // by an archived user, or at this moment
+				return errEmailTaken
+			}
 			if err != nil {
 				log.Err(err).Msg("Failed to create user")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -90,12 +91,12 @@ func TestServerSettings_KeepSecrets(t *testing.T) {
 		for _, body := range []string{s.set, s.change} {
 			app.assert(t, admin, http.MethodPut, "/v1/server/settings"+s.path, body, http.StatusOK, "")
 		}
-		var secret, value string
-		if err := app.pool.QueryRow(t.Context(), `SELECT value->>$2, value FROM setting WHERE key = $1`, s.key, s.secret).Scan(&secret, &value); err != nil {
+		value, err := queries.NewSettingQueries(app.pool).GetGlobalSetting(t.Context(), s.key)
+		if err != nil {
 			t.Fatalf("read %s: %v", s.key, err)
 		}
-		if secret != "hidden-secret" || !strings.Contains(value, `"new"`) {
-			t.Errorf("%s = %s, want the change and the old secret", s.key, value)
+		if value[s.secret] != "hidden-secret" || !slices.Contains(slices.Collect(maps.Values(value)), any("new")) {
+			t.Errorf("%s = %v, want the change and the old secret", s.key, value)
 		}
 	}
 }
@@ -182,9 +183,9 @@ func TestWebhooks_SecretIsWriteOnly(t *testing.T) {
 				t.Errorf("%s %s: %d %s, want no secret", r.method, r.path, got.status, got.body)
 			}
 		}
-		var secret string
-		if err := app.pool.QueryRow(t.Context(), `SELECT secret FROM webhook WHERE id = $1`, id).Scan(&secret); err != nil || secret != step.want {
-			t.Errorf("after PUT %s: secret = %q, %v, want %q", step.body, secret, err, step.want)
+		hooks, err := queries.NewWebhookQueries(app.pool).EnabledWebhooksForEvent(t.Context(), testutil.User1.OrganizationID, "submission.completed")
+		if err != nil || len(hooks) != 1 || hooks[0].Secret != step.want {
+			t.Errorf("after PUT %s: webhooks = %+v, %v, want the secret %q", step.body, hooks, err, step.want)
 		}
 	}
 }
