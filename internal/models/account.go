@@ -53,8 +53,35 @@ type Organization struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description,omitempty"`
+	Locale      string    `json:"locale"`
+	Personal    bool      `json:"personal"` // made for one user, who always stays its owner
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// UserOrganization is an organization in the list of a user
+type UserOrganization struct {
+	ID           string           `json:"id"`
+	Name         string           `json:"name"`
+	Description  string           `json:"description"`
+	Role         OrganizationRole `json:"role"`     // of the user
+	Personal     bool             `json:"personal"` // the personal one of the user
+	MembersCount int              `json:"members_count"`
+	Current      bool             `json:"current"` // the user works in it now
+	CreatedAt    time.Time        `json:"created_at"`
+}
+
+// CreateOrganization represents a new organization
+type CreateOrganization struct {
+	Name        string `json:"name" validate:"required,max=100"`
+	Description string `json:"description" validate:"max=500"`
+}
+
+// UpdateOrganization represents a change of an organization: a missing field stays as it is
+type UpdateOrganization struct {
+	Name        *string `json:"name" validate:"omitempty,min=1,max=100"`
+	Description *string `json:"description" validate:"omitempty,max=500"`
+	Locale      *string `json:"locale" validate:"omitempty,oneof=en ru es fr de it pt"`
 }
 
 // OrganizationMember represents a member of an organization

@@ -182,20 +182,6 @@ func TestRefresh_ArchivedUser(t *testing.T) {
 	app.assertEnded(t, "archived user", s)
 }
 
-// The last organization is another one: the migration sets it for users who shared an account.
-func TestExitOrganization_OpensPersonal(t *testing.T) {
-	testutil.UseRedis(t)
-	app := newAccessApp(t)
-	admin := testutil.AdminUser
-	last := app.organization(t, models.OrganizationRoleMember)
-	app.exec(t, `INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, 'member')`, last, admin.ID)
-	app.exec(t, `UPDATE "user" SET last_organization_id = $1 WHERE id = $2`, last, admin.ID)
-
-	exited := sessionFrom(t, app.send(t, as(t, admin, last), http.MethodPost, "/v1/company/switch", ""))
-
-	assertOrganization(t, exited, admin.AccountID)
-}
-
 // atOnce runs do n times in parallel and returns how often it answered 200.
 func atOnce(n int, do func(i int) int) int32 {
 	start := make(chan struct{})

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchWithAuth, setAuthNavigate, userChanged } from "../auth";
+import { fetchWithAuth, sessionChanged, setAuthNavigate } from "../auth";
 
 /** A token as the server makes it: only the claims matter here. */
-const tokenOf = (user: string, id = "1") => `header.${btoa(JSON.stringify({ sub: user, jti: id }))}.signature`;
+const tokenOf = (user: string, id = "1", org = "home") =>
+  `header.${btoa(JSON.stringify({ sub: user, org, jti: id }))}.signature`;
 
 // Another tab has used the shared refresh token first: the server refuses it here.
 describe("refresh refused with 401", () => {
@@ -211,6 +212,9 @@ describe("requests of two users", () => {
   let auth: typeof import("../auth");
   let store: Map<string, string>;
   let sentBy: (string | null)[];
+  /** The refresh tokens sent with the requests to switch, and the ones made unusable. */
+  let switches: string[];
+  let revoked: string[];
   /** Resolves the oldest request that waits for an answer. */
   let answers: ((response: Response) => void)[];
 
@@ -233,6 +237,8 @@ describe("requests of two users", () => {
     store = new Map();
     sentBy = [];
     answers = [];
+    switches = [];
+    revoked = [];
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => store.set(key, value),
@@ -240,7 +246,11 @@ describe("requests of two users", () => {
     });
     vi.stubGlobal("window", { location: { pathname: "/dashboard", reload }, dispatchEvent: vi.fn() });
     vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
+      if (url === "/v1/organizations/acme/switch") {
+        switches.push(JSON.parse(String(options.body)).refresh_token);
+      }
       if (url === "/v1/auth/signout") {
+        revoked.push(JSON.parse(String(options.body)).refresh_token);
         return Promise.resolve(new Response("{}"));
       }
       if (url === "/v1/templates") {
@@ -320,7 +330,7 @@ describe("requests of two users", () => {
     expect(reload).toHaveBeenCalledOnce();
     // The tab is still the one of Ann, so the late event is noticed too.
     const event = new StorageEvent("storage", { key: "access_token", newValue: store.get("access_token") });
-    expect(auth.userChanged(event)).toBe(true);
+    expect(auth.sessionChanged(event)).toBe(true);
   });
 
   it("lets Bob sign in in the same tab after Ann has signed out", async () => {
@@ -345,6 +355,7 @@ describe("requests of two users", () => {
     await vi.advanceTimersByTimeAsync(1100); // no other tab stores a new pair
     expect((await first).status).toBe(401);
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin");
+    expect(window.dispatchEvent).toHaveBeenCalledOnce(); // nobody keeps what they know about Ann
     signIn("bob");
 
     const second = post();
@@ -354,9 +365,87 @@ describe("requests of two users", () => {
     expect(sentBy).toEqual(["ann", "bob"]);
     expect(reload).not.toHaveBeenCalled();
   });
+
+  // The refresh of a removed member gives the personal organization, where the request does not belong.
+  it("reloads instead of repeating a request in another organization", async () => {
+    const first = post();
+    await answer(401);
+    await answer(200, {
+      access_token: tokenOf("ann", "access 2", "other"),
+      refresh_token: tokenOf("ann", "refresh 2", "other")
+    });
+
+    expect((await first).status).toBe(401);
+    expect(sentBy).toEqual(["ann"]);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 2", "other"));
+  });
+
+  describe("switchOrganization", () => {
+    /** The pair of Ann in the organization she switches to. */
+    const switched = (id: string) => ({
+      access_token: tokenOf("ann", `access ${id}`, "acme"),
+      refresh_token: tokenOf("ann", `refresh ${id}`, "acme")
+    });
+
+    it("stores the pair and reloads the page", async () => {
+      const result = auth.switchOrganization("acme");
+      await answer(200, switched("2"));
+
+      expect(await result).toBe(true);
+      expect(switches).toEqual([tokenOf("ann", "refresh 1")]);
+      expect(store.get("access_token")).toBe(tokenOf("ann", "access 2", "acme"));
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 2", "acme"));
+      expect(revoked).toEqual([]);
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it("leaves everything as it is when the server refuses", async () => {
+      const result = auth.switchOrganization("acme");
+      await answer(404);
+
+      expect(await result).toBe(false);
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 1"));
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it("works with an expired access token", async () => {
+      const result = auth.switchOrganization("acme");
+      await answer(401);
+      await answer(200, { access_token: tokenOf("ann", "access 2"), refresh_token: tokenOf("ann", "refresh 2") });
+      await answer(200, switched("3")); // the repeated request still names the used refresh token
+      await answer(200, switched("4"));
+
+      expect(await result).toBe(true);
+      expect(switches.at(-1)).toBe(tokenOf("ann", "refresh 2"));
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 4", "acme"));
+      expect(revoked).toEqual([tokenOf("ann", "refresh 3", "acme")]);
+    });
+
+    it("does not overwrite the session of Bob who signs in meanwhile", async () => {
+      const result = auth.switchOrganization("acme");
+      signIn("bob");
+      await answer(200, switched("2"));
+
+      expect(await result).toBe(false);
+      expect(store.get("refresh_token")).toBe(tokenOf("bob", "refresh 1"));
+      expect(revoked).toEqual([tokenOf("ann", "refresh 2", "acme")]);
+      expect(switches).toHaveLength(1);
+    });
+
+    it("does not sign Ann in again after a sign-out", async () => {
+      const result = auth.switchOrganization("acme");
+      await auth.logout();
+      await answer(200, switched("2"));
+
+      expect(await result).toBe(false);
+      expect(store.size).toBe(0);
+      expect(revoked).toEqual([tokenOf("ann", "refresh 1"), tokenOf("ann", "refresh 2", "acme")]);
+    });
+  });
 });
 
-describe("userChanged", () => {
+describe("sessionChanged", () => {
   const event = (key: string, newValue: string | null) => new StorageEvent("storage", { key, newValue });
 
   beforeEach(async () => {
@@ -373,17 +462,20 @@ describe("userChanged", () => {
   it.each([
     ["another user signs in", "access_token", tokenOf("bob"), true],
     ["the user signs out", "access_token", null, true],
+    ["the user switches the organization", "access_token", tokenOf("ann", "2", "acme"), true],
     ["the token is refreshed", "access_token", tokenOf("ann", "2"), false],
     ["something else changes", "locale", "ru", false]
   ])("%s", (_, key, value, want) => {
-    expect(userChanged(event(key, value))).toBe(want);
+    expect(sessionChanged(event(key, value))).toBe(want);
   });
 });
 
 // A signer has no account: their page must not lose what they have typed.
-it("userChanged ignores a tab that has sent nothing as a user", async () => {
+it("sessionChanged ignores a tab that has sent nothing as a user", async () => {
   vi.resetModules();
   const fresh = await import("../auth");
 
-  expect(fresh.userChanged(new StorageEvent("storage", { key: "access_token", newValue: tokenOf("bob") }))).toBe(false);
+  expect(fresh.sessionChanged(new StorageEvent("storage", { key: "access_token", newValue: tokenOf("bob") }))).toBe(
+    false
+  );
 });

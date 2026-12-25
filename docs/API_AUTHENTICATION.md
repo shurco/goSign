@@ -110,13 +110,20 @@ Tokens issued before these claims existed are refused, so everybody signs in onc
 ### Organization Context
 Every token works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns tokens for the personal one.
 
-To switch organization context (server administrators only):
+To work in another organization, any member can switch to it:
 ```bash
-POST /v1/company/{organization_id}/switch
+POST /v1/organizations/{organization_id}/switch
 Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "refresh_token": "eyJhbGc..."
+}
 ```
 
-The answer has a new pair of tokens for that organization.
+The answer has a new pair of tokens for that organization, and the refresh token from the body stops working. The next sign-in opens the same organization. `GET /v1/organizations` lists the organizations of the user, `GET /v1/users/me` shows the current one.
+
+A deleted organization is closed for its members and API keys at the next request, and its webhooks stop. Signers can still open their links, sign and download the finished PDF.
 
 ## API Key Authentication
 
@@ -366,6 +373,8 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 | `email_not_configured` | Sign-up, forgotten password |
 | `token_invalid` | Refresh, email verification, password reset |
 | `current_password_invalid` | Change of the password, 2FA |
+| `last_owner` | The last owner leaves the organization, is removed or gets another role |
+| `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 
 ## Email Verification

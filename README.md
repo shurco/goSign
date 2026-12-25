@@ -343,9 +343,19 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | GET | `/v1/auth/verify-email` | Confirm the email address |
 | POST | `/v1/auth/password/forgot` | Send a password reset link |
 | POST | `/v1/auth/password/reset` | Set a new password |
-| GET | `/v1/users/me` | Current user |
+| GET | `/v1/users/me` | Current user, current organization with the role in it, and whether the user is a server administrator |
+| PATCH | `/v1/users/me` | Change the first name, last name or language |
 | POST | `/v1/users/me/password` | Change the own password, returns a new pair of tokens |
-| PUT | `/v1/settings/i18n/user/locale` | Set the user's language |
+
+### Organizations
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET, POST | `/v1/organizations` | List the organizations of the user, or create one |
+| POST | `/v1/organizations/:id/switch` | Work in another organization, returns a new pair of tokens |
+| GET, PUT, DELETE | `/v1/organizations/:id` | Read, change or delete the current organization. Any other id answers 404 |
+| GET | `/v1/members` | Members of the current organization |
+| PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove them. Everybody may remove themselves |
 
 ### Templates
 

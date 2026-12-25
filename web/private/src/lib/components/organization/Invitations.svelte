@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The pending invitations of an organization and the window to send one. */
+  /** The pending invitations of the current organization and the window to send one. For those who may manage members. */
   import { onMount } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import { apiDelete, apiGet, apiPost } from "@/services/api";
@@ -12,12 +12,11 @@
   import SvgIcon from "@/components/SvgIcon.svelte";
 
   interface Props {
-    orgId: string;
     currentUserRole: string;
     showInviteModal: boolean;
   }
 
-  let { orgId, currentUserRole, showInviteModal = $bindable() }: Props = $props();
+  let { currentUserRole, showInviteModal = $bindable() }: Props = $props();
 
   let invitations = $state<OrganizationInvitation[]>([]);
 
@@ -32,11 +31,9 @@
     }
   ]);
 
-  const canRevokeInvitation = $derived(currentUserRole === "owner" || currentUserRole === "admin");
-
   const loadInvitations = async () => {
     try {
-      const response = await apiGet(`/company/${orgId}/invitations`);
+      const response = await apiGet("/members/invitations");
       invitations = response.data.invitations || [];
     } catch (error) {
       console.error("Failed to load invitations:", error);
@@ -49,7 +46,7 @@
     }
 
     try {
-      await apiDelete(`/company/${orgId}/invitations/${invitation.id}`);
+      await apiDelete(`/members/invitations/${invitation.id}`);
       invitations = invitations.filter((i) => i.id !== invitation.id);
     } catch (error) {
       console.error("Failed to revoke invitation:", error);
@@ -67,7 +64,7 @@
     }
 
     try {
-      await apiPost(`/company/${orgId}/members/invite`, {
+      await apiPost("/members/invitations", {
         email,
         role
       });
@@ -147,18 +144,16 @@
 
   {#snippet invitationActions(item: unknown)}
     <div class="flex items-center justify-end gap-2">
-      {#if canRevokeInvitation}
-        <button
-          class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
-          title={t("organizationMembers.revokeInvitation")}
-          onclick={(e) => {
-            e.stopPropagation();
-            revokeInvitation(item as OrganizationInvitation);
-          }}
-        >
-          <SvgIcon name="x" class="h-5 w-5 stroke-[2]" />
-        </button>
-      {/if}
+      <button
+        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
+        title={t("organizationMembers.revokeInvitation")}
+        onclick={(e) => {
+          e.stopPropagation();
+          revokeInvitation(item as OrganizationInvitation);
+        }}
+      >
+        <SvgIcon name="x" class="h-5 w-5 stroke-[2]" />
+      </button>
     </div>
   {/snippet}
 

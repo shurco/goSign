@@ -174,61 +174,23 @@ func tokenPrincipal(c fiber.Ctx) (authz.Principal, error) {
 		return authz.Principal{}, fiber.ErrUnauthorized
 	}
 
-	principal, sessionVersion, err := memberPrincipal(c, claims.OrgID, claims.Subject)
+	membership, err := queries.DB.MembershipQueries.Resolve(c.Context(), claims.OrgID, claims.Subject)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return authz.Principal{}, webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "You no longer have access to this organization")
 	}
 	if err != nil {
 		return authz.Principal{}, err
 	}
-	if claims.SessionVersion != sessionVersion {
+	if claims.SessionVersion != membership.SessionVersion {
 		return authz.Principal{}, ErrSessionEnded
 	}
 
-	c.Locals(sessionVersionKey{}, sessionVersion)
-	return principal, nil
-}
-
-// memberPrincipal returns the user as a member of the organization, and the session version
-// of the user. The error wraps pgx.ErrNoRows if the user is not in it.
-func memberPrincipal(c fiber.Ctx, orgID, userID string) (authz.Principal, int, error) {
-	membership, err := queries.DB.MembershipQueries.Resolve(c.Context(), orgID, userID)
-	if err != nil {
-		return authz.Principal{}, 0, err
-	}
+	c.Locals(sessionVersionKey{}, membership.SessionVersion)
 	return authz.Principal{
-		UserID:      userID,
-		OrgID:       orgID,
+		UserID:      claims.Subject,
+		OrgID:       claims.OrgID,
 		Role:        membership.Role,
 		ServerAdmin: membership.ServerAdmin,
 		Kind:        authz.KindUser,
-	}, membership.SessionVersion, nil
-}
-
-// PathOrganization makes the organization from the path the one of the request, with the role
-// the user has in it, so that the checks after it are about that organization.
-// One the user is not in answers 404. An API key stays in its own organization.
-func PathOrganization(c fiber.Ctx) error {
-	orgID, err := webutil.UUIDParam(c, "organization_id")
-	if err != nil {
-		return err
-	}
-
-	current := authz.From(c)
-	if orgID == current.OrgID {
-		return c.Next()
-	}
-	if current.Kind != authz.KindUser {
-		return fiber.ErrNotFound
-	}
-
-	principal, _, err := memberPrincipal(c, orgID, current.UserID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return fiber.ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	authz.Set(c, principal)
-	return c.Next()
+	}, nil
 }

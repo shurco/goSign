@@ -329,20 +329,6 @@ func TestBrand_PerOrg(t *testing.T) {
 	}
 }
 
-func TestOrganizationLocale_PerOrg(t *testing.T) {
-	app := newAccessApp(t)
-	org := app.organization(t, models.OrganizationRoleAdmin)
-	app.assert(t, as(t, testutil.User2, org), http.MethodPut, "/v1/settings/i18n/account/locale", `{"locale":"de"}`, http.StatusOK, "")
-
-	var changed []string
-	if err := app.pool.QueryRow(t.Context(), `SELECT array_agg(id::text) FROM organization WHERE locale = 'de'`).Scan(&changed); err != nil {
-		t.Fatalf("read locales: %v", err)
-	}
-	if !slices.Equal(changed, []string{org}) {
-		t.Errorf("organizations with the new language = %v, want %s", changed, org)
-	}
-}
-
 func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	app := newAccessApp(t)
 	got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/settings/email/templates", `{"name":"private","subject":"original","content":"original"}`)

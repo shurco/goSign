@@ -30,38 +30,56 @@ func NewUserHandler(userQueries *queries.UserQueries) *UserHandler {
 
 // GetCurrentUser returns current authenticated user's information
 // @Summary Get current user
-// @Description Get current authenticated user's profile information
+// @Description Get the own profile, the current organization with the role in it, and whether the user is an administrator of the server
 // @Tags users
 // @Produce json
-// @Success 200 {object} map[string]any
+// @Success 200 {object} models.Profile
 // @Failure 401 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Router /v1/users/me [get]
 func (h *UserHandler) GetCurrentUser(c fiber.Ctx) error {
-	userID := authz.From(c).UserID
+	return h.respondWithProfile(c, "User retrieved successfully")
+}
 
-	// Get user from database
-	user, err := h.userQueries.GetUserByID(c.Context(), userID)
+// UpdateCurrentUser changes the name and the language of the user.
+// @Summary Update current user
+// @Description Change the first name, last name and language. A missing field stays as it is
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param request body models.UpdateProfile true "Update data"
+// @Success 200 {object} models.Profile
+// @Failure 400 {object} map[string]any
+// @Failure 401 {object} map[string]any
+// @Failure 500 {object} map[string]any
+// @Router /v1/users/me [patch]
+func (h *UserHandler) UpdateCurrentUser(c fiber.Ctx) error {
+	var req models.UpdateProfile
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	if req == (models.UpdateProfile{}) {
+		return fiber.NewError(fiber.StatusBadRequest, "At least one field must be provided")
+	}
+	trimSpace(req.FirstName)
+	trimSpace(req.LastName)
+	if err := webutil.ValidateStruct(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	if err := h.userQueries.UpdateProfile(c.Context(), authz.From(c).UserID, req); err != nil {
+		return queryFailure(c, err, "User not found", "Failed to update user")
+	}
+	return h.respondWithProfile(c, "User updated successfully")
+}
+
+func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
+	principal := authz.From(c)
+	profile, err := h.userQueries.GetProfile(c.Context(), principal.OrgID, principal.UserID)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, "User not found", nil)
-		}
-		log.Error().Err(err).Str("user_id", userID).Msg("Failed to get user")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get user", nil)
+		return queryFailure(c, err, "User not found", "Failed to get user")
 	}
-	if user == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "User not found", nil)
-	}
-
-	// Return user data (without sensitive information like password)
-	return webutil.Response(c, fiber.StatusOK, "User retrieved successfully", map[string]any{
-		"id":         user.ID,
-		"account_id": user.AccountID,
-		"first_name": user.FirstName,
-		"last_name":  user.LastName,
-		"email":      user.Email,
-		"role":       user.Role,
-	})
+	return webutil.Response(c, fiber.StatusOK, message, profile)
 }
 
 // ChangePassword sets a new password. It ends all sessions of the user; the caller goes on
@@ -124,5 +142,6 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 // RegisterRoutes registers user routes
 func (h *UserHandler) RegisterRoutes(router fiber.Router) {
 	router.Get("/me", authz.Require(authz.ProfileManage), h.GetCurrentUser)
+	router.Patch("/me", authz.Require(authz.ProfileManage), h.UpdateCurrentUser)
 	router.Post("/me/password", authz.Require(authz.ProfileManage), h.ChangePassword)
 }

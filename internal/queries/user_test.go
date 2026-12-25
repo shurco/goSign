@@ -96,9 +96,9 @@ func TestCreateUser_PersonalOrganization(t *testing.T) {
 
 		var name, role string
 		err = pool.QueryRow(t.Context(), `
-			SELECT o.name, m.role FROM organization o JOIN organization_member m ON m.organization_id = o.id AND m.user_id = $2
-			WHERE o.id = $1 AND o.personal_user_id = $2
-		`, user.AccountID, user.ID).Scan(&name, &role)
+			SELECT o.name, m.role FROM organization o JOIN organization_member m ON m.organization_id = o.id AND m.user_id = $1
+			WHERE o.personal_user_id = $1
+		`, user.ID).Scan(&name, &role)
 		if err != nil {
 			t.Fatalf("personal organization of %s: %v", tt.email, err)
 		}

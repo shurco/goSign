@@ -132,7 +132,8 @@ func (q *WebhookQueries) DeleteWebhook(ctx context.Context, orgID, id string) er
 	return changeOne(ctx, q.pool, `DELETE FROM webhook WHERE id = $1 AND organization_id = $2`, id, orgID)
 }
 
-// EnabledWebhooksForEvent returns the enabled webhooks of the organization that want the event type.
+// EnabledWebhooksForEvent returns the enabled webhooks of the organization that want the event type,
+// none if it is archived: its signers still finish their documents.
 func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, orgID, eventType string) ([]models.Webhook, error) {
 	eventsJSON, err := json.Marshal([]string{eventType})
 	if err != nil {
@@ -144,6 +145,7 @@ func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, orgID, eve
 		FROM webhook
 		WHERE organization_id = $1
 		  AND enabled = true
+		  AND EXISTS (SELECT 1 FROM organization o WHERE o.id = organization_id AND o.archived_at IS NULL)
 		  AND (events @> $2::jsonb OR events @> '["*"]'::jsonb)
 		ORDER BY last_triggered_at ASC NULLS FIRST
 	`, orgID, string(eventsJSON))
