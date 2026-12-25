@@ -84,7 +84,7 @@ docker compose restart nginx
 - goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
 - For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Before you add it, close port 80 to everyone except the proxy: Docker can show visitors who come to that port directly, over IPv6 for example, with the same address, and they could then forge theirs.
 
-Without a proxy in front, visitors who come over IPv6 can all have the same address in the signing history, `10.21.0.1`, and the log does not warn about it.
+Without a proxy in front, visitors who come over IPv6 can all have the same address in the signing history, `10.21.0.1`, and the log does not warn about it. They also share the [request limits](docs/API_AUTHENTICATION.md#rate-limiting) of one client.
 
 ### First user and administrators
 
@@ -132,6 +132,8 @@ goSign sends two events, `submission.completed` and `submission.created`. The se
 
 Answer with a 2xx status within 10 seconds. After any other answer, or none, the worker tries again as often as for an [email](#email). Two answers end the delivery at once: a redirect, which goSign does not follow, and `410`, which also disables the webhook. After ten failed deliveries in a row the webhook is disabled too.
 
+The settings page cannot change a webhook. To enable a disabled one or give it another secret, delete it and create it again, or send `PUT /v1/settings/webhooks/:id` with `url`, `events`, `"enabled": true` and, for a new secret, `secret`.
+
 A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker makes two deliveries at a time for all organizations together, so receivers that do not answer delay the webhooks of others. More worker replicas help.
 
 ### Secrets in the database
@@ -165,13 +167,13 @@ Users with two-factor authentication cannot sign in now and cannot turn it off t
 
 ```bash
 docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
-UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE email = 'user@example.com';
+UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE lower(email COLLATE "C") = lower('user@example.com');
 SQL
 ```
 
 The answer is `UPDATE 1`, or `UPDATE 0` if no user has this address. The user then signs in with the password alone and can turn two-factor authentication on again.
 
-After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/admin/settings`. The secret of a webhook is entered again in the settings of its organization.
+After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/admin/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret.
 
 ### Services
 
@@ -240,7 +242,7 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
-`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). Enter the [secrets](#secrets-in-the-database) of the server and of the webhooks again after the upgrade: goSign does not use those that were stored without encryption. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
+`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). goSign does not use the [secrets](#secrets-in-the-database) that were stored without encryption. After the upgrade, enter those of the server again and create the [webhooks](#webhooks) again, or send their secrets with `PUT /v1/settings/webhooks/:id`. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
 
 When you enter the SMTP password, check the encryption and the sign-in on the same page. Settings from before this choice existed count as STARTTLS with PLAIN.
 
@@ -248,7 +250,7 @@ The copy of `.env` in the backup above was made before you added the key, so sav
 
 The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it.
 
-The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and ten failures in a row disable a webhook.
+The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and ten failures in a row disable a webhook. [Webhooks](#webhooks) tells how to enable it again.
 
 If you do not use our `compose.yaml` and nginx template, change your own setup too:
 
@@ -337,7 +339,7 @@ An API key can create signing links now. It can no longer manage API keys or mem
 
 An old version cannot work with the new database, so go back with the backup from the first block. Everything that happened after the upgrade is lost. The steps are for a backup of PostgreSQL 18.
 
-Get the old code and build its images. Then restore the settings, the database and the files:
+Get the old code and build its images. The next block overwrites `.env`, so save `GOSIGN_SECRET_KEY` from it first: you need the key for the next upgrade and for every dump of the new version. Then restore the settings, the database and the files:
 
 ```bash
 (

@@ -86,7 +86,7 @@ func TestSecrets_PlaintextPasswordIsNotConfigured(t *testing.T) {
 }
 
 // The operator turns 2FA off for one user with this statement of the README.
-const resetTwoFactor = `UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE email = 'user@example.com';`
+const resetTwoFactor = `UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE lower(email COLLATE "C") = lower('user@example.com');`
 
 // A 2FA secret that cannot be read never lets anybody in. The user gets in again only with the
 // help of the operator, and can still reset the password meanwhile.
@@ -123,7 +123,7 @@ func TestTwoFactor_UnreadableSecret(t *testing.T) {
 	if !strings.Contains(string(readme), resetTwoFactor) || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
 		t.Error("README has no section with the statement for the operator")
 	}
-	app.exec(t, strings.Replace(resetTwoFactor, "user@example.com", testutil.User1.Email, 1))
+	app.exec(t, strings.Replace(resetTwoFactor, "user@example.com", strings.ToUpper(testutil.User1.Email), 1))
 	enable(app.signIn(t, testutil.User1.Email, "user123"))
 
 	damage()
