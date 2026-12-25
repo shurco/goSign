@@ -11,26 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/notification"
 )
 
-// Mock notification provider for testing
-type mockNotificationProvider struct{}
-
-func (m *mockNotificationProvider) Send(ctx context.Context, notification *models.Notification) error {
-	return nil // Always succeed
-}
-
-func (m *mockNotificationProvider) Type() models.NotificationType {
-	return models.NotificationTypeEmail
-}
-
-// Create a mock notification service
-func createMockNotificationService() *notification.Service {
-	service := notification.NewService()
-	service.RegisterProvider(&mockNotificationProvider{})
-	return service
-}
+// emailNobody is an InvitationSender that always succeeds.
+func emailNobody(context.Context, string, string, string, map[string]any) error { return nil }
 
 // Mock repository for testing
 type mockRepository struct {
@@ -210,7 +194,7 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 				repo.submitters[submitter.ID] = submitter
 			}
 
-			service := NewService(repo, createMockNotificationService(), nil)
+			service := NewService(repo, emailNobody, nil)
 			err := service.Send(context.Background(), "org", submission.ID)
 
 			if tt.wantErr {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -77,6 +78,9 @@ func (a accessApp) send(t *testing.T, sender auth, method, path, body string, he
 	}
 	for i := 0; i+1 < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])
+		if headers[i] == "Host" {
+			req.Host = headers[i+1]
+		}
 	}
 	resp, err := a.Test(req, testutil.WaitForHandler)
 	if err != nil {
@@ -97,6 +101,24 @@ func (a accessApp) assert(t *testing.T, sender auth, method, path, body string, 
 	if got := a.send(t, sender, method, path, body); got.status != wantStatus || got.Code != wantCode {
 		t.Errorf("%s %s: %d %s, want %d %q", method, path, got.status, got.body, wantStatus, wantCode)
 	}
+}
+
+// useSMTP starts a mail server for the emails that go through mail.Send.
+func (a accessApp) useSMTP(t *testing.T) *testutil.SMTPServer {
+	t.Helper()
+
+	server := testutil.StartSMTP(t, &testutil.SMTPServer{TLS: "none"})
+	a.exec(t, `UPDATE setting SET value = jsonb_build_object('smtp_host', '127.0.0.1', 'smtp_port', $1::text,
+		'smtp_tls', 'none', 'smtp_auth', 'none', 'from_email', 'from@example.com') WHERE key = 'smtp'`, strconv.Itoa(server.Port))
+	return server
+}
+
+// useMail takes the emails of both ways to send them.
+func (a accessApp) useMail(t *testing.T) {
+	t.Helper()
+
+	a.useMailbox(t)
+	a.useSMTP(t)
 }
 
 // organization creates an organization of User1 where User2 has the role.

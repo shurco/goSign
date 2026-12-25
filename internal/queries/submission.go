@@ -94,6 +94,7 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id stri
 		SELECT
 			sub.id,
 			sub.template_id,
+			COALESCE((SELECT name FROM template WHERE id = sub.template_id), ''),
 			COALESCE(sub.created_by_user_id::text, ''),
 			sub.organization_id,
 			COALESCE(sub.locale, ''),
@@ -117,6 +118,7 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id stri
 	`, id, orgID).Scan(
 		&sub.ID,
 		&sub.TemplateID,
+		&sub.TemplateName,
 		&sub.CreatedByID,
 		&sub.OrganizationID,
 		&sub.Locale,

@@ -12,10 +12,10 @@ import (
 	"github.com/shurco/gosign/internal/testutil"
 )
 
-// Every query about webhooks, keys and e-mail templates refuses the id of another organization.
+// Every query about webhooks and keys refuses the id of another organization.
 func TestSettingsQueries_ForeignOrg(t *testing.T) {
 	pool := testutil.NewTestDB(t)
-	webhooks, keys, templates := NewWebhookQueries(pool), NewAPIKeyRepository(pool), &EmailTemplateQueries{Pool: pool}
+	webhooks, keys := NewWebhookQueries(pool), NewAPIKeyRepository(pool)
 	owner, foreign := testutil.User1.OrganizationID, testutil.User2.OrganizationID
 
 	hook := &models.Webhook{OrganizationID: foreign, URL: "https://hook.example", Events: []string{"*"}, Enabled: true}
@@ -26,19 +26,14 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 	if err := keys.Create(t.Context(), owner, key); err != nil {
 		t.Fatalf("create key: %v", err)
 	}
-	template := &models.EmailTemplate{OrganizationID: &foreign, Name: "private", Content: "original"}
-	if err := templates.CreateEmailTemplate(t.Context(), owner, template); err != nil {
-		t.Fatalf("create template: %v", err)
-	}
-	if hook.OrganizationID != owner || key.OrganizationID != owner || *template.OrganizationID != owner {
+	if hook.OrganizationID != owner || key.OrganizationID != owner {
 		t.Error("the model chose the organization, want the parameter")
 	}
 
 	snapshot := func() (data string) {
 		t.Helper()
 		err := pool.QueryRow(t.Context(), `
-			SELECT concat_ws(E'\n', (SELECT string_agg(w::text, E'\n') FROM webhook w), (SELECT string_agg(k::text, E'\n') FROM api_key k),
-				(SELECT string_agg(e::text, E'\n' ORDER BY id) FROM email_template e))
+			SELECT concat_ws(E'\n', (SELECT string_agg(w::text, E'\n') FROM webhook w), (SELECT string_agg(k::text, E'\n') FROM api_key k))
 		`).Scan(&data)
 		if err != nil {
 			t.Fatalf("read data: %v", err)
@@ -52,15 +47,10 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 		"UpdateWebhook": func() error {
 			return webhooks.UpdateWebhook(t.Context(), foreign, &models.Webhook{ID: hook.ID, URL: "https://stolen.example"})
 		},
-		"DeleteWebhook":        func() error { return webhooks.DeleteWebhook(t.Context(), foreign, hook.ID) },
-		"UpdateLastUsed":       func() error { return keys.UpdateLastUsed(t.Context(), foreign, key.ID, time.Now()) },
-		"SetEnabled":           func() error { return keys.SetEnabled(t.Context(), foreign, key.ID, false) },
-		"Delete":               func() error { return keys.Delete(t.Context(), foreign, key.ID) },
-		"GetEmailTemplateByID": func() error { _, err := templates.GetEmailTemplateByID(t.Context(), foreign, template.ID); return err },
-		"UpdateEmailTemplate": func() error {
-			return templates.UpdateEmailTemplate(t.Context(), foreign, template.ID, &models.EmailTemplate{Content: "stolen"})
-		},
-		"DeleteEmailTemplate": func() error { return templates.DeleteEmailTemplate(t.Context(), foreign, template.ID) },
+		"DeleteWebhook":  func() error { return webhooks.DeleteWebhook(t.Context(), foreign, hook.ID) },
+		"UpdateLastUsed": func() error { return keys.UpdateLastUsed(t.Context(), foreign, key.ID, time.Now()) },
+		"SetEnabled":     func() error { return keys.SetEnabled(t.Context(), foreign, key.ID, false) },
+		"Delete":         func() error { return keys.Delete(t.Context(), foreign, key.ID) },
 	} {
 		if err := call(); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("%s: %v, want no rows", name, err)
@@ -90,28 +80,6 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 				t.Errorf("%s(%s) = %d, %v, want %d", name, orgID, got, err, want)
 			}
 		}
-	}
-}
-
-// Nobody changes a system template through an organization, also with an empty one.
-func TestSystemEmailTemplate_ReadOnly(t *testing.T) {
-	q := &EmailTemplateQueries{Pool: testutil.NewTestDB(t)}
-	org := testutil.User1.OrganizationID
-	system, err := q.GetEmailTemplate(t.Context(), "", "invitation", "en")
-	if err != nil {
-		t.Fatalf("get system template: %v", err)
-	}
-
-	for _, orgID := range []string{org, ""} {
-		if err := q.UpdateEmailTemplate(t.Context(), orgID, system.ID, &models.EmailTemplate{Content: "stolen"}); err == nil {
-			t.Errorf("organization %q changed a system template", orgID)
-		}
-		if err := q.DeleteEmailTemplate(t.Context(), orgID, system.ID); err == nil {
-			t.Errorf("organization %q deleted a system template", orgID)
-		}
-	}
-	if got, err := q.GetEmailTemplateByID(t.Context(), org, system.ID); err != nil || got.Content != system.Content {
-		t.Errorf("system template = %v, %v, want it unchanged", got, err)
 	}
 }
 

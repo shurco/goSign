@@ -155,3 +155,87 @@ it("creates an API key without an end", async () => {
 
   expect(changes[0].body).toEqual({ name: "CI" });
 });
+
+describe("the emails of the organization", () => {
+  const text = (name: string, locale: string, custom = false, editable = true): object => ({
+    name,
+    locale,
+    subject: name === "base" ? undefined : `${name} ${locale}`,
+    content: `text of ${name} ${locale}`,
+    custom,
+    editable,
+    updated_at: custom ? "2026-12-25T00:00:00Z" : undefined
+  });
+  const templates = [
+    text("base", "en"),
+    text("base", "ru"),
+    text("invitation", "en", true),
+    text("invitation", "ru"),
+    text("verify_email", "en", false, false)
+  ];
+  const content = (): HTMLTextAreaElement => document.querySelector("textarea")!;
+  const subject = (): HTMLInputElement | null =>
+    document.querySelector('input[placeholder="Email subject (optional)"]');
+  const press = async (title: string, row: number): Promise<void> => {
+    document.querySelectorAll<HTMLButtonElement>(`button[title="${title}"]`)[row].click();
+    await settle();
+  };
+
+  beforeEach(async () => {
+    answer = () => json({ data: { templates } });
+    await open(EmailTemplates);
+  });
+
+  it("shows those of one language that can be changed", async () => {
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(document.body.textContent).toContain("invitation en");
+    expect(document.body.textContent).not.toContain("verify_email");
+    expect(document.body.textContent).not.toContain("Invalid Date");
+    expect(document.querySelectorAll('button[title="Restore the built-in text"]')).toHaveLength(1);
+
+    await click("Русский");
+    expect(document.body.textContent).toContain("invitation ru");
+    expect(document.querySelectorAll('button[title="Restore the built-in text"]')).toHaveLength(0);
+  });
+
+  it("replaces one in the language that is chosen in the form", async () => {
+    await press("Edit", 1);
+    expect(content().value).toBe("text of invitation en");
+    [...document.querySelectorAll("button")].findLast((b) => b.textContent?.trim() === "Русский")!.click();
+    await settle();
+    expect(content().value).toBe("text of invitation ru");
+    expect(subject()!.value).toBe("invitation ru");
+    await type("textarea", "new text");
+
+    answer = () => json({ message: "line 2: {{.Name}} is not a variable", code: "email_template_invalid" }, 400);
+    await click("Submit");
+    expect(alert).toHaveBeenLastCalledWith(expect.stringContaining("line 2: {{.Name}} is not a variable"));
+    expect(content().value).toBe("new text");
+    answer = () => json({ message: "Internal server error", code: "internal" }, 500);
+    await click("Submit");
+    expect(alert).toHaveBeenLastCalledWith("Failed to save template");
+
+    answer = () => json({ data: { templates } });
+    await click("Submit");
+    expect(changes.at(-1)).toEqual({
+      method: "PUT",
+      url: "/v1/settings/email/templates/invitation?locale=ru",
+      body: { subject: "invitation ru", content: "new text" }
+    });
+    expect(document.querySelector("textarea")).toBeNull();
+  });
+
+  it("has no subject for the frame", async () => {
+    await press("Edit", 0);
+    expect(content().value).toBe("text of base en");
+    expect(subject()).toBeNull();
+  });
+
+  it("restores the built-in text", async () => {
+    await press("Restore the built-in text", 0);
+    expect(changes).toEqual([
+      { method: "DELETE", url: "/v1/settings/email/templates/invitation?locale=en", body: undefined }
+    ]);
+    expect(alert).not.toHaveBeenCalled();
+  });
+});

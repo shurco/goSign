@@ -109,6 +109,31 @@ func TestPublicLinks(t *testing.T) {
 	}
 }
 
+// The link in an invitation has the address from GOSIGN_APP_URL, whatever a request says, and the
+// email has the texts and the names of the organization that sends it.
+func TestMailSend_HostHeaderIgnored(t *testing.T) {
+	app := appWithFiles(t)
+	server := app.useSMTP(t)
+	admin := as(t, testutil.AdminUser, "")
+	app.assert(t, admin, http.MethodPut, "/v1/settings/email/templates/invitation?locale=en",
+		`{"content":"{{define \"content\"}}{{.DocumentName}} of {{.SenderName}} for {{.RecipientName}}: {{.SigningLink}} !{{end}}"}`, http.StatusOK, "")
+	app.exec(t, `UPDATE organization SET name = 'Acme' WHERE id = $1`, testutil.AdminUser.OrganizationID)
+	app.exec(t, `UPDATE template SET name = 'Lease' WHERE id = $1`, fixtureTemplate)
+	doc := app.newDocument(t, admin, fixtureTemplate, 3)
+	app.exec(t, `UPDATE submitter SET name = 'Ann', email = 'ann@example.com' WHERE id = $1`, doc.Links[1].ID)
+
+	got := app.send(t, admin, http.MethodPost, "/v1/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`,
+		"Host", "evil.test", "X-Forwarded-Host", "evil.test", "X-Forwarded-Proto", "http", "Origin", "http://evil.test")
+	mails := server.Mails()
+	if got.status != http.StatusOK || len(mails) != 1 {
+		t.Fatalf("resend: %d %s, %d emails, want one", got.status, got.body, len(mails))
+	}
+	text := strings.ReplaceAll(mails[0].Data, "=\n", "") // the end of a line that was too long
+	if want := "Lease of Acme for Ann: " + testAppURL + "/s/" + doc.Links[1].Slug + " !"; mails[0].To != "ann@example.com" || !strings.Contains(text, want) || strings.Contains(text, "evil.test") {
+		t.Errorf("email to %s: %s, want %q", mails[0].To, text, want)
+	}
+}
+
 // Older versions stored the address of a request with the document. Anybody could choose it.
 func TestPublicLinks_StoredAddress(t *testing.T) {
 	app := appWithFiles(t)

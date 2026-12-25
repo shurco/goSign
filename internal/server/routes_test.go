@@ -179,7 +179,7 @@ func assertRights(t *testing.T, sender string) {
 		if !r.allowed(sender) {
 			continue
 		}
-		app.useMailbox(t) // the settings of the server replace it
+		app.useMail(t) // the settings of the server replace it
 		got, refusal := send(i), refusedByEnvironment[r.method+" "+r.path]
 		switch {
 		case refusal != "":
@@ -213,9 +213,10 @@ func (a accessApp) sendForeign(t *testing.T, r foreignRequest, sender string, fo
 	if rest, ok := strings.CutPrefix(body, `{"`); ok {
 		body = `{"organization_id":"` + id + `","` + rest
 	}
-	path += "?organization_id=" + id
+	path, query, _ := strings.Cut(r.stand.fill(t, path, sender), "?")
+	path += "?organization_id=" + id + "&" + query
 
-	got := a.send(t, r.stand.auth(t, sender), r.method, r.stand.fill(t, path, sender), r.stand.fill(t, body, sender), "X-Organization-ID", id)
+	got := a.send(t, r.stand.auth(t, sender), r.method, path, r.stand.fill(t, body, sender), "X-Organization-ID", id)
 	if strings.Contains(got.body, foreign.mark) {
 		t.Errorf("%s %s, foreign %s: %d %s shows the foreign organization", r.method, r.path, r.object, got.status, got.body)
 	}
@@ -233,7 +234,7 @@ func TestRoutes_ForeignOrg404(t *testing.T) {
 		"owner of both": {"owner", `INSERT INTO organization_member (organization_id, user_id, role) VALUES ('` + foreign.id("organization") + `', '{owner}', 'owner')`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			app.useMailbox(t) // the settings of the server replace it
+			app.useMail(t) // the settings of the server replace it
 			var toForeign, toOwn []foreignRequest
 			for i, s := range standPerRow(newStand) {
 				r := privateRoutes[i]

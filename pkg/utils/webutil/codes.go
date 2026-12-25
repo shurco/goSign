@@ -26,6 +26,8 @@ const (
 	CodeSMTPAuthInsecure        = "smtp_auth_insecure"
 	CodeSMTPPasswordRequired    = "smtp_password_required"
 	CodeSMTPFailed              = "smtp_failed"
+	CodeEmailTemplateInvalid    = "email_template_invalid"
+	CodeEmailTemplateProtected  = "email_template_protected"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.

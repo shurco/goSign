@@ -19,7 +19,6 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/notification"
 )
 
 type link struct {
@@ -202,20 +201,14 @@ func TestSubmitters_OthersCannotSign(t *testing.T) {
 	}
 }
 
-type sentMail struct{}
-
-func (sentMail) Type() models.NotificationType                    { return models.NotificationTypeEmail }
-func (sentMail) Send(context.Context, *models.Notification) error { return nil }
-
-// The handlers run with a mail provider that works: without one, resend can only fail.
+// The handlers run with a mail server that works: without one, resend can only fail.
 func TestDocuments_ActionsStoreEvents(t *testing.T) {
 	app := newAccessApp(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 
-	mail := notification.NewService()
-	mail.RegisterProvider(sentMail{})
+	works := func(context.Context, string, string, string, map[string]any) error { return nil }
 	repo := queries.NewSubmissionRepository(app.pool)
-	service := submission.NewService(repo, mail, nil)
+	service := submission.NewService(repo, works, nil)
 	actions := accessApp{App: fiber.New(), pool: app.pool}
 	actions.Use(testutil.AuthMiddleware(testutil.AdminUser))
 	api.NewSubmissionHandler(repo, service).RegisterRoutes(actions.Group("/submissions"))

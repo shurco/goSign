@@ -1,0 +1,23 @@
+Subject: [[invitation.subject]]
+
+{{define "content"}}
+<p>[[greeting]]</p>
+
+<p>[[invitation.intro]] <strong>{{.DocumentName}}</strong></p>
+
+{{if .CustomMessage}}
+<p>{{.CustomMessage}}</p>
+{{end}}
+
+<p>[[invitation.action]]</p>
+
+<p style="text-align: center;">
+    <a href="{{.SigningLink}}" class="button">[[sign_document]]</a>
+</p>
+
+{{if .ExpiresAt}}
+<p><small>[[expires]]</small></p>
+{{end}}
+
+<p>[[invitation.questions]]</p>
+{{end}}

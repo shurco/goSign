@@ -11,7 +11,7 @@ goSign is under development. Read this before you put real documents into it:
 
 Other limits you will meet:
 
-- goSign does not email the signing links that you create. You copy them and send them yourself. There are two exceptions. A signer who enters a missing name and email gets an email with the link. The API calls `send`, `bulk` and `resend` email the signers too, but these emails have a subject and nothing else.
+- goSign does not email the signing links that you create. You copy them and send them yourself. There are two exceptions. A signer who enters a missing name and email gets an email with the link. The API calls `send`, `bulk` and `resend` email the signers too.
 - The signing order is saved but not enforced.
 - An edit to a template also changes documents that were already sent for signing.
 - Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
@@ -112,6 +112,8 @@ An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port,
 | None | 25, 1025 | Sends without encryption, for a mail server on the same machine or network. A password is refused. |
 
 With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
+
+The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the completion notice and their common frame at `/settings/email/templates`. So far only the invitations from `send`, `bulk` and `resend` use these texts. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
 
 **Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server.
 
@@ -218,6 +220,8 @@ After the start:
 - The webhooks of an organization get only the events of its own submissions.
 - PostgreSQL logs a warning for memberships, invitations, favorites and MaxMind keys that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`.
 
+The migration `20261225000005_mail_templates` removes the built-in email templates from the database, because their texts are part of the program now. Templates of organizations stay. If the table has a template that belongs to no organization and did not come with goSign, the migration stops, and the message tells how to find it.
+
 The case of letters no longer matters in the email address of a user. If two users have addresses that differ only in the case, the migration `20261225000001_user_email_case` stops and names them, and the server does not start. Change or delete all but one in the database and start again.
 
 Programs that use the API have to change these addresses. The old ones answer 404.
@@ -242,6 +246,7 @@ Programs that use the API have to change these addresses. The old ones answer 40
 | `GET /v1/templates/favorites` | `GET /v1/templates?favorites=true` |
 | `POST /v1/templates/empty` | `POST /v1/templates` |
 | `POST /v1/templates/clone` | `POST /v1/templates/:id/copy` |
+| `POST /v1/settings/email/templates`, `PUT` and `DELETE /v1/settings/email/templates/:id` | `PUT` and `DELETE /v1/settings/email/templates/:name?locale=` |
 | `GET /v1/submissions`, `GET /v1/submitters` | `GET /v1/signing-links` |
 | `POST /v1/submissions` | `POST /v1/signing-links` |
 | `PUT` and `DELETE /v1/submissions/:id`, `POST /v1/submitters`, `PUT` and `DELETE /v1/submitters/:id` | None |
@@ -261,6 +266,7 @@ These answers changed:
 | Webhooks | The secret is never returned. `PUT` without `secret` keeps the stored one |
 | `GET /v1/signing-links`, `/v1/signing-links/:id`, `/v1/submitters/:id` | A viewer gets no signing links and no `slug` |
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
+| `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
 | Signing, declining or `update` of a submission that is finished for this signer, and `resend` to a signer who has completed or declined | 409 |
 | `GET /v1/public/sign/:slug` of a finished or declined submission | Only the names, the status, the dates and the address of the finished document |
@@ -377,7 +383,7 @@ The server keeps uploaded and finished files next to its binary, so here they ar
 
 The worker is optional. Build it with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment. Without it, goSign cannot tell a signer's location from the IP address.
 
-`compose.dev.yaml` also has Mailpit, but goSign cannot send mail to it: Mailpit runs there without TLS.
+`compose.dev.yaml` also has Mailpit, which shows the emails at http://localhost:8025 and delivers nothing. In the SMTP settings enter the port 1025, the encryption None and the sign-in None.
 
 ### Frontend
 
@@ -531,8 +537,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET | `/v1/submissions/:id` | One submission |
 | GET | `/v1/submitters/:id` | One signer |
 | POST | `/v1/submissions/expire` | Close a submission: nobody can sign it any more |
-| POST | `/v1/submissions/bulk` | Create a submission for each person of a list. With `"signing_mode": "parallel"` it also emails them. The emails have a subject and nothing else |
-| POST | `/v1/submissions/send`, `/v1/submitters/resend` | Email the signers of a submission, or one signer. The emails have a subject and nothing else |
+| POST | `/v1/submissions/bulk` | Create a submission for each person of a list. With `"signing_mode": "parallel"` it also emails them |
+| POST | `/v1/submissions/send`, `/v1/submitters/resend` | Email the signers of a submission, or one signer |
 
 ### Signer, no account needed
 
@@ -555,9 +561,9 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks |
 | GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. Answers never contain its secret |
 | GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. They are saved, but not shown to signers |
-| GET, POST | `/v1/settings/email/templates` | List or create email templates. They are saved, but not used in emails |
-| GET | `/v1/settings/email/templates/:name` | Read an email template |
-| PUT, DELETE | `/v1/settings/email/templates/:id` | Change or delete an own email template |
+| GET | `/v1/settings/email/templates` | All emails in all languages |
+| GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
+| PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder` or `completed` in one language, or go back to the built-in one |
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
@@ -588,6 +594,7 @@ internal/
   handlers/              HTTP handlers: api (needs a login) and public
   routes/                route registration
   queries/               database queries
+  mail/                  SMTP and the texts of the emails
   services/              signing, final document, email, webhooks
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists

@@ -429,6 +429,8 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 | `current_password_invalid` | Change of the password, 2FA |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
 | `webhook_url_forbidden` | Creating or changing a webhook: the address is not `http` or `https`, has a user name or a password, or leads into the internal network |
+| `email_template_invalid` | Replacing the text of an email: it has a mistake. The message names it, with the line if there is one |
+| `email_template_protected` | Replacing or restoring an email for signing in: its text cannot be changed |
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
