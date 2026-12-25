@@ -106,28 +106,25 @@ func (q *WebhookQueries) CreateWebhook(ctx context.Context, orgID string, webhoo
 	return nil
 }
 
-// WebhookPatch is a change of a webhook. A nil secret keeps the stored one.
-type WebhookPatch struct {
-	URL     string
-	Events  []string
-	Secret  *string
-	Enabled bool
-}
-
-// UpdateWebhook changes a webhook of the organization and returns the stored one,
-// pgx.ErrNoRows if the organization has no such webhook.
-func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID, id string, patch WebhookPatch) (*models.Webhook, error) {
-	eventsJSON, err := json.Marshal(patch.Events)
+// UpdateWebhook changes a webhook of the organization and fills the model with the stored row,
+// pgx.ErrNoRows if the organization has no such webhook. An empty secret keeps the stored one.
+func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error {
+	eventsJSON, err := json.Marshal(webhook.Events)
 	if err != nil {
-		return nil, fmt.Errorf("queries: update webhook: %w", err)
+		return fmt.Errorf("queries: update webhook: %w", err)
 	}
 
-	return scanWebhook(q.pool.QueryRow(ctx, `
+	stored, err := scanWebhook(q.pool.QueryRow(ctx, `
 		UPDATE webhook
-		SET url = $3, events = $4::jsonb, secret = COALESCE($5, secret), enabled = $6, updated_at = NOW()
+		SET url = $3, events = $4::jsonb, secret = COALESCE(NULLIF($5, ''), secret), enabled = $6, updated_at = NOW()
 		WHERE id = $1 AND organization_id = $2
 		RETURNING `+webhookColumns+`
-	`, id, orgID, patch.URL, string(eventsJSON), patch.Secret, patch.Enabled))
+	`, webhook.ID, orgID, webhook.URL, string(eventsJSON), webhook.Secret, webhook.Enabled))
+	if err != nil {
+		return err
+	}
+	*webhook = *stored
+	return nil
 }
 
 // DeleteWebhook removes a webhook, pgx.ErrNoRows if the organization has no such webhook.

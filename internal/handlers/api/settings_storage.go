@@ -42,34 +42,28 @@ func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
 	}
 
-	// Get current storage settings
-	currentSettings, err := h.settingQueries.GetGlobalSetting(c.Context(), "storage")
-	if err != nil {
-		currentSettings = make(map[string]any)
-	}
-
-	// Update settings (local storage uses fixed path ./lc_uploads, base_path not stored)
-	currentSettings["provider"] = req.Provider
+	// Only what the request has: the other fields stay
+	// (local storage uses fixed path ./lc_uploads, base_path not stored)
+	patch := map[string]any{"provider": req.Provider}
 	if req.Bucket != "" {
-		currentSettings["bucket"] = req.Bucket
+		patch["bucket"] = req.Bucket
 	}
 	if req.Region != "" {
-		currentSettings["region"] = req.Region
+		patch["region"] = req.Region
 	}
 	if req.Endpoint != "" {
-		currentSettings["endpoint"] = req.Endpoint
+		patch["endpoint"] = req.Endpoint
 	}
 	if req.AccessKeyID != "" {
-		currentSettings["access_key_id"] = req.AccessKeyID
+		patch["access_key_id"] = req.AccessKeyID
 	}
 	if req.SecretAccessKey != "" {
-		currentSettings["secret_access_key"] = req.SecretAccessKey
+		patch["secret_access_key"] = req.SecretAccessKey
 	}
 
 	// Save to database
-	if err := h.settingQueries.UpdateGlobalSetting(c.Context(), "storage", currentSettings, "storage"); err != nil {
-		log.Error().Err(err).Msg("Failed to save storage settings to database")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to save settings", nil)
+	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), "storage", patch, "storage"); err != nil {
+		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 
 	log.Info().Str("provider", req.Provider).Msg("Storage settings updated in database")

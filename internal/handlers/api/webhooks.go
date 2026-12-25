@@ -7,7 +7,6 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -17,7 +16,7 @@ type WebhookStore interface {
 	ListWebhooks(ctx context.Context, orgID string) ([]models.Webhook, error)
 	GetWebhook(ctx context.Context, orgID, id string) (*models.Webhook, error)
 	CreateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error
-	UpdateWebhook(ctx context.Context, orgID, id string, patch queries.WebhookPatch) (*models.Webhook, error)
+	UpdateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error
 	DeleteWebhook(ctx context.Context, orgID, id string) error
 }
 
@@ -33,11 +32,11 @@ func NewWebhookHandler(store WebhookStore) *WebhookHandler {
 	return &WebhookHandler{store: store}
 }
 
-// webhookRequest is the create/update payload. An update without a secret keeps the stored one.
+// webhookRequest is the create/update payload. An update with an empty secret keeps the stored one.
 type webhookRequest struct {
 	URL     string   `json:"url"`
 	Events  []string `json:"events"`
-	Secret  *string  `json:"secret"`
+	Secret  string   `json:"secret"`
 	Enabled *bool    `json:"enabled"`
 }
 
@@ -122,10 +121,8 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	webhook := &models.Webhook{
 		URL:     req.URL,
 		Events:  req.Events,
+		Secret:  req.Secret,
 		Enabled: req.enabledOrDefault(),
-	}
-	if req.Secret != nil {
-		webhook.Secret = *req.Secret
 	}
 	if err := h.store.CreateWebhook(c.Context(), authz.From(c).OrgID, webhook); err != nil {
 		return queryFailure(c, err, webhookNotFound, "Failed to create webhook")
@@ -136,7 +133,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 
 // Update updates an existing webhook
 // @Summary Update webhook
-// @Description Updates a webhook by ID. The secret is write-only: without it the stored one stays.
+// @Description Updates a webhook by ID. The secret is write-only: an empty one keeps the stored one.
 // @Tags webhooks
 // @Accept json
 // @Produce json
@@ -157,13 +154,14 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, msg, nil)
 	}
 
-	webhook, err := h.store.UpdateWebhook(c.Context(), authz.From(c).OrgID, c.Params("id"), queries.WebhookPatch{
+	webhook := &models.Webhook{
+		ID:      c.Params("id"),
 		URL:     req.URL,
 		Events:  req.Events,
 		Secret:  req.Secret,
 		Enabled: req.enabledOrDefault(),
-	})
-	if err != nil {
+	}
+	if err := h.store.UpdateWebhook(c.Context(), authz.From(c).OrgID, webhook); err != nil {
 		return queryFailure(c, err, webhookNotFound, "Failed to update webhook")
 	}
 

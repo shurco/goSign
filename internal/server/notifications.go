@@ -15,7 +15,7 @@ func initNotificationService(settingQueries *queries.SettingQueries) *notificati
 	svc := notification.NewService()
 	ctx := context.Background()
 
-	if smtpMap, err := settingQueries.GetGlobalSetting(ctx, "smtp"); err == nil && utils.GetStringFromMap(smtpMap, "provider", "") == "smtp" {
+	if smtpMap, err := settingQueries.GetGlobalSetting(ctx, "smtp"); err == nil && utils.GetStringFromMap(smtpMap, "provider", "smtp") == "smtp" {
 		port, _ := strconv.Atoi(utils.GetStringFromMap(smtpMap, "smtp_port", "1025"))
 		if port == 0 {
 			port = 1025

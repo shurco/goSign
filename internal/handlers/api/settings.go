@@ -1,8 +1,6 @@
 package api
 
 import (
-	"strings"
-
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
@@ -97,7 +95,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 				}
 				if licenseKey := utils.GetStringFromMap(geolocMap, "maxmind_license_key", ""); licenseKey != "" {
 					if geolocSettings, ok := safSettings["geolocation"].(map[string]any); ok {
-						geolocSettings["maxmind_license_key_masked"] = maskSecretFirstLast4(licenseKey)
+						geolocSettings["maxmind_license_key_masked"] = maskSecret(licenseKey)
 					}
 				}
 			}
@@ -133,17 +131,13 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "settings", safSettings)
 }
 
-// maskSecretFirstLast4 returns the first 4 and last 4 characters of a secret.
-// Example: "abcd1234WXYZ" -> "abcd…WXYZ"
-func maskSecretFirstLast4(secret string) string {
-	secret = strings.TrimSpace(secret)
-	if len(secret) == 0 {
-		return ""
-	}
+// maskSecret shows only the last 4 characters of a secret, and nothing of a short one.
+// Example: "abcd1234WXYZ" -> "…WXYZ"
+func maskSecret(secret string) string {
 	if len(secret) <= 8 {
-		return strings.Repeat("*", len(secret))
+		return "…"
 	}
-	return secret[:4] + "…" + secret[len(secret)-4:]
+	return "…" + secret[len(secret)-4:]
 }
 
 func (h *SettingsHandler) RegisterRoutes(router fiber.Router) {

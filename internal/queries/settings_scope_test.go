@@ -50,8 +50,7 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 	for name, call := range map[string]func() error{
 		"GetWebhook": func() error { _, err := webhooks.GetWebhook(t.Context(), foreign, hook.ID); return err },
 		"UpdateWebhook": func() error {
-			_, err := webhooks.UpdateWebhook(t.Context(), foreign, hook.ID, WebhookPatch{URL: "https://stolen.example"})
-			return err
+			return webhooks.UpdateWebhook(t.Context(), foreign, &models.Webhook{ID: hook.ID, URL: "https://stolen.example"})
 		},
 		"DeleteWebhook":        func() error { return webhooks.DeleteWebhook(t.Context(), foreign, hook.ID) },
 		"UpdateLastUsed":       func() error { return keys.UpdateLastUsed(t.Context(), foreign, key.ID, time.Now()) },

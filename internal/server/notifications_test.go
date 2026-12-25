@@ -18,7 +18,8 @@ import (
 )
 
 func TestInitNotificationService_Email(t *testing.T) {
-	settings := queries.NewSettingQueries(testutil.NewTestDB(t))
+	pool := testutil.NewTestDB(t)
+	settings := queries.NewSettingQueries(pool)
 	assertCanSend := func(step string, want bool) {
 		t.Helper()
 		if got := initNotificationService(settings).CanSend(models.NotificationTypeEmail); got != want {
@@ -38,12 +39,22 @@ func TestInitNotificationService_Email(t *testing.T) {
 			"smtp_pass":  "pass",
 			"from_email": "noreply@example.com",
 		}
-		delete(smtp, missing)
-		if err := settings.UpdateGlobalSetting(t.Context(), "smtp", smtp, "email"); err != nil {
+		if missing != "" {
+			smtp[missing] = ""
+		}
+		if _, err := settings.PatchGlobalSetting(t.Context(), "smtp", smtp, "email"); err != nil {
 			t.Fatalf("save settings: %v", err)
 		}
 		assertCanSend(fmt.Sprintf("missing %q", missing), missing == "")
 	}
+
+	// Settings saved without a provider work after a restart as they did when they were saved.
+	if _, err := pool.Exec(t.Context(), `
+		UPDATE setting SET value = (value || '{"smtp_pass":"pass"}') - 'provider' WHERE key = 'smtp'
+	`); err != nil {
+		t.Fatalf("remove provider: %v", err)
+	}
+	assertCanSend("no provider", true)
 }
 
 // A new installation has only the seeded settings: sign-up must refuse, not leave an unverified account.
@@ -95,7 +106,7 @@ func TestInitNotificationService_SMS(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("%T %v", tt.enabled, tt.enabled), func(t *testing.T) {
-			err := settings.UpdateGlobalSetting(t.Context(), "sms", map[string]any{
+			_, err := settings.PatchGlobalSetting(t.Context(), "sms", map[string]any{
 				"twilio_enabled":     tt.enabled,
 				"twilio_account_sid": "sid",
 				"twilio_auth_token":  "token",

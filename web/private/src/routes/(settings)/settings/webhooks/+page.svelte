@@ -15,7 +15,6 @@
     url: string;
     events: string[];
     enabled: boolean;
-    secret?: string;
   }
 
   let webhooks = $state<Webhook[]>([]);

@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/pkg/notification"
@@ -29,39 +28,32 @@ func (h *SettingsHandler) UpdateSMS(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
 	}
 
-	// Get current SMS settings
-	currentSettings, err := h.settingQueries.GetGlobalSetting(c.Context(), "sms")
-	if err != nil {
-		currentSettings = make(map[string]any)
-	}
-
-	// Update settings
-	currentSettings["twilio_enabled"] = req.TwilioEnabled
-
+	// Only what the request has: the other fields stay
+	patch := map[string]any{"twilio_enabled": req.TwilioEnabled}
 	if strings.TrimSpace(req.TwilioAccountSID) != "" {
-		currentSettings["twilio_account_sid"] = strings.TrimSpace(req.TwilioAccountSID)
+		patch["twilio_account_sid"] = strings.TrimSpace(req.TwilioAccountSID)
 	}
 	if strings.TrimSpace(req.TwilioFromNumber) != "" {
-		currentSettings["twilio_from_number"] = strings.TrimSpace(req.TwilioFromNumber)
+		patch["twilio_from_number"] = strings.TrimSpace(req.TwilioFromNumber)
 	}
 	// Only overwrite token if provided
 	if strings.TrimSpace(req.TwilioAuthToken) != "" {
-		currentSettings["twilio_auth_token"] = req.TwilioAuthToken
+		patch["twilio_auth_token"] = req.TwilioAuthToken
 	}
 
 	// Save to database
-	if err := h.settingQueries.UpdateGlobalSetting(c.Context(), "sms", currentSettings, "sms"); err != nil {
-		log.Error().Err(err).Msg("Failed to save SMS settings to database")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to save settings", nil)
+	stored, err := h.settingQueries.PatchGlobalSetting(c.Context(), "sms", patch, "sms")
+	if err != nil {
+		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 
 	// Update provider instance
 	if h.notificationSvc != nil {
 		h.notificationSvc.RegisterProvider(notification.NewSMSProvider(notification.TwilioConfig{
-			AccountSID: utils.GetStringFromMap(currentSettings, "twilio_account_sid", ""),
-			AuthToken:  utils.GetStringFromMap(currentSettings, "twilio_auth_token", ""),
-			FromNumber: utils.GetStringFromMap(currentSettings, "twilio_from_number", ""),
-			Enabled:    utils.GetBoolFromMap(currentSettings, "twilio_enabled", false),
+			AccountSID: utils.GetStringFromMap(stored, "twilio_account_sid", ""),
+			AuthToken:  utils.GetStringFromMap(stored, "twilio_auth_token", ""),
+			FromNumber: utils.GetStringFromMap(stored, "twilio_from_number", ""),
+			Enabled:    utils.GetBoolFromMap(stored, "twilio_enabled", false),
 		}))
 	}
 
