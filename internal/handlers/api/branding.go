@@ -26,7 +26,7 @@ func NewBrandingHandler(brandQueries *queries.BrandQueries) *BrandingHandler {
 
 // GetBranding returns current branding settings
 // @Summary Get branding settings
-// @Description Returns current account branding configuration
+// @Description Returns the branding settings of the organization
 // @Tags branding
 // @Produce json
 // @Success 200 {object} models.BrandingSettings
@@ -66,7 +66,7 @@ type UpdateBrandingSettingsRequest struct {
 
 // UpdateBranding updates branding settings
 // @Summary Update branding settings
-// @Description Updates account branding configuration, merging provided keys into stored settings
+// @Description Updates the branding settings of the organization, merging provided keys into stored settings
 // @Tags branding
 // @Accept json
 // @Produce json

@@ -70,7 +70,7 @@ type ResendRequest struct {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Router /api/submitters/resend [post]
+// @Router /v1/submitters/resend [post]
 func (h *SubmitterHandler) Resend(c fiber.Ctx) error {
 	var req ResendRequest
 	if err := c.Bind().JSON(&req); err != nil {

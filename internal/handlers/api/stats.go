@@ -40,7 +40,7 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 	)
 
 	// KISS: derive submission status from submitter statuses.
-	// This keeps logic consistent with /api/v1/signing-links list.
+	// This keeps logic consistent with the /v1/signing-links list.
 	err := h.pool.QueryRow(c.Context(), `
 		WITH own_submissions AS (
 			SELECT id

@@ -189,7 +189,8 @@ Content-Type: application/json
   "data": {
     "key": "abc123...xyz",  // Save this value!
     "api_key": {
-      "id": "key_123",
+      "id": "uuid",
+      "organization_id": "uuid",
       "name": "Production Integration",
       "enabled": true,
       "expires_at": "2025-01-01T00:00:00Z",
@@ -210,7 +211,7 @@ A key works in the organization it was created in. It can:
 - manage webhooks, branding and email templates
 - read the organization and its members
 
-A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, favorites, 2FA). These answer 403.
+A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, the list of organizations, favorites, 2FA). These answer 403.
 
 A document that a key creates has no author. The list of documents, the counters, the events and the finished PDF cover the whole organization, for keys and for members.
 
@@ -346,13 +347,22 @@ type Principal struct {
 }
 ```
 
-The table in `internal/authz/policy.go` lists who may do what. A role that is too low answers 403.
+| Right | Viewer | Member | Administrator | Owner | API key |
+| --- | --- | --- | --- | --- | --- |
+| Read templates, submissions, events, counters, the organization and its members | yes | yes | yes | yes | yes |
+| Create, change and delete templates and folders. Create, send and expire submissions | no | yes | yes | yes | yes |
+| See the signing links | no | yes | yes | yes | yes |
+| Webhooks, branding, email templates | no | no | yes | yes | yes |
+| Change the organization | no | no | yes | yes | no |
+| Invite, change and remove members and viewers | no | no | yes | yes | no |
+| Manage API keys | no | no | yes | yes | no |
+| Invite, change and remove administrators and owners | no | no | no | yes | no |
+| Delete the organization | no | no | no | yes | no |
+| Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
-## Migration Notes
+A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
 
-### For Existing Users
-- JWT authentication works as before
-- API keys are a new feature, requires creation through UI/API
+The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
 
 ### For Developers
 - Protect a route with `authz.Require(action)` after `middleware.Protected()`
@@ -411,12 +421,16 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 | `invalid_2fa_code` | Sign-in, 2FA |
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up |
-| `email_not_configured` | Sign-up, forgotten password |
+| `email_not_configured` | Sign-up, forgotten password, invitations |
+| `already_member` | Invitation of a person who is in the organization |
+| `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
+| `invitation_email_mismatch` | The invitation is for another address |
 | `token_invalid` | Refresh, email verification, password reset |
 | `current_password_invalid` | Change of the password, 2FA |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
+| `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
 
 ## Email Verification
 

@@ -76,7 +76,7 @@ type memberRoleRequest struct {
 
 // UpdateMemberRole updates a member's role in the current organization
 // @Summary Update member role
-// @Description Update a member's role (administrators and owners). Only an owner gives or takes the roles of administrators and owners. The last owner answers 409 last_owner
+// @Description Update a member's role (administrators and owners). Only an owner gives or takes the roles of administrators and owners. The last owner answers 409 last_owner, the person of a personal organization 409 personal_organization
 // @Tags members
 // @Accept json
 // @Produce json
@@ -121,7 +121,7 @@ func (h *MemberHandler) UpdateMemberRole(c fiber.Ctx) error {
 
 // RemoveOrganizationMember removes a member from the current organization. Everybody may leave it.
 // @Summary Remove member or leave
-// @Description Remove a member (administrators and owners), or leave the organization with the own member id. The last owner answers 409 last_owner
+// @Description Remove a member (administrators and owners), or leave the organization with the own member id. The last owner answers 409 last_owner, the person of a personal organization 409 personal_organization
 // @Tags members
 // @Produce json
 // @Param member_id path string true "Member ID"

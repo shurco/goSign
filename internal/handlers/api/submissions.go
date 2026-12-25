@@ -61,7 +61,7 @@ type SendRequest struct {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Router /api/submissions/send [post]
+// @Router /v1/submissions/send [post]
 func (h *SubmissionHandler) Send(c fiber.Ctx) error {
 	var req SendRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -107,7 +107,7 @@ type SubmitterBulkData struct {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Router /api/submissions/bulk [post]
+// @Router /v1/submissions/bulk [post]
 func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 	var req BulkCreateRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -180,7 +180,7 @@ type ExpireRequest struct {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Router /api/submissions/expire [post]
+// @Router /v1/submissions/expire [post]
 func (h *SubmissionHandler) Expire(c fiber.Ctx) error {
 	var req ExpireRequest
 	if err := c.Bind().JSON(&req); err != nil {

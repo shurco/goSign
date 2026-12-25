@@ -17,7 +17,7 @@ go install github.com/swaggo/swag/cmd/swag@latest
 ### Generate
 
 ```bash
-swag init -g cmd/server/main.go -o /tmp/gosign-swagger --parseDependency --parseInternal
+swag init -g cmd/server/docs.go -o /tmp/gosign-swagger --parseDependency --parseInternal
 ```
 
 This produces `swagger.json` / `swagger.yaml` in the output directory. View it with any OpenAPI viewer, for example:
@@ -39,7 +39,7 @@ The generated directory is a build artifact — do not commit it.
 // @title goSign API
 // @description API for goSign digital document signing platform
 // @host localhost:8088
-// @BasePath /v1
+// @BasePath /
 // @securityDefinitions.apikey BearerAuth
 // @in header
 // @name Authorization
@@ -63,7 +63,7 @@ The generated directory is a build artifact — do not commit it.
 // @Failure      401 {object} map[string]any "Unauthorized"
 // @Failure      404 {object} map[string]any "Not found"
 // @Security     BearerAuth
-// @Router       /endpoint/{id} [get]
+// @Router       /v1/endpoint/{id} [get]
 func Handler(c fiber.Ctx) error {
     // implementation
 }
