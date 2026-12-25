@@ -21,7 +21,7 @@ type Handler interface {
 	Ping() error
 	Set(key string, value any, expiration time.Duration) error
 	Get(key string) *redis.StringCmd
-	Delete(key string) (int64, error)
+	Delete(ctx context.Context, key string) (int64, error)
 	// Increment counts one more under the key. The first call starts the window, and the key goes
 	// away with its end. It returns the new count and the time left in the window.
 	Increment(ctx context.Context, key string, window time.Duration) (count int64, left time.Duration, err error)
@@ -74,8 +74,8 @@ func (r *rdb) Get(key string) *redis.StringCmd {
 }
 
 // Delete is provides a way to delete values from Redis.
-func (r *rdb) Delete(key string) (int64, error) {
-	return r.client.Del(r.ctx, key).Result()
+func (r *rdb) Delete(ctx context.Context, key string) (int64, error) {
+	return r.client.Del(ctx, key).Result()
 }
 
 // One script, so that no other command runs in between and no key stays without an expiry.

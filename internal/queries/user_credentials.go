@@ -51,6 +51,7 @@ func (q *UserQueries) endSessions(ctx context.Context, set, userID string, sessi
 // ResetPassword changes the password of the user the token was sent to and ends all their
 // sessions. All unused tokens of the user are used up in the same statement: the other links in
 // the mailbox must not change the new password, and of parallel requests only one does it.
+// It also forgets where the user signed in from: somebody with the old password may have been there.
 // The user is locked before the links, in the same order as in UpdatePassword.
 // The error wraps pgx.ErrNoRows if the token is unknown, used or expired.
 func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword string) (userID string, err error) {
@@ -68,7 +69,8 @@ func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword s
 			RETURNING user_id, token
 		)
 		UPDATE "user"
-		SET password = $2, session_version = session_version + 1, updated_at = NOW()
+		SET password = $2, session_version = session_version + 1, updated_at = NOW(),
+		    current_sign_in_ip = NULL, last_sign_in_ip = NULL
 		WHERE id = (SELECT user_id FROM used WHERE token = $1)
 		RETURNING id
 	`, hashToken(token), hashedPassword, time.Now().UTC()).Scan(&userID) // expires_at has no time zone

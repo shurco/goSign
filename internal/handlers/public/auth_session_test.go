@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -143,7 +144,9 @@ func TestPasswordLongerThanBcryptTakes(t *testing.T) {
 // redisWithoutDelete answers every Delete with an error.
 type redisWithoutDelete struct{ redis.Handler }
 
-func (redisWithoutDelete) Delete(string) (int64, error) { return 0, errors.New("redis is down") }
+func (redisWithoutDelete) Delete(context.Context, string) (int64, error) {
+	return 0, errors.New("redis is down")
+}
 
 func TestRefreshToken_RedisErrorKeepsSession(t *testing.T) {
 	useTestDB(t)

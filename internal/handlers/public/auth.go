@@ -77,7 +77,7 @@ func SignUp(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	logging.Log.Info().Str("user_id", user.ID).Str("email", user.Email).Msg("User registered successfully")
+	logging.Log.Info().Str("user_id", user.ID).Msg("User registered successfully")
 
 	message := "Registration successful. You can sign in now."
 	if !user.EmailVerified {
@@ -151,7 +151,7 @@ func RefreshToken(c fiber.Ctx) error {
 
 	// The old token goes last, so that a Redis error above does not sign the user out.
 	// Of parallel requests with one token only the one that deletes it gets the new pair.
-	deleted, err := redis.Conn.Delete(refreshKey)
+	deleted, err := redis.Conn.Delete(c.Context(), refreshKey)
 	if err != nil {
 		logging.Log.Err(err).Msg("Failed to delete the used refresh token")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)

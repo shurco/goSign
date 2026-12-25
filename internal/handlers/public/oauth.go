@@ -115,7 +115,7 @@ func GoogleCallback(c fiber.Ctx) error {
 	}
 
 	// Delete used state token
-	_, _ = redis.Conn.Delete(stateKey) // best-effort: state is one-time
+	_, _ = redis.Conn.Delete(c.Context(), stateKey) // best-effort: state is one-time
 
 	oauthCfg := getGoogleOAuthConfig()
 
@@ -249,7 +249,7 @@ func GitHubCallback(c fiber.Ctx) error {
 	}
 
 	// Delete used state token
-	_, _ = redis.Conn.Delete(stateKey) // best-effort: state is one-time
+	_, _ = redis.Conn.Delete(c.Context(), stateKey) // best-effort: state is one-time
 
 	oauthCfg := getGitHubOAuthConfig()
 

@@ -129,6 +129,9 @@ func TestAuthMail_TokenNotInPayload(t *testing.T) {
 			t.Errorf("%s: the log has the token", m.Subject)
 		}
 	}
+	if strings.Contains(log.String(), "new@example.com") {
+		t.Errorf("the log has the address of a new user: %s", log)
+	}
 	if jobs := app.data(t, "")["job"]; strings.Contains(jobs, mailbox.AppURL) || strings.Contains(jobs, "SecureP@ss1") || strings.Contains(jobs, user2Password) {
 		t.Errorf("jobs = %s, want no link and no password", jobs)
 	}

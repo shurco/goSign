@@ -105,7 +105,7 @@ func Verify2FA(c fiber.Ctx) error {
 	if err != nil {
 		return changeFailed(err)
 	}
-	if _, err := redis.Conn.Delete(setupKey); err != nil {
+	if _, err := redis.Conn.Delete(c.Context(), setupKey); err != nil {
 		logging.Log.Err(err).Msg("Failed to delete the 2FA setup")
 	}
 

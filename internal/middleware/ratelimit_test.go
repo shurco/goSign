@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -79,7 +80,7 @@ func TestRateLimit_TwoServers(t *testing.T) {
 	}
 
 	// The window has ended.
-	if _, err := redis.Conn.Delete(testKey); err != nil {
+	if _, err := redis.Conn.Delete(t.Context(), testKey); err != nil {
 		t.Fatal(err)
 	}
 	if resp, _ := get(t, servers[0]); resp.StatusCode != http.StatusOK {
@@ -134,7 +135,7 @@ func TestLimit_KeysExpire(t *testing.T) {
 		t.Errorf("a counter without an expiry did not get one: %v", ttl)
 	}
 
-	limit.Reset("key")
+	limit.Reset(t.Context(), "key")
 	for range 3 { // a request that is given back leaves room for the next one
 		if wait := limit.Count(t.Context(), "key"); wait != 0 {
 			t.Errorf("wait = %v, want 0", wait)
@@ -164,6 +165,34 @@ func TestRateLimit_RedisDown(t *testing.T) {
 	}
 	if lines := strings.Count(log.String(), "\n"); lines != 1 {
 		t.Errorf("%d lines in the log, want 1 a minute: %s", lines, log.String())
+	}
+}
+
+// A Redis that takes the connection and then says nothing must not hold a request for long.
+func TestLimit_RedisSilent(t *testing.T) {
+	silent, err := net.Listen("tcp", "127.0.0.1:0") // the kernel takes connections that nobody accepts
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := redis.Conn
+	conn := redis.New(t.Context(), silent.Addr().String(), "")
+	t.Cleanup(func() {
+		_ = conn.Close()
+		_ = silent.Close()
+		redis.Conn = prev
+	})
+
+	limit := Limit{Name: "test", Max: 1, Window: time.Minute}
+	for name, call := range map[string]func(){
+		"Count":    func() { limit.Count(t.Context(), "key") },
+		"GiveBack": func() { limit.GiveBack(t.Context(), "key") },
+		"Reset":    func() { limit.Reset(t.Context(), "key") },
+	} {
+		start := time.Now()
+		call()
+		if took := time.Since(start); took > 5*redisTimeout/2 {
+			t.Errorf("%s waited %v, want about %v", name, took, redisTimeout)
+		}
 	}
 }
 
