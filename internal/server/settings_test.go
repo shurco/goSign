@@ -128,6 +128,67 @@ func TestServerSettings_Get(t *testing.T) {
 	}
 }
 
+// secretSettings are the settings with a secret, and a change without it that a page can send.
+var secretSettings = []struct{ path, key, secret, set, change string }{
+	{"/email", "smtp", "smtp_pass", `{"smtp_pass":"hidden-secret"}`, `{"smtp_host":"new","smtp_pass":""}`},
+	{"/sms", "sms", "twilio_auth_token", `{"twilio_auth_token":"hidden-secret"}`, `{"twilio_account_sid":"new","twilio_auth_token":""}`},
+	{"/storage", "storage", "secret_access_key", `{"provider":"s3","secret_access_key":"hidden-secret"}`, `{"provider":"new"}`},
+	{"/geolocation", "geolocation", "maxmind_license_key", `{"maxmind_license_key":"hidden-secret"}`, `{"download_url":"new"}`},
+}
+
+func TestServerSettings_KeepSecrets(t *testing.T) {
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+
+	for _, s := range secretSettings {
+		for _, body := range []string{s.set, s.change} {
+			app.assert(t, admin, http.MethodPut, "/v1/server/settings"+s.path, body, http.StatusOK, "")
+		}
+		var secret, value string
+		if err := app.pool.QueryRow(t.Context(), `SELECT value->>$2, value FROM setting WHERE key = $1`, s.key, s.secret).Scan(&secret, &value); err != nil {
+			t.Fatalf("read %s: %v", s.key, err)
+		}
+		if secret != "hidden-secret" || !strings.Contains(value, `"new"`) {
+			t.Errorf("%s = %s, want the change and the old secret", s.key, value)
+		}
+	}
+}
+
+// A setting that the server cannot read is not replaced.
+func TestServerSettings_UnreadableSetting(t *testing.T) {
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+	app.exec(t, `UPDATE setting SET value = '"unreadable"'`)
+
+	before := app.settingsData(t)
+	for _, s := range secretSettings {
+		app.assert(t, admin, http.MethodPut, "/v1/server/settings"+s.path, s.change, http.StatusInternalServerError, "internal")
+	}
+	if app.settingsData(t) != before {
+		t.Error("a failed request changed the settings")
+	}
+}
+
+// The end of the license key tells one key from another. A short key would be shown almost whole.
+func TestServerSettings_MaskedLicenseKey(t *testing.T) {
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+
+	for key, want := range map[string]string{"abcdefghi": "…fghi", "abcdefgh": "…", "abc": "…"} {
+		app.assert(t, admin, http.MethodPut, "/v1/server/settings/geolocation", `{"maxmind_license_key":"`+key+`"}`, http.StatusOK, "")
+		got := app.send(t, admin, http.MethodGet, "/v1/server/settings", "")
+		var settings struct {
+			Geolocation struct {
+				Set    bool   `json:"maxmind_license_key_set"`
+				Masked string `json:"maxmind_license_key_masked"`
+			} `json:"geolocation"`
+		}
+		if err := json.Unmarshal(got.Data, &settings); err != nil || !settings.Geolocation.Set || settings.Geolocation.Masked != want {
+			t.Errorf("key %s: %+v, %v, want %s", key, settings.Geolocation, err, want)
+		}
+	}
+}
+
 func (a accessApp) newWebhook(t *testing.T, sender auth) string {
 	t.Helper()
 
@@ -185,7 +246,7 @@ func TestWebhooks_SecretIsWriteOnly(t *testing.T) {
 	for _, step := range []struct{ body, want string }{
 		{`{"url":"https://a.example","events":["*"]}`, "hidden"}, // the client cannot send back what it does not see
 		{`{"url":"https://a.example","events":["*"],"secret":"hidden-2"}`, "hidden-2"},
-		{`{"url":"https://a.example","events":["*"],"secret":""}`, ""},
+		{`{"url":"https://a.example","events":["*"],"secret":""}`, "hidden-2"}, // a form sends an empty field
 	} {
 		for _, r := range []settingsRequest{{http.MethodPut, path, step.body}, {http.MethodGet, path, ""}, {http.MethodGet, "/v1/settings/webhooks", ""}} {
 			if got := app.send(t, owner, r.method, r.path, r.body); got.status != http.StatusOK || strings.Contains(got.body, "hidden") {

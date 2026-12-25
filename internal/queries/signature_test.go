@@ -22,7 +22,7 @@ var pending = map[int][]string{
 // noOrganization are the methods that need no organization, by the reason.
 var noOrganization = map[string][]string{
 	"settings of the whole server": {
-		"SettingQueries.GetGlobalSetting", "SettingQueries.GetAllGlobalSettings", "SettingQueries.UpdateGlobalSetting",
+		"SettingQueries.GetGlobalSetting", "SettingQueries.GetAllGlobalSettings", "SettingQueries.PatchGlobalSetting",
 		"SettingQueries.DeleteGeolocationLicenseKey",
 	},
 	"trust lists of the whole server": {

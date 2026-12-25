@@ -52,12 +52,6 @@ func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
 	}
 
-	// Get current SMTP settings
-	currentSettings, err := h.settingQueries.GetGlobalSetting(c.Context(), "smtp")
-	if err != nil {
-		currentSettings = make(map[string]any)
-	}
-
 	// Normalize payload from UI
 	if req.SMTPHost == "" && req.Host != "" {
 		req.SMTPHost = req.Host
@@ -72,56 +66,54 @@ func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 		req.SMTPPort = fmt.Sprint(req.Port)
 	}
 
-	// Update settings map
+	// Only what the request has: the other fields stay
+	patch := map[string]any{}
 	if req.Provider != "" {
-		currentSettings["provider"] = req.Provider
-	} else if currentSettings["provider"] == nil {
-		currentSettings["provider"] = "smtp"
+		patch["provider"] = req.Provider
 	}
-
 	if strings.TrimSpace(req.SMTPHost) != "" {
-		currentSettings["smtp_host"] = strings.TrimSpace(req.SMTPHost)
+		patch["smtp_host"] = strings.TrimSpace(req.SMTPHost)
 	}
 	if strings.TrimSpace(req.SMTPPort) != "" {
-		currentSettings["smtp_port"] = strings.TrimSpace(req.SMTPPort)
+		patch["smtp_port"] = strings.TrimSpace(req.SMTPPort)
 	}
 	if strings.TrimSpace(req.SMTPUser) != "" {
-		currentSettings["smtp_user"] = strings.TrimSpace(req.SMTPUser)
+		patch["smtp_user"] = strings.TrimSpace(req.SMTPUser)
 	}
 	// Only overwrite password if provided
 	if strings.TrimSpace(req.SMTPPass) != "" {
-		currentSettings["smtp_pass"] = req.SMTPPass
+		patch["smtp_pass"] = req.SMTPPass
 	}
 	if strings.TrimSpace(req.FromEmail) != "" {
-		currentSettings["from_email"] = strings.TrimSpace(req.FromEmail)
+		patch["from_email"] = strings.TrimSpace(req.FromEmail)
 	}
 	if strings.TrimSpace(req.FromName) != "" {
-		currentSettings["from_name"] = strings.TrimSpace(req.FromName)
+		patch["from_name"] = strings.TrimSpace(req.FromName)
 	}
 
 	// Save to database
-	if err := h.settingQueries.UpdateGlobalSetting(c.Context(), "smtp", currentSettings, "email"); err != nil {
-		log.Error().Err(err).Msg("Failed to save email settings to database")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to save settings", nil)
+	stored, err := h.settingQueries.PatchGlobalSetting(c.Context(), "smtp", patch, "email")
+	if err != nil {
+		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 
 	// Update provider instance
 	if h.notificationSvc != nil {
-		provider := utils.GetStringFromMap(currentSettings, "provider", "smtp")
+		provider := utils.GetStringFromMap(stored, "provider", "smtp")
 		if provider == "smtp" {
 			var port int
-			portStr := utils.GetStringFromMap(currentSettings, "smtp_port", "1025")
+			portStr := utils.GetStringFromMap(stored, "smtp_port", "1025")
 			_, _ = fmt.Sscanf(portStr, "%d", &port)
 			if port == 0 {
 				port = 1025
 			}
 			h.notificationSvc.RegisterProvider(notification.NewEmailProvider(notification.SMTPConfig{
-				Host:      utils.GetStringFromMap(currentSettings, "smtp_host", ""),
+				Host:      utils.GetStringFromMap(stored, "smtp_host", ""),
 				Port:      port,
-				User:      utils.GetStringFromMap(currentSettings, "smtp_user", ""),
-				Password:  utils.GetStringFromMap(currentSettings, "smtp_pass", ""),
-				FromEmail: utils.GetStringFromMap(currentSettings, "from_email", ""),
-				FromName:  utils.GetStringFromMap(currentSettings, "from_name", ""),
+				User:      utils.GetStringFromMap(stored, "smtp_user", ""),
+				Password:  utils.GetStringFromMap(stored, "smtp_pass", ""),
+				FromEmail: utils.GetStringFromMap(stored, "from_email", ""),
+				FromName:  utils.GetStringFromMap(stored, "from_name", ""),
 			}))
 		}
 	}

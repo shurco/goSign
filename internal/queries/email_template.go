@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/logging"
 )
 
 // EmailTemplateQueries handles email template database operations
@@ -61,20 +60,13 @@ func (q *EmailTemplateQueries) GetEmailTemplate(ctx context.Context, orgID, name
 // GetAllEmailTemplates retrieves the email templates of the organization and the system ones.
 // An empty orgID gives the system templates only.
 func (q *EmailTemplateQueries) GetAllEmailTemplates(ctx context.Context, orgID string, locale *string) ([]models.EmailTemplate, error) {
-	query := `
-		SELECT ` + emailTemplateColumns + `
+	rows, err := q.Query(ctx, `
+		SELECT `+emailTemplateColumns+`
 		FROM email_template
 		WHERE (organization_id = NULLIF($1, '')::uuid OR organization_id IS NULL) AND ($2::text IS NULL OR locale = $2)
 		ORDER BY name, locale, organization_id NULLS LAST
-	`
-	args := []any{orgID, locale}
-
-	rows, err := q.Query(ctx, query, args...)
+	`, orgID, locale)
 	if err != nil {
-		logging.Log.Err(err).
-			Str("query", query).
-			Interface("args", args).
-			Msg("Failed to query email templates")
 		return nil, fmt.Errorf("failed to query email templates: %w", err)
 	}
 	defer rows.Close()

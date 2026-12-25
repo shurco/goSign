@@ -14,7 +14,6 @@ import (
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -54,14 +53,13 @@ func (s *memWebhookStore) CreateWebhook(_ context.Context, orgID string, webhook
 	return nil
 }
 
-func (s *memWebhookStore) UpdateWebhook(_ context.Context, orgID, id string, patch queries.WebhookPatch) (*models.Webhook, error) {
-	w, ok := s.items[id]
-	if !ok || w.AccountID != orgID {
-		return nil, pgx.ErrNoRows
+func (s *memWebhookStore) UpdateWebhook(_ context.Context, orgID string, webhook *models.Webhook) error {
+	if w, ok := s.items[webhook.ID]; !ok || w.AccountID != orgID {
+		return pgx.ErrNoRows
 	}
-	w.URL, w.Events, w.Enabled = patch.URL, patch.Events, patch.Enabled
-	s.items[id] = w
-	return &w, nil
+	webhook.AccountID = orgID
+	s.items[webhook.ID] = *webhook
+	return nil
 }
 
 func (s *memWebhookStore) DeleteWebhook(_ context.Context, orgID, id string) error {

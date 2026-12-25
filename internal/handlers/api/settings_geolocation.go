@@ -39,36 +39,30 @@ func (h *SettingsHandler) UpdateGeolocation(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
 	}
 
-	// Get current geolocation settings
-	currentSettings, err := h.settingQueries.GetGlobalSetting(c.Context(), "geolocation")
-	if err != nil {
-		currentSettings = make(map[string]any)
-	}
-
 	// Update only provided fields
 	licenseKey := strings.TrimSpace(req.MaxMindLicenseKey)
 	downloadURL := strings.TrimSpace(req.DownloadURL)
 	downloadMethod := strings.TrimSpace(req.DownloadMethod)
 
+	patch := map[string]any{}
 	if licenseKey != "" {
-		currentSettings["maxmind_license_key"] = licenseKey
+		patch["maxmind_license_key"] = licenseKey
 	}
 	if downloadURL != "" {
-		currentSettings["download_url"] = downloadURL
+		patch["download_url"] = downloadURL
 	}
 	if downloadMethod != "" {
-		currentSettings["download_method"] = downloadMethod
+		patch["download_method"] = downloadMethod
 	}
 
 	// Check if at least one field is provided
-	if len(currentSettings) == 0 {
+	if len(patch) == 0 {
 		return webutil.Response(c, fiber.StatusBadRequest, "At least one field must be provided", nil)
 	}
 
 	// Save to database
-	if err := h.settingQueries.UpdateGlobalSetting(c.Context(), "geolocation", currentSettings, "geolocation"); err != nil {
-		log.Error().Err(err).Msg("Failed to update geolocation settings in database")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to save settings", nil)
+	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), "geolocation", patch, "geolocation"); err != nil {
+		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 
 	log.Info().

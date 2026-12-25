@@ -3,8 +3,10 @@ package queries
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -70,31 +72,32 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 	return result, nil
 }
 
-// UpdateGlobalSetting updates or creates a global setting
-func (q *SettingQueries) UpdateGlobalSetting(ctx context.Context, key string, value map[string]any, category string) error {
-	valueJSON, err := json.Marshal(value)
+// PatchGlobalSetting writes the given fields over a global setting and returns the stored value.
+// One statement keeps the other fields, also when two changes come at the same time.
+func (q *SettingQueries) PatchGlobalSetting(ctx context.Context, key string, patch map[string]any, category string) (map[string]any, error) {
+	patchJSON, err := json.Marshal(patch)
 	if err != nil {
-		return fmt.Errorf("failed to marshal setting value: %w", err)
+		return nil, fmt.Errorf("failed to marshal setting value: %w", err)
 	}
 
-	if category == "" {
-		category = "general"
-	}
-
-	_, err = q.pool.Exec(ctx, `
+	var value map[string]any
+	err = q.pool.QueryRow(ctx, `
 		INSERT INTO setting (key, value, category, updated_at)
 		VALUES ($1, $2::jsonb, $3, NOW())
-		ON CONFLICT (key) 
-		DO UPDATE SET 
-			value = EXCLUDED.value,
+		ON CONFLICT (key) DO UPDATE SET
+			value = setting.value || EXCLUDED.value,
 			category = EXCLUDED.category,
 			updated_at = NOW()
-	`, key, valueJSON, category)
-	if err != nil {
-		return fmt.Errorf("failed to update global setting: %w", err)
+		WHERE jsonb_typeof(setting.value) = 'object'
+		RETURNING value
+	`, key, patchJSON, category).Scan(&value)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("global setting %s is not a JSON object", key)
 	}
-
-	return nil
+	if err != nil {
+		return nil, fmt.Errorf("failed to save global setting: %w", err)
+	}
+	return value, nil
 }
 
 // DeleteGeolocationLicenseKey removes the MaxMind license key from the global settings

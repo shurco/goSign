@@ -21,7 +21,7 @@ func TestPickGeoLite2Settings(t *testing.T) {
 	}
 	save := func(value map[string]any) {
 		t.Helper()
-		if err := settings.UpdateGlobalSetting(t.Context(), "geolocation", value, "geolocation"); err != nil {
+		if _, err := settings.PatchGlobalSetting(t.Context(), "geolocation", value, "geolocation"); err != nil {
 			t.Fatalf("save settings: %v", err)
 		}
 	}
@@ -32,7 +32,7 @@ func TestPickGeoLite2Settings(t *testing.T) {
 		t.Fatalf("delete key: %v", err)
 	}
 	assertPicked("deleted key", "url", "", "https://example.com/db.mmdb")
-	save(map[string]any{})
+	save(map[string]any{"download_url": ""})
 	assertPicked("nothing", "", "", "")
 }
 
