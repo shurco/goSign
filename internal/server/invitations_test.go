@@ -375,16 +375,21 @@ func (a accessApp) holdUntilWaiting(t *testing.T, statement string, args ...any)
 				t.Errorf("commit: %v", err)
 			}
 		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
 		var waiting int // read outside tx, where the activity stays as it was at the first read
-		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-			err := a.pool.QueryRow(context.Background(), `
+		for ; ; time.Sleep(10 * time.Millisecond) {
+			err := a.pool.QueryRow(ctx, `
 				SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
 			`).Scan(&waiting)
-			if err != nil || waiting == queries {
+			if err != nil {
+				t.Errorf("%d queries wait for the lock, want %d: %v", waiting, queries, err)
+				return
+			}
+			if waiting == queries {
 				return
 			}
 		}
-		t.Errorf("%d queries wait for the lock, want %d", waiting, queries)
 	}
 }
 
