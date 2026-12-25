@@ -147,7 +147,7 @@ Only administrators can open the server settings now. An installation that alrea
 
 ### Accounts became organizations
 
-This applies if your code is older than commit `6036b54`. The migration turns every account into an organization and gives every user a personal one. Templates, submissions, webhooks, API keys and finished PDFs stay, and links that were sent to signers still work. The server and the worker must not run during the migration, so do not skip the first block above. It takes seconds in a usual installation, and took under half a minute with 500,000 submissions.
+This applies if your code is from before 25 December 2026. The migration turns every account into an organization and gives every user a personal one. Templates, submissions, webhooks, API keys and finished PDFs stay, and links that were sent to signers still work. The server and the worker must not run during the migration, so do not skip the first block above. It takes seconds in a usual installation, and took under half a minute with 500,000 submissions.
 
 After the start:
 
@@ -156,7 +156,7 @@ After the start:
 - The webhooks of an organization get only the events of its own submissions.
 - PostgreSQL logs a warning for memberships, invitations, favorites and MaxMind keys that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`.
 
-The case of letters no longer matters in the email address of a user. If two users have addresses that differ only in the case, the migration `20261225000001_user_email_case` stops and names them, and the server does not start. Change or delete all but one and start again.
+The case of letters no longer matters in the email address of a user. If two users have addresses that differ only in the case, the migration `20261225000001_user_email_case` stops and names them, and the server does not start. Change or delete all but one in the database and start again.
 
 Programs that use the API have to change these addresses. The old ones answer 404.
 
@@ -200,7 +200,8 @@ These answers changed:
 | `GET /v1/signing-links`, `/v1/signing-links/:id`, `/v1/submitters/:id` | A viewer gets no signing links and no `slug` |
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
-| Signing, declining or `update` of a submission that is finished for this signer | 409 |
+| Signing, declining or `update` of a submission that is finished for this signer, and `resend` to a signer who has completed or declined | 409 |
+| `GET /v1/public/sign/:slug` of a finished or declined submission | Only the names, the status, the dates and the address of the finished document |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
 An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object.
@@ -286,7 +287,7 @@ Images built before commit `ec28b1a` had no poppler, so templates created in the
 
 ### Finished PDFs
 
-goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` still say "Email verified" next to the signers, although nobody checked their addresses. The QR code in PDFs made before commit `439ed51` does not open anything.
+goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` still say "Email verified" next to the signers, although nobody checked their addresses. The QR code in PDFs made before 25 December 2026 does not open anything.
 
 ## Development
 
@@ -355,7 +356,13 @@ bun run test
 bun run build
 ```
 
-Tests that use the database are skipped unless PostgreSQL runs on `localhost:5453`. See [docs/TESTING.md](docs/TESTING.md).
+Tests that need PostgreSQL on `localhost:5453` or Redis on `127.0.0.1:6390` are skipped without them. This starts both:
+
+```bash
+docker compose -f compose.dev.yaml up -d --wait pgtestdb testredis
+```
+
+See [docs/TESTING.md](docs/TESTING.md).
 
 ### Scripts
 
