@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -369,12 +370,13 @@ func exchangeCodeForToken(oauthCfg *OAuthConfig, code string) (*TokenResponse, e
 	data.Set("redirect_uri", oauthCfg.RedirectURL)
 	data.Set("grant_type", "authorization_code")
 
-	req, err := http.NewRequest("POST", oauthCfg.TokenURL, nil)
+	// In the body: a failed request gives an error with the whole URL, which goes to the log.
+	req, err := http.NewRequest("POST", oauthCfg.TokenURL, strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, err
 	}
 
-	req.URL.RawQuery = data.Encode()
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 
 	client := &http.Client{Timeout: 10 * time.Second}
