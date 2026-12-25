@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
@@ -42,53 +44,70 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Auth group (public routes)
 	auth := v1.Group("/auth")
 
-	// Basic authentication
-	auth.Post("/signup", public.SignUp)
-	auth.Post("/signin", public.SignIn)
-	auth.Post("/refresh", public.RefreshToken)
+	perClient := func(name string, limit int, window time.Duration) fiber.Handler {
+		return middleware.RateLimit(name, limit, window, middleware.ClientNetwork)
+	}
+
+	// Basic authentication. SignIn has more limits, for wrong passwords.
+	auth.Post("/signup", perClient("signup", 20, time.Minute), public.SignUp)
+	auth.Post("/signin", perClient("signin", 20, time.Minute), public.SignIn)
+	auth.Post("/refresh", middleware.RateLimit("refresh", 20, time.Minute, middleware.RefreshKey), public.RefreshToken)
 	auth.Post("/signout", public.SignOut) // the refresh token in the body is the proof
 
 	// Links from emails: the token in the body is the proof
-	auth.Post("/verify-email", public.VerifyEmail)
-	auth.Post("/change-email", public.ChangeEmail)
+	links := perClient("link", 20, time.Minute)
+	auth.Post("/verify-email", links, public.VerifyEmail)
+	auth.Post("/change-email", links, public.ChangeEmail)
 
 	// Password management
 	password := auth.Group("/password")
-	password.Post("/forgot", public.ForgotPassword)
-	password.Post("/reset", public.ResetPassword)
+	password.Post("/forgot", perClient("forgot", 30, time.Hour), public.ForgotPassword)
+	password.Post("/reset", links, public.ResetPassword)
+
+	// Whoever sits at an open session must not guess the password or the code of its user.
+	ownSecret := middleware.RateLimit("own_secret", 10, 15*time.Minute, middleware.PrincipalKey)
 
 	// Two-factor authentication (protected routes)
-	twoFactor := auth.Group("/2fa", middleware.Protected(), authz.Require(authz.ProfileManage))
+	twoFactor := auth.Group("/2fa", middleware.Protected(), authz.Require(authz.ProfileManage), ownSecret)
 	twoFactor.Post("/enable", public.Enable2FA)
 	twoFactor.Post("/verify", public.Verify2FA)
 	twoFactor.Post("/disable", public.Disable2FA)
 
-	// OAuth routes
+	// OAuth routes. A callback needs the state of a start, so the starts limit both.
 	oauth := auth.Group("/oauth")
-	oauth.Get("/google", public.GoogleLogin)
+	starts := perClient("oauth", 20, time.Minute)
+	oauth.Get("/google", starts, public.GoogleLogin)
 	oauth.Get("/google/callback", public.GoogleCallback)
-	oauth.Get("/github", public.GitHubLogin)
+	oauth.Get("/github", starts, public.GitHubLogin)
 	oauth.Get("/github/callback", public.GitHubCallback)
+
+	// Requests after the sign-in. Every group of routes has its own counter.
+	perPrincipal := func(prefix string) fiber.Handler {
+		return middleware.RateLimit("api:"+prefix, 100, time.Minute, middleware.PrincipalKey)
+	}
 
 	// Public signing/verification (no authentication)
 	verify := v1.Group("/verify")
-	verify.Post("/pdf", public.VerifyPDF)
+	verify.Post("/pdf", perClient("verify", 10, time.Minute), public.VerifyPDF)
 
 	// Public signer-facing API (no authentication)
+	signerPages := perClient("signer", 60, time.Minute)
 	if handlers.PublicSigning != nil {
-		publicAPI := v1.Group("/public")
+		publicAPI := v1.Group("/public", signerPages)
 		handlers.PublicSigning.RegisterRoutes(publicAPI)
 	}
 
 	// Embedded signing iframe (no authentication, root path:
 	// customer-facing page, not a versioned API endpoint)
 	if handlers.Embed != nil {
+		c.Use("/embed", signerPages)
 		handlers.Embed.RegisterRoutes(c)
 	}
 
 	// Invitations: who has the link sees them without signing in, but must sign in to accept
 	if handlers.Invitations != nil {
-		v1.Use("/invitations/accept", middleware.Protected(), middleware.APIRateLimiter())
+		v1.Use("/invitations/preview", perClient("invitation", 60, time.Minute))
+		v1.Use("/invitations/accept", middleware.Protected(), perPrincipal("/invitations/accept"))
 		invitations := v1.Group("/invitations")
 		handlers.Invitations.RegisterRoutes(invitations)
 	}
@@ -97,10 +116,12 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// (Group middleware in Fiber is a prefix-scoped Use), so public /v1
 	// routes above stay open.
 	protected := func(prefix string) fiber.Router {
-		return v1.Group(prefix, middleware.Protected(), middleware.APIRateLimiter())
+		return v1.Group(prefix, middleware.Protected(), perPrincipal(prefix))
 	}
+	// The pages of the settings read a lot, so only changes and test sends have the stricter limit.
 	strict := func(prefix string) fiber.Router {
-		return v1.Group(prefix, middleware.Protected(), middleware.StrictRateLimiter())
+		return v1.Group(prefix, middleware.Protected(), perPrincipal(prefix),
+			middleware.RateLimit("write:"+prefix, 10, time.Minute, middleware.WriterKey))
 	}
 
 	// Submissions API
@@ -178,6 +199,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Users API
 	if handlers.Users != nil {
-		handlers.Users.RegisterRoutes(protected("/users"))
+		users := protected("/users")
+		users.Use("/me/email", ownSecret)
+		users.Use("/me/password", ownSecret)
+		handlers.Users.RegisterRoutes(users)
 	}
 }

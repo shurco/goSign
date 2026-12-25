@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from "svelte";
-  import { apiUrl } from "@/services/api";
+  import { apiUrl, rateLimitText } from "@/services/api";
   import { fileUrl } from "@/services/api-base";
   import { page } from "$app/state";
   import FieldFormDrawer from "@/components/signing/FieldFormDrawer.svelte";
@@ -673,7 +673,7 @@
       const response = await fetch(apiUrl(`/public/sign/${slug}`));
 
       if (!response.ok) {
-        throw new Error(t("signing.submissionNotFound"));
+        throw new Error(rateLimitText(response) ?? t("signing.submissionNotFound"));
       }
 
       const data = await response.json();
@@ -980,7 +980,7 @@
       });
 
       if (!response.ok) {
-        throw new Error(t("signing.submitFailed"));
+        throw new Error(rateLimitText(response) ?? t("signing.submitFailed"));
       }
 
       clearDraftStorage(slug);
@@ -1013,7 +1013,7 @@
       });
 
       if (!response.ok) {
-        throw new Error(t("signing.declineFailed"));
+        throw new Error(rateLimitText(response) ?? t("signing.declineFailed"));
       }
 
       clearDraftStorage(slug);
@@ -1142,6 +1142,11 @@
         // If not JSON, read as text
         const text = await response.text();
         error = text || t("signing.updateFailed");
+        return;
+      }
+
+      if (response.status === 429) {
+        error = rateLimitText(response) ?? "";
         return;
       }
 

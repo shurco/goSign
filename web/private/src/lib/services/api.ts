@@ -35,9 +35,25 @@ export function extractErrorMessage(errorData: any, status: number): string {
   return errorData?.data?.error || errorData?.error || errorData?.message || `HTTP ${status}`;
 }
 
+/** What to tell about too many requests, and when to try again. Null for every other answer. */
+export function rateLimitText(response: Response): string | null {
+  if (response.status !== 429) {
+    return null;
+  }
+  const seconds = Number(response.headers.get("Retry-After")) || 60;
+  return t("errors.rateLimited", { minutes: Math.ceil(seconds / 60) });
+}
+
+/** The reason of a refusal that any request can meet, and the fallback for other errors. */
+export function refusalText(error: unknown, fallback: string): string {
+  return error instanceof ApiError && ["forbidden", "rate_limited"].includes(error.code ?? "")
+    ? error.message
+    : fallback;
+}
+
 /** What to show in place of data that did not load. */
 export function loadErrorText(error: unknown): string {
-  return error instanceof ApiError && error.code === "forbidden" ? error.message : t("errors.loadFailed");
+  return refusalText(error, t("errors.loadFailed"));
 }
 
 async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -58,7 +74,7 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}):
     const errorData = await response.json().catch(() => ({}));
     throw new ApiError(
       response.status,
-      extractErrorMessage(errorData, response.status),
+      rateLimitText(response) ?? extractErrorMessage(errorData, response.status),
       errorData.code,
       errorData.data
     );

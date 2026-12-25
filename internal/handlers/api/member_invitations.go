@@ -10,12 +10,15 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 const invitationTTL = 7 * 24 * time.Hour // the email names it too
+
+var invitationsPerOrganization = middleware.Limit{Name: "invite", Max: 50, Window: time.Hour}
 
 type inviteRequest struct {
 	Email string     `json:"email" validate:"required,email,max=255"`
@@ -24,7 +27,7 @@ type inviteRequest struct {
 
 // InviteMember sends an invitation to join the organization
 // @Summary Invite member
-// @Description Email a link to the current organization. Administrators invite members and viewers, only an owner invites administrators. An address can be invited again: the new link replaces the old one. The email goes out in the background, once a minute at most for an address. Errors: 409 already_member, 503 email_not_configured. After an error nothing is stored
+// @Description Email a link to the current organization. Administrators invite members and viewers, only an owner invites administrators. An address can be invited again: the new link replaces the old one. The email goes out in the background, once a minute at most for an address. Errors: 409 already_member, 429 rate_limited after 50 invitations of the organization in an hour, 503 email_not_configured. After an error nothing is stored
 // @Tags members
 // @Accept json
 // @Produce json
@@ -34,6 +37,7 @@ type inviteRequest struct {
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 409 {object} map[string]any
+// @Failure 429 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Failure 503 {object} map[string]any
 // @Router /v1/members/invitations [post]
@@ -57,6 +61,10 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 	}
 	if isMember {
 		return webutil.NewError(fiber.StatusConflict, webutil.CodeAlreadyMember, "This person is already a member of the organization")
+	}
+
+	if err := invitationsPerOrganization.Take(c, principal.OrgID); err != nil {
+		return err
 	}
 
 	invitation := &models.OrganizationInvitation{

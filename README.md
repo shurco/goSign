@@ -15,7 +15,6 @@ Other limits you will meet:
 - The signing order is saved but not enforced.
 - An edit to a template also changes documents that were already sent for signing.
 - Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
-- Sign-in, signing links, PDF verification and the other public endpoints have no request limit. Nothing stops someone from guessing passwords.
 - PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
 
 The [roadmap](#roadmap) lists what is planned.
@@ -32,7 +31,7 @@ The [roadmap](#roadmap) lists what is planned.
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
-- REST API with JWT or API keys, limited to 100 requests per minute and 10 per minute for settings. The limit counts per user or, for API keys, per organization. Endpoints that need no login have no limit.
+- REST API with JWT or API keys, with [limits for requests](docs/API_AUTHENTICATION.md#rate-limiting), also for sign-in, signing links and the other public endpoints.
 
 ## Quick start with Docker
 
@@ -168,7 +167,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
 | `postgres` | `postgres:18-alpine` | Database |
-| `redis` | `redis:7-alpine` | Refresh tokens |
+| `redis` | `redis:7-alpine` | Refresh tokens and the counters of the request limits |
 
 Migrations run on every start. To run them by hand:
 
@@ -605,10 +604,10 @@ To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 
 ## Architecture
 
-- `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk and counts request limits in memory, so run one instance.
+- `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk, so run one instance.
 - `gosign-worker` sends the emails and webhooks from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/admin/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
-- PostgreSQL holds the data, Redis the refresh tokens.
+- PostgreSQL holds the data, Redis the refresh tokens and the counters of the request limits. While Redis is down, nobody can sign in, and the limits do not work.
 
 The server and the worker do not run migrations. They stop with an error if the database schema is missing.
 

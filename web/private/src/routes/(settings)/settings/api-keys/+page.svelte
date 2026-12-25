@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { apiDelete, apiGet, apiPatch, apiPost, loadErrorText } from "@/services/api";
+  import { apiDelete, apiGet, apiPatch, apiPost, loadErrorText, refusalText } from "@/services/api";
   import { onMount, getContext } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
@@ -91,7 +91,7 @@
       }, 2000);
     } catch (error) {
       console.error("Failed to create API key:", error);
-      alert(t("apikeys.createError"));
+      alert(refusalText(error, t("apikeys.createError")));
     }
   }
 
@@ -105,7 +105,7 @@
       await loadAPIKeys();
     } catch (error) {
       console.error("Failed to delete API key:", error);
-      alert(t("apikeys.deleteError"));
+      alert(refusalText(error, t("apikeys.deleteError")));
     }
   }
 
@@ -118,7 +118,7 @@
       await loadAPIKeys();
     } catch (error) {
       console.error(`Failed to ${action} API key:`, error);
-      alert(t(`apikeys.${action}Error`));
+      alert(refusalText(error, t(`apikeys.${action}Error`)));
     }
   }
 </script>

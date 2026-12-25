@@ -11,7 +11,7 @@
   import LoadingSpinner from "@/components/ui/LoadingSpinner.svelte";
   import FormModal from "@/components/common/FormModal.svelte";
   import type { Template } from "@/models";
-  import { ApiError, apiGet, apiPost, extractErrorMessage } from "@/services/api";
+  import { ApiError, apiGet, apiPost, extractErrorMessage, rateLimitText } from "@/services/api";
   import { fetchWithAuth } from "@/utils/auth";
   import { fileToBase64Payload } from "@/utils/file";
   import { dedupeFields, findField, removeDocument } from "@/utils/template-fields";
@@ -274,7 +274,7 @@
 
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      throw new Error(extractErrorMessage(data, res.status));
+      throw new Error(rateLimitText(res) ?? extractErrorMessage(data, res.status));
     }
   }
 

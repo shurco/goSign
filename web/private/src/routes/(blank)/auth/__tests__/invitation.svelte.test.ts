@@ -85,6 +85,18 @@ describe("sign-in", () => {
 
     expect(goto).toHaveBeenCalledExactlyOnceWith(want);
   });
+
+  it("tells when to try again after too many wrong passwords", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ message: "Wait." }), { status: 429, headers: { "Retry-After": "900" } })
+    );
+    page = mount(SignIn, { target: document.body });
+    await submit();
+
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("Too many requests. Try again in 15 min.");
+    expect(goto).not.toHaveBeenCalled();
+  });
 });
 
 describe("sign-up", () => {

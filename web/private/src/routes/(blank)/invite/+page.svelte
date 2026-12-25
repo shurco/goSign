@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
   import type { InvitationDetails, Profile } from "@/models";
-  import { ApiError, apiGet, apiPost } from "@/services/api";
+  import { ApiError, apiGet, apiPost, refusalText } from "@/services/api";
   import { acceptInvitation, logout } from "@/utils/auth";
   import { forgetInvitation, openInvitation, rememberInvitation } from "@/utils/invitation";
   import { takeFragment } from "@/utils/fragment";
@@ -30,6 +30,8 @@
   let userEmail = $state("");
   let isAccepting = $state(false);
   let acceptFailed = $state(false);
+  /** Why the view is "failed". */
+  let problem = $state("");
 
   const remember = () => rememberInvitation({ token, email: invitation!.email });
 
@@ -51,6 +53,7 @@
         showInvalid();
       } else {
         console.error("Failed to load the invitation:", error);
+        problem = refusalText(error, t("invite.failed"));
         view = "failed";
       }
       return;
@@ -66,6 +69,7 @@
       userEmail = (await apiGet<Profile>("/users/me")).data.user.email;
     } catch (error) {
       console.error("Failed to load the user:", error);
+      problem = refusalText(error, t("invite.failed"));
       view = localStorage.getItem("access_token") ? "failed" : "signedOut";
       return;
     }
@@ -129,7 +133,7 @@
     {#if view === "loading"}
       <p class="auth-subtitle" role="status">{t("invite.loading")}</p>
     {:else if view === "failed"}
-      <div class="auth-error" role="alert">{t("invite.failed")}</div>
+      <div class="auth-error" role="alert">{problem}</div>
       <Button size="lg" class="w-full" onclick={load}>{t("invite.tryAgain")}</Button>
     {:else if view === "invalid" || view === "incomplete"}
       <div class="auth-error" role="alert">

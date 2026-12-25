@@ -478,6 +478,7 @@
     "unauthorized": "Não autorizado",
     "forbidden": "Você não tem permissão para fazer isso.",
     "loadFailed": "Falha ao carregar os dados. Recarregue a página e tente novamente.",
+    "rateLimited": "Muitas solicitações. Tente novamente em {minutes} min.",
     "notFound": "Não encontrado",
     "serverError": "Erro do servidor",
     "validation": "Erro de validação"

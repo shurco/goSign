@@ -6,7 +6,7 @@ The system supports two authentication methods:
 1. **JWT tokens** - for web interface users
 2. **API keys** - for external integrations and automation
 
-Requests with either method are rate limited. Endpoints that need no login are not, see [Rate Limiting](#rate-limiting).
+Requests are rate limited, also those that need no login, see [Rate Limiting](#rate-limiting).
 
 ## JWT Authentication
 
@@ -256,28 +256,46 @@ Authorization: Bearer <jwt_token>
 
 ## Rate Limiting
 
-### Standard Limits
+### Limits
 
-**API endpoints (most):**
-- 100 requests / minute per user/API key
-- Counted per user for JWT and per organization for API keys
+| Requests | Counted per | Limit |
+| --- | --- | --- |
+| Failed sign-ins (wrong password or 2FA code) | email address and client | 10 in 15 minutes |
+| Failed sign-ins | email address | 50 in an hour |
+| `POST /v1/auth/signin` | client | 20 a minute |
+| `POST /v1/auth/signup` | client | 20 a minute |
+| `GET /v1/auth/oauth/google` and `/github` | client | 20 a minute |
+| `POST /v1/auth/refresh` | user of the token, or client if the token is not valid | 20 a minute |
+| `POST /v1/auth/verify-email`, `/change-email` and `/password/reset`, together | client | 20 a minute |
+| `POST /v1/auth/password/forgot` | client | 30 in an hour |
+| `POST /v1/auth/password/forgot` | email address | 5 in an hour |
+| Emails with a new verification link after a sign-in | email address | 5 in an hour |
+| `/v1/auth/2fa/*`, `/v1/users/me/password` and `/v1/users/me/email`, together | user | 10 in 15 minutes |
+| Links for a change of the email address | user, and also the new address | 5 in an hour |
+| `POST /v1/members/invitations` | organization | 50 in an hour |
+| `POST /v1/invitations/preview` | client | 60 a minute |
+| `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
+| `POST /v1/verify/pdf` | client | 10 a minute |
+| Everything that needs a sign-in or an API key | user, or organization of the key | 100 a minute |
+| Changes and test sends under `/v1/settings` and `/v1/server/settings` | user, or organization of the key | 10 a minute |
 
-**Sensitive operations (settings, apikeys):**
-- 10 requests / minute per user/API key
-- Applied to everything under `/v1/settings` and, with its own counter, `/v1/server/settings`
+The last two rows count every group of routes apart: `/v1/templates` has its own 100 requests, `/v1/submissions` too. The same holds for `/v1/settings` and `/v1/server/settings`.
 
-**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/preview` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
+A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client.
+
+A successful sign-in clears the failures of the first row. A password reset clears both counters of failed sign-ins. After 50 failures the account still accepts sign-ins from the addresses of its last two sign-ins.
 
 ### Response When Limit Exceeded
 
 ```json
 {
   "success": false,
-  "message": "Rate limit exceeded. Please try again later."
+  "message": "Too many requests. Try again in 42 seconds",
+  "code": "rate_limited"
 }
 ```
 
-**HTTP Status:** 429 Too Many Requests
+**HTTP Status:** 429 Too Many Requests. The header `Retry-After` has the seconds to wait.
 
 ### Usage Examples
 
@@ -317,11 +335,9 @@ curl -H "X-API-Key: abc123...xyz" \
 - Format: base64 URL-safe encoding
 
 ### Rate Limiter
-- Engine: Fiber built-in middleware
-- Storage: In-memory (Redis planned for clusters)
-- Key format:
-  - `apikey:{organization_id}` for API keys
-  - `user:{user_id}` for JWT
+- Counters are in Redis, shared by all server processes. A window starts with the first request
+- Keys start with `rate:`. An email address is in them only as an HMAC
+- While Redis is down, requests are not limited, and the server logs an error once a minute. Nobody can sign in at that time
 
 ### Authentication Flow
 
@@ -380,7 +396,7 @@ The addresses and answers that changed with organizations are listed in the READ
 ### For Developers
 - Protect a route with `authz.Require(action)` after `middleware.Protected()`
 - Use `authz.From(c)` to get the user and the organization of the request
-- Rate limiting is applied automatically to protected routes
+- Rate limiting is applied automatically to protected routes. Another limit is one `middleware.RateLimit` in `internal/routes/api_routes.go`, or a `middleware.Limit` in a handler if the key is in the body
 
 ## Password Management
 
@@ -480,6 +496,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `job_not_dead` | Retry of a job that waits, runs or is done |
 | `storage_secret_required` | Checking or saving the storage: the address or the access key has changed, and the secret is missing |
 | `storage_failed` | Checking the storage: `data.error` has the step and the code of S3 |
+| `rate_limited` | Any route, status 429: too many requests. The header `Retry-After` has the seconds to wait |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
 
@@ -609,7 +626,6 @@ Revokes the refresh token. The body is required, an access token is not: it may 
 
 ## Roadmap
 
-- [ ] Redis backend for rate limiting (currently in-memory)
 - [ ] IP whitelist for API keys
 - [ ] Webhook signatures with API keys
 - [ ] Audit log for API key usage

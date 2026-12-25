@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
-  import { ApiError, apiPost } from "@/services/api";
+  import { ApiError, apiPost, refusalText } from "@/services/api";
   import Alert from "@/components/ui/Alert.svelte";
   import Button from "@/components/ui/Button.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
@@ -30,7 +30,7 @@
       case "email_not_configured":
         return { form: t("settings.changeEmailNotConfigured") };
       default:
-        return { form: t("errors.generic") };
+        return { form: refusalText(error, t("errors.generic")) };
     }
   }
 

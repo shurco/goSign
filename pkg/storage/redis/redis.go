@@ -22,6 +22,11 @@ type Handler interface {
 	Set(key string, value any, expiration time.Duration) error
 	Get(key string) *redis.StringCmd
 	Delete(key string) (int64, error)
+	// Increment counts one more under the key. The first call starts the window, and the key goes
+	// away with its end. It returns the new count and the time left in the window.
+	Increment(ctx context.Context, key string, window time.Duration) (count int64, left time.Duration, err error)
+	// Decrement counts one less, if the key is still there.
+	Decrement(ctx context.Context, key string) error
 
 	Client() *redis.Client
 }
@@ -40,6 +45,8 @@ func New(ctx context.Context, addr, password string) Handler {
 			Addr:     addr,
 			Password: password,
 			Protocol: 2, // Use RESP2 protocol for compatibility with older Redis versions
+
+			ContextTimeoutEnabled: true, // else a deadline of the caller does not end the wait for an answer
 		}),
 	}
 	return Conn
@@ -69,6 +76,35 @@ func (r *rdb) Get(key string) *redis.StringCmd {
 // Delete is provides a way to delete values from Redis.
 func (r *rdb) Delete(key string) (int64, error) {
 	return r.client.Del(r.ctx, key).Result()
+}
+
+// One script, so that no other command runs in between and no key stays without an expiry.
+var increment = redis.NewScript(`
+local count = redis.call('INCR', KEYS[1])
+local left = redis.call('PTTL', KEYS[1])
+if left < 0 then
+	left = tonumber(ARGV[1])
+	redis.call('PEXPIRE', KEYS[1], left)
+end
+return {count, left}`)
+
+func (r *rdb) Increment(ctx context.Context, key string, window time.Duration) (count int64, left time.Duration, err error) {
+	result, err := increment.Run(ctx, r.client, []string{key}, window.Milliseconds()).Int64Slice()
+	if err != nil {
+		return 0, 0, err
+	}
+	return result[0], time.Duration(result[1]) * time.Millisecond, nil
+}
+
+// DECR alone would create a key without an expiry when the window has just ended.
+var decrement = redis.NewScript(`
+if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then
+	redis.call('DECR', KEYS[1])
+end
+return 1`)
+
+func (r *rdb) Decrement(ctx context.Context, key string) error {
+	return decrement.Run(ctx, r.client, []string{key}).Err()
 }
 
 // Client is provides a way to obtain a Redis client.

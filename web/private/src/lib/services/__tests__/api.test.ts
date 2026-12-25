@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
-import { apiDelete, apiGet } from "../api";
+import { apiDelete, apiGet, refusalText } from "../api";
 
 let answer: Response;
 vi.mock("@/utils/auth", () => ({ fetchWithAuth: async () => answer }));
@@ -31,4 +31,22 @@ it("translates the refusal of a right, and nothing else", async () => {
 
   refuse(400, { message: "Name is too long", code: "validation_failed" });
   await expect(apiGet("/settings/api")).rejects.toThrow("Name is too long");
+});
+
+it.each([
+  ["en", "840", "Too many requests. Try again in 14 min."],
+  ["en", "1", "Too many requests. Try again in 1 min."],
+  ["en", null, "Too many requests. Try again in 1 min."],
+  ["de", "61", "Zu viele Anfragen. Versuchen Sie es in 2 Min. erneut."]
+] as const)("tells in %s when to try again after %s seconds", async (locale, seconds, text) => {
+  setLocale(locale);
+  answer = new Response(JSON.stringify({ message: "Too many requests", code: "rate_limited" }), {
+    status: 429,
+    headers: seconds ? { "Retry-After": seconds } : {}
+  });
+
+  const error = await apiGet("/settings/api").catch((e: unknown) => e);
+  expect(error).toMatchObject({ status: 429, code: "rate_limited", message: text });
+  expect(refusalText(error, "Failed to save")).toBe(text);
+  expect(refusalText(new Error("other"), "Failed to save")).toBe("Failed to save");
 });

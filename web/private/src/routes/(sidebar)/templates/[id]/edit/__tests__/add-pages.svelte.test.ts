@@ -38,6 +38,7 @@ vi.mock("@/services/api", () => ({
     return new Promise(() => {}); // the upload is still running when a test ends
   },
   apiUrl: (path: string) => path,
+  rateLimitText: () => null,
   extractErrorMessage: (data: { message: string }) => data.message,
   ApiError: class extends Error {
     constructor(

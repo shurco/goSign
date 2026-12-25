@@ -2,15 +2,11 @@ package handlers
 
 import (
 	"errors"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5"
-	"github.com/pquerna/otp/totp"
 	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/shurco/gosign/internal/handlers/requires"
-	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -98,80 +94,6 @@ func SignUp(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, message, data)
 }
 
-// comparePasswords is replaced by tests to see what SignIn compares.
-var comparePasswords = password.ComparePasswords
-
-// absentUserHash is checked when no account has the address, so that the answer takes
-// as long as for a wrong password. It matches nobody; its cost must be password.DefaultCost.
-const absentUserHash = "$2a$10$bBeKwxz2WM2I.WssUom5QO2BRoQdDZSiW2FKH5zGArTJPURBn45Ve"
-
-// SignIn handles user login with optional 2FA
-func SignIn(c fiber.Ctx) error {
-	request := &models.SignIn{}
-	if err := webutil.BindJSON(c, request); err != nil {
-		return err
-	}
-
-	ctx := c.Context()
-
-	user, err := queries.DB.GetUserByEmail(ctx, request.Email)
-	hash := absentUserHash
-	if err == nil {
-		hash = user.Password
-	}
-
-	// Verify password
-	if !comparePasswords(hash, request.Password) || err != nil {
-		return errInvalidCredentials
-	}
-
-	// Check if email is verified
-	if !user.EmailVerified {
-		message := "Please verify your email before logging in. We sent you a new link."
-		if err := resendVerification(ctx, user); err != nil {
-			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to send verification email")
-			message = "Please verify your email before logging in. The email could not be sent. Try again later."
-		}
-		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailNotVerified, message)
-	}
-
-	// Check 2FA if enabled
-	if user.OTPEnabled {
-		if request.Code == "" {
-			return webutil.Response(c, fiber.StatusOK, "2FA code required", map[string]any{
-				"requires_2fa": true,
-			})
-		}
-
-		// Validate TOTP code
-		secret, err := queries.DB.GetOTPSecret(ctx, user.ID)
-		if err != nil {
-			return err
-		}
-		if !totp.Validate(request.Code, secret) {
-			return errInvalid2FACode
-		}
-	}
-
-	// Update login info
-	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, c.IP()); err != nil {
-		logging.Log.Err(err).Msg("Failed to update login info")
-	}
-
-	// Create tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(ctx, user.ID, "", user.SessionVersion)
-	if errors.Is(err, middleware.ErrSessionEnded) {
-		// The password was changed after it had been read above.
-		return errInvalidCredentials
-	}
-	if err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	return respondWithTokens(c, "Login Successfully", accessToken, refreshToken)
-}
-
 // SignOut logs out user and invalidates refresh token
 func SignOut(c fiber.Ctx) error {
 	type SignOutRequest struct {
@@ -240,59 +162,4 @@ func RefreshToken(c fiber.Ctx) error {
 	}
 
 	return respondWithTokens(c, "Token refreshed", newAccessToken, newRefreshToken)
-}
-
-// ForgotPassword handles password reset request
-func ForgotPassword(c fiber.Ctx) error {
-	request := &models.ForgotPassword{}
-	if err := webutil.BindJSON(c, request); err != nil {
-		return err
-	}
-	ctx := c.Context()
-
-	if err := requires.Email(ctx); err != nil {
-		return err
-	}
-
-	// The job looks for the user, so that the response time does not reveal if there is one.
-	if err := jobs.Enqueue(ctx, queries.DB.Pool, jobs.KindPasswordReset, jobs.PasswordReset{Email: request.Email}, time.Time{}); err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "If the email exists, a password reset link has been sent", nil)
-}
-
-// ResetPassword handles password reset confirmation. It ends all sessions of the user.
-func ResetPassword(c fiber.Ctx) error {
-	request := &models.ResetPassword{}
-	if err := webutil.BindJSON(c, request); err != nil {
-		return err
-	}
-
-	ctx := c.Context()
-
-	// A bad link must not cost a bcrypt hash.
-	if _, err := queries.DB.ValidatePasswordResetToken(ctx, request.Token); err != nil {
-		return errLinkInvalid
-	}
-
-	hashedPassword, err := password.GeneratePassword(request.NewPassword)
-	if err != nil {
-		logging.Log.Err(err).Msg("Failed to hash password")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	userID, err := queries.DB.ResetPassword(ctx, request.Token, hashedPassword)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return errLinkInvalid
-	}
-	if err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	logging.Log.Info().Str("user_id", userID).Msg("Password reset successfully")
-
-	return webutil.Response(c, fiber.StatusOK, "Password reset successfully", nil)
 }

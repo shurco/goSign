@@ -1,6 +1,6 @@
 <script lang="ts">
   import SvgIcon from "@/components/SvgIcon.svelte";
-  import { apiUrl } from "@/services/api";
+  import { apiUrl, rateLimitText } from "@/services/api";
   import { toDate } from "@/utils/time";
   import type { Signer } from "@/models/index";
 
@@ -46,7 +46,7 @@
       });
 
       if (!response.ok) {
-        throw new Error(`File upload failed: ${response.statusText}`);
+        throw new Error(rateLimitText(response) ?? `File upload failed: ${response.statusText}`);
       }
 
       verifyInfo = await response.json();

@@ -26,7 +26,7 @@ var noOrganization = map[string][]string{
 	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
-		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo",
+		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo", "UserQueries.HasSignedInFrom",
 		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
 		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",

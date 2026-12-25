@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	goredis "github.com/redis/go-redis/v9"
 
@@ -18,13 +19,14 @@ const (
 	testRedisPass = "stand"
 )
 
-// NewTestRedis makes the test Redis the global connection for one test. Tests share its data,
-// so the keys must be unique. Without the server the test is skipped, but in CI it fails.
+// NewTestRedis makes the test Redis the global connection for one test. Tests share the server but
+// not the keys, see keyPrefix. Without the server the test is skipped, but in CI it fails.
 func NewTestRedis(t *testing.T) {
 	t.Helper()
 
 	prev := redis.Conn
 	conn := redis.New(context.Background(), testRedisAddr, testRedisPass)
+	conn.Client().AddHook(keyPrefix(uuid.NewV4().String() + ":"))
 	t.Cleanup(func() {
 		redis.Conn = prev
 		_ = conn.Close()
@@ -35,6 +37,29 @@ func NewTestRedis(t *testing.T) {
 			t.Fatalf("test redis at %s: %v", testRedisAddr, err)
 		}
 		t.Skipf("skip: test redis unavailable at %s: %v", testRedisAddr, err)
+	}
+}
+
+// keyPrefix is put before the keys of all commands of a connection. Every test sends from the same
+// address, so without it they would count into the limits of each other.
+type keyPrefix string
+
+func (p keyPrefix) DialHook(next goredis.DialHook) goredis.DialHook { return next }
+
+func (p keyPrefix) ProcessPipelineHook(next goredis.ProcessPipelineHook) goredis.ProcessPipelineHook {
+	return next
+}
+
+func (p keyPrefix) ProcessHook(next goredis.ProcessHook) goredis.ProcessHook {
+	return func(ctx context.Context, cmd goredis.Cmder) error {
+		args := cmd.Args()
+		switch cmd.Name() {
+		case "set", "get", "del", "pttl", "keys":
+			args[1] = string(p) + args[1].(string)
+		case "eval", "evalsha": // the script and the number of keys come first
+			args[3] = string(p) + args[3].(string)
+		}
+		return next(ctx, cmd)
 	}
 }
 
@@ -95,6 +120,13 @@ func (s *StubRedis) Get(key string) *goredis.StringCmd {
 	}
 	return goredis.NewStringResult(value, nil)
 }
+
+// Increment counts nothing, so no test meets a limit by accident. A test of a limit needs NewTestRedis.
+func (s *StubRedis) Increment(context.Context, string, time.Duration) (int64, time.Duration, error) {
+	return 1, 0, nil
+}
+
+func (s *StubRedis) Decrement(context.Context, string) error { return nil }
 
 func (s *StubRedis) Delete(key string) (int64, error) {
 	s.mu.Lock()

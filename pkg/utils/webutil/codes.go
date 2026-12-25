@@ -33,6 +33,7 @@ const (
 	CodeJobNotDead              = "job_not_dead"
 	CodeStorageSecretRequired   = "storage_secret_required"
 	CodeStorageFailed           = "storage_failed"
+	CodeRateLimited             = "rate_limited"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.
