@@ -151,6 +151,12 @@ func TestNetguard_Addresses(t *testing.T) {
 		{"fd20:ce::254", nowhere},
 		{"fd00:42::42", nowhere},
 		{"fe80::a9fe:a9fe%25eth0", nowhere},
+		{"169.254.169.252", nowhere},
+		{"169.254.10.10", nowhere},
+		{"100.96.0.96", nowhere},
+		{"fd00:c1::a9fe:a9fe", nowhere},
+		{"fd00:a9fe:a9fe::1", nowhere},
+		{"fd00:100::100:200", nowhere},
 		{"::ffff:169.254.169.254", nowhere},
 		{"::ffff:0:a9fe:a9fe", nowhere},
 		{"::a9fe:a9fe", nowhere},
@@ -288,6 +294,25 @@ func TestNetguard_AllowedNet(t *testing.T) {
 	}
 	if _, err := get(t, Client(Public, timeout), address); !errors.Is(err, ErrForbidden) {
 		t.Errorf("without the network: get = %v, want ErrForbidden", err)
+	}
+}
+
+func TestNetguard_AllowAdds(t *testing.T) {
+	first := Public.Allow(netip.MustParsePrefix("10.0.0.0/8"))
+	second := first.Allow(netip.MustParsePrefix("192.168.0.0/16"))
+	for _, tt := range []struct {
+		name, address string
+		policy        Policy
+		allowed       bool
+	}{
+		{"the network from before", "http://10.0.0.5", second, true},
+		{"the new network", "http://192.168.0.5", second, true},
+		{"the first policy did not change", "http://192.168.0.5", first, false},
+		{"Public did not change", "http://10.0.0.5", Public, false},
+	} {
+		if err := CheckURL(t.Context(), tt.address, tt.policy); (err == nil) != tt.allowed {
+			t.Errorf("%s: CheckURL = %v, want allowed = %v", tt.name, err, tt.allowed)
+		}
 	}
 }
 

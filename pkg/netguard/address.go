@@ -37,19 +37,25 @@ var special = prefixes(
 // metadata are the services where a cloud gives a machine its passwords and tokens.
 // No policy and no setting allows them.
 var metadata = prefixes(
-	"169.254.169.254/32",  // AWS, Google Cloud, Azure, Oracle, DigitalOcean, Hetzner, OpenStack
-	"169.254.170.2/32",    // AWS ECS
-	"169.254.170.23/32",   // AWS EKS
-	"169.254.42.42/32",    // Scaleway
-	"169.254.0.23/32",     // Tencent Cloud
-	"100.100.100.200/32",  // Alibaba Cloud
-	"168.63.129.16/32",    // Azure, a public address
-	"192.0.0.192/32",      // Oracle Cloud Classic
-	"fd00:ec2::254/128",   // AWS
-	"fd00:ec2::23/128",    // AWS EKS
-	"fd20:ce::254/128",    // Google Cloud
-	"fd00:42::42/128",     // Scaleway
-	"fe80::a9fe:a9fe/128", // OpenStack
+	"169.254.169.254/32",     // AWS, Google Cloud, Azure, Oracle, DigitalOcean, Hetzner, OpenStack
+	"169.254.170.2/32",       // AWS ECS
+	"169.254.170.23/32",      // AWS EKS
+	"169.254.42.42/32",       // Scaleway
+	"169.254.0.23/32",        // Tencent Cloud
+	"100.100.100.200/32",     // Alibaba Cloud
+	"168.63.129.16/32",       // Azure, a public address
+	"192.0.0.192/32",         // Oracle Cloud Classic
+	"fd00:ec2::254/128",      // AWS
+	"fd00:ec2::23/128",       // AWS EKS
+	"fd20:ce::254/128",       // Google Cloud
+	"fd00:42::42/128",        // Scaleway
+	"fe80::a9fe:a9fe/128",    // OpenStack
+	"169.254.169.252/32",     // Google Kubernetes Engine
+	"169.254.10.10/32",       // Tencent Cloud
+	"100.96.0.96/32",         // Volcengine, BytePlus
+	"fd00:c1::a9fe:a9fe/128", // Oracle Cloud
+	"fd00:a9fe:a9fe::1/128",  // Akamai (Linode)
+	"fd00:100::100:200/128",  // Alibaba Cloud, unconfirmed: only an issue of cloud-init names it
 )
 
 // nat64 is how a network without IPv4 reaches the IPv4 internet: DNS there answers with
