@@ -35,8 +35,7 @@ type Template struct {
 	Source         string      `json:"source,omitempty"`
 	Author         *Author     `json:"author,omitempty"`
 	Submitters     []Submitter `json:"submitters"`
-	// SubmitterCount is a computed field used by list/search endpoints to avoid
-	// sending full submitters array when only the count is needed.
+	// SubmitterCount is only in the list of templates, which has no Submitters.
 	SubmitterCount int                    `json:"submitter_count,omitempty"`
 	Fields         []Field                `json:"fields"`
 	Schema         []Schema               `json:"schema"`

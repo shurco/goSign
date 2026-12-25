@@ -14,7 +14,7 @@ type route struct {
 	body         string       // valid, or a 400 would hide a missing check
 }
 
-// rights repeats the matrix of the plan, so that a mistake in internal/authz/policy.go is seen.
+// rights repeats the table in docs/API_AUTHENTICATION.md, so that a mistake in internal/authz/policy.go is seen.
 // Without authz.AdminManage: it depends on the role in the body, see TestMembers_Rights.
 var rights = map[authz.Action]string{
 	authz.TemplateRead:       "viewer member admin owner key",
@@ -163,7 +163,7 @@ var publicRoutes = map[string]string{
 	"GET /embed/{slug}":                      "the signing page inside a customer's site",
 	"GET /embed/{slug}/config":               "the signing page inside a customer's site",
 
-	"USE /drive/pages":   "open until plan 1D: who knows the id of a page can read it",
-	"USE /drive/signed":  "open until plan 1D: who knows the name of a file can read it",
-	"USE /drive/uploads": "open until plan 1D: who knows the name of a file can read it",
+	"USE /drive/pages":   "open for now: who knows the id of a page can read it",
+	"USE /drive/signed":  "open for now: who knows the name of a file can read it",
+	"USE /drive/uploads": "open for now: who knows the name of a file can read it",
 }

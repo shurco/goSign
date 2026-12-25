@@ -100,13 +100,6 @@ export interface APIKey {
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
 }
-/**
- * APIKeyWithPlainKey is used only when creating a new key
- */
-export interface APIKeyWithPlainKey {
-  APIKey: APIKey;
-  api_key: string; // shown only once during creation
-}
 
 //////////
 // source: auth.go
@@ -374,7 +367,7 @@ export interface Template {
   source?: string;
   author?: Author;
   submitters: Submitter[];
-  // Provided by list/search endpoints to avoid sending full submitters array.
+  // Only in the list of templates, which has no submitters.
   submitter_count?: number /* int */;
   fields: Field[];
   schema: Schema[];

@@ -70,6 +70,7 @@ type ResendRequest struct {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
 // @Router /v1/submitters/resend [post]
 func (h *SubmitterHandler) Resend(c fiber.Ctx) error {
 	var req ResendRequest
@@ -90,10 +91,10 @@ func (h *SubmitterHandler) Resend(c fiber.Ctx) error {
 
 	// Check if already completed or declined
 	if submitter.Status == models.SubmitterStatusCompleted {
-		return webutil.Response(c, fiber.StatusBadRequest, "Cannot resend to completed submitter", nil)
+		return webutil.Response(c, fiber.StatusConflict, "Cannot resend to completed submitter", nil)
 	}
 	if submitter.Status == models.SubmitterStatusDeclined {
-		return webutil.Response(c, fiber.StatusBadRequest, "Cannot resend to declined submitter", nil)
+		return webutil.Response(c, fiber.StatusConflict, "Cannot resend to declined submitter", nil)
 	}
 
 	// Resend invitation via submission service
