@@ -11,11 +11,10 @@ goSign is under development. Read this before you put real documents into it:
 
 Other limits you will meet:
 
-- goSign does not email signing invitations. You copy the links and send them yourself. The one exception: a signer who enters a missing name and email gets an email, but its link is broken.
+- goSign does not email the signing links that you create. You copy them and send them yourself. There are two exceptions. A signer who enters a missing name and email gets an email with the link. The API calls `send`, `bulk` and `resend` email the signers too, but these emails have a subject and nothing else.
 - The signing order is saved but not enforced.
 - An edit to a template also changes documents that were already sent for signing.
 - Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
-- The download link in the completion notice (email or SMS) is broken, and so is the QR code on the page with the signers.
 - Sign-in, signing links, PDF verification and the other public endpoints have no request limit. Nothing stops someone from guessing passwords.
 - PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
 
@@ -27,10 +26,10 @@ The [roadmap](#roadmap) lists what is planned.
 - Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
 - Signing links: one link per signer, with no account needed. Signers can fill in, sign or decline in any order.
 - Conditional fields: show, hide, require or disable a field depending on other fields. The rules run in the browser and the server does not check them. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
-- Final document: the filled PDF with a page of signer names, emails, times and IP addresses.
+- Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page of a signer, where the PDF can be downloaded without an account.
 - Dashboard with submission status and recent events.
-- Webhooks of an organization for the `submission.completed` event, signed with HMAC-SHA256.
-- Completion notice by SMS through Twilio (see the broken link above).
+- Webhooks of an organization, signed with HMAC-SHA256: `submission.completed`, and `submission.created` for submissions sent with the API calls `send` and `bulk`.
+- Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
 - REST API with JWT or API keys, limited to 100 requests per minute and 10 per minute for settings. The limit counts per user or, for API keys, per organization. Endpoints that need no login have no limit.
@@ -126,7 +125,9 @@ echo done
 )
 ```
 
-If this block stops at an error, `docker compose start gosign worker` brings the old version back.
+Installations from before commit `8ab70b7` have no `worker` service. Leave the word `worker` out there, or the first command fails.
+
+If this block stops at an error, `docker compose start gosign worker` brings the old version back (without `worker` in those installations).
 
 Get the new code and build the images as in the quick start. Go through the sections below that apply to you, and then start the new version. The migrations run first, and the server waits for them:
 
@@ -152,7 +153,7 @@ After the start:
 - Everybody has to sign in again.
 - People who shared one account are in one organization now and see each other's submissions. Before, only the author saw them.
 - The webhooks of an organization get only the events of its own submissions.
-- PostgreSQL logs a warning for everything that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`. No line means that nothing was lost.
+- PostgreSQL logs a warning for memberships, invitations, favorites and MaxMind keys that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`.
 
 Programs that use the API have to change these addresses. The old ones answer 404.
 
@@ -187,6 +188,8 @@ These answers changed:
 | --- | --- |
 | Any object of another organization | 404. A role that is too low gets 403 |
 | `GET /v1/users/me` | Has `user`, `organization` and `server_admin` instead of one flat object |
+| Organizations | Have no `owner_id`. The owners are the members with the role `owner` |
+| Invitations | Have no `token`. Only the email has it |
 | API keys, webhooks, `GET /v1/submissions/:id` | `account_id` is now `organization_id` |
 | `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
 | `DELETE /v1/templates/:id` | Works. Submissions that were made from the template still open |
@@ -195,7 +198,7 @@ These answers changed:
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
 | Signing, declining or `update` of a submission that is finished for this signer | 409 |
-| A zero byte or text that is not UTF-8, in any request to `/v1` | 400 |
+| A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
 An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object.
 
@@ -280,7 +283,7 @@ Images built before commit `ec28b1a` had no poppler, so templates created in the
 
 ### Finished PDFs
 
-goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` still say "Email verified" next to the signers, although nobody checked their addresses.
+goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` still say "Email verified" next to the signers, although nobody checked their addresses. The QR code in PDFs made before commit `439ed51` does not open anything.
 
 ## Development
 
@@ -375,7 +378,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | --- | --- | --- |
 | `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
 | `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
-| `GOSIGN_APP_URL` | empty | Public address of the web app, used in signing links and emails. Sign-up, password reset and invitations need it. |
+| `GOSIGN_APP_URL` | empty | Public address of the web app, used in signing links, emails and the QR code of finished PDFs. Sign-up, password reset and invitations need it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
 | `GOSIGN_DEV_MODE` | `false` | If no origins are set, allow the usual localhost ports |
 | `GOSIGN_POSTGRES_URL` | `postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10` | PostgreSQL connection |
@@ -453,8 +456,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET | `/v1/submissions/:id` | One submission |
 | GET | `/v1/submitters/:id` | One signer |
 | POST | `/v1/submissions/expire` | Close a submission: nobody can sign it any more |
-| POST | `/v1/submissions/bulk` | Create a submission for each person of a list and email them. The emails are empty |
-| POST | `/v1/submissions/send`, `/v1/submitters/resend` | Email the signers of a submission, or one signer. The emails are empty |
+| POST | `/v1/submissions/bulk` | Create a submission for each person of a list. With `"signing_mode": "parallel"` it also emails them. The emails have a subject and nothing else |
+| POST | `/v1/submissions/send`, `/v1/submitters/resend` | Email the signers of a submission, or one signer. The emails have a subject and nothing else |
 
 ### Signer, no account needed
 
@@ -462,7 +465,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET | `/v1/public/sign/:slug` | Document and signer data |
 | POST | `/v1/public/sign/:slug/open` | Mark the document as opened |
-| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. Sends an email with a broken link if email is configured. |
+| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. Sends an email with the signing link if email is configured. |
 | POST | `/v1/public/sign/:slug/complete` | Submit the fields |
 | POST | `/v1/public/sign/:slug/decline` | Decline to sign |
 | GET | `/v1/public/sign/:slug/document` | Finished document |

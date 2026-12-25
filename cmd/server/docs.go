@@ -14,8 +14,8 @@ package main
 // @contact.name goSign Support
 // @contact.email support@gosign.local
 
-// @license.name MIT
-// @license.url https://opensource.org/licenses/MIT
+// @license.name GPL-3.0
+// @license.url https://www.gnu.org/licenses/gpl-3.0.html
 
 // @host localhost:8088
 // @BasePath /
