@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { apiDelete, apiGet, apiPost, loadErrorText } from "@/services/api";
+  import { ApiError, apiDelete, apiGet, apiPost, loadErrorText } from "@/services/api";
   import { onMount, getContext } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
@@ -79,7 +79,8 @@
       await loadWebhooks();
     } catch (error) {
       console.error("Failed to save webhook:", error);
-      alert(t("webhooks.saveError"));
+      const forbidden = error instanceof ApiError && error.code === "webhook_url_forbidden";
+      alert(t(forbidden ? "webhooks.urlForbidden" : "webhooks.saveError"));
     }
   }
 

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/pkg/netguard"
 )
 
 // Dispatcher sends webhook events
@@ -25,12 +27,10 @@ type Dispatcher struct {
 	timeout    time.Duration
 }
 
-// NewDispatcher creates new dispatcher
-func NewDispatcher(maxRetries int, timeout time.Duration) *Dispatcher {
+// NewDispatcher creates new dispatcher. It delivers only where the policy allows.
+func NewDispatcher(maxRetries int, timeout time.Duration, policy netguard.Policy) *Dispatcher {
 	return &Dispatcher{
-		client: &http.Client{
-			Timeout: timeout,
-		},
+		client:     netguard.Client(policy, timeout),
 		maxRetries: maxRetries,
 		timeout:    timeout,
 	}
@@ -71,6 +71,9 @@ func (d *Dispatcher) Send(ctx context.Context, webhook *models.Webhook, event *m
 		}
 
 		if err := d.sendRequest(ctx, webhook.URL, payload, signature); err != nil {
+			if errors.Is(err, netguard.ErrForbidden) {
+				return err // another attempt cannot help
+			}
 			lastErr = err
 			log.Warn().
 				Err(err).

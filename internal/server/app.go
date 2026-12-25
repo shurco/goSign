@@ -19,6 +19,7 @@ import (
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/notification"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 	"github.com/shurco/gosign/pkg/webhook"
@@ -53,7 +54,8 @@ func newApp(d deps) *fiber.App {
 
 	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
 	webhookQueries := queries.NewWebhookQueries(d.pool)
-	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second))
+	webhookPolicy := netguard.Public.Allow(d.cfg.AllowedPrivateNets...)
+	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second, webhookPolicy))
 
 	submissionService := submission.NewService(submissionRepo, d.notifications, webhookNotifier)
 
@@ -106,7 +108,7 @@ func newApp(d deps) *fiber.App {
 		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
-		Webhooks:       api.NewWebhookHandler(webhookQueries),
+		Webhooks:       api.NewWebhookHandler(webhookQueries, webhookPolicy),
 		Settings:       api.NewSettingsHandler(d.notifications, d.worker, settingQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
