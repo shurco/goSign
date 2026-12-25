@@ -10,9 +10,9 @@ DECLARE
 BEGIN
   SELECT count(*) INTO strange FROM email_template
   WHERE organization_id IS NULL
-    AND (is_system IS NOT TRUE OR name NOT IN ('base', 'invitation', 'reminder', 'completed'));
+    AND (is_system AND name IN ('base', 'invitation', 'reminder', 'completed') AND locale IN ('de', 'en', 'es', 'fr', 'it', 'pt', 'ru')) IS NOT TRUE;
   IF strange > 0 THEN
-    RAISE EXCEPTION '% email template(s) without an organization are not from goSign. Nothing was changed. Find them with SELECT * FROM email_template WHERE organization_id IS NULL AND (is_system IS NOT TRUE OR name NOT IN (''base'', ''invitation'', ''reminder'', ''completed'')), give each one an organization or delete it, and run the migration again.', strange;
+    RAISE EXCEPTION '% email template(s) without an organization are not from goSign. Nothing was changed. Find them with SELECT * FROM email_template WHERE organization_id IS NULL AND (is_system AND name IN (''base'', ''invitation'', ''reminder'', ''completed'') AND locale IN (''de'', ''en'', ''es'', ''fr'', ''it'', ''pt'', ''ru'')) IS NOT TRUE, give each one an organization or delete it, and run the migration again.', strange;
   END IF;
 END $$;
 -- +goose StatementEnd

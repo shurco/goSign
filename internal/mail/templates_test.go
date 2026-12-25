@@ -100,6 +100,41 @@ func TestAssemble_Mistakes(t *testing.T) {
 	}
 }
 
+// The emails that let people in have the same markup, and each one its own texts.
+func TestAssemble_SharedMarkup(t *testing.T) {
+	texts := func(without string) string {
+		values := map[string]string{}
+		for _, name := range signIn {
+			if name != without {
+				values[name+".note"] = "note of " + name
+			}
+		}
+		file, err := json.Marshal(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(file)
+	}
+	assembleTexts := func(texts string) (map[string]map[string]Template, error) {
+		return assemble(fstest.MapFS{
+			"templates/sign_in.html":    {Data: []byte("[[.note]]")},
+			"templates/locales/en.json": {Data: []byte(texts)},
+		})
+	}
+	got, err := assembleTexts(texts(""))
+	if err != nil || len(got["en"]) != 4 {
+		t.Fatalf("%v, %v, want 4 emails", got, err)
+	}
+	for _, name := range signIn {
+		if text := got["en"][name].Content; text != "note of "+name {
+			t.Errorf("%s: %q", name, text)
+		}
+	}
+	if _, err := assembleTexts(texts("org_invite")); err == nil || !strings.Contains(err.Error(), "no text org_invite.note for templates/sign_in.html") {
+		t.Errorf("without a text: %v", err)
+	}
+}
+
 func TestLocale(t *testing.T) {
 	for tag, want := range map[string]string{
 		"en": "en", "en-US": "en", "pt_BR": "pt", "RU": "ru", "": "", "zh": "", "eng": "", "../en": "",

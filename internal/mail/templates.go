@@ -19,9 +19,13 @@ const nameBase = "base"
 // another text such an email could deceive its reader.
 var editable = []string{nameBase, "invitation", "reminder", "completed"}
 
+// signIn are the emails that let people in. They share the markup of sign_in.html, where a key
+// like [[.intro]] stands for the text of the email, for example verify_email.intro.
+var signIn = []string{"verify_email", "password_reset", "change_email", "org_invite"}
+
 // Names are all emails, and Locales the languages in which each of them exists.
 var (
-	Names   = append(slices.Clone(editable), "verify_email", "password_reset", "change_email", "org_invite")
+	Names   = slices.Concat(editable, signIn)
 	Locales = slices.Sorted(maps.Keys(builtIn))
 )
 
@@ -86,19 +90,28 @@ func translate(files fs.FS, locale string, texts map[string]string) (map[string]
 		if err != nil {
 			return nil, err
 		}
-		source := place.ReplaceAllStringFunc(string(file), func(found string) string {
-			key := strings.Trim(found, "[]")
-			text, ok := texts[key]
-			if !ok {
-				err = fmt.Errorf("no text %s for %s", key, markup)
-			}
-			delete(unused, key)
-			return text
-		})
-		if err != nil {
-			return nil, err
+		names := []string{strings.TrimSuffix(path.Base(markup), ".html")}
+		if names[0] == "sign_in" {
+			names = signIn
 		}
-		emails[strings.TrimSuffix(path.Base(markup), ".html")] = split(source)
+		for _, name := range names {
+			source := place.ReplaceAllStringFunc(string(file), func(found string) string {
+				key := strings.Trim(found, "[]")
+				if strings.HasPrefix(key, ".") {
+					key = name + key
+				}
+				text, ok := texts[key]
+				if !ok {
+					err = fmt.Errorf("no text %s for %s", key, markup)
+				}
+				delete(unused, key)
+				return text
+			})
+			if err != nil {
+				return nil, err
+			}
+			emails[name] = split(source)
+		}
 	}
 	if len(unused) > 0 {
 		return nil, fmt.Errorf("no place for %q", slices.Sorted(maps.Keys(unused)))
