@@ -1194,7 +1194,7 @@
 
           <div class="mt-5 flex flex-col items-center gap-2">
             {#if submissionStatus === "completed" && completedDocumentUrl}
-              <a class="btn btn-primary btn-sm" href={completedDocumentUrl} target="_blank" rel="noopener">
+              <a class="btn btn-primary btn-sm" href={apiUrl(completedDocumentUrl)} target="_blank" rel="noopener">
                 {t("common.download")}
               </a>
             {:else}
