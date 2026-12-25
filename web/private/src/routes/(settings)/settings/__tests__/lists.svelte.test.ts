@@ -132,6 +132,9 @@ it("shows the secret that the server has made for a webhook once", async () => {
   answer = (method) => json({ data: method === "POST" ? { id: "w1", secret: "made" } : { items: [] } }, 201);
   await click("Submit");
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("made");
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); // too easy for the only look at it
+  await settle();
+  expect(document.body.textContent).toContain("made");
 
   await click("Close");
   expect(changes).toHaveLength(1);

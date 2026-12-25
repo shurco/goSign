@@ -175,6 +175,7 @@
     submitText={newSecret ? t("common.close") : undefined}
     showCancel={!newSecret}
     closeOnOutsideClick={!newSecret}
+    closeOnEscape={!newSecret}
     onSubmit={saveWebhook}
   >
     {#snippet children(formData)}
