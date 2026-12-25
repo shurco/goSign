@@ -36,7 +36,6 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 		inProgressSubmissions int
 		completedSubmissions  int
 		totalTemplates        int
-		activeTemplates       int
 		totalSubmitters       int
 	)
 
@@ -68,8 +67,7 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 			(SELECT count(*) FROM per_submission WHERE status = 'pending')::int AS pending_submissions,
 			(SELECT count(*) FROM per_submission WHERE status = 'in_progress')::int AS in_progress_submissions,
 			(SELECT count(*) FROM per_submission WHERE status = 'completed')::int AS completed_submissions,
-			(SELECT count(*) FROM template WHERE organization_id = $1)::int AS total_templates,
-			(SELECT count(*) FROM template WHERE organization_id = $1 AND archived_at IS NULL)::int AS active_templates,
+			(SELECT count(*) FROM template WHERE organization_id = $1 AND archived_at IS NULL)::int AS total_templates,
 			(SELECT count(*)
 			 FROM submitter s
 			 JOIN own_submissions os ON os.id = s.submission_id
@@ -80,7 +78,6 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 		&inProgressSubmissions,
 		&completedSubmissions,
 		&totalTemplates,
-		&activeTemplates,
 		&totalSubmitters,
 	)
 	if err != nil {
@@ -93,7 +90,6 @@ func (h *StatsHandler) Get(c fiber.Ctx) error {
 		"in_progress_submissions": inProgressSubmissions,
 		"completed_submissions":   completedSubmissions,
 		"total_templates":         totalTemplates,
-		"active_templates":        activeTemplates,
 		"total_submitters":        totalSubmitters,
 	}
 

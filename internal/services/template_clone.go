@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -24,8 +25,9 @@ type TemplateCloner struct {
 }
 
 // CloneTemplate makes a copy of a template of the organization that shares nothing with it. The
-// files are copied first, so a copy that is in the database is complete. An error leaves nothing;
-// pgx.ErrNoRows means that the organization has no such template.
+// files are copied first, so a copy that is in the database is complete. An error leaves no rows
+// and no files, unless the connection broke and nobody can tell if the copy is stored: then its
+// files stay. pgx.ErrNoRows means that the organization has no such template.
 func (c *TemplateCloner) CloneTemplate(ctx context.Context, orgID, id, name string) (*models.Template, error) {
 	template, err := c.TemplateQueries.Template(ctx, orgID, id)
 	if err != nil {
@@ -39,12 +41,17 @@ func (c *TemplateCloner) CloneTemplate(ctx context.Context, orgID, id, name stri
 	}
 	saveErr := c.TemplateQueries.CopyTemplate(ctx, orgID, id, template, pages)
 
-	// Also after an error: a connection can break when the copy is stored already. Its files must stay.
-	stored, err := c.TemplateQueries.Template(context.WithoutCancel(ctx), orgID, template.ID)
-	if saveErr != nil && errors.Is(err, pgx.ErrNoRows) {
+	// Also after an error: a connection can break when the copy is stored already.
+	stored, readErr := c.TemplateQueries.Template(context.WithoutCancel(ctx), orgID, template.ID)
+	if readErr == nil {
+		return stored, nil
+	}
+	// Here the copy is certainly not stored. The error of the read is left out: "no rows" about the
+	// copy would read as "no such template".
+	if saveErr != nil && (errors.Is(readErr, pgx.ErrNoRows) || errors.Is(saveErr, pgx.ErrNoRows) || pgconn.SafeToRetry(saveErr)) {
 		return nil, fmt.Errorf("copy template %s: %w", id, errors.Join(saveErr, c.removeCopies(pages)))
 	}
-	return stored, err
+	return nil, fmt.Errorf("copy template %s: %w", id, errors.Join(saveErr, readErr))
 }
 
 // renewPages gives every page of the template a new id, in the schema and in the areas of the

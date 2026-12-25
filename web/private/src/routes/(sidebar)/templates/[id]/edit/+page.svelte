@@ -47,7 +47,6 @@
   let loadingTemplate = $state(true);
 
   let showAddPagesModal = $state(false);
-  let addPagesModalRef = $state<ReturnType<typeof FormModal> | undefined>();
   let addPagesFileInput = $state<HTMLInputElement | null>(null);
   let addPagesSelectedFile = $state<File | null>(null);
   let addPagesError = $state<string | null>(null);
@@ -892,10 +891,6 @@
   const handleAddPagesSubmit = async (): Promise<void> => {
     if (!addPagesSelectedFile) {
       addPagesError = t("templates.selectPdfFile");
-      // Keep modal open; stop loading state on button
-      if (addPagesModalRef?.resetSubmitting) {
-        addPagesModalRef.resetSubmitting();
-      }
       return;
     }
 
@@ -906,9 +901,6 @@
       resetAddPagesSelection();
     } catch (err: any) {
       addPagesError = err?.message || t("templates.uploadError");
-      if (addPagesModalRef?.resetSubmitting) {
-        addPagesModalRef.resetSubmitting();
-      }
     }
   };
 
@@ -1168,7 +1160,6 @@
 
   <!-- Add pages modal -->
   <FormModal
-    bind:this={addPagesModalRef}
     bind:open={showAddPagesModal}
     title={t("templates.addPagesTitle")}
     submitText={t("templates.addPagesButton")}

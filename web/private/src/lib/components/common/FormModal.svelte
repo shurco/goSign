@@ -102,11 +102,6 @@
     }
   }
 
-  // Expose method to reset submitting state (for parent components)
-  export function resetSubmitting(): void {
-    isSubmitting = false;
-  }
-
   export function validateForm(): void {
     errors = {};
   }

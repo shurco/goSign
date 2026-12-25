@@ -132,6 +132,7 @@
   async function loadLibrary(): Promise<void> {
     try {
       [folders, templates] = await Promise.all([loadFolders(), loadTemplates()]);
+      templates.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)); // the last changed first
     } catch (error) {
       console.error("Failed to load templates:", error);
     }
