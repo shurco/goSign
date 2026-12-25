@@ -5,21 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/notification"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -40,7 +38,6 @@ type GeoLocator interface {
 type PublicSigningHandler struct {
 	pool            *pgxpool.Pool
 	templateQueries *queries.TemplateQueries
-	notificationSvc *notification.Service
 	completedDoc    *services.CompletedDocumentBuilder
 	geolocationSvc  GeoLocator
 	webhooks        WebhookSender
@@ -49,7 +46,6 @@ type PublicSigningHandler struct {
 func NewPublicSigningHandler(
 	pool *pgxpool.Pool,
 	templateQueries *queries.TemplateQueries,
-	notificationSvc *notification.Service,
 	completedDoc *services.CompletedDocumentBuilder,
 	geolocationSvc GeoLocator,
 	webhooks WebhookSender,
@@ -57,7 +53,6 @@ func NewPublicSigningHandler(
 	return &PublicSigningHandler{
 		pool:            pool,
 		templateQueries: templateQueries,
-		notificationSvc: notificationSvc,
 		completedDoc:    completedDoc,
 		geolocationSvc:  geolocationSvc,
 		webhooks:        webhooks,
@@ -255,25 +250,14 @@ func (h *PublicSigningHandler) GetBySlug(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "ok", resp)
 }
 
-// unfinishedSQL is true while the signer s may sign or decline: the signer has done neither, nobody
-// else has declined, and the document is not archived, which means expired or cancelled. It belongs
-// into the UPDATE itself, so that of a complete and a decline at the same moment only one wins.
-const unfinishedSQL = `s.status NOT IN ('completed', 'declined')
-	AND EXISTS (SELECT 1 FROM submission d WHERE d.id = s.submission_id AND d.archived_at IS NULL)
-	AND NOT EXISTS (SELECT 1 FROM submitter o WHERE o.submission_id = s.submission_id AND o.status = 'declined')`
-
 // refusal answers a request whose UPDATE found no signer: 409 if the signing is finished, else 404.
 func (h *PublicSigningHandler) refusal(c fiber.Ctx, slug, notFound string) error {
 	var unfinished bool
-	err := h.pool.QueryRow(c.Context(), `SELECT `+unfinishedSQL+` FROM submitter s WHERE s.slug = $1`, slug).Scan(&unfinished)
+	err := h.pool.QueryRow(c.Context(), `SELECT `+queries.UnfinishedSignerSQL+` FROM submitter s WHERE s.slug = $1`, slug).Scan(&unfinished)
 	if err == nil && !unfinished {
 		return webutil.Response(c, fiber.StatusConflict, "The document is already completed, declined or expired", nil)
 	}
 	return webutil.Response(c, fiber.StatusNotFound, notFound, nil)
-}
-
-type completeRequest struct {
-	Fields map[string]any `json:"fields" validate:"required"`
 }
 
 // Open marks the submitter as opened (best-effort). A finished signing stays as it is.
@@ -298,7 +282,7 @@ func (h *PublicSigningHandler) Open(c fiber.Ctx) error {
 			    status = 'opened',
 			    updated_at = NOW(),
 			    ip = COALESCE(s.ip, $2::inet)
-			WHERE s.slug = $1 AND `+unfinishedSQL+`
+			WHERE s.slug = $1 AND `+queries.UnfinishedSignerSQL+`
 			RETURNING s.id, s.submission_id
 		)
 		INSERT INTO event (id, type, resource_type, resource_id, metadata_json, ip, created_at)
@@ -315,9 +299,9 @@ type updateSubmitterRequest struct {
 	Name  string `json:"name" validate:"required"`
 }
 
-// UpdateSubmitter updates submitter with email and name, and sends confirmation.
+// UpdateSubmitter stores the name and the address of the signer and emails the link.
 // @Summary Update submitter info
-// @Description Updates submitter email and name, and sends a confirmation email (best-effort).
+// @Description Stores the name and the address of the signer. The signer gets the link by email if the server can send it.
 // @Tags public-signing
 // @Accept json
 // @Produce json
@@ -344,140 +328,34 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	}
 
 	ctx := c.Context()
-	tag, err := h.pool.Exec(ctx, `
-		UPDATE submitter s
-		SET name = $2,
-		    email = $3,
-		    updated_at = NOW()
-		WHERE s.slug = $1
-		  AND (COALESCE(s.name, '') = '' OR COALESCE(s.email, '') = '')
-		  AND `+unfinishedSQL, slug, req.Name, req.Email)
-	if err != nil {
-		log.Warn().Err(err).Str("slug", slug).Msg("Failed to update submitter")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update submitter", nil)
-	}
-	if tag.RowsAffected() == 0 {
+	sendEmail := mail.Ready(ctx)
+	err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
+		var submitterID, orgID string
+		err := tx.QueryRow(ctx, `
+			UPDATE submitter s
+			SET name = $2,
+			    email = $3,
+			    updated_at = NOW()
+			FROM submission doc
+			WHERE s.slug = $1 AND doc.id = s.submission_id
+			  AND (COALESCE(s.name, '') = '' OR COALESCE(s.email, '') = '')
+			  AND `+queries.UnfinishedSignerSQL+`
+			RETURNING s.id, doc.organization_id
+		`, slug, req.Name, req.Email).Scan(&submitterID, &orgID)
+		if err != nil || !sendEmail {
+			return err
+		}
+		return jobs.Enqueue(ctx, tx, jobs.KindMail, jobs.Mail{OrgID: orgID, Template: "invitation", SignerID: submitterID}, time.Time{})
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
 		return h.refusal(c, slug, "Submitter not found or already has email/name")
 	}
-
-	// Send confirmation email (best-effort)
-	if h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeEmail) {
-		signingURL := config.Data().AppLink("/s/" + slug)
-		n := &models.Notification{
-			ID:        uuid.NewString(),
-			Type:      models.NotificationTypeEmail,
-			Recipient: req.Email,
-			Subject:   "Document signing invitation",
-			Body:      fmt.Sprintf("Hello %s,\n\nYou have been invited to sign a document.\n\nSign here: %s\n", req.Name, signingURL),
-			Context:   map[string]any{},
-		}
-		if err := h.notificationSvc.Send(n); err != nil {
-			log.Warn().Err(err).Str("email", req.Email).Msg("Failed to send confirmation email")
-		}
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to update submitter")
+		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update submitter", nil)
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "updated", map[string]any{"slug": slug})
-}
-
-// Complete stores field values and marks submitter completed.
-// @Summary Complete signing
-// @Description Stores the submitter fields, marks the submitter as completed, and triggers finalization of the completed document (best-effort).
-// @Tags public-signing
-// @Accept json
-// @Produce json
-// @Param slug path string true "Submitter slug"
-// @Param body body completeRequest true "Fields payload"
-// @Success 200 {object} map[string]any
-// @Failure 400 {object} map[string]any
-// @Failure 409 {object} map[string]any
-// @Router /v1/public/sign/{slug}/complete [post]
-func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
-	slug := c.Params("slug")
-	if slug == "" {
-		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
-	}
-
-	var req completeRequest
-	if err := parseAndValidate(c, &req); err != nil {
-		return err
-	}
-
-	// Mark as completed and return ids (single statement).
-	clientIP := c.IP()
-
-	// Determine location from IP address (saved once, used later for certificate)
-	var locationData map[string]any
-	if h.geolocationSvc != nil && clientIP != "" {
-		loc := h.geolocationSvc.GetLocation(clientIP)
-		if loc != nil && loc.Full != "" {
-			locationData = map[string]any{
-				"city":    loc.City,
-				"country": loc.Country,
-				"full":    loc.Full,
-			}
-			log.Debug().Str("ip", clientIP).Str("location", loc.Full).Msg("Location determined for IP")
-		} else {
-			log.Debug().Str("ip", clientIP).Msg("Location not found for IP")
-		}
-	} else {
-		if h.geolocationSvc == nil {
-			log.Debug().Msg("Geolocation service not initialized")
-		}
-		if clientIP == "" {
-			log.Debug().Msg("Client IP is empty")
-		}
-	}
-
-	// Build metadata with fields and location
-	metadataUpdates := map[string]any{
-		"fields": req.Fields,
-	}
-	if locationData != nil {
-		metadataUpdates["location"] = locationData
-	}
-	metadataJSON, err := json.Marshal(metadataUpdates)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid fields payload", nil)
-	}
-
-	var submissionID string
-	err = h.pool.QueryRow(c.Context(), `
-		WITH upd AS (
-			UPDATE submitter s
-			SET metadata = COALESCE(s.metadata, '{}'::jsonb) || $2::jsonb,
-			    status = 'completed',
-			    completed_at = NOW(),
-			    updated_at = NOW(),
-			    ip = $3::inet
-			WHERE s.slug = $1 AND `+unfinishedSQL+`
-			RETURNING s.id, s.submission_id
-		), ev AS (
-			INSERT INTO event (id, type, resource_type, resource_id, metadata_json, ip, created_at)
-			SELECT gen_random_uuid(), 'submitter.completed', 'submission', submission_id,
-			       jsonb_build_object('submitter_id', id), $3::inet, NOW()
-			FROM upd
-		)
-		SELECT submission_id
-		FROM upd
-		LIMIT 1
-	`, slug, string(metadataJSON), clientIP).Scan(&submissionID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return h.refusal(c, slug, "Submitter not found")
-	}
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to complete signing")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to complete signing", nil)
-	}
-
-	// Best-effort finalization (generate completed PDF + auto-send links).
-	// Uses a DB idempotency flag in submission.preferences, so concurrent completions won't double-send.
-	ctxAsync, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	go func() {
-		defer cancel()
-		h.finalizeIfCompleted(ctxAsync, submissionID)
-	}()
-
-	return webutil.Response(c, fiber.StatusOK, "completed", map[string]any{"slug": slug})
 }
 
 type declineRequest struct {
@@ -513,7 +391,7 @@ func (h *PublicSigningHandler) Decline(c fiber.Ctx) error {
 			    status = 'declined',
 			    declined_at = NOW(),
 			    updated_at = NOW()
-			WHERE s.slug = $1 AND `+unfinishedSQL+`
+			WHERE s.slug = $1 AND `+queries.UnfinishedSignerSQL+`
 			RETURNING s.id, s.submission_id
 		)
 		INSERT INTO event (id, type, resource_type, resource_id, metadata_json, ip, created_at)
@@ -615,108 +493,4 @@ func (h *PublicSigningHandler) RegisterRoutes(router fiber.Router) {
 	router.Get("/sign/:slug/document", h.GetCompletedDocument)
 	router.Get("/sign/:slug/certificate", h.GetCertificate)
 	router.Post("/sign/:slug/decline", h.Decline)
-}
-
-func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissionID string) {
-	if h.pool == nil || h.completedDoc == nil {
-		return
-	}
-
-	// Atomically mark "completed_notified_at" only once, and only when all submitters completed.
-	var marked string
-	err := h.pool.QueryRow(ctx, `
-		WITH all_done AS (
-			SELECT bool_and(COALESCE(status, 'pending') = 'completed') AS ok
-			FROM submitter
-			WHERE submission_id = $1
-		), upd AS (
-			UPDATE submission
-			SET preferences = jsonb_set(
-				jsonb_set(COALESCE(preferences, '{}'::jsonb), '{completed_at}', to_jsonb(NOW()), true),
-				'{completed_notified_at}', to_jsonb(NOW()), true
-			),
-			    updated_at = NOW()
-			WHERE id = $1
-			  AND NOT (COALESCE(preferences, '{}'::jsonb) ? 'completed_notified_at')
-			  AND (SELECT ok FROM all_done)
-			RETURNING id::text
-		)
-		SELECT id FROM upd
-	`, submissionID).Scan(&marked)
-	if err != nil || marked == "" {
-		return // not completed yet OR already sent
-	}
-
-	// Notify the webhooks of the organization (best-effort).
-	h.sendSubmissionWebhook(ctx, submissionID, models.EventSubmissionCompleted)
-
-	// Ensure the completed PDF exists (cached).
-	_, _ = h.completedDoc.EnsureCompletedPDF(ctx, submissionID)
-
-	// Send notifications (best-effort) to all submitters with provided contact info.
-	rows, err := h.pool.Query(ctx, `
-		SELECT COALESCE(email, ''), COALESCE(phone, ''), slug
-		FROM submitter
-		WHERE submission_id = $1
-	`, submissionID)
-	if err != nil {
-		return
-	}
-	// Collect first: an open result set holds a pool connection, and sending is slow.
-	recipients, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Email, Phone, Slug string }])
-	if err != nil {
-		log.Warn().Err(err).Str("submission_id", submissionID).Msg("Failed to read completion recipients")
-		return
-	}
-
-	for _, r := range recipients {
-		email, phone, slug := r.Email, r.Phone, r.Slug
-		downloadURL := config.Data().AppLink("/s/" + slug) // the page of the signer has the button
-
-		if strings.TrimSpace(email) != "" && h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeEmail) {
-			n := &models.Notification{
-				ID:        uuid.NewString(),
-				Type:      models.NotificationTypeEmail,
-				Recipient: email,
-				Subject:   "Completed document",
-				Body:      fmt.Sprintf("The completed document is ready.\n\nDownload: %s\n", downloadURL),
-				Context:   map[string]any{},
-			}
-			if err := h.notificationSvc.Send(n); err != nil {
-				log.Warn().Err(err).Str("email", email).Msg("Failed to send completion email")
-			}
-		}
-
-		if strings.TrimSpace(phone) != "" && h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeSMS) {
-			n := &models.Notification{
-				ID:        uuid.NewString(),
-				Type:      models.NotificationTypeSMS,
-				Recipient: phone,
-				Body:      fmt.Sprintf("Your document is completed. Download: %s", downloadURL),
-				Context:   map[string]any{},
-			}
-			if err := h.notificationSvc.Send(n); err != nil {
-				log.Warn().Err(err).Str("phone", phone).Msg("Failed to send completion SMS")
-			}
-		}
-	}
-}
-
-// sendSubmissionWebhook delivers a submission event to the webhooks of its organization.
-func (h *PublicSigningHandler) sendSubmissionWebhook(ctx context.Context, submissionID, eventType string) {
-	if h.webhooks == nil {
-		return
-	}
-
-	var organizationID string
-	err := h.pool.QueryRow(ctx, `SELECT organization_id FROM submission WHERE id = $1`, submissionID).Scan(&organizationID)
-	if err != nil {
-		return
-	}
-
-	h.webhooks.SendEvent(ctx, organizationID, &models.WebhookEvent{
-		Type:      eventType,
-		Timestamp: time.Now(),
-		Data:      map[string]any{"submission_id": submissionID},
-	})
 }

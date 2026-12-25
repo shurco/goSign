@@ -2,31 +2,12 @@ package submission
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
 )
-
-// sendInvitation sends an invitation to a submitter
-func (s *Service) sendInvitation(ctx context.Context, orgID string, submission *models.Submission, submitter *models.Submitter) error {
-	err := s.emailInvitation(ctx, orgID, submission.Locale, submitter.Email, map[string]any{
-		"RecipientName": submitter.Name,
-		"DocumentName":  submission.TemplateName,
-		"SigningLink":   config.Data().AppLink("/s/" + submitter.Slug),
-	})
-	if err != nil {
-		return fmt.Errorf("failed to send notification: %w", err)
-	}
-
-	s.logEvent(ctx, orgID, models.EventSubmitterSent, "", "submitter", submitter.ID)
-
-	return nil
-}
 
 // sendWebhook delivers a submission event to the webhooks of the organization
 func (s *Service) sendWebhook(ctx context.Context, orgID, eventType string, submission *models.Submission) {
@@ -45,17 +26,14 @@ func (s *Service) sendWebhook(ctx context.Context, orgID, eventType string, subm
 	})
 }
 
-// logEvent stores an event. The action has already happened, so a failure only goes to the log.
-func (s *Service) logEvent(ctx context.Context, orgID, eventType, actorID, resourceType, resourceID string) {
-	err := s.repo.CreateEvent(ctx, orgID, &models.Event{
+// createEvent stores an event of a document.
+func createEvent(ctx context.Context, repo Repository, orgID, eventType, actorID, submissionID string) error {
+	return repo.CreateEvent(ctx, orgID, &models.Event{
 		ID:           uuid.New().String(),
 		Type:         eventType,
 		ActorID:      actorID,
-		ResourceType: resourceType,
-		ResourceID:   resourceID,
+		ResourceType: "submission",
+		ResourceID:   submissionID,
 		CreatedAt:    time.Now(),
 	})
-	if err != nil {
-		log.Error().Err(err).Str("event", eventType).Str("resource_id", resourceID).Msg("Failed to store event")
-	}
 }

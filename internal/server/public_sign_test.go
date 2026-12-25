@@ -140,7 +140,7 @@ func TestPublicSign_ForwardedFor(t *testing.T) {
 		{proxy, "'", "0.0.0.0"},
 	} {
 		d.cfg.TrustedProxies = tt.trusted
-		app := accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
+		app := accessApp{App: newApp(d), pool: d.pool}
 		app.exec(t, `DELETE FROM event`)
 
 		body := `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`

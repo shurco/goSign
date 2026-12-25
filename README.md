@@ -115,7 +115,7 @@ An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port,
 
 With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
 
-The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the completion notice and their common frame at `/settings/email/templates`. So far only the invitations from `send`, `bulk` and `resend` use these texts. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
+The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the completion notice and their common frame at `/settings/email/templates`. The reminder is not sent yet. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
 
 **Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server.
 
@@ -271,6 +271,8 @@ These answers changed:
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
 | Signing, declining or `update` of a submission that is finished for this signer, and `resend` to a signer who has completed or declined | 409 |
+| `POST /v1/submissions/bulk` | Emails everybody with an address, without `signing_mode`. An address that is not valid gives 400 |
+| `POST /v1/submissions/send`, `/v1/submissions/bulk` and `/v1/submitters/resend` | 503 while email is not configured. `send` and `resend` give 409 if nobody to be emailed has an address. A second email to the same signer goes out after a minute at the earliest |
 | `GET /v1/public/sign/:slug` of a finished or declined submission | Only the names, the status, the dates and the address of the finished document |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
@@ -539,7 +541,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET | `/v1/submissions/:id` | One submission |
 | GET | `/v1/submitters/:id` | One signer |
 | POST | `/v1/submissions/expire` | Close a submission: nobody can sign it any more |
-| POST | `/v1/submissions/bulk` | Create a submission for each person of a list. With `"signing_mode": "parallel"` it also emails them |
+| POST | `/v1/submissions/bulk` | Create a submission for each person of a list and email the link to everybody with an address |
 | POST | `/v1/submissions/send`, `/v1/submitters/resend` | Email the signers of a submission, or one signer |
 
 ### Signer, no account needed
@@ -596,15 +598,14 @@ internal/
   handlers/              HTTP handlers: api (needs a login) and public
   routes/                route registration
   queries/               database queries
-  mail/                  SMTP and the texts of the emails
-  services/              signing, final document, email, webhooks
+  mail/, sms/            SMTP with the texts of the emails, and Twilio
+  services/              signing, final document, webhooks
   jobs/                  the job queue
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists
   config/, middleware/, models/, server/, assets/, testutil/
 pkg/
   pdf/                   page rendering, filling, signer page, verification
-  notification/          email and SMS
   webhook/               webhook delivery
   netguard/              outgoing requests that cannot reach the internal network
   storage/, security/, geolocation/, appdir/, logging/, utils/

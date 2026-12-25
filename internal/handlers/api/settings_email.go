@@ -10,8 +10,6 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/pkg/notification"
-	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -128,7 +126,7 @@ func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 
 	patch := req.patch()
 	// Save to database
-	stored, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "smtp", patch, "email", func(saved map[string]any, hasPassword bool) error {
+	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "smtp", patch, "email", func(saved map[string]any, hasPassword bool) error {
 		return checkEmailPatch(saved, patch, hasPassword)
 	})
 	if _, refused := errors.AsType[*fiber.Error](err); refused {
@@ -136,11 +134,6 @@ func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 	}
 	if err != nil {
 		return queryFailure(c, err, "Settings not found", "Failed to save settings")
-	}
-
-	// Update provider instance
-	if h.notificationSvc != nil && utils.GetStringFromMap(stored, "provider", "smtp") == "smtp" {
-		h.notificationSvc.RegisterProvider(notification.NewEmailProvider(mail.SMTPFromSettings(stored)))
 	}
 
 	log.Info().Msg("Email settings updated in database")

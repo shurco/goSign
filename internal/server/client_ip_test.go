@@ -63,7 +63,7 @@ func TestClientIP(t *testing.T) {
 			for _, proxy := range tt.trusted {
 				d.cfg.TrustedProxies = append(d.cfg.TrustedProxies, netip.MustParsePrefix(proxy))
 			}
-			app := accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
+			app := accessApp{App: newApp(d), pool: d.pool}
 			doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 
 			req := httptest.NewRequest(http.MethodPost, "/v1/public/sign/"+doc.Links[0].Slug+"/open", nil)

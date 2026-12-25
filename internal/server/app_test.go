@@ -35,10 +35,7 @@ func testDeps(t *testing.T) deps {
 
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
-	return deps{
-		cfg: cfg, pool: pool, assetsDir: t.TempDir(),
-		notifications: initNotificationService(queries.NewSettingQueries(pool)),
-	}
+	return deps{cfg: cfg, pool: pool, assetsDir: t.TempDir()}
 }
 
 // The app of the server answers without a listening port, a worker or SMTP.

@@ -2,19 +2,15 @@ package server
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"net/http"
 	"os"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/skip2/go-qrcode"
 
 	"github.com/shurco/gosign/internal/assets"
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -30,7 +26,7 @@ func appWithFiles(t *testing.T) accessApp {
 		t.Fatalf("assets: %v", err)
 	}
 	d.assetsDir = files.Dir
-	return accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
+	return accessApp{App: newApp(d), pool: d.pool}
 }
 
 // assertQR looks for a QR code with the page of a signer in a PDF. It is of any signer: they are
@@ -66,57 +62,23 @@ func qrPixels(t *testing.T, address string) string {
 	return string(pixels)
 }
 
-// waitFor returns the first email with the subject; some are sent after the answer.
-// oldMailbox takes the emails that do not go through the queue yet.
-type oldMailbox struct {
-	mu   sync.Mutex
-	sent []models.Notification
-}
-
-func (m *oldMailbox) Type() models.NotificationType { return models.NotificationTypeEmail }
-
-func (m *oldMailbox) Send(_ context.Context, n *models.Notification) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.sent = append(m.sent, *n)
-	return nil
-}
-
-func (m *oldMailbox) waitFor(t *testing.T, subject string) string {
-	t.Helper()
-
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		m.mu.Lock()
-		for _, mail := range m.sent {
-			if mail.Subject == subject {
-				m.mu.Unlock()
-				return mail.Body
-			}
-		}
-		m.mu.Unlock()
-	}
-	t.Fatalf("no email %q", subject)
-	return ""
-}
-
 // A signer has no account: every link outside the web app must lead to the page of the signer.
 func TestPublicLinks(t *testing.T) {
 	app := appWithFiles(t)
-	mail := &oldMailbox{}
-	app.notifications.RegisterProvider(mail)
+	mail := app.useMail(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 	slug := doc.Links[0].Slug
 	page := testAppURL + "/s/" + slug
 
 	app.sign(t, slug, "update")
-	if body := mail.waitFor(t, "Document signing invitation"); !strings.Contains(body, " "+page+"\n") {
-		t.Errorf("email of update: %q, want %s", body, page)
+	if m := mail.One(t, "signer@example.com"); m.Subject != invitationSubject || m.Link(t, "/s/") != slug {
+		t.Errorf("email of update: %q %q, want %s", m.Subject, m.Text, page)
 	}
 	for _, signer := range doc.Links {
 		app.sign(t, signer.Slug, "complete")
 	}
-	if body := mail.waitFor(t, "Completed document"); !strings.Contains(body, " "+page+"\n") {
-		t.Errorf("email of the finished document: %q, want %s", body, page)
+	if m := mail.One(t, "signer@example.com"); m.Link(t, "/s/") != slug {
+		t.Errorf("email of the finished document: %q, want %s", m.Text, page)
 	}
 	for _, file := range []string{"document", "certificate"} {
 		assertQR(t, file, app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug+"/"+file, ""), doc)
@@ -138,6 +100,7 @@ func TestMailSend_HostHeaderIgnored(t *testing.T) {
 
 	got := app.send(t, admin, http.MethodPost, "/v1/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`,
 		"Host", "evil.test", "X-Forwarded-Host", "evil.test", "X-Forwarded-Proto", "http", "Origin", "http://evil.test")
+	server.Run(t)
 	mails := server.Mails()
 	if got.status != http.StatusOK || len(mails) != 1 {
 		t.Fatalf("resend: %d %s, %d emails, want one", got.status, got.body, len(mails))

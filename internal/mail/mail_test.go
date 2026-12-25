@@ -212,6 +212,8 @@ func TestReady(t *testing.T) {
 	assert("another provider", false)
 	p.settings(t, map[string]any{"provider": "smtp"})
 	assert("mail server again", true)
+	p.exec(t, `UPDATE setting SET value = value - 'provider' WHERE key = 'smtp'`)
+	assert("settings without a provider", true)
 	config.Data().AppURL = ""
 	assert("no address of the app", false)
 }

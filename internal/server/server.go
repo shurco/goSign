@@ -92,7 +92,6 @@ func Run() error {
 
 	app := newApp(deps{
 		cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir,
-		notifications: initNotificationService(queries.NewSettingQueries(pool)),
 	})
 
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)

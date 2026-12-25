@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
@@ -15,12 +16,26 @@ import (
 // SubmissionRepository implements submission.Repository interface.
 // Its queries give pgx.ErrNoRows if the organization has no such document or signer.
 type SubmissionRepository struct {
-	pool *pgxpool.Pool
+	db submissionDB
+}
+
+// submissionDB is the pool or a transaction.
+type submissionDB interface {
+	Querier
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
 // NewSubmissionRepository creates a new submission repository
 func NewSubmissionRepository(pool *pgxpool.Pool) *SubmissionRepository {
-	return &SubmissionRepository{pool: pool}
+	return &SubmissionRepository{db: pool}
+}
+
+// InTx runs fn with a repository inside a transaction. An error of fn undoes everything.
+func (r *SubmissionRepository) InTx(ctx context.Context, fn func(repo submission.Repository, tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		return fn(&SubmissionRepository{db: tx}, tx)
+	})
 }
 
 // CreateEvent stores an event of a document or a signer of the organization
@@ -30,7 +45,7 @@ func (r *SubmissionRepository) CreateEvent(ctx context.Context, orgID string, ev
 		return fmt.Errorf("queries: create event: %w", err)
 	}
 
-	err = changeOne(ctx, r.pool, `
+	err = changeOne(ctx, r.db, `
 		INSERT INTO event (id, type, actor_id, resource_type, resource_id, metadata_json, ip, created_at)
 		SELECT $1, $2, NULLIF($3, '')::uuid, $4::text, $5::uuid, $6::jsonb, NULLIF($7, '')::inet, $8
 		WHERE CASE $4::text
@@ -65,7 +80,7 @@ func (r *SubmissionRepository) CreateSubmission(ctx context.Context, orgID strin
 
 	slug := uuid.New().String()
 
-	err = changeOne(ctx, r.pool, `
+	err = changeOne(ctx, r.db, `
 		INSERT INTO submission (
 			id, template_id, created_by_user_id, slug, source, submitters_order,
 			locale, preferences, created_at, updated_at, organization_id
@@ -90,7 +105,7 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id stri
 		status      string
 		signingMode string
 	)
-	err := r.pool.QueryRow(ctx, `
+	err := r.db.QueryRow(ctx, `
 		SELECT
 			sub.id,
 			sub.template_id,
@@ -138,7 +153,7 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id stri
 
 // UpdateSubmissionState stores state in preferences and archives when terminal
 func (r *SubmissionRepository) UpdateSubmissionState(ctx context.Context, orgID, id string, state submission.SubmissionState) error {
-	err := changeOne(ctx, r.pool, `
+	err := changeOne(ctx, r.db, `
 		UPDATE submission
 		SET
 			preferences = preferences || jsonb_build_object('state', $3::text),

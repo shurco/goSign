@@ -8,7 +8,6 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
 	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/notification"
 	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -17,20 +16,18 @@ import (
 // GeoLite2 operations (download, refresh) are delegated to the worker via
 // gRPC; the server process never touches the database file itself.
 type SettingsHandler struct {
-	notificationSvc *notification.Service
-	worker          workerv1.WorkerServiceClient
-	settingQueries  *queries.SettingQueries
-	userQueries     *queries.UserQueries
+	worker         workerv1.WorkerServiceClient
+	settingQueries *queries.SettingQueries
+	userQueries    *queries.UserQueries
 }
 
 // NewSettingsHandler creates new handler; worker may be nil (GeoLite2
 // download endpoints respond 503 until workers are reachable).
-func NewSettingsHandler(notificationSvc *notification.Service, worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries, userQueries *queries.UserQueries) *SettingsHandler {
+func NewSettingsHandler(worker workerv1.WorkerServiceClient, settingQueries *queries.SettingQueries, userQueries *queries.UserQueries) *SettingsHandler {
 	return &SettingsHandler{
-		notificationSvc: notificationSvc,
-		worker:          worker,
-		settingQueries:  settingQueries,
-		userQueries:     userQueries,
+		worker:         worker,
+		settingQueries: settingQueries,
+		userQueries:    userQueries,
 	}
 }
 
