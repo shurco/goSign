@@ -85,6 +85,8 @@ docker compose restart nginx
 - goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
 - For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Before you add it, close port 80 to everyone except the proxy: Docker can show visitors who come to that port directly, over IPv6 for example, with the same address, and they could then forge theirs.
 
+Without a proxy in front, visitors who come over IPv6 can all have the same address in the signing history, `10.21.0.1`, and the log does not warn about it.
+
 ### First user and administrators
 
 The first user who registers becomes the server administrator, with the email already verified. Register right after the first start, before anyone else can.

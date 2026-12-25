@@ -19,7 +19,8 @@ func clientIP(log *zerolog.Logger, trusted []netip.Prefix) fiber.Handler {
 	isTrusted := func(addr netip.Addr) bool {
 		return slices.ContainsFunc(trusted, func(proxy netip.Prefix) bool { return proxy.Contains(addr) })
 	}
-	var warnOnce sync.Once
+	// Apart: anybody can cause the first warning, only a trusted proxy the second.
+	var warnNotTrusted, warnNotAddress sync.Once
 
 	return func(c fiber.Ctx) error {
 		header := &c.Request().Header
@@ -35,6 +36,9 @@ func clientIP(log *zerolog.Logger, trusted []netip.Prefix) fiber.Handler {
 			last := len(senders) - 1
 			addr, err := netip.ParseAddr(strings.TrimSpace(senders[last]))
 			if err != nil {
+				warnNotAddress.Do(func() {
+					log.Warn().Str("sender", client.String()).Msg("This trusted proxy put something into X-Forwarded-For that is not an IP address, a port after the address is enough. Until the proxy sends plain addresses, such clients have its address in the signing history and share one rate limit")
+				})
 				break
 			}
 			client = addr.Unmap().WithZone("") // PostgreSQL knows no zones
@@ -43,7 +47,7 @@ func clientIP(log *zerolog.Logger, trusted []netip.Prefix) fiber.Handler {
 		header.Set(fiber.HeaderXForwardedFor, client.String()) // Fiber ignores it if the peer is not trusted
 
 		if len(senders) > 0 && !isTrusted(client) {
-			warnOnce.Do(func() {
+			warnNotTrusted.Do(func() {
 				log.Warn().Str("sender", client.String()).Msg("X-Forwarded-For came from an address that is not in GOSIGN_TRUSTED_PROXIES and was ignored. If this is your proxy, add it there: until then all its clients have its address in the signing history and share one rate limit")
 			})
 		}

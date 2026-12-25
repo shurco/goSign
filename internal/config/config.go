@@ -140,6 +140,9 @@ func loadTrustedProxies() ([]netip.Prefix, error) {
 		if err != nil || proxy.Addr().Is4In6() {
 			return nil, fmt.Errorf("GOSIGN_TRUSTED_PROXIES must have addresses and subnets like 192.0.2.7 or 192.0.2.0/24, separated by commas, got %q", value)
 		}
+		if proxy.Bits() == 0 {
+			return nil, fmt.Errorf("GOSIGN_TRUSTED_PROXIES must not have %q: it trusts everybody, and every client could forge its address", value)
+		}
 		proxies = append(proxies, proxy)
 	}
 	return proxies, nil
