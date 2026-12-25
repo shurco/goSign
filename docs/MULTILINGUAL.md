@@ -131,9 +131,9 @@ The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The f
 - Brand of the organization: `.Branding.CompanyName`, `.Branding.PrimaryColor`, `.Branding.LogoURL`, `.Branding.CustomCSS`, `.Branding.EmailFooterText`, `.Branding.TermsURL`, `.Branding.PrivacyURL`.
 - Conditions: `{{if}}`, `{{else if}}` and `{{else}}` with `and`, `or`, `not`, `eq` and `ne`. Loops, own variables and other functions are refused.
 - A template and the finished email can have up to 256 KB each, a subject 255 characters.
-- A template can have up to 20,000 `<`, up to 1,000 `\` and backticks together, and up to 32 KB without a `<`. Reading more than that would keep the server busy for seconds. Images belong on a web server, because an image inside the HTML (`data:`) soon reaches the last limit.
+- A template can have up to 20,000 `<`, up to 1,000 `\` and backticks together (also when written as `&#92;` or `&#96;`), and up to 32 KB without a `<`. Reading more than that would keep the server busy for seconds. Images belong on a web server, because an image inside the HTML (`data:`) soon reaches the last limit.
 
-goSign checks a text before it is saved and answers `email_template_invalid` with the line of the mistake. If a saved text does not work when an email is sent, the built-in one goes out and the reason is in the log.
+goSign checks a text before it is saved and answers `email_template_invalid` with the line of the mistake. If a saved text does not work when an email is sent, or an `invitation` or a `reminder` comes out without the signing link, the built-in one goes out and the reason is in the log.
 
 ## API Endpoints
 

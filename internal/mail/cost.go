@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"fmt"
+	"html"
 	"strings"
 	"text/template/parse"
 )
@@ -19,12 +20,15 @@ const (
 // of the others. The engine reads the rest of a text node again for every "<" that starts no tag,
 // for every quote and every attribute in <style>, <title> and <script>. In CSS it reads a string
 // again for every "\", and it copies the list of the open "`${" for every {{if}}. So a node gets
-// one "<" at most and a limited size, and the number of the other characters is limited.
+// one "<" at most and a limited size, and the number of the other characters is limited. These
+// count also as entities like "&#92;", which the engine decodes in an attribute. A "<" does not:
+// only a real one starts a tag or makes the engine read the rest again.
 func limitWork(source string, tree *parse.Tree) error {
 	if strings.Count(source, "<") > maxBrackets {
 		return &TemplateError{Reason: fmt.Sprintf(`more than %d "<" are not allowed`, maxBrackets)}
 	}
-	if strings.Count(source, `\`)+strings.Count(source, "`") > maxEscapes {
+	decoded := html.UnescapeString(source)
+	if strings.Count(decoded, `\`)+strings.Count(decoded, "`") > maxEscapes {
 		return &TemplateError{Reason: fmt.Sprintf("more than %d \"\\\" and \"`\" are not allowed", maxEscapes)}
 	}
 	return splitTexts(tree.Root)
