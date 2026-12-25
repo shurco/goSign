@@ -152,8 +152,7 @@ func GoogleCallback(c fiber.Ctx) error {
 		existingUser, _ := queries.DB.GetUserByEmail(ctx, email)
 		if existingUser != nil {
 			// Link OAuth to existing account
-			expiresAt := time.Now().Add(time.Duration(tokenResp.ExpiresIn) * time.Second)
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "google", googleID, tokenResp.AccessToken, tokenResp.RefreshToken, &expiresAt); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "google", googleID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 			}
@@ -175,8 +174,7 @@ func GoogleCallback(c fiber.Ctx) error {
 			}
 
 			// Link OAuth account
-			expiresAt := time.Now().Add(time.Duration(tokenResp.ExpiresIn) * time.Second)
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "google", googleID, tokenResp.AccessToken, tokenResp.RefreshToken, &expiresAt); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "google", googleID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 			}
 
@@ -309,7 +307,7 @@ func GitHubCallback(c fiber.Ctx) error {
 		existingUser, _ := queries.DB.GetUserByEmail(ctx, email)
 		if existingUser != nil {
 			// Link OAuth to existing account
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "github", githubID, tokenResp.AccessToken, tokenResp.RefreshToken, nil); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, existingUser.ID, "github", githubID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 				return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 			}
@@ -331,7 +329,7 @@ func GitHubCallback(c fiber.Ctx) error {
 			}
 
 			// Link OAuth account
-			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "github", githubID, tokenResp.AccessToken, tokenResp.RefreshToken, nil); err != nil {
+			if err := queries.DB.CreateOrUpdateOAuthAccount(ctx, newUser.ID, "github", githubID); err != nil {
 				log.Err(err).Msg("Failed to link OAuth account")
 			}
 
@@ -358,11 +356,9 @@ func GitHubCallback(c fiber.Ctx) error {
 // Helper functions
 
 type TokenResponse struct {
-	AccessToken  string `json:"access_token"`
-	TokenType    string `json:"token_type"`
-	ExpiresIn    int    `json:"expires_in"`
-	RefreshToken string `json:"refresh_token"`
-	Scope        string `json:"scope"`
+	AccessToken string `json:"access_token"`
+	TokenType   string `json:"token_type"`
+	Scope       string `json:"scope"`
 }
 
 func exchangeCodeForToken(oauthCfg *OAuthConfig, code string) (*TokenResponse, error) {

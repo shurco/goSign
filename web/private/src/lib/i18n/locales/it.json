@@ -365,7 +365,6 @@
     "downloadFromMaxMindDescription": "Scarica il database da MaxMind usando la chiave di licenza. Questo metodo ha priorità: se è configurata una chiave, verrà usata per i download automatici. Altrimenti verrà usato il metodo URL.",
     "useSavedKeyOrEnterNew": "Inserisci la chiave o lascia vuoto per usare quella salvata",
     "savedKeyWillBeUsedIfEmpty": "Se lasciato vuoto, verrà usata la chiave salvata",
-    "savedMaxMindKeyMasked": "Chiave salvata: {masked}",
     "settingsSaved": "Impostazioni salvate con successo",
     "failedToSaveSettings": "Impossibile salvare le impostazioni",
     "loadError": "Impossibile caricare le impostazioni. Ricarica la pagina e riprova.",

@@ -365,7 +365,6 @@
     "downloadFromMaxMindDescription": "Baixe o banco do MaxMind usando sua chave de licença. Este método tem prioridade: se houver uma chave configurada, ela será usada para downloads automáticos. Caso contrário, o método por URL será usado.",
     "useSavedKeyOrEnterNew": "Digite a chave ou deixe vazio para usar a salva",
     "savedKeyWillBeUsedIfEmpty": "Se ficar vazio, a chave salva será usada",
-    "savedMaxMindKeyMasked": "Chave salva: {masked}",
     "settingsSaved": "Configurações salvas com sucesso",
     "failedToSaveSettings": "Falha ao salvar as configurações",
     "loadError": "Falha ao carregar as configurações. Recarregue a página e tente novamente.",

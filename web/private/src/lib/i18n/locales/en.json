@@ -378,7 +378,6 @@
     "downloadFromMaxMindDescription": "Download database from MaxMind using your license key. This method has priority - if a key is configured, it will be used for automatic downloads. Otherwise, the URL method will be used.",
     "useSavedKeyOrEnterNew": "Enter license key or leave empty to use saved key",
     "savedKeyWillBeUsedIfEmpty": "If left empty, the saved license key will be used",
-    "savedMaxMindKeyMasked": "Saved key: {masked}",
     "default": "Default",
     "downloadMethodInfo": "Configure download methods. MaxMind method has priority - if a license key is saved, it will be used for automatic updates. Otherwise, the URL method will be used as fallback.",
     "settingsSaved": "Settings saved successfully",

@@ -341,17 +341,13 @@ func (q *UserQueries) UpdateLoginInfo(ctx context.Context, userID, ipAddress str
 }
 
 // CreateOrUpdateOAuthAccount creates or updates OAuth account link
-func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, provider, providerUserID, accessToken, refreshToken string, expiresAt *time.Time) error {
+func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, provider, providerUserID string) error {
 	_, err := q.pool.Exec(ctx, `
-		INSERT INTO oauth_account (user_id, provider, provider_user_id, access_token, refresh_token, expires_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+		INSERT INTO oauth_account (user_id, provider, provider_user_id, created_at, updated_at)
+		VALUES ($1, $2, $3, NOW(), NOW())
 		ON CONFLICT (provider, provider_user_id)
-		DO UPDATE SET
-			access_token = EXCLUDED.access_token,
-			refresh_token = EXCLUDED.refresh_token,
-			expires_at = EXCLUDED.expires_at,
-			updated_at = NOW()
-	`, userID, provider, providerUserID, accessToken, refreshToken, expiresAt)
+		DO UPDATE SET updated_at = NOW()
+	`, userID, provider, providerUserID)
 	if err != nil {
 		return fmt.Errorf("failed to create/update OAuth account: %w", err)
 	}

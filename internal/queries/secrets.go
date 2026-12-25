@@ -19,6 +19,10 @@ var secretFields = []string{"smtp_pass", "twilio_auth_token", "secret_access_key
 // secretKeyCheck is the setting that shows whether the key is the one of the first start.
 const secretKeyCheck = "secret_key_check"
 
+// unreadableHelp is the section of the README for a secret that cannot be read. A user cannot enter
+// a 2FA secret again, so the way out is there and not in the error.
+const unreadableHelp = `see "Secrets that cannot be read" in README.md`
+
 // CheckSecretKey tells whether the database was encrypted with the key of this process, so that a
 // wrong one is found before anything is written with it. The first process that starts stores the
 // check record, the others compare.
@@ -39,7 +43,7 @@ func CheckSecretKey(ctx context.Context, pool *pgxpool.Pool) error {
 		return fmt.Errorf("queries: read the check of the secret key: %w", err)
 	}
 	if _, err := secrets.Decrypt(stored); err != nil {
-		return fmt.Errorf("GOSIGN_SECRET_KEY is not the key that this database was first started with. Set that key. If it is lost, delete the record %s from the table setting and enter all secrets again", secretKeyCheck)
+		return fmt.Errorf("GOSIGN_SECRET_KEY is not the key that this database was first started with. Set that key. If it is lost, %s", unreadableHelp)
 	}
 	return nil
 }
@@ -59,7 +63,7 @@ func openSecret(table, record, stored string) (string, error) {
 	}
 	secret, err := secrets.Decrypt(stored)
 	if err != nil {
-		return "", fmt.Errorf("the secret in the table %s, record %s, cannot be read, enter it again: %w", table, record, err)
+		return "", fmt.Errorf("the secret in the table %s, record %s, cannot be read, %s: %w", table, record, unreadableHelp, err)
 	}
 	return string(secret), nil
 }

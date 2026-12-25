@@ -365,7 +365,6 @@
     "downloadFromMaxMindDescription": "Laden Sie die Datenbank von MaxMind mit Ihrem Lizenzschlüssel herunter. Diese Methode hat Priorität – wenn ein Schlüssel gespeichert ist, wird er für automatische Downloads verwendet. Andernfalls wird die URL-Methode verwendet.",
     "useSavedKeyOrEnterNew": "Lizenzschlüssel eingeben oder leer lassen, um den gespeicherten zu verwenden",
     "savedKeyWillBeUsedIfEmpty": "Wenn leer, wird der gespeicherte Lizenzschlüssel verwendet",
-    "savedMaxMindKeyMasked": "Gespeicherter Schlüssel: {masked}",
     "settingsSaved": "Einstellungen erfolgreich gespeichert",
     "failedToSaveSettings": "Einstellungen konnten nicht gespeichert werden",
     "loadError": "Die Einstellungen konnten nicht geladen werden. Laden Sie die Seite neu und versuchen Sie es erneut.",

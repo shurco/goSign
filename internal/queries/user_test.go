@@ -257,7 +257,7 @@ func TestGetUser_NoNames(t *testing.T) {
 	if got, err := q.GetUserByEmail(t.Context(), user.Email); err != nil || got.FirstName != "" || got.LastName != "" {
 		t.Errorf("by email: %+v, %v", got, err)
 	}
-	if err := q.CreateOrUpdateOAuthAccount(t.Context(), user.ID, "google", "g-1", "access", "refresh", nil); err != nil {
+	if err := q.CreateOrUpdateOAuthAccount(t.Context(), user.ID, "google", "g-1"); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := q.GetUserByOAuthProvider(t.Context(), "google", "g-1"); err != nil || got.FirstName != "" || got.LastName != "" {
