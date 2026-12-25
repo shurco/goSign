@@ -12,10 +12,6 @@ import (
 
 // pending are the methods that still take no organization, by the task of plan 1A that converts them.
 var pending = map[int][]string{
-	8: {
-		"OrganizationQueries.GetOrganization", "OrganizationQueries.UpdateOrganization", "OrganizationQueries.DeleteOrganization",
-		"OrganizationQueries.AddOrganizationMember",
-	},
 	9: {"OrganizationQueries.CreateOrganizationInvitation"},
 }
 
@@ -30,7 +26,7 @@ var noOrganization = map[string][]string{
 	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
-		"UserQueries.PromoteToAdmin", "UserQueries.UpdateUserLocale", "UserQueries.UpdateLoginInfo",
+		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo",
 		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
 		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken", "UserQueries.HasRecentEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
@@ -39,7 +35,7 @@ var noOrganization = map[string][]string{
 		"UserQueries.Enable2FA", "UserQueries.Disable2FA",
 	},
 	"finds the organization of a user": {
-		"UserQueries.ResolveSession", "OrganizationQueries.GetUserOrganizations", "OrganizationQueries.PersonalOrganization",
+		"UserQueries.ResolveSession",
 	},
 	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
 	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},

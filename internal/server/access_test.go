@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -38,9 +37,7 @@ func TestProtected_RemovedMember(t *testing.T) {
 	member := s.auth()
 	app.assert(t, member, http.MethodGet, "/v1/templates/search", "", http.StatusOK, "")
 
-	if err := queries.NewOrganizationQueries(app.pool).RemoveOrganizationMember(t.Context(), org, testutil.User2.ID); err != nil {
-		t.Fatalf("remove member: %v", err)
-	}
+	app.assert(t, as(t, testutil.User1, org), http.MethodDelete, membersPath+"/"+app.memberID(t, org, testutil.User2.ID), "", http.StatusOK, "")
 	app.assert(t, member, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "session_revoked")
 
 	app.assertAlive(t, "refreshed session", sessionFrom(t, app.refresh(t, s.Refresh)))
@@ -99,8 +96,9 @@ func TestAPIKey_CannotManageKeys(t *testing.T) {
 		{http.MethodPost, "/v1/settings/api", `{"name":"second"}`},
 		{http.MethodPatch, "/v1/settings/api/" + id, `{"enabled":false}`},
 		{http.MethodDelete, "/v1/settings/api/" + id, ""},
-		{http.MethodPost, "/v1/company/" + org + "/members/invite", `{"email":"x@example.com","role":"member"}`},
-		{http.MethodPut, "/v1/company/" + org, `{"name":"x"}`},
+		{http.MethodPost, "/v1/members/invitations", `{"email":"x@example.com","role":"member"}`},
+		{http.MethodPut, "/v1/members/" + id, `{"role":"viewer"}`},
+		{http.MethodPut, "/v1/organizations/" + org, `{"name":"x"}`},
 		{http.MethodGet, "/v1/server/settings", ""},
 		{http.MethodGet, "/v1/users/me", ""},
 	} {
@@ -260,61 +258,8 @@ func TestAPIKey_ReadsWithoutUser(t *testing.T) {
 
 	for _, path := range []string{
 		"/v1/stats", "/v1/events", "/v1/signing-links", "/v1/templates/search", "/v1/templates/folders",
-		"/v1/company/" + testutil.User1.AccountID + "/members",
+		"/v1/organizations/" + testutil.User1.AccountID, "/v1/members",
 	} {
 		app.assert(t, key, http.MethodGet, path, "", http.StatusOK, "")
 	}
-	app.assert(t, key, http.MethodGet, "/v1/company/"+testutil.User2.AccountID, "", http.StatusNotFound, "not_found")
-}
-
-// The rights of a route with an organization in the path come from the role in that organization.
-func TestPathOrganization(t *testing.T) {
-	app := newAccessApp(t)
-	org := app.organization(t, models.OrganizationRoleViewer)
-	path := "/v1/company/" + org
-
-	// Both are owners of the personal organization they work in.
-	owner, viewer := as(t, testutil.User1, ""), as(t, testutil.User2, "")
-	stranger := as(t, testutil.AdminUser, "") // an administrator of the server has no rights in foreign organizations
-
-	app.assert(t, viewer, http.MethodGet, path, "", http.StatusOK, "")
-	app.assert(t, viewer, http.MethodGet, path+"/members", "", http.StatusOK, "")
-	app.assert(t, viewer, http.MethodPut, path, `{"name":"x"}`, http.StatusForbidden, "forbidden")
-	app.assert(t, viewer, http.MethodDelete, path, "", http.StatusForbidden, "forbidden")
-	app.assert(t, viewer, http.MethodGet, path+"/invitations", "", http.StatusForbidden, "forbidden")
-	app.assert(t, owner, http.MethodPut, path, `{"name":"Acme 2"}`, http.StatusOK, "")
-	app.assert(t, owner, http.MethodPost, path+"/switch", "", http.StatusForbidden, "forbidden")
-
-	for _, r := range []struct{ method, path string }{
-		{http.MethodGet, path},
-		{http.MethodPut, path},
-		{http.MethodDelete, path},
-		{http.MethodPost, path + "/switch"},
-		{http.MethodGet, path + "/members"},
-		{http.MethodPost, path + "/members/invite"},
-		{http.MethodGet, "/v1/company/not-a-uuid"},
-	} {
-		app.assert(t, stranger, r.method, r.path, `{}`, http.StatusNotFound, "not_found")
-	}
-}
-
-// Only an owner gives or takes the role of an administrator.
-func TestMembers_AdminRole(t *testing.T) {
-	app := newAccessApp(t)
-	org := app.organization(t, models.OrganizationRoleAdmin)
-	owner, admin := as(t, testutil.User1, org), as(t, testutil.User2, org)
-	members := "/v1/company/" + org + "/members"
-
-	id := uuid.NewString()
-	app.exec(t, `INSERT INTO organization_member (id, organization_id, user_id, role) VALUES ($1, $2, $3, 'admin')`, id, org, testutil.AdminUser.ID)
-	target := members + "/" + id
-
-	app.assert(t, admin, http.MethodPost, members+"/invite", `{"email":"a@example.com","role":"admin"}`, http.StatusForbidden, "forbidden")
-	app.assert(t, admin, http.MethodPost, members+"/invite", `{"email":"a@example.com","role":"member"}`, http.StatusCreated, "")
-	app.assert(t, admin, http.MethodPut, target+"/role", `{"role":"member"}`, http.StatusForbidden, "forbidden")
-	app.assert(t, admin, http.MethodDelete, target, "", http.StatusForbidden, "forbidden")
-
-	app.assert(t, owner, http.MethodPut, target+"/role", `{"role":"member"}`, http.StatusOK, "")
-	app.assert(t, admin, http.MethodPut, target+"/role", `{"role":"admin"}`, http.StatusForbidden, "forbidden")
-	app.assert(t, admin, http.MethodDelete, target, "", http.StatusOK, "")
 }

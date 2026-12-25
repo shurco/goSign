@@ -44,7 +44,11 @@ func TestUserHandler_GetCurrentUser(t *testing.T) {
 				if !ok {
 					t.Fatalf("body[\"data\"] is not map[string]any: %v", body["data"])
 				}
-				if got := data["email"]; got != testutil.User1.Email {
+				user, ok := data["user"].(map[string]any)
+				if !ok {
+					t.Fatalf("data[\"user\"] is not map[string]any: %v", data["user"])
+				}
+				if got := user["email"]; got != testutil.User1.Email {
 					t.Fatalf("email = %v, want %v", got, testutil.User1.Email)
 				}
 			},

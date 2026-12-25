@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { t } from "@/i18n/index.svelte";
-  import { apiDelete, apiGet, apiPut } from "@/services/api";
+  import { ApiError, apiDelete, apiGet, apiPut } from "@/services/api";
+  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import type { Organization, OrganizationMember } from "@/models";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
   import Invitations from "@/components/organization/Invitations.svelte";
@@ -15,9 +17,8 @@
   let members = $state<OrganizationMember[]>([]);
   let loading = $state(true);
   let showInviteModal = $state(false);
-  let currentUserRole = $state("");
-  let currentUserId = $state("");
 
+  const currentUser = useCurrentUser();
   const orgId = $derived(page.params.organization_id as string);
 
   const memberColumns = $derived([
@@ -31,59 +32,14 @@
     }
   ]);
 
+  const currentUserRole = $derived(currentUser.organization?.role ?? "");
+  const canManage = $derived(currentUserRole === "owner" || currentUserRole === "admin");
+  const ownMember = $derived(members.find((m) => m.user_id === currentUser.userData?.id));
+
   const loadMembers = async () => {
     try {
-      const response = await apiGet(`/company/${orgId}/members`);
+      const response = await apiGet("/members");
       members = response.data.members || [];
-
-      // Get current user's role and ID from members list
-      // Find current user by matching with stored user data or token
-      const storedOrg = localStorage.getItem("current_organization");
-      if (storedOrg) {
-        try {
-          const orgData = JSON.parse(storedOrg);
-          currentUserRole = orgData.role || "";
-        } catch (e) {
-          console.error("Failed to parse current organization:", e);
-        }
-      }
-
-      // Get current user ID from API
-      try {
-        const userResponse = await apiGet("/users/me");
-
-        if (userResponse?.data) {
-          const currentMember = members.find((m) => m.user_id === userResponse.data.id);
-
-          if (currentMember) {
-            currentUserId = currentMember.user_id;
-            if (!currentUserRole) {
-              currentUserRole = currentMember.role;
-            }
-          } else {
-            // Fallback: if role is set from localStorage, use it
-            if (!currentUserRole && storedOrg) {
-              try {
-                const orgData = JSON.parse(storedOrg);
-                currentUserRole = orgData.role || "owner"; // Default to owner if not found
-              } catch (e) {
-                console.error("Failed to parse stored organization:", e);
-              }
-            }
-          }
-        }
-      } catch (error) {
-        console.error("Failed to load current user:", error);
-        // Fallback: use role from localStorage
-        if (!currentUserRole && storedOrg) {
-          try {
-            const orgData = JSON.parse(storedOrg);
-            currentUserRole = orgData.role || "owner";
-          } catch (e) {
-            console.error("Failed to parse stored organization:", e);
-          }
-        }
-      }
     } catch (error) {
       console.error("Failed to load members:", error);
     }
@@ -91,56 +47,27 @@
 
   const loadOrganization = async () => {
     try {
-      const response = await apiGet(`/company/${orgId}`);
+      const response = await apiGet(`/organizations/${orgId}`);
       organization = response.data.organization;
     } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        goto("/organizations"); // not the current one: the members below would be of another organization
+        return;
+      }
       console.error("Failed to load organization:", error);
     }
   };
 
-  const canChangeRole = (member: OrganizationMember) => {
-    // Can't change owner's role
-    if (member.role === "owner") {
+  const canChange = (member: OrganizationMember) => {
+    if (member === ownMember) {
       return false;
     }
-
-    // Can't change your own role
-    if (member.user_id === currentUserId) {
-      return false;
-    }
-
-    // Only owners and admins can change roles
-    if (currentUserRole === "owner") {
-      return true;
-    }
-
-    // Admins can change roles but not to admin
-    return currentUserRole === "admin" && member.role !== "admin";
-  };
-
-  const canRemoveMember = (member: OrganizationMember) => {
-    // Can't remove owner
-    if (member.role === "owner") {
-      return false;
-    }
-
-    // Can't remove yourself
-    if (member.user_id === currentUserId) {
-      return false;
-    }
-
-    // Owners can remove anyone except other owners
-    if (currentUserRole === "owner") {
-      return true;
-    }
-
-    // Admins can remove members and viewers
-    return currentUserRole === "admin" && (member.role === "member" || member.role === "viewer");
+    return currentUserRole === "owner" || (canManage && (member.role === "member" || member.role === "viewer"));
   };
 
   const changeMemberRole = async (member: OrganizationMember, newRole: string) => {
     try {
-      await apiPut(`/company/${orgId}/members/${member.id}/role`, {
+      await apiPut(`/members/${member.id}`, {
         role: newRole
       });
 
@@ -158,7 +85,7 @@
     }
 
     try {
-      await apiDelete(`/company/${orgId}/members/${member.id}`);
+      await apiDelete(`/members/${member.id}`);
       members = members.filter((m) => m.id !== member.id);
     } catch (error) {
       console.error("Failed to remove member:", error);
@@ -166,26 +93,30 @@
     }
   };
 
+  /**
+   * Leave or delete the organization. After it the token works nowhere, so the next request, on
+   * the page with the list, gets one for the personal organization and reloads the page.
+   */
+  const quitOrganization = async (question: string, path: string, failure: string) => {
+    if (!confirm(t(question, { name: organization?.name }))) {
+      return;
+    }
+
+    try {
+      await apiDelete(path);
+    } catch (error) {
+      console.error("Failed to quit the organization:", error);
+      alert(t(error instanceof ApiError && error.code === "last_owner" ? "organizations.lastOwner" : failure));
+      return;
+    }
+    goto("/organizations");
+  };
+
   const formatDate = (dateString: string | undefined) => {
     if (!dateString) {
       return "";
     }
     return new Date(dateString).toLocaleDateString();
-  };
-
-  const getRoleLabel = (role: string) => {
-    switch (role) {
-      case "owner":
-        return t("organizationMembers.owner");
-      case "admin":
-        return t("organizationMembers.admin");
-      case "member":
-        return t("organizationMembers.member");
-      case "viewer":
-        return t("organizationMembers.viewer");
-      default:
-        return role;
-    }
   };
 
   const getRoleBadgeVariant = (role: string): "success" | "primary" | "ghost" | "warning" => {
@@ -202,7 +133,7 @@
   };
 
   onMount(async () => {
-    await Promise.all([loadOrganization(), loadMembers()]);
+    await Promise.all([loadOrganization(), loadMembers(), currentUser.loadUserData()]);
     loading = false;
   });
 </script>
@@ -217,10 +148,30 @@
       <p class="page-subtitle">{t("organizationMembers.description")}</p>
     </div>
     <div class="page-actions">
-      <Button variant="primary" onclick={() => (showInviteModal = true)}>
-        <SvgIcon name="user-plus" class="h-4 w-4" />
-        {t("organizationMembers.inviteMember")}
-      </Button>
+      {#if ownMember && !currentUser.organization?.personal}
+        <Button
+          variant="ghost"
+          onclick={() =>
+            quitOrganization("organizations.exitConfirm", `/members/${ownMember.id}`, "organizations.exitError")}
+        >
+          {t("organizations.exitOrganization")}
+        </Button>
+      {/if}
+      {#if organization && !organization.personal && currentUserRole === "owner"}
+        <Button
+          variant="error"
+          onclick={() =>
+            quitOrganization("organizations.deleteConfirm", `/organizations/${orgId}`, "organizations.deleteError")}
+        >
+          {t("organizations.deleteOrganization")}
+        </Button>
+      {/if}
+      {#if canManage}
+        <Button variant="primary" onclick={() => (showInviteModal = true)}>
+          <SvgIcon name="user-plus" class="h-4 w-4" />
+          {t("organizationMembers.inviteMember")}
+        </Button>
+      {/if}
     </div>
   </div>
 
@@ -248,7 +199,7 @@
 
   {#snippet cellRole(item: unknown, _value: string)}
     <Badge variant={getRoleBadgeVariant((item as OrganizationMember).role)}>
-      {getRoleLabel((item as OrganizationMember).role)}
+      {t(`organizationMembers.${(item as OrganizationMember).role}`)}
     </Badge>
   {/snippet}
 
@@ -259,7 +210,7 @@
   {#snippet memberActions(item: unknown)}
     <div class="flex items-center justify-end gap-2">
       <!-- Role selector -->
-      {#if canChangeRole(item as OrganizationMember)}
+      {#if canChange(item as OrganizationMember)}
         <div class="w-32">
           <Select
             value={(item as OrganizationMember).role}
@@ -269,13 +220,14 @@
             <option value="member">{t("organizationMembers.member")}</option>
             {#if currentUserRole === "owner"}
               <option value="admin">{t("organizationMembers.admin")}</option>
+              <option value="owner">{t("organizationMembers.owner")}</option>
             {/if}
           </Select>
         </div>
       {/if}
 
       <!-- Remove member button -->
-      {#if canRemoveMember(item as OrganizationMember)}
+      {#if canChange(item as OrganizationMember)}
         <button
           class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
           title={t("organizationMembers.removeMember")}
@@ -305,7 +257,9 @@
     actions={memberActions}
   />
 
-  <Invitations {orgId} {currentUserRole} bind:showInviteModal />
+  {#if canManage}
+    <Invitations {currentUserRole} bind:showInviteModal />
+  {/if}
 </div>
 
 <style>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
-  import { apiPut } from "@/services/api";
+  import { apiPatch } from "@/services/api";
 
   const locales = SUPPORTED_LOCALES;
 
@@ -17,7 +17,7 @@
 
     // Update user preference on backend (non-blocking)
     try {
-      await apiPut("/settings/i18n/user/locale", { locale: newLocale });
+      await apiPatch("/users/me", { locale: newLocale });
     } catch (error) {
       // Silently fail - locale is already updated in frontend
       // User can still use the app even if backend update fails

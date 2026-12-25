@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import * as NProgress from "nprogress";
   import { beforeNavigate, afterNavigate, goto } from "$app/navigation";
-  import { setAuthNavigate, userChanged } from "@/utils/auth";
+  import { sessionChanged, setAuthNavigate } from "@/utils/auth";
   import "@/assets/app.css";
 
   let { children }: { children?: Snippet } = $props();
@@ -27,7 +27,7 @@
 
 <svelte:window
   onstorage={(event) => {
-    if (userChanged(event)) {
+    if (sessionChanged(event)) {
       window.location.reload();
     }
   }}

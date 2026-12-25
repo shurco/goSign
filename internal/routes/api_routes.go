@@ -125,17 +125,14 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Templates.RegisterRoutes(protected("/templates"))
 	}
 
-	// Company API (formerly organizations)
+	// Organizations of the user
 	if handlers.Organizations != nil {
-		company := protected("/company")
+		handlers.Organizations.RegisterRoutes(protected("/organizations"))
+	}
 
-		// Members API (company members and invitations)
-		// Register members routes FIRST to avoid route conflicts
-		if handlers.Members != nil {
-			handlers.Members.RegisterRoutes(company)
-		}
-
-		handlers.Organizations.RegisterRoutes(company)
+	// Members and invitations of the current organization
+	if handlers.Members != nil {
+		handlers.Members.RegisterRoutes(protected("/members"))
 	}
 
 	// Settings of the server (with stricter rate limiting)

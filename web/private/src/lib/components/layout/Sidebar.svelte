@@ -25,6 +25,12 @@
     { path: "/submissions", icon: "submissions", label: t("navigation.submissions"), active: isActive("/submissions") },
     { path: "/templates", icon: "templates", label: t("navigation.templates"), active: isActive("/templates") },
     {
+      path: "/organizations",
+      icon: "organizations",
+      label: t("navigation.organizations"),
+      active: isActive("/organizations")
+    },
+    {
       path: "/settings",
       icon: "settings",
       label: t("navigation.settings"),
@@ -33,12 +39,6 @@
   ]);
 
   const adminNavItems = $derived([
-    {
-      path: "/admin/organizations",
-      icon: "organizations",
-      label: t("navigation.organizations"),
-      active: isActive("/admin/organizations")
-    },
     {
       path: "/admin/settings",
       icon: "settings",
@@ -60,11 +60,6 @@
     const email = currentUser.userData?.email || "";
     return [name, email].filter(Boolean).join(" — ") || t("navigation.user");
   });
-
-  async function handleLogout(): Promise<void> {
-    currentUser.clearUser();
-    await logout();
-  }
 </script>
 
 <aside class="app-sidebar">
@@ -98,7 +93,7 @@
     <button
       type="button"
       class="sb-item sb-item--logout"
-      onclick={handleLogout}
+      onclick={logout}
       title={t("navigation.exit")}
       aria-label={t("navigation.exit")}
     >

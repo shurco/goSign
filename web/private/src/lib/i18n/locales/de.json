@@ -542,7 +542,14 @@
     "searchOrganizations": "Organisationen suchen...",
     "exitOrganization": "Organisation verlassen",
     "exitError": "Fehler beim Verlassen der Organisation. Bitte versuchen Sie es erneut.",
-    "current": "Aktuell"
+    "current": "Aktuell",
+    "personal": "Persönlich",
+    "switchError": "Die Organisation konnte nicht gewechselt werden. Bitte versuchen Sie es erneut.",
+    "exitConfirm": "Möchten Sie {name} verlassen? Ihre Dokumente und Vorlagen bleiben in der Organisation.",
+    "lastOwner": "Sie sind der letzte Eigentümer. Ernennen Sie zuerst ein anderes Mitglied zum Eigentümer oder löschen Sie die Organisation.",
+    "deleteOrganization": "Organisation löschen",
+    "deleteConfirm": "Möchten Sie {name} löschen? Alle Mitglieder und API-Schlüssel verlieren den Zugriff. Unterzeichner können ihre Dokumente noch abschließen.",
+    "deleteError": "Die Organisation konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
   },
   "organizationMembers": {
     "title": "Mitglieder",

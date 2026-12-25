@@ -23,10 +23,7 @@ func newOrganization(t *testing.T, pool *pgxpool.Pool, owner string, members ...
 		t.Fatalf("create organization: %v", err)
 	}
 	for _, userID := range members {
-		err := q.AddOrganizationMember(t.Context(), &models.OrganizationMember{
-			ID: uuid.NewString(), OrganizationID: org.ID, UserID: userID, Role: models.OrganizationRoleMember,
-		})
-		if err != nil {
+		if err := q.AddOrganizationMember(t.Context(), org.ID, userID, models.OrganizationRoleMember); err != nil {
 			t.Fatalf("add member: %v", err)
 		}
 	}
@@ -69,12 +66,12 @@ func TestUserHomeOrganization(t *testing.T) {
 
 	assertHome := func(step, want string) {
 		t.Helper()
-		record, err := q.GetUserByID(t.Context(), user.ID)
+		got, _, err := q.ResolveSession(t.Context(), user.ID, "")
 		if err != nil {
-			t.Fatalf("%s: get user: %v", step, err)
+			t.Fatalf("%s: resolve session: %v", step, err)
 		}
-		if record.AccountID != want {
-			t.Errorf("%s: organization = %s, want %s", step, record.AccountID, want)
+		if got != want {
+			t.Errorf("%s: organization = %s, want %s", step, got, want)
 		}
 	}
 
@@ -92,7 +89,7 @@ func TestUserHomeOrganization(t *testing.T) {
 		}
 		assertHome(archived.step, archived.want)
 	}
-	if err := NewOrganizationQueries(pool).RemoveOrganizationMember(t.Context(), acme, user.ID); err != nil {
+	if _, err := pool.Exec(t.Context(), `DELETE FROM organization_member WHERE organization_id = $1 AND user_id = $2`, acme, user.ID); err != nil {
 		t.Fatalf("remove member: %v", err)
 	}
 	assertHome("removed from the last organization", user.AccountID)

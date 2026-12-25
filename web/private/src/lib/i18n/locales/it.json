@@ -542,7 +542,14 @@
     "searchOrganizations": "Cerca organizzazioni...",
     "exitOrganization": "Esci dall'organizzazione",
     "exitError": "Errore durante l'uscita dall'organizzazione. Riprova.",
-    "current": "Corrente"
+    "current": "Corrente",
+    "personal": "Personale",
+    "switchError": "Impossibile cambiare organizzazione. Riprova.",
+    "exitConfirm": "Vuoi uscire da {name}? I tuoi documenti e modelli restano nell'organizzazione.",
+    "lastOwner": "Sei l'ultimo proprietario. Nomina prima proprietario un altro membro oppure elimina l'organizzazione.",
+    "deleteOrganization": "Elimina organizzazione",
+    "deleteConfirm": "Vuoi eliminare {name}? Tutti i membri e le chiavi API perderanno l'accesso. I firmatari potranno ancora completare i loro documenti.",
+    "deleteError": "Impossibile eliminare l'organizzazione. Riprova."
   },
   "organizationMembers": {
     "title": "Membri",

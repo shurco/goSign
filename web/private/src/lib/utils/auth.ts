@@ -40,39 +40,54 @@ function redirectToLogin(): void {
   window.location.href = "/auth/signin";
 }
 
-/** The user this tab has sent requests for, so whose data it shows. Null after a sign-out here. */
-let tabUserId: string | null = null;
+/**
+ * The user and organization this tab has sent requests for, so whose data it shows.
+ * Null after a sign-out here.
+ */
+let tabIdentity: string | null = null;
 
 /**
  * Clear tokens and redirect to login
  */
 function clearTokensAndRedirect(): void {
-  tabUserId = null;
+  tabIdentity = null;
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
+  clearAdminCache();
   redirectToLogin();
 }
 
 /**
- * Get the user id from a token. The signature is not checked, that is up to the server.
- * @returns null if there is no token or it cannot be read
+ * Read the claims of a token. The signature is not checked, that is up to the server.
+ * @returns an empty object if there is no token or it cannot be read
  */
-function userIdOf(token: string | null): string | null {
+function claimsOf(token: string | null): { sub?: string; org?: string } {
   try {
     const payload = (token ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(payload)).sub ?? null;
+    return JSON.parse(atob(payload));
   } catch {
-    return null;
+    return {};
   }
 }
 
+function isSameUser(token: string | null, otherToken: string | null): boolean {
+  return claimsOf(token).sub === claimsOf(otherToken).sub;
+}
+
+/** Tell who sends requests with the token and in which organization. Null if it cannot be read. */
+function identityOf(token: string | null): string | null {
+  const { sub, org } = claimsOf(token);
+  return sub ? `${sub} ${org}` : null;
+}
+
 /**
- * Tell if another tab has signed this user out or signed another one in. Then this tab must be
- * reloaded: it shows data of the old user and would send requests as the new one.
+ * Tell if another tab has signed this user out, signed another one in or switched the
+ * organization. Then this tab must be reloaded: it shows the old data and would send requests
+ * with the new token.
  * A tab that has sent nothing as a user, like the page of a signer, is never affected.
  */
-export function userChanged(event: StorageEvent): boolean {
-  return tabUserId !== null && event.key === "access_token" && userIdOf(event.newValue) !== tabUserId;
+export function sessionChanged(event: StorageEvent): boolean {
+  return tabIdentity !== null && event.key === "access_token" && identityOf(event.newValue) !== tabIdentity;
 }
 
 /**
@@ -80,7 +95,7 @@ export function userChanged(event: StorageEvent): boolean {
  */
 function storedAccessToken(refreshToken: string): string | null {
   const accessToken = localStorage.getItem("refresh_token") ? localStorage.getItem("access_token") : null;
-  return accessToken && userIdOf(accessToken) === userIdOf(refreshToken) ? accessToken : null;
+  return accessToken && isSameUser(accessToken, refreshToken) ? accessToken : null;
 }
 
 /**
@@ -95,7 +110,27 @@ function revokeRefreshToken(refreshToken: string): void {
 }
 
 /**
- * Notify listeners (admin guard) that the cached role must be re-fetched
+ * Store the new pair that the server has given in place of the old refresh token.
+ * @returns false if the user has signed out or got another pair while the server was answering.
+ * Storing this one would bring the old session back, so it is revoked.
+ */
+function replacePair(oldRefreshToken: string, accessToken: string, refreshToken?: string): boolean {
+  if (localStorage.getItem("refresh_token") !== oldRefreshToken) {
+    if (refreshToken) {
+      revokeRefreshToken(refreshToken);
+    }
+    return false;
+  }
+
+  localStorage.setItem("access_token", accessToken);
+  if (refreshToken) {
+    localStorage.setItem("refresh_token", refreshToken);
+  }
+  return true;
+}
+
+/**
+ * Notify listeners (admin guard, current user) that what they know about the user is outdated
  */
 export function clearAdminCache(): void {
   window.dispatchEvent(new CustomEvent("gosign:clear-admin-cache"));
@@ -103,18 +138,10 @@ export function clearAdminCache(): void {
 
 export async function logout(): Promise<void> {
   const refreshToken = localStorage.getItem("refresh_token");
-
-  tabUserId = null;
-  localStorage.removeItem("access_token");
-  localStorage.removeItem("refresh_token");
-  localStorage.removeItem("user_role");
-  clearAdminCache();
-
   if (refreshToken) {
     revokeRefreshToken(refreshToken);
   }
-
-  redirectToLogin();
+  clearTokensAndRedirect();
 }
 
 const OTHER_TAB_WAIT_MS = 1000;
@@ -204,21 +231,9 @@ async function refreshAccessToken(): Promise<string | null> {
         return null;
       }
 
-      // The user has signed out or got another pair while the server was answering:
-      // storing this one would bring the old session back.
-      if (localStorage.getItem("refresh_token") !== refreshToken) {
-        if (newRefreshToken) {
-          revokeRefreshToken(newRefreshToken);
-        }
-        return storedAccessToken(refreshToken);
-      }
-
-      localStorage.setItem("access_token", newAccessToken);
-      if (newRefreshToken) {
-        localStorage.setItem("refresh_token", newRefreshToken);
-      }
-
-      return newAccessToken;
+      return replacePair(refreshToken, newAccessToken, newRefreshToken)
+        ? newAccessToken
+        : storedAccessToken(refreshToken);
     } catch (error) {
       // Only redirect on auth errors, not on network errors
       console.error("Error refreshing token:", error);
@@ -231,19 +246,6 @@ async function refreshAccessToken(): Promise<string | null> {
   })();
 
   return refreshPromise;
-}
-
-/**
- * Get Authorization header with current token
- */
-export function getAuthHeaders(): Record<string, string> {
-  const token = localStorage.getItem("access_token");
-  if (!token || token.trim() === "") {
-    return {};
-  }
-  return {
-    Authorization: `Bearer ${token.trim()}`
-  };
 }
 
 /**
@@ -305,13 +307,14 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     return createUnauthorizedResponse();
   }
 
-  // Another user has signed in in this browser and the storage event has not arrived yet.
-  const userId = userIdOf(token);
-  if (tabUserId !== null && tabUserId !== userId) {
+  // Another user has signed in in this browser, or this one has switched the organization, and
+  // the storage event has not arrived yet.
+  const identity = identityOf(token);
+  if (tabIdentity !== null && tabIdentity !== identity) {
     window.location.reload();
     return createUnauthorizedResponse();
   }
-  tabUserId = userId;
+  tabIdentity = identity;
 
   const send = (accessToken: string) => {
     const headers = mergeHeaders(options);
@@ -329,11 +332,47 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     return createUnauthorizedResponse();
   }
 
-  // Repeat the request only as the user who has sent it: the storage may hold tokens of another
-  // user by now, so nothing here reads it again.
+  // Repeat the request only as the user who has sent it, in the same organization: the storage may
+  // hold tokens of another user by now, so nothing here reads it again. Who has been removed from
+  // the organization gets a token for the personal one.
   const newToken = await refreshAccessToken();
-  if (!newToken || userIdOf(newToken) !== userId) {
+  if (!newToken) {
+    return createUnauthorizedResponse();
+  }
+  if (identityOf(newToken) !== identity) {
+    window.location.reload();
     return createUnauthorizedResponse();
   }
   return send(newToken);
+}
+
+/**
+ * Work in another organization of the user and reload the page, because all its data is of the
+ * old one.
+ * @returns false if the organization has not been switched
+ */
+export async function switchOrganization(organizationId: string): Promise<boolean> {
+  // The pair may be replaced while the server answers: by another tab, or by the refresh of this
+  // very request if the access token has expired. The second try is with the new pair.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const refreshToken = localStorage.getItem("refresh_token") ?? "";
+    const response = await fetchWithAuth(apiUrl(`/organizations/${organizationId}/switch`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    if (!response.ok) {
+      return false;
+    }
+
+    const { data } = await response.json();
+    if (replacePair(refreshToken, data.access_token, data.refresh_token)) {
+      window.location.reload();
+      return true;
+    }
+    if (!isSameUser(localStorage.getItem("refresh_token"), refreshToken)) {
+      return false;
+    }
+  }
+  return false;
 }

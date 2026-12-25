@@ -26,8 +26,23 @@ export interface Organization {
   id: string;
   name: string;
   description?: string;
+  locale: string;
+  personal: boolean; // made for one user, who always stays its owner
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
+}
+/**
+ * UserOrganization is an organization in the list of a user
+ */
+export interface UserOrganization {
+  id: string;
+  name: string;
+  description: string;
+  role: OrganizationRole; // of the user
+  personal: boolean; // the personal one of the user
+  members_count: number /* int */;
+  current: boolean; // the user works in it now
+  created_at: any /* time.Time */;
 }
 /**
  * OrganizationMember represents a member of an organization
@@ -573,6 +588,33 @@ export type UserRole = number; /* int */
 export const UserRoleUser: UserRole = 1; // Regular user with basic permissions
 export const UserRoleModerator: UserRole = 2; // Moderator with extended permissions
 export const UserRoleAdmin: UserRole = 3; // Administrator with full access
+/**
+ * Profile is what a signed in user knows about themselves
+ */
+export interface Profile {
+  user: ProfileUser;
+  organization: ProfileOrganization;
+  server_admin: boolean;
+}
+/**
+ * ProfileUser is the person of a profile
+ */
+export interface ProfileUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  locale: string; // empty until the user chooses one
+}
+/**
+ * ProfileOrganization is the organization the user works in now
+ */
+export interface ProfileOrganization {
+  id: string;
+  name: string;
+  role: OrganizationRole; // of the user
+  personal: boolean; // the personal one of the user
+}
 
 //////////
 // source: verify.go

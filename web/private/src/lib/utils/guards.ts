@@ -1,4 +1,5 @@
 import { redirect } from "@sveltejs/kit";
+import type { Profile } from "@/models";
 import { apiGet } from "@/services/api";
 
 /**
@@ -12,29 +13,29 @@ export function requireAuth(fullPath: string): void {
   }
 }
 
-let cachedAdminRole: { role: number | null; checkedAt: number } = { role: null, checkedAt: 0 };
+let cachedAdmin: { isAdmin: boolean | null; checkedAt: number } = { isAdmin: null, checkedAt: 0 };
 const ADMIN_CACHE_TTL = 5 * 60 * 1000;
 
 if (typeof window !== "undefined") {
   window.addEventListener("gosign:clear-admin-cache", () => {
-    cachedAdminRole = { role: null, checkedAt: 0 };
+    cachedAdmin = { isAdmin: null, checkedAt: 0 };
   });
 }
 
-/** Admin guard with a 5-minute role cache, invalidated by "gosign:clear-admin-cache". */
+/** Guard for administrators of the server with a 5-minute cache, invalidated by "gosign:clear-admin-cache". */
 export async function requireAdmin(fullPath: string): Promise<void> {
   const now = Date.now();
-  if (!cachedAdminRole.role || now - cachedAdminRole.checkedAt > ADMIN_CACHE_TTL) {
+  if (cachedAdmin.isAdmin === null || now - cachedAdmin.checkedAt > ADMIN_CACHE_TTL) {
     try {
-      const response = await apiGet("/users/me");
-      cachedAdminRole = { role: response.data?.role ?? null, checkedAt: now };
+      const response = await apiGet<Profile>("/users/me");
+      cachedAdmin = { isAdmin: response.data.server_admin, checkedAt: now };
     } catch (error) {
       console.error("Failed to check admin access:", error);
-      cachedAdminRole = { role: null, checkedAt: 0 };
+      cachedAdmin = { isAdmin: null, checkedAt: 0 };
       redirect(307, `/auth/signin?redirect=${encodeURIComponent(fullPath)}`);
     }
   }
-  if (cachedAdminRole.role !== 3) {
+  if (!cachedAdmin.isAdmin) {
     redirect(307, "/dashboard");
   }
 }

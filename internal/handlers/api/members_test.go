@@ -30,8 +30,10 @@ func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 		t.Fatalf("CreateOrganization: %v", err)
 	}
 
+	user := testutil.User1
+	user.OrganizationID = orgID
 	appRoute := func(app *fiber.App) {
-		h.RegisterRoutes(app.Group("/company"))
+		h.RegisterRoutes(app.Group("/members"))
 	}
 
 	t.Run("no auth GetOrganizationMembers returns 401", func(t *testing.T) {
@@ -39,7 +41,7 @@ func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 		app.Use(middleware.Protected())
 		appRoute(app)
 
-		req := httptest.NewRequest(http.MethodGet, "/company/"+orgID+"/members", nil)
+		req := httptest.NewRequest(http.MethodGet, "/members", nil)
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -51,12 +53,12 @@ func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 
 	t.Run("InviteMember missing email returns 400", func(t *testing.T) {
 		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
+		app.Use(testutil.AuthMiddleware(user))
 		appRoute(app)
 
 		req := httptest.NewRequest(
 			http.MethodPost,
-			"/company/"+orgID+"/members/invite",
+			"/members/invitations",
 			bytes.NewReader([]byte(`{}`)),
 		)
 		req.Header.Set("Content-Type", "application/json")
@@ -72,12 +74,12 @@ func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 
 	t.Run("InviteMember valid returns 201", func(t *testing.T) {
 		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
+		app.Use(testutil.AuthMiddleware(user))
 		appRoute(app)
 
 		req := httptest.NewRequest(
 			http.MethodPost,
-			"/company/"+orgID+"/members/invite",
+			"/members/invitations",
 			bytes.NewReader([]byte(`{"email":"x@x.com","role":"member"}`)),
 		)
 		req.Header.Set("Content-Type", "application/json")

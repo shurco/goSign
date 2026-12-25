@@ -192,7 +192,7 @@ func SignOut(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
 	}
 
-	revokeRefreshToken(req.RefreshToken)
+	services.RevokeRefreshToken(req.RefreshToken)
 	return webutil.Response(c, fiber.StatusOK, "Logout Successfully", nil)
 }
 
@@ -232,7 +232,7 @@ func RefreshToken(c fiber.Ctx) error {
 	// The user stays in the organization of the token while they are a member of it.
 	newAccessToken, newRefreshToken, err := services.IssueAuthTokens(c.Context(), claims.Subject, claims.OrgID, claims.SessionVersion)
 	if errors.Is(err, middleware.ErrSessionEnded) {
-		revokeRefreshToken(req.RefreshToken)
+		services.RevokeRefreshToken(req.RefreshToken)
 		return errRefreshTokenRevoked
 	}
 	if err != nil {
@@ -248,7 +248,7 @@ func RefreshToken(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 	if deleted == 0 {
-		revokeRefreshToken(newRefreshToken)
+		services.RevokeRefreshToken(newRefreshToken)
 		return errRefreshTokenRevoked
 	}
 

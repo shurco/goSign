@@ -11,7 +11,9 @@ interface ApiResponse<T = any> {
 export class ApiError extends Error {
   constructor(
     public status: number,
-    message: string
+    message: string,
+    /** Tells the errors apart, see pkg/utils/webutil/codes.go. */
+    public code?: string
   ) {
     super(message);
     this.name = "ApiError";
@@ -42,7 +44,7 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}):
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, extractErrorMessage(errorData, response.status));
+    throw new ApiError(response.status, extractErrorMessage(errorData, response.status), errorData.code);
   }
 
   return await response.json();

@@ -542,7 +542,14 @@
     "searchOrganizations": "Search organizations...",
     "exitOrganization": "Exit Organization",
     "exitError": "Failed to exit organization. Please try again.",
-    "current": "Current"
+    "current": "Current",
+    "personal": "Personal",
+    "switchError": "Failed to switch the organization. Please try again.",
+    "exitConfirm": "Do you want to exit {name}? Your documents and templates stay in the organization.",
+    "lastOwner": "You are the last owner. Make another member an owner first, or delete the organization.",
+    "deleteOrganization": "Delete Organization",
+    "deleteConfirm": "Do you want to delete {name}? All members and API keys lose access. Signers can still finish their documents.",
+    "deleteError": "Failed to delete the organization. Please try again."
   },
   "organizationMembers": {
     "title": "Members",

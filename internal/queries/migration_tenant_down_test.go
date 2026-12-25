@@ -160,7 +160,11 @@ func TestTenantDown_RoundTrip(t *testing.T) {
 	db.up()
 	users := NewUserQueries(db.pool)
 	bob := createTestUser(t, users, "bob@example.com")
-	db.names[bob.ID], db.names[bob.AccountID] = "bob", "bob's organization"
+	bobsOrg, _, err := users.ResolveSession(t.Context(), bob.ID, "")
+	if err != nil {
+		t.Fatalf("get the organization of bob: %v", err)
+	}
+	db.names[bob.ID], db.names[bobsOrg] = "bob", "bob's organization"
 	db.exec(`INSERT INTO organization (id, name) VALUES ($1, 'acme')`, db.id("acme"))
 	db.exec(`INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'owner')`,
 		db.id("acme"), db.id("alice"), bob.ID)
@@ -174,11 +178,11 @@ func TestTenantDown_RoundTrip(t *testing.T) {
 			db.id(name.(string)), name, organization, folder)
 	}
 	db.exec(`INSERT INTO template_folder (id, name, organization_id) VALUES ($1, 'acme folder', $2)`, db.id("acme folder"), db.id("acme"))
-	add("of bob", bob.AccountID, nil)
+	add("of bob", bobsOrg, nil)
 	add("of acme", db.id("acme"), nil)
 	add("in the acme folder", db.id("acme"), db.id("acme folder"))
 	db.exec(`INSERT INTO webhook (id, organization_id, url, secret) VALUES ($1, $2, 'url', 'secret'), ($3, $4, 'url', 'secret')`,
-		db.id("acme hook"), db.id("acme"), db.id("bob hook"), bob.AccountID)
+		db.id("acme hook"), db.id("acme"), db.id("bob hook"), bobsOrg)
 	db.exec(`INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ($1, $2, 'key', 'hash')`, db.id("acme key"), db.id("acme"))
 	db.exec(`INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order) VALUES ($1, $2, $3, 's', 'web', '0')`,
 		db.id("document"), db.id("of acme"), db.id("acme"))

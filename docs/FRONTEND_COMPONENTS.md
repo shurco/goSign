@@ -97,7 +97,7 @@ Universal modal for forms: built-in state management, validation, close on outsi
 
 Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes).
 
-- **useCurrentUser** - Shared current user state for layout components (Sidebar, SettingsSidebar); restored from sessionStorage to avoid re-fetching between layouts. Exposes `userData`, `isAdmin`, `loadUserData`, `clearUser`.
+- **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `userData`, `organization`, `isAdmin`, `loadUserData`.
 - **useConditions** - Conditional field logic evaluation (show/hide/require/disable). Covered by unit tests.
 - **ui** - Shared UI actions (dropdowns, click-outside, etc.).
 
@@ -129,6 +129,7 @@ Components for the public signing portal (`/s/:slug`):
 ### Organization Components (`components/organization/`)
 
 - **CreateOrganizationModal / EditOrganizationModal** - Organization CRUD
+- **Invitations** - Pending invitations of the current organization and the window to send one
 
 ## Design Principles
 

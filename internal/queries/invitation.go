@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/shurco/gosign/internal/models"
 )
 
@@ -109,15 +107,7 @@ func (q *OrganizationQueries) AcceptOrganizationInvitation(ctx context.Context, 
 
 	}
 
-	// Add user as member
-	member := &models.OrganizationMember{
-		ID:             generateID(),
-		OrganizationID: invitation.OrganizationID,
-		UserID:         userID,
-		Role:           invitation.Role,
-	}
-
-	return q.AddOrganizationMember(ctx, member)
+	return q.AddOrganizationMember(ctx, invitation.OrganizationID, userID, invitation.Role)
 }
 
 // GetOrganizationInvitations retrieves all pending invitations for an organization
@@ -181,9 +171,4 @@ func (q *OrganizationQueries) DeleteOrganizationInvitation(ctx context.Context, 
 
 	}
 	return nil
-}
-
-// Helper function to generate ID using UUID
-func generateID() string {
-	return uuid.New().String()
 }

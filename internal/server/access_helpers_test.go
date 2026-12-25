@@ -105,10 +105,7 @@ func (a accessApp) organization(t *testing.T, role models.OrganizationRole) stri
 	if err := q.CreateOrganization(t.Context(), org, testutil.User1.ID); err != nil {
 		t.Fatalf("create organization: %v", err)
 	}
-	err := q.AddOrganizationMember(t.Context(), &models.OrganizationMember{
-		ID: uuid.NewString(), OrganizationID: org.ID, UserID: testutil.User2.ID, Role: role,
-	})
-	if err != nil {
+	if err := q.AddOrganizationMember(t.Context(), org.ID, testutil.User2.ID, role); err != nil {
 		t.Fatalf("add member: %v", err)
 	}
 	return org.ID

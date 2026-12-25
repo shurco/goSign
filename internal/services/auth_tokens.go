@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
@@ -50,4 +51,15 @@ func IssueAuthTokens(ctx context.Context, userID, orgID string, sessionVersion i
 	}
 
 	return access, refresh, nil
+}
+
+// RevokeRefreshToken makes the refresh token unusable. One that is expired or not ours is so already.
+func RevokeRefreshToken(raw string) {
+	claims, err := middleware.ParseToken(raw, middleware.TokenRefresh)
+	if err != nil {
+		return
+	}
+	if _, err := redis.Conn.Delete(RefreshTokenKey(claims.ID)); err != nil {
+		log.Error().Err(err).Msg("Failed to delete refresh token")
+	}
 }

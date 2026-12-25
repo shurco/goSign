@@ -16,17 +16,16 @@ import (
 // InviteMember sends an invitation to join the organization
 // @Summary Invite member
 // @Description Send invitation to join organization
-// @Tags organizations
+// @Tags members
 // @Accept json
 // @Produce json
-// @Param organization_id path string true "Organization ID"
 // @Param request body map[string]string true "Invitation data"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company/{organization_id}/members/invite [post]
+// @Router /v1/members/invitations [post]
 func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 	principal := authz.From(c)
 	orgID := principal.OrgID
@@ -148,14 +147,13 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 // GetOrganizationInvitations returns pending invitations for an organization
 // @Summary Get invitations
 // @Description Get pending invitations for organization
-// @Tags organizations
+// @Tags members
 // @Produce json
-// @Param organization_id path string true "Organization ID"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company/{organization_id}/invitations [get]
+// @Router /v1/members/invitations [get]
 func (h *MemberHandler) GetOrganizationInvitations(c fiber.Ctx) error {
 	orgID := authz.From(c).OrgID
 
@@ -174,16 +172,15 @@ func (h *MemberHandler) GetOrganizationInvitations(c fiber.Ctx) error {
 // RevokeInvitation revokes an invitation (admin/owner only)
 // @Summary Revoke invitation
 // @Description Revoke pending invitation (admin/owner permissions required)
-// @Tags organizations
+// @Tags members
 // @Produce json
-// @Param organization_id path string true "Organization ID"
 // @Param invitation_id path string true "Invitation ID"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company/{organization_id}/invitations/{invitation_id} [delete]
+// @Router /v1/members/invitations/{invitation_id} [delete]
 func (h *MemberHandler) RevokeInvitation(c fiber.Ctx) error {
 	orgID := authz.From(c).OrgID
 	invitationID := c.Params("invitation_id")
