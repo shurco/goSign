@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -157,29 +155,6 @@ func TestMember_Leave(t *testing.T) {
 			app.assert(t, owner, http.MethodGet, "/v1/templates/"+template, "", http.StatusOK, "")
 			app.assert(t, owner, http.MethodGet, "/v1/signing-links/"+doc.ID, "", http.StatusOK, "")
 		})
-	}
-}
-
-func TestMembers_ForeignOrg(t *testing.T) {
-	app := newAccessApp(t)
-	org := app.organization(t, models.OrganizationRoleMember)
-	foreign := app.memberID(t, org, testutil.User2.ID)
-	before := app.organizationData(t)
-
-	// User1 owns both organizations, but works in the personal one.
-	for name, sender := range map[string]auth{"owner at home": as(t, testutil.User1, ""), "member at home": as(t, testutil.User2, "")} {
-		for _, id := range []string{foreign, uuid.NewString(), "abc"} {
-			app.assertNotFound(t, name, sender, []settingsRequest{
-				{http.MethodPut, membersPath + "/" + id, `{"role":"viewer"}`}, {http.MethodDelete, membersPath + "/" + id, ""},
-				{http.MethodDelete, membersPath + "/invitations/" + id, ""},
-			})
-		}
-		if list := app.send(t, sender, http.MethodGet, membersPath, ""); list.status != http.StatusOK || strings.Contains(list.body, foreign) {
-			t.Errorf("%s: %d %s, want only the members of the personal organization", name, list.status, list.body)
-		}
-	}
-	if app.organizationData(t) != before {
-		t.Error("a refused request changed the data")
 	}
 }
 

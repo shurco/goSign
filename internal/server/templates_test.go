@@ -31,15 +31,21 @@ func useDataDir(t *testing.T) {
 	appdir.Init()
 }
 
-// pdfBody is a request that adds the pages of a PDF to a template.
-func pdfBody(t *testing.T) string {
+// pdfFile is a PDF in base64.
+func pdfFile(t *testing.T) string {
 	t.Helper()
 
 	file, err := os.ReadFile("../../fixtures/testfiles/testfile12.pdf")
 	if err != nil {
 		t.Fatalf("read pdf: %v", err)
 	}
-	return `{"type":"pdf","append":true,"file_base64":"` + base64.StdEncoding.EncodeToString(file) + `"}`
+	return base64.StdEncoding.EncodeToString(file)
+}
+
+// pdfBody is a request that adds the pages of a PDF to a template.
+func pdfBody(t *testing.T) string {
+	t.Helper()
+	return `{"type":"pdf","append":true,"file_base64":"` + pdfFile(t) + `"}`
 }
 
 func (a accessApp) newTemplate(t *testing.T, sender auth) string {

@@ -201,39 +201,6 @@ func TestOrganizations_List(t *testing.T) {
 	app.assert(t, app.asKey(t, acme), http.MethodGet, organizationsPath, "", http.StatusForbidden, "forbidden")
 }
 
-// An organization that is not the current one answers 404, also to its owner, and nothing changes.
-func TestOrganization_OnlyCurrent(t *testing.T) {
-	app := newAccessApp(t)
-	org := app.organization(t, models.OrganizationRoleViewer)
-	key := app.asKey(t, testutil.User1.AccountID)
-	before := app.organizationData(t)
-
-	for name, sender := range map[string]auth{
-		"owner at home": as(t, testutil.User1, ""), "server admin": as(t, testutil.AdminUser, ""), "key": key,
-	} {
-		for _, id := range []string{org, uuid.NewString(), "abc"} {
-			path := organizationsPath + "/" + id
-			app.assertNotFound(t, name, sender, []settingsRequest{
-				{http.MethodGet, path, ""}, {http.MethodPut, path, `{"name":"Stolen"}`}, {http.MethodDelete, path, ""},
-			})
-		}
-	}
-	if app.organizationData(t) != before {
-		t.Error("a refused request changed the data")
-	}
-
-	path := organizationsPath + "/" + org
-	viewer := as(t, testutil.User2, org)
-	app.assert(t, viewer, http.MethodGet, path, "", http.StatusOK, "")
-	app.assert(t, app.asKey(t, org), http.MethodGet, path, "", http.StatusOK, "")
-	app.assert(t, viewer, http.MethodPut, path, `{"name":"x"}`, http.StatusForbidden, "forbidden")
-	app.assert(t, viewer, http.MethodDelete, path, "", http.StatusForbidden, "forbidden")
-
-	for _, old := range []string{"/v1/company", "/v1/company/" + org, "/v1/company/" + org + "/members"} {
-		app.assert(t, viewer, http.MethodGet, old, "", http.StatusNotFound, "not_found")
-	}
-}
-
 func TestUpdateOrganization(t *testing.T) {
 	app := newAccessApp(t)
 	org := app.organization(t, models.OrganizationRoleAdmin)

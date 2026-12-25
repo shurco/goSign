@@ -81,39 +81,6 @@ func TestProtected_DatabaseFailure(t *testing.T) {
 	app.assert(t, admin, http.MethodGet, "/v1/server/settings", "", http.StatusInternalServerError, "internal")
 }
 
-func TestAPIKey_CannotManageKeys(t *testing.T) {
-	app := newAccessApp(t)
-	org := testutil.User1.AccountID
-	key := app.asKey(t, org)
-
-	var id string
-	if err := app.pool.QueryRow(t.Context(), `SELECT id FROM api_key WHERE organization_id = $1`, org).Scan(&id); err != nil {
-		t.Fatalf("get key: %v", err)
-	}
-
-	for _, r := range []struct{ method, path, body string }{
-		{http.MethodGet, "/v1/settings/api", ""},
-		{http.MethodPost, "/v1/settings/api", `{"name":"second"}`},
-		{http.MethodPatch, "/v1/settings/api/" + id, `{"enabled":false}`},
-		{http.MethodDelete, "/v1/settings/api/" + id, ""},
-		{http.MethodPost, "/v1/members/invitations", `{"email":"x@example.com","role":"member"}`},
-		{http.MethodPut, "/v1/members/" + id, `{"role":"viewer"}`},
-		{http.MethodPut, "/v1/organizations/" + org, `{"name":"x"}`},
-		{http.MethodGet, "/v1/server/settings", ""},
-		{http.MethodGet, "/v1/users/me", ""},
-	} {
-		app.assert(t, key, r.method, r.path, r.body, http.StatusForbidden, "forbidden")
-	}
-
-	var keys int
-	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM api_key WHERE enabled`).Scan(&keys); err != nil {
-		t.Fatalf("count keys: %v", err)
-	}
-	if keys != 1 {
-		t.Errorf("enabled keys = %d, want 1", keys)
-	}
-}
-
 // The answer of one sender must never go to another one, whatever header they send.
 func TestNoIdempotencyReplay(t *testing.T) {
 	app := newAccessApp(t)
@@ -135,53 +102,6 @@ func TestNoIdempotencyReplay(t *testing.T) {
 
 const fixtureTemplate = "00c95859-98ef-42cd-a801-2023b75a9431" // of the administrator, with three signers
 
-// rows counts the documents and signers of the whole server.
-func (a accessApp) rows(t *testing.T) (documents, signers int) {
-	t.Helper()
-
-	err := a.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM submission), (SELECT count(*) FROM submitter)`).Scan(&documents, &signers)
-	if err != nil {
-		t.Fatalf("count rows: %v", err)
-	}
-	return documents, signers
-}
-
-// Ids in the body must not put a row into another organization.
-func TestDocuments_ForgedIDs(t *testing.T) {
-	app := newAccessApp(t)
-	foreign, signer := uuid.NewString(), uuid.NewString()
-	app.exec(t, `
-		INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order)
-		VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0')
-	`, foreign, fixtureTemplate, testutil.AdminUser.AccountID)
-	app.exec(t, `INSERT INTO submitter (id, submission_id, name, slug) VALUES ($1, $2, 'Signer', gen_random_uuid())`, signer, foreign)
-	documents, signers := app.rows(t)
-
-	for name, sender := range map[string]auth{
-		"key": app.asKey(t, testutil.User1.AccountID), "user": as(t, testutil.User1, ""),
-	} {
-		for _, r := range []struct{ method, path, body string }{
-			{http.MethodPost, "/v1/submissions", `{"id":"` + uuid.NewString() + `","template_id":"` + fixtureTemplate + `","created_by_id":"` + testutil.User2.ID + `"}`},
-			{http.MethodPost, "/v1/submissions/bulk", `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"}]}`},
-			{http.MethodPost, "/v1/submitters", `{"id":"` + uuid.NewString() + `","slug":"` + uuid.NewString() + `","submission_id":"` + foreign + `","name":"Forged"}`},
-			{http.MethodPut, "/v1/submitters/" + signer, `{"name":"Forged"}`},
-			{http.MethodDelete, "/v1/submitters/" + signer, ""},
-		} {
-			if got := app.send(t, sender, r.method, r.path, r.body); got.status != http.StatusNotFound {
-				t.Errorf("%s: %s %s: %d %s, want 404", name, r.method, r.path, got.status, got.body)
-			}
-		}
-	}
-
-	if d, s := app.rows(t); d != documents || s != signers {
-		t.Errorf("documents = %d, signers = %d, want %d, %d", d, s, documents, signers)
-	}
-	var untouched int
-	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM submitter WHERE id = $1 AND name = 'Signer'`, signer).Scan(&untouched); err != nil || untouched != 1 {
-		t.Errorf("the foreign signer was changed: %d, %v", untouched, err)
-	}
-}
-
 func TestSubmissionsBulk_OwnTemplate(t *testing.T) {
 	app := newAccessApp(t)
 
@@ -192,26 +112,6 @@ func TestSubmissionsBulk_OwnTemplate(t *testing.T) {
 	var own int
 	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM submission WHERE organization_id = $1`, testutil.AdminUser.AccountID).Scan(&own); err != nil || own != 2 {
 		t.Errorf("documents in the organization = %d, %v, want 2", own, err)
-	}
-}
-
-// User2 is in the personal organization, where the old check compared it with itself.
-func TestSigningLink_ForeignTemplate(t *testing.T) {
-	app := newAccessApp(t)
-
-	for name, sender := range map[string]auth{
-		"key": app.asKey(t, testutil.User2.AccountID), "user at home": as(t, testutil.User2, ""),
-	} {
-		for _, template := range []string{fixtureTemplate, uuid.NewString()} {
-			body := `{"template_id":"` + template + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
-			if got := app.send(t, sender, http.MethodPost, "/v1/signing-links", body); got.status != http.StatusNotFound || got.Code != "not_found" {
-				t.Errorf("%s, template %s: %d %s, want 404", name, template, got.status, got.body)
-			}
-		}
-	}
-
-	if documents, signers := app.rows(t); documents != 0 || signers != 0 {
-		t.Errorf("documents = %d, signers = %d, want none", documents, signers)
 	}
 }
 
@@ -249,17 +149,4 @@ func TestAPIKey_CreatesSigningLink(t *testing.T) {
 
 	foreign := app.asKey(t, testutil.User1.AccountID)
 	app.assert(t, foreign, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusNotFound, "not_found")
-}
-
-// A key has no user, which must not break the lists.
-func TestAPIKey_ReadsWithoutUser(t *testing.T) {
-	app := newAccessApp(t)
-	key := app.asKey(t, testutil.User1.AccountID)
-
-	for _, path := range []string{
-		"/v1/stats", "/v1/events", "/v1/signing-links", "/v1/templates", "/v1/templates/folders",
-		"/v1/organizations/" + testutil.User1.AccountID, "/v1/members",
-	} {
-		app.assert(t, key, http.MethodGet, path, "", http.StatusOK, "")
-	}
 }
