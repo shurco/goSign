@@ -180,6 +180,18 @@ func TestBrokenText_Refused(t *testing.T) {
 	}
 	app.assert(t, owner, http.MethodGet, "/v1/templates?query=%2500", "", http.StatusOK, "")
 
+	// No object has such an id or name.
+	for _, path := range []string{"/v1/settings/webhooks/\xff", "/v1/settings/email/templates/\xff"} {
+		app.assert(t, owner, http.MethodGet, path, "", http.StatusNotFound, "not_found")
+	}
+
+	// The page of a customer may add a parameter in another encoding to what is not the API.
+	doc := app.newDocument(t, owner, fixtureTemplate, 3)
+	for _, path := range []string{"/health", "/embed/" + doc.Links[0].Slug} {
+		app.assert(t, auth{}, http.MethodGet, path+"?name=%ff", "", http.StatusOK, "")
+	}
+	app.assert(t, auth{}, http.MethodGet, "/drive/pages/missing?name=%ff", "", http.StatusNotFound, "not_found")
+
 	// The decoder replaces broken UTF-8, also half of a pair of surrogates.
 	for _, name := range []string{"a\xff", `a\ud800`} {
 		app.assert(t, owner, http.MethodPost, "/v1/templates", `{"name":"`+name+`"}`, http.StatusCreated, "")

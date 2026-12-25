@@ -57,21 +57,40 @@ var errBrokenText = fiber.NewError(fiber.StatusBadRequest, "The request has a ze
 
 // refuseBrokenText answers 400 to a text that PostgreSQL cannot store, or the query would fail
 // with an error of the server: a zero byte in the query or in a JSON body, or broken UTF-8 in the
-// query. In a JSON body the decoder replaces broken UTF-8.
+// query. In a JSON body the decoder replaces broken UTF-8. In the path it answers 404: no object
+// has such an id or name.
 func refuseBrokenText(c fiber.Ctx) error {
+	if isBrokenText([]byte(c.Path())) {
+		return fiber.ErrNotFound
+	}
 	for name, value := range c.Request().URI().QueryArgs().All() {
 		if isBrokenText(name) || isBrokenText(value) {
 			return errBrokenText
 		}
 	}
 
-	body := c.Body() // of an uploaded form it is a copy, up to the body limit
-	// A form carries files as they are. JSON never begins so, whatever its Content-Type says.
-	isForm := bytes.HasPrefix(body, []byte("--"))
-	if !isForm && hasZeroEscape(body) {
-		return errBrokenText
+	if hasUnparsedBody(c) {
+		body := c.Body()
+		// A form carries files as they are. JSON never begins so, whatever its Content-Type says.
+		isForm := bytes.HasPrefix(body, []byte("--"))
+		if !isForm && hasZeroEscape(body) {
+			return errBrokenText
+		}
 	}
 	return c.Next()
+}
+
+// hasUnparsedBody is false where c.Body() does harm. The server has already parsed a form of a
+// known length, and c.Body() builds it again in memory. Without a body, c.Body() still answers 415
+// to an unknown Content-Encoding.
+func hasUnparsedBody(c fiber.Ctx) bool {
+	header := &c.Request().Header
+	length := header.ContentLength() // -1: in chunks
+	if length == 0 || header.IsGet() || header.IsHead() {
+		return false
+	}
+	isParsedForm := length > 0 && len(header.ContentEncoding()) == 0 && len(header.MultipartFormBoundary()) > 0
+	return !isParsedForm
 }
 
 func isBrokenText(text []byte) bool {
@@ -136,9 +155,10 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 		requestLogger(log.Logger),
 
 		recover.New(),
-
-		refuseBrokenText,
 	)
+
+	// Only the API: the page of a customer may add a parameter in another encoding to /embed.
+	a.Use("/v1", refuseBrokenText)
 
 	// The web app may live on another origin than the API (app.localhost and
 	// api.localhost), where the browser blocks its page images without this.
