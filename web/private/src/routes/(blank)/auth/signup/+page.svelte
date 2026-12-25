@@ -2,12 +2,14 @@
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import { apiUrl } from "@/services/api";
+  import { t } from "@/i18n/index.svelte";
+  import { forgetInvitation, openInvitation } from "@/utils/invitation";
   // import { goto } from "$app/navigation";
 
   let formData = $state({
     firstName: "",
     lastName: "",
-    email: "",
+    email: openInvitation()?.email ?? "",
     password: "",
     confirmPassword: ""
   });
@@ -15,11 +17,13 @@
   let isLoading = $state(false);
   let error = $state("");
   let success = $state("");
+  let invitationResult = $state("");
 
   const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     error = "";
     success = "";
+    invitationResult = "";
 
     if (formData.password !== formData.confirmPassword) {
       error = "Passwords do not match";
@@ -34,6 +38,7 @@
     isLoading = true;
 
     try {
+      const invitation = openInvitation();
       const response = await fetch(apiUrl("/auth/signup"), {
         method: "POST",
         headers: {
@@ -43,7 +48,8 @@
           email: formData.email,
           password: formData.password,
           first_name: formData.firstName,
-          last_name: formData.lastName
+          last_name: formData.lastName,
+          invitation_token: invitation?.token
         })
       });
 
@@ -54,6 +60,19 @@
       }
 
       success = data.message;
+
+      // What has become of the invitation. One for another address is still open: the person
+      // comes back to it after the sign-in.
+      const results: Record<string, string> = {
+        accepted: t("invite.signUpAccepted"),
+        invitation_email_mismatch: t("invite.signUpMismatch", { email: invitation?.email }),
+        invitation_invalid: t("invite.invalid")
+      };
+      const result: string = data.data?.invitation ?? "";
+      invitationResult = results[result] ?? "";
+      if (result && result !== "invitation_email_mismatch") {
+        forgetInvitation();
+      }
 
       // Clear form
       formData = {
@@ -89,7 +108,12 @@
     {/if}
 
     {#if success}
-      <div class="auth-success" role="alert">{success}</div>
+      <div class="auth-success" role="alert">
+        {success}
+        {#if invitationResult}
+          <p class="mt-2">{invitationResult}</p>
+        {/if}
+      </div>
     {/if}
 
     <form class="auth-form" onsubmit={handleSubmit}>

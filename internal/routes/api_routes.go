@@ -84,8 +84,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Embed.RegisterRoutes(c)
 	}
 
-	// Invitations (public routes for accepting invitations)
+	// Invitations: who has the link sees them without signing in, but must sign in to accept
 	if handlers.Invitations != nil {
+		v1.Use("/invitations/:token/accept", middleware.Protected(), middleware.APIRateLimiter())
 		invitations := v1.Group("/invitations")
 		handlers.Invitations.RegisterRoutes(invitations)
 	}

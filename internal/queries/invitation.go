@@ -4,10 +4,20 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
+	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/shurco/gosign/internal/models"
+)
+
+var (
+	// ErrInvitationInvalid means that the invitation is unknown, used or expired, or that its
+	// organization is archived.
+	ErrInvitationInvalid = errors.New("queries: the invitation is not valid")
+	// ErrInvitationEmailMismatch means that the invitation was sent to another address.
+	ErrInvitationEmailMismatch = errors.New("queries: the invitation is for another address")
 )
 
 // hashInvitationToken returns what the database keeps of an invitation token
@@ -16,98 +26,116 @@ func hashInvitationToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// CreateOrganizationInvitation creates a new invitation
-func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, invitation *models.OrganizationInvitation) error {
-	query := `
-		INSERT INTO "organization_invitation" (
-			"id", "organization_id", "email", "role", "token_hash", "expires_at",
-			"invited_by_id", "created_at", "accepted_at"
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-	`
-
-	if invitation.CreatedAt.IsZero() {
-		invitation.CreatedAt = time.Now()
-	}
-
-	_, err := q.Exec(ctx, query,
-		invitation.ID,
-		invitation.OrganizationID,
-		invitation.Email,
-		invitation.Role,
-		hashInvitationToken(invitation.Token),
-		invitation.ExpiresAt,
-		invitation.InvitedByID,
-		invitation.CreatedAt,
-		invitation.AcceptedAt,
-	)
-
-	if err != nil {
-		// Error returned to handler for logging with context
-		return err
-
-	}
-	return nil
+// CreateOrganizationInvitation stores the invitation and fills its other fields. An earlier one
+// for the address, whatever has become of it, is replaced: its link stops working. It gives
+// pgx.ErrNoRows if there is no such organization or it is archived.
+func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, orgID string, invitation *models.OrganizationInvitation) error {
+	return q.QueryRow(ctx, `
+		INSERT INTO organization_invitation (organization_id, email, role, token_hash, expires_at, invited_by_id)
+		SELECT id, lower($2), $3, $4, $5, $6 FROM organization WHERE id = $1 AND archived_at IS NULL
+		ON CONFLICT (organization_id, email) DO UPDATE
+		SET role = EXCLUDED.role, token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at,
+		    invited_by_id = EXCLUDED.invited_by_id, created_at = now(), accepted_at = NULL
+		RETURNING id, organization_id, email, created_at
+	`, orgID, invitation.Email, invitation.Role, hashInvitationToken(invitation.Token), invitation.ExpiresAt, invitation.InvitedByID,
+	).Scan(&invitation.ID, &invitation.OrganizationID, &invitation.Email, &invitation.CreatedAt)
 }
 
-// GetOrganizationInvitation retrieves an invitation by token
-func (q *OrganizationQueries) GetOrganizationInvitation(ctx context.Context, token string) (*models.OrganizationInvitation, error) {
-	query := `
-		SELECT id, organization_id, email, role, expires_at,
-		       invited_by_id, created_at, accepted_at
-		FROM "organization_invitation"
-		WHERE token_hash = $1 AND expires_at > $2 AND accepted_at IS NULL
-	`
-
-	var invitation models.OrganizationInvitation
-	err := q.QueryRow(ctx, query, hashInvitationToken(token), time.Now()).Scan(
-		&invitation.ID,
-		&invitation.OrganizationID,
-		&invitation.Email,
-		&invitation.Role,
-		&invitation.ExpiresAt,
-		&invitation.InvitedByID,
-		&invitation.CreatedAt,
-		&invitation.AcceptedAt,
-	)
-
+// GetOrganizationInvitation returns what the holder of the token may see. It gives ErrInvitationInvalid.
+func (q *OrganizationQueries) GetOrganizationInvitation(ctx context.Context, token string) (*models.InvitationDetails, error) {
+	var details models.InvitationDetails
+	err := q.QueryRow(ctx, `
+		SELECT i.email, i.role, o.name, concat_ws(' ', NULLIF(u.first_name, ''), NULLIF(u.last_name, '')), i.expires_at
+		FROM organization_invitation i
+		JOIN organization o ON o.id = i.organization_id AND o.archived_at IS NULL
+		JOIN "user" u ON u.id = i.invited_by_id
+		WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
+	`, hashInvitationToken(token)).Scan(&details.Email, &details.Role, &details.OrganizationName, &details.InvitedBy, &details.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrInvitationInvalid
+	}
 	if err != nil {
-		if err.Error() == "no rows in result set" {
-			return nil, nil // Invitation not found or expired
-		}
-		// Error returned to handler for logging with context
 		return nil, err
-
 	}
-
-	return &invitation, nil
+	return &details, nil
 }
 
-// AcceptOrganizationInvitation marks an invitation as accepted
-func (q *OrganizationQueries) AcceptOrganizationInvitation(ctx context.Context, token string, userID string) error {
-	// First get the invitation
-	invitation, err := q.GetOrganizationInvitation(ctx, token)
-	if err != nil {
+// AcceptedInvitation is the organization that a user has entered.
+type AcceptedInvitation struct {
+	OrganizationID string
+	AlreadyMember  bool // the user was in it before and keeps the role
+}
+
+// AcceptOrganizationInvitation uses the invitation up and makes the user a member. It gives
+// ErrInvitationInvalid or ErrInvitationEmailMismatch.
+func (q *OrganizationQueries) AcceptOrganizationInvitation(ctx context.Context, token, userID string) (AcceptedInvitation, error) {
+	var accepted AcceptedInvitation
+	err := pgx.BeginTxFunc(ctx, q.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) (err error) {
+		accepted, err = acceptInvitation(ctx, tx, token, userID)
 		return err
-	}
-	if invitation == nil {
-		return fmt.Errorf("invitation not found or expired")
-	}
+	})
+	return accepted, err
+}
 
-	// Mark invitation as accepted
-	query := `
-		UPDATE "organization_invitation"
-		SET accepted_at = $2
-		WHERE id = $1
-	`
+// acceptInvitation is AcceptOrganizationInvitation inside a transaction, which must be read
+// committed. It has changed nothing if it returns one of the two errors. The organization becomes
+// the one that the user opens after signing in, and the email of the user is verified: who has
+// the token has read the email.
+func acceptInvitation(ctx context.Context, tx pgx.Tx, token, userID string) (AcceptedInvitation, error) {
+	var (
+		accepted  AcceptedInvitation
+		sameEmail bool
+		role      models.OrganizationRole
+	)
+	hash := hashInvitationToken(token)
 
-	_, err = q.Exec(ctx, query, invitation.ID, time.Now())
+	// The same lock as in changeMember: nobody archives the organization until the member is in it.
+	err := tx.QueryRow(ctx, `
+		SELECT o.id, lower(i.email) = lower(u.email)
+		FROM organization_invitation i
+		JOIN organization o ON o.id = i.organization_id AND o.archived_at IS NULL
+		JOIN "user" u ON u.id = $2 AND u.archived_at IS NULL
+		WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
+		FOR NO KEY UPDATE OF o
+	`, hash, userID).Scan(&accepted.OrganizationID, &sameEmail)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AcceptedInvitation{}, ErrInvitationInvalid
+	}
 	if err != nil {
-		// Error returned to handler for logging with context
-		return err
-
+		return AcceptedInvitation{}, err
+	}
+	if !sameEmail {
+		return AcceptedInvitation{}, ErrInvitationEmailMismatch
 	}
 
-	return q.AddOrganizationMember(ctx, invitation.OrganizationID, userID, invitation.Role)
+	// The invitation may have been used, revoked or replaced while the query above was waiting.
+	err = tx.QueryRow(ctx, `
+		UPDATE organization_invitation SET accepted_at = now()
+		WHERE token_hash = $1 AND accepted_at IS NULL
+		RETURNING role
+	`, hash).Scan(&role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AcceptedInvitation{}, ErrInvitationInvalid
+	}
+	if err != nil {
+		return AcceptedInvitation{}, err
+	}
+
+	added, err := tx.Exec(ctx, `
+		INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, $3)
+		ON CONFLICT (organization_id, user_id) DO NOTHING
+	`, accepted.OrganizationID, userID, role)
+	if err != nil {
+		return AcceptedInvitation{}, err
+	}
+	accepted.AlreadyMember = added.RowsAffected() == 0
+
+	_, err = tx.Exec(ctx, `
+		UPDATE "user"
+		SET last_organization_id = $1, email_verified = true, email_verified_at = COALESCE(email_verified_at, now())
+		WHERE id = $2
+	`, accepted.OrganizationID, userID)
+	return accepted, err
 }
 
 // GetOrganizationInvitations retrieves all pending invitations for an organization
@@ -157,18 +185,9 @@ func (q *OrganizationQueries) GetOrganizationInvitations(ctx context.Context, or
 	return invitations, nil
 }
 
-// DeleteOrganizationInvitation deletes an invitation
-func (q *OrganizationQueries) DeleteOrganizationInvitation(ctx context.Context, orgID, email string) error {
-	query := `
-		DELETE FROM "organization_invitation"
-		WHERE organization_id = $1 AND email = $2 AND accepted_at IS NULL
-	`
-
-	_, err := q.Exec(ctx, query, orgID, email)
-	if err != nil {
-		// Error returned to handler for logging with context
-		return err
-
-	}
-	return nil
+// DeleteOrganizationInvitation revokes an invitation that is not accepted yet, pgx.ErrNoRows if there is none
+func (q *OrganizationQueries) DeleteOrganizationInvitation(ctx context.Context, orgID, invitationID string) error {
+	return changeOne(ctx, q.Pool, `
+		DELETE FROM organization_invitation WHERE organization_id = $1 AND id = $2 AND accepted_at IS NULL
+	`, orgID, invitationID)
 }

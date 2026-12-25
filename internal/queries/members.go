@@ -9,42 +9,16 @@ import (
 	"github.com/shurco/gosign/internal/models"
 )
 
-// AddOrganizationMember adds a member, pgx.ErrNoRows if there is no such organization or it is archived
-func (q *OrganizationQueries) AddOrganizationMember(ctx context.Context, orgID, userID string, role models.OrganizationRole) error {
-	return changeOne(ctx, q.Pool, `
-		INSERT INTO organization_member (organization_id, user_id, role)
-		SELECT id, $2, $3 FROM organization WHERE id = $1 AND archived_at IS NULL
-	`, orgID, userID, role)
-}
-
-// GetOrganizationMember retrieves a member by organization and user ID
-func (q *OrganizationQueries) GetOrganizationMember(ctx context.Context, orgID, userID string) (*models.OrganizationMember, error) {
-	query := `
-		SELECT id, organization_id, user_id, role, joined_at, updated_at
-		FROM "organization_member"
-		WHERE organization_id = $1 AND user_id = $2
-	`
-
-	var member models.OrganizationMember
-	err := q.QueryRow(ctx, query, orgID, userID).Scan(
-		&member.ID,
-		&member.OrganizationID,
-		&member.UserID,
-		&member.Role,
-		&member.JoinedAt,
-		&member.UpdatedAt,
-	)
-
-	if err != nil {
-		if err.Error() == "no rows in result set" {
-			return nil, nil // Member not found
-		}
-		// Error returned to handler for logging with context
-		return nil, err
-
-	}
-
-	return &member, nil
+// HasMember reports whether a member of the organization has the address, whatever its case is
+func (q *OrganizationQueries) HasMember(ctx context.Context, orgID, email string) (bool, error) {
+	var exists bool
+	err := q.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM organization_member m JOIN "user" u ON u.id = m.user_id
+			WHERE m.organization_id = $1 AND lower(u.email) = lower($2)
+		)
+	`, orgID, email).Scan(&exists)
+	return exists, err
 }
 
 // GetOrganizationMembers retrieves all members of an organization

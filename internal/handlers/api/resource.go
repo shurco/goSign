@@ -26,7 +26,7 @@ func queryFailure(c fiber.Ctx, err error, notFound, failed string) error {
 	if isNotFound(err) {
 		return webutil.Response(c, fiber.StatusNotFound, notFound, nil)
 	}
-	log.Error().Err(err).Str("path", c.Path()).Msg(failed)
+	log.Error().Err(err).Str("path", webutil.LogPath(c)).Msg(failed)
 	return webutil.Response(c, fiber.StatusInternalServerError, failed, nil)
 }
 

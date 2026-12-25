@@ -577,7 +577,29 @@
     "emailPlaceholder": "member@example.com",
     "viewerDescription": "Kann Dokumente und Einreichungen anzeigen",
     "memberDescription": "Kann Dokumente erstellen und bearbeiten",
-    "adminDescription": "Kann Mitglieder und Organisationseinstellungen verwalten"
+    "adminDescription": "Kann Mitglieder und Organisationseinstellungen verwalten",
+    "alreadyMember": "Diese Person ist bereits Mitglied der Organisation",
+    "emailNotConfigured": "Niemand wurde eingeladen: Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator.",
+    "emailNotSent": "Niemand wurde eingeladen: Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."
+  },
+  "invite": {
+    "title": "Einladung",
+    "loading": "Einladung wird geladen...",
+    "invalid": "Diese Einladung gilt nicht mehr: Sie ist abgelaufen, wurde zurückgezogen oder bereits angenommen. Bitten Sie um eine neue.",
+    "failed": "Die Einladung konnte nicht geladen werden.",
+    "tryAgain": "Erneut versuchen",
+    "invitedBy": "{name} lädt Sie in die Organisation {organization} ein.",
+    "invited": "Sie sind in die Organisation {organization} eingeladen.",
+    "role": "Ihre Rolle: {role}",
+    "sentTo": "Die Einladung wurde an {email} gesendet. Sie gilt bis {date}.",
+    "signInFirst": "Melden Sie sich mit dieser Adresse an oder erstellen Sie ein Konto, um sie anzunehmen.",
+    "accept": "Einladung annehmen",
+    "acceptError": "Die Einladung konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
+    "mismatch": "Sie sind als {email} angemeldet. Melden Sie sich ab und mit der Adresse an, an die die Einladung ging.",
+    "alreadyMember": "Sie sind bereits Mitglied von {organization}. Ihre Rolle bleibt gleich.",
+    "openApp": "goSign öffnen",
+    "signUpAccepted": "Sie gehören jetzt zur Organisation. Melden Sie sich an, um sie zu öffnen.",
+    "signUpMismatch": "Die Einladung ist für {email} und bleibt offen. Melden Sie sich mit dieser Adresse an, um sie anzunehmen."
   },
   "editor": {
     "drawField": "Zeichnen Sie das Feld {field} auf dem Dokument",

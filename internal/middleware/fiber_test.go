@@ -97,6 +97,7 @@ func TestRequestLogger_HidesInvitationToken(t *testing.T) {
 		"/v1/invitations/s3cret":        "/v1/invitations/***",
 		"/v1/invitations/s3cret/accept": "/v1/invitations/***/accept",
 		"/V1/Invitations/s3cret":        "/V1/Invitations/***", // the router ignores the case
+		"/invite/s3cret":                "/invite/***",         // the page of the web app, if a proxy sends it here
 		"/v1/members/invitations/2":     "/v1/members/invitations/2",
 	} {
 		var buf bytes.Buffer

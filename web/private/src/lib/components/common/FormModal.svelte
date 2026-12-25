@@ -47,7 +47,8 @@
 
   const formIsValid = $derived(Object.keys(errors).length === 0);
 
-  $effect(() => {
+  // Before the fields appear: a field with a default value refuses to be bound to undefined.
+  $effect.pre(() => {
     if (isOpen) {
       if (validateOnMount) {
         validateForm();

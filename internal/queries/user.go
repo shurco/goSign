@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
@@ -65,6 +66,13 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 // CreateUser creates a new user who owns a personal organization.
 // The first user becomes the server admin with a verified email.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
+	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "")
+}
+
+// CreateInvitedUser is CreateUser for who has the token of an invitation to the address: the user
+// also enters the organization, and the email is verified. If the invitation does not work for the
+// address, the user is created as without one.
+func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, firstName, lastName, invitationToken string) (*UserRecord, error) {
 	// The first-user check below needs a fresh snapshot after the lock.
 	tx, err := q.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
@@ -110,6 +118,16 @@ func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName
 	`, userID, firstName, lastName, email)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create personal organization: %w", err)
+	}
+
+	if invitationToken != "" {
+		_, err := acceptInvitation(ctx, tx, invitationToken, userID)
+		switch {
+		case err == nil:
+			verified, verifiedAt = true, new(time.Now())
+		case !errors.Is(err, ErrInvitationInvalid) && !errors.Is(err, ErrInvitationEmailMismatch):
+			return nil, fmt.Errorf("failed to accept invitation: %w", err)
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {

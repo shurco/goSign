@@ -246,7 +246,7 @@ describe("requests of two users", () => {
     });
     vi.stubGlobal("window", { location: { pathname: "/dashboard", reload }, dispatchEvent: vi.fn() });
     vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
-      if (url === "/v1/organizations/acme/switch") {
+      if (url === "/v1/organizations/acme/switch" || url === "/v1/invitations/abc/accept") {
         switches.push(JSON.parse(String(options.body)).refresh_token);
       }
       if (url === "/v1/auth/signout") {
@@ -441,6 +441,56 @@ describe("requests of two users", () => {
       expect(await result).toBe(false);
       expect(store.size).toBe(0);
       expect(revoked).toEqual([tokenOf("ann", "refresh 1"), tokenOf("ann", "refresh 2", "acme")]);
+    });
+  });
+
+  describe("acceptInvitation", () => {
+    const accepted = (id: string, already_member = false) => ({
+      access_token: tokenOf("ann", `access ${id}`, "acme"),
+      refresh_token: tokenOf("ann", `refresh ${id}`, "acme"),
+      organization_id: "acme",
+      already_member
+    });
+
+    it("stores the pair of the new organization", async () => {
+      const result = auth.acceptInvitation("abc");
+      await answer(200, accepted("2", true));
+
+      expect(await result).toEqual({ joined: true, alreadyMember: true });
+      expect(switches).toEqual([tokenOf("ann", "refresh 1")]);
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 2", "acme"));
+    });
+
+    it("tells why the server refuses", async () => {
+      const result = auth.acceptInvitation("abc");
+      answers.shift()!(new Response(JSON.stringify({ code: "invitation_invalid" }), { status: 404 }));
+
+      expect(await result).toEqual({ joined: false, code: "invitation_invalid" });
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 1"));
+    });
+
+    // The invitation works once, so the second try only opens the organization.
+    it("works with an expired access token", async () => {
+      const result = auth.acceptInvitation("abc");
+      await answer(401);
+      await answer(200, { access_token: tokenOf("ann", "access 2"), refresh_token: tokenOf("ann", "refresh 2") });
+      await answer(200, accepted("3"));
+      await answer(200, accepted("4"));
+
+      expect(await result).toEqual({ joined: true, alreadyMember: false });
+      expect(switches).toEqual([tokenOf("ann", "refresh 1"), tokenOf("ann", "refresh 1"), tokenOf("ann", "refresh 2")]);
+      expect(store.get("refresh_token")).toBe(tokenOf("ann", "refresh 4", "acme"));
+      expect(revoked).toEqual([tokenOf("ann", "refresh 3", "acme")]);
+    });
+
+    it("does not overwrite the session of Bob who signs in meanwhile", async () => {
+      const result = auth.acceptInvitation("abc");
+      signIn("bob");
+      await answer(200, accepted("2"));
+
+      expect(await result).toEqual({ joined: false });
+      expect(store.get("refresh_token")).toBe(tokenOf("bob", "refresh 1"));
+      expect(revoked).toEqual([tokenOf("ann", "refresh 2", "acme")]);
     });
   });
 });

@@ -15,6 +15,8 @@ import (
 	"github.com/shurco/gosign/internal/testutil"
 )
 
+const testAppURL = "https://app.example.com"
+
 // testDeps returns deps of an app on a test database, and puts back after the test
 // the globals that newApp sets.
 func testDeps(t *testing.T) deps {
@@ -28,7 +30,12 @@ func testDeps(t *testing.T) deps {
 		middleware.SetAPIKeyValidator(nil)
 	})
 
-	return deps{cfg: config.Default(), pool: pool, assetsDir: t.TempDir()}
+	cfg := config.Default()
+	cfg.AppURL = testAppURL
+	return deps{
+		cfg: cfg, pool: pool, assetsDir: t.TempDir(),
+		notifications: initNotificationService(queries.NewSettingQueries(pool)),
+	}
 }
 
 // The app of the server answers without a listening port, a worker or SMTP.

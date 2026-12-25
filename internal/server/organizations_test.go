@@ -15,7 +15,6 @@ import (
 
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -285,7 +284,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		t.Fatalf("assets: %v", err)
 	}
 	d.assetsDir = files.Dir
-	app := accessApp{App: newApp(d), pool: d.pool}
+	app := accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
 
 	org, live := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)
 	hooks := make(chan string, 10)
@@ -298,14 +297,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)
 	owner = sessionFrom(t, app.switchTo(t, owner, org))
 	doc := app.newDocument(t, owner.auth(), fixtureTemplate, 3)
-	token := uuid.NewString()
-	err = queries.NewOrganizationQueries(app.pool).CreateOrganizationInvitation(t.Context(), &models.OrganizationInvitation{
-		ID: uuid.NewString(), OrganizationID: org, Email: testutil.AdminUser.Email, Role: models.OrganizationRoleAdmin,
-		Token: token, ExpiresAt: time.Now().Add(time.Hour), InvitedByID: testutil.User1.ID,
-	})
-	if err != nil {
-		t.Fatalf("invite: %v", err)
-	}
+	token := app.invite(t, app.useMailbox(t), owner.auth(), testutil.AdminUser.Email, "admin")
 
 	path := organizationsPath + "/" + org
 	app.assert(t, member.auth(), http.MethodDelete, path, "", http.StatusForbidden, "forbidden")
@@ -319,7 +311,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	}
 	assertOrganization(t, app.signIn(t, testutil.User1.Email, "user123"), testutil.User1.AccountID)
 	app.assert(t, key, http.MethodGet, "/v1/templates/search", "", http.StatusUnauthorized, "unauthorized")
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusNotFound, "not_found")
+	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusNotFound, "invitation_invalid")
 	if list := app.send(t, as(t, testutil.User2, ""), http.MethodGet, organizationsPath, ""); strings.Contains(list.body, org) {
 		t.Errorf("the archived organization is in the list: %s", list.body)
 	}

@@ -79,7 +79,7 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 ### Email
 
-Everyone after the first user has to verify their email address. Until email is configured, sign-up and password reset answer `503`. You need both of these:
+Everyone after the first user has to verify their email address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`. You need both of these:
 
 - `GOSIGN_APP_URL`, the public address of the web app. The links in the emails start with it. `compose.yaml` builds it from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 - SMTP settings, entered by an administrator at `/admin/settings/smtp`: host, port, user, password and sender address.
@@ -316,7 +316,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | --- | --- | --- |
 | `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
 | `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
-| `GOSIGN_APP_URL` | empty | Public address of the web app, used in signing links and emails. Sign-up and password reset need it. |
+| `GOSIGN_APP_URL` | empty | Public address of the web app, used in signing links and emails. Sign-up, password reset and invitations need it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
 | `GOSIGN_DEV_MODE` | `false` | If no origins are set, allow the usual localhost ports |
 | `GOSIGN_POSTGRES_URL` | `postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10` | PostgreSQL connection |
@@ -356,6 +356,10 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | GET, PUT, DELETE | `/v1/organizations/:id` | Read, change or delete the current organization. Any other id answers 404 |
 | GET | `/v1/members` | Members of the current organization |
 | PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove them. Everybody may remove themselves |
+| GET, POST | `/v1/members/invitations` | Open invitations of the current organization, or email a new one |
+| DELETE | `/v1/members/invitations/:id` | Revoke an invitation |
+| GET | `/v1/invitations/:token` | What the invitation is for, without login |
+| POST | `/v1/invitations/:token/accept` | Enter the organization, returns a new pair of tokens |
 
 ### Templates
 

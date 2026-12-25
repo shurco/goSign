@@ -577,7 +577,29 @@
     "emailPlaceholder": "member@example.com",
     "viewerDescription": "Può visualizzare documenti e invii",
     "memberDescription": "Può creare e modificare documenti",
-    "adminDescription": "Può gestire membri e impostazioni dell'organizzazione"
+    "adminDescription": "Può gestire membri e impostazioni dell'organizzazione",
+    "alreadyMember": "Questa persona è già membro dell'organizzazione",
+    "emailNotConfigured": "Nessuno è stato invitato: l'e-mail non è configurata sul server. Contatti l'amministratore.",
+    "emailNotSent": "Nessuno è stato invitato: impossibile inviare l'e-mail. Riprovi più tardi."
+  },
+  "invite": {
+    "title": "Invito",
+    "loading": "Caricamento dell'invito...",
+    "invalid": "Questo invito non è più valido: è scaduto, è stato revocato o è già stato usato. Ne chieda uno nuovo.",
+    "failed": "Impossibile caricare l'invito.",
+    "tryAgain": "Riprova",
+    "invitedBy": "{name} la invita nell'organizzazione {organization}.",
+    "invited": "È stato invitato nell'organizzazione {organization}.",
+    "role": "Il suo ruolo: {role}",
+    "sentTo": "L'invito è stato inviato a {email}. È valido fino al {date}.",
+    "signInFirst": "Per accettarlo, acceda o crei un account con questo indirizzo.",
+    "accept": "Accetta l'invito",
+    "acceptError": "Impossibile accettare l'invito. Riprovi.",
+    "mismatch": "Ha effettuato l'accesso come {email}. Esca e acceda con l'indirizzo a cui è stato inviato l'invito.",
+    "alreadyMember": "È già membro di {organization}. Il suo ruolo non cambia.",
+    "openApp": "Apri goSign",
+    "signUpAccepted": "Ora fa parte dell'organizzazione. Acceda per aprirla.",
+    "signUpMismatch": "L'invito è per {email} e resta aperto. Per accettarlo, acceda con quell'indirizzo."
   },
   "editor": {
     "drawField": "Disegna il campo {field} sul documento",

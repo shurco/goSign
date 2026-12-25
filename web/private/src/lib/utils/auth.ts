@@ -346,33 +346,77 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
   return send(newToken);
 }
 
+type PairAnswer =
+  | { outcome: "stored" | "replaced"; data: any } // replaced: the same user has got another pair meanwhile
+  | { outcome: "refused"; code?: string }; // by the server, or because somebody else has signed in
+
+/**
+ * Send a request that answers with a pair for another organization of the user, and store the pair.
+ */
+async function requestPair(path: string): Promise<PairAnswer> {
+  const refreshToken = localStorage.getItem("refresh_token") ?? "";
+  const response = await fetchWithAuth(apiUrl(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: refreshToken })
+  });
+  if (!response.ok) {
+    const { code } = await response.json().catch(() => ({}));
+    return { outcome: "refused", code };
+  }
+
+  const { data } = await response.json();
+  if (replacePair(refreshToken, data.access_token, data.refresh_token)) {
+    return { outcome: "stored", data };
+  }
+  return isSameUser(localStorage.getItem("refresh_token"), refreshToken)
+    ? { outcome: "replaced", data }
+    : { outcome: "refused" };
+}
+
+/**
+ * Get a pair for another organization of the user. The page still shows the data of the old one.
+ */
+async function openOrganization(organizationId: string): Promise<boolean> {
+  // The pair may be replaced while the server answers: by another tab, or by the refresh of this
+  // very request if the access token has expired. The second try is with the new pair.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { outcome } = await requestPair(`/organizations/${organizationId}/switch`);
+    if (outcome !== "replaced") {
+      return outcome === "stored";
+    }
+  }
+  return false;
+}
+
 /**
  * Work in another organization of the user and reload the page, because all its data is of the
  * old one.
  * @returns false if the organization has not been switched
  */
 export async function switchOrganization(organizationId: string): Promise<boolean> {
-  // The pair may be replaced while the server answers: by another tab, or by the refresh of this
-  // very request if the access token has expired. The second try is with the new pair.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const refreshToken = localStorage.getItem("refresh_token") ?? "";
-    const response = await fetchWithAuth(apiUrl(`/organizations/${organizationId}/switch`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken })
-    });
-    if (!response.ok) {
-      return false;
-    }
-
-    const { data } = await response.json();
-    if (replacePair(refreshToken, data.access_token, data.refresh_token)) {
-      window.location.reload();
-      return true;
-    }
-    if (!isSameUser(localStorage.getItem("refresh_token"), refreshToken)) {
-      return false;
-    }
+  const opened = await openOrganization(organizationId);
+  if (opened) {
+    window.location.reload();
   }
-  return false;
+  return opened;
+}
+
+/**
+ * Enter the organization of the invitation. The caller must load the next page anew: this one
+ * still belongs to the old organization.
+ * @returns the code of the error if the server has refused
+ */
+export async function acceptInvitation(
+  token: string
+): Promise<{ joined: true; alreadyMember: boolean } | { joined: false; code?: string }> {
+  const answer = await requestPair(`/invitations/${encodeURIComponent(token)}/accept`);
+  if (answer.outcome === "refused") {
+    return { joined: false, code: answer.code };
+  }
+  // The invitation works only once, so the second try is an ordinary switch.
+  if (answer.outcome === "replaced" && !(await openOrganization(answer.data.organization_id))) {
+    return { joined: false };
+  }
+  return { joined: true, alreadyMember: answer.data.already_member };
 }

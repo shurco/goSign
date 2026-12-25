@@ -577,7 +577,29 @@
     "emailPlaceholder": "member@example.com",
     "viewerDescription": "Pode visualizar documentos e envios",
     "memberDescription": "Pode criar e editar documentos",
-    "adminDescription": "Pode gerenciar membros e configurações da organização"
+    "adminDescription": "Pode gerenciar membros e configurações da organização",
+    "alreadyMember": "Esta pessoa já é membro da organização",
+    "emailNotConfigured": "Ninguém foi convidado: o e-mail não está configurado no servidor. Contacte o administrador.",
+    "emailNotSent": "Ninguém foi convidado: não foi possível enviar o e-mail. Tente mais tarde."
+  },
+  "invite": {
+    "title": "Convite",
+    "loading": "A carregar o convite...",
+    "invalid": "Este convite já não é válido: expirou, foi revogado ou já foi usado. Peça um novo.",
+    "failed": "Não foi possível carregar o convite.",
+    "tryAgain": "Tentar novamente",
+    "invitedBy": "{name} convida-o para a organização {organization}.",
+    "invited": "Foi convidado para a organização {organization}.",
+    "role": "A sua função: {role}",
+    "sentTo": "O convite foi enviado para {email}. É válido até {date}.",
+    "signInFirst": "Para o aceitar, entre ou crie uma conta com este endereço.",
+    "accept": "Aceitar o convite",
+    "acceptError": "Não foi possível aceitar o convite. Tente novamente.",
+    "mismatch": "Entrou como {email}. Saia e entre com o endereço para o qual o convite foi enviado.",
+    "alreadyMember": "Já é membro de {organization}. A sua função não muda.",
+    "openApp": "Abrir o goSign",
+    "signUpAccepted": "Já está na organização. Entre para a abrir.",
+    "signUpMismatch": "O convite é para {email} e continua aberto. Para o aceitar, entre com esse endereço."
   },
   "editor": {
     "drawField": "Desenhe o campo {field} no documento",

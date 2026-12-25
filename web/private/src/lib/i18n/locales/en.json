@@ -577,7 +577,29 @@
     "emailRequired": "Email is required",
     "viewerDescription": "Can view documents and submissions",
     "memberDescription": "Can create and edit documents",
-    "adminDescription": "Can manage members and organization settings"
+    "adminDescription": "Can manage members and organization settings",
+    "alreadyMember": "This person is already a member of the organization",
+    "emailNotConfigured": "Nobody was invited: email is not configured on the server. Contact the administrator.",
+    "emailNotSent": "Nobody was invited: the email could not be sent. Please try again later."
+  },
+  "invite": {
+    "title": "Invitation",
+    "loading": "Loading the invitation...",
+    "invalid": "This invitation does not work any more: it has expired, was revoked or is already used. Ask for a new one.",
+    "failed": "The invitation could not be loaded.",
+    "tryAgain": "Try again",
+    "invitedBy": "{name} invites you to the organization {organization}.",
+    "invited": "You are invited to the organization {organization}.",
+    "role": "Your role: {role}",
+    "sentTo": "The invitation was sent to {email}. It is valid until {date}.",
+    "signInFirst": "Sign in or create an account with this address to accept it.",
+    "accept": "Accept the invitation",
+    "acceptError": "The invitation could not be accepted. Please try again.",
+    "mismatch": "You are signed in as {email}. Sign out and sign in with the address that the invitation was sent to.",
+    "alreadyMember": "You are already a member of {organization}. Your role stays the same.",
+    "openApp": "Open goSign",
+    "signUpAccepted": "You are in the organization now. Sign in to open it.",
+    "signUpMismatch": "The invitation is for {email} and stays open. To accept it, sign in with that address."
   },
   "editor": {
     "drawField": "Draw {field} field on the document",

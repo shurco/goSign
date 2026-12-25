@@ -99,6 +99,16 @@ type OrganizationMember struct {
 	UserName  string `json:"user_name,omitempty"`
 }
 
+// InvitationDetails is what the holder of the link sees before they accept. It has no ids and only
+// the address that the link was sent to.
+type InvitationDetails struct {
+	Email            string           `json:"email"`
+	Role             OrganizationRole `json:"role"`
+	OrganizationName string           `json:"organization_name"`
+	InvitedBy        string           `json:"invited_by"` // the name, empty if the person has none
+	ExpiresAt        time.Time        `json:"expires_at"`
+}
+
 // OrganizationInvitation represents an invitation to join an organization
 type OrganizationInvitation struct {
 	ID             string           `json:"id"`
