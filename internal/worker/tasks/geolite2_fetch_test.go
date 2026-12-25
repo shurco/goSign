@@ -276,3 +276,14 @@ func cityDatabase(databaseType string) []byte {
 	)
 	return bytes.Join([][]byte{tree, make([]byte, separator), []byte(data), []byte("\xab\xcd\xefMaxMind.com"), []byte(metadata)}, nil)
 }
+
+// A worker that was killed during a download leaves up to 500 MB, and the next one has the same PID.
+func TestGeoLite_RemovesStagedFiles(t *testing.T) {
+	call := newGeoLiteCall(t, answer([]byte("not a database")))
+	for _, suffix := range []string{".tmp-1", ".tmp-ABC"} {
+		if err := os.WriteFile(call.dbPath+suffix, []byte("half"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call.assertRefused(t, call.fetch(t, "/"), "not a usable")
+}

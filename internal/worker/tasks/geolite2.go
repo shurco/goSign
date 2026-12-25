@@ -3,11 +3,13 @@ package tasks
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -236,6 +238,13 @@ func newGeoLite2Client(policy netguard.Policy) geoLite2Client {
 // replicas via the shared volume) never see a part of a file.
 // No error has the address or an answer of the server in it: both can repeat the license key.
 func (c geoLite2Client) fetch(ctx context.Context, downloadURL, dbPath string) error {
+	// A worker that was killed leaves its file. Only one download runs at a time, see withMaintenanceLock.
+	if stale, err := filepath.Glob(dbPath + ".tmp-*"); err == nil {
+		for _, path := range stale {
+			_ = os.Remove(path)
+		}
+	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return errors.New("the download address of the GeoLite2 database is not valid")
@@ -249,8 +258,7 @@ func (c geoLite2Client) fetch(ctx context.Context, downloadURL, dbPath string) e
 		return fmt.Errorf("GeoLite2 download returned status %d", resp.StatusCode)
 	}
 
-	// PID suffix keeps staging files of different replicas apart.
-	stagePath := fmt.Sprintf("%s.tmp-%d", dbPath, os.Getpid())
+	stagePath := dbPath + ".tmp-" + rand.Text()
 	defer func() { _ = os.Remove(stagePath) }()
 	if err := geolocation.SaveDatabase(http.MaxBytesReader(nil, resp.Body, c.maxDownload), stagePath, c.maxUnpacked); err != nil {
 		return err

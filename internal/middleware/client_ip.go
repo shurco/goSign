@@ -19,7 +19,7 @@ func clientIP(log *zerolog.Logger, trusted []netip.Prefix) fiber.Handler {
 	isTrusted := func(addr netip.Addr) bool {
 		return slices.ContainsFunc(trusted, func(proxy netip.Prefix) bool { return proxy.Contains(addr) })
 	}
-	// Apart: anybody can cause the first warning, only a trusted proxy the second.
+	// Apart: anybody can cause the first warning, only a trusted address the second.
 	var warnNotTrusted, warnNotAddress sync.Once
 
 	return func(c fiber.Ctx) error {
