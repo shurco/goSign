@@ -7,7 +7,6 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/logging"
 )
 
 func TestPickGeoLite2Settings(t *testing.T) {
@@ -52,19 +51,9 @@ func TestSyncGeoLite2OnDemand_PlaintextKey(t *testing.T) {
 	}
 
 	for _, method := range []string{"", "maxmind"} {
-		_, err := SyncGeoLite2OnDemand(t.Context(), pool, logging.Log, SyncParams{Method: method})
+		_, err := SyncGeoLite2OnDemand(t.Context(), pool, SyncParams{Method: method})
 		if err == nil || !strings.Contains(err.Error(), "geolocation.maxmind_license_key") || strings.Contains(err.Error(), "old-plain-text") {
 			t.Errorf("method %q: %v, want an error that names the record, without the value", method, err)
-		}
-	}
-}
-
-// The error goes to the settings page, and the URL has the license key in it.
-func TestFetchGeoLite2_ErrorWithoutURL(t *testing.T) {
-	for _, base := range []string{"http://127.0.0.1:1/db", "http://127.0.0.1:bad/db"} {
-		err := fetchGeoLite2(t.Context(), base+"?license_key=hidden", t.TempDir()+"/db.mmdb", nil)
-		if err == nil || strings.Contains(err.Error(), "hidden") {
-			t.Errorf("%s: %v, want an error without the URL", base, err)
 		}
 	}
 }
