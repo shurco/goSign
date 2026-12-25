@@ -65,10 +65,13 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 	return Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 }
 
-var invitationPath = regexp.MustCompile(`(?i)^(/+v1/+invitations/+|/+invite/+)[^/]+`)
+// secretPath finds the paths where the next part lets people in. The pages of the web app are here
+// too, if a proxy sends them to the API. docker/nginx-spa.conf and docker/nginx/default.conf.template
+// have the same list.
+var secretPath = regexp.MustCompile(`(?i)^(/+v1/+invitations/+|/+invite/+|/+v1/+public/+sign/+|/+s/+|/+embed/+)[^/]+`)
 
-// LogPath is the path of the request without the token of an invitation link: who has the
-// token can enter the organization.
+// LogPath is the path of the request without the token of an invitation, which opens the organization,
+// and without the slug of a signing link, which opens the document.
 func LogPath(c fiber.Ctx) string {
-	return invitationPath.ReplaceAllString(c.Path(), "${1}***")
+	return secretPath.ReplaceAllString(c.Path(), "${1}***")
 }

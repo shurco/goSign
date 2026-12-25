@@ -93,8 +93,8 @@ func TestRequestLogger_OmitsQuery(t *testing.T) {
 	}
 }
 
-// The token of an invitation is a part of the path.
-func TestRequestLogger_HidesInvitationToken(t *testing.T) {
+// The token of an invitation and the slug of a signing link are a part of the path.
+func TestRequestLogger_HidesSecretPath(t *testing.T) {
 	for path, want := range map[string]string{
 		"/v1/invitations/s3cret":        "/v1/invitations/***",
 		"//v1/invitations//s3cret":      "//v1/invitations//***",
@@ -102,6 +102,10 @@ func TestRequestLogger_HidesInvitationToken(t *testing.T) {
 		"/V1/Invitations/s3cret":        "/V1/Invitations/***", // the router ignores the case
 		"/invite/s3cret":                "/invite/***",         // the page of the web app, if a proxy sends it here
 		"/v1/members/invitations/2":     "/v1/members/invitations/2",
+		"/v1/public/sign/s3cret":        "/v1/public/sign/***",
+		"/V1/public//sign/s3cret/open":  "/V1/public//sign/***/open",
+		"/embed/s3cret/config":          "/embed/***/config",
+		"/s/s3cret":                     "/s/***", // the page of the signer
 	} {
 		var buf bytes.Buffer
 		logger := zerolog.New(&buf)

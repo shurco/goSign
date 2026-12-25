@@ -46,7 +46,7 @@ func (h *EmbedHandler) GetEmbedPage(c fiber.Ctx) error {
 	// Validate slug in database
 	submitter, err := h.submitterRepo.GetSubmitterBySlug(c.Context(), slug)
 	if err != nil || submitter == nil {
-		log.Warn().Str("slug", slug).Msg("Invalid slug")
+		log.Warn().Msg("Invalid slug")
 		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
 	}
 
@@ -136,7 +136,7 @@ func (h *EmbedHandler) GetEmbedConfig(c fiber.Ctx) error {
 	// Validate slug in database
 	submitter, err := h.submitterRepo.GetSubmitterBySlug(c.Context(), slug)
 	if err != nil || submitter == nil {
-		log.Warn().Str("slug", slug).Msg("Invalid slug for config")
+		log.Warn().Msg("Invalid slug for config")
 		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
 	}
 
