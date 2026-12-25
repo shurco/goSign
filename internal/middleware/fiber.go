@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/compress"
@@ -52,16 +53,29 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 	}
 }
 
-// refuseZeroByte answers 400 to a zero byte in the query or in a text of a JSON body:
-// PostgreSQL cannot store it and fails the query with an error of the server.
-func refuseZeroByte(c fiber.Ctx) error {
+var errBrokenText = fiber.NewError(fiber.StatusBadRequest, "The request has a zero byte or broken UTF-8")
+
+// refuseBrokenText answers 400 to a text that PostgreSQL cannot store, or the query would fail
+// with an error of the server: a zero byte in the query or in a JSON body, or broken UTF-8 in the
+// query. In a JSON body the decoder replaces broken UTF-8.
+func refuseBrokenText(c fiber.Ctx) error {
+	for name, value := range c.Request().URI().QueryArgs().All() {
+		if isBrokenText(name) || isBrokenText(value) {
+			return errBrokenText
+		}
+	}
+
 	body := c.Body() // of an uploaded form it is a copy, up to the body limit
 	// A form carries files as they are. JSON never begins so, whatever its Content-Type says.
 	isForm := bytes.HasPrefix(body, []byte("--"))
-	if bytes.Contains(c.Request().URI().QueryString(), []byte("%00")) || !isForm && hasZeroEscape(body) {
-		return fiber.NewError(fiber.StatusBadRequest, "The request must not contain a zero byte")
+	if !isForm && hasZeroEscape(body) {
+		return errBrokenText
 	}
 	return c.Next()
+}
+
+func isBrokenText(text []byte) bool {
+	return !utf8.Valid(text) || bytes.IndexByte(text, 0) >= 0
 }
 
 // hasZeroEscape finds \u0000 in JSON. After an odd number of backslashes it is ordinary text:
@@ -123,7 +137,7 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 
 		recover.New(),
 
-		refuseZeroByte,
+		refuseBrokenText,
 	)
 
 	// The web app may live on another origin than the API (app.localhost and

@@ -156,9 +156,9 @@ func TestFiber_SecurityHeaders(t *testing.T) {
 	}
 }
 
-func TestRefuseZeroByte(t *testing.T) {
+func TestRefuseBrokenText(t *testing.T) {
 	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
-	app.Use(refuseZeroByte)
+	app.Use(refuseBrokenText)
 	app.Post("/", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	app.Post("/file", func(c fiber.Ctx) error {
 		_, err := c.FormFile("document")
@@ -188,6 +188,9 @@ func TestRefuseZeroByte(t *testing.T) {
 		{"another character", "", `{"a":"\u0001"}`, http.StatusOK},
 		{"zero in the query", "?q=a%00", "", http.StatusBadRequest},
 		{"percent in the query", "?q=%2500", "", http.StatusOK},
+		{"zero in a name of the query", "?a%00=1", "", http.StatusBadRequest},
+		{"broken UTF-8 in the query", "?q=%ff", "", http.StatusBadRequest},
+		{"letters in the query", "?q=%D1%8F+a", "", http.StatusOK},
 	} {
 		// The handlers read JSON whatever the client calls it.
 		for _, contentType := range []string{"application/json", "multipart/form-data"} {
