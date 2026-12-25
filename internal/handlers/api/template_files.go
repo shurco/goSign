@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -164,13 +165,7 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 	switch req.Type {
 	case "pdf":
 		pdfFileData = fileData // Save file data for later
-		template, err = h.processPDF(req.Name, req.Description, fileData, req.Settings, req.Category)
-		if err != nil {
-			log.Error().Err(err).Msg("Failed to process PDF")
-			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to process PDF", map[string]any{
-				"error": err.Error(),
-			})
-		}
+		template = h.processPDF(req.Name, req.Description, fileData, req.Settings, req.Category)
 	case "html", "docx":
 		return webutil.Response(c, fiber.StatusNotImplemented, fmt.Sprintf("%s conversion not yet supported", req.Type), nil)
 	default:
@@ -200,25 +195,11 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 // It extracts form fields from the PDF, converts them to template fields,
 // and creates a template structure. The actual file storage and page extraction
 // are handled separately in savePDFToStorage after the template is created.
-func (h *TemplateHandler) processPDF(name, description string, fileData []byte, settings map[string]any, category *string) (*models.Template, error) {
-	// Save PDF to temporary location
-	tmpDir := os.TempDir()
-	tmpFile := filepath.Join(tmpDir, fmt.Sprintf("template_%d.pdf", time.Now().UnixNano()))
-	defer os.Remove(tmpFile)
-
-	if err := os.WriteFile(tmpFile, fileData, 0644); err != nil {
-		return nil, fmt.Errorf("failed to write temp file: %w", err)
-	}
-
+func (h *TemplateHandler) processPDF(name, description string, fileData []byte, settings map[string]any, category *string) *models.Template {
 	// 1. Extract form fields (if any)
 	// Note: Page extraction and preview generation are done in savePDFToStorage
 	// after template is created, so we have the template ID for storage_attachment
-	formFieldsResult, err := pdf.ExtractFormFields(pdf.ExtractFormFieldsInput{
-		PDFPath: tmpFile,
-	})
-	if err != nil {
-		log.Warn().Err(err).Msg("Failed to extract form fields, continuing without them")
-	}
+	formFields := pdf.ReadFormFields(bytes.NewReader(fileData), int64(len(fileData)))
 
 	// 4. Build documents array - will be populated after template is created and file is saved to storage
 	// Documents will be saved in savePDFToStorage function
@@ -227,27 +208,25 @@ func (h *TemplateHandler) processPDF(name, description string, fileData []byte, 
 
 	// 6. Build fields array from extracted form fields
 	fields := []models.Field{} // Initialize as empty slice, not nil
-	if formFieldsResult != nil && len(formFieldsResult.Fields) > 0 {
-		for _, ff := range formFieldsResult.Fields {
-			// Convert string type to FieldType
-			fieldType := models.FieldTypeText
-			switch ff.Type {
-			case "checkbox":
-				fieldType = models.FieldTypeCheckbox
-			case "radio":
-				fieldType = models.FieldTypeRadio
-			case "select":
-				fieldType = models.FieldTypeSelect
-			}
-
-			field := models.Field{
-				ID:       uuid.New().String(),
-				Name:     ff.Name,
-				Type:     fieldType,
-				Required: ff.Required,
-			}
-			fields = append(fields, field)
+	for _, ff := range formFields {
+		// Convert string type to FieldType
+		fieldType := models.FieldTypeText
+		switch ff.Type {
+		case "checkbox":
+			fieldType = models.FieldTypeCheckbox
+		case "radio":
+			fieldType = models.FieldTypeRadio
+		case "select":
+			fieldType = models.FieldTypeSelect
 		}
+
+		field := models.Field{
+			ID:       uuid.New().String(),
+			Name:     ff.Name,
+			Type:     fieldType,
+			Required: ff.Required,
+		}
+		fields = append(fields, field)
 	}
 
 	// 7. Create template
@@ -288,7 +267,7 @@ func (h *TemplateHandler) processPDF(name, description string, fileData []byte, 
 		}
 	}
 
-	return template, nil
+	return template
 }
 
 // savePDFToStorage splits a PDF into individual pages and saves each page to the lc_pages directory.
@@ -328,9 +307,13 @@ func (h *TemplateHandler) savePDFToStorageWithBaseSchema(
 // and returns schema items for the newly-added pages (does NOT update template.schema).
 func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, orgID, templateID string, fileData []byte) ([]models.Schema, error) {
 	// Save PDF to temporary location
-	tmpFile := filepath.Join(os.TempDir(), fmt.Sprintf("template_%s_%d.pdf", templateID, time.Now().UnixNano()))
-	defer os.Remove(tmpFile)
+	tmpDir, err := os.MkdirTemp("", "template-*")
+	if err != nil {
+		return nil, fmt.Errorf("failed to create temp dir: %w", err)
+	}
+	defer os.RemoveAll(tmpDir)
 
+	tmpFile := filepath.Join(tmpDir, "source.pdf")
 	if err := os.WriteFile(tmpFile, fileData, 0644); err != nil {
 		return nil, fmt.Errorf("failed to write temp file: %w", err)
 	}
@@ -353,13 +336,6 @@ func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, orgID, tem
 		return nil, fmt.Errorf("PDF has no pages")
 	}
 
-	// Extract all pages to temporary directory using gopdf
-	tmpPagesDir := filepath.Join(os.TempDir(), fmt.Sprintf("pages_%s_%d", templateID, time.Now().UnixNano()))
-	defer os.RemoveAll(tmpPagesDir)
-	if err := os.MkdirAll(tmpPagesDir, 0755); err != nil {
-		return nil, fmt.Errorf("failed to create temp pages dir: %w", err)
-	}
-
 	// Extract each page as a separate PDF file using gopdf
 	for pageNum := 1; pageNum <= pageCount; pageNum++ {
 		// Create new PDF for this single page
@@ -373,18 +349,11 @@ func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, orgID, tem
 
 		// Save to temporary file
 		pageFileName := fmt.Sprintf("page_%d.pdf", pageNum)
-		pageFilePath := filepath.Join(tmpPagesDir, pageFileName)
+		pageFilePath := filepath.Join(tmpDir, pageFileName)
 		if err := pagePdf.WritePdf(pageFilePath); err != nil {
 			log.Error().Err(err).Int("page", pageNum).Msg("Failed to extract page")
 			return nil, fmt.Errorf("failed to extract page %d: %w", pageNum, err)
 		}
-	}
-
-	// Preview images will be generated per-page from extracted PDFs
-	previewDir := filepath.Join(os.TempDir(), fmt.Sprintf("previews_%s_%d", templateID, time.Now().UnixNano()))
-	defer os.RemoveAll(previewDir)
-	if err := os.MkdirAll(previewDir, 0755); err != nil {
-		return nil, fmt.Errorf("failed to create preview dir: %w", err)
 	}
 
 	// Process each extracted page
@@ -396,7 +365,7 @@ func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, orgID, tem
 		}
 
 		// Use extracted page PDF file
-		extractedPagePath := filepath.Join(tmpPagesDir, fmt.Sprintf("page_%d.pdf", pageNum))
+		extractedPagePath := filepath.Join(tmpDir, fmt.Sprintf("page_%d.pdf", pageNum))
 
 		// Copy extracted page to lc_pages/{attachment_id}/0.pdf
 		pageData, err := os.ReadFile(extractedPagePath)
@@ -412,7 +381,7 @@ func (h *TemplateHandler) storePDFPagesToStorage(ctx context.Context, orgID, tem
 		}
 
 		// Generate preview image for this page from extracted PDF
-		previewImagePath := filepath.Join(previewDir, fmt.Sprintf("%d.jpg", pageNum-1))
+		previewImagePath := filepath.Join(tmpDir, fmt.Sprintf("%d.jpg", pageNum-1))
 		var previewBlobID string
 
 		// Generate preview from extracted page PDF
