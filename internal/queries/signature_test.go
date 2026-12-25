@@ -21,7 +21,7 @@ var noOrganization = map[string][]string{
 	},
 	"jobs belong to the server and run for all organizations": {
 		"JobQueries.AddJob", "JobQueries.ClaimJob", "JobQueries.FinishJob", "JobQueries.RetryJob", "JobQueries.KillJob",
-		"JobQueries.ReturnJob", "JobQueries.KillLostJobs", "JobQueries.DeleteFinishedJobs", "JobQueries.JobStats",
+		"JobQueries.ReturnJob", "JobQueries.KillLostJobs", "JobQueries.DeleteFinishedJobs", "JobQueries.OverdueKindsExcept", "JobQueries.JobStats",
 	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",

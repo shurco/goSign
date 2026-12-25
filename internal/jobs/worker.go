@@ -28,9 +28,13 @@ const (
 	// lease is how long a job belongs to the worker that took it. Then the worker counts as dead.
 	lease = 5 * time.Minute
 
-	// saveTimeout limits writing a result. With shutdownGrace it fits into the time to stop.
-	saveTimeout   = 3 * time.Second
-	shutdownGrace = utils.ShutdownTimeout - saveTimeout
+	// settleTime is how long a handler whose context has ended may take to return its result.
+	settleTime = 500 * time.Millisecond
+	// saveTimeout limits one try to write a result, and all tries after the process began to stop.
+	saveTimeout = 3 * time.Second
+	savePause   = 500 * time.Millisecond
+	// shutdownGrace is what the other two leave to the running handlers of the time to stop.
+	shutdownGrace = utils.ShutdownTimeout - settleTime - saveTimeout
 
 	cleanUpInterval = time.Minute
 	keepDone        = 7 * 24 * time.Hour
@@ -52,18 +56,21 @@ type worker struct {
 	handlers map[string]Handler
 	kinds    []string
 	now      func() time.Time
-	timeout  time.Duration
-	grace    time.Duration
+
+	timeout, grace, settle, saveTimeout, savePause time.Duration
 }
 
 func newWorker(pool *pgxpool.Pool, handlers map[string]Handler) *worker {
 	return &worker{
-		queries:  queries.NewJobQueries(pool),
-		handlers: handlers,
-		kinds:    slices.Collect(maps.Keys(handlers)),
-		now:      time.Now,
-		timeout:  handlerTimeout,
-		grace:    shutdownGrace,
+		queries:     queries.NewJobQueries(pool),
+		handlers:    handlers,
+		kinds:       slices.Collect(maps.Keys(handlers)),
+		now:         time.Now,
+		timeout:     handlerTimeout,
+		grace:       shutdownGrace,
+		settle:      settleTime,
+		saveTimeout: saveTimeout,
+		savePause:   savePause,
 	}
 }
 
@@ -115,7 +122,8 @@ func (w *worker) runJobs(ctx, work context.Context) {
 // new version. Such a job waits, loses no attempt and shows up as overdue in /health.
 func (w *worker) runNext(work context.Context) bool {
 	now := w.now()
-	job, err := w.queries.ClaimJob(work, w.kinds, maxAttempts, now, now.Add(lease))
+	leaseEnd := now.Add(lease)
+	job, err := w.queries.ClaimJob(work, w.kinds, maxAttempts, now, leaseEnd)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			logging.Log.Err(err).Msg("Failed to take a job")
@@ -125,21 +133,18 @@ func (w *worker) runNext(work context.Context) bool {
 
 	result := w.call(work, job)
 
-	// The result must be saved even if work has just ended.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(work), saveTimeout)
-	defer cancel()
-	err = w.save(ctx, job, result, work.Err() != nil)
+	err = w.save(work, leaseEnd, w.outcome(job, result, work.Err() != nil))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		logJob(logging.Log.Warn(), job).Msg("A job took too long and went to another worker, its result is ignored")
+		logJob(logging.Log.Warn(), job).Msg("The result of a job changed nothing: another worker has the job, or an earlier try saved it")
 	case err != nil:
 		logJob(logging.Log.Err(err), job).Msg("Failed to save the result of a job")
 	}
 	return true
 }
 
-// call runs the handler and waits for it no longer than the timeout, even if the handler
-// does not look at its context.
+// call runs the handler. When the time is over it waits a moment for the real result, but not
+// longer: the handler may not look at its context.
 func (w *worker) call(work context.Context, job Job) error {
 	ctx, cancel := context.WithTimeout(work, w.timeout)
 	defer cancel()
@@ -153,9 +158,9 @@ func (w *worker) call(work context.Context, job Job) error {
 	case <-ctx.Done():
 	}
 	select {
-	case err := <-result: // it finished at the last moment
+	case err := <-result:
 		return err
-	default:
+	case <-time.After(w.settle):
 		return ctx.Err()
 	}
 }
@@ -171,19 +176,45 @@ func callHandler(ctx context.Context, handler Handler, job Job) (err error) {
 	return handler(ctx, job)
 }
 
-// save writes what the attempt gave. aborted means that the worker stops and cut the handler off.
-func (w *worker) save(ctx context.Context, job Job, result error, aborted bool) error {
+// outcome decides what the result means for the job, and returns the statement that writes it.
+// aborted means that the worker stops and cut the handler off.
+func (w *worker) outcome(job Job, result error, aborted bool) func(context.Context) error {
+	now := w.now()
 	switch {
 	case result == nil:
-		return w.queries.FinishJob(ctx, job, w.now())
+		return func(ctx context.Context) error { return w.queries.FinishJob(ctx, job, now) }
 	case aborted && !isPermanent(result):
-		return w.queries.ReturnJob(ctx, job)
+		return func(ctx context.Context) error { return w.queries.ReturnJob(ctx, job) }
 	case job.Attempt >= maxAttempts || isPermanent(result):
 		logJob(logging.Log.Err(result), job).Msg("A job failed for good")
-		return w.queries.KillJob(ctx, job, w.now(), errorText(result))
+		return func(ctx context.Context) error { return w.queries.KillJob(ctx, job, now, errorText(result)) }
 	default:
 		logJob(logging.Log.Warn().Err(result), job).Msg("A job failed and will run again")
-		return w.queries.RetryJob(ctx, job, w.now().Add(retryDelay(job.Attempt)), errorText(result))
+		runAt := now.Add(retryDelay(job.Attempt))
+		return func(ctx context.Context) error { return w.queries.RetryJob(ctx, job, runAt, errorText(result)) }
+	}
+}
+
+// save repeats write while the database fails: a lost result would run the job again, and send
+// its email twice. It gives up when the lease ends, or saveTimeout after work has ended.
+func (w *worker) save(work context.Context, leaseEnd time.Time, write func(context.Context) error) error {
+	limit, cancel := context.WithCancel(context.WithoutCancel(work))
+	defer cancel()
+	stop := context.AfterFunc(work, func() { time.AfterFunc(w.saveTimeout, cancel) })
+	defer stop()
+
+	for {
+		ctx, done := context.WithTimeout(limit, w.saveTimeout)
+		err := write(ctx)
+		done()
+		if err == nil || errors.Is(err, pgx.ErrNoRows) || !w.now().Before(leaseEnd) {
+			return err
+		}
+		select {
+		case <-limit.Done():
+			return err
+		case <-time.After(w.savePause):
+		}
 	}
 }
 
@@ -222,11 +253,23 @@ func (w *worker) cleanUpRegularly(ctx context.Context) {
 	}
 }
 
-// cleanUp ends the jobs that nobody will finish and deletes the old ones.
+// cleanUp ends the jobs that nobody will finish, deletes the old ones, and logs the kinds of
+// jobs that wait for a handler this worker does not have.
 func (w *worker) cleanUp(ctx context.Context) error {
 	now := w.now()
-	if err := w.queries.KillLostJobs(ctx, maxAttempts, now); err != nil {
+	lost, err := w.queries.KillLostJobs(ctx, maxAttempts, now)
+	if err != nil {
 		return err
+	}
+	if lost > 0 {
+		logging.Log.Error().Int64("jobs", lost).Msg("Jobs failed for good: their workers disappeared during the last attempt")
+	}
+	unknown, err := w.queries.OverdueKindsExcept(ctx, w.kinds, now)
+	if err != nil {
+		return err
+	}
+	if len(unknown) > 0 {
+		logging.Log.Warn().Strs("kinds", unknown).Msg("Jobs are overdue, and this worker has no handler for them")
 	}
 	return w.queries.DeleteFinishedJobs(ctx, now.Add(-keepDone), now.Add(-keepDead))
 }
