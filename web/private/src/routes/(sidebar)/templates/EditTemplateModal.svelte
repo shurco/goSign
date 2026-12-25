@@ -74,7 +74,7 @@
   bind:open
   title={t("templates.editTemplate")}
   submitText={t("common.save")}
-  onSubmitEvent={handleEditTemplate}
+  onSubmit={handleEditTemplate}
 >
   {#snippet children(formData)}
     <div class="space-y-4">
