@@ -281,7 +281,7 @@ Authorization: Bearer <jwt_token>
 
 The last two rows count every group of routes apart: `/v1/templates` has its own 100 requests, `/v1/submissions` too. The same holds for `/v1/settings` and `/v1/server/settings`.
 
-A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client.
+A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client. With `compose.yaml`, visitors who come to nginx directly over IPv6 can all have the address `10.21.0.1`: they share the limits of one client, and ten wrong passwords of one of them block that account for the others for 15 minutes.
 
 A successful sign-in clears the failures of the first row. A password reset clears both counters of failed sign-ins. After 50 failures the account still accepts sign-ins from the clients of its last two sign-ins since the last password reset.
 
