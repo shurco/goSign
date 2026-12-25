@@ -21,6 +21,7 @@
   let templates = $state<Template[]>([]);
   let folders = $state<TemplateFolder[]>([]);
   let loading = $state(false);
+  let loaded = $state(false);
   let selectedFolderId = $state<string | null>(null);
 
   // Modals
@@ -65,6 +66,9 @@
     })
   );
 
+  // The folder of the address is deleted or belongs to another organization
+  const folderMissing = $derived(loaded && !!selectedFolderId && !folders.some((f) => f.id === selectedFolderId));
+
   // Sync selectedFolderId from URL only when the path actually changes (avoids race on folder click)
   let lastSyncedPath = $state<string | null>(null);
   $effect(() => {
@@ -90,9 +94,10 @@
     const load = ++lastLoad;
     loading = true;
     try {
-      const loaded = await Promise.all([loadFolders(), loadTemplates()]);
+      const library = await Promise.all([loadFolders(), loadTemplates()]);
       if (load === lastLoad) {
-        [folders, templates] = loaded;
+        [folders, templates] = library;
+        loaded = true;
       }
     } catch (error) {
       console.error("Failed to load the template library:", error);
@@ -304,11 +309,11 @@
 
   <!-- Templates and Folders Table -->
   <ResourceTable
-    data={libraryItems}
+    data={folderMissing ? [] : libraryItems}
     {columns}
     isLoading={loading && libraryItems.length === 0}
     searchable={false}
-    emptyMessage={t("templates.noItemsFound")}
+    emptyMessage={t(folderMissing ? "errors.notFound" : "templates.noItemsFound")}
     showEdit={false}
     showDelete={false}
     idKey="id"
