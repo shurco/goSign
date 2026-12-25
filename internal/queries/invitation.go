@@ -67,12 +67,9 @@ type InvitationLink struct {
 // RenewInvitationToken makes a new link for the invitation. The one before stops working. It gives
 // ErrInvitationInvalid if the invitation is not open any more.
 func (q *OrganizationQueries) RenewInvitationToken(ctx context.Context, invitationID string) (*InvitationLink, error) {
-	token, err := generateSecureToken()
-	if err != nil {
-		return nil, err
-	}
+	token := generateSecureToken()
 	link := InvitationLink{Token: token}
-	err = q.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		UPDATE organization_invitation i SET token_hash = $2
 		FROM organization o
 		WHERE i.id = $1 AND i.accepted_at IS NULL AND i.expires_at > now()

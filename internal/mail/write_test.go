@@ -1,30 +1,15 @@
 package mail
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
-	"github.com/rs/zerolog"
-
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/logging"
 )
-
-// captureLog returns what the test writes to the log.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
-
-	var log bytes.Buffer
-	logger, previous := zerolog.New(&log), logging.Log
-	logging.Log = &logging.Logger{Logger: &logger}
-	t.Cleanup(func() { logging.Log = previous })
-	return &log
-}
 
 func TestMailSend_BrokenOverrideFallsBack(t *testing.T) {
 	p := newPost(t, &testutil.SMTPServer{})
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	assertLogged := func(step, template string) {
 		t.Helper()
 		if line := log.String(); strings.Count(line, "\n") != 1 || !strings.Contains(line, `"template":"`+template+`"`) || strings.Contains(line, "Lease") {
@@ -61,7 +46,7 @@ func TestMailSend_BrokenOverrideFallsBack(t *testing.T) {
 // Check cannot try every mix of the values, so the link is looked for again in the finished email.
 func TestMailSend_WithoutLinkFallsBack(t *testing.T) {
 	p := newPost(t, &testutil.SMTPServer{})
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	const link = "https://подпись.example.com/s/secret?a=1&b=2"
 	const sometimes = "Own {{if or .ExpiresAt (not .CustomMessage)}}{{.SigningLink}}{{end}}"
 	const hidden = "<style>" + insertContent + "</style>"

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -10,10 +9,8 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/rs/zerolog"
 
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -48,10 +45,7 @@ func TestExchangeCode_SecretsInBody(t *testing.T) {
 
 func TestOAuthCallback_LogHidesCode(t *testing.T) {
 	testutil.UseRedis(t)
-	var log bytes.Buffer
-	logger, previous := zerolog.New(&log), logging.Log
-	logging.Log = &logging.Logger{Logger: &logger}
-	t.Cleanup(func() { logging.Log = previous })
+	log := testutil.CaptureLog(t)
 	transport := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = transport })
 	http.DefaultTransport = roundTripper(func(*http.Request) (*http.Response, error) {

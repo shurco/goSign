@@ -17,7 +17,7 @@ func secretParameter(name string) bool {
 
 func TestRoutes_LogHidesSecrets(t *testing.T) {
 	testutil.UseRedis(t)
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	app := newAccessApp(t)
 	const secret = "s3cret-value"
 

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,12 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rs/zerolog"
-
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/pkg/logging"
 )
 
 const (
@@ -55,17 +51,6 @@ func (a accessApp) assertJob(t *testing.T, step string, want job) {
 	}
 }
 
-// captureLog returns what the app and its jobs write to the log.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
-
-	var log bytes.Buffer
-	logger, previous := zerolog.New(&log), logging.Log
-	logging.Log = &logging.Logger{Logger: &logger}
-	t.Cleanup(func() { logging.Log = previous })
-	return &log
-}
-
 func TestAuthMail_SMTPDownThenUp(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
@@ -104,7 +89,7 @@ func TestAuthMail_SMTPDownThenUp(t *testing.T) {
 func TestAuthMail_TokenNotInPayload(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	mail := mailbox.Use(t, app.pool, &testutil.SMTPServer{Replies: map[string]string{"RCPT": "250 ok"}})
 	org := app.organization(t, models.OrganizationRoleMember)
 
@@ -142,7 +127,7 @@ func TestForgot_SameResponse(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	mail := app.useMail(t)
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE id = $1`, testutil.User2.ID)
 
 	addresses := []string{testutil.User1.Email, "nobody@example.com", testutil.User2.Email}
@@ -248,7 +233,7 @@ func TestVerifyJob_Skips(t *testing.T) {
 func TestMailJob_PermanentFailure(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	mail := mailbox.Use(t, app.pool, &testutil.SMTPServer{Replies: map[string]string{"END": "554 rejected: https://app.example.com/quoted"}})
 
 	app.signUp(t, "new@example.com", "")
