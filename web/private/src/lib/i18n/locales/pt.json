@@ -346,7 +346,8 @@
     "smtpAuth": "Acesso ao servidor",
     "smtpAuthAuto": "Automático",
     "smtpAuthNone": "Sem autenticação",
-    "smtpPasswordSaved": "Há uma senha salva. Deixe o campo vazio para mantê-la. Para um teste com outro servidor ou porta, digite-a novamente.",
+    "smtpPasswordSaved": "Há uma senha salva. Deixe o campo vazio para mantê-la. Para outro servidor ou porta, digite-a novamente.",
+    "smtpPasswordRequired": "A senha salva só vale para o servidor e a porta salvos. Digite a senha novamente ou escolha a opção sem autenticação.",
     "smtpAuthInsecure": "Uma senha exige uma conexão criptografada. Escolha STARTTLS ou TLS, ou a opção sem autenticação.",
     "smtpStage": {
       "connect": "Falha ao conectar ao servidor de e-mail: {answer}",

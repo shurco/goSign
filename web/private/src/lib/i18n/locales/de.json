@@ -346,7 +346,8 @@
     "smtpAuth": "Anmeldung",
     "smtpAuthAuto": "Automatisch",
     "smtpAuthNone": "Ohne Anmeldung",
-    "smtpPasswordSaved": "Ein Passwort ist gespeichert. Lassen Sie das Feld leer, um es zu behalten. Für einen Test mit einem anderen Server oder Port geben Sie es erneut ein.",
+    "smtpPasswordSaved": "Ein Passwort ist gespeichert. Lassen Sie das Feld leer, um es zu behalten. Für einen anderen Server oder Port geben Sie es erneut ein.",
+    "smtpPasswordRequired": "Das gespeicherte Passwort gilt nur für den gespeicherten Server und Port. Geben Sie das Passwort erneut ein oder wählen Sie keine Anmeldung.",
     "smtpAuthInsecure": "Ein Passwort braucht eine verschlüsselte Verbindung. Wählen Sie STARTTLS oder TLS oder keine Anmeldung.",
     "smtpStage": {
       "connect": "Verbindung zum Mailserver fehlgeschlagen: {answer}",

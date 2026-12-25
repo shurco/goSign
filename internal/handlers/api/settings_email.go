@@ -87,6 +87,25 @@ func (req UpdateEmailRequest) patch() map[string]any {
 	return patch
 }
 
+// checkEmailPatch refuses settings that cannot work, and to take the saved password along to
+// another server: whoever changes the server could read it there.
+func checkEmailPatch(saved, patch map[string]any, hasPassword bool) error {
+	merged := map[string]any{}
+	maps.Copy(merged, saved)
+	maps.Copy(merged, patch)
+	next := mail.SMTPFromSettings(merged)
+	if err := next.Validate(); err != nil && !errors.Is(err, mail.ErrIncomplete) {
+		return smtpRefusal(err)
+	}
+
+	_, passwordChanges := patch["smtp_pass"]
+	if hasPassword && !passwordChanges && !next.SameServer(mail.SMTPFromSettings(saved)) {
+		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeSMTPPasswordRequired,
+			"The saved password is only for the saved server and port: enter the password again")
+	}
+	return nil
+}
+
 // UpdateEmail updates email settings (global settings in DB)
 // @Summary Update email settings
 // @Description Updates email/SMTP configuration (global settings)
@@ -108,19 +127,13 @@ func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 	}
 
 	patch := req.patch()
-	saved, err := h.settingQueries.GetAllGlobalSettings(c.Context())
-	if err != nil {
-		return queryFailure(c, err, "Settings not found", "Failed to load settings")
-	}
-	next := map[string]any{}
-	maps.Copy(next, saved["smtp"])
-	maps.Copy(next, patch)
-	if err := mail.SMTPFromSettings(next).Validate(); err != nil && !errors.Is(err, mail.ErrIncomplete) {
-		return smtpRefusal(err)
-	}
-
 	// Save to database
-	stored, err := h.settingQueries.PatchGlobalSetting(c.Context(), "smtp", patch, "email")
+	stored, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "smtp", patch, "email", func(saved map[string]any, hasPassword bool) error {
+		return checkEmailPatch(saved, patch, hasPassword)
+	})
+	if _, refused := errors.AsType[*fiber.Error](err); refused {
+		return err
+	}
 	if err != nil {
 		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}

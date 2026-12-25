@@ -125,7 +125,7 @@ it.each([
     "Signing in to the mail server failed: 535 5.7.8 bad"
   ],
   [new ApiError(400, "a password needs", "smtp_auth_insecure"), "A password needs an encrypted connection"],
-  [new ApiError(400, "incomplete", "validation_failed"), "The test cannot start"],
+  [new ApiError(400, "incomplete", "validation_failed"), "and the password. (incomplete)"],
   [new ApiError(500, "Internal server error", "internal"), "Internal server error"],
   [new TypeError("Failed to fetch"), "Network error"]
 ])("tells why the test failed: %s", async (error, text) => {
@@ -135,11 +135,18 @@ it.each([
   expect(alert).toHaveBeenCalledWith(expect.stringContaining(text));
 });
 
-it("tells why the settings are not saved", async () => {
+it.each([
+  [new ApiError(400, "a password needs", "smtp_auth_insecure"), "A password needs an encrypted connection"],
+  [new ApiError(400, "enter it", "smtp_password_required"), "Enter the password again"],
+  [
+    new ApiError(400, "the port must be a number from 1 to 65535", "validation_failed"),
+    "Failed to save SMTP settings (the port must be a number from 1 to 65535)"
+  ]
+])("tells why the settings are not saved: %s", async (error, text) => {
   await open();
-  api.apiPut.mockRejectedValue(new ApiError(400, "a password needs", "smtp_auth_insecure"));
+  api.apiPut.mockRejectedValue(error);
   await click("Save");
-  expect(alert).toHaveBeenCalledWith(expect.stringContaining("A password needs an encrypted connection"));
+  expect(alert).toHaveBeenCalledWith(expect.stringContaining(text));
 });
 
 it("has every text in all languages", () => {

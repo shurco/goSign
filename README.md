@@ -113,7 +113,9 @@ An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port,
 
 With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
 
-**Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server. An empty password field means the saved password, but only for the saved host and port. For another server, enter the password again.
+**Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server.
+
+An empty password field means the saved password, in a test and when you save. The saved password is only for the saved host and port. If you change one of them, enter the password again.
 
 ### Secrets that cannot be read
 

@@ -101,10 +101,12 @@
     switch (error.code) {
       case "smtp_auth_insecure":
         return t("settings.smtpAuthInsecure");
+      case "smtp_password_required":
+        return t("settings.smtpPasswordRequired");
       case "smtp_failed":
         return t(`settings.smtpStage.${error.data.stage}`, { answer: error.data.error });
       case "validation_failed":
-        return refused;
+        return `${refused} (${error.message})`;
       default:
         return error.message;
     }

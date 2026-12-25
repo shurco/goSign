@@ -4,6 +4,7 @@ package mail
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"errors"
 	"net"
@@ -39,6 +40,9 @@ const (
 const (
 	sendTimeout = time.Minute // for the whole exchange, if the context allows it
 	quitTimeout = 5 * time.Second
+
+	// maxSubject keeps the header line, which can have no space to break it, under the 998 bytes of SMTP.
+	maxSubject = 900
 )
 
 var (
@@ -62,6 +66,9 @@ type SMTPConfig struct {
 
 // Message is an email to one recipient. Text or HTML can be empty.
 type Message struct {
+	// ID makes the Message-ID header. The same one in another attempt lets a mailbox recognize
+	// the repetition. Empty: a random one.
+	ID      string
 	To      string
 	Subject string
 	Text    string
@@ -108,6 +115,12 @@ func (c SMTPConfig) Validate() error {
 	}
 }
 
+// SameServer tells whether a password for one config can go to the server of the other. The
+// encryption does not matter for that, because no config sends a password without it.
+func (c SMTPConfig) SameServer(other SMTPConfig) bool {
+	return strings.EqualFold(c.Host, other.Host) && c.Port == other.Port
+}
+
 func (c SMTPConfig) signsIn() bool {
 	return c.Auth != AuthNone && (c.Auth != AuthAuto || c.User != "" || c.Password != "")
 }
@@ -125,11 +138,11 @@ func hasLineBreak(s string) bool { return strings.ContainsAny(s, "\r\n") }
 func (c SMTPConfig) Send(ctx context.Context, m Message) error {
 	err := c.Validate()
 	if err != nil {
-		return refusal(err)
+		return &Error{Stage: StageSettings, Answer: err.Error(), err: err}
 	}
 	msg, err := c.compose(m)
 	if err != nil {
-		return refusal(err)
+		return &Error{Stage: StageSettings, Answer: err.Error(), Permanent: true, err: err}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
@@ -157,15 +170,17 @@ func (c SMTPConfig) Send(ctx context.Context, m Message) error {
 }
 
 func (c SMTPConfig) compose(m Message) (*gomail.Msg, error) {
-	if hasLineBreak(m.Subject + m.To) {
-		return nil, errors.New("the subject and the recipient must not have line breaks")
+	if hasLineBreak(m.Subject + m.To + m.ID) {
+		return nil, errors.New("the subject, the recipient and the ID must not have line breaks")
 	}
 	msg := gomail.NewMsg()
 	msg.FromMailAddress(&netmail.Address{Name: c.FromName, Address: c.FromEmail})
 	if err := msg.To(m.To); err != nil {
 		return nil, errors.New("the address of the recipient is not valid")
 	}
-	msg.Subject(m.Subject)
+	msg.Subject(cut(m.Subject, maxSubject))
+	_, domain, _ := strings.CutLast(c.FromEmail, "@")
+	msg.SetMessageIDWithValue(cmp.Or(m.ID, rand.Text()) + "@" + domain)
 
 	switch {
 	case m.HTML == "":

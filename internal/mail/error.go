@@ -8,12 +8,11 @@ import (
 	"io"
 	"net/textproto"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/wneessen/go-mail/smtp"
-
-	"github.com/shurco/gosign/pkg/netguard"
 )
 
 // Stage is the step at which Send failed.
@@ -39,9 +38,9 @@ type Error struct {
 	// Answer is what the server said, or what else went wrong. It is only for the administrator
 	// who tests the settings. It has no password and no control characters.
 	Answer string
-	// Permanent means that another attempt with this message gives the same result: the server
-	// refused the message for good, the address is forbidden or the settings are wrong. A refused
-	// password is not permanent: the message waits until the administrator corrects it.
+	// Permanent means that the fault is in the message, and another attempt gives the same result.
+	// A fault of the settings is not permanent: each attempt reads them again, so the message
+	// waits until the administrator corrects them.
 	Permanent bool
 
 	err error // has no text of the server
@@ -51,17 +50,15 @@ func (e *Error) Error() string { return fmt.Sprintf("mail: %s: %s", e.Stage, e.e
 
 func (e *Error) Unwrap() error { return e.err }
 
-// refusal is the error for settings or a message that are not sent at all.
-func refusal(err error) *Error {
-	return &Error{Stage: StageSettings, Answer: err.Error(), Permanent: true, err: err}
-}
+// settingsCodes are the permanent answers that are about the sign-in or the encryption.
+var settingsCodes = []int{530, 535, 538}
 
 func (c SMTPConfig) failure(ctx context.Context, stage Stage, err error) *Error {
 	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		return &Error{
 			Stage:     stage,
 			Answer:    c.clean(fmt.Sprintf("%d %s", reply.Code, reply.Msg)),
-			Permanent: stage == StageSend && reply.Code/100 == 5,
+			Permanent: stage == StageSend && reply.Code/100 == 5 && !slices.Contains(settingsCodes, reply.Code),
 			err:       fmt.Errorf("the server answered %d", reply.Code),
 		}
 	}
@@ -75,7 +72,7 @@ func (c SMTPConfig) failure(ctx context.Context, stage Stage, err error) *Error 
 	case malformed || errors.Is(err, smtp.ErrUnexpectedServerResponse): // both quote the server
 		err = errors.New("the server does not speak SMTP")
 	}
-	return &Error{Stage: stage, Answer: c.clean(err.Error()), Permanent: errors.Is(err, netguard.ErrForbidden), err: err}
+	return &Error{Stage: stage, Answer: c.clean(err.Error()), err: err}
 }
 
 // encodedText is what can be a piece of base64.
@@ -105,9 +102,13 @@ func (c SMTPConfig) clean(text string) string {
 		}
 		return ' '
 	}, text)
-	line := []rune(strings.Join(strings.Fields(text), " "))
-	if len(line) > maxAnswer {
-		return string(line[:maxAnswer]) + "…"
+	return cut(strings.Join(strings.Fields(text), " "), maxAnswer)
+}
+
+// cut shortens a text to the number of characters.
+func cut(text string, length int) string {
+	if characters := []rune(text); len(characters) > length {
+		return string(characters[:length]) + "…"
 	}
-	return string(line)
+	return text
 }

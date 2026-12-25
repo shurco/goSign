@@ -346,7 +346,8 @@
     "smtpAuth": "Inicio de sesión",
     "smtpAuthAuto": "Automático",
     "smtpAuthNone": "Sin inicio de sesión",
-    "smtpPasswordSaved": "Hay una contraseña guardada. Deje el campo vacío para conservarla. Para una prueba con otro servidor o puerto, introdúzcala de nuevo.",
+    "smtpPasswordSaved": "Hay una contraseña guardada. Deje el campo vacío para conservarla. Para otro servidor o puerto, introdúzcala de nuevo.",
+    "smtpPasswordRequired": "La contraseña guardada solo sirve para el servidor y el puerto guardados. Introdúzcala de nuevo o elija la opción sin inicio de sesión.",
     "smtpAuthInsecure": "Una contraseña necesita una conexión cifrada. Elija STARTTLS o TLS, o la opción sin inicio de sesión.",
     "smtpStage": {
       "connect": "No se pudo conectar con el servidor de correo: {answer}",

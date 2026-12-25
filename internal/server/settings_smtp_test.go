@@ -162,6 +162,60 @@ func TestSMTP_NoneWithPassword(t *testing.T) {
 	}
 }
 
+// The saved password does not follow the settings to another server.
+func TestSMTPSettings_OtherServerNeedsPassword(t *testing.T) {
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+	form := formFor(startTLSServer(t))
+	form.Host = "mail.example"
+	app.assert(t, admin, http.MethodPut, emailSettings, form.json(t), http.StatusOK, "")
+	assertRefused := func(name, body string) {
+		t.Helper()
+		before := app.settingsData(t)
+		if got := app.send(t, admin, http.MethodPut, emailSettings, body); got.status != http.StatusBadRequest || got.Code != "smtp_password_required" {
+			t.Errorf("%s: %d %s, want 400 smtp_password_required", name, got.status, got.body)
+		}
+		if app.settingsData(t) != before {
+			t.Errorf("%s: a refused request changed the settings", name)
+		}
+	}
+
+	otherHost, otherPort := form, form
+	otherHost.Pass, otherHost.Host = "", "evil.example"
+	otherPort.Pass, otherPort.Port = "", "2525"
+	assertRefused("other host", otherHost.json(t))
+	assertRefused("other port", otherPort.json(t))
+	assertRefused("old names of the fields", `{"host":"evil.example","port":2525}`)
+
+	// It shows as empty, but it is there again as soon as the server gets the right key.
+	app.exec(t, `UPDATE setting SET value = value || '{"smtp_pass":"enc:v1:unreadable"}' WHERE key = 'smtp'`)
+	assertRefused("password that cannot be read", otherHost.json(t))
+
+	otherHost.Pass = "hidden-new"
+	app.assert(t, admin, http.MethodPut, emailSettings, otherHost.json(t), http.StatusOK, "")
+	if saved := app.emailData(t); saved["smtp_host"] != "evil.example" || saved["smtp_pass"] != "hidden-new" {
+		t.Error("the new server is not saved with its password")
+	}
+}
+
+func TestSMTPSettings_NoPasswordNeeded(t *testing.T) {
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+	form := formFor(startTLSServer(t))
+	form.Host = "mail.example"
+	app.assert(t, admin, http.MethodPut, emailSettings, form.json(t), http.StatusOK, "")
+
+	form.Pass, form.Host, form.TLS = "", "MAIL.example", mail.TLSImplicit
+	app.assert(t, admin, http.MethodPut, emailSettings, form.json(t), http.StatusOK, "")
+	if app.emailData(t)["smtp_pass"] != "hidden-smtp" {
+		t.Error("the same server lost its password")
+	}
+	form.Host, form.Auth = "other.example", mail.AuthNone
+	app.assert(t, admin, http.MethodPut, emailSettings, form.json(t), http.StatusOK, "")
+	form.Host, form.Auth = "third.example", mail.AuthPlain // nothing is saved any more
+	app.assert(t, admin, http.MethodPut, emailSettings, form.json(t), http.StatusOK, "")
+}
+
 // Another address in the form could be the server of somebody who wants the saved password.
 func TestSMTPTest_SavedPasswordOnlySameHost(t *testing.T) {
 	app := newAccessApp(t)
