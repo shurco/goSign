@@ -154,18 +154,24 @@ func TestServerSettings_KeepSecrets(t *testing.T) {
 	}
 }
 
-// A setting that the server cannot read is not replaced.
+// A setting that the server cannot read is neither shown as an empty one nor replaced.
 func TestServerSettings_UnreadableSetting(t *testing.T) {
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 	app.exec(t, `UPDATE setting SET value = '"unreadable"'`)
 
 	before := app.settingsData(t)
+	app.assert(t, admin, http.MethodGet, "/v1/server/settings", "", http.StatusInternalServerError, "internal")
 	for _, s := range secretSettings {
 		app.assert(t, admin, http.MethodPut, "/v1/server/settings"+s.path, s.change, http.StatusInternalServerError, "internal")
 	}
 	if app.settingsData(t) != before {
 		t.Error("a failed request changed the settings")
+	}
+
+	app.exec(t, `DELETE FROM setting`)
+	if got := app.send(t, admin, http.MethodGet, "/v1/server/settings", ""); got.status != http.StatusOK || !strings.Contains(got.body, `"smtp_host":""`) {
+		t.Errorf("nothing is stored: %d %s, want the defaults", got.status, got.body)
 	}
 }
 

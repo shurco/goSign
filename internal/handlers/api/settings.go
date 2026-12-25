@@ -2,7 +2,6 @@ package api
 
 import (
 	"github.com/gofiber/fiber/v3"
-	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/queries"
@@ -38,6 +37,7 @@ func NewSettingsHandler(notificationSvc *notification.Service, worker workerv1.W
 // @Tags settings
 // @Produce json
 // @Success 200 {object} map[string]any
+// @Failure 500 {object} map[string]any
 // @Router /v1/server/settings [get]
 func (h *SettingsHandler) Get(c fiber.Ctx) error {
 	safSettings := make(map[string]any)
@@ -46,9 +46,9 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 	if h.settingQueries != nil {
 		globalSettings, err := h.settingQueries.GetAllGlobalSettings(c.Context())
 		if err != nil {
-			log.Warn().Err(err).Msg("Failed to load global settings from database, using config fallback")
+			return queryFailure(c, err, "Settings not found", "Failed to load settings")
 		}
-		if err == nil && len(globalSettings) > 0 {
+		if len(globalSettings) > 0 {
 			// Email/SMTP settings
 			if smtpMap, ok := globalSettings["smtp"]; ok {
 				safSettings["email"] = map[string]any{

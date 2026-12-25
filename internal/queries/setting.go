@@ -69,7 +69,7 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 		result[key] = value
 	}
 
-	return result, nil
+	return result, rows.Err()
 }
 
 // PatchGlobalSetting writes the given fields over a global setting and returns the stored value.

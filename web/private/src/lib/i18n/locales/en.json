@@ -385,6 +385,7 @@
     "downloadMethodInfo": "Configure download methods. MaxMind method has priority - if a license key is saved, it will be used for automatic updates. Otherwise, the URL method will be used as fallback.",
     "settingsSaved": "Settings saved successfully",
     "failedToSaveSettings": "Failed to save settings",
+    "loadError": "Failed to load the settings. Reload the page and try again.",
     "manualUpdate": "Manual Database Update",
     "manualUpdateDescription": "Update the database now using your saved configuration",
     "updateNow": "Update Now",
