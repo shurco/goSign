@@ -64,7 +64,7 @@ func TestFinalizeIfCompleted_SendsWithoutAConnection(t *testing.T) {
 			SignedDir:       t.TempDir(),
 		},
 	}
-	h.finalizeIfCompleted(t.Context(), submissionID, "https://sign.example.com")
+	h.finalizeIfCompleted(t.Context(), submissionID)
 
 	for name, probe := range map[string]*poolProbe{"email": mail, "sms": sms} {
 		if len(probe.held) != 2 {

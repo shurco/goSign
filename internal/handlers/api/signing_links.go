@@ -54,7 +54,7 @@ type CreateSigningLinkRequest struct {
 type CreatedSubmitterLink struct {
 	SubmitterID string `json:"submitter_id"`
 	Slug        string `json:"slug"`
-	DirectURL   string `json:"direct_url"` // absolute when GOSIGN_APP_URL is set, else "/s/:slug"
+	DirectURL   string `json:"direct_url"`
 }
 
 // signerLinks returns the signing links of the signers. The slug is all that a person needs to sign,
@@ -186,12 +186,15 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		})
 	}
 
-	// Record event for dashboard timeline (best-effort; in the same tx).
+	// Record event for dashboard timeline.
 	clientIP := webutil.ClientIP(c)
-	_, _ = tx.Exec(ctx, `
+	_, err = tx.Exec(ctx, `
 		INSERT INTO event (id, type, actor_id, resource_type, resource_id, metadata_json, ip, created_at)
 		VALUES (gen_random_uuid(), 'submission.created', NULLIF($1, '')::uuid, 'submission', $2, '{}'::jsonb, $3::inet, NOW())
 	`, principal.UserID, submissionID, clientIP)
+	if err != nil {
+		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create signing link", nil)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create signing link", nil)

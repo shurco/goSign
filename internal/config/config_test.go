@@ -3,6 +3,7 @@ package config
 import (
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -55,6 +56,40 @@ func TestLoadRequiresJWTSecret(t *testing.T) {
 	t.Setenv(envPrefix+"JWT_SECRET", "")
 	if err := Load(); err == nil {
 		t.Fatal("Load() must fail when JWT_SECRET is empty")
+	}
+}
+
+func TestLoad_AppURL(t *testing.T) {
+	tests := []struct {
+		name, devMode, value string
+		want                 string // empty: Load must fail and name the variable
+	}{
+		{"missing", "false", "", ""},
+		{"without a scheme", "false", "app.example.com", ""},
+		{"another scheme", "true", "ftp://app.example.com", ""},
+		{"without a host", "true", "https://", ""},
+		{"a port without a host", "true", "https://:8080", ""},
+		{"https", "false", "https://app.example.com/", "https://app.example.com"},
+		{"http with a port", "false", "http://localhost:8080", "http://localhost:8080"},
+		{"default of the dev mode", "true", "", "http://localhost:5173"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+			t.Setenv(envPrefix+"DEV_MODE", tt.devMode)
+			t.Setenv(envPrefix+"APP_URL", tt.value)
+
+			err := Load()
+			if tt.want == "" {
+				if err == nil || !strings.Contains(err.Error(), "GOSIGN_APP_URL") {
+					t.Fatalf("Load() = %v, want an error that names GOSIGN_APP_URL", err)
+				}
+				return
+			}
+			if err != nil || Data().AppURL != tt.want {
+				t.Errorf("AppURL = %q, %v, want %q", Data().AppURL, err, tt.want)
+			}
+		})
 	}
 }
 

@@ -97,6 +97,7 @@ func TestRequestLogger_OmitsQuery(t *testing.T) {
 func TestRequestLogger_HidesInvitationToken(t *testing.T) {
 	for path, want := range map[string]string{
 		"/v1/invitations/s3cret":        "/v1/invitations/***",
+		"//v1/invitations//s3cret":      "//v1/invitations//***",
 		"/v1/invitations/s3cret/accept": "/v1/invitations/***/accept",
 		"/V1/Invitations/s3cret":        "/V1/Invitations/***", // the router ignores the case
 		"/invite/s3cret":                "/invite/***",         // the page of the web app, if a proxy sends it here

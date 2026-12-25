@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/testutil"
@@ -75,7 +76,7 @@ func TestSigningLinkHandler_AuthValidationAndSimpleDBFlow(t *testing.T) {
 				return app
 			},
 			method:       http.MethodGet,
-			path:         "/signing-links/sub-1",
+			path:         "/signing-links/" + uuid.NewString(),
 			expectedCode: http.StatusInternalServerError,
 		},
 		{
