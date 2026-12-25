@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -19,14 +18,13 @@ func checkInvitation(ctx context.Context, token, email string) (string, error) {
 	if token == "" {
 		return "", nil
 	}
-	details, err := queries.DB.GetOrganizationInvitation(ctx, token)
-	switch {
+	switch err := queries.DB.CheckOrganizationInvitation(ctx, token, email); {
 	case errors.Is(err, queries.ErrInvitationInvalid):
 		return webutil.CodeInvitationInvalid, nil
+	case errors.Is(err, queries.ErrInvitationEmailMismatch):
+		return webutil.CodeInvitationEmailMismatch, nil
 	case err != nil:
 		return "", err
-	case !strings.EqualFold(details.Email, email):
-		return webutil.CodeInvitationEmailMismatch, nil
 	}
 	return invitationAccepted, nil
 }

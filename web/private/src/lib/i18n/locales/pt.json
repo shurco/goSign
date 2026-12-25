@@ -597,6 +597,7 @@
     "acceptError": "Não foi possível aceitar o convite. Tente novamente.",
     "mismatch": "Entrou como {email}. Saia e entre com o endereço para o qual o convite foi enviado.",
     "alreadyMember": "Já é membro de {organization}. A sua função não muda.",
+    "signInAgain": "Já é membro de {organization}. Entre novamente para abrir a organização.",
     "openApp": "Abrir o goSign",
     "signUpAccepted": "Já está na organização. Entre para a abrir.",
     "signUpMismatch": "O convite é para {email} e continua aberto. Para o aceitar, entre com esse endereço."

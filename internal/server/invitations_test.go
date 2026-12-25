@@ -56,7 +56,7 @@ func (m *mailbox) token(t *testing.T, email string) string {
 	}
 	last := m.sent[len(m.sent)-1]
 	link := invitationLink.FindStringSubmatch(last.Body)
-	if last.Recipient != strings.ToLower(strings.TrimSpace(email)) || link == nil {
+	if last.Recipient != strings.TrimSpace(email) || link == nil {
 		t.Fatalf("email to %q: %s, want an invitation to %q", last.Recipient, last.Body, email)
 	}
 	return link[1]
@@ -195,6 +195,9 @@ type disabledMail struct{ *mailbox }
 
 func (disabledMail) Enabled() bool { return false }
 
+// kelvinEmail has the Kelvin sign, which Unicode turns into the k of another address in lower case.
+const kelvinEmail = "mi\u212Ae@example.com"
+
 // Only the address that got the email is proved by the link.
 func TestInvite_SignUpOtherEmail(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
@@ -206,6 +209,7 @@ func TestInvite_SignUpOtherEmail(t *testing.T) {
 		{"other@example.com", token, "invitation_email_mismatch"},
 		{"late@example.com", expired, "invitation_invalid"},
 		{"unknown@example.com", strings.Repeat("a", 64), "invitation_invalid"},
+		{kelvinEmail, app.invite(t, mail, owner, "mike@example.com", "member"), "invitation_email_mismatch"},
 	} {
 		mail.sent = nil
 		assertData(t, tt.email, app.signUp(t, tt.email, tt.token), "invitation", tt.want)
@@ -225,10 +229,18 @@ func TestInvite_EmailMismatch(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
 	token := app.invite(t, mail, owner, "new@example.com", "member")
 	s := issue(t, "")
-	before := app.organizationData(t)
 
+	before := app.organizationData(t)
 	assertAnswer(t, "another address", app.accept(t, s, token), http.StatusForbidden, "invitation_email_mismatch")
 	app.assertAlive(t, "the session", s)
+	if app.organizationData(t) != before {
+		t.Error("a refused invitation changed the data")
+	}
+
+	app.exec(t, `UPDATE "user" SET email = $2 WHERE id = $1`, testutil.User2.ID, kelvinEmail)
+	mike := app.invite(t, mail, owner, "mike@example.com", "member")
+	assertAnswer(t, "Kelvin sign", app.accept(t, s, mike), http.StatusForbidden, "invitation_email_mismatch")
+	before = app.organizationData(t)
 	assertAnswer(t, "unknown token", app.accept(t, s, "abc"), http.StatusNotFound, "invitation_invalid")
 	if app.organizationData(t) != before {
 		t.Error("a refused invitation changed the data")
@@ -309,7 +321,39 @@ func TestInvite_ChangedDuringAccept(t *testing.T) {
 				t.Errorf("the person has become %s", role)
 			}
 		})
+		t.Run(name+", sign-up", func(t *testing.T) {
+			app, mail, org, owner := inviteStand(t)
+			token := app.invite(t, mail, owner, "new@example.com", "member")
+
+			release := app.holdUntilWaiting(t, change, org)
+			go release(1)
+			assertData(t, "sign-up", app.signUp(t, "new@example.com", token), "invitation", "invitation_invalid")
+			assertAnswer(t, "sign-in", app.trySignIn(t, "new@example.com", "SecureP@ss1", ""), http.StatusBadRequest, "email_not_verified")
+			if role := app.role(t, org, "new@example.com"); role != "" {
+				t.Errorf("the person has become %s", role)
+			}
+		})
 	}
+}
+
+// The person is a member even if no session can be made for them. The link is used up, so an
+// error would send them to a retry that cannot work.
+func TestInvite_AcceptWithoutSession(t *testing.T) {
+	app, mail, org, owner := inviteStand(t)
+	stub := testutil.UseRedis(t)
+	token := app.invite(t, mail, owner, testutil.User2.Email, "member")
+	s := issue(t, "")
+	stub.FailSet(errors.New("redis is down"))
+
+	got := app.accept(t, s, token)
+	assertData(t, "accept", got, "organization_id", org)
+	assertData(t, "accept", got, "access_token", nil)
+	if role := app.role(t, org, testutil.User2.Email); role != "member" {
+		t.Errorf("role = %q, want member", role)
+	}
+	stub.FailSet(nil)
+	app.assertAlive(t, "the old pair", sessionFrom(t, app.refresh(t, s.Refresh)))
+	assertOrganization(t, app.signIn(t, testutil.User2.Email, user2Password), org)
 }
 
 // holdUntilWaiting runs the statement in a transaction. The returned function commits it when

@@ -597,6 +597,7 @@
     "acceptError": "No se pudo aceptar la invitación. Inténtelo de nuevo.",
     "mismatch": "Ha iniciado sesión como {email}. Cierre la sesión y entre con la dirección a la que se envió la invitación.",
     "alreadyMember": "Ya es miembro de {organization}. Su rol no cambia.",
+    "signInAgain": "Ya es miembro de {organization}. Inicie sesión de nuevo para abrir la organización.",
     "openApp": "Abrir goSign",
     "signUpAccepted": "Ya está en la organización. Inicie sesión para abrirla.",
     "signUpMismatch": "La invitación es para {email} y sigue abierta. Para aceptarla, inicie sesión con esa dirección."

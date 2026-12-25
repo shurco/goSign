@@ -6,7 +6,11 @@ import Invite from "../+page.svelte";
 
 const goto = vi.fn();
 const logout = vi.fn(async () => {});
-const acceptInvitation = vi.fn(async (_token: string): Promise<unknown> => ({ joined: true, alreadyMember: false }));
+const acceptInvitation = vi.fn(async (_token: string): Promise<unknown> => ({
+  joined: true,
+  opened: true,
+  alreadyMember: false
+}));
 const apiGet = vi.fn(async (path: string): Promise<unknown> => ({ data: answers[path] }));
 const assign = vi.fn();
 
@@ -113,7 +117,7 @@ it("accepts for the invited address and opens the organization", async () => {
 });
 
 it("tells a member that nothing has changed", async () => {
-  acceptInvitation.mockResolvedValueOnce({ joined: true, alreadyMember: true });
+  acceptInvitation.mockResolvedValueOnce({ joined: true, opened: true, alreadyMember: true });
   await open("new@example.com");
   await click("Accept the invitation");
 
@@ -121,6 +125,18 @@ it("tells a member that nothing has changed", async () => {
   expect(assign).not.toHaveBeenCalled();
   await click("Open goSign");
   expect(assign).toHaveBeenCalledExactlyOnceWith("/dashboard");
+});
+
+it("asks a new member to sign in again when the organization was not opened", async () => {
+  acceptInvitation.mockResolvedValueOnce({ joined: true, opened: false, alreadyMember: false });
+  await open("new@example.com");
+  await click("Accept the invitation");
+
+  expect(document.body.textContent).toContain("You are a member of Acme now. Sign in again to open it.");
+  expect(buttons()).toEqual(["Sign In"]);
+  await click("Sign In");
+  expect(logout).toHaveBeenCalledOnce();
+  expect(openInvitation()).toBeNull(); // the link is used up
 });
 
 it("offers to sign out to who is signed in with another address", async () => {

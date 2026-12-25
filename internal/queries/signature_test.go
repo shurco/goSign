@@ -37,7 +37,7 @@ var noOrganization = map[string][]string{
 	"a signer has only the slug of the link":     {"SubmissionRepository.GetSubmitterBySlug"},
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
-		"UserQueries.CreateInvitedUser",
+		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",
 	},
 	"a blob belongs to a template only after CreateStorageAttachment": {"TemplateQueries.CreateStorageBlob"},
 }

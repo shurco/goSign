@@ -346,9 +346,12 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
   return send(newToken);
 }
 
-type PairAnswer =
-  | { outcome: "stored" | "replaced"; data: any } // replaced: the same user has got another pair meanwhile
-  | { outcome: "refused"; code?: string }; // by the server, or because somebody else has signed in
+/**
+ * The server has done what it was asked for unless the outcome is "refused". But the pair may be
+ * "replaced": the same user has got another one meanwhile; or "lost": there is none in the answer,
+ * the user has signed out or somebody else has signed in.
+ */
+type PairAnswer = { outcome: "stored" | "replaced" | "lost"; data: any } | { outcome: "refused"; code?: string };
 
 /**
  * Send a request that answers with a pair for another organization of the user, and store the pair.
@@ -366,12 +369,13 @@ async function requestPair(path: string): Promise<PairAnswer> {
   }
 
   const { data } = await response.json();
+  if (!data.access_token) {
+    return { outcome: "lost", data };
+  }
   if (replacePair(refreshToken, data.access_token, data.refresh_token)) {
     return { outcome: "stored", data };
   }
-  return isSameUser(localStorage.getItem("refresh_token"), refreshToken)
-    ? { outcome: "replaced", data }
-    : { outcome: "refused" };
+  return { outcome: isSameUser(localStorage.getItem("refresh_token"), refreshToken) ? "replaced" : "lost", data };
 }
 
 /**
@@ -405,18 +409,20 @@ export async function switchOrganization(organizationId: string): Promise<boolea
 /**
  * Enter the organization of the invitation. The caller must load the next page anew: this one
  * still belongs to the old organization.
- * @returns the code of the error if the server has refused
+ * @returns the code of the error if the server has refused. If the organization is not opened, the
+ * user is a member of it, but has to sign in again.
  */
 export async function acceptInvitation(
   token: string
-): Promise<{ joined: true; alreadyMember: boolean } | { joined: false; code?: string }> {
+): Promise<{ joined: true; opened: boolean; alreadyMember: boolean } | { joined: false; code?: string }> {
   const answer = await requestPair(`/invitations/${encodeURIComponent(token)}/accept`);
   if (answer.outcome === "refused") {
     return { joined: false, code: answer.code };
   }
-  // The invitation works only once, so the second try is an ordinary switch.
-  if (answer.outcome === "replaced" && !(await openOrganization(answer.data.organization_id))) {
-    return { joined: false };
-  }
-  return { joined: true, alreadyMember: answer.data.already_member };
+  // The invitation is used up, so the second try is an ordinary switch, and a failure of it is
+  // not a failure to accept.
+  const opened =
+    answer.outcome === "stored" ||
+    (answer.outcome === "replaced" && (await openOrganization(answer.data.organization_id).catch(() => false)));
+  return { joined: true, opened, alreadyMember: answer.data.already_member };
 }

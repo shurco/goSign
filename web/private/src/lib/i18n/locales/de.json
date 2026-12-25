@@ -597,6 +597,7 @@
     "acceptError": "Die Einladung konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
     "mismatch": "Sie sind als {email} angemeldet. Melden Sie sich ab und mit der Adresse an, an die die Einladung ging.",
     "alreadyMember": "Sie sind bereits Mitglied von {organization}. Ihre Rolle bleibt gleich.",
+    "signInAgain": "Sie sind jetzt Mitglied von {organization}. Melden Sie sich erneut an, um die Organisation zu öffnen.",
     "openApp": "goSign öffnen",
     "signUpAccepted": "Sie gehören jetzt zur Organisation. Melden Sie sich an, um sie zu öffnen.",
     "signUpMismatch": "Die Einladung ist für {email} und bleibt offen. Melden Sie sich mit dieser Adresse an, um sie anzunehmen."

@@ -20,6 +20,17 @@ var (
 	ErrInvitationEmailMismatch = errors.New("queries: the invitation is for another address")
 )
 
+// lowerEmail is the SQL for an address in lower case. Addresses are the same if only the case of
+// ASCII letters differs. Unicode has more letters whose lower case is an ASCII one, such as the
+// Kelvin sign, and an address with them belongs to somebody else.
+func lowerEmail(expr string) string {
+	return `lower((` + expr + `)::text COLLATE "C")`
+}
+
+// openInvitation is the SQL condition for invitation i with the hash $1 of organization o.
+const openInvitation = `i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
+		AND o.id = i.organization_id AND o.archived_at IS NULL`
+
 // hashInvitationToken returns what the database keeps of an invitation token
 func hashInvitationToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
@@ -32,7 +43,7 @@ func hashInvitationToken(token string) string {
 func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, orgID string, invitation *models.OrganizationInvitation) error {
 	return q.QueryRow(ctx, `
 		INSERT INTO organization_invitation (organization_id, email, role, token_hash, expires_at, invited_by_id)
-		SELECT id, lower($2), $3, $4, $5, $6 FROM organization WHERE id = $1 AND archived_at IS NULL
+		SELECT id, `+lowerEmail("$2")+`, $3, $4, $5, $6 FROM organization WHERE id = $1 AND archived_at IS NULL
 		ON CONFLICT (organization_id, email) DO UPDATE
 		SET role = EXCLUDED.role, token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at,
 		    invited_by_id = EXCLUDED.invited_by_id, created_at = now(), accepted_at = NULL
@@ -46,10 +57,8 @@ func (q *OrganizationQueries) GetOrganizationInvitation(ctx context.Context, tok
 	var details models.InvitationDetails
 	err := q.QueryRow(ctx, `
 		SELECT i.email, i.role, o.name, concat_ws(' ', NULLIF(u.first_name, ''), NULLIF(u.last_name, '')), i.expires_at
-		FROM organization_invitation i
-		JOIN organization o ON o.id = i.organization_id AND o.archived_at IS NULL
-		JOIN "user" u ON u.id = i.invited_by_id
-		WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
+		FROM organization_invitation i, organization o, "user" u
+		WHERE `+openInvitation+` AND u.id = i.invited_by_id
 	`, hashInvitationToken(token)).Scan(&details.Email, &details.Role, &details.OrganizationName, &details.InvitedBy, &details.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrInvitationInvalid
@@ -58,6 +67,23 @@ func (q *OrganizationQueries) GetOrganizationInvitation(ctx context.Context, tok
 		return nil, err
 	}
 	return &details, nil
+}
+
+// CheckOrganizationInvitation tells whether somebody with the address may accept the invitation. It
+// gives ErrInvitationInvalid or ErrInvitationEmailMismatch if not.
+func (q *OrganizationQueries) CheckOrganizationInvitation(ctx context.Context, token, email string) error {
+	var sameEmail bool
+	err := q.QueryRow(ctx, `
+		SELECT `+lowerEmail("i.email")+` = `+lowerEmail("$2")+`
+		FROM organization_invitation i, organization o
+		WHERE `+openInvitation, hashInvitationToken(token), email).Scan(&sameEmail)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrInvitationInvalid
+	}
+	if err == nil && !sameEmail {
+		return ErrInvitationEmailMismatch
+	}
+	return err
 }
 
 // AcceptedInvitation is the organization that a user has entered.
@@ -91,11 +117,9 @@ func acceptInvitation(ctx context.Context, tx pgx.Tx, token, userID string) (Acc
 
 	// The same lock as in changeMember: nobody archives the organization until the member is in it.
 	err := tx.QueryRow(ctx, `
-		SELECT o.id, lower(i.email) = lower(u.email)
-		FROM organization_invitation i
-		JOIN organization o ON o.id = i.organization_id AND o.archived_at IS NULL
-		JOIN "user" u ON u.id = $2 AND u.archived_at IS NULL
-		WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
+		SELECT o.id, `+lowerEmail("i.email")+` = `+lowerEmail("u.email")+`
+		FROM organization_invitation i, organization o, "user" u
+		WHERE `+openInvitation+` AND u.id = $2 AND u.archived_at IS NULL
 		FOR NO KEY UPDATE OF o
 	`, hash, userID).Scan(&accepted.OrganizationID, &sameEmail)
 	if errors.Is(err, pgx.ErrNoRows) {

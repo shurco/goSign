@@ -11,7 +11,7 @@
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
 
-  type View = "loading" | "failed" | "invalid" | "signedOut" | "accept" | "mismatch" | "alreadyMember";
+  type View = "loading" | "failed" | "invalid" | "signedOut" | "accept" | "mismatch" | "alreadyMember" | "signInAgain";
 
   const token = page.params.token ?? "";
 
@@ -72,6 +72,8 @@
         } else {
           acceptFailed = true;
         }
+      } else if (!result.opened) {
+        view = "signInAgain";
       } else if (result.alreadyMember) {
         view = "alreadyMember";
       } else {
@@ -120,6 +122,11 @@
         {t("invite.alreadyMember", { organization: invitation?.organization_name })}
       </div>
       <Button size="lg" class="w-full" onclick={openApp}>{t("invite.openApp")}</Button>
+    {:else if view === "signInAgain"}
+      <div class="auth-success" role="status">
+        {t("invite.signInAgain", { organization: invitation?.organization_name })}
+      </div>
+      <Button size="lg" class="w-full" onclick={logout}>{t("auth.signin")}</Button>
     {:else if invitation}
       <div class="invite-details">
         <p>

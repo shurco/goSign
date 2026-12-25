@@ -130,7 +130,7 @@ export interface SignUp {
   /**
    * InvitationToken is from the link of an invitation. A bad one does not stop the sign-up.
    */
-  invitation_token: string;
+  invitation_token?: string;
 }
 /**
  * ForgotPassword represents password reset request

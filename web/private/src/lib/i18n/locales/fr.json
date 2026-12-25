@@ -597,6 +597,7 @@
     "acceptError": "Impossible d'accepter l'invitation. Veuillez réessayer.",
     "mismatch": "Vous êtes connecté en tant que {email}. Déconnectez-vous, puis connectez-vous avec l'adresse à laquelle l'invitation a été envoyée.",
     "alreadyMember": "Vous êtes déjà membre de {organization}. Votre rôle ne change pas.",
+    "signInAgain": "Vous êtes maintenant membre de {organization}. Reconnectez-vous pour ouvrir l'organisation.",
     "openApp": "Ouvrir goSign",
     "signUpAccepted": "Vous faites maintenant partie de l'organisation. Connectez-vous pour l'ouvrir.",
     "signUpMismatch": "L'invitation est destinée à {email} et reste ouverte. Pour l'accepter, connectez-vous avec cette adresse."

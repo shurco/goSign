@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/shurco/gosign/internal/models"
@@ -55,6 +56,9 @@ The link is valid for 7 days. If you did not expect this invitation, ignore this
 `, orgName, m.appURL+"/invite/"+token))
 }
 
+// softLineBreak is where quoted-printable splits a long line, also as %q writes it.
+var softLineBreak = regexp.MustCompile(`=(\r|\n|\\r|\\n)+`)
+
 // send emails plain text. The body has a link with the token.
 func (m *AuthMailer) send(email, token, subject, body string) error {
 	if !m.Ready() {
@@ -69,7 +73,8 @@ func (m *AuthMailer) send(email, token, subject, body string) error {
 	})
 	if err != nil {
 		// A mail server may quote the message in its reply, and callers log the error.
-		return errors.New(strings.ReplaceAll(err.Error(), token, "[token]"))
+		reply := softLineBreak.ReplaceAllString(err.Error(), "")
+		return errors.New(strings.ReplaceAll(reply, token, "[token]"))
 	}
 	return nil
 }
