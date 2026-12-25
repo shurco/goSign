@@ -184,6 +184,32 @@ describe("members", () => {
     expect(goto).toHaveBeenCalledExactlyOnceWith("/organizations");
   });
 
+  it.each([
+    [new ApiError(409, "a member", "already_member"), "This person is already a member of the organization"],
+    [new ApiError(503, "no email", "email_not_configured"), "email is not configured on the server"],
+    [new ApiError(502, "refused", "internal"), "the email could not be sent"],
+    [new ApiError(400, "Email is wrong", "validation_failed"), "Email is wrong"],
+    [null, "Invitation sent successfully!"]
+  ])("invites a person and tells how it went: %s", async (error, text) => {
+    signedInAs("owner");
+    if (error) {
+      apiPost.mockRejectedValueOnce(error);
+    }
+    await open(Members);
+    await click("Invite Member");
+    const email = document.querySelector<HTMLInputElement>("#invite-email")!;
+    email.value = "new@example.com";
+    email.dispatchEvent(new Event("input", { bubbles: true }));
+    await click("Send Invitation");
+
+    expect(apiPost).toHaveBeenCalledExactlyOnceWith("/members/invitations", {
+      email: "new@example.com",
+      role: "member"
+    });
+    expect(alert).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(text));
+    expect(asked().filter((path) => path === "/members/invitations")).toHaveLength(error ? 1 : 2);
+  });
+
   it("does nothing without a confirmation", async () => {
     signedInAs("owner");
     vi.stubGlobal("confirm", () => false);

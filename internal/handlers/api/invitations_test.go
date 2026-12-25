@@ -33,15 +33,13 @@ func TestInvitationHandler(t *testing.T) {
 	// The database keeps only a hash of the token, so the test makes its own.
 	token := uuid.NewString()
 	invitation := &models.OrganizationInvitation{
-		ID:             uuid.NewString(),
-		OrganizationID: orgID,
-		Email:          testutil.User2.Email,
-		Role:           models.OrganizationRoleMember,
-		Token:          token,
-		ExpiresAt:      time.Now().Add(time.Hour),
-		InvitedByID:    testutil.User1.ID,
+		Email:       testutil.User2.Email,
+		Role:        models.OrganizationRoleMember,
+		Token:       token,
+		ExpiresAt:   time.Now().Add(time.Hour),
+		InvitedByID: testutil.User1.ID,
 	}
-	if err := orgQ.CreateOrganizationInvitation(ctx, invitation); err != nil {
+	if err := orgQ.CreateOrganizationInvitation(ctx, orgID, invitation); err != nil {
 		t.Fatalf("CreateOrganizationInvitation: %v", err)
 	}
 

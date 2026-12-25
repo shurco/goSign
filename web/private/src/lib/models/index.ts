@@ -60,6 +60,17 @@ export interface OrganizationMember {
   user_name?: string;
 }
 /**
+ * InvitationDetails is what the holder of the link sees before they accept. It has no ids and only
+ * the address that the link was sent to.
+ */
+export interface InvitationDetails {
+  email: string;
+  role: OrganizationRole;
+  organization_name: string;
+  invited_by: string; // the name, empty if the person has none
+  expires_at: any /* time.Time */;
+}
+/**
  * OrganizationInvitation represents an invitation to join an organization
  */
 export interface OrganizationInvitation {
@@ -116,6 +127,10 @@ export interface SignUp {
   password: string;
   first_name: string;
   last_name: string;
+  /**
+   * InvitationToken is from the link of an invitation. A bad one does not stop the sign-up.
+   */
+  invitation_token: string;
 }
 /**
  * ForgotPassword represents password reset request

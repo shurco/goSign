@@ -203,6 +203,30 @@ type switchRequest struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
+// usedRefreshToken reads the refresh token that openOrganization revokes from the body, which may be empty.
+func usedRefreshToken(c fiber.Ctx) (string, error) {
+	var req switchRequest
+	if len(c.Body()) == 0 {
+		return "", nil
+	}
+	if err := c.Bind().JSON(&req); err != nil {
+		return "", fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	return req.RefreshToken, nil
+}
+
+// openOrganization returns the data of an answer: a token pair for the person of the request in
+// another organization of theirs. The refresh token they had stops working.
+func openOrganization(c fiber.Ctx, orgID, usedRefreshToken string) (map[string]any, error) {
+	access, refresh, err := services.IssueAuthTokens(c.Context(), authz.From(c).UserID, orgID, middleware.SessionVersion(c))
+	if err != nil {
+		return nil, err
+	}
+	// The old token goes last, so that an error above does not sign the user out.
+	services.RevokeRefreshToken(usedRefreshToken)
+	return map[string]any{"access_token": access, "refresh_token": refresh, "token_type": "Bearer"}, nil
+}
+
 // SwitchOrganization opens another organization of the user and remembers it for the next sign-in.
 // @Summary Switch organization
 // @Description Get a token pair for another organization of the user. The refresh token in the body, if any, stops working
@@ -222,29 +246,19 @@ func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var req switchRequest
-	if len(c.Body()) > 0 {
-		if err := c.Bind().JSON(&req); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-		}
-	}
-
-	userID := authz.From(c).UserID
-	if err := h.userQueries.SetLastOrganization(c.Context(), orgID, userID); err != nil {
-		return queryFailure(c, err, "Organization not found", "Failed to switch organization")
-	}
-	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), userID, orgID, middleware.SessionVersion(c))
+	refreshToken, err := usedRefreshToken(c)
 	if err != nil {
 		return err
 	}
-	// The old token goes last, so that an error above does not sign the user out.
-	services.RevokeRefreshToken(req.RefreshToken)
 
-	return webutil.Response(c, fiber.StatusOK, "Organization switched successfully", map[string]string{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"token_type":    "Bearer",
-	})
+	if err := h.userQueries.SetLastOrganization(c.Context(), orgID, authz.From(c).UserID); err != nil {
+		return queryFailure(c, err, "Organization not found", "Failed to switch organization")
+	}
+	pair, err := openOrganization(c, orgID, refreshToken)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "Organization switched successfully", pair)
 }
 
 // RegisterRoutes registers all organization routes

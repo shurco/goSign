@@ -42,6 +42,9 @@ func TestAuthMailer(t *testing.T) {
 	}{
 		{"verification", (*AuthMailer).SendVerification, appURL + "/auth/verify-email?token=" + token},
 		{"password reset", (*AuthMailer).SendPasswordReset, appURL + "/auth/password/reset?token=" + token},
+		{"invitation", func(m *AuthMailer, email, token string) error {
+			return m.SendInvitation(email, "100% Acme", token)
+		}, appURL + "/invite/" + token},
 	}
 
 	for _, tt := range tests {
@@ -55,6 +58,9 @@ func TestAuthMailer(t *testing.T) {
 			}
 			if provider.sent.Recipient != "user@example.com" || provider.sent.Subject == "" {
 				t.Errorf("recipient = %q, subject = %q", provider.sent.Recipient, provider.sent.Subject)
+			}
+			if strings.Contains(provider.sent.Body, "%!") {
+				t.Errorf("body = %s", provider.sent.Body)
 			}
 			// Fields splits on white space, so this compares the whole link.
 			var links []string

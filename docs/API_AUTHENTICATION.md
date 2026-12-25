@@ -37,6 +37,14 @@ Content-Type: application/json
 
 The first user is verified at once and becomes the server administrator. After that, sign-up answers 503 until email is configured on the server.
 
+The optional field `invitation_token` is the token from the link of an [invitation](#invitations). If the invitation is for the same address, the email is verified at once and the user is in the organization, so email settings are not needed. In any other case it is an ordinary sign-up. The answer has `data.invitation` with what became of it:
+
+| Value | Meaning |
+| --- | --- |
+| `accepted` | The user is in the organization and can sign in now |
+| `invitation_email_mismatch` | The invitation is for another address and stays open |
+| `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
+
 ### Getting a Token
 
 ```bash
@@ -125,6 +133,39 @@ The answer has a new pair of tokens for that organization, and the refresh token
 
 A deleted organization is closed for its members and API keys at the next request, and its webhooks stop. Signers can still open their links, sign and download the finished PDF.
 
+### Invitations
+
+An administrator or an owner invites a person into the current organization. Only an owner invites administrators.
+
+```bash
+POST /v1/members/invitations
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "email": "ann@example.com",
+  "role": "member"
+}
+```
+
+The server emails a link `/invite/{token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
+
+If the answer is an error, nobody was invited: 409 `already_member`, 503 `email_not_configured`, or 502 if the mail server did not take the email.
+
+`GET /v1/invitations/{token}` needs no login. It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
+
+```bash
+POST /v1/invitations/{token}/accept
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "refresh_token": "eyJhbGc..."
+}
+```
+
+The answer has a pair of tokens for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
+
 ## API Key Authentication
 
 ### Creating an API Key
@@ -212,7 +253,7 @@ Authorization: Bearer <jwt_token>
 - 10 requests / minute per user/API key
 - Applied to everything under `/v1/settings` and, with its own counter, `/v1/server/settings`
 
-**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/*` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
+**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/{token}` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
 
 ### Response When Limit Exceeded
 

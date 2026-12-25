@@ -4,8 +4,9 @@
 # Rendered by the nginx image entrypoint (envsubst on /etc/nginx/templates).
 
 # Query strings and referrers carry email verification and password reset tokens,
-# so the access log keeps the path only.
+# so the access log keeps the path only. The token of an invitation is a part of the path.
 map $request_uri $request_path {
+    "~*^(?<invitation>/invite/|/v1/invitations/)[^/?]+(?<action>[^?]*)" "$invitation***$action";
     "~^(?<path_only>[^?]*)" $path_only;
 }
 log_format no_query '$remote_addr - $remote_user [$time_local] "$request_method $request_path $server_protocol" '

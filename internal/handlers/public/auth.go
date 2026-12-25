@@ -43,7 +43,16 @@ func SignUp(c fiber.Ctx) error {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
-	if hasUsers && !authMailer.Ready() {
+	invitation, err := checkInvitation(ctx, request.InvitationToken, request.Email)
+	if err != nil {
+		logging.Log.Err(err).Msg("Failed to check the invitation")
+		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+	}
+	invited := invitation == invitationAccepted
+	if !invited {
+		request.InvitationToken = ""
+	}
+	if hasUsers && !invited && !authMailer.Ready() {
 		return errEmailNotConfigured
 	}
 
@@ -58,7 +67,7 @@ func SignUp(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	user, err := queries.DB.CreateUser(ctx, request.Email, hashedPassword, request.FirstName, request.LastName)
+	user, err := queries.DB.CreateInvitedUser(ctx, request.Email, hashedPassword, request.FirstName, request.LastName, request.InvitationToken)
 	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
@@ -73,11 +82,16 @@ func SignUp(c fiber.Ctx) error {
 			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to send verification email")
 			message = "Account created, but the email could not be sent. Sign in to get a new link."
 		}
+		if invited {
+			invitation = webutil.CodeInvitationInvalid // it was revoked or used after the check
+		}
 	}
 
-	return webutil.Response(c, fiber.StatusOK, message, map[string]string{
-		"user_id": user.ID,
-	})
+	data := map[string]string{"user_id": user.ID}
+	if invitation != "" {
+		data["invitation"] = invitation
+	}
+	return webutil.Response(c, fiber.StatusOK, message, data)
 }
 
 // VerifyEmail handles email verification

@@ -65,7 +65,7 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 	return Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 }
 
-var invitationPath = regexp.MustCompile(`(?i)^(/v1/invitations/)[^/]+`)
+var invitationPath = regexp.MustCompile(`(?i)^(/v1/invitations/|/invite/)[^/]+`)
 
 // LogPath is the path of the request without the token of an invitation link: who has the
 // token can enter the organization.

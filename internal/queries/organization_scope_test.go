@@ -23,7 +23,7 @@ func newOrganization(t *testing.T, pool *pgxpool.Pool, owner string, members ...
 		t.Fatalf("create organization: %v", err)
 	}
 	for _, userID := range members {
-		if err := q.AddOrganizationMember(t.Context(), org.ID, userID, models.OrganizationRoleMember); err != nil {
+		if _, err := pool.Exec(t.Context(), `INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, 'member')`, org.ID, userID); err != nil {
 			t.Fatalf("add member: %v", err)
 		}
 	}

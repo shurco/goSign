@@ -223,6 +223,7 @@ func TestMembers_Rights(t *testing.T) {
 	app.exec(t, `UPDATE organization_member SET role = 'admin' WHERE organization_id = $1 AND user_id = $2`, org, testutil.User2.ID)
 	app.exec(t, `UPDATE organization_member SET role = 'member' WHERE id = $1`, target)
 	const invitations = membersPath + "/invitations"
+	app.useMailbox(t)
 	app.assert(t, second, http.MethodPost, invitations, `{"email":"a@example.com","role":"admin"}`, http.StatusForbidden, "forbidden")
 	app.assert(t, second, http.MethodPost, invitations, `{"email":"a@example.com","role":"member"}`, http.StatusCreated, "")
 	app.assert(t, owner, http.MethodPost, invitations, `{"email":"b@example.com","role":"admin"}`, http.StatusCreated, "")
@@ -241,6 +242,7 @@ func TestMembers_NoInvitationTokens(t *testing.T) {
 	org := app.organization(t, models.OrganizationRoleViewer)
 	owner, viewer := as(t, testutil.User1, org), as(t, testutil.User2, org)
 	const path = membersPath + "/invitations"
+	app.useMailbox(t)
 
 	created := app.send(t, owner, http.MethodPost, path, `{"email":"new@example.com","role":"member"}`)
 	if created.status != http.StatusCreated {

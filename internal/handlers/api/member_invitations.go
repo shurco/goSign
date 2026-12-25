@@ -1,11 +1,12 @@
 package api
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
@@ -13,134 +14,90 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+const invitationTTL = 7 * 24 * time.Hour // the email names it too
+
+// InvitationMailer sends the link of an invitation.
+type InvitationMailer interface {
+	Ready() bool
+	SendInvitation(email, orgName, token string) error
+}
+
+type inviteRequest struct {
+	Email string     `json:"email" validate:"required,email,max=255"`
+	Role  authz.Role `json:"role" validate:"required,oneof=admin member viewer"`
+}
+
 // InviteMember sends an invitation to join the organization
 // @Summary Invite member
-// @Description Send invitation to join organization
+// @Description Email a link to the current organization. Administrators invite members and viewers, only an owner invites administrators. An address can be invited again: the new link replaces the old one. Errors: 409 already_member, 502 if the mail server refuses the email, 503 email_not_configured. After an error nothing is stored
 // @Tags members
 // @Accept json
 // @Produce json
-// @Param request body map[string]string true "Invitation data"
-// @Success 200 {object} map[string]any
+// @Param request body inviteRequest true "Who is invited"
+// @Success 201 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
+// @Failure 409 {object} map[string]any
 // @Failure 500 {object} map[string]any
+// @Failure 502 {object} map[string]any
+// @Failure 503 {object} map[string]any
 // @Router /v1/members/invitations [post]
 func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
-	principal := authz.From(c)
-	orgID := principal.OrgID
-
-	// Get organization info for email
-	org, err := h.organizationQueries.GetOrganization(c.Context(), orgID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to get organization")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get organization", nil)
+	var req inviteRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	if err := webutil.ValidateStruct(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	principal := authz.From(c)
+	if !canGiveRole(principal, req.Role) {
+		return fiber.NewError(fiber.StatusForbidden, "Insufficient permissions to invite with this role")
+	}
+	if !h.mailer.Ready() {
+		return webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, "Email is not configured. Contact the administrator.")
+	}
+
+	isMember, err := h.organizationQueries.HasMember(c.Context(), principal.OrgID, req.Email)
+	if err != nil {
+		return queryFailure(c, err, "Organization not found", "Failed to check the members")
+	}
+	if isMember {
+		return webutil.NewError(fiber.StatusConflict, webutil.CodeAlreadyMember, "This person is already a member of the organization")
+	}
+	org, err := h.organizationQueries.GetOrganization(c.Context(), principal.OrgID)
+	if err != nil {
+		return queryFailure(c, err, "Organization not found", "Failed to get organization")
+	}
 	if org == nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
 	}
 
-	// Parse request body
-	var req map[string]string
-	if err := c.Bind().JSON(&req); err != nil {
-		log.Error().Err(err).Msg("Failed to parse invitation request")
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	email, hasEmail := req["email"]
-	roleStr, hasRole := req["role"]
-
-	if !hasEmail {
-		return webutil.Response(c, fiber.StatusBadRequest, "Email is required", nil)
-	}
-
-	if !hasRole {
-		return webutil.Response(c, fiber.StatusBadRequest, "Role is required", nil)
-	}
-
-	// Validate email (basic validation)
-	if len(email) < 3 || len(email) > 255 {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid email format", nil)
-	}
-
-	// Validate role
-	var role models.OrganizationRole
-	switch roleStr {
-	case string(models.OrganizationRoleAdmin):
-		role = models.OrganizationRoleAdmin
-	case string(models.OrganizationRoleMember):
-		role = models.OrganizationRoleMember
-	case string(models.OrganizationRoleViewer):
-		role = models.OrganizationRoleViewer
-	default:
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid role", nil)
-	}
-
-	if !canGiveRole(principal, role) {
-		return webutil.Response(c, fiber.StatusForbidden, "Insufficient permissions to invite with this role", nil)
-	}
-
-	// Check if email is already invited (pending invitation)
-	existingInvitations, err := h.organizationQueries.GetOrganizationInvitations(c.Context(), orgID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check existing invitations")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check existing invitations", nil)
-	}
-
-	// Check if there's already a pending invitation for this email
-	for _, inv := range existingInvitations {
-		if inv.Email == email && inv.AcceptedAt == nil {
-			return webutil.Response(c, fiber.StatusConflict, "An invitation has already been sent to this email", nil)
-		}
-	}
-
-	// Create invitation
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw) // never fails
 	invitation := &models.OrganizationInvitation{
-		ID:             uuid.New().String(),
-		OrganizationID: orgID,
-		Email:          email,
-		Role:           role,
-		Token:          uuid.New().String(),                // In production, use crypto/rand
-		ExpiresAt:      time.Now().Add(7 * 24 * time.Hour), // 7 days
-		InvitedByID:    principal.UserID,
-		CreatedAt:      time.Now(),
+		Email:       req.Email,
+		Role:        req.Role,
+		Token:       hex.EncodeToString(raw),
+		ExpiresAt:   time.Now().Add(invitationTTL),
+		InvitedByID: principal.UserID,
 	}
 
-	if err := h.organizationQueries.CreateOrganizationInvitation(c.Context(), invitation); err != nil {
-		log.Error().
-			Err(err).
-			Str("organization_id", orgID).
-			Str("email", email).
-			Str("role", string(role)).
-			Msg("Failed to create invitation")
-
-		// Check for duplicate key error (PostgreSQL unique constraint violation)
-		errStr := err.Error()
-		if strings.Contains(errStr, "duplicate key") || strings.Contains(errStr, "unique constraint") || strings.Contains(errStr, "unique_org_email") {
-			return webutil.Response(c, fiber.StatusConflict, "An invitation has already been sent to this email", nil)
-		}
-
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create invitation", nil)
+	// First the email: an invitation that nobody has got must not be in the list, and an earlier
+	// link must not stop working because of it.
+	if err := h.mailer.SendInvitation(invitation.Email, org.Name, invitation.Token); err != nil {
+		log.Error().Err(err).Str("organization_id", principal.OrgID).Msg("Failed to send invitation")
+		return fiber.NewError(fiber.StatusBadGateway, "The email could not be sent, so nobody was invited. Try again later.")
+	}
+	if err := h.organizationQueries.CreateOrganizationInvitation(c.Context(), principal.OrgID, invitation); err != nil {
+		return queryFailure(c, err, "Organization not found", "Failed to create invitation")
 	}
 
-	// TODO: Send email invitation
-	// For now, log the invitation details (email sending will be implemented when notification service is set up)
-	log.Info().
-		Str("organization_id", orgID).
-		Str("email", email).
-		Str("role", string(role)).
-		Msg("Organization invitation created - email sending not yet implemented")
-
-	// Return success response
 	return webutil.Response(c, fiber.StatusCreated, "Invitation sent successfully", map[string]any{
-		"invitation": map[string]any{
-			"id":         invitation.ID,
-			"email":      invitation.Email,
-			"role":       string(invitation.Role),
-			"expires_at": invitation.ExpiresAt.Format(time.RFC3339),
-			"created_at": invitation.CreatedAt.Format(time.RFC3339),
-		},
+		"invitation": invitation,
 	})
 }
 
@@ -171,7 +128,7 @@ func (h *MemberHandler) GetOrganizationInvitations(c fiber.Ctx) error {
 
 // RevokeInvitation revokes an invitation (admin/owner only)
 // @Summary Revoke invitation
-// @Description Revoke pending invitation (admin/owner permissions required)
+// @Description Revoke pending invitation (admin/owner permissions required). The link stops working
 // @Tags members
 // @Produce json
 // @Param invitation_id path string true "Invitation ID"
@@ -182,33 +139,12 @@ func (h *MemberHandler) GetOrganizationInvitations(c fiber.Ctx) error {
 // @Failure 500 {object} map[string]any
 // @Router /v1/members/invitations/{invitation_id} [delete]
 func (h *MemberHandler) RevokeInvitation(c fiber.Ctx) error {
-	orgID := authz.From(c).OrgID
-	invitationID := c.Params("invitation_id")
-
-	// Get all invitations to find the one to revoke
-	invitations, err := h.organizationQueries.GetOrganizationInvitations(c.Context(), orgID)
+	invitationID, err := webutil.UUIDParam(c, "invitation_id")
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to get organization invitations")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get invitations", nil)
+		return err
 	}
-
-	var targetInvitation *models.OrganizationInvitation
-	for _, inv := range invitations {
-		if inv.ID == invitationID {
-			targetInvitation = &inv
-			break
-		}
+	if err := h.organizationQueries.DeleteOrganizationInvitation(c.Context(), authz.From(c).OrgID, invitationID); err != nil {
+		return queryFailure(c, err, "Invitation not found", "Failed to revoke invitation")
 	}
-
-	if targetInvitation == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Invitation not found", nil)
-	}
-
-	// Revoke invitation (delete it)
-	if err := h.organizationQueries.DeleteOrganizationInvitation(c.Context(), orgID, targetInvitation.Email); err != nil {
-		log.Error().Err(err).Msg("Failed to revoke invitation")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to revoke invitation", nil)
-	}
-
 	return webutil.Response(c, fiber.StatusOK, "Invitation revoked successfully", nil)
 }

@@ -577,7 +577,29 @@
     "emailPlaceholder": "member@example.com",
     "viewerDescription": "Peut voir les documents et les soumissions",
     "memberDescription": "Peut créer et modifier des documents",
-    "adminDescription": "Peut gérer les membres et les paramètres de l'organisation"
+    "adminDescription": "Peut gérer les membres et les paramètres de l'organisation",
+    "alreadyMember": "Cette personne est déjà membre de l'organisation",
+    "emailNotConfigured": "Personne n'a été invité : l'e-mail n'est pas configuré sur le serveur. Contactez l'administrateur.",
+    "emailNotSent": "Personne n'a été invité : l'e-mail n'a pas pu être envoyé. Veuillez réessayer plus tard."
+  },
+  "invite": {
+    "title": "Invitation",
+    "loading": "Chargement de l'invitation...",
+    "invalid": "Cette invitation n'est plus valable : elle a expiré, a été révoquée ou a déjà servi. Demandez-en une nouvelle.",
+    "failed": "Impossible de charger l'invitation.",
+    "tryAgain": "Réessayer",
+    "invitedBy": "{name} vous invite dans l'organisation {organization}.",
+    "invited": "Vous êtes invité dans l'organisation {organization}.",
+    "role": "Votre rôle : {role}",
+    "sentTo": "L'invitation a été envoyée à {email}. Elle est valable jusqu'au {date}.",
+    "signInFirst": "Pour l'accepter, connectez-vous ou créez un compte avec cette adresse.",
+    "accept": "Accepter l'invitation",
+    "acceptError": "Impossible d'accepter l'invitation. Veuillez réessayer.",
+    "mismatch": "Vous êtes connecté en tant que {email}. Déconnectez-vous, puis connectez-vous avec l'adresse à laquelle l'invitation a été envoyée.",
+    "alreadyMember": "Vous êtes déjà membre de {organization}. Votre rôle ne change pas.",
+    "openApp": "Ouvrir goSign",
+    "signUpAccepted": "Vous faites maintenant partie de l'organisation. Connectez-vous pour l'ouvrir.",
+    "signUpMismatch": "L'invitation est destinée à {email} et reste ouverte. Pour l'accepter, connectez-vous avec cette adresse."
   },
   "editor": {
     "drawField": "Dessinez le champ {field} sur le document",

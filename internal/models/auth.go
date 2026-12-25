@@ -13,6 +13,9 @@ type SignUp struct {
 	Password  string `json:"password" validate:"required,min=8,bcrypt"`
 	FirstName string `json:"first_name" validate:"required,min=1,max=100"`
 	LastName  string `json:"last_name" validate:"required,min=1,max=100"`
+
+	// InvitationToken is from the link of an invitation. A bad one does not stop the sign-up.
+	InvitationToken string `json:"invitation_token"`
 }
 
 // ForgotPassword represents password reset request

@@ -152,11 +152,11 @@ func TestTenantUp_Invitations(t *testing.T) {
 		`SELECT id::text, email FROM organization_invitation i WHERE to_jsonb(i)::text LIKE '% token%'`)
 
 	invitation, err := NewOrganizationQueries(db.pool).GetOrganizationInvitation(t.Context(), "by bob token")
-	if err != nil || invitation == nil {
-		t.Fatalf("invitation by the old link = %v, %v", invitation, err)
+	if err != nil {
+		t.Fatalf("invitation by the old link: %v", err)
 	}
-	if invitation.ID != db.id("by bob") {
-		t.Errorf("old link opens invitation %s", invitation.ID)
+	if invitation.Email != "by bob@example.com" {
+		t.Errorf("old link opens the invitation of %s", invitation.Email)
 	}
 }
 

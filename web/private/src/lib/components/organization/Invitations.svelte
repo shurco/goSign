@@ -2,7 +2,7 @@
   /** The pending invitations of the current organization and the window to send one. For those who may manage members. */
   import { onMount } from "svelte";
   import { t } from "@/i18n/index.svelte";
-  import { apiDelete, apiGet, apiPost } from "@/services/api";
+  import { ApiError, apiDelete, apiGet, apiPost } from "@/services/api";
   import { formatDate } from "@/utils/time";
   import type { OrganizationInvitation } from "@/models";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
@@ -55,6 +55,20 @@
     }
   };
 
+  function inviteProblem(error: unknown): string {
+    if (!(error instanceof ApiError)) {
+      return t("organizationMembers.inviteError");
+    }
+    if (error.code === "already_member") {
+      return t("organizationMembers.alreadyMember");
+    }
+    if (error.code === "email_not_configured") {
+      return t("organizationMembers.emailNotConfigured");
+    }
+    // The mail server has refused the email.
+    return error.status === 502 ? t("organizationMembers.emailNotSent") : error.message;
+  }
+
   const handleInviteMember = async (formData: Record<string, unknown>) => {
     const email = String(formData.email || "").trim();
     const role = String(formData.role || "member");
@@ -76,36 +90,9 @@
       await loadInvitations();
       // Show success message
       alert(t("organizationMembers.invitationSent"));
-    } catch (error: any) {
+    } catch (error) {
       console.error("Failed to invite member:", error);
-      let errorMessage = t("organizationMembers.inviteError");
-
-      // Handle ApiError from apiPost
-      // ApiError has structure: { status: number, message: string }
-      // API response structure: { success: boolean, message: string, data: any }
-      if (error?.message) {
-        errorMessage = error.message;
-      } else if (error instanceof Error) {
-        errorMessage = error.message;
-      } else if (typeof error === "string") {
-        errorMessage = error;
-      } else if (error?.response?.data?.message) {
-        // Handle response data structure from webutil.Response
-        errorMessage = error.response.data.message;
-      } else if (error?.data?.message) {
-        // Alternative response structure
-        errorMessage = error.data.message;
-      }
-
-      console.error("Error details:", {
-        error,
-        message: errorMessage,
-        status: error?.status,
-        response: error?.response,
-        data: error?.data
-      });
-
-      alert(errorMessage);
+      alert(inviteProblem(error));
       // Don't close modal on error so user can retry
     }
   };

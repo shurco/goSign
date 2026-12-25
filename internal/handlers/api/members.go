@@ -15,12 +15,14 @@ import (
 // MemberHandler handles organization member-related requests
 type MemberHandler struct {
 	organizationQueries *queries.OrganizationQueries
+	mailer              InvitationMailer
 }
 
 // NewMemberHandler creates a new member handler
-func NewMemberHandler(organizationQueries *queries.OrganizationQueries) *MemberHandler {
+func NewMemberHandler(organizationQueries *queries.OrganizationQueries, mailer InvitationMailer) *MemberHandler {
 	return &MemberHandler{
 		organizationQueries: organizationQueries,
+		mailer:              mailer,
 	}
 }
 

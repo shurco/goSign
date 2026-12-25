@@ -17,19 +17,21 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/notification"
 )
 
 // accessApp is the app of the server with its database, and who sends the requests.
 type accessApp struct {
 	*fiber.App
-	pool *pgxpool.Pool
+	pool          *pgxpool.Pool
+	notifications *notification.Service
 }
 
 func newAccessApp(t *testing.T) accessApp {
 	t.Helper()
 
 	d := testDeps(t)
-	return accessApp{App: newApp(d), pool: d.pool}
+	return accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
 }
 
 // auth is a header that identifies the sender of a request.
@@ -105,9 +107,7 @@ func (a accessApp) organization(t *testing.T, role models.OrganizationRole) stri
 	if err := q.CreateOrganization(t.Context(), org, testutil.User1.ID); err != nil {
 		t.Fatalf("create organization: %v", err)
 	}
-	if err := q.AddOrganizationMember(t.Context(), org.ID, testutil.User2.ID, role); err != nil {
-		t.Fatalf("add member: %v", err)
-	}
+	a.addMember(t, org.ID, testutil.User2.ID, role)
 	return org.ID
 }
 

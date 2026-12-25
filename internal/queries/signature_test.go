@@ -10,11 +10,6 @@ import (
 	"testing"
 )
 
-// pending are the methods that still take no organization, by the task of plan 1A that converts them.
-var pending = map[int][]string{
-	9: {"OrganizationQueries.CreateOrganizationInvitation"},
-}
-
 // noOrganization are the methods that need no organization, by the reason.
 var noOrganization = map[string][]string{
 	"settings of the whole server": {
@@ -42,6 +37,7 @@ var noOrganization = map[string][]string{
 	"a signer has only the slug of the link":     {"SubmissionRepository.GetSubmitterBySlug"},
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
+		"UserQueries.CreateInvitedUser",
 	},
 	"a blob belongs to a template only after CreateStorageAttachment": {"TemplateQueries.CreateStorageBlob"},
 }
@@ -52,11 +48,6 @@ func TestQueries_OrgIDSecond(t *testing.T) {
 
 	listed := map[string]bool{}
 	for _, names := range noOrganization {
-		for _, name := range names {
-			listed[name] = true
-		}
-	}
-	for _, names := range pending {
 		for _, name := range names {
 			listed[name] = true
 		}

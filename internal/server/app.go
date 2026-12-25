@@ -19,6 +19,7 @@ import (
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/notification"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 	"github.com/shurco/gosign/pkg/webhook"
 )
@@ -26,10 +27,11 @@ import (
 // deps is what the app needs from outside. Run fills it from the environment,
 // tests from a test database.
 type deps struct {
-	cfg       *config.Config
-	pool      *pgxpool.Pool
-	worker    workerv1.WorkerServiceClient // nil disables worker-backed features
-	assetsDir string                       // fonts and images for certificate rendering
+	cfg           *config.Config
+	pool          *pgxpool.Pool
+	worker        workerv1.WorkerServiceClient // nil disables worker-backed features
+	assetsDir     string                       // fonts and images for certificate rendering
+	notifications *notification.Service
 }
 
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
@@ -46,14 +48,14 @@ func newApp(d deps) *fiber.App {
 	// Initialize submission repository and service
 	submissionRepo := queries.NewSubmissionRepository(d.pool)
 
-	notificationService := initNotificationService(settingQueries)
-	public.SetAuthMailer(services.NewAuthMailer(notificationService, d.cfg.AppURL))
+	authMailer := services.NewAuthMailer(d.notifications, d.cfg.AppURL)
+	public.SetAuthMailer(authMailer)
 
 	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
 	webhookQueries := queries.NewWebhookQueries(d.pool)
 	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second))
 
-	submissionService := submission.NewService(submissionRepo, notificationService, webhookNotifier)
+	submissionService := submission.NewService(submissionRepo, d.notifications, webhookNotifier)
 
 	// web init
 	app := fiber.New(fiber.Config{
@@ -96,18 +98,18 @@ func newApp(d deps) *fiber.App {
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries),
 		Webhooks:       api.NewWebhookHandler(webhookQueries),
-		Settings:       api.NewSettingsHandler(notificationService, d.worker, settingQueries),
+		Settings:       api.NewSettingsHandler(d.notifications, d.worker, settingQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
 		Events:         api.NewEventHandler(d.pool),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
-		Members:        api.NewMemberHandler(organizationQueries),
+		Members:        api.NewMemberHandler(organizationQueries, authMailer),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
 		Users:          api.NewUserHandler(userQueries),
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, notificationService, completedDoc, geoLocator, webhookNotifier),
+		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, d.notifications, completedDoc, geoLocator, webhookNotifier),
 		Embed:          public.NewEmbedHandler(submissionRepo),
 	}
 
