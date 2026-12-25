@@ -32,14 +32,19 @@ go test ./internal/handlers/public/ -bench=. -benchmem
 
 Database-backed tests connect to a dedicated PostgreSQL at `localhost:5453` (user `postgres`, password `password`, see `internal/testutil/db.go`). When it is not reachable, those tests are **skipped** with a `skip: pgtestdb unavailable` message — unit tests still run.
 
-Start it locally with Docker:
+Start it together with the test Redis (below):
 
 ```bash
-docker run -d --name gosign-test-db \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=password \
-  -p 5453:5432 postgres:18-alpine
+docker compose -f compose.dev.yaml up -d --wait pgtestdb testredis
 ```
+
+Stop both when you no longer need them. This removes the two containers and their test data and leaves the other services alone:
+
+```bash
+docker compose -f compose.dev.yaml rm -sfv pgtestdb testredis
+```
+
+Both services have the `test` profile, so `docker compose -f compose.dev.yaml up` does not start them.
 
 Each test gets its own database clone with:
 - all migrations from `migrations/` applied
@@ -49,13 +54,7 @@ No manual migration step is needed for tests.
 
 ### Test Redis
 
-Most tests use an in-memory stub (`testutil.UseRedis`). The ones that depend on Redis itself, such as the single use of a refresh token, call `testutil.NewTestRedis` and connect to `127.0.0.1:6390` with the password `stand`. Without it they are **skipped** locally and **fail** when `CI=true`.
-
-```bash
-docker run -d --name gosign-test-redis \
-  -p 127.0.0.1:6390:6379 redis:7-alpine \
-  redis-server --requirepass stand
-```
+Most tests use an in-memory stub (`testutil.UseRedis`). The ones that depend on Redis itself, such as the single use of a refresh token, call `testutil.NewTestRedis` and connect to `127.0.0.1:6390` with the password `stand`. Without it they are **skipped** locally and **fail** when `CI=true`. The command in "Test Database" starts it.
 
 ### Frontend (Svelte)
 
