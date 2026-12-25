@@ -100,7 +100,7 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 ### Email
 
-The worker sends the emails, so keep it running next to the server. Without it they wait in the database. If the mail server is down or refuses the settings, the worker tries again up to six times within about 31 hours. After that a server administrator can list the failed emails and send them again, see `/v1/server/jobs` in the [API](#api).
+The [worker](#what-needs-the-worker) sends the emails. If the mail server is down or refuses the settings, the worker tries again up to six times, the last time 31 to 38 hours after the first attempt. If the server refuses the recipient or the message with a `5xx` answer, there is no second attempt. A server administrator can list the emails that failed for good and send them again, see `/v1/server/jobs` in the [API](#api).
 
 Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset, a change of the email address and invitations to an organization answer `503`.
 
@@ -122,19 +122,35 @@ An empty password field means the saved password, in a test and when you save. T
 
 ### Webhooks
 
-The worker sends every event as a `POST` with a JSON body:
+goSign sends two events, `submission.completed` and `submission.created`. The settings page offers more, but nothing sends those yet. An event is a `POST` with a JSON body:
 
 ```json
 {"id": "0197…", "type": "submission.completed", "timestamp": "2026-12-25T10:00:00Z", "data": {"submission_id": "…"}}
 ```
 
-`X-Webhook-Signature` is the HMAC-SHA256 of the body in hex, made with the secret of the webhook. Check it before you read the body. `X-Webhook-Delivery` has the same `id` as the body. An event can arrive twice, so remember the ids that you have processed.
+`X-Webhook-Signature` is the HMAC-SHA256 of the body in hex, made with the secret of the webhook. If you create a webhook without a secret, goSign makes one and shows it once. Check the signature before you read the body. `X-Webhook-Delivery` has the same `id` as the body. An event can arrive twice, so remember the ids that you have processed.
 
-Answer with a 2xx status within 10 seconds. After any other answer, or none, the worker tries again up to six times within about 31 hours. Two answers end the delivery at once: a redirect, which goSign does not follow, and `410`, which also disables the webhook. After ten failed deliveries in a row the webhook is disabled too.
+Answer with a 2xx status within 10 seconds. After any other answer, or none, the worker tries again as often as for an [email](#email). Two answers end the delivery at once: a redirect, which goSign does not follow, and `410`, which also disables the webhook. After ten failed deliveries in a row the webhook is disabled too.
+
+A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker makes two deliveries at a time for all organizations together, so receivers that do not answer delay the webhooks of others. More worker replicas help.
+
+### Secrets in the database
+
+`GOSIGN_SECRET_KEY` encrypts these values with AES-256-GCM:
+
+- the SMTP password, the Twilio token, the secret key of the storage and the MaxMind license key
+- the secrets of the webhooks
+- the two-factor secrets of the users
+
+Passwords of users, API keys, and the tokens in the links for email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes.
+
+The rest is not encrypted: names, addresses, what signers filled in, the signing links and the waiting webhooks in the database, and the documents on the disk. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
+
+goSign has no command that changes the key. With a new key you go through the steps for a lost one below.
 
 ### Secrets that cannot be read
 
-goSign encrypts the SMTP password and the other secrets in the database with `GOSIGN_SECRET_KEY`. It cannot read a secret if the key is lost, or if the secret was stored before goSign encrypted them. The log names the table and the record.
+goSign cannot read a secret if the key is lost, or if the secret was stored before goSign encrypted them. The log names the table and the record.
 
 If you have the old key, set it in `.env` and start the server and the worker again. If the key is lost, put a new one into `.env` and delete the record that goSign checks the key with:
 
@@ -162,7 +178,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | Service | Image | Purpose |
 | --- | --- | --- |
 | `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
-| `worker` | `ghcr.io/shurco/gosign-worker` | Emails, webhooks and background maintenance |
+| `worker` | `ghcr.io/shurco/gosign-worker` | Emails, SMS, webhooks and background maintenance |
 | `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
@@ -175,6 +191,16 @@ Migrations run on every start. To run them by hand:
 docker compose run --rm migrate                       # up
 GOOSE_COMMAND=status docker compose run --rm migrate  # status
 ```
+
+### What needs the worker
+
+- All emails, SMS and webhooks, except the test buttons of the settings. The server puts them into a queue in PostgreSQL and the worker sends them. While no worker runs they wait there, and nobody sees an error: sign-up and invitations look successful, but no email comes. `/health` then answers `"jobs": "delayed"` after a minute.
+- The location of a signer. The page with the list of signers leaves it out if the worker does not answer.
+- The Adobe trust lists and the GeoLite2 database, which the worker downloads.
+
+Signing, the web app and the rest of the API work without it. The queue sends a message at least once: if a worker is killed right after sending, the message can go out twice.
+
+For more messages at a time, start more replicas with `docker compose up -d --scale worker=3`.
 
 ## Upgrading
 
@@ -214,11 +240,21 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
-`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). Enter the SMTP password, the Twilio token, the storage key, the MaxMind key and the webhook secrets again after the upgrade: goSign does not use the ones that were stored without encryption. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset and email verification that were sent before stop working.
+`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). Enter the [secrets](#secrets-in-the-database) of the server and of the webhooks again after the upgrade: goSign does not use those that were stored without encryption. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
+
+When you enter the SMTP password, check the encryption and the sign-in on the same page. Settings from before this choice existed count as STARTTLS with PLAIN.
 
 The copy of `.env` in the backup above was made before you added the key, so save the key separately. Later copies of `.env` contain it: do not keep them together with a dump of the database.
 
-The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it. If you have your own compose file or start the binaries yourself, add it.
+The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it.
+
+The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and ten failures in a row disable a webhook.
+
+If you do not use our `compose.yaml` and nginx template, change your own setup too:
+
+- Start the worker with the same `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_POSTGRES_URL`, `GOSIGN_APP_URL` and `GOSIGN_ALLOWED_PRIVATE_NETS` as the server.
+- Set `GOSIGN_TRUSTED_PROXIES` to the address of your proxy, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx). Otherwise every signer has the address of the proxy in the signing history, and all visitors share one [request limit](docs/API_AUTHENTICATION.md#rate-limiting).
+- Keep signing links out of the access log of your proxy: whoever reads one can open the document. `docker/nginx/default.conf.template` shows how with `map` and `log_format`.
 
 Only administrators can open the server settings now. An installation that already has users does not get an administrator automatically, so use [`make-admin`](#first-user-and-administrators).
 
@@ -234,6 +270,8 @@ After the start:
 - PostgreSQL logs a warning for memberships, invitations, favorites and MaxMind keys that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`.
 
 The migration `20261225000005_mail_templates` removes the built-in email templates from the database, because their texts are part of the program now. Templates of organizations stay. If the table has a template that belongs to no organization and did not come with goSign, the migration stops, and the message tells how to find it.
+
+The migration `20261225000006_notification` removes the table `notification`, which no version of goSign has written to. If it has rows, the migration stops and changes nothing.
 
 The migration `20261225000008_geolocation_url` removes the built-in download address of the GeoLite2 database, `https://git.io/GeoLite2-City.mmdb`. If you did not enter your own URL or a MaxMind license key, the database is no longer updated. Enter one of them under `/admin/settings/geolocation`.
 
@@ -281,7 +319,7 @@ These answers changed:
 | API keys, webhooks, `GET /v1/submissions/:id` | `account_id` is now `organization_id` |
 | `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
 | `DELETE /v1/templates/:id` | Works. Submissions that were made from the template still open |
-| Webhooks | Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and an answer other than 2xx, 3xx and 410 is repeated for about 31 hours |
+| Webhooks | Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx, 3xx and 410, see [Webhooks](#webhooks) |
 | `GET /v1/signing-links`, `/v1/signing-links/:id`, `/v1/submitters/:id` | A viewer gets no signing links and no `slug` |
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
@@ -293,6 +331,32 @@ These answers changed:
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
 An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object.
+
+### Back to the version before
+
+An old version cannot work with the new database, so go back with the backup from the first block. Everything that happened after the upgrade is lost. The steps are for a backup of PostgreSQL 18.
+
+Get the old code and build its images. Then restore the settings, the database and the files:
+
+```bash
+(
+set -e
+grep -q 'PostgreSQL database dump complete' ../gosign-backup/gosign.sql
+tar -tzf ../gosign-backup/files.tar.gz > /dev/null
+cp ../gosign-backup/env .env
+docker compose stop gosign worker
+docker compose up -d --wait postgres
+docker compose exec -T postgres dropdb -U goSign --force goSign
+docker compose exec -T postgres createdb -U goSign goSign
+docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 --single-transaction \
+  -U goSign -d goSign < ../gosign-backup/gosign.sql > /dev/null
+docker compose run -T --rm --no-deps --user root --entrypoint tar gosign \
+  -xz -C /app < ../gosign-backup/files.tar.gz
+echo done
+)
+```
+
+Leave the word `worker` out if the old version has no such service. After `done`, start the old version with `docker compose up -d --remove-orphans` and `docker compose restart nginx`.
 
 ### PostgreSQL 17 to 18
 
@@ -401,7 +465,7 @@ go build -o bin/gosign-server ./cmd/server
 
 The server keeps uploaded and finished files next to its binary, so here they are in `bin/`. With `go run`, that is a temporary folder: set `GOSIGN_DATA_DIR` to an absolute path if you prefer `go run`.
 
-The worker sends the emails and webhooks and finds a signer's location from the IP address. Build it with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment. The rest works without it.
+Build the worker with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment, if you work on something that [needs it](#what-needs-the-worker).
 
 `compose.dev.yaml` also has Mailpit, which shows the emails at http://localhost:8025 and delivers nothing. In the SMTP settings enter the port 1025, the encryption None and the sign-in None.
 
@@ -582,7 +646,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | PATCH, DELETE | `/v1/settings/api/:id` | Enable, disable or delete an API key |
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks. Only the answer to the creation has the secret |
 | GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. `secret_set` tells whether it has a secret |
-| GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. They are saved, but not shown to signers |
+| GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. The [emails to signers](docs/WHITE_LABEL.md) use some of them, the signing page does not |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
 | PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder` or `completed` in one language, or go back to the built-in one |
@@ -605,7 +669,7 @@ To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 ## Architecture
 
 - `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk, so run one instance.
-- `gosign-worker` sends the emails and webhooks from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/admin/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
+- `gosign-worker` [sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/admin/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
 - PostgreSQL holds the data, Redis the refresh tokens and the counters of the request limits. While Redis is down, nobody can sign in, and the limits do not work.
 
@@ -662,7 +726,7 @@ None of this works from end to end yet. Some items already have code or endpoint
 - [ ] Sign-in with Google and GitHub
 - [ ] Embedded signing with a JavaScript SDK
 - [ ] More webhook events
-- [ ] White label and custom email templates
+- [ ] White label
 - [ ] 14 languages on the signing page, right-to-left text
 - [ ] Calculated fields
 - [ ] File storage in S3, Google Cloud Storage and Azure

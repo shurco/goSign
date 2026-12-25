@@ -283,7 +283,7 @@ The last two rows count every group of routes apart: `/v1/templates` has its own
 
 A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client.
 
-A successful sign-in clears the failures of the first row. A password reset clears both counters of failed sign-ins. After 50 failures the account still accepts sign-ins from the addresses of its last two sign-ins.
+A successful sign-in clears the failures of the first row. A password reset clears both counters of failed sign-ins. After 50 failures the account still accepts sign-ins from the clients of its last two sign-ins.
 
 ### Response When Limit Exceeded
 
@@ -490,6 +490,9 @@ This needs no login, because the link may be opened in another browser. All sess
 | `password_not_set` | Change of the password or the email address: the account has no password yet |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
 | `webhook_url_forbidden` | Creating or changing a webhook: the address is not `http` or `https`, has a user name or a password, or leads into the internal network |
+| `smtp_auth_insecure` | Saving or testing the email settings: a password without encryption |
+| `smtp_password_required` | Saving the email settings: the host or the port has changed, and the password is missing |
+| `smtp_failed` | Test email: `data.stage` has the step that failed, `data.error` the answer of the mail server |
 | `email_template_invalid` | Replacing the text of an email: it has a mistake. The message names it, with the line if there is one |
 | `email_template_protected` | Replacing or restoring an email for signing in: its text cannot be changed |
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |

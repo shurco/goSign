@@ -112,13 +112,13 @@ goSign does not send `reminder` yet. The test email of the settings and the SMS 
 3. The text of the organization in its own language, if goSign has no emails in the language of the recipient.
 4. The built-in English text.
 
-If the language of the recipient is not known, the language of the organization takes its place. `en-US` counts as `en`. The frame has the language of the text.
+If the language of the recipient is not known, the language of the organization takes its place. For a signer it is known only if `POST /v1/signing-links` had `locale`. The web app does not send it, and `POST /v1/submissions/bulk` does not take it. `en-US` counts as `en`. The frame has the language of the text.
 
 ### Writing a template
 
 Owners and administrators change the texts at `/settings/email/templates`, API keys with `PUT /v1/settings/email/templates/:name?locale=`. `DELETE` on the same address brings back the built-in text.
 
-The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The frame is a whole HTML page with `{{template "content" .}}` in the place of the text. This place must be visible and outside of every `{{if}}`. An `invitation` and a `reminder` need `{{.SigningLink}}`, also when the other variables are empty. An empty subject means the built-in one.
+The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The frame is a whole HTML page with `{{template "content" .}}` in the place of the text. This place must be visible and outside of every `{{if}}`. An `invitation` and a `reminder` need `{{.SigningLink}}`, also when the other variables are empty. The link must stand there as it is: inside the address of a click tracker, such as `https://track.example/?u={{.SigningLink}}`, it does not count. An empty subject means the built-in one.
 
 ```html
 {{define "content"}}

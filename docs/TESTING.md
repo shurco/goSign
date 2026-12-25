@@ -54,7 +54,7 @@ No manual migration step is needed for tests.
 
 ### Test Redis
 
-Most tests use an in-memory stub (`testutil.UseRedis`). The ones that depend on Redis itself, such as the single use of a refresh token, call `testutil.NewTestRedis` and connect to `127.0.0.1:6390` with the password `stand`. Without it they are **skipped** locally and **fail** when `CI=true`. The command in "Test Database" starts it.
+Most tests use an in-memory stub (`testutil.UseRedis`). The ones that depend on Redis itself, such as the request limits and the single use of a refresh token, call `testutil.NewTestRedis` and connect to `127.0.0.1:6390` with the password `stand`. Without it they are **skipped** locally and **fail** when `CI=true`. The command in "Test Database" starts it.
 
 ### Frontend (Svelte)
 
