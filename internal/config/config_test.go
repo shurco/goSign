@@ -140,6 +140,8 @@ func TestConfig_BadTrustedProxy(t *testing.T) {
 		{"10.21.0.2:80", nil},
 		{"10.21.0.2, 10.21.0.300", nil},
 		{"::ffff:10.21.0.0/112", nil}, // would match no address
+		{"0.0.0.0/0", nil},            // everybody could forge the address
+		{"10.21.0.2, ::/0", nil},
 		{"", []string{}},
 		{" 10.21.0.2 ,,2001:DB8::1, 192.0.2.0/24,2001:db8:a::/48", []string{"10.21.0.2/32", "2001:db8::1/128", "192.0.2.0/24", "2001:db8:a::/48"}},
 		{"::ffff:10.21.0.2", []string{"10.21.0.2/32"}},
