@@ -280,7 +280,7 @@ func TestRoutes_BadUUID404(t *testing.T) {
 	for i, r := range privateRoutes {
 		s := stands[i]
 		objects := r.objects()
-		if strings.Contains(r.path, "{token}") {
+		if strings.Contains(r.body, "{token}") {
 			objects = append(objects, "{token}")
 		}
 		for _, object := range objects {

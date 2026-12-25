@@ -107,7 +107,7 @@ func (h *EmailTemplateHandler) respond(c fiber.Ctx, name, locale, message string
 // @Description Returns the text that the organization sends in the language: its own one or the built-in one
 // @Tags email-templates
 // @Produce json
-// @Param name path string true "Email: base, invitation, reminder, completed, verify_email, password_reset, change_email or org_invite"
+// @Param name path string true "Email: base, invitation, reminder, completed, verify_email, password_reset, change_email, org_invite or email_changed"
 // @Param locale query string true "Language: en, ru, es, fr, de, it or pt"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any

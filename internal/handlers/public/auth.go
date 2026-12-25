@@ -98,36 +98,6 @@ func SignUp(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, message, data)
 }
 
-// VerifyEmail handles email verification
-func VerifyEmail(c fiber.Ctx) error {
-	token := c.Query("token")
-	if token == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Token is required", nil)
-	}
-
-	ctx := c.Context()
-
-	userID, err := queries.DB.ValidateEmailVerificationToken(ctx, token)
-	if err != nil {
-		return errLinkInvalid
-	}
-
-	// Mark email as verified
-	if err := queries.DB.MarkEmailAsVerified(ctx, userID); err != nil {
-		logging.Log.Err(err).Send()
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	// Mark token as used
-	if err := queries.DB.MarkEmailVerificationTokenAsUsed(ctx, token); err != nil {
-		logging.Log.Err(err).Msg("Failed to mark token as used")
-	}
-
-	logging.Log.Info().Str("user_id", userID).Msg("Email verified successfully")
-
-	return webutil.Response(c, fiber.StatusOK, "Email verified successfully", nil)
-}
-
 // comparePasswords is replaced by tests to see what SignIn compares.
 var comparePasswords = password.ComparePasswords
 

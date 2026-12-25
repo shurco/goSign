@@ -2,6 +2,7 @@
   import { t, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
   import { apiPatch } from "@/services/api";
+  import ChangeEmail from "./ChangeEmail.svelte";
 
   const locales = SUPPORTED_LOCALES;
 
@@ -44,4 +45,6 @@
       {/each}
     </div>
   </FormControl>
+
+  <ChangeEmail />
 </div>

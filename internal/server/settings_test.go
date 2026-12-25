@@ -260,7 +260,7 @@ func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	// Signing in never depends on an organization.
 	owner = app.asKey(t, testutil.AdminUser.OrganizationID) // a user cannot send so many requests
 	before := app.settingsData(t)
-	for _, name := range []string{"verify_email", "password_reset", "change_email", "org_invite"} {
+	for _, name := range []string{"verify_email", "password_reset", "change_email", "org_invite", "email_changed"} {
 		address := "/v1/settings/email/templates/" + name + "?locale=en"
 		app.assert(t, owner, http.MethodPut, address, body("stolen"), http.StatusConflict, "email_template_protected")
 		app.assert(t, owner, http.MethodDelete, address, "", http.StatusConflict, "email_template_protected")

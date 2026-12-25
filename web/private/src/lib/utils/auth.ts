@@ -356,12 +356,12 @@ type PairAnswer = { outcome: "stored" | "replaced" | "lost"; data: any } | { out
 /**
  * Send a request that answers with a pair for another organization of the user, and store the pair.
  */
-async function requestPair(path: string): Promise<PairAnswer> {
+async function requestPair(path: string, body: object = {}): Promise<PairAnswer> {
   const refreshToken = localStorage.getItem("refresh_token") ?? "";
   const response = await fetchWithAuth(apiUrl(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: refreshToken })
+    body: JSON.stringify({ ...body, refresh_token: refreshToken })
   });
   if (!response.ok) {
     const { code } = await response.json().catch(() => ({}));
@@ -415,7 +415,7 @@ export async function switchOrganization(organizationId: string): Promise<boolea
 export async function acceptInvitation(
   token: string
 ): Promise<{ joined: true; opened: boolean; alreadyMember: boolean } | { joined: false; code?: string }> {
-  const answer = await requestPair(`/invitations/${encodeURIComponent(token)}/accept`);
+  const answer = await requestPair("/invitations/accept", { token });
   if (answer.outcome === "refused") {
     return { joined: false, code: answer.code };
   }

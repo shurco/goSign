@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,7 +54,7 @@ func TestInvitationHandler(t *testing.T) {
 		app := fiber.New()
 		setupInvRoutes(app)
 
-		req := httptest.NewRequest(http.MethodPost, "/invitations/"+token+"/accept", nil)
+		req := httptest.NewRequest(http.MethodPost, "/invitations/accept", strings.NewReader(`{"token":"`+token+`"}`))
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -63,19 +64,18 @@ func TestInvitationHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("AcceptInvitation empty token path returns 404 (route not matched)", func(t *testing.T) {
+	t.Run("AcceptInvitation without a token returns 400", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		setupInvRoutes(app)
 
-		// Some routers capture empty segments as empty param; try the documented plan path style.
-		req := httptest.NewRequest(http.MethodPost, "/invitations//accept", nil)
+		req := httptest.NewRequest(http.MethodPost, "/invitations/accept", strings.NewReader(`{}`))
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
-		if resp.StatusCode != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
 		}
 	})
 
@@ -84,7 +84,7 @@ func TestInvitationHandler(t *testing.T) {
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		setupInvRoutes(app)
 
-		req := httptest.NewRequest(http.MethodPost, "/invitations/invalid-token/accept", nil)
+		req := httptest.NewRequest(http.MethodPost, "/invitations/accept", strings.NewReader(`{"token":"invalid-token"}`))
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -98,7 +98,7 @@ func TestInvitationHandler(t *testing.T) {
 		app := fiber.New()
 		setupInvRoutes(app)
 
-		req := httptest.NewRequest(http.MethodGet, "/invitations/bad-token", nil)
+		req := httptest.NewRequest(http.MethodPost, "/invitations/preview", strings.NewReader(`{"token":"bad-token"}`))
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -114,7 +114,7 @@ func TestInvitationHandler(t *testing.T) {
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		setupInvRoutes(app)
 
-		req := httptest.NewRequest(http.MethodGet, "/invitations/"+token, nil)
+		req := httptest.NewRequest(http.MethodPost, "/invitations/preview", strings.NewReader(`{"token":"`+token+`"}`))
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -130,7 +130,7 @@ func TestInvitationHandler(t *testing.T) {
 		app.Use(middleware.Protected())
 		setupInvRoutes(app)
 
-		req := httptest.NewRequest(http.MethodPost, "/invitations/"+token+"/accept", nil)
+		req := httptest.NewRequest(http.MethodPost, "/invitations/accept", strings.NewReader(`{"token":"`+token+`"}`))
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -20,8 +19,8 @@ const (
 	signUpBody  = `{"email":"new@example.com","password":"SecureP@ss1","first_name":"New","last_name":"User"}`
 	signInBody  = `{"email":"new@example.com","password":"SecureP@ss1"}`
 
-	verifyLink    = "/auth/verify-email?token="
-	resetLink     = "/auth/password/reset?token="
+	verifyLink    = "/auth/verify-email#token="
+	resetLink     = "/auth/password/reset#token="
 	forgotMessage = "If the email exists, a password reset link has been sent"
 )
 
@@ -44,13 +43,8 @@ func assertSent(t *testing.T, m *mailbox.Mailbox, want int) {
 func verifyEmailStatus(t *testing.T, token string) int {
 	t.Helper()
 
-	app := setupTestApp()
-	app.Get("/", VerifyEmail)
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/?token="+token, nil), testutil.WaitForHandler)
-	if err != nil {
-		t.Fatalf("app.Test: %v", err)
-	}
-	return resp.StatusCode
+	status, _ := postJSON(t, VerifyEmail, `{"token":"`+token+`"}`)
+	return status
 }
 
 // ageJobs lets a minute pass for the limit of one email a minute.

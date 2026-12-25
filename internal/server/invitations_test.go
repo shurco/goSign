@@ -15,13 +15,20 @@ import (
 	"github.com/shurco/gosign/internal/testutil/mailbox"
 )
 
-const invitePath = membersPath + "/invitations"
+const (
+	invitePath  = membersPath + "/invitations"
+	previewPath = "/v1/invitations/preview"
+	acceptPath  = "/v1/invitations/accept"
+)
+
+// tokenBody is a request with the token from the link of an email.
+func tokenBody(token string) string { return fmt.Sprintf(`{"token":%q}`, token) }
 
 // invitationToken returns the token of the invitation in the only new email, which must be to the address.
 func invitationToken(t *testing.T, m *mailbox.Mailbox, email string) string {
 	t.Helper()
 
-	token := m.One(t, strings.ToLower(strings.TrimSpace(email))).Link(t, "/invite/")
+	token := m.One(t, strings.ToLower(strings.TrimSpace(email))).Link(t, inviteLink)
 	if len(token) != 64 {
 		t.Fatalf("token = %q", token)
 	}
@@ -42,7 +49,7 @@ func (a accessApp) invite(t *testing.T, m *mailbox.Mailbox, sender auth, email, 
 
 func (a accessApp) accept(t *testing.T, s session, token string) answer {
 	t.Helper()
-	return a.send(t, s.auth(), http.MethodPost, "/v1/invitations/"+token+"/accept", fmt.Sprintf(`{"refresh_token":%q}`, s.Refresh))
+	return a.send(t, s.auth(), http.MethodPost, acceptPath, fmt.Sprintf(`{"token":%q,"refresh_token":%q}`, token, s.Refresh))
 }
 
 func (a accessApp) signUp(t *testing.T, email, invitation string) answer {
@@ -88,9 +95,8 @@ func inviteStand(t *testing.T) (app accessApp, m *mailbox.Mailbox, org string, o
 func TestInvite_AcceptExistingUser(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
 	token := app.invite(t, mail, owner, " User2@GoSign.local ", "viewer")
-	path := "/v1/invitations/" + token
 
-	preview := app.send(t, auth{}, http.MethodGet, path, "")
+	preview := app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token))
 	for key, want := range map[string]any{
 		"organization_name": "Acme", "role": "viewer", "invited_by": testutil.User1.Name, "email": testutil.User2.Email,
 	} {
@@ -102,8 +108,8 @@ func TestInvite_AcceptExistingUser(t *testing.T) {
 		}
 	}
 
-	app.assert(t, auth{}, http.MethodPost, path+"/accept", "", http.StatusUnauthorized, "unauthorized")
-	app.assert(t, app.asKey(t, org), http.MethodPost, path+"/accept", "", http.StatusForbidden, "forbidden")
+	app.assert(t, auth{}, http.MethodPost, acceptPath, tokenBody(token), http.StatusUnauthorized, "unauthorized")
+	app.assert(t, app.asKey(t, org), http.MethodPost, acceptPath, tokenBody(token), http.StatusForbidden, "forbidden")
 
 	s := app.signIn(t, testutil.User2.Email, user2Password)
 	got := app.accept(t, s, token)
@@ -119,7 +125,7 @@ func TestInvite_AcceptExistingUser(t *testing.T) {
 	}
 
 	assertAnswer(t, "second use", app.accept(t, joined, token), http.StatusNotFound, "invitation_invalid")
-	app.assert(t, auth{}, http.MethodGet, path, "", http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusNotFound, "invitation_invalid")
 }
 
 // Who has become a member in another way keeps the role, and the link stops working.
@@ -154,7 +160,7 @@ func TestInvite_SignUpVerifies(t *testing.T) {
 	if sent := mail.RunIn(t, time.Hour); len(sent) != 0 {
 		t.Errorf("sent %+v, want no email", sent)
 	}
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusNotFound, "invitation_invalid")
 }
 
 // kelvinEmail has the Kelvin sign, which Unicode turns into the k of another address in lower case.
@@ -174,14 +180,14 @@ func TestInvite_SignUpOtherEmail(t *testing.T) {
 		{kelvinEmail, app.invite(t, mail, owner, "mike@example.com", "member"), "invitation_email_mismatch"},
 	} {
 		assertData(t, tt.email, app.signUp(t, tt.email, tt.token), "invitation", tt.want)
-		mail.One(t, tt.email).Link(t, "/auth/verify-email?token=")
+		mail.One(t, tt.email).Link(t, verifyLink)
 		assertAnswer(t, tt.email, app.trySignIn(t, tt.email, "SecureP@ss1", ""), http.StatusBadRequest, "email_not_verified")
 		if role := app.role(t, org, tt.email); role != "" {
 			t.Errorf("%s has become %s", tt.email, role)
 		}
 	}
 	assertData(t, "sign-up without a token", app.signUp(t, "plain@example.com", ""), "invitation", nil)
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusOK, "")
 }
 
 func TestInvite_EmailMismatch(t *testing.T) {
@@ -379,14 +385,14 @@ func TestInvite_NotSent(t *testing.T) {
 	if sent := mail.Run(t); len(sent) != 0 {
 		t.Fatalf("sent %+v without a mail server", sent)
 	}
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+old, "", http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(old), http.StatusOK, "")
 	mail.Up(t)
 	sent := mail.RunIn(t, time.Minute)
 	if len(sent) != 1 {
 		t.Fatalf("emails = %+v, want one", sent)
 	}
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+old, "", http.StatusNotFound, "invitation_invalid")
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+sent[0].Link(t, "/invite/"), "", http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(old), http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(sent[0].Link(t, inviteLink)), http.StatusOK, "")
 }
 
 // A double click is one email, and the invitation of the second click still has its job.
@@ -400,7 +406,7 @@ func TestInvite_DoubleClick(t *testing.T) {
 	if sent := mail.Run(t); len(sent) != 0 {
 		t.Errorf("sent %+v again", sent)
 	}
-	assertData(t, "the link", app.send(t, auth{}, http.MethodGet, "/v1/invitations/"+token, ""), "role", "viewer")
+	assertData(t, "the link", app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token)), "role", "viewer")
 }
 
 // The email proves who owns the address, so nothing but the email may have the token.
@@ -411,10 +417,10 @@ func TestInvite_TokenNeverReturned(t *testing.T) {
 	token := invitationToken(t, mail, "new@example.com")
 	answers["list"] = app.send(t, owner, http.MethodGet, invitePath, "")
 	answers["members"] = app.send(t, owner, http.MethodGet, membersPath, "")
-	answers["preview"] = app.send(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "")
+	answers["preview"] = app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token))
 	answers["wrong address"] = app.accept(t, issue(t, ""), token)
 	answers["sign-up"] = app.signUp(t, "new@example.com", token)
-	answers["used"] = app.send(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "")
+	answers["used"] = app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token))
 	for name, got := range answers {
 		if strings.Contains(got.body, token) || strings.Contains(got.body, "token") {
 			t.Errorf("%s: the answer has a token: %s", name, got.body)

@@ -18,6 +18,11 @@ export function forgetInvitation(): void {
   localStorage.removeItem(KEY);
 }
 
+/** Where a person goes after signing in: back to the open invitation if there is one. */
+export function pageAfterSignIn(): string {
+  return openInvitation() ? "/invite" : "/dashboard";
+}
+
 export function openInvitation(): OpenInvitation | null {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? "null");

@@ -55,7 +55,21 @@
     "dontHaveAccount": "Don't have an account?",
     "firstName": "First Name",
     "lastName": "Last Name",
-    "confirmPassword": "Confirm Password"
+    "confirmPassword": "Confirm Password",
+    "linkIncomplete": "This link is not complete. Open the link from the email again, or ask for a new one.",
+    "linkInvalid": "This link does not work any more: it has expired, was already used or a newer one has replaced it.",
+    "linkFailed": "The request has failed. Please try again.",
+    "verifyEmailTitle": "Email verification",
+    "verifyEmailText": "Confirm that this email address is yours.",
+    "verifyEmailAction": "Verify the address",
+    "verifyEmailDone": "Your email address is verified. You can sign in now.",
+    "changeEmailTitle": "New email address",
+    "changeEmailText": "From now on you will sign in to goSign with this address. All your open sessions will end.",
+    "changeEmailAction": "Use this address",
+    "changeEmailDone": "Your email address has changed. Sign in with the new one.",
+    "changeEmailTaken": "Another account uses this address by now. Your address has not changed.",
+    "callbackLoading": "Signing in...",
+    "callbackFailed": "The sign-in has failed. Please try again."
   },
   "template": {
     "create": "Create Template",
@@ -440,7 +454,15 @@
     "sourceUrl": "URL",
     "unknownSource": "Unknown",
     "savedKeyLabel": "Saved key",
-    "deleteKey": "Delete key"
+    "deleteKey": "Delete key",
+    "changeEmail": "Change email address",
+    "currentEmail": "Your address now: {email}",
+    "newEmail": "New email address",
+    "changeEmailSent": "If no other account uses {email}, we have sent a link there. It works for 24 hours. Your address stays the same until you confirm the new one.",
+    "changeEmailInvalid": "Enter a valid address that is not your present one.",
+    "changeEmailNotConfigured": "The address cannot be changed: email is not configured on the server. Contact the administrator.",
+    "changeEmailWrongPassword": "The password is wrong.",
+    "changeEmailNoPassword": "Your account has no password yet. Sign out and set one with \"Forgot Password?\" on the sign-in page."
   },
   "errors": {
     "generic": "An error occurred",

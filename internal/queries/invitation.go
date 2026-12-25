@@ -67,7 +67,7 @@ type InvitationLink struct {
 // RenewInvitationToken makes a new link for the invitation. The one before stops working. It gives
 // ErrInvitationInvalid if the invitation is not open any more.
 func (q *OrganizationQueries) RenewInvitationToken(ctx context.Context, invitationID string) (*InvitationLink, error) {
-	token, err := generateSecureToken(32)
+	token, err := generateSecureToken()
 	if err != nil {
 		return nil, err
 	}

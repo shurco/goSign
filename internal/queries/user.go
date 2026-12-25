@@ -252,7 +252,7 @@ func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
 
 // CreateEmailVerificationToken creates an email verification token. The database keeps only its hash.
 func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
-	token, err := generateSecureToken(32)
+	token, err := generateSecureToken()
 	if err != nil {
 		return "", fmt.Errorf("failed to generate token: %w", err)
 	}
@@ -269,7 +269,8 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 	return token, nil
 }
 
-// ValidateEmailVerificationToken validates and returns userID for an email verification token
+// ValidateEmailVerificationToken validates and returns userID for an email verification token. The
+// link of a change of email is none: only ChangeEmail takes it.
 func (q *UserQueries) ValidateEmailVerificationToken(ctx context.Context, token string) (string, error) {
 	var userID string
 	var expiresAt time.Time
@@ -278,7 +279,7 @@ func (q *UserQueries) ValidateEmailVerificationToken(ctx context.Context, token 
 	err := q.pool.QueryRow(ctx, `
 		SELECT user_id, expires_at, used_at
 		FROM email_verification_token
-		WHERE token = $1
+		WHERE token = $1 AND new_email IS NULL
 	`, hashToken(token)).Scan(&userID, &expiresAt, &usedAt)
 	if err != nil {
 		return "", fmt.Errorf("invalid or expired token: %w", err)
@@ -361,9 +362,9 @@ func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, prov
 	return &user, nil
 }
 
-// generateSecureToken generates a cryptographically secure random token
-func generateSecureToken(length int) (string, error) {
-	bytes := make([]byte, length)
+// generateSecureToken generates a cryptographically secure random token of 32 bytes
+func generateSecureToken() (string, error) {
+	bytes := make([]byte, 32)
 	if _, err := rand.Read(bytes); err != nil {
 		return "", err
 	}

@@ -15,17 +15,20 @@ import (
 // nameBase is the frame around the text of every email.
 const nameBase = "base"
 
-// editable are the emails that an organization can write itself. The others let people in: with
-// another text such an email could deceive its reader.
+// editable are the emails that an organization can write itself. The others are about signing
+// in: with another text such an email could deceive its reader.
 var editable = []string{nameBase, "invitation", "reminder", "completed"}
 
 // signIn are the emails that let people in. They share the markup of sign_in.html, where a key
 // like [[.intro]] stands for the text of the email, for example verify_email.intro.
 var signIn = []string{"verify_email", "password_reset", "change_email", "org_invite"}
 
+// notices tell about something that has happened, without a link.
+var notices = []string{"email_changed"}
+
 // Names are all emails, and Locales the languages in which each of them exists.
 var (
-	Names   = slices.Concat(editable, signIn)
+	Names   = slices.Concat(editable, signIn, notices)
 	Locales = slices.Sorted(maps.Keys(builtIn))
 )
 

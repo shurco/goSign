@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -70,7 +71,15 @@ func TestOAuthCallback_SignInTwice(t *testing.T) {
 					if err != nil || resp.StatusCode != http.StatusTemporaryRedirect {
 						t.Fatalf("%s: %d %s, want a redirect to the web app", address, resp.StatusCode, body)
 					}
-					claims, err := middleware.ParseToken(location.Query().Get("access_token"), middleware.TokenAccess)
+					// A server would log the query, but it never sees the fragment.
+					tokens, err := url.ParseQuery(location.Fragment)
+					if err != nil || location.Path != "/auth/callback" || location.RawQuery != "" {
+						t.Fatalf("%s: %s, %v, want the tokens in the fragment only", address, location, err)
+					}
+					if _, err := middleware.ParseToken(tokens.Get("refresh_token"), middleware.TokenRefresh); err != nil {
+						t.Errorf("%s: refresh token: %v", address, err)
+					}
+					claims, err := middleware.ParseToken(tokens.Get("access_token"), middleware.TokenAccess)
 					if err != nil {
 						t.Fatalf("%s: access token: %v", address, err)
 					}

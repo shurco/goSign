@@ -19,8 +19,10 @@ import (
 
 const (
 	forgotPath  = "/v1/auth/password/forgot"
-	verifyLink  = "/auth/verify-email?token="
-	resetLinkTo = "/auth/password/reset?token="
+	verifyPath  = "/v1/auth/verify-email"
+	verifyLink  = "/auth/verify-email#token="
+	resetLinkTo = "/auth/password/reset#token="
+	inviteLink  = "/invite#token="
 )
 
 func forgotBody(email string) string { return fmt.Sprintf(`{"email":%q}`, email) }
@@ -92,7 +94,7 @@ func TestAuthMail_SMTPDownThenUp(t *testing.T) {
 	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM email_verification_token WHERE used_at IS NULL`).Scan(&usable); err != nil || usable != 1 {
 		t.Errorf("%d links work, %v, want 1", usable, err)
 	}
-	app.assert(t, auth{}, http.MethodGet, "/v1/auth/verify-email?token="+sent[0].Link(t, verifyLink), "", http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, verifyPath, tokenBody(sent[0].Link(t, verifyLink)), http.StatusOK, "")
 	app.signIn(t, "new@example.com", "SecureP@ss1")
 }
 
@@ -107,8 +109,9 @@ func TestAuthMail_TokenNotInPayload(t *testing.T) {
 	app.signUp(t, "new@example.com", "")
 	app.assert(t, auth{}, http.MethodPost, forgotPath, forgotBody(testutil.User1.Email), http.StatusOK, "")
 	app.assert(t, as(t, testutil.User1, org), http.MethodPost, invitePath, inviteBody("a@example.com", "member"), http.StatusCreated, "")
+	assertAnswer(t, "change of email", app.requestEmail(t, as(t, testutil.User2, ""), user2Password, "moved@example.com"), http.StatusOK, "")
 
-	paths := map[string]string{"new@example.com": verifyLink, testutil.User1.Email: resetLinkTo, "a@example.com": "/invite/"}
+	paths := map[string]string{"new@example.com": verifyLink, testutil.User1.Email: resetLinkTo, "a@example.com": inviteLink, "moved@example.com": changeLink}
 	sent := mail.Run(t)
 	if len(sent) != len(paths) {
 		t.Fatalf("emails = %+v, want %d", sent, len(paths))
@@ -124,7 +127,7 @@ func TestAuthMail_TokenNotInPayload(t *testing.T) {
 			t.Errorf("%s: the log has the token", m.Subject)
 		}
 	}
-	if jobs := app.data(t, "")["job"]; strings.Contains(jobs, mailbox.AppURL) || strings.Contains(jobs, "SecureP@ss1") {
+	if jobs := app.data(t, "")["job"]; strings.Contains(jobs, mailbox.AppURL) || strings.Contains(jobs, "SecureP@ss1") || strings.Contains(jobs, user2Password) {
 		t.Errorf("jobs = %s, want no link and no password", jobs)
 	}
 }

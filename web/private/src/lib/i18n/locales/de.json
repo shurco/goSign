@@ -55,7 +55,21 @@
     "dontHaveAccount": "Noch kein Konto?",
     "firstName": "Vorname",
     "lastName": "Nachname",
-    "confirmPassword": "Passwort bestätigen"
+    "confirmPassword": "Passwort bestätigen",
+    "linkIncomplete": "Dieser Link ist unvollständig. Öffnen Sie den Link aus der E-Mail noch einmal oder fordern Sie einen neuen an.",
+    "linkInvalid": "Dieser Link gilt nicht mehr: Er ist abgelaufen, wurde bereits verwendet oder durch einen neueren ersetzt.",
+    "linkFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "verifyEmailTitle": "E-Mail-Bestätigung",
+    "verifyEmailText": "Bestätigen Sie, dass diese E-Mail-Adresse Ihnen gehört.",
+    "verifyEmailAction": "Adresse bestätigen",
+    "verifyEmailDone": "Ihre E-Mail-Adresse ist bestätigt. Sie können sich jetzt anmelden.",
+    "changeEmailTitle": "Neue E-Mail-Adresse",
+    "changeEmailText": "Ab jetzt melden Sie sich mit dieser Adresse bei goSign an. Alle offenen Sitzungen werden beendet.",
+    "changeEmailAction": "Diese Adresse verwenden",
+    "changeEmailDone": "Ihre E-Mail-Adresse wurde geändert. Melden Sie sich mit der neuen an.",
+    "changeEmailTaken": "Diese Adresse gehört inzwischen zu einem anderen Konto. Ihre Adresse wurde nicht geändert.",
+    "callbackLoading": "Anmeldung läuft...",
+    "callbackFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
   },
   "template": {
     "create": "Vorlage erstellen",
@@ -440,7 +454,15 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Ablaufdatum",
     "variableRecipientName": "{{.RecipientName}} - Name des Empfängers",
     "variableSenderName": "{{.SenderName}} - Name des Absenders",
-    "variableSigningLink": "{{.SigningLink}} - Link zum Signieren des Dokuments"
+    "variableSigningLink": "{{.SigningLink}} - Link zum Signieren des Dokuments",
+    "changeEmail": "E-Mail-Adresse ändern",
+    "currentEmail": "Ihre jetzige Adresse: {email}",
+    "newEmail": "Neue E-Mail-Adresse",
+    "changeEmailSent": "Wenn kein anderes Konto {email} verwendet, haben wir einen Link dorthin gesendet. Er gilt 24 Stunden. Ihre Adresse bleibt gleich, bis Sie die neue bestätigen.",
+    "changeEmailInvalid": "Geben Sie eine gültige Adresse ein, die nicht Ihre jetzige ist.",
+    "changeEmailNotConfigured": "Die Adresse kann nicht geändert werden: Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator.",
+    "changeEmailWrongPassword": "Das Passwort ist falsch.",
+    "changeEmailNoPassword": "Ihr Konto hat noch kein Passwort. Melden Sie sich ab und legen Sie auf der Anmeldeseite mit „Passwort vergessen?“ eines fest."
   },
   "errors": {
     "generic": "Ein Fehler ist aufgetreten",

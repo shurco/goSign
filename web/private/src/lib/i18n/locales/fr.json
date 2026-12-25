@@ -55,7 +55,21 @@
     "dontHaveAccount": "Vous n'avez pas de compte ?",
     "firstName": "Prénom",
     "lastName": "Nom de famille",
-    "confirmPassword": "Confirmer le mot de passe"
+    "confirmPassword": "Confirmer le mot de passe",
+    "linkIncomplete": "Ce lien est incomplet. Ouvrez à nouveau le lien de l'e-mail ou demandez-en un nouveau.",
+    "linkInvalid": "Ce lien n'est plus valable : il a expiré, a déjà servi ou a été remplacé par un plus récent.",
+    "linkFailed": "La demande a échoué. Veuillez réessayer.",
+    "verifyEmailTitle": "Vérification de l'adresse e-mail",
+    "verifyEmailText": "Confirmez que cette adresse e-mail est la vôtre.",
+    "verifyEmailAction": "Vérifier l'adresse",
+    "verifyEmailDone": "Votre adresse e-mail est vérifiée. Vous pouvez maintenant vous connecter.",
+    "changeEmailTitle": "Nouvelle adresse e-mail",
+    "changeEmailText": "Vous vous connecterez désormais à goSign avec cette adresse. Toutes vos sessions ouvertes seront fermées.",
+    "changeEmailAction": "Utiliser cette adresse",
+    "changeEmailDone": "Votre adresse e-mail a changé. Connectez-vous avec la nouvelle.",
+    "changeEmailTaken": "Un autre compte utilise désormais cette adresse. La vôtre n'a pas changé.",
+    "callbackLoading": "Connexion en cours...",
+    "callbackFailed": "La connexion a échoué. Veuillez réessayer."
   },
   "template": {
     "create": "Créer un modèle",
@@ -440,7 +454,15 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Date d'expiration",
     "variableRecipientName": "{{.RecipientName}} - Nom du destinataire",
     "variableSenderName": "{{.SenderName}} - Nom de l'expéditeur",
-    "variableSigningLink": "{{.SigningLink}} - Lien pour signer le document"
+    "variableSigningLink": "{{.SigningLink}} - Lien pour signer le document",
+    "changeEmail": "Changer d'adresse e-mail",
+    "currentEmail": "Votre adresse actuelle : {email}",
+    "newEmail": "Nouvelle adresse e-mail",
+    "changeEmailSent": "Si aucun autre compte n'utilise {email}, nous y avons envoyé un lien. Il est valable 24 heures. Votre adresse reste la même jusqu'à ce que vous confirmiez la nouvelle.",
+    "changeEmailInvalid": "Saisissez une adresse valide, différente de l'actuelle.",
+    "changeEmailNotConfigured": "L'adresse ne peut pas être changée : l'e-mail n'est pas configuré sur le serveur. Contactez l'administrateur.",
+    "changeEmailWrongPassword": "Le mot de passe est incorrect.",
+    "changeEmailNoPassword": "Votre compte n'a pas encore de mot de passe. Déconnectez-vous et créez-en un avec « Mot de passe oublié ? » sur la page de connexion."
   },
   "errors": {
     "generic": "Une erreur s'est produite",

@@ -148,18 +148,30 @@ Content-Type: application/json
 }
 ```
 
-The server emails a link `/invite/{token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
+The server emails a link `/invite#token={token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
 
 If the answer is an error, nobody was invited: 409 `already_member` or 503 `email_not_configured`. The worker sends the email after the answer, so a mail server that is down causes no error here.
 
-`GET /v1/invitations/{token}` needs no login. It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
+This request needs no login and does not use the invitation up:
 
 ```bash
-POST /v1/invitations/{token}/accept
+POST /v1/invitations/preview
+Content-Type: application/json
+
+{
+  "token": "token-from-the-link"
+}
+```
+
+It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
+
+```bash
+POST /v1/invitations/accept
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
+  "token": "token-from-the-link",
   "refresh_token": "eyJhbGc..."
 }
 ```
@@ -254,7 +266,7 @@ Authorization: Bearer <jwt_token>
 - 10 requests / minute per user/API key
 - Applied to everything under `/v1/settings` and, with its own counter, `/v1/server/settings`
 
-**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/{token}` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
+**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/preview` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
 
 ### Response When Limit Exceeded
 
@@ -328,6 +340,7 @@ The role and the session version are read on every request. If the user was remo
 | Event | Sessions of the user |
 | --- | --- |
 | Password reset by the link from the email | All end. The user signs in with the new password |
+| Change of the email address, confirmed by the link | All end. The user signs in with the new address |
 | Change of the own password | All end. The answer has a new pair for the caller |
 | 2FA turned on (first right code) or off | All end. The answer has a new pair for the caller |
 | Sign-out | The refresh token sent in the body stops working. The access token works until it expires |
@@ -413,6 +426,36 @@ Content-Type: application/json
 
 The answer has the same fields as sign-in. The old tokens and the unused password reset links of the user no longer work. A wrong current password answers 400 with the code `current_password_invalid`.
 
+An account that was made with Google or GitHub has no password. This request answers 400 `password_not_set` for it. The person sets the first password with the link for a forgotten one.
+
+### Change the Email Address
+
+```bash
+POST /v1/users/me/email
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "password": "SecureP@ssw0rd123",
+  "new_email": "new@example.com"
+}
+```
+
+The server emails a link `/auth/change-email#token={token}` to the new address. It works for 24 hours. If another account has the address, the answer is the same but no email goes out. A second request for another address makes the first link useless, and so does a new password.
+
+The address changes when the person opens the link and confirms:
+
+```bash
+POST /v1/auth/change-email
+Content-Type: application/json
+
+{
+  "token": "token-from-the-link"
+}
+```
+
+This needs no login, because the link may be opened in another browser. All sessions of the user end, and the unused password reset links stop working. The old address gets a notice without a link. The errors are 400 `token_invalid`, and 409 `email_taken` if another account has taken the address in the meantime. In both cases nothing changes.
+
 ## Error Codes
 
 | Code | Where |
@@ -420,14 +463,15 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 | `invalid_credentials` | Sign-in: wrong email or password |
 | `invalid_2fa_code` | Sign-in, 2FA |
 | `email_not_verified` | Sign-in |
-| `email_taken` | Sign-up |
-| `email_not_configured` | Sign-up, forgotten password, invitations, sending a submission to its signers |
+| `email_taken` | Sign-up, confirming a change of the email address |
+| `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a submission to its signers |
 | `document_closed` | `send` and `resend`: the submission is completed, declined, expired or cancelled, or the signer has completed |
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 | `invitation_email_mismatch` | The invitation is for another address |
-| `token_invalid` | Refresh, email verification, password reset |
-| `current_password_invalid` | Change of the password, 2FA |
+| `token_invalid` | Refresh, email verification, change of the email address, password reset |
+| `current_password_invalid` | Change of the password or the email address, 2FA |
+| `password_not_set` | Change of the password or the email address: the account has no password yet |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
 | `webhook_url_forbidden` | Creating or changing a webhook: the address is not `http` or `https`, has a user name or a password, or leads into the internal network |
 | `email_template_invalid` | Replacing the text of an email: it has a mistake. The message names it, with the line if there is one |
@@ -441,8 +485,15 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 ### Verify Email
 
 ```bash
-GET /v1/auth/verify-email?token=<verification-token>
+POST /v1/auth/verify-email
+Content-Type: application/json
+
+{
+  "token": "token-from-the-link"
+}
 ```
+
+In all links from emails the token comes after `#token=`. A browser does not send this part of an address, so no server or proxy can log it. The page takes the token out of the address bar and sends it in the body of a `POST`. Opening the page uses nothing up, because the person has to press a button. A mail scanner that opens links therefore does no harm.
 
 **Response:**
 ```json
@@ -525,6 +576,8 @@ GET /v1/auth/oauth/google
 ```bash
 GET /v1/auth/oauth/google/callback?code=<auth-code>&state=<state>
 ```
+
+The server redirects to `/auth/callback#access_token=...&refresh_token=...` in the web app. GitHub works the same way.
 
 ### GitHub OAuth
 

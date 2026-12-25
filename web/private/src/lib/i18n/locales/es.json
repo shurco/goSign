@@ -55,7 +55,21 @@
     "dontHaveAccount": "¿No tienes una cuenta?",
     "firstName": "Nombre",
     "lastName": "Apellido",
-    "confirmPassword": "Confirmar contraseña"
+    "confirmPassword": "Confirmar contraseña",
+    "linkIncomplete": "Este enlace está incompleto. Abra de nuevo el enlace del correo o solicite uno nuevo.",
+    "linkInvalid": "Este enlace ya no es válido: ha caducado, ya se ha usado o lo ha sustituido uno más reciente.",
+    "linkFailed": "La solicitud ha fallado. Inténtelo de nuevo.",
+    "verifyEmailTitle": "Verificación del correo electrónico",
+    "verifyEmailText": "Confirme que esta dirección de correo es suya.",
+    "verifyEmailAction": "Verificar la dirección",
+    "verifyEmailDone": "Su correo electrónico está verificado. Ya puede iniciar sesión.",
+    "changeEmailTitle": "Nuevo correo electrónico",
+    "changeEmailText": "A partir de ahora iniciará sesión en goSign con esta dirección. Se cerrarán todas sus sesiones abiertas.",
+    "changeEmailAction": "Usar esta dirección",
+    "changeEmailDone": "Su correo electrónico ha cambiado. Inicie sesión con el nuevo.",
+    "changeEmailTaken": "Otra cuenta ya usa esta dirección. Su correo electrónico no ha cambiado.",
+    "callbackLoading": "Iniciando sesión...",
+    "callbackFailed": "No se pudo iniciar sesión. Inténtelo de nuevo."
   },
   "template": {
     "create": "Crear plantilla",
@@ -440,7 +454,15 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Fecha de expiración",
     "variableRecipientName": "{{.RecipientName}} - Nombre del destinatario",
     "variableSenderName": "{{.SenderName}} - Nombre del remitente",
-    "variableSigningLink": "{{.SigningLink}} - Enlace para firmar el documento"
+    "variableSigningLink": "{{.SigningLink}} - Enlace para firmar el documento",
+    "changeEmail": "Cambiar el correo electrónico",
+    "currentEmail": "Su correo actual: {email}",
+    "newEmail": "Nuevo correo electrónico",
+    "changeEmailSent": "Si ninguna otra cuenta usa {email}, hemos enviado allí un enlace. Es válido durante 24 horas. Su correo no cambia hasta que confirme el nuevo.",
+    "changeEmailInvalid": "Introduzca un correo válido distinto del actual.",
+    "changeEmailNotConfigured": "No se puede cambiar la dirección: el correo no está configurado en el servidor. Contacte con el administrador.",
+    "changeEmailWrongPassword": "La contraseña es incorrecta.",
+    "changeEmailNoPassword": "Su cuenta aún no tiene contraseña. Cierre la sesión y cree una con «¿Olvidaste tu contraseña?» en la página de inicio de sesión."
   },
   "errors": {
     "generic": "Ocurrió un error",

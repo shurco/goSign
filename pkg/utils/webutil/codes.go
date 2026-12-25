@@ -22,6 +22,7 @@ const (
 	CodeLastOwner               = "last_owner"
 	CodePersonalOrganization    = "personal_organization"
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
+	CodePasswordNotSet          = "password_not_set"
 	CodeWebhookURLForbidden     = "webhook_url_forbidden"
 	CodeSMTPAuthInsecure        = "smtp_auth_insecure"
 	CodeSMTPPasswordRequired    = "smtp_password_required"

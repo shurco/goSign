@@ -19,6 +19,8 @@ import (
 func Register() {
 	jobs.Register(jobs.KindVerifyEmail, handle(verifyEmail))
 	jobs.Register(jobs.KindPasswordReset, handle(passwordReset))
+	jobs.Register(jobs.KindChangeEmail, handle(changeEmail))
+	jobs.Register(jobs.KindEmailChanged, handle(emailChanged))
 	jobs.Register(jobs.KindInvite, handle(invite))
 	jobs.Register(jobs.KindMail, handle(signerMail))
 	jobs.Register(jobs.KindSMS, handle(signerSMS))

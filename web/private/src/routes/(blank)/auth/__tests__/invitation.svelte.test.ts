@@ -68,7 +68,7 @@ describe("sign-in", () => {
     fill("code", "123456");
     await submit();
 
-    expect(goto).toHaveBeenCalledExactlyOnceWith("/invite/abc");
+    expect(goto).toHaveBeenCalledExactlyOnceWith("/invite");
   });
 
   it.each([
