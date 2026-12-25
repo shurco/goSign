@@ -95,7 +95,8 @@ func TestCompletedDocument_EmptyFile(t *testing.T) {
 }
 
 // The last signature builds the file in the background, while the signer already downloads it.
-// The slower build must replace the file: writing into it takes it away from who reads it.
+// The file of the faster build stays: its bytes may be on the way to a reader, and a finished
+// document does not change.
 func TestCompletedDocument_TwoBuilds(t *testing.T) {
 	builder, document := newFinishedDocument(t)
 	for name, build := range finishedFiles {
@@ -134,8 +135,9 @@ func TestCompletedDocument_TwoBuilds(t *testing.T) {
 			}
 
 			assertPDF(t, path, nil)
-			if now, err := os.Stat(path); err != nil || os.SameFile(read, now) {
-				t.Errorf("the second build wrote into the file that is being read, %v", err)
+			now, err := os.Stat(path)
+			if err != nil || !os.SameFile(read, now) || !now.ModTime().Equal(read.ModTime()) {
+				t.Errorf("the second build changed the finished file, %v", err)
 			}
 			if left, err := filepath.Glob(filepath.Join(builder.SignedDir, ".*")); err != nil || len(left) != 0 {
 				t.Errorf("temporary files = %v, %v, want none", left, err)
