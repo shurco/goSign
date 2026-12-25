@@ -56,7 +56,7 @@ Create the configuration and replace every `change_me_in_production` in it. `ope
 cp .env.example .env
 ```
 
-Set `GOSIGN_SECRET_KEY` to the output of `openssl rand -base64 32`. The key encrypts the SMTP password and the other secrets in the database. Keep a copy of it, apart from the database backups: without the key you have to enter every secret again.
+Set `GOSIGN_SECRET_KEY` to the output of `openssl rand -base64 32`. The key encrypts the SMTP password and the other secrets in the database. Keep a copy of it, apart from the database backups: without the key nobody can read the secrets, and [getting out of that](#secrets-that-cannot-be-read) takes manual work.
 
 Start the stack:
 
@@ -85,6 +85,31 @@ Everyone after the first user has to verify their email address, except a person
 An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port, user, password and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 
 The SMTP server must support STARTTLS (usually port 587), have a certificate the system trusts, and accept a user name and password with PLAIN authentication. Implicit TLS on port 465 does not work. The **Encryption** choice on the settings page has no effect yet.
+
+### Secrets that cannot be read
+
+goSign encrypts the SMTP password and the other secrets in the database with `GOSIGN_SECRET_KEY`. It cannot read a secret if the key is lost, or if the secret was stored before goSign encrypted them. The log names the table and the record.
+
+If you have the old key, set it in `.env` and start the server and the worker again. If the key is lost, put a new one into `.env` and delete the record that goSign checks the key with:
+
+```bash
+docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
+DELETE FROM setting WHERE key = 'secret_key_check';
+SQL
+docker compose up -d gosign worker
+```
+
+Users with two-factor authentication cannot sign in now and cannot turn it off themselves. Do it for them, one user at a time, and make sure first that the request comes from that person. If every administrator uses it, begin with one of them:
+
+```bash
+docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
+UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE email = 'user@example.com';
+SQL
+```
+
+The answer is `UPDATE 1`, or `UPDATE 0` if no user has this address. The user then signs in with the password alone and can turn two-factor authentication on again.
+
+After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/admin/settings`. The secret of a webhook is entered again in the settings of its organization.
 
 ### Services
 
@@ -143,9 +168,9 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
-`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). Enter the SMTP password, the Twilio token, the storage key, the MaxMind key and the webhook secrets again after the upgrade: goSign does not use the ones that were stored without encryption. Users with two-factor authentication must turn it off before the upgrade and on again after it. Links for password reset and email verification that were sent before stop working.
+`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). Enter the SMTP password, the Twilio token, the storage key, the MaxMind key and the webhook secrets again after the upgrade: goSign does not use the ones that were stored without encryption. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset and email verification that were sent before stop working.
 
-The backup above has the key in `env` and the database in `gosign.sql`. Store the two files in different places.
+The copy of `.env` in the backup above was made before you added the key, so save the key separately. Later copies of `.env` contain it: do not keep them together with a dump of the database.
 
 The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it. If you have your own compose file or start the binaries yourself, add it.
 

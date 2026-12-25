@@ -365,7 +365,6 @@
     "downloadFromMaxMindDescription": "Téléchargez la base depuis MaxMind avec votre clé de licence. Cette méthode est prioritaire : si une clé est configurée, elle sera utilisée pour les téléchargements automatiques. Sinon, la méthode par URL sera utilisée.",
     "useSavedKeyOrEnterNew": "Saisissez la clé ou laissez vide pour utiliser celle enregistrée",
     "savedKeyWillBeUsedIfEmpty": "Si vide, la clé enregistrée sera utilisée",
-    "savedMaxMindKeyMasked": "Clé enregistrée : {masked}",
     "settingsSaved": "Paramètres enregistrés avec succès",
     "failedToSaveSettings": "Échec de l’enregistrement des paramètres",
     "loadError": "Échec du chargement des paramètres. Rechargez la page et réessayez.",

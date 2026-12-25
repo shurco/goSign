@@ -122,26 +122,6 @@ func TestServerSettings_UnreadableSetting(t *testing.T) {
 	}
 }
 
-// The end of the license key tells one key from another. A short key would be shown almost whole.
-func TestServerSettings_MaskedLicenseKey(t *testing.T) {
-	app := newAccessApp(t)
-	admin := as(t, testutil.AdminUser, "")
-
-	for key, want := range map[string]string{"abcdefghi": "…fghi", "abcdefgh": "…", "abc": "…"} {
-		app.assert(t, admin, http.MethodPut, "/v1/server/settings/geolocation", `{"maxmind_license_key":"`+key+`"}`, http.StatusOK, "")
-		got := app.send(t, admin, http.MethodGet, "/v1/server/settings", "")
-		var settings struct {
-			Geolocation struct {
-				Set    bool   `json:"maxmind_license_key_set"`
-				Masked string `json:"maxmind_license_key_masked"`
-			} `json:"geolocation"`
-		}
-		if err := json.Unmarshal(got.Data, &settings); err != nil || !settings.Geolocation.Set || settings.Geolocation.Masked != want {
-			t.Errorf("key %s: %+v, %v, want %s", key, settings.Geolocation, err, want)
-		}
-	}
-}
-
 func (a accessApp) newWebhook(t *testing.T, sender auth) string {
 	t.Helper()
 

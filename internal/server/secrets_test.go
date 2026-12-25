@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestSecrets_EncryptedAtRest(t *testing.T) {
 		{http.MethodPut, "/v1/server/settings/email", `{"smtp_host":"mail.example","smtp_user":"u","smtp_pass":"hidden-smtp"}`},
 		{http.MethodPut, "/v1/server/settings/sms", `{"twilio_auth_token":"hidden-sms"}`},
 		{http.MethodPut, "/v1/server/settings/storage", `{"provider":"s3","secret_access_key":"hidden-storage"}`},
-		{http.MethodPut, "/v1/server/settings/geolocation", `{"maxmind_license_key":"hidden-license"}`},
+		{http.MethodPut, "/v1/server/settings/geolocation", `{"maxmind_license_key":"hidden-4242"}`},
 	} {
 		app.assert(t, admin, r.method, r.path, r.body, http.StatusOK, "")
 	}
@@ -63,8 +64,10 @@ func TestSecrets_EncryptedAtRest(t *testing.T) {
 			t.Errorf("settings: %s, want %s", settings.body, flag)
 		}
 	}
-	if strings.Contains(settings.body, "enc:v1:") {
-		t.Errorf("settings: %s, want no encrypted value", settings.body)
+	for _, part := range []string{"enc:v1:", "masked", "4242"} { // the end of the license key
+		if strings.Contains(settings.body, part) {
+			t.Errorf("settings: %s, want no part of a secret", settings.body)
+		}
 	}
 }
 
@@ -80,6 +83,52 @@ func TestSecrets_PlaintextPasswordIsNotConfigured(t *testing.T) {
 	if got.status != http.StatusOK || !strings.Contains(got.body, `"smtp_pass_set":false`) || strings.Contains(got.body, "old-plain-text") {
 		t.Errorf("settings: %d %s, want them with smtp_pass_set false", got.status, got.body)
 	}
+}
+
+// The operator turns 2FA off for one user with this statement of the README.
+const resetTwoFactor = `UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE email = 'user@example.com';`
+
+// A 2FA secret that cannot be read never lets anybody in. The user gets in again only with the
+// help of the operator, and can still reset the password meanwhile.
+func TestTwoFactor_UnreadableSecret(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	const plain = "JBSWY3DPEHPK3PXP"
+	enable := func(s session) session {
+		t.Helper()
+		secret := app.setUpTwoFactor(t, s)
+		return sessionFrom(t, app.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/verify", fmt.Sprintf(`{"code":%q}`, totpCode(t, secret))))
+	}
+	damage := func() {
+		t.Helper()
+		app.exec(t, `UPDATE "user" SET otp_secret = jsonb_build_object('secret', $2::text) WHERE id = $1`, testutil.User1.ID, plain)
+	}
+	assertRefused := func(step string, got answer) {
+		t.Helper()
+		assertAnswer(t, step, got, http.StatusInternalServerError, "internal")
+		if strings.Contains(got.body, plain) || strings.Contains(got.body, "token") {
+			t.Errorf("%s: %s, want neither the secret nor a session", step, got.body)
+		}
+	}
+
+	s := enable(app.signIn(t, testutil.User1.Email, "user123"))
+	damage()
+	assertRefused("sign-in", app.trySignIn(t, testutil.User1.Email, "user123", totpCode(t, plain)))
+	assertRefused("turning off", app.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/disable", fmt.Sprintf(`{"password":"user123","code":%q}`, totpCode(t, plain))))
+
+	readme, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatalf("read README: %v", err)
+	}
+	if !strings.Contains(string(readme), resetTwoFactor) || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
+		t.Error("README has no section with the statement for the operator")
+	}
+	app.exec(t, strings.Replace(resetTwoFactor, "user@example.com", testutil.User1.Email, 1))
+	enable(app.signIn(t, testutil.User1.Email, "user123"))
+
+	damage()
+	assertAnswer(t, "password reset", app.resetPassword(t, resetLink(t, testutil.User1.ID), newPassword), http.StatusOK, "")
+	assertRefused("sign-in with the new password", app.trySignIn(t, testutil.User1.Email, newPassword, totpCode(t, plain)))
 }
 
 // The server stops before it can write anything with the wrong key.

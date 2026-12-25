@@ -16,6 +16,9 @@ import (
 	"github.com/shurco/gosign/internal/testutil"
 )
 
+// section of the README tells what to do about a secret that cannot be read.
+const section = `"Secrets that cannot be read" in README.md`
+
 func text(t *testing.T, pool *pgxpool.Pool, query string, args ...any) string {
 	t.Helper()
 
@@ -58,8 +61,8 @@ func TestSecrets_TwoServersFirstStart(t *testing.T) {
 	}
 	t.Cleanup(func() { testutil.UseSecretKey(t) })
 	setKey(t, 1)
-	if err := CheckSecretKey(t.Context(), pool); err == nil || !strings.Contains(err.Error(), "GOSIGN_SECRET_KEY") {
-		t.Errorf("start with another key: %v, want an error that names GOSIGN_SECRET_KEY", err)
+	if err := CheckSecretKey(t.Context(), pool); err == nil || !strings.Contains(err.Error(), "GOSIGN_SECRET_KEY") || !strings.Contains(err.Error(), section) {
+		t.Errorf("start with another key: %v, want an error that names GOSIGN_SECRET_KEY and the way out", err)
 	}
 	if text(t, pool, stored) != before {
 		t.Error("a later start changed the check record")
@@ -72,8 +75,8 @@ func TestSecrets_PlaintextRejected(t *testing.T) {
 	const plain = "old-plain-text"
 	assertError := func(t *testing.T, err error, table, record string) {
 		t.Helper()
-		if err == nil || !strings.Contains(err.Error(), table) || !strings.Contains(err.Error(), record) || strings.Contains(err.Error(), plain) {
-			t.Errorf("err = %v, want one that names %s and %s, without the value", err, table, record)
+		if err == nil || !strings.Contains(err.Error(), table) || !strings.Contains(err.Error(), record) || !strings.Contains(err.Error(), section) || strings.Contains(err.Error(), plain) {
+			t.Errorf("err = %v, want one that names %s, %s and the way out, without the value", err, table, record)
 		}
 	}
 	pool := testutil.NewTestDB(t)
