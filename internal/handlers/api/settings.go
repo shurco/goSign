@@ -82,6 +82,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 					"provider": utils.GetStringFromMap(storageMap, "provider", ""),
 					"bucket":   utils.GetStringFromMap(storageMap, "bucket", ""),
 					"region":   utils.GetStringFromMap(storageMap, "region", ""),
+					"endpoint": utils.GetStringFromMap(storageMap, "endpoint", ""),
 					// access_key_id and secret_access_key are hidden
 					"secret_access_key_set": utils.GetStringFromMap(storageMap, "secret_access_key", "") != "",
 				}
@@ -117,7 +118,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		}
 		if _, ok := safSettings["storage"]; !ok {
 			safSettings["storage"] = map[string]any{
-				"provider": "", "bucket": "", "region": "", "secret_access_key_set": false,
+				"provider": "", "bucket": "", "region": "", "endpoint": "", "secret_access_key_set": false,
 			}
 		}
 		if _, ok := safSettings["geolocation"]; !ok {

@@ -45,20 +45,10 @@ type createdWebhook struct {
 // webhookRequest is the create/update payload. With an empty secret, create makes one and update keeps
 // the stored one.
 type webhookRequest struct {
-	URL     string   `json:"url"`
-	Events  []string `json:"events"`
+	URL     string   `json:"url" validate:"required"`
+	Events  []string `json:"events" validate:"required,min=1"`
 	Secret  string   `json:"secret"`
 	Enabled *bool    `json:"enabled"`
-}
-
-func (r *webhookRequest) validate() string {
-	if r.URL == "" {
-		return "url is required"
-	}
-	if len(r.Events) == 0 {
-		return "at least one event is required"
-	}
-	return ""
 }
 
 // checkURL refuses an address that the server must not call.
@@ -130,11 +120,8 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 // @Router /v1/settings/webhooks [post]
 func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	var req webhookRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-	if msg := req.validate(); msg != "" {
-		return webutil.Response(c, fiber.StatusBadRequest, msg, nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := h.checkURL(c, req.URL); err != nil {
 		return err
@@ -169,11 +156,8 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 // @Router /v1/settings/webhooks/{id} [put]
 func (h *WebhookHandler) Update(c fiber.Ctx) error {
 	var req webhookRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-	if msg := req.validate(); msg != "" {
-		return webutil.Response(c, fiber.StatusBadRequest, msg, nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := h.checkURL(c, req.URL); err != nil {
 		return err

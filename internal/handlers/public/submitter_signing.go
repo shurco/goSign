@@ -308,13 +308,8 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	}
 
 	var req updateSubmitterRequest
-	if err := parseAndValidate(c, &req); err != nil {
+	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
-	}
-
-	// Validate email format on backend as well
-	if req.Email == "" || req.Name == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Email and name are required", nil)
 	}
 
 	ctx := c.Context()

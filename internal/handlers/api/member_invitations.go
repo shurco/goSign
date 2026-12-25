@@ -39,12 +39,8 @@ type inviteRequest struct {
 // @Router /v1/members/invitations [post]
 func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 	var req inviteRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	req.Email = strings.TrimSpace(req.Email)
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req, func() { req.Email = strings.TrimSpace(req.Email) }); err != nil {
+		return err
 	}
 
 	principal := authz.From(c)

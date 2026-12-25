@@ -148,8 +148,8 @@ func TestRoutes_OtherRoles(t *testing.T) {
 	}
 }
 
-// Lists without a name or an id of the organization.
-var nameless = map[string]bool{"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true}
+// Lists without a name or an id of the organization. The one of the jobs is for all of them.
+var nameless = map[string]bool{"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/jobs": true}
 
 // assertRights sends every request to the own organization. It is refused or it succeeds, as the
 // matrix says. The success shows that the path and the body are right, so that a 403 or a 404 of
@@ -241,6 +241,9 @@ func TestRoutes_ForeignOrg404(t *testing.T) {
 				if name == "owner of both" && strings.HasPrefix(r.path, "/v1/organizations") && r.action == authz.ProfileManage {
 					continue // the list and the switch are for all organizations of the person
 				}
+				if name == "server admin" && r.path == "/v1/server/jobs" {
+					continue // the jobs belong to the server
+				}
 				if sender.setup != "" {
 					app.exec(t, s.fill(t, sender.setup, ""))
 				}
@@ -278,6 +281,9 @@ func TestRoutes_BadUUID404(t *testing.T) {
 	stands := standPerRow(newStand)
 	before := app.data(t, "")
 	for i, r := range privateRoutes {
+		if !r.allowed("owner") {
+			continue // 403 for every id, see TestJobRetry_OnlyDead
+		}
 		s := stands[i]
 		objects := r.objects()
 		if strings.Contains(r.body, "{token}") {

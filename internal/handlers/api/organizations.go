@@ -53,12 +53,8 @@ func trimSpace(text *string) {
 // @Router /v1/organizations [post]
 func (h *OrganizationHandler) CreateOrganization(c fiber.Ctx) error {
 	var req models.CreateOrganization
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	trimSpace(&req.Name)
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req, func() { trimSpace(&req.Name) }); err != nil {
+		return err
 	}
 
 	org := &models.Organization{ID: uuid.NewString(), Name: req.Name, Description: req.Description}
@@ -150,15 +146,11 @@ func (h *OrganizationHandler) GetOrganization(c fiber.Ctx) error {
 // @Router /v1/organizations/{organization_id} [put]
 func (h *OrganizationHandler) UpdateOrganization(c fiber.Ctx) error {
 	var req models.UpdateOrganization
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	if err := webutil.BindJSON(c, &req, func() { trimSpace(req.Name) }); err != nil {
+		return err
 	}
 	if req == (models.UpdateOrganization{}) {
 		return fiber.NewError(fiber.StatusBadRequest, "At least one field must be provided")
-	}
-	trimSpace(req.Name)
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
 	org, err := h.organizationQueries.UpdateOrganization(c.Context(), authz.From(c).OrgID, req)
@@ -209,8 +201,8 @@ func usedRefreshToken(c fiber.Ctx) (string, error) {
 	if len(c.Body()) == 0 {
 		return "", nil
 	}
-	if err := c.Bind().JSON(&req); err != nil {
-		return "", fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return "", err
 	}
 	return req.RefreshToken, nil
 }

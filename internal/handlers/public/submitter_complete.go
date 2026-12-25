@@ -47,7 +47,7 @@ func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
 	}
 
 	var req completeRequest
-	if err := parseAndValidate(c, &req); err != nil {
+	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
 

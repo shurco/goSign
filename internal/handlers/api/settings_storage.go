@@ -1,31 +1,38 @@
 package api
 
 import (
-	"bytes"
-	"io"
+	"context"
+	"errors"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/storage"
+	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// storageCheckTimeout is how long the administrator waits for the answer of the storage.
+const storageCheckTimeout = 30 * time.Second
+
+var errStorageSecret = webutil.NewError(fiber.StatusBadRequest, webutil.CodeStorageSecretRequired,
+	"Enter the access key and the secret: the saved secret is only for the saved address and access key")
+
 // UpdateStorageRequest request body for updating storage settings
 type UpdateStorageRequest struct {
-	Provider        string `json:"provider" validate:"required,oneof=local s3 gcs azure"`
-	Bucket          string `json:"bucket,omitempty"`
-	Region          string `json:"region,omitempty"`
-	BasePath        string `json:"base_path,omitempty"`
-	Endpoint        string `json:"endpoint,omitempty"`
-	AccessKeyID     string `json:"access_key_id,omitempty"`
-	SecretAccessKey string `json:"secret_access_key,omitempty"`
+	Provider        string  `json:"provider" validate:"required,oneof=local s3 gcs azure"`
+	Bucket          string  `json:"bucket,omitempty"`
+	Region          string  `json:"region,omitempty"`
+	Endpoint        *string `json:"endpoint,omitempty" validate:"omitempty,len=0|http_url"` // empty: AWS
+	AccessKeyID     string  `json:"access_key_id,omitempty"`
+	SecretAccessKey string  `json:"secret_access_key,omitempty"`
 }
 
 // UpdateStorage updates storage settings (global settings in DB)
 // @Summary Update storage settings
-// @Description Updates storage configuration (local, S3, GCS, Azure) - global settings
+// @Description Updates storage configuration (local, S3, GCS, Azure) - global settings. A field that is missing keeps its value. 400 storage_secret_required if the address or the access key changes without a new secret
 // @Tags settings
 // @Accept json
 // @Produce json
@@ -34,8 +41,8 @@ type UpdateStorageRequest struct {
 // @Router /v1/server/settings/storage [put]
 func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 	var req UpdateStorageRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if h.settingQueries == nil {
@@ -43,7 +50,6 @@ func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 	}
 
 	// Only what the request has: the other fields stay
-	// (local storage uses fixed path ./lc_uploads, base_path not stored)
 	patch := map[string]any{"provider": req.Provider}
 	if req.Bucket != "" {
 		patch["bucket"] = req.Bucket
@@ -51,10 +57,10 @@ func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 	if req.Region != "" {
 		patch["region"] = req.Region
 	}
-	if req.Endpoint != "" {
-		patch["endpoint"] = req.Endpoint
+	if req.Endpoint != nil {
+		patch["endpoint"] = storageAddress(*req.Endpoint)
 	}
-	if req.AccessKeyID != "" {
+	if req.AccessKeyID = strings.TrimSpace(req.AccessKeyID); req.AccessKeyID != "" {
 		patch["access_key_id"] = req.AccessKeyID
 	}
 	if req.SecretAccessKey != "" {
@@ -62,7 +68,17 @@ func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 	}
 
 	// Save to database
-	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), "storage", patch, "storage"); err != nil {
+	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "storage", patch, "storage", func(saved map[string]any, hasSecret bool) error {
+		_, newSecret := patch["secret_access_key"]
+		if hasSecret && !newSecret && !sameStorage(saved, utils.GetStringFromMap(patch, "endpoint", savedAddress(saved)), req.AccessKeyID) {
+			return errStorageSecret
+		}
+		return nil
+	})
+	if errors.Is(err, errStorageSecret) {
+		return errStorageSecret
+	}
+	if err != nil {
 		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 
@@ -78,124 +94,100 @@ type TestStorageRequest struct {
 	Provider        string `json:"provider" validate:"required,oneof=local s3"`
 	Bucket          string `json:"bucket,omitempty"`
 	Region          string `json:"region,omitempty"`
-	BasePath        string `json:"base_path,omitempty"`
-	Endpoint        string `json:"endpoint,omitempty"`
+	Endpoint        string `json:"endpoint,omitempty" validate:"omitempty,http_url"` // empty: AWS
 	AccessKeyID     string `json:"access_key_id,omitempty"`
-	SecretAccessKey string `json:"secret_access_key,omitempty"`
+	SecretAccessKey string `json:"secret_access_key,omitempty"` // empty: the saved one, see testStorageConfig
 }
 
 // TestStorage tests storage configuration
 // @Summary Test storage settings
-// @Description Tests storage configuration by creating, reading, and deleting a test file
+// @Description Writes, reads and deletes a small file and saves nothing. warning tells why the file could not be deleted. The answer 502 storage_failed has the code of S3
 // @Tags settings
 // @Accept json
 // @Produce json
 // @Param body body TestStorageRequest true "Storage settings to test"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
+// @Failure 502 {object} map[string]any
 // @Router /v1/server/settings/storage/test [post]
 func (h *SettingsHandler) TestStorage(c fiber.Ctx) error {
 	var req TestStorageRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
-	// Create storage configuration (local uses fixed ./lc_uploads)
-	var storageConfig storage.Config
-	switch req.Provider {
-	case "local":
-		storageConfig = storage.Config{
-			Provider: "local",
-			BasePath: appdir.LcUploads(),
-		}
-	case "s3":
+	config := storage.Config{Provider: req.Provider}
+	if req.Provider == "s3" {
 		if req.Bucket == "" || req.Region == "" {
-			return webutil.Response(c, fiber.StatusBadRequest, "bucket and region are required for S3", nil)
+			return fiber.NewError(fiber.StatusBadRequest, "bucket and region are required for S3")
 		}
-		options := make(map[string]string)
-		if req.AccessKeyID != "" {
-			options["access_key_id"] = req.AccessKeyID
+		var err error
+		if config, err = h.testStorageConfig(c.Context(), req); err != nil {
+			return queryFailure(c, err, "Settings not found", "Failed to load settings")
 		}
-		if req.SecretAccessKey != "" {
-			options["secret_access_key"] = req.SecretAccessKey
+		if config.Options["access_key_id"] == "" || config.Options["secret_access_key"] == "" {
+			return errStorageSecret
 		}
-		storageConfig = storage.Config{
-			Provider: "s3",
-			Bucket:   req.Bucket,
-			Region:   req.Region,
-			Endpoint: req.Endpoint,
-			Options:  options,
-		}
-	default:
-		return webutil.Response(c, fiber.StatusBadRequest, "unsupported storage provider", nil)
 	}
 
-	// Create storage instance
-	ctx := c.Context()
-	storageInstance, err := storage.NewStorage(ctx, storageConfig)
+	ctx, cancel := context.WithTimeout(c.Context(), storageCheckTimeout)
+	defer cancel()
+	warning, err := checkStorage(ctx, config)
 	if err != nil {
-		log.Error().Err(err).Str("provider", req.Provider).Msg("Failed to create storage")
-		return webutil.Response(c, fiber.StatusBadRequest, "Failed to create storage", map[string]any{
-			"error": err.Error(),
+		log.Warn().Err(err).Str("provider", req.Provider).Msg("The check of the storage failed")
+		return c.Status(fiber.StatusBadGateway).JSON(webutil.HTTPResponse{
+			Message: "The check of the storage failed",
+			Code:    webutil.CodeStorageFailed,
+			Data:    map[string]any{"error": err.Error()},
 		})
 	}
+	return webutil.Response(c, fiber.StatusOK, "test_storage", map[string]any{"status": "success", "warning": warning})
+}
 
-	// Test file
-	testKey := "test/goSign-test-file.txt"
-	testContent := []byte("This is a test file from goSign")
-
-	// 1. Upload test file
-	metadata := &storage.BlobMetadata{
-		ContentType: "text/plain",
-		Size:        int64(len(testContent)),
-	}
-	if err := storageInstance.Upload(ctx, testKey, bytes.NewReader(testContent), metadata); err != nil {
-		log.Error().Err(err).Msg("Failed to upload test file")
-		return webutil.Response(c, fiber.StatusBadRequest, "Failed to write test file", map[string]any{
-			"error": err.Error(),
-		})
-	}
-
-	// 2. Download test file
-	reader, err := storageInstance.Download(ctx, testKey)
+func checkStorage(ctx context.Context, config storage.Config) (warning string, err error) {
+	target, err := storage.NewStorage(ctx, config)
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to download test file")
-		// Try to cleanup
-		_ = storageInstance.Delete(ctx, testKey)
-		return webutil.Response(c, fiber.StatusBadRequest, "Failed to read test file", map[string]any{
-			"error": err.Error(),
-		})
+		return "", err
 	}
-	defer reader.Close()
+	return storage.Check(ctx, target)
+}
 
-	retrievedContent, err := io.ReadAll(reader)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to read test file content")
-		_ = storageInstance.Delete(ctx, testKey)
-		return webutil.Response(c, fiber.StatusBadRequest, "Failed to read test file content", map[string]any{
-			"error": err.Error(),
-		})
+// testStorageConfig is the config of the form. An empty key means the saved one, as when the
+// settings are saved. The saved secret belongs to the saved address and access key: with others in
+// the form it would be used where nobody has entered it.
+func (h *SettingsHandler) testStorageConfig(ctx context.Context, req TestStorageRequest) (storage.Config, error) {
+	endpoint, keyID, secret := storageAddress(req.Endpoint), strings.TrimSpace(req.AccessKeyID), req.SecretAccessKey
+	if secret == "" {
+		settings, err := h.settingQueries.GetAllGlobalSettings(ctx)
+		if err != nil {
+			return storage.Config{}, err
+		}
+		saved := settings["storage"]
+		if sameStorage(saved, endpoint, keyID) {
+			keyID = utils.GetStringFromMap(saved, "access_key_id", "")
+			secret = utils.GetStringFromMap(saved, "secret_access_key", "")
+		}
 	}
+	return storage.Config{
+		Provider: req.Provider,
+		Bucket:   req.Bucket,
+		Region:   req.Region,
+		Endpoint: endpoint,
+		Options:  map[string]string{"access_key_id": keyID, "secret_access_key": secret},
+	}, nil
+}
 
-	// Verify content
-	if string(retrievedContent) != string(testContent) {
-		log.Error().Msg("Test file content mismatch")
-		_ = storageInstance.Delete(ctx, testKey)
-		return webutil.Response(c, fiber.StatusBadRequest, "Test file content mismatch", nil)
-	}
+// sameStorage tells whether the saved secret may be used: the address and the access key are the saved
+// ones. An empty access key means the saved one.
+func sameStorage(saved map[string]any, endpoint, keyID string) bool {
+	return endpoint == savedAddress(saved) && (keyID == "" || keyID == utils.GetStringFromMap(saved, "access_key_id", ""))
+}
 
-	// 3. Delete test file
-	if err := storageInstance.Delete(ctx, testKey); err != nil {
-		log.Error().Err(err).Msg("Failed to delete test file")
-		return webutil.Response(c, fiber.StatusBadRequest, "Failed to delete test file", map[string]any{
-			"error": err.Error(),
-		})
-	}
+func savedAddress(saved map[string]any) string {
+	return storageAddress(utils.GetStringFromMap(saved, "endpoint", ""))
+}
 
-	log.Info().Str("provider", req.Provider).Msg("Storage test passed")
-
-	return webutil.Response(c, fiber.StatusOK, "test_storage", map[string]any{
-		"status":  "success",
-		"message": "Storage test passed: file created, read, and deleted successfully",
-	})
+// storageAddress makes two spellings of an address equal.
+func storageAddress(endpoint string) string {
+	return strings.TrimRight(strings.TrimSpace(endpoint), "/")
 }

@@ -31,8 +31,8 @@ type UpdateSMSRequest struct {
 // @Router /v1/server/settings/sms [put]
 func (h *SettingsHandler) UpdateSMS(c fiber.Ctx) error {
 	var req UpdateSMSRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if h.settingQueries == nil {
@@ -80,11 +80,8 @@ type TestSMSRequest struct {
 // @Router /v1/server/settings/sms/test [post]
 func (h *SettingsHandler) TestSMS(c fiber.Ctx) error {
 	var req TestSMSRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 	body := strings.TrimSpace(req.Message)
 	if body == "" {

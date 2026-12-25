@@ -12,6 +12,9 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// delayed is how long a job may wait before the queue counts as delayed.
+const delayed = time.Minute
+
 // statusTimeout keeps /health fast even when the worker or the database is unreachable.
 const statusTimeout = 500 * time.Millisecond
 
@@ -45,14 +48,20 @@ func (h *HealthHandler) workerStatus(ctx context.Context) string {
 	return "unavailable"
 }
 
-// jobsStatus returns nil if the database does not answer.
-func (h *HealthHandler) jobsStatus(ctx context.Context) any {
+// jobsStatus tells only whether the queue keeps up. Everybody can read it, and the number of dead jobs
+// would show a stranger that an email to a known address has failed, so that the address has an
+// account. The numbers are for the administrator of the server, in /v1/server/jobs.
+func (h *HealthHandler) jobsStatus(ctx context.Context) string {
 	ctx, cancel := context.WithTimeout(ctx, statusTimeout)
 	defer cancel()
-	stats, err := h.jobs.JobStats(ctx, time.Now())
-	if err != nil {
+	oldest, err := h.jobs.OldestOverdue(ctx, time.Now())
+	switch {
+	case err != nil:
 		logging.Log.Err(err).Msg("Failed to read the state of the job queue")
-		return nil
+		return "unavailable"
+	case oldest > delayed:
+		return "delayed"
+	default:
+		return "ok"
 	}
-	return fiber.Map{"oldest_overdue_seconds": int(stats.OldestOverdue.Seconds()), "dead": stats.Dead}
 }

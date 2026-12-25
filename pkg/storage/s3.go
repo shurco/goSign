@@ -1,13 +1,18 @@
 package storage
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+
+	"github.com/shurco/gosign/pkg/netguard"
 )
 
 // S3Storage implements AWS S3 storage
@@ -22,34 +27,28 @@ type S3Config struct {
 	SecretAccessKey string
 	Region          string
 	Bucket          string
-	Endpoint        string // for MinIO and other S3-compatible storages
-	UseSSL          bool   // use SSL/TLS for connection
+	Endpoint        string // the URL of MinIO or another S3-compatible storage, empty for AWS
 }
 
 // NewS3Storage creates new S3 storage
 func NewS3Storage(ctx context.Context, cfg S3Config) (*S3Storage, error) {
-	// Determine endpoint
-	endpoint := cfg.Endpoint
-	if endpoint == "" {
-		// Default AWS S3 endpoint based on region
-		if cfg.Region == "" {
-			cfg.Region = "us-east-1"
-		}
-		endpoint = fmt.Sprintf("s3.%s.amazonaws.com", cfg.Region)
+	if cfg.Region == "" {
+		cfg.Region = "us-east-1"
 	}
-
-	// Determine SSL usage - default to true for AWS S3, false for custom endpoints (like MinIO)
-	useSSL := cfg.UseSSL
-	if !cfg.UseSSL && cfg.Endpoint == "" {
-		// Default to SSL for AWS S3 when endpoint is not specified
-		useSSL = true
+	endpoint, err := url.Parse(cmp.Or(cfg.Endpoint, fmt.Sprintf("https://s3.%s.amazonaws.com", cfg.Region)))
+	if err != nil || endpoint.Host == "" {
+		return nil, errors.New("the address of the storage is not a valid URL")
 	}
 
 	// Create MinIO client
-	client, err := minio.New(endpoint, &minio.Options{
+	client, err := minio.New(endpoint.Host, &minio.Options{
 		Creds:  credentials.NewStaticV4(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
-		Secure: useSSL,
+		Secure: endpoint.Scheme == "https",
 		Region: cfg.Region,
+		// The administrator of the server enters the address: it may be in the internal network.
+		Transport: netguard.Client(netguard.Internal, 0).Transport,
+		// The library tries ten times by default. The person who checks the settings waits for the answer.
+		MaxRetries: 1,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create S3 client: %w", err)
@@ -64,12 +63,16 @@ func NewS3Storage(ctx context.Context, cfg S3Config) (*S3Storage, error) {
 // Upload uploads file to S3
 func (s *S3Storage) Upload(ctx context.Context, key string, reader io.Reader, metadata *BlobMetadata) error {
 	opts := minio.PutObjectOptions{}
+	size := int64(-1) // unknown: the library then takes 500 MB of memory for a part
 
-	if metadata != nil && metadata.ContentType != "" {
+	if metadata != nil {
 		opts.ContentType = metadata.ContentType
+		if metadata.Size > 0 {
+			size = metadata.Size
+		}
 	}
 
-	_, err := s.client.PutObject(ctx, s.bucket, key, reader, -1, opts)
+	_, err := s.client.PutObject(ctx, s.bucket, key, reader, size, opts)
 	if err != nil {
 		return fmt.Errorf("failed to upload to S3: %w", err)
 	}

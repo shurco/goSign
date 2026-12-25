@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -72,8 +73,8 @@ func (h *APIKeyHandler) List(c fiber.Ctx) error {
 // @Router /v1/settings/api [post]
 func (h *APIKeyHandler) Create(c fiber.Ctx) error {
 	var req CreateRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req, func() { req.Name = strings.TrimSpace(req.Name) }); err != nil {
+		return err
 	}
 
 	var expiresAt *time.Time
@@ -120,11 +121,8 @@ type UpdateAPIKeyRequest struct {
 // @Router /v1/settings/api/{id} [patch]
 func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 	var req UpdateAPIKeyRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-	if req.Enabled == nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Field 'enabled' is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if err := h.service.SetEnabled(c.Context(), authz.From(c).OrgID, c.Params("id"), *req.Enabled); err != nil {

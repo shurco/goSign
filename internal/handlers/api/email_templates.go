@@ -145,8 +145,8 @@ func (h *EmailTemplateHandler) SaveEmailTemplate(c fiber.Ctx) error {
 		return err
 	}
 	var req models.EmailTemplateRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 	if err := mail.Check(name, mail.Template(req)); err != nil {
 		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailTemplateInvalid, err.Error())

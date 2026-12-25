@@ -111,7 +111,9 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/settings/email/templates/{mail}", authz.MailTemplateManage, ""},
 	{http.MethodGet, "/v1/settings/i18n/locales", authz.OrgRead, ""},
 
-	// Settings of the server.
+	// The server.
+	{http.MethodGet, "/v1/server/jobs", authz.ServerManage, ""},
+	{http.MethodPost, "/v1/server/jobs/{job}/retry", authz.ServerManage, ""},
 	{http.MethodGet, "/v1/server/settings", authz.ServerManage, ""},
 	{http.MethodPut, "/v1/server/settings/email", authz.ServerManage, `{"smtp_host":"127.0.0.1","smtp_port":"1"}`},
 	{http.MethodPut, "/v1/server/settings/sms", authz.ServerManage, `{"twilio_enabled":false}`},

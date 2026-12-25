@@ -24,11 +24,8 @@ type invitationRequest struct {
 
 func readInvitationRequest(c fiber.Ctx) (invitationRequest, error) {
 	var req invitationRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return req, fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return req, fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return req, err
 	}
 	return req, nil
 }

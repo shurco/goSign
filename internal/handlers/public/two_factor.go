@@ -36,7 +36,7 @@ func twoFactorSetupKey(userID string) string {
 // change, only when Verify2FA gets the first code.
 func Enable2FA(c fiber.Ctx) error {
 	request := &models.Enable2FA{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -84,7 +84,7 @@ func Enable2FA(c fiber.Ctx) error {
 // of the user, which were opened without a code; the caller goes on with the returned token pair.
 func Verify2FA(c fiber.Ctx) error {
 	request := &models.Verify2FA{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -118,7 +118,7 @@ func Verify2FA(c fiber.Ctx) error {
 // goes on with the returned token pair.
 func Disable2FA(c fiber.Ctx) error {
 	request := &models.Disable2FA{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
