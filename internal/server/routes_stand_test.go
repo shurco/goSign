@@ -1,0 +1,178 @@
+package server
+
+import (
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/testutil"
+)
+
+// stand is an organization with a user of every role and one object of every kind. All its ids,
+// names and addresses have the mark, so an answer or a row of this organization is easy to find.
+type stand struct {
+	mark string
+	pdf  string // a request body needs a file
+}
+
+// standObjects are the names that a row of privateRoutes can use for an id, like {template}.
+var standObjects = []string{
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "mail",
+	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
+}
+
+const standTOTP = "JBSWY3DPEHPK3PXP"
+
+const standSQL = `
+INSERT INTO "user" (id, first_name, last_name, email, role, email_verified, password, otp_secret)
+SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{"secret":"` + standTOTP + `"}'
+FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
+	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
+WHERE u.email = 'user1@gosign.local';
+INSERT INTO organization (id, name) VALUES ('{organization}', 'Organization {mark}');
+INSERT INTO organization_member (organization_id, user_id, role) VALUES
+	('{organization}', '{viewer}', 'viewer'), ('{organization}', '{member}', 'member'), ('{organization}', '{admin}', 'admin'),
+	('{organization}', '{owner}', 'owner'), ('{organization}', '{server}', 'viewer');
+INSERT INTO organization_member (id, organization_id, user_id, role) VALUES ('{membership}', '{organization}', '{guest}', 'viewer');
+INSERT INTO organization_invitation (id, organization_id, email, token_hash, expires_at, invited_by_id)
+VALUES ('{invitation}', '{organization}', 'invited-{mark}@example.com', 'hash-{mark}', now() + interval '1 day', '{owner}');
+INSERT INTO organization_invitation (organization_id, email, token_hash, expires_at, invited_by_id)
+SELECT '{organization}', email, encode(sha256(split_part(email, '@', 1)::bytea), 'hex'), now() + interval '1 day', '{owner}'
+FROM "user" WHERE email LIKE '%-{mark}@example.com';
+INSERT INTO template_folder (id, name, organization_id) VALUES ('{folder}', 'Folder {mark}', '{organization}');
+INSERT INTO template (id, slug, name, schema, fields, submitters, source, organization_id)
+VALUES ('{template}', '{template}', 'Template {mark}', '[]', '[]', '[{"id":"{signer}","name":"First"}]', 'web', '{organization}');
+INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
+VALUES ('{document}', '{template}', '{owner}', '{document}', 'api', '0', '{"signing_mode":"parallel"}', '{organization}');
+INSERT INTO submitter (id, submission_id, name, email, slug) VALUES ('{signer}', '{document}', 'Signer {mark}', 'signer-{mark}@example.com', '{signer}');
+INSERT INTO event (type, actor_id, resource_type, resource_id) VALUES ('submission.created', '{owner}', 'submission', '{document}');
+INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'));
+INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
+INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
+INSERT INTO email_template (id, organization_id, name, subject, content) VALUES ('{mail}', '{organization}', 'mail-{mark}', '{mark}', '{mark}');
+`
+
+// newStand creates a stand. The limits of requests count per user and per key, so a stand
+// for every row of the table keeps the tests under them.
+func (a accessApp) newStand(t *testing.T, redis *testutil.StubRedis, pdf string) stand {
+	t.Helper()
+
+	s := stand{mark: uuid.NewV4().String()[:8], pdf: pdf}
+	a.exec(t, s.fill(t, standSQL, ""))
+	for _, user := range []string{"viewer", "member", "admin", "owner", "server"} {
+		_ = redis.Set("2fa_setup:"+s.id(user), standTOTP, time.Minute) // the stub never fails
+	}
+	return s
+}
+
+func (s stand) id(object string) string {
+	return fmt.Sprintf("%s-0000-4000-8000-%012d", s.mark, slices.Index(standObjects, object)+1)
+}
+
+var placeholder = regexp.MustCompile(`\{(\w+)\}`)
+
+// fill puts the values of the stand into a path, a body or SQL. The token is the invitation of the sender.
+func (s stand) fill(t *testing.T, text, sender string) string {
+	t.Helper()
+
+	return placeholder.ReplaceAllStringFunc(text, func(found string) string {
+		switch name := strings.Trim(found, "{}"); name {
+		case "mark":
+			return s.mark
+		case "mail_name":
+			return "mail-" + s.mark
+		case "token":
+			return sender + "-" + s.mark
+		case "code":
+			return totpCode(t, standTOTP)
+		case "pdf":
+			return s.pdf
+		default:
+			if !slices.Contains(standObjects, name) {
+				t.Fatalf("%s is not an object of the stand", found)
+			}
+			return s.id(name)
+		}
+	})
+}
+
+// objects returns the placeholders of the row that name an object of an organization.
+func (r route) objects() []string {
+	var found []string
+	for _, name := range placeholder.FindAllString(r.path+r.body, -1) {
+		if name == "{mail_name}" || slices.Contains(standObjects, strings.Trim(name, "{}")) {
+			found = append(found, name)
+		}
+	}
+	return found
+}
+
+// auth is the sender with the name: a role of the stand or its key.
+func (s stand) auth(t *testing.T, sender string) auth {
+	t.Helper()
+
+	if sender == "key" {
+		return auth{"X-API-Key", "key-" + s.mark}
+	}
+	return as(t, testutil.FixtureUser{ID: s.id(sender)}, s.id("organization"))
+}
+
+// allowed tells what the matrix says about the sender.
+func (r route) allowed(sender string) bool {
+	role := sender
+	if sender == "server" {
+		if r.action == authz.ServerManage {
+			return true
+		}
+		role = "viewer"
+	}
+	return slices.Contains(strings.Fields(rights[r.action]), role)
+}
+
+// data is every row of every table that has the text. An empty text gives the whole database.
+func (a accessApp) data(t *testing.T, text string) map[string]string {
+	t.Helper()
+
+	rows, err := a.pool.Query(t.Context(), `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`)
+	if err != nil {
+		t.Fatalf("list tables: %v", err)
+	}
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatalf("list tables: %v", err)
+	}
+	data := map[string]string{}
+	for _, table := range tables {
+		var content string
+		// The time of the last use of a key is written after the answer, at any moment.
+		err := a.pool.QueryRow(t.Context(), `
+			SELECT COALESCE(string_agg(line, E'\n' ORDER BY line), '')
+			FROM (SELECT (to_jsonb(r) - 'last_used_at')::text AS line FROM `+pgx.Identifier{table}.Sanitize()+` r) l
+			WHERE strpos(line, $1) > 0 OR $1 = ''
+		`, text).Scan(&content)
+		if err != nil {
+			t.Fatalf("read %s: %v", table, err)
+		}
+		data[table] = content
+	}
+	return data
+}
+
+func (a accessApp) assertUnchanged(t *testing.T, step, text string, before map[string]string) {
+	t.Helper()
+
+	after := a.data(t, text)
+	for _, table := range slices.Sorted(maps.Keys(before)) {
+		if after[table] != before[table] {
+			t.Errorf("%s: the table %s has changed", step, table)
+		}
+	}
+}

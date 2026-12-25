@@ -86,48 +86,6 @@ func (a accessApp) events(t *testing.T) []string {
 	return events
 }
 
-// A foreign document or signer answers like a missing one, and nothing changes.
-func TestDocuments_ForeignOrg(t *testing.T) {
-	app := newAccessApp(t)
-	foreign := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
-
-	senders := map[string]auth{"user": as(t, testutil.User1, ""), "key": app.asKey(t, testutil.User1.AccountID)}
-	before := app.documentData(t)
-	for name, sender := range senders {
-		for object, ids := range map[string][2]string{
-			"foreign": {foreign.ID, foreign.Links[0].ID}, "missing": {uuid.NewString(), uuid.NewString()}, "not an id": {"abc", "abc"},
-		} {
-			document, signer := `{"submission_id":"`+ids[0]+`"}`, `{"submitter_id":"`+ids[1]+`"}`
-			for _, r := range []struct{ method, path, body string }{
-				{http.MethodGet, "/v1/submissions/" + ids[0], ""},
-				{http.MethodPost, "/v1/submissions/send", document},
-				{http.MethodPost, "/v1/submissions/expire", document},
-				{http.MethodGet, "/v1/submitters/" + ids[1], ""},
-				{http.MethodPost, "/v1/submitters/resend", signer},
-				{http.MethodGet, "/v1/signing-links/" + ids[0], ""},
-				{http.MethodGet, "/v1/signing-links/" + ids[0] + "/document", ""},
-			} {
-				if got := app.send(t, sender, r.method, r.path, r.body); got.status != http.StatusNotFound || got.Code != "not_found" {
-					t.Errorf("%s, %s: %s %s: %d %s, want 404", name, object, r.method, r.path, got.status, got.body)
-				}
-			}
-		}
-		for _, path := range []string{"/v1/signing-links", "/v1/events"} {
-			got := app.send(t, sender, http.MethodGet, path, "")
-			if got.status != http.StatusOK || !strings.Contains(got.body, `"items":[]`) {
-				t.Errorf("%s: GET %s: %d %s, want an empty list", name, path, got.status, got.body)
-			}
-		}
-		// These lists never worked. GET /v1/signing-links is the list of documents.
-		for _, path := range []string{"/v1/submissions", "/v1/submitters"} {
-			app.assert(t, sender, http.MethodGet, path, "", http.StatusNotFound, "not_found")
-		}
-	}
-	if app.documentData(t) != before {
-		t.Error("a request to a foreign document changed the data")
-	}
-}
-
 // Every member sees the documents of colleagues and keys.
 func TestDocuments_TeammateSees(t *testing.T) {
 	app := newAccessApp(t)

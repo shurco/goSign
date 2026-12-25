@@ -44,60 +44,6 @@ func (a accessApp) assertNotFound(t *testing.T, name string, sender auth, reques
 	}
 }
 
-func TestServerSettings_AdminOnly(t *testing.T) {
-	const prefix, oldPrefix = "/v1/server/settings", "/v1/settings"
-	app := newAccessApp(t)
-	routes := []settingsRequest{
-		{http.MethodGet, "/", ""},
-		{http.MethodPut, "/email", `{"smtp_host":"changed.example"}`},
-		{http.MethodPut, "/sms", `{}`},
-		{http.MethodPut, "/storage", `{}`},
-		{http.MethodPut, "/geolocation", `{"download_method":"url"}`},
-		{http.MethodDelete, "/geolocation/maxmind-key", ""},
-		{http.MethodPost, "/email/test", `{}`},
-		{http.MethodPost, "/sms/test", `{}`},
-		{http.MethodPost, "/storage/test", `{}`},
-		{http.MethodPost, "/geolocation/download", `{}`},
-	}
-
-	registered, listed := map[string]bool{}, map[string]bool{}
-	for _, r := range app.GetRoutes(true) {
-		if strings.HasPrefix(r.Path, prefix) && r.Method != http.MethodHead {
-			registered[r.Method+" "+r.Path] = true
-		}
-	}
-	for _, r := range routes {
-		listed[r.method+" "+prefix+r.path] = true
-	}
-	if !maps.Equal(registered, listed) {
-		t.Errorf("registered = %v, listed = %v", slices.Sorted(maps.Keys(registered)), slices.Sorted(maps.Keys(listed)))
-	}
-
-	admin := as(t, testutil.AdminUser, "")
-	before := app.settingsData(t)
-	for _, r := range routes {
-		app.assert(t, auth{}, r.method, prefix+r.path, r.body, http.StatusUnauthorized, "unauthorized")
-		app.assert(t, as(t, testutil.User1, ""), r.method, prefix+r.path, r.body, http.StatusForbidden, "forbidden")
-		// The key of an administrator's organization is not the administrator.
-		app.assert(t, app.asKey(t, testutil.AdminUser.AccountID), r.method, prefix+r.path, r.body, http.StatusForbidden, "forbidden")
-		app.assert(t, admin, r.method, oldPrefix+r.path, r.body, http.StatusNotFound, "not_found")
-	}
-	if app.settingsData(t) != before {
-		t.Error("a refused request changed the settings")
-	}
-
-	for _, r := range routes {
-		switch got := app.send(t, admin, r.method, prefix+r.path, r.body); got.status {
-		case http.StatusOK, http.StatusBadRequest, http.StatusServiceUnavailable: // no SMS provider, no worker
-		default:
-			t.Errorf("admin: %s %s: %d %s", r.method, r.path, got.status, got.body)
-		}
-	}
-	if !strings.Contains(app.settingsData(t), "changed.example") {
-		t.Error("the administrator could not change the settings")
-	}
-}
-
 // The answer has neither secrets nor data of the organization the administrator works in.
 func TestServerSettings_Get(t *testing.T) {
 	app := newAccessApp(t)
@@ -204,29 +150,6 @@ func (a accessApp) newWebhook(t *testing.T, sender auth) string {
 		t.Fatalf("create webhook: %d %s", got.status, got.body)
 	}
 	return created.ID
-}
-
-func TestWebhookIsolation(t *testing.T) {
-	app := newAccessApp(t)
-	foreign := app.newWebhook(t, as(t, testutil.AdminUser, ""))
-
-	before := app.settingsData(t)
-	for name, sender := range map[string]auth{"user": as(t, testutil.User1, ""), "key": app.asKey(t, testutil.User1.AccountID)} {
-		for _, id := range []string{foreign, uuid.NewString(), "abc"} {
-			path := "/v1/settings/webhooks/" + id
-			app.assertNotFound(t, name, sender, []settingsRequest{
-				{http.MethodGet, path, ""},
-				{http.MethodPut, path, `{"url":"https://stolen.example","events":["*"],"account_id":"` + testutil.AdminUser.AccountID + `"}`},
-				{http.MethodDelete, path, ""},
-			})
-		}
-		if got := app.send(t, sender, http.MethodGet, "/v1/settings/webhooks", ""); got.status != http.StatusOK || strings.Contains(got.body, foreign) {
-			t.Errorf("%s: list: %d %s, want no foreign webhooks", name, got.status, got.body)
-		}
-	}
-	if app.settingsData(t) != before {
-		t.Error("a request to a foreign webhook changed the data")
-	}
 }
 
 // Webhooks follow the organization of the token, not the personal one of the user.
