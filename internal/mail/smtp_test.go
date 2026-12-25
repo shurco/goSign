@@ -241,3 +241,14 @@ func TestSMTP_Headers(t *testing.T) {
 		t.Errorf("long subject: %q, want it cut", long)
 	}
 }
+
+func TestSMTP_MessageIDOfNonASCIIDomain(t *testing.T) {
+	config := SMTPConfig{FromEmail: "robot@почта.рф"}
+	msg, err := config.compose(Message{ID: "job-1", To: "to@example.com", Text: "text"})
+	if err != nil {
+		t.Fatalf("compose: %v", err)
+	}
+	if id := msg.GetMessageID(); id != "<job-1@gosign>" {
+		t.Errorf("Message-ID = %q, want one in ASCII", id)
+	}
+}

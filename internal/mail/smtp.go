@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	gomail "github.com/wneessen/go-mail"
 	"github.com/wneessen/go-mail/smtp"
@@ -180,6 +181,9 @@ func (c SMTPConfig) compose(m Message) (*gomail.Msg, error) {
 	}
 	msg.Subject(cut(m.Subject, maxSubject))
 	_, domain, _ := strings.CutLast(c.FromEmail, "@")
+	if strings.ContainsFunc(domain, func(r rune) bool { return r > unicode.MaxASCII }) {
+		domain = "gosign" // this header has no encoding for other letters
+	}
 	msg.SetMessageIDWithValue(cmp.Or(m.ID, rand.Text()) + "@" + domain)
 
 	switch {
