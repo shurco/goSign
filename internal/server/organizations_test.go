@@ -287,7 +287,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	}
 	assertOrganization(t, app.signIn(t, testutil.User1.Email, "user123"), testutil.User1.OrganizationID)
 	app.assert(t, key, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "unauthorized")
-	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusNotFound, "invitation_invalid")
+	app.assert(t, auth{}, http.MethodPost, previewPath, tokenBody(token), http.StatusNotFound, "invitation_invalid")
 	if list := app.send(t, as(t, testutil.User2, ""), http.MethodGet, organizationsPath, ""); strings.Contains(list.body, org) {
 		t.Errorf("the archived organization is in the list: %s", list.body)
 	}

@@ -1,19 +1,29 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import { t } from "@/i18n/index.svelte";
   import type { InvitationDetails, Profile } from "@/models";
-  import { ApiError, apiGet } from "@/services/api";
+  import { ApiError, apiGet, apiPost } from "@/services/api";
   import { acceptInvitation, logout } from "@/utils/auth";
-  import { forgetInvitation, rememberInvitation } from "@/utils/invitation";
+  import { forgetInvitation, openInvitation, rememberInvitation } from "@/utils/invitation";
+  import { takeFragment } from "@/utils/fragment";
   import { formatDate } from "@/utils/time";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
 
-  type View = "loading" | "failed" | "invalid" | "signedOut" | "accept" | "mismatch" | "alreadyMember" | "signInAgain";
+  type View =
+    | "loading"
+    | "failed"
+    | "incomplete"
+    | "invalid"
+    | "signedOut"
+    | "accept"
+    | "mismatch"
+    | "alreadyMember"
+    | "signInAgain";
 
-  const token = page.params.token ?? "";
+  // The sign-in page comes back here without the token.
+  const token = takeFragment().get("token") ?? openInvitation()?.token ?? "";
 
   let view = $state<View>("loading");
   let invitation = $state<InvitationDetails | null>(null);
@@ -29,9 +39,13 @@
   }
 
   async function load(): Promise<void> {
+    if (!token) {
+      view = "incomplete";
+      return;
+    }
     view = "loading";
     try {
-      invitation = (await apiGet<InvitationDetails>(`/invitations/${encodeURIComponent(token)}`)).data;
+      invitation = (await apiPost<InvitationDetails>("/invitations/preview", { token })).data;
     } catch (error) {
       if (error instanceof ApiError && error.code === "invitation_invalid") {
         showInvalid();
@@ -100,6 +114,9 @@
   onMount(load);
 </script>
 
+<!-- Another link pasted into this tab changes only the fragment, and the page would not notice. -->
+<svelte:window onhashchange={() => window.location.reload()} />
+
 <div class="auth-page">
   <div class="auth-card">
     <div class="auth-header">
@@ -114,8 +131,10 @@
     {:else if view === "failed"}
       <div class="auth-error" role="alert">{t("invite.failed")}</div>
       <Button size="lg" class="w-full" onclick={load}>{t("invite.tryAgain")}</Button>
-    {:else if view === "invalid"}
-      <div class="auth-error" role="alert">{t("invite.invalid")}</div>
+    {:else if view === "invalid" || view === "incomplete"}
+      <div class="auth-error" role="alert">
+        {t(view === "invalid" ? "invite.invalid" : "auth.linkIncomplete")}
+      </div>
       <Button size="lg" class="w-full" onclick={openApp}>{t("invite.openApp")}</Button>
     {:else if view === "alreadyMember"}
       <div class="auth-success" role="status">

@@ -194,9 +194,7 @@ func GoogleCallback(c fiber.Ctx) error {
 		log.Err(err).Msg("Failed to update login info")
 	}
 
-	// Redirect to the web app with tokens
-	frontendURL := config.Data().AppLink(fmt.Sprintf("/auth/callback?access_token=%s&refresh_token=%s", accessToken, refreshToken))
-	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(frontendURL)
+	return openApp(c, accessToken, refreshToken)
 }
 
 // GitHubLogin redirects to GitHub OAuth
@@ -349,12 +347,17 @@ func GitHubCallback(c fiber.Ctx) error {
 		log.Err(err).Msg("Failed to update login info")
 	}
 
-	// Redirect to the web app with tokens
-	frontendURL := config.Data().AppLink(fmt.Sprintf("/auth/callback?access_token=%s&refresh_token=%s", accessToken, refreshToken))
-	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(frontendURL)
+	return openApp(c, accessToken, refreshToken)
 }
 
 // Helper functions
+
+// openApp redirects to the web app with a token pair. It is in the fragment, which a browser never
+// sends, so no server can log it.
+func openApp(c fiber.Ctx, accessToken, refreshToken string) error {
+	tokens := url.Values{"access_token": {accessToken}, "refresh_token": {refreshToken}}
+	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(config.Data().AppLink("/auth/callback#" + tokens.Encode()))
+}
 
 type TokenResponse struct {
 	AccessToken string `json:"access_token"`

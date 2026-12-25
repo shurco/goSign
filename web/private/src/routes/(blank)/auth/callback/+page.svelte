@@ -1,0 +1,40 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
+  import { t } from "@/i18n/index.svelte";
+  import { takeFragment } from "@/utils/fragment";
+  import { pageAfterSignIn } from "@/utils/invitation";
+  import Button from "@/components/ui/Button.svelte";
+  import SvgIcon from "@/components/SvgIcon.svelte";
+
+  // The server comes back here from Google and GitHub.
+  const tokens = takeFragment();
+  const accessToken = tokens.get("access_token");
+  const refreshToken = tokens.get("refresh_token");
+
+  onMount(() => {
+    if (accessToken && refreshToken) {
+      localStorage.setItem("access_token", accessToken);
+      localStorage.setItem("refresh_token", refreshToken);
+      void goto(pageAfterSignIn(), { replaceState: true });
+    }
+  });
+</script>
+
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <span class="auth-mark">
+        <SvgIcon name="logo" width="26" height="26" />
+      </span>
+      <h1 class="auth-title">goSign</h1>
+    </div>
+
+    {#if accessToken && refreshToken}
+      <p class="auth-subtitle" role="status">{t("auth.callbackLoading")}</p>
+    {:else}
+      <div class="auth-error" role="alert">{t("auth.callbackFailed")}</div>
+      <Button size="lg" class="w-full" onclick={() => goto("/auth/signin")}>{t("auth.signin")}</Button>
+    {/if}
+  </div>
+</div>

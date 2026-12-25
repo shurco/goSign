@@ -55,7 +55,21 @@
     "dontHaveAccount": "Non hai un account?",
     "firstName": "Nome",
     "lastName": "Cognome",
-    "confirmPassword": "Conferma password"
+    "confirmPassword": "Conferma password",
+    "linkIncomplete": "Questo link è incompleto. Apra di nuovo il link dell'email o ne chieda uno nuovo.",
+    "linkInvalid": "Questo link non è più valido: è scaduto, è già stato usato o è stato sostituito da uno più recente.",
+    "linkFailed": "La richiesta non è riuscita. Riprovi.",
+    "verifyEmailTitle": "Verifica dell'email",
+    "verifyEmailText": "Confermi che questo indirizzo email è suo.",
+    "verifyEmailAction": "Verifica l'indirizzo",
+    "verifyEmailDone": "Il suo indirizzo email è verificato. Ora può accedere.",
+    "changeEmailTitle": "Nuovo indirizzo email",
+    "changeEmailText": "D'ora in poi accederà a goSign con questo indirizzo. Tutte le sessioni aperte verranno chiuse.",
+    "changeEmailAction": "Usa questo indirizzo",
+    "changeEmailDone": "Il suo indirizzo email è cambiato. Acceda con quello nuovo.",
+    "changeEmailTaken": "Un altro account usa ormai questo indirizzo. Il suo non è cambiato.",
+    "callbackLoading": "Accesso in corso...",
+    "callbackFailed": "L'accesso non è riuscito. Riprovi."
   },
   "template": {
     "create": "Crea modello",
@@ -440,7 +454,15 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Data di scadenza",
     "variableRecipientName": "{{.RecipientName}} - Nome del destinatario",
     "variableSenderName": "{{.SenderName}} - Nome del mittente",
-    "variableSigningLink": "{{.SigningLink}} - Link per firmare il documento"
+    "variableSigningLink": "{{.SigningLink}} - Link per firmare il documento",
+    "changeEmail": "Cambia indirizzo email",
+    "currentEmail": "Il suo indirizzo attuale: {email}",
+    "newEmail": "Nuovo indirizzo email",
+    "changeEmailSent": "Se nessun altro account usa {email}, abbiamo inviato lì un link. È valido per 24 ore. Il suo indirizzo resta lo stesso finché non conferma quello nuovo.",
+    "changeEmailInvalid": "Inserisca un indirizzo valido, diverso da quello attuale.",
+    "changeEmailNotConfigured": "L'indirizzo non può essere cambiato: l'e-mail non è configurata sul server. Contatti l'amministratore.",
+    "changeEmailWrongPassword": "La password è errata.",
+    "changeEmailNoPassword": "Il suo account non ha ancora una password. Esca e ne imposti una con \"Password dimenticata?\" nella pagina di accesso."
   },
   "errors": {
     "generic": "Si è verificato un errore",

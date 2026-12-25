@@ -11,6 +11,8 @@ import (
 const (
 	KindVerifyEmail   = "auth.verify_email"
 	KindPasswordReset = "auth.password_reset"
+	KindChangeEmail   = "auth.change_email"
+	KindEmailChanged  = "auth.email_changed"
 	KindInvite        = "org.invite"
 	KindMail          = "mail.send"
 	KindSMS           = "sms.send"
@@ -46,6 +48,21 @@ func (p PasswordReset) DedupKey() string {
 		}
 		return r
 	}, p.Email)
+}
+
+// ChangeEmail sends the link that confirms a change of the address, to the new one. A request for
+// another address has another id, so it does not wait for the end of the minute.
+type ChangeEmail struct {
+	oncePerMinute
+	RequestID string `json:"request_id"`
+}
+
+func (p ChangeEmail) DedupKey() string { return p.RequestID }
+
+// EmailChanged tells the old address about the change. Only the payload still knows the address.
+type EmailChanged struct {
+	Email  string `json:"email"`
+	Locale string `json:"locale"`
 }
 
 // Invite sends the link of an invitation to an organization.

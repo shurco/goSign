@@ -30,7 +30,7 @@ The [roadmap](#roadmap) lists what is planned.
 - Dashboard with submission status and recent events.
 - Webhooks of an organization, signed with HMAC-SHA256: `submission.completed`, and `submission.created` for submissions sent with the API calls `send` and `bulk`.
 - Completion notice with a download link by email, or by SMS through Twilio.
-- Users: email verification, password reset and invitations to an organization, once email is configured.
+- Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
 - REST API with JWT or API keys, limited to 100 requests per minute and 10 per minute for settings. The limit counts per user or, for API keys, per organization. Endpoints that need no login have no limit.
 
@@ -103,7 +103,7 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 The worker sends the emails, so keep it running next to the server. Without it they wait in the database. If the mail server is down or refuses the settings, the worker tries again up to six times within about 31 hours.
 
-Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`.
+Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset, a change of the email address and invitations to an organization answer `503`.
 
 An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 
@@ -242,6 +242,9 @@ Programs that use the API have to change these addresses. The old ones answer 40
 | `/v1/company/:id/invitations/:invitation_id` | `/v1/members/invitations/:invitation_id` |
 | `GET /v1/settings` | `GET /v1/server/settings` |
 | `/v1/settings/email`, `/sms`, `/storage`, `/geolocation` and the addresses below them | The same under `/v1/server/settings`. Only `/v1/settings/email/templates` stays |
+| `GET /v1/invitations/:token` | `POST /v1/invitations/preview` with `token` in the body |
+| `POST /v1/invitations/:token/accept` | `POST /v1/invitations/accept` with `token` in the body |
+| `GET /v1/auth/verify-email?token=` | `POST /v1/auth/verify-email` with `token` in the body |
 | `PUT /v1/settings/i18n/user/locale` | `PATCH /v1/users/me` |
 | `PUT /v1/settings/i18n/account/locale` | `PUT /v1/organizations/:id` |
 | `GET /v1/templates/search` | `GET /v1/templates` |
@@ -489,11 +492,13 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/auth/signin` | Sign in, returns an access and a refresh token |
 | POST | `/v1/auth/refresh` | Get a new pair of tokens |
 | POST | `/v1/auth/signout` | Revoke the refresh token |
-| GET | `/v1/auth/verify-email` | Confirm the email address |
+| POST | `/v1/auth/verify-email` | Confirm the email address with the token from the link |
+| POST | `/v1/auth/change-email` | Use the new email address, with the token from the link |
 | POST | `/v1/auth/password/forgot` | Send a password reset link |
 | POST | `/v1/auth/password/reset` | Set a new password |
 | GET | `/v1/users/me` | Current user, current organization with the role in it, and whether the user is a server administrator |
 | PATCH | `/v1/users/me` | Change the first name, last name or language |
+| POST | `/v1/users/me/email` | Send a link to a new email address. Needs the password |
 | POST | `/v1/users/me/password` | Change the own password, returns a new pair of tokens |
 | POST | `/v1/auth/2fa/enable`, `/verify`, `/disable` | Two-factor authentication: get a secret, turn it on with the first code, turn it off |
 
@@ -508,8 +513,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove them. Everybody may remove themselves |
 | GET, POST | `/v1/members/invitations` | Open invitations of the current organization, or email a new one |
 | DELETE | `/v1/members/invitations/:id` | Revoke an invitation |
-| GET | `/v1/invitations/:token` | What the invitation is for, without login |
-| POST | `/v1/invitations/:token/accept` | Enter the organization, returns a new pair of tokens |
+| POST | `/v1/invitations/preview` | What the invitation is for, without login |
+| POST | `/v1/invitations/accept` | Enter the organization, returns a new pair of tokens |
 
 ### Templates
 

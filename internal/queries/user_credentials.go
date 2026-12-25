@@ -80,7 +80,7 @@ func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword s
 
 // CreatePasswordResetToken creates a password reset token. The database keeps only its hash.
 func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
-	token, err := generateSecureToken(32)
+	token, err := generateSecureToken()
 	if err != nil {
 		return "", fmt.Errorf("failed to generate token: %w", err)
 	}

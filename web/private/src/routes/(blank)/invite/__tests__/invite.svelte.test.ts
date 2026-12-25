@@ -12,9 +12,10 @@ const acceptInvitation = vi.fn(async (_token: string): Promise<unknown> => ({
   alreadyMember: false
 }));
 const apiGet = vi.fn(async (path: string): Promise<unknown> => ({ data: answers[path] }));
+const apiPost = vi.fn(async (path: string, _body: unknown): Promise<unknown> => ({ data: answers[path] }));
 const assign = vi.fn();
+let hash: string;
 
-vi.mock("$app/state", () => ({ page: { params: { token: "abc" } } }));
 vi.mock("$app/navigation", () => ({ goto: (path: string) => goto(path) }));
 vi.mock("@/utils/auth", () => ({
   logout: () => logout(),
@@ -22,7 +23,8 @@ vi.mock("@/utils/auth", () => ({
 }));
 vi.mock("@/services/api", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  apiGet: (path: string) => apiGet(path)
+  apiGet: (path: string) => apiGet(path),
+  apiPost: (path: string, body: unknown) => apiPost(path, body)
 }));
 
 let store: Map<string, string>;
@@ -58,10 +60,21 @@ beforeEach(() => {
     setItem: (key: string, value: string) => store.set(key, value),
     removeItem: (key: string) => store.delete(key)
   });
-  vi.stubGlobal("location", { assign });
+  hash = "#token=abc";
+  vi.stubGlobal("location", {
+    assign,
+    pathname: "/invite",
+    search: "",
+    get hash() {
+      return hash;
+    }
+  });
+  vi.spyOn(history, "replaceState").mockImplementation(() => {
+    hash = "";
+  });
   vi.spyOn(console, "error").mockImplementation(() => {});
   answers = {
-    "/invitations/abc": {
+    "/invitations/preview": {
       email: "new@example.com",
       role: "member",
       organization_name: "Acme",
@@ -85,13 +98,33 @@ it("shows the invitation and remembers it for the sign-in", async () => {
   }
   expect(buttons()).toEqual(["Sign In", "Create Account"]);
   expect(openInvitation()).toEqual({ token: "abc", email: "new@example.com" });
+  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/invitations/preview", { token: "abc" });
+  expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(history.state, "", "/invite");
   await click("Create Account");
   expect(goto).toHaveBeenCalledExactlyOnceWith("/auth/signup");
 });
 
+it("goes on with the remembered invitation after the sign-in", async () => {
+  hash = "";
+  rememberInvitation({ token: "abc", email: "new@example.com" });
+  await open("new@example.com");
+
+  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/invitations/preview", { token: "abc" });
+  expect(buttons()).toEqual(["Accept the invitation"]);
+  expect(acceptInvitation).not.toHaveBeenCalled(); // only the button accepts
+});
+
+it("tells that the link is not complete without a token", async () => {
+  hash = "";
+  await open();
+
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain("This link is not complete");
+  expect(apiPost).not.toHaveBeenCalled();
+});
+
 it("tells that the link does not work and forgets it", async () => {
   rememberInvitation({ token: "abc", email: "new@example.com" });
-  apiGet.mockRejectedValueOnce(new ApiError(404, "gone", "invitation_invalid"));
+  apiPost.mockRejectedValueOnce(new ApiError(404, "gone", "invitation_invalid"));
   await open();
 
   expect(document.body.textContent).toContain("This invitation does not work any more");
@@ -99,7 +132,7 @@ it("tells that the link does not work and forgets it", async () => {
 });
 
 it("lets the person try again after another error", async () => {
-  apiGet.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  apiPost.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   await open();
   expect(document.body.textContent).not.toContain("does not work any more");
   await click("Try again");

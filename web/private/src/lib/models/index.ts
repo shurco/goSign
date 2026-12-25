@@ -146,9 +146,16 @@ export interface ChangePassword {
   new_password: string;
 }
 /**
- * VerifyEmail represents email verification request
+ * ChangeEmail represents a request for another email address
  */
-export interface VerifyEmail {
+export interface ChangeEmail {
+  password: string;
+  new_email: string;
+}
+/**
+ * EmailLink represents the token from a link in an email
+ */
+export interface EmailLink {
   token: string;
 }
 /**

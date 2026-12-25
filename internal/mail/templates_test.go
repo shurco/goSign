@@ -11,8 +11,8 @@ import (
 )
 
 func TestTemplates_AllLocales(t *testing.T) {
-	if want := []string{"de", "en", "es", "fr", "it", "pt", "ru"}; !slices.Equal(Locales, want) || len(Names) != 8 {
-		t.Fatalf("the languages %v and %d emails, want %v and 8", Locales, len(Names), want)
+	if want := []string{"de", "en", "es", "fr", "it", "pt", "ru"}; !slices.Equal(Locales, want) || len(Names) != 9 {
+		t.Fatalf("the languages %v and %d emails, want %v and 9", Locales, len(Names), want)
 	}
 	for _, name := range Names {
 		for _, locale := range Locales {
@@ -38,6 +38,17 @@ func TestTemplates_AllLocales(t *testing.T) {
 				if err := Check(name, got); err != nil {
 					t.Errorf("%s/%s: Check() = %v", locale, name, err)
 				}
+			}
+		}
+	}
+}
+
+// A notice goes to a mailbox that the user may have lost, so it has no link and no variable of the change.
+func TestTemplates_NoticesWithoutLink(t *testing.T) {
+	for _, name := range notices {
+		for _, locale := range Locales {
+			if got := BuiltIn(name, locale); strings.Contains(got.Content, "href") || strings.Contains(got.Content, "{{.") {
+				t.Errorf("%s/%s: %s, want only sentences", locale, name, got.Content)
 			}
 		}
 	}

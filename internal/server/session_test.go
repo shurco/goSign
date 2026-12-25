@@ -296,7 +296,7 @@ func TestAuth_ErrorCodes(t *testing.T) {
 	} {
 		app.assert(t, auth{}, http.MethodPost, "/v1/auth/"+r.path, r.body, r.wantStatus, r.wantCode)
 	}
-	app.assert(t, auth{}, http.MethodGet, "/v1/auth/verify-email?token="+unknown, "", http.StatusBadRequest, "token_invalid")
+	app.assert(t, auth{}, http.MethodPost, verifyPath, tokenBody(unknown), http.StatusBadRequest, "token_invalid")
 }
 
 // An invitation stores the address in lower case, so two spellings of it must not be two people.

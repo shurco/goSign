@@ -262,10 +262,10 @@ func TestEmailVerification(t *testing.T) {
 	t.Run("verify email with invalid token", func(t *testing.T) {
 		// Given: invalid verification token
 		app := setupTestApp()
-		app.Get("/auth/verify-email", VerifyEmail)
+		app.Post("/auth/verify-email", VerifyEmail)
 
 		// When: attempting verification
-		req := httptest.NewRequest(http.MethodGet, "/auth/verify-email?token=invalid-token", nil)
+		req := httptest.NewRequest(http.MethodPost, "/auth/verify-email", strings.NewReader(`{"token":"`+strings.Repeat("a", 64)+`"}`))
 
 		resp, err := app.Test(req, testutil.WaitForHandler)
 
@@ -277,10 +277,10 @@ func TestEmailVerification(t *testing.T) {
 	t.Run("verify_email_without_token", func(t *testing.T) {
 		// Given: no token provided
 		app := setupTestApp()
-		app.Get("/auth/verify-email", VerifyEmail)
+		app.Post("/auth/verify-email", VerifyEmail)
 
 		// When: accessing endpoint
-		req := httptest.NewRequest(http.MethodGet, "/auth/verify-email", nil)
+		req := httptest.NewRequest(http.MethodPost, "/auth/verify-email", strings.NewReader(`{}`))
 
 		resp, err := app.Test(req, testutil.WaitForHandler)
 

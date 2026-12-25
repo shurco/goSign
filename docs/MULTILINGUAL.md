@@ -90,7 +90,7 @@ const field: Field = {
 
 ## Emails
 
-The 8 emails exist in the 7 UI languages. `internal/mail/templates/<name>.html` has the markup of an email, and `internal/mail/templates/locales/<language>.json` all texts of a language. A text goes to the place with its key, for example `[[greeting]]`. `base.html` is the frame around all the others. The four emails that let people in share `sign_in.html`: there `[[.intro]]` is `verify_email.intro` in one email and `org_invite.intro` in another.
+The 9 emails exist in the 7 UI languages. `internal/mail/templates/<name>.html` has the markup of an email, and `internal/mail/templates/locales/<language>.json` all texts of a language. A text goes to the place with its key, for example `[[greeting]]`. `base.html` is the frame around all the others. The four emails that let people in share `sign_in.html`: there `[[.intro]]` is `verify_email.intro` in one email and `org_invite.intro` in another.
 
 To add a language to the emails, copy `en.json` to a file with the code of the language and translate the texts. Keep the keys, the variables like `{{.RecipientName}}` and the tags. A missing or an unknown key stops the server at the start, and `go test ./internal/mail` compares the variables and tags with English.
 
@@ -101,8 +101,9 @@ To add a language to the emails, copy `en.json` to a file with the code of the l
 | `reminder` | A signer has not signed yet | Yes |
 | `completed` | Everybody has signed | Yes |
 | `verify_email`, `password_reset`, `change_email`, `org_invite` | A person signs up, forgets the password, changes the address or is invited to an organization | No, and they always have the built-in frame and the name goSign |
+| `email_changed` | The address was changed. The notice goes to the old one, without a link | No, like the four above |
 
-goSign does not send `reminder` and `change_email` yet. The test email of the settings and the SMS about a finished document are always in English.
+goSign does not send `reminder` yet. The test email of the settings and the SMS about a finished document are always in English.
 
 ### Which text is sent
 

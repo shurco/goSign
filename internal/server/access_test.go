@@ -164,7 +164,7 @@ func TestBrokenText_Refused(t *testing.T) {
 		{http.MethodPost, "/v1/auth/signin", `{"email":"a\u0000@example.com","password":"x"}`},
 		{http.MethodGet, "/v1/templates?query=a%00", ""},
 		{http.MethodGet, "/v1/settings/email/templates?locale=%00", ""},
-		{http.MethodGet, "/v1/auth/verify-email?token=%00", ""},
+		{http.MethodPost, verifyPath, `{"token":"\u0000"}`},
 		{http.MethodGet, "/v1/templates?query=%ff", ""},
 		{http.MethodGet, "/v1/settings/email/templates?locale=%ff", ""},
 	} {

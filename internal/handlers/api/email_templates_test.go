@@ -65,8 +65,8 @@ func TestEmailTemplates_ReplaceAndRestore(t *testing.T) {
 			editable++
 		}
 	}
-	if len(seen) != 8*7 || len(all) != 8*7 || editable != 4*7 {
-		t.Errorf("list: %d emails, %d different, %d editable, want 56, 56, 28", len(all), len(seen), editable)
+	if len(seen) != 9*7 || len(all) != 9*7 || editable != 4*7 {
+		t.Errorf("list: %d emails, %d different, %d editable, want 63, 63, 28", len(all), len(seen), editable)
 	}
 	assertTemplate("before", send(http.MethodGet, path, "").Data.Template, false, builtIn.Subject, builtIn.Content)
 

@@ -41,10 +41,11 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/users/me", authz.ProfileManage, ""},
 	{http.MethodPatch, "/v1/users/me", authz.ProfileManage, `{"first_name":"New"}`},
 	{http.MethodPost, "/v1/users/me/password", authz.ProfileManage, `{"current_password":"user123","new_password":"` + newPassword + `"}`},
+	{http.MethodPost, "/v1/users/me/email", authz.ProfileManage, `{"password":"user123","new_email":"new-{mark}@example.com"}`},
 	{http.MethodPost, "/v1/auth/2fa/enable", authz.ProfileManage, `{"password":"user123"}`},
 	{http.MethodPost, "/v1/auth/2fa/verify", authz.ProfileManage, `{"code":"{code}"}`},
 	{http.MethodPost, "/v1/auth/2fa/disable", authz.ProfileManage, `{"password":"user123","code":"{code}"}`},
-	{http.MethodPost, "/v1/invitations/{token}/accept", authz.ProfileManage, `{"refresh_token":""}`},
+	{http.MethodPost, "/v1/invitations/accept", authz.ProfileManage, `{"token":"{token}","refresh_token":""}`},
 
 	// Organizations and members.
 	{http.MethodGet, "/v1/organizations", authz.ProfileManage, ""},
@@ -141,7 +142,8 @@ var publicRoutes = map[string]string{
 	"POST /v1/auth/signin":               "the password is the proof",
 	"POST /v1/auth/refresh":              "the refresh token is the proof",
 	"POST /v1/auth/signout":              "the refresh token is the proof, the access token may have expired",
-	"GET /v1/auth/verify-email":          "the token from the email is the proof",
+	"POST /v1/auth/verify-email":         "the token from the email is the proof",
+	"POST /v1/auth/change-email":         "the token from the email is the proof, the link may be opened in another browser",
 	"POST /v1/auth/password/forgot":      "the person cannot sign in",
 	"POST /v1/auth/password/reset":       "the token from the email is the proof",
 	"GET /v1/auth/oauth/google":          "the way to sign in",
@@ -149,8 +151,8 @@ var publicRoutes = map[string]string{
 	"GET /v1/auth/oauth/github":          "the way to sign in",
 	"GET /v1/auth/oauth/github/callback": "the way to sign in",
 
-	"GET /v1/invitations/{token}": "the token from the email is the proof, the person may have no account",
-	"POST /v1/verify/pdf":         "checks the file of the sender and reads nothing of ours",
+	"POST /v1/invitations/preview": "the token from the email is the proof, the person may have no account",
+	"POST /v1/verify/pdf":          "checks the file of the sender and reads nothing of ours",
 
 	"GET /v1/public/sign/{slug}":             "a signer has no account, the slug is the proof",
 	"POST /v1/public/sign/{slug}/open":       "a signer has no account, the slug is the proof",

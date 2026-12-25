@@ -47,8 +47,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	auth.Post("/refresh", public.RefreshToken)
 	auth.Post("/signout", public.SignOut) // the refresh token in the body is the proof
 
-	// Email verification
-	auth.Get("/verify-email", public.VerifyEmail)
+	// Links from emails: the token in the body is the proof
+	auth.Post("/verify-email", public.VerifyEmail)
+	auth.Post("/change-email", public.ChangeEmail)
 
 	// Password management
 	password := auth.Group("/password")
@@ -86,7 +87,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Invitations: who has the link sees them without signing in, but must sign in to accept
 	if handlers.Invitations != nil {
-		v1.Use("/invitations/:token/accept", middleware.Protected(), middleware.APIRateLimiter())
+		v1.Use("/invitations/accept", middleware.Protected(), middleware.APIRateLimiter())
 		invitations := v1.Group("/invitations")
 		handlers.Invitations.RegisterRoutes(invitations)
 	}

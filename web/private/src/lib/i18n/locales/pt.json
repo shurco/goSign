@@ -55,7 +55,21 @@
     "dontHaveAccount": "Não tem uma conta?",
     "firstName": "Nome",
     "lastName": "Sobrenome",
-    "confirmPassword": "Confirmar senha"
+    "confirmPassword": "Confirmar senha",
+    "linkIncomplete": "Este link está incompleto. Abra novamente o link do e-mail ou peça um novo.",
+    "linkInvalid": "Este link já não é válido: expirou, já foi usado ou foi substituído por um mais recente.",
+    "linkFailed": "O pedido falhou. Tente novamente.",
+    "verifyEmailTitle": "Verificação de e-mail",
+    "verifyEmailText": "Confirme que este endereço de e-mail é seu.",
+    "verifyEmailAction": "Verificar o endereço",
+    "verifyEmailDone": "O seu e-mail está verificado. Já pode entrar.",
+    "changeEmailTitle": "Novo endereço de e-mail",
+    "changeEmailText": "A partir de agora, você entrará no goSign com este endereço. Todas as suas sessões abertas serão encerradas.",
+    "changeEmailAction": "Usar este endereço",
+    "changeEmailDone": "O seu e-mail foi alterado. Entre com o novo.",
+    "changeEmailTaken": "Outra conta já usa este endereço. O seu não foi alterado.",
+    "callbackLoading": "Entrando...",
+    "callbackFailed": "Não foi possível entrar. Tente novamente."
   },
   "template": {
     "create": "Criar modelo",
@@ -440,7 +454,15 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Data de expiração",
     "variableRecipientName": "{{.RecipientName}} - Nome do destinatário",
     "variableSenderName": "{{.SenderName}} - Nome do remetente",
-    "variableSigningLink": "{{.SigningLink}} - Link para assinar o documento"
+    "variableSigningLink": "{{.SigningLink}} - Link para assinar o documento",
+    "changeEmail": "Alterar e-mail",
+    "currentEmail": "O seu e-mail atual: {email}",
+    "newEmail": "Novo endereço de e-mail",
+    "changeEmailSent": "Se nenhuma outra conta usa {email}, enviamos um link para lá. É válido por 24 horas. O seu e-mail continua o mesmo até confirmar o novo.",
+    "changeEmailInvalid": "Insira um endereço válido, diferente do atual.",
+    "changeEmailNotConfigured": "O endereço não pode ser alterado: o e-mail não está configurado no servidor. Contacte o administrador.",
+    "changeEmailWrongPassword": "A senha está incorreta.",
+    "changeEmailNoPassword": "A sua conta ainda não tem senha. Saia e defina uma com \"Esqueceu a senha?\" na página de entrada."
   },
   "errors": {
     "generic": "Ocorreu um erro",
