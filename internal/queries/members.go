@@ -157,11 +157,12 @@ func (q *OrganizationQueries) changeMember(ctx context.Context, orgID string, ch
 		if !change.Allowed(actor, member) {
 			return ErrMemberForbidden
 		}
-		if member.Role == models.OrganizationRoleOwner && !staysOwner && !otherOwner {
-			return ErrLastOwner
-		}
+		// First, because another owner would not help here.
 		if personal && !staysOwner {
 			return ErrPersonalOrganization
+		}
+		if member.Role == models.OrganizationRoleOwner && !staysOwner && !otherOwner {
+			return ErrLastOwner
 		}
 		_, err = tx.Exec(ctx, statement, append([]any{orgID, change.MemberID}, args...)...)
 		return err

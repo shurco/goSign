@@ -5,6 +5,7 @@
   import { t } from "@/i18n/index.svelte";
   import { ApiError, apiDelete, apiGet, apiPut } from "@/services/api";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
+  import { formatDate } from "@/utils/time";
   import type { Organization, OrganizationMember } from "@/models";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
   import Invitations from "@/components/organization/Invitations.svelte";
@@ -28,7 +29,7 @@
       key: "joined_at",
       label: t("organizationMembers.joined"),
       sortable: true,
-      formatter: (value: unknown): string => (value ? formatDate(value as string) : "")
+      formatter: (value: unknown): string => formatDate(value as string)
     }
   ]);
 
@@ -110,13 +111,6 @@
       return;
     }
     goto("/organizations");
-  };
-
-  const formatDate = (dateString: string | undefined) => {
-    if (!dateString) {
-      return "";
-    }
-    return new Date(dateString).toLocaleDateString();
   };
 
   const getRoleBadgeVariant = (role: string): "success" | "primary" | "ghost" | "warning" => {

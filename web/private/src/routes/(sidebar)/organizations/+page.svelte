@@ -4,6 +4,7 @@
   import { t } from "@/i18n/index.svelte";
   import { apiGet } from "@/services/api";
   import { switchOrganization } from "@/utils/auth";
+  import { formatDate } from "@/utils/time";
   import type { UserOrganization } from "@/models";
   import CreateOrganizationModal from "@/components/organization/CreateOrganizationModal.svelte";
   import EditOrganizationModal from "@/components/organization/EditOrganizationModal.svelte";
@@ -50,13 +51,6 @@
     if (!switched) {
       alert(t("organizations.switchError"));
     }
-  };
-
-  const formatDate = (dateString: string | undefined) => {
-    if (!dateString) {
-      return "";
-    }
-    return new Date(dateString).toLocaleDateString();
   };
 
   onMount(loadOrganizations);

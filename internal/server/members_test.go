@@ -101,17 +101,21 @@ func TestLastOwner_Refused(t *testing.T) {
 func TestMember_PersonalOrganization(t *testing.T) {
 	app := newAccessApp(t)
 	org := testutil.User1.AccountID
-	app.addMember(t, org, testutil.User2.ID, models.OrganizationRoleOwner)
 	path := membersPath + "/" + app.memberID(t, org, testutil.User1.ID)
-	before := app.organizationData(t)
-
-	for name, sender := range map[string]auth{"the person": as(t, testutil.User1, org), "second owner": as(t, testutil.User2, org)} {
+	refused := func(name string, sender auth) {
+		t.Helper()
 		for method, body := range map[string]string{http.MethodDelete: "", http.MethodPut: `{"role":"viewer"}`} {
 			if got := app.send(t, sender, method, path, body); got.status != http.StatusConflict || got.Code != "personal_organization" {
-				t.Errorf("%s: %s: %d %s, want 409", name, method, got.status, got.body)
+				t.Errorf("%s: %s: %d %s, want 409 personal_organization", name, method, got.status, got.body)
 			}
 		}
 	}
+
+	refused("the only owner", as(t, testutil.User1, org))
+	app.addMember(t, org, testutil.User2.ID, models.OrganizationRoleOwner)
+	before := app.organizationData(t)
+	refused("the person", as(t, testutil.User1, org))
+	refused("second owner", as(t, testutil.User2, org))
 	if app.organizationData(t) != before {
 		t.Error("the owner of a personal organization was changed")
 	}
@@ -200,6 +204,19 @@ func TestMembers_Rights(t *testing.T) {
 		}
 		if got := app.send(t, second, method, path, body); got.status != http.StatusForbidden || got.Code != "forbidden" {
 			t.Errorf("%+v: %d %s, want 403", tt, got.status, got.body)
+		}
+	}
+
+	// Nobody raises the own role.
+	own := membersPath + "/" + app.memberID(t, org, testutil.User2.ID)
+	for _, role := range []string{"admin", "member", "viewer"} {
+		app.exec(t, `UPDATE organization_member SET role = $2 WHERE organization_id = $1 AND user_id = $3`, org, role, testutil.User2.ID)
+		before := app.organizationData(t)
+		for _, to := range []string{"owner", "admin"} {
+			app.assert(t, second, http.MethodPut, own, `{"role":"`+to+`"}`, http.StatusForbidden, "forbidden")
+		}
+		if app.organizationData(t) != before {
+			t.Errorf("%s has changed the own role", role)
 		}
 	}
 
