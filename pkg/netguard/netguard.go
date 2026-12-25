@@ -49,9 +49,16 @@ func (p Policy) Allow(nets ...netip.Prefix) Policy {
 // proxy of the environment, which would connect for it unchecked, and returns a redirect as
 // the answer. A caller that sets CheckRedirect to follow redirects has every hop checked.
 func Client(p Policy, timeout time.Duration) *http.Client {
-	base := http.DefaultTransport.(*http.Transport).Clone()
-	base.Proxy = nil
-	base.DialContext = DialContext(p)
+	// The values of http.DefaultTransport, not a copy of it: any code of the process can replace it or
+	// give it a dial function that the policy does not check.
+	base := &http.Transport{
+		DialContext:           DialContext(p),
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          100,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: time.Second,
+	}
 	return &http.Client{
 		Timeout:       timeout,
 		Transport:     &transport{base},
