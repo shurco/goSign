@@ -55,7 +55,7 @@ func (r *APIKeyRepository) UpdateLastUsed(ctx context.Context, orgID, keyID stri
 func (r *APIKeyRepository) Create(ctx context.Context, orgID string, apiKey *models.APIKey) error {
 	const query = `
 		INSERT INTO api_key (name, key_hash, organization_id, enabled, expires_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		VALUES ($1, $2, $3, $4, $5::timestamptz AT TIME ZONE 'UTC', $6, $7)
 		RETURNING id, organization_id
 	`
 	return r.pool.QueryRow(
