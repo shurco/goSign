@@ -21,6 +21,8 @@ type Job struct {
 	Kind    string
 	Payload json.RawMessage
 	Attempt int
+
+	lockedUntil time.Time // tells two owners with the same attempt number apart, see ReturnJob
 }
 
 // JobStats shows whether the queue keeps up.
@@ -30,7 +32,11 @@ type JobStats struct {
 }
 
 // JobQueries keeps the queue of jobs. The jobs belong to the server, not to an organization.
-// The caller gives the time, so that one row never mixes the clocks of two machines.
+//
+// The caller gives the time, and a row holds times of several machines: the API that added the job
+// and the workers that took it. Their clocks must agree. A worker whose clock is ahead by more than
+// the lease minus the time limit of a handler (three minutes in internal/jobs) takes a job that
+// another one still runs.
 type JobQueries struct {
 	q Querier
 }
@@ -66,25 +72,26 @@ func (q *JobQueries) ClaimJob(ctx context.Context, kinds []string, maxAttempts i
 			LIMIT 1
 			FOR UPDATE SKIP LOCKED
 		)
-		RETURNING id, kind, payload, attempts
-	`, kinds, maxAttempts, now, lockedUntil).Scan(&job.ID, &job.Kind, &job.Payload, &job.Attempt)
+		RETURNING id, kind, payload, attempts, locked_until
+	`, kinds, maxAttempts, now, lockedUntil).Scan(&job.ID, &job.Kind, &job.Payload, &job.Attempt, &job.lockedUntil)
 	return job, err
 }
 
 // FinishJob marks the job as done. Like the other results of an attempt, it gives pgx.ErrNoRows
-// and changes nothing when another worker has taken the job since.
+// and changes nothing when the attempt has already ended or another worker has taken the job.
+// So the caller can repeat it after an error.
 func (q *JobQueries) FinishJob(ctx context.Context, job Job, now time.Time) error {
-	return q.endAttempt(ctx, job, `status = 'done', finished_at = $3`, now)
+	return q.endAttempt(ctx, job, `status = 'done', finished_at = $4`, now)
 }
 
 // RetryJob puts the job back until the next attempt.
 func (q *JobQueries) RetryJob(ctx context.Context, job Job, runAt time.Time, lastError string) error {
-	return q.endAttempt(ctx, job, `status = 'queued', run_at = $3, last_error = $4`, runAt, lastError)
+	return q.endAttempt(ctx, job, `status = 'queued', run_at = $4, last_error = $5`, runAt, lastError)
 }
 
 // KillJob ends the job without another attempt.
 func (q *JobQueries) KillJob(ctx context.Context, job Job, now time.Time, lastError string) error {
-	return q.endAttempt(ctx, job, `status = 'dead', finished_at = $3, last_error = $4`, now, lastError)
+	return q.endAttempt(ctx, job, `status = 'dead', finished_at = $4, last_error = $5`, now, lastError)
 }
 
 // ReturnJob puts the job back as if this attempt had not been made.
@@ -94,18 +101,30 @@ func (q *JobQueries) ReturnJob(ctx context.Context, job Job) error {
 
 func (q *JobQueries) endAttempt(ctx context.Context, job Job, set string, args ...any) error {
 	return changeOne(ctx, q.q,
-		`UPDATE job SET locked_until = NULL, `+set+` WHERE id = $1 AND attempts = $2 AND status = 'running'`,
-		append([]any{job.ID, job.Attempt}, args...)...)
+		`UPDATE job SET locked_until = NULL, `+set+` WHERE id = $1 AND attempts = $2 AND locked_until = $3 AND status = 'running'`,
+		append([]any{job.ID, job.Attempt, job.lockedUntil}, args...)...)
 }
 
-// KillLostJobs ends the jobs whose worker disappeared during the last attempt.
-func (q *JobQueries) KillLostJobs(ctx context.Context, maxAttempts int, now time.Time) error {
-	_, err := q.q.Exec(ctx, `
+// KillLostJobs ends the jobs whose worker disappeared during the last attempt, and counts them.
+func (q *JobQueries) KillLostJobs(ctx context.Context, maxAttempts int, now time.Time) (int64, error) {
+	tag, err := q.q.Exec(ctx, `
 		UPDATE job SET status = 'dead', finished_at = $2, locked_until = NULL,
 			last_error = 'the worker stopped during the last attempt'
 		WHERE status = 'running' AND locked_until <= $2 AND attempts >= $1
 	`, maxAttempts, now)
-	return err
+	return tag.RowsAffected(), err
+}
+
+// OverdueKindsExcept returns the other kinds that have a job which could run and does not.
+func (q *JobQueries) OverdueKindsExcept(ctx context.Context, kinds []string, now time.Time) ([]string, error) {
+	var other []string
+	err := q.q.QueryRow(ctx, `
+		SELECT array_agg(DISTINCT kind ORDER BY kind) FROM job
+		WHERE status IN ('queued', 'running') AND run_at <= $2
+			AND (status = 'queued' OR locked_until <= $2)
+			AND kind <> ALL(coalesce($1::text[], '{}'))
+	`, kinds, now).Scan(&other)
+	return other, err
 }
 
 // DeleteFinishedJobs forgets done and dead jobs that finished before the given times.

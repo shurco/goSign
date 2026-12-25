@@ -112,7 +112,7 @@ func TestWorker_Timeout(t *testing.T) {
 		<-stuck
 		return nil
 	})
-	w.timeout = 0
+	w.timeout, w.settle = 0, 0
 	enqueue(t, pool, testKind, nil, c.now())
 
 	mustRunNext(t, w)

@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -234,5 +235,42 @@ func TestWorker_CleanUp(t *testing.T) {
 	}
 	if kept != 3 || old != 0 {
 		t.Errorf("kept %d jobs and %d old ones, want 3 and 0", kept, old)
+	}
+}
+
+// The log tells about jobs that end or wait without an attempt, but not what is in them.
+func TestWorker_CleanUpLog(t *testing.T) {
+	pool, c, log := testutil.NewTestDB(t), newClock(), captureLog(t)
+	cleanUp := func(w *worker) string {
+		t.Helper()
+		log.Reset()
+		if err := w.cleanUp(t.Context()); err != nil {
+			t.Fatalf("clean up: %v", err)
+		}
+		return log.String()
+	}
+	w := newTestWorker(pool, c, nil)
+	enqueue(t, pool, testKind, nil, c.now())
+	enqueue(t, pool, "test.later", nil, c.now().Add(time.Hour))
+	if got := cleanUp(w); got != "" {
+		t.Errorf("nothing to tell, but the log has %s", got)
+	}
+
+	enqueue(t, pool, "test.new", keyed{"private"}, c.now())
+	enqueue(t, pool, "test.new", keyed{"private too"}, c.now())
+	if got := cleanUp(w); !strings.Contains(got, `"kinds":["test.new"]`) || strings.Contains(got, "private") {
+		t.Errorf("a kind without a handler: the log has %s", got)
+	}
+	idle := newWorker(pool, nil)
+	idle.now = c.now
+	if got := cleanUp(idle); !strings.Contains(got, `"kinds":["test.job","test.new"]`) {
+		t.Errorf("a worker without handlers: the log has %s", got)
+	}
+
+	if _, err := pool.Exec(t.Context(), `UPDATE job SET status = 'running', attempts = $1, locked_until = run_at WHERE kind = 'test.new'`, maxAttempts); err != nil {
+		t.Fatal(err)
+	}
+	if got := cleanUp(w); !strings.Contains(got, `"jobs":2`) || strings.Contains(got, "private") {
+		t.Errorf("jobs of workers that disappeared: the log has %s", got)
 	}
 }
