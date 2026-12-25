@@ -40,6 +40,8 @@ type Config struct {
 	CORSAllowedOrigins []string
 	// TrustedProxies are the proxies that X-Forwarded-For is accepted from. Empty: from nobody.
 	TrustedProxies []netip.Prefix
+	// AllowedPrivateNets are the internal networks where users may send webhooks. Empty: none.
+	AllowedPrivateNets []netip.Prefix
 	// AppURL is the public URL of the web app (e.g. https://app.example.com).
 	// Used for links that leave the API origin: signing links in emails and in the QR code,
 	// OAuth redirects, the /embed iframe. Never taken from a request: anybody can choose its Host.
@@ -128,24 +130,25 @@ func loadAppURL(devMode bool) (string, error) {
 	return appURL, nil
 }
 
-// loadTrustedProxies reads addresses and subnets, separated by commas.
-func loadTrustedProxies() ([]netip.Prefix, error) {
-	var proxies []netip.Prefix
-	for _, value := range splitCommaNonEmpty(getenv("TRUSTED_PROXIES", "")) {
-		proxy, err := netip.ParsePrefix(value)
+// loadNets reads addresses and subnets, separated by commas. A subnet of all addresses is
+// an error, and why tells the reason.
+func loadNets(key, why string) ([]netip.Prefix, error) {
+	var nets []netip.Prefix
+	for _, value := range splitCommaNonEmpty(getenv(key, "")) {
+		subnet, err := netip.ParsePrefix(value)
 		if addr, addrErr := netip.ParseAddr(value); addrErr == nil {
 			addr = addr.Unmap()
-			proxy, err = netip.PrefixFrom(addr, addr.BitLen()), nil
+			subnet, err = netip.PrefixFrom(addr, addr.BitLen()), nil
 		}
-		if err != nil || proxy.Addr().Is4In6() {
-			return nil, fmt.Errorf("GOSIGN_TRUSTED_PROXIES must have addresses and subnets like 192.0.2.7 or 192.0.2.0/24, separated by commas, got %q", value)
+		if err != nil || subnet.Addr().Is4In6() {
+			return nil, fmt.Errorf("%s must have addresses and subnets like 192.0.2.7 or 192.0.2.0/24, separated by commas, got %q", envPrefix+key, value)
 		}
-		if proxy.Bits() == 0 {
-			return nil, fmt.Errorf("GOSIGN_TRUSTED_PROXIES must not have %q: it trusts everybody, and every client could forge its address", value)
+		if subnet.Bits() == 0 {
+			return nil, fmt.Errorf("%s must not have %q: %s", envPrefix+key, value, why)
 		}
-		proxies = append(proxies, proxy)
+		nets = append(nets, subnet)
 	}
-	return proxies, nil
+	return nets, nil
 }
 
 // loadSecretKey reads the key of the secrets in the database. There is no default, and the server
@@ -182,7 +185,11 @@ func Load() error {
 		return err
 	}
 	config.AppURL = appURL
-	config.TrustedProxies, err = loadTrustedProxies()
+	config.TrustedProxies, err = loadNets("TRUSTED_PROXIES", "it trusts everybody, and every client could forge its address")
+	if err != nil {
+		return err
+	}
+	config.AllowedPrivateNets, err = loadNets("ALLOWED_PRIVATE_NETS", "it opens the whole internal network and the server itself to every user")
 	if err != nil {
 		return err
 	}

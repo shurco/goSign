@@ -632,6 +632,7 @@
     "status": "Status",
     "secret": "Geheimnis (für Signaturverifizierung)",
     "saveError": "Fehler beim Speichern des Webhooks",
+    "urlForbidden": "Diese Adresse ist nicht erlaubt. Geben Sie eine http- oder https-Adresse im Internet ohne Benutzernamen und Passwort ein. Der Administrator des Servers kann interne Adressen erlauben.",
     "deleteConfirm": "Sind Sie sicher, dass Sie diesen Webhook löschen möchten?",
     "deleteError": "Fehler beim Löschen des Webhooks"
   },

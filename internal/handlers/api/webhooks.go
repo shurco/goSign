@@ -7,6 +7,7 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -24,12 +25,13 @@ const webhookNotFound = "Webhook not found"
 
 // WebhookHandler handles the webhooks of an organization
 type WebhookHandler struct {
-	store WebhookStore
+	store  WebhookStore
+	policy netguard.Policy // where webhooks may lead
 }
 
 // NewWebhookHandler creates new handler
-func NewWebhookHandler(store WebhookStore) *WebhookHandler {
-	return &WebhookHandler{store: store}
+func NewWebhookHandler(store WebhookStore, policy netguard.Policy) *WebhookHandler {
+	return &WebhookHandler{store: store, policy: policy}
 }
 
 // webhookRequest is the create/update payload. An update with an empty secret keeps the stored one.
@@ -48,6 +50,14 @@ func (r *webhookRequest) validate() string {
 		return "at least one event is required"
 	}
 	return ""
+}
+
+// checkURL refuses an address that the server must not call.
+func (h *WebhookHandler) checkURL(c fiber.Ctx, address string) error {
+	if err := netguard.CheckURL(c.Context(), address, h.policy); err != nil {
+		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeWebhookURLForbidden, err.Error())
+	}
+	return nil
 }
 
 // enabledOrDefault returns the requested enabled state, defaulting to true.
@@ -99,7 +109,7 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 
 // Create creates a new webhook
 // @Summary Create webhook
-// @Description Creates a webhook of the current organization. The secret is write-only.
+// @Description Creates a webhook of the current organization. The secret is write-only. 400 webhook_url_forbidden if the address leads into the internal network
 // @Tags webhooks
 // @Accept json
 // @Produce json
@@ -117,6 +127,9 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	if msg := req.validate(); msg != "" {
 		return webutil.Response(c, fiber.StatusBadRequest, msg, nil)
 	}
+	if err := h.checkURL(c, req.URL); err != nil {
+		return err
+	}
 
 	webhook := &models.Webhook{
 		URL:     req.URL,
@@ -133,7 +146,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 
 // Update updates an existing webhook
 // @Summary Update webhook
-// @Description Updates a webhook by ID. The secret is write-only: an empty one keeps the stored one.
+// @Description Updates a webhook by ID. The secret is write-only: an empty one keeps the stored one. 400 webhook_url_forbidden if the address leads into the internal network
 // @Tags webhooks
 // @Accept json
 // @Produce json
@@ -152,6 +165,9 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 	}
 	if msg := req.validate(); msg != "" {
 		return webutil.Response(c, fiber.StatusBadRequest, msg, nil)
+	}
+	if err := h.checkURL(c, req.URL); err != nil {
+		return err
 	}
 
 	webhook := &models.Webhook{

@@ -33,7 +33,11 @@ const settle = async (): Promise<void> => {
 
 async function open(Page: typeof ApiKeys): Promise<void> {
   openModal = { value: null };
-  page = mount(Page, { target: document.body, context: new Map([["apiKeyModalTrigger", openModal]]) });
+  const context = new Map([
+    ["apiKeyModalTrigger", openModal],
+    ["webhookModalTrigger", openModal]
+  ]);
+  page = mount(Page, { target: document.body, context });
   await settle();
 }
 
@@ -96,6 +100,22 @@ it("deletes a webhook", async () => {
   expect(changes).toEqual([{ method: "DELETE", url: "/v1/settings/webhooks/w1", body: undefined }]);
   expect(alert).not.toHaveBeenCalled();
   expect(document.body.textContent).not.toContain("https://example.com/hook");
+});
+
+it("tells that the address of a webhook is not allowed", async () => {
+  answer = () => json({ data: { items: [] } });
+  await open(Webhooks);
+  openModal.value!();
+  await settle();
+  await type('input[type="text"]', "http://10.0.0.5/hook");
+
+  answer = () => json({ message: "forbidden address", code: "webhook_url_forbidden" }, 400);
+  await click("Submit");
+  expect(alert).toHaveBeenLastCalledWith(expect.stringContaining("This address is not allowed."));
+
+  answer = () => json({ message: "Internal server error", code: "internal" }, 500);
+  await click("Submit");
+  expect(alert).toHaveBeenLastCalledWith("Failed to save webhook");
 });
 
 it("creates an API key that works until the end of the chosen day, and deletes it", async () => {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
@@ -15,6 +16,8 @@ import (
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 // memWebhookStore is an in-memory WebhookStore for handler tests.
@@ -72,8 +75,9 @@ func (s *memWebhookStore) DeleteWebhook(_ context.Context, orgID, id string) err
 }
 
 func TestWebhookHandler_CRUD(t *testing.T) {
+	testutil.UseDNS(t, nil)
 	store := newMemWebhookStore()
-	h := NewWebhookHandler(store)
+	h := NewWebhookHandler(store, netguard.Public)
 
 	tests := []struct {
 		name       string
@@ -195,7 +199,7 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 
 func TestWebhookHandler_OrganizationIsolation(t *testing.T) {
 	store := newMemWebhookStore()
-	h := NewWebhookHandler(store)
+	h := NewWebhookHandler(store, netguard.Public)
 
 	// Webhook belongs to User1's organization.
 	owned := &models.Webhook{
@@ -226,5 +230,42 @@ func TestWebhookHandler_OrganizationIsolation(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("delete foreign webhook status = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestWebhookHandler_ForbiddenURL(t *testing.T) {
+	testutil.UseDNS(t, map[string][]string{"internal.example": {"10.0.0.5"}})
+	const saved = "https://hook.example"
+
+	for _, address := range []string{"http://127.0.0.1:8088", "https://internal.example/hook", "https://user:pass@hook.example", "ftp://hook.example"} {
+		t.Run(address, func(t *testing.T) {
+			store := newMemWebhookStore()
+			webhook := &models.Webhook{URL: saved, Events: []string{"*"}}
+			if err := store.CreateWebhook(t.Context(), testutil.User1.OrganizationID, webhook); err != nil {
+				t.Fatalf("seed webhook: %v", err)
+			}
+			app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+			app.Use(testutil.AuthMiddleware(testutil.User1))
+			NewWebhookHandler(store, netguard.Public).RegisterRoutes(app.Group("/settings/webhooks"))
+
+			for method, path := range map[string]string{http.MethodPost: "/settings/webhooks/", http.MethodPut: "/settings/webhooks/" + webhook.ID} {
+				req := httptest.NewRequest(method, path, strings.NewReader(fmt.Sprintf(`{"url":%q,"events":["*"]}`, address)))
+				req.Header.Set("Content-Type", "application/json")
+				resp, err := app.Test(req)
+				if err != nil {
+					t.Fatalf("app.Test: %v", err)
+				}
+				var body webutil.HTTPResponse
+				if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+					t.Fatalf("decode body: %v", err)
+				}
+				if resp.StatusCode != http.StatusBadRequest || body.Code != "webhook_url_forbidden" || strings.Contains(body.Message, "10.0.0.5") {
+					t.Errorf("%s: %d %+v, want 400 webhook_url_forbidden without the address of the host", method, resp.StatusCode, body)
+				}
+			}
+			if len(store.items) != 1 || store.items[webhook.ID].URL != saved {
+				t.Errorf("webhooks = %+v, want only the saved one", store.items)
+			}
+		})
 	}
 }

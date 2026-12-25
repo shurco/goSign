@@ -632,6 +632,7 @@
     "status": "Stato",
     "secret": "Segreto (per verifica firma)",
     "saveError": "Errore nel salvataggio del webhook",
+    "urlForbidden": "Questo indirizzo non è consentito. Inserisci un indirizzo http o https su Internet, senza nome utente né password. L'amministratore del server può consentire indirizzi interni.",
     "deleteConfirm": "Sei sicuro di voler eliminare questo webhook?",
     "deleteError": "Errore nell'eliminazione del webhook"
   },

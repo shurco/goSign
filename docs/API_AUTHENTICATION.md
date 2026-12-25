@@ -428,6 +428,7 @@ The answer has the same fields as sign-in. The old tokens and the unused passwor
 | `token_invalid` | Refresh, email verification, password reset |
 | `current_password_invalid` | Change of the password, 2FA |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
+| `webhook_url_forbidden` | Creating or changing a webhook: the address is not `http` or `https`, has a user name or a password, or leads into the internal network |
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |

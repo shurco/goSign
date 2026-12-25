@@ -22,6 +22,7 @@ const (
 	CodeLastOwner               = "last_owner"
 	CodePersonalOrganization    = "personal_organization"
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
+	CodeWebhookURLForbidden     = "webhook_url_forbidden"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.

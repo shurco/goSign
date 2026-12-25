@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/base64"
+	"fmt"
 	"reflect"
 	"slices"
 	"sort"
@@ -171,6 +172,29 @@ func TestConfig_BadTrustedProxy(t *testing.T) {
 				t.Errorf("TrustedProxies = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestConfig_AllowedPrivateNets(t *testing.T) {
+	t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+	t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+	t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+
+	for _, value := range []string{"10.0.0.0/33", "intranet", "::ffff:10.0.0.0/112", "0.0.0.0/0", "10.0.0.5, ::/0"} {
+		t.Setenv(envPrefix+"ALLOWED_PRIVATE_NETS", value)
+		if err := Load(); err == nil || !strings.Contains(err.Error(), "GOSIGN_ALLOWED_PRIVATE_NETS") {
+			t.Errorf("%q: Load() = %v, want an error that names GOSIGN_ALLOWED_PRIVATE_NETS", value, err)
+		}
+	}
+
+	for value, want := range map[string]string{"": "[]", "10.0.0.5, fd12::/16": "[10.0.0.5/32 fd12::/16]"} {
+		t.Setenv(envPrefix+"ALLOWED_PRIVATE_NETS", value)
+		if err := Load(); err != nil {
+			t.Fatalf("%q: Load() = %v", value, err)
+		}
+		if got := fmt.Sprint(Data().AllowedPrivateNets); got != want {
+			t.Errorf("%q: AllowedPrivateNets = %s, want %s", value, got, want)
+		}
 	}
 }
 

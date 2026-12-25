@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -255,6 +256,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		t.Fatalf("assets: %v", err)
 	}
 	d.assetsDir = files.Dir
+	d.cfg.AllowedPrivateNets = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")} // the receiver of the webhooks
 	app := accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
 
 	org, live := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)

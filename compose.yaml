@@ -137,6 +137,8 @@ services:
       # nginx, and what .env adds. Not the whole private network: Docker shows some visitors
       # (over IPv6, for example) as its gateway 10.21.0.1, and they could forge their address.
       GOSIGN_TRUSTED_PROXIES: "10.21.255.254,${GOSIGN_TRUSTED_PROXIES:-}"
+      # The same for the server and the worker: internal networks where webhooks may go.
+      GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     volumes:
       - gosign_lc_pages:/app/lc_pages
       - gosign_lc_signed:/app/lc_signed
@@ -177,6 +179,8 @@ services:
       GOSIGN_WORKER_GRPC_ADDR: "0.0.0.0:8089"
       GOSIGN_APP_URL: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
       GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
+      # The same for the server and the worker: internal networks where webhooks may go.
+      GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     expose:
       - "8089"
     volumes:
