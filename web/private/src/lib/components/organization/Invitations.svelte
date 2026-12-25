@@ -1,0 +1,212 @@
+<script lang="ts">
+  /** The pending invitations of the current organization and the window to send one. For those who may manage members. */
+  import { onMount } from "svelte";
+  import { t } from "@/i18n/index.svelte";
+  import { ApiError, apiDelete, apiGet, apiPost } from "@/services/api";
+  import { formatDate } from "@/utils/time";
+  import type { OrganizationInvitation } from "@/models";
+  import ResourceTable from "@/components/common/ResourceTable.svelte";
+  import FormModal from "@/components/common/FormModal.svelte";
+  import Input from "@/components/ui/Input.svelte";
+  import Select from "@/components/ui/Select.svelte";
+  import Badge from "@/components/ui/Badge.svelte";
+  import SvgIcon from "@/components/SvgIcon.svelte";
+
+  interface Props {
+    currentUserRole: string;
+    showInviteModal: boolean;
+  }
+
+  let { currentUserRole, showInviteModal = $bindable() }: Props = $props();
+
+  let invitations = $state<OrganizationInvitation[]>([]);
+
+  const invitationColumns = $derived([
+    { key: "email", label: t("organizationMembers.email"), sortable: true },
+    { key: "role", label: t("organizationMembers.role"), sortable: true },
+    {
+      key: "expires_at",
+      label: t("organizationMembers.expiresAt"),
+      sortable: true,
+      formatter: (value: unknown): string => formatDate(value as string)
+    }
+  ]);
+
+  const loadInvitations = async () => {
+    try {
+      const response = await apiGet("/members/invitations");
+      invitations = response.data.invitations || [];
+    } catch (error) {
+      console.error("Failed to load invitations:", error);
+    }
+  };
+
+  const revokeInvitation = async (invitation: OrganizationInvitation) => {
+    if (!confirm(t("organizationMembers.revokeInvitationConfirm", { email: invitation.email }))) {
+      return;
+    }
+
+    try {
+      await apiDelete(`/members/invitations/${invitation.id}`);
+      invitations = invitations.filter((i) => i.id !== invitation.id);
+    } catch (error) {
+      console.error("Failed to revoke invitation:", error);
+      alert(t("organizationMembers.revokeInvitationError"));
+    }
+  };
+
+  function inviteProblem(error: unknown): string {
+    if (!(error instanceof ApiError)) {
+      return t("organizationMembers.inviteError");
+    }
+    if (error.code === "already_member") {
+      return t("organizationMembers.alreadyMember");
+    }
+    if (error.code === "email_not_configured") {
+      return t("organizationMembers.emailNotConfigured");
+    }
+    // The mail server has refused the email. A 502 without the code is of a proxy, and then the
+    // invitation may be stored.
+    const notSent = error.status === 502 && error.code === "internal";
+    return notSent ? t("organizationMembers.emailNotSent") : error.message;
+  }
+
+  const handleInviteMember = async (formData: Record<string, unknown>) => {
+    const email = String(formData.email || "").trim();
+    const role = String(formData.role || "member");
+
+    if (!email) {
+      alert(t("organizationMembers.emailRequired"));
+      return;
+    }
+
+    try {
+      await apiPost("/members/invitations", {
+        email,
+        role
+      });
+
+      // API returns { data: {...}, message: "..." } on success
+      // If we get here without error, the invitation was created
+      showInviteModal = false;
+      await loadInvitations();
+      // Show success message
+      alert(t("organizationMembers.invitationSent"));
+    } catch (error) {
+      console.error("Failed to invite member:", error);
+      alert(inviteProblem(error));
+      // Don't close modal on error so user can retry
+    }
+  };
+
+  onMount(loadInvitations);
+</script>
+
+<!-- Invitations Section -->
+<div class="mt-8">
+  <h2 class="mb-4 text-lg font-semibold text-gray-900">{t("organizationMembers.pendingInvitations")}</h2>
+
+  {#snippet cellInvitationEmail(item: unknown, _value: string)}
+    <div class="flex items-center gap-2">
+      <div class="flex h-8 w-8 items-center justify-center rounded-full bg-yellow-100">
+        <SvgIcon name="user" class="h-4 w-4 text-yellow-600" />
+      </div>
+      <span class="font-medium text-gray-900">{(item as OrganizationInvitation).email}</span>
+    </div>
+  {/snippet}
+
+  {#snippet cellInvitationRole(item: unknown, _value: string)}
+    <Badge variant="ghost">
+      {t(`organizationMembers.${(item as OrganizationInvitation).role}`)}
+    </Badge>
+  {/snippet}
+
+  {#snippet cellExpiresAt(_item: unknown, value: string)}
+    <span class="text-sm text-gray-500">{t("organizationMembers.expires")} {formatDate(value)}</span>
+  {/snippet}
+
+  {#snippet invitationActions(item: unknown)}
+    <div class="flex items-center justify-end gap-2">
+      <button
+        class="cursor-pointer rounded-full p-1.5 text-gray-400 transition-colors hover:text-red-600"
+        title={t("organizationMembers.revokeInvitation")}
+        onclick={(e) => {
+          e.stopPropagation();
+          revokeInvitation(item as OrganizationInvitation);
+        }}
+      >
+        <SvgIcon name="x" class="h-5 w-5 stroke-[2]" />
+      </button>
+    </div>
+  {/snippet}
+
+  <ResourceTable
+    data={invitations}
+    columns={invitationColumns}
+    isLoading={false}
+    searchable={false}
+    emptyMessage={t("organizationMembers.noInvitations")}
+    hasActions={true}
+    showEdit={false}
+    showDelete={false}
+    cellSnippets={{
+      email: cellInvitationEmail,
+      role: cellInvitationRole,
+      expires_at: cellExpiresAt
+    }}
+    actions={invitationActions}
+  />
+</div>
+
+<!-- Invite Member Modal -->
+<FormModal
+  bind:open={showInviteModal}
+  title={t("organizationMembers.inviteMember")}
+  submitText={t("organizationMembers.sendInvitation")}
+  onSubmit={handleInviteMember}
+  onCancel={() => (showInviteModal = false)}
+  onClose={() => (showInviteModal = false)}
+>
+  {#snippet children(formData, errors)}
+    <div class="space-y-4">
+      <div>
+        <label class="mb-1 block text-sm font-medium text-gray-700" for="invite-email">
+          {t("organizationMembers.email")} *
+        </label>
+        <Input
+          id="invite-email"
+          bind:value={formData.email}
+          type="email"
+          placeholder={t("organizationMembers.emailPlaceholder")}
+          error={!!errors.email}
+          required
+        />
+        {#if errors.email}
+          <span class="mt-1 text-sm text-red-600">{errors.email}</span>
+        {/if}
+      </div>
+
+      <div>
+        <label class="mb-1 block text-sm font-medium text-gray-700" for="invite-role">
+          {t("organizationMembers.role")} *
+        </label>
+        <Select id="invite-role" bind:value={formData.role} error={!!errors.role}>
+          <option value="viewer">
+            {t("organizationMembers.viewer")} - {t("organizationMembers.viewerDescription")}
+          </option>
+          <option value="member">
+            {t("organizationMembers.member")} - {t("organizationMembers.memberDescription")}
+          </option>
+          {#if currentUserRole === "owner"}
+            <option value="admin">
+              {t("organizationMembers.admin")} - {t("organizationMembers.adminDescription")}
+            </option>
+          {/if}
+        </Select>
+        {#if errors.role}
+          <span class="mt-1 text-sm text-red-600">{errors.role}</span>
+        {/if}
+      </div>
+    </div>
+  {/snippet}
+</FormModal>

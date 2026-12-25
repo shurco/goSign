@@ -15,7 +15,6 @@
     closeOnEscape?: boolean;
     validateOnMount?: boolean;
     onSubmit?: (formData: Record<string, unknown>) => void | Promise<void>;
-    onSubmitEvent?: (formData: Record<string, unknown>) => void;
     onCancel?: () => void;
     onClose?: () => void;
     children?: Snippet<[formData: Record<string, any>, errors: Record<string, string>]>;
@@ -34,7 +33,6 @@
     closeOnEscape = true,
     validateOnMount = false,
     onSubmit,
-    onSubmitEvent,
     onCancel,
     onClose,
     children: formChildren,
@@ -47,7 +45,8 @@
 
   const formIsValid = $derived(Object.keys(errors).length === 0);
 
-  $effect(() => {
+  // Before the fields appear: a field with a default value refuses to be bound to undefined.
+  $effect.pre(() => {
     if (isOpen) {
       if (validateOnMount) {
         validateForm();
@@ -93,30 +92,14 @@
     isSubmitting = true;
 
     try {
-      if (onSubmit) {
-        const result = onSubmit(formData);
-        // If we got a Promise, wait for it, then reset the submitting state.
-        // For sync handlers, keep isSubmitting true: the parent closes the
-        // modal or resets it on success/error, preserving the loading state.
-        if (result instanceof Promise) {
-          await result;
-          isSubmitting = false;
-        }
-      } else {
-        // Emit submit event - parent handler should handle async operations
-        onSubmitEvent?.(formData);
-      }
+      await onSubmit?.(formData);
     } catch (error) {
       // Re-throw error so parent component can handle it
       console.error("FormModal submit error:", error);
-      isSubmitting = false;
       throw error;
+    } finally {
+      isSubmitting = false;
     }
-  }
-
-  // Expose method to reset submitting state (for parent components)
-  export function resetSubmitting(): void {
-    isSubmitting = false;
   }
 
   export function validateForm(): void {

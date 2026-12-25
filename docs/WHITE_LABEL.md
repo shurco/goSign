@@ -6,9 +6,9 @@
 
 ## Overview
 
-Account-level branding configuration for goSign. Branding settings are stored
-per account in the `account.settings` JSONB column (under the `branding` key)
-and can be managed via the API or the settings UI (**Settings → Branding**).
+Every organization has its own branding settings. They are stored in the column
+`settings` of the table `brand`. Owners and administrators change them in the web
+app at `/settings/branding`, and API keys through the API.
 
 ## Implementation Status
 

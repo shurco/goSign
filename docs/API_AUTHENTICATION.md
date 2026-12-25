@@ -37,6 +37,14 @@ Content-Type: application/json
 
 The first user is verified at once and becomes the server administrator. After that, sign-up answers 503 until email is configured on the server.
 
+The optional field `invitation_token` is the token from the link of an [invitation](#invitations). If the invitation is for the same address, the email is verified at once and the user is in the organization, so email settings are not needed. In any other case it is an ordinary sign-up. The answer has `data.invitation` with what became of it:
+
+| Value | Meaning |
+| --- | --- |
+| `accepted` | The user is in the organization and can sign in now |
+| `invitation_email_mismatch` | The invitation is for another address and stays open |
+| `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
+
 ### Getting a Token
 
 ```bash
@@ -94,28 +102,69 @@ Authorization: Bearer <jwt_token>
 - **Access Token Lifetime**: 15 minutes
 - **Refresh Token Lifetime**: 7 days
 - **Token Refresh**: Automatic refresh via `/v1/auth/refresh` endpoint
-- **Contains**: user_id, email, name, organization_id (if in organization context)
+- **Single use**: a refresh token works once. Of parallel requests with the same token one gets the new pair, the others 401
+- **Signature**: HS256
+
+| Claim | Value |
+| --- | --- |
+| `typ` | `access` or `refresh`. One is not accepted in place of the other |
+| `sub` | User id |
+| `org` | Id of the organization the token works in |
+| `sv` | Session version. The token works while the user has the same one |
+| `jti` | Random id of the token |
+
+Tokens issued before these claims existed are refused, so everybody signs in once after the update.
 
 ### Organization Context
-When a user switches to an organization context, the JWT token includes an `organization_id` field. It does not isolate data yet: users can still open each other's templates by id.
+Every token works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns tokens for the personal one.
 
-```json
+To work in another organization, any member can switch to it:
+```bash
+POST /v1/organizations/{organization_id}/switch
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
 {
-  "user_id": "uuid",
-  "email": "user@example.com",
-  "name": "John Doe",
-  "organization_id": "org_uuid",  // Included when in org context
-  "exp": 1234567890
+  "refresh_token": "eyJhbGc..."
 }
 ```
 
-To switch organization context (server administrators only):
+The answer has a new pair of tokens for that organization, and the refresh token from the body stops working. The next sign-in opens the same organization. `GET /v1/organizations` lists the organizations of the user, `GET /v1/users/me` shows the current one.
+
+A deleted organization is closed for its members and API keys at the next request, and its webhooks stop. Signers can still open their links, sign and download the finished PDF.
+
+### Invitations
+
+An administrator or an owner invites a person into the current organization. Only an owner invites administrators.
+
 ```bash
-POST /v1/company/{organization_id}/switch
+POST /v1/members/invitations
 Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "email": "ann@example.com",
+  "role": "member"
+}
 ```
 
-This updates your JWT token to include the organization_id for subsequent requests.
+The server emails a link `/invite/{token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
+
+If the answer is an error, nobody was invited: 409 `already_member`, 503 `email_not_configured`, or 502 if the mail server did not take the email.
+
+`GET /v1/invitations/{token}` needs no login. It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
+
+```bash
+POST /v1/invitations/{token}/accept
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "refresh_token": "eyJhbGc..."
+}
+```
+
+The answer has a pair of tokens for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. If the answer has no tokens, the person is a member too, but the server could not make a session: they have to sign in again. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
 
 ## API Key Authentication
 
@@ -140,7 +189,8 @@ Content-Type: application/json
   "data": {
     "key": "abc123...xyz",  // Save this value!
     "api_key": {
-      "id": "key_123",
+      "id": "uuid",
+      "organization_id": "uuid",
       "name": "Production Integration",
       "enabled": true,
       "expires_at": "2025-01-01T00:00:00Z",
@@ -156,9 +206,20 @@ Content-Type: application/json
 X-API-Key: abc123...xyz
 ```
 
-An API key cannot create signing links yet: `POST /v1/signing-links` answers 400.
+A key works in the organization it was created in. It can:
+- read and edit templates and documents
+- manage webhooks, branding and email templates
+- read the organization and its members
+
+A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, the list of organizations, favorites, 2FA). These answer 403.
+
+A document that a key creates has no author. The list of documents, the counters, the events and the finished PDF cover the whole organization, for keys and for members.
+
+Whoever has a signing link can sign. The answers have `links` and `slug` only for a key, a member, an administrator or an owner. A viewer gets the documents without them.
 
 ### Managing API Keys
+
+Owners and administrators of the organization manage its keys, with a JWT token.
 
 #### List Keys
 ```bash
@@ -187,13 +248,13 @@ Authorization: Bearer <jwt_token>
 
 **API endpoints (most):**
 - 100 requests / minute per user/API key
-- Counted per user for JWT and per account for API keys
+- Counted per user for JWT and per organization for API keys
 
 **Sensitive operations (settings, apikeys):**
 - 10 requests / minute per user/API key
-- Applied to everything under `/v1/settings`
+- Applied to everything under `/v1/settings` and, with its own counter, `/v1/server/settings`
 
-**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/*` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
+**Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/{token}` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
 
 ### Response When Limit Exceeded
 
@@ -247,40 +308,65 @@ curl -H "X-API-Key: abc123...xyz" \
 - Engine: Fiber built-in middleware
 - Storage: In-memory (Redis planned for clusters)
 - Key format:
-  - `apikey:{account_id}` for API keys
+  - `apikey:{organization_id}` for API keys
   - `user:{user_id}` for JWT
 
 ### Authentication Flow
 
 ```
 Request → Check X-API-Key header
-       ├─ Found → Validate → Set auth context → Next
+       ├─ Found → Validate → Set principal → Next
        └─ Not found → Check Authorization header
-                    ├─ Found → Validate JWT → Set auth context → Next
+                    ├─ Found → Validate JWT → Read the role from the database → Set principal → Next
                     └─ Not found → 401 Unauthorized
 ```
 
-### Auth Context Structure
+The role and the session version are read on every request. If the user was removed from the organization of the token, or the session has ended, the answer is 401 with the code `session_revoked`. Refresh the token: a removed member gets one for the personal organization, an ended session gets 401 and has to sign in again.
+
+### What ends a session
+
+| Event | Sessions of the user |
+| --- | --- |
+| Password reset by the link from the email | All end. The user signs in with the new password |
+| Change of the own password | All end. The answer has a new pair for the caller |
+| 2FA turned on (first right code) or off | All end. The answer has a new pair for the caller |
+| Sign-out | The refresh token sent in the body stops working. The access token works until it expires |
+
+"End" means at once, for access and refresh tokens.
+
+### Principal and rights
 
 ```go
-type AuthContext struct {
-    Type      AuthType  // "jwt" | "api_key"
-    UserID    string
-    AccountID string
-    Email     string    // JWT only
-    Name      string    // JWT only
+// internal/authz
+type Principal struct {
+    UserID      string // empty for an API key
+    OrgID       string
+    Role        Role   // owner, admin, member or viewer; empty for an API key
+    ServerAdmin bool
+    Kind        Kind   // "user" | "api_key"
 }
 ```
 
-## Migration Notes
+| Right | Viewer | Member | Administrator | Owner | API key |
+| --- | --- | --- | --- | --- | --- |
+| Read templates, submissions, events, counters, the organization and its members | yes | yes | yes | yes | yes |
+| Create, change and delete templates and folders. Create, send and expire submissions | no | yes | yes | yes | yes |
+| See the signing links | no | yes | yes | yes | yes |
+| Webhooks, branding, email templates | no | no | yes | yes | yes |
+| Change the organization | no | no | yes | yes | no |
+| Invite, change and remove members and viewers | no | no | yes | yes | no |
+| Manage API keys | no | no | yes | yes | no |
+| Invite, change and remove administrators and owners | no | no | no | yes | no |
+| Delete the organization | no | no | no | yes | no |
+| Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
-### For Existing Users
-- JWT authentication works as before
-- API keys are a new feature, requires creation through UI/API
+A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
+
+The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
 
 ### For Developers
-- Use `middleware.GetAuthContext(c)` to get authentication information
-- Check `auth.Type` to differentiate between JWT and API keys
+- Protect a route with `authz.Require(action)` after `middleware.Protected()`
+- Use `authz.From(c)` to get the user and the organization of the request
 - Rate limiting is applied automatically to protected routes
 
 ## Password Management
@@ -310,6 +396,42 @@ Content-Type: application/json
 }
 ```
 
+A link works once and ends all sessions of the user. The other unused links of the user stop working too.
+
+### Change the Own Password
+
+```bash
+POST /v1/users/me/password
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "current_password": "SecureP@ssw0rd123",
+  "new_password": "NewSecureP@ssw0rd123"
+}
+```
+
+The answer has the same fields as sign-in. The old tokens and the unused password reset links of the user no longer work. A wrong current password answers 400 with the code `current_password_invalid`.
+
+## Error Codes
+
+| Code | Where |
+| --- | --- |
+| `invalid_credentials` | Sign-in: wrong email or password |
+| `invalid_2fa_code` | Sign-in, 2FA |
+| `email_not_verified` | Sign-in |
+| `email_taken` | Sign-up |
+| `email_not_configured` | Sign-up, forgotten password, invitations |
+| `already_member` | Invitation of a person who is in the organization |
+| `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
+| `invitation_email_mismatch` | The invitation is for another address |
+| `token_invalid` | Refresh, email verification, password reset |
+| `current_password_invalid` | Change of the password, 2FA |
+| `last_owner` | The last owner leaves the organization, is removed or gets another role |
+| `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
+| `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
+| `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
+
 ## Email Verification
 
 ### Verify Email
@@ -328,7 +450,7 @@ GET /v1/auth/verify-email?token=<verification-token>
 
 ## Two-Factor Authentication (2FA)
 
-> Not working yet: the verify step fails with an error, so 2FA cannot be turned on.
+The web app has no page for this yet. To move to another phone, disable 2FA and enable it again.
 
 ### Enable 2FA
 
@@ -353,9 +475,11 @@ Content-Type: application/json
 }
 ```
 
+The server keeps the secret for 10 minutes. 2FA is not on until the next step. If it is on already, the answer is 400.
+
 ### Verify 2FA
 
-Confirms setup with a TOTP code and activates 2FA:
+The first code from the authenticator app turns 2FA on. The answer has a new pair of tokens, the old ones no longer work:
 
 ```bash
 POST /v1/auth/2fa/verify
@@ -363,8 +487,7 @@ Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
-  "code": "123456",
-  "secret": "JBSWY3DPEHPK3PXP"
+  "code": "123456"
 }
 ```
 
@@ -380,6 +503,8 @@ Content-Type: application/json
   "code": "123456"
 }
 ```
+
+The answer has a new pair of tokens here too.
 
 ## OAuth Authentication
 
@@ -421,8 +546,6 @@ Content-Type: application/json
 ```
 
 Revokes the refresh token. The body is required, an access token is not: it may have expired already. The access token stays valid until it expires, at most 15 minutes.
-
-A password reset revokes all refresh tokens of the user. Access tokens issued before it also stay valid for up to 15 minutes.
 
 ## Roadmap
 

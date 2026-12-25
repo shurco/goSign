@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,8 +23,7 @@ import (
 func TestEmailTemplateHandler(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	emailQ := &queries.EmailTemplateQueries{Pool: pool}
-	userQ := queries.NewUserQueries(pool)
-	h := NewEmailTemplateHandler(emailQ, userQ)
+	h := NewEmailTemplateHandler(emailQ)
 
 	routes := func(app *fiber.App) {
 		app.Get("/settings/email/templates", h.GetAllEmailTemplates)
@@ -143,11 +143,10 @@ func foreignAccountTemplate(t *testing.T) (*fiber.App, *EmailTemplateHandler, *q
 
 	pool := testutil.NewTestDB(t)
 	emailQ := &queries.EmailTemplateQueries{Pool: pool}
-	h := NewEmailTemplateHandler(emailQ, queries.NewUserQueries(pool))
+	h := NewEmailTemplateHandler(emailQ)
 
-	tpl := &models.EmailTemplate{Name: "foreign-account", Subject: "original", Content: "<p>original</p>"}
-	accountID := testutil.User1.AccountID
-	if err := emailQ.CreateEmailTemplate(t.Context(), &accountID, nil, tpl); err != nil {
+	tpl := &models.EmailTemplate{Name: "foreign-organization", Subject: "original", Content: "<p>original</p>"}
+	if err := emailQ.CreateEmailTemplate(t.Context(), testutil.User1.OrganizationID, tpl); err != nil {
 		t.Fatalf("create template: %v", err)
 	}
 
@@ -167,11 +166,11 @@ func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
-	if resp.StatusCode != http.StatusForbidden {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 	}
 
-	stored, err := emailQ.GetEmailTemplateByID(t.Context(), tpl.ID)
+	stored, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.OrganizationID, tpl.ID)
 	if err != nil {
 		t.Fatalf("get template: %v", err)
 	}
@@ -188,10 +187,32 @@ func TestDeleteEmailTemplate_ForeignAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
-	if resp.StatusCode != http.StatusForbidden {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 	}
-	if _, err := emailQ.GetEmailTemplateByID(t.Context(), tpl.ID); err != nil {
+	if _, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.OrganizationID, tpl.ID); err != nil {
 		t.Errorf("template was deleted: %v", err)
+	}
+}
+
+// The cause of a failure stays in the log.
+func TestEmailTemplates_DatabaseFailure(t *testing.T) {
+	pool := testutil.NewTestDB(t)
+	pool.Close()
+	app := settingsApp(testutil.User1)
+	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: pool}).RegisterRoutes(app.Group("/settings/email/templates"))
+
+	for _, path := range []string{"/settings/email/templates", "/settings/email/templates/invitation"} {
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil))
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatalf("read body: %v", err)
+		}
+		if resp.StatusCode != http.StatusInternalServerError || strings.Contains(string(body), "pool") {
+			t.Errorf("GET %s: %d %s, want 500 without the cause", path, resp.StatusCode, body)
+		}
 	}
 }

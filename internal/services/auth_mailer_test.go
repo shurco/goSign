@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/wneessen/go-mail"
+
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/pkg/notification"
 )
@@ -20,7 +22,15 @@ func (p *stubEmailProvider) Type() models.NotificationType { return models.Notif
 func (p *stubEmailProvider) Send(_ context.Context, n *models.Notification) error {
 	p.sent = n
 	if p.fail {
-		return fmt.Errorf("554 rejected: %s", n.Body)
+		// A server quotes the message as it was sent, and textproto quotes the server.
+		m := mail.NewMsg()
+		m.SetBodyString(mail.TypeTextPlain, n.Body)
+		var sent strings.Builder
+		if _, err := m.WriteTo(&sent); err != nil {
+			return err
+		}
+		lines := strings.ReplaceAll(sent.String(), "\r\n", "\n")
+		return fmt.Errorf("554 rejected: %s %s %s %q %q", n.Body, sent.String(), lines, sent.String(), lines)
 	}
 	return nil
 }
@@ -33,7 +43,8 @@ func newTestAuthMailer(appURL string) (*AuthMailer, *stubEmailProvider) {
 }
 
 func TestAuthMailer(t *testing.T) {
-	const appURL, token = "https://app.example.com", "abc123"
+	const appURL = "https://app.example.com"
+	token := strings.Repeat("0123456789abcdef", 4) // the link is too long for one line of the email
 
 	tests := []struct {
 		name     string
@@ -42,6 +53,9 @@ func TestAuthMailer(t *testing.T) {
 	}{
 		{"verification", (*AuthMailer).SendVerification, appURL + "/auth/verify-email?token=" + token},
 		{"password reset", (*AuthMailer).SendPasswordReset, appURL + "/auth/password/reset?token=" + token},
+		{"invitation", func(m *AuthMailer, email, token string) error {
+			return m.SendInvitation(email, "100% Acme", token)
+		}, appURL + "/invite/" + token},
 	}
 
 	for _, tt := range tests {
@@ -55,6 +69,9 @@ func TestAuthMailer(t *testing.T) {
 			}
 			if provider.sent.Recipient != "user@example.com" || provider.sent.Subject == "" {
 				t.Errorf("recipient = %q, subject = %q", provider.sent.Recipient, provider.sent.Subject)
+			}
+			if strings.Contains(provider.sent.Body, "%!") {
+				t.Errorf("body = %s", provider.sent.Body)
 			}
 			// Fields splits on white space, so this compares the whole link.
 			var links []string
@@ -72,8 +89,10 @@ func TestAuthMailer(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "554 rejected") {
 				t.Fatalf("err = %v, want the server reply", err)
 			}
-			if strings.Contains(err.Error(), token) {
-				t.Errorf("error contains the token: %v", err)
+			for _, part := range []string{token[:32], token[32:], token[len(token)-8:]} {
+				if strings.Contains(err.Error(), part) {
+					t.Errorf("error contains %q of the token: %v", part, err)
+				}
 			}
 
 			mailer, provider = newTestAuthMailer("")

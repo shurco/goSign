@@ -1,19 +1,23 @@
 package middleware
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"strconv"
+	"fmt"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -21,38 +25,29 @@ func signingKey() []byte {
 	return []byte(config.Data().JWTSecret)
 }
 
-// AuthType defines the type of authentication used
-type AuthType string
-
+// Values of Claims.Type.
 const (
-	AuthTypeJWT    AuthType = "jwt"
-	AuthTypeAPIKey AuthType = "api_key"
+	TokenAccess  = "access"
+	TokenRefresh = "refresh"
 )
 
-// AuthContext contains authentication information
-type AuthContext struct {
-	Type      AuthType
-	UserID    string
-	AccountID string
-	Email     string
-	Name      string
-	IssuedAt  time.Time // of the access token, in whole seconds; zero for an API key
-}
+const accessTokenTTL = 15 * time.Minute
 
-// MyCustomClaims represents JWT token claims
-type MyCustomClaims struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	Email          string `json:"email"`
-	AccountID      string `json:"account_id,omitempty"`
-	OrganizationID string `json:"organization_id,omitempty"`
+// RefreshTokenTTL is the lifetime of a refresh token.
+const RefreshTokenTTL = 7 * 24 * time.Hour
+
+// Claims are the claims of an access or a refresh token: the subject is the user.
+type Claims struct {
+	Type           string `json:"typ"`
+	OrgID          string `json:"org"`
+	SessionVersion int    `json:"sv"` // the token works while the user has the same one
 	jwt.RegisteredClaims
 }
 
 // APIKeyValidator defines interface for API key validation
 type APIKeyValidator interface {
-	ValidateAPIKey(keyHash string) (*models.APIKey, error)
-	UpdateLastUsed(keyID string) error
+	ValidateAPIKey(ctx context.Context, keyHash string) (*models.APIKey, error)
+	UpdateLastUsed(ctx context.Context, orgID, keyID string) error
 }
 
 var apiKeyValidator APIKeyValidator
@@ -62,83 +57,44 @@ func SetAPIKeyValidator(validator APIKeyValidator) {
 	apiKeyValidator = validator
 }
 
-// CreateTokenWithOrg generates JWT access token with claims and organization ID (15 minutes)
-func CreateTokenWithOrg(user *models.User, organizationID string) (string, error) {
-	claims := MyCustomClaims{
-		ID:             user.ID,
-		Name:           user.Name,
-		Email:          user.Email,
-		AccountID:      user.AccountID,
-		OrganizationID: organizationID,
+// NewToken returns a signed token of the given type and its id.
+func NewToken(typ, userID, orgID string, sessionVersion int) (raw, id string, err error) {
+	ttl := accessTokenTTL
+	if typ == TokenRefresh {
+		ttl = RefreshTokenTTL
+	}
+
+	now := time.Now()
+	claims := Claims{
+		Type:           typ,
+		OrgID:          orgID,
+		SessionVersion: sessionVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
-			// Keep user ID also in standard `jti` so callers/tests using RegisteredClaims.ID work.
-			ID:        user.ID,
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(15 * time.Minute)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			NotBefore: jwt.NewNumericDate(time.Now()),
+			Subject:   userID,
+			ID:        uuid.NewV4().String(),
+			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
+			IssuedAt:  jwt.NewNumericDate(now),
+			NotBefore: jwt.NewNumericDate(now),
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(signingKey())
+	raw, err = jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(signingKey())
+	return raw, claims.ID, err
 }
 
-// RefreshTokenTTL is the lifetime of a refresh token.
-const RefreshTokenTTL = 7 * 24 * time.Hour
-
-// CreateRefreshToken generates JWT refresh token
-func CreateRefreshToken(userID string) (string, error) {
-	// Include a unique ID so tokens differ even if issued within the same second.
-	// ValidateRefreshToken reads the exact issue time from it: `iat` has whole seconds only.
-	nonce := strconv.FormatInt(time.Now().UnixNano(), 10)
-	claims := jwt.RegisteredClaims{
-		Subject:   userID,
-		ID:        nonce,
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(RefreshTokenTTL)),
-		IssuedAt:  jwt.NewNumericDate(time.Now()),
-		NotBefore: jwt.NewNumericDate(time.Now()),
-	}
-
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(signingKey())
-}
-
-// ValidateRefreshToken validates refresh token and returns user ID and issue time
-func ValidateRefreshToken(tokenString string) (string, time.Time, error) {
-	token, err := jwt.ParseWithClaims(tokenString, &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
+// ParseToken checks a token of the given type and returns its claims. It does not know if
+// the session has ended.
+func ParseToken(raw, typ string) (*Claims, error) {
+	claims := &Claims{}
+	_, err := jwt.ParseWithClaims(raw, claims, func(*jwt.Token) (any, error) {
 		return signingKey(), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
-		return "", time.Time{}, errors.New("invalid refresh token")
+		return nil, err
 	}
-
-	claims, ok := token.Claims.(*jwt.RegisteredClaims)
-	if !ok || !token.Valid {
-		return "", time.Time{}, errors.New("invalid refresh token")
+	if claims.Type != typ {
+		return nil, fmt.Errorf("token type is %q, want %q", claims.Type, typ)
 	}
-
-	nanos, err := strconv.ParseInt(claims.ID, 10, 64)
-	if err != nil {
-		return "", time.Time{}, errors.New("invalid refresh token")
-	}
-
-	return claims.Subject, time.Unix(0, nanos), nil
-}
-
-// ValidateToken parses and validates JWT token
-func ValidateToken(tokenString string) (*MyCustomClaims, error) {
-	token, err := jwt.ParseWithClaims(tokenString, &MyCustomClaims{}, func(token *jwt.Token) (any, error) {
-		return signingKey(), nil
-	})
-	if err != nil {
-		return nil, errors.New("unauthorized")
-	}
-
-	claims, ok := token.Claims.(*MyCustomClaims)
-	if !ok || !token.Valid {
-		return nil, errors.New("unauthorized")
-	}
-
 	return claims, nil
 }
 
@@ -148,88 +104,93 @@ func HashAPIKey(key string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-// Protected authenticates requests using JWT or API Key
+// Protected authenticates requests using JWT or API Key and stores who sends them for authz.
 func Protected() fiber.Handler {
 	return func(c fiber.Ctx) error {
-		// Try API Key first (X-API-Key header)
-		apiKey := c.Get("X-API-Key")
-		if apiKey != "" {
-			if apiKeyValidator == nil {
-				return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-			}
-
-			keyHash := HashAPIKey(apiKey)
-			keyModel, err := apiKeyValidator.ValidateAPIKey(keyHash)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-			}
-			if err != nil {
-				return err
-			}
-
-			// Check if key is enabled and not expired
-			if !keyModel.Enabled {
-				return webutil.Response(c, fiber.StatusForbidden, "API key is disabled", nil)
-			}
-			if keyModel.ExpiresAt != nil && keyModel.ExpiresAt.Before(time.Now()) {
-				return webutil.Response(c, fiber.StatusForbidden, "API key has expired", nil)
-			}
-
-			go func(id string) {
-				_ = apiKeyValidator.UpdateLastUsed(id)
-			}(keyModel.ID)
-
-			c.Locals("auth", &AuthContext{
-				Type:      AuthTypeAPIKey,
-				UserID:    keyModel.AccountID,
-				AccountID: keyModel.AccountID,
-			})
-			c.Locals("user_id", keyModel.AccountID)
-			c.Locals("account_id", keyModel.AccountID)
-
-			return c.Next()
+		var (
+			principal authz.Principal
+			err       error
+		)
+		if apiKey := c.Get("X-API-Key"); apiKey != "" {
+			principal, err = keyPrincipal(c.Context(), apiKey)
+		} else {
+			principal, err = tokenPrincipal(c)
 		}
-
-		// Try JWT token (Authorization header)
-		accessToken := c.Get("Authorization")
-		if accessToken == "" {
-			return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-		}
-
-		accessToken = strings.TrimPrefix(accessToken, "Bearer ")
-		claims, err := ValidateToken(accessToken)
 		if err != nil {
-			return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
+			return err
 		}
 
-		// Store auth context
-		c.Locals("auth", &AuthContext{
-			Type:      AuthTypeJWT,
-			UserID:    claims.ID,
-			AccountID: claims.AccountID,
-			Email:     claims.Email,
-			Name:      claims.Name,
-			IssuedAt:  claims.IssuedAt.Time,
-		})
-
-		// Also store user_id, account_id and organization_id for easier access
-		c.Locals("user_id", claims.ID)
-		if claims.AccountID != "" {
-			c.Locals("account_id", claims.AccountID)
-		}
-		if claims.OrganizationID != "" {
-			c.Locals("organization_id", claims.OrganizationID)
-		}
-
+		authz.Set(c, principal)
 		return c.Next()
 	}
 }
 
-// GetAuthContext retrieves authentication context from fiber locals
-func GetAuthContext(c fiber.Ctx) *AuthContext {
-	auth, ok := c.Locals("auth").(*AuthContext)
-	if !ok {
-		return nil
+// keyPrincipal returns the principal of an API key: an organization without a user.
+func keyPrincipal(ctx context.Context, apiKey string) (authz.Principal, error) {
+	validator := apiKeyValidator
+	if validator == nil {
+		return authz.Principal{}, fiber.ErrUnauthorized
 	}
-	return auth
+
+	key, err := validator.ValidateAPIKey(ctx, HashAPIKey(apiKey))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return authz.Principal{}, fiber.ErrUnauthorized
+	}
+	if err != nil {
+		return authz.Principal{}, err
+	}
+
+	// Check if key is enabled and not expired
+	if !key.Enabled {
+		return authz.Principal{}, fiber.NewError(fiber.StatusForbidden, "API key is disabled")
+	}
+	if key.ExpiresAt != nil && key.ExpiresAt.Before(time.Now()) {
+		return authz.Principal{}, fiber.NewError(fiber.StatusForbidden, "API key has expired")
+	}
+
+	go func() {
+		_ = validator.UpdateLastUsed(context.WithoutCancel(ctx), key.OrganizationID, key.ID) // the request may end first
+	}()
+
+	return authz.Principal{OrgID: key.OrganizationID, Kind: authz.KindAPIKey}, nil
+}
+
+// ErrSessionEnded means that the session of the token has ended, maybe while the request was running.
+var ErrSessionEnded = webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "Your session has ended. Please sign in again.")
+
+type sessionVersionKey struct{}
+
+// SessionVersion is the session version in the access token of the request; zero for an API key.
+func SessionVersion(c fiber.Ctx) int {
+	return fiber.Locals[int](c, sessionVersionKey{})
+}
+
+// tokenPrincipal returns the principal of an access token. The rights come from the database
+// on every request, so a removed member loses them while the token is still valid. The session
+// version comes with them, so a password change ends the old tokens at once.
+func tokenPrincipal(c fiber.Ctx) (authz.Principal, error) {
+	claims, err := ParseToken(strings.TrimPrefix(c.Get("Authorization"), "Bearer "), TokenAccess)
+	if err != nil || claims.Subject == "" || claims.OrgID == "" {
+		return authz.Principal{}, fiber.ErrUnauthorized
+	}
+
+	membership, err := queries.DB.MembershipQueries.Resolve(c.Context(), claims.OrgID, claims.Subject)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return authz.Principal{}, webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "You no longer have access to this organization")
+	}
+	if err != nil {
+		return authz.Principal{}, err
+	}
+	if claims.SessionVersion != membership.SessionVersion {
+		return authz.Principal{}, ErrSessionEnded
+	}
+
+	c.Locals(sessionVersionKey{}, membership.SessionVersion)
+	return authz.Principal{
+		UserID:      claims.Subject,
+		OrgID:       claims.OrgID,
+		Role:        membership.Role,
+		ServerAdmin: membership.ServerAdmin,
+		Kind:        authz.KindUser,
+	}, nil
 }

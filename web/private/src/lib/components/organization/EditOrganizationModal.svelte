@@ -10,7 +10,7 @@
 
   interface Props {
     open?: boolean;
-    organization?: Organization | null;
+    organization?: Pick<Organization, "id" | "name" | "description"> | null;
     onClose?: () => void;
     onUpdated?: (organization: Organization) => void;
   }
@@ -88,7 +88,7 @@
     }
 
     try {
-      const response = await apiPut(`/company/${organization.id}`, {
+      const response = await apiPut(`/organizations/${organization.id}`, {
         name: name,
         description: description
       });
@@ -144,7 +144,7 @@
   title={t("organizations.editOrganization")}
   submitText={t("common.save")}
   cancelText={t("common.cancel")}
-  onSubmitEvent={updateOrganization}
+  onSubmit={updateOrganization}
   onClose={handleClose}
 >
   {#snippet children(formData)}

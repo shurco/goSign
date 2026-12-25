@@ -24,16 +24,16 @@ const (
 
 // Submission represents a document for signing
 type Submission struct {
-	ID          string           `json:"id"`
-	TemplateID  string           `json:"template_id"`
-	AccountID   string           `json:"account_id,omitempty"`
-	CreatedByID string           `json:"created_by_id,omitempty"`
-	Status      SubmissionStatus `json:"status"`
-	SigningMode SigningMode      `json:"signing_mode"`
-	Locale      string           `json:"locale,omitempty"` // locale for this submission
-	ExpiredAt   *time.Time       `json:"expired_at,omitempty"`
-	CompletedAt *time.Time       `json:"completed_at,omitempty"`
-	Metadata    map[string]any   `json:"metadata,omitempty"`
-	CreatedAt   time.Time        `json:"created_at"`
-	UpdatedAt   time.Time        `json:"updated_at"`
+	ID             string           `json:"id"`
+	TemplateID     string           `json:"template_id"`
+	OrganizationID string           `json:"organization_id,omitempty"`
+	CreatedByID    string           `json:"created_by_id,omitempty"`
+	Status         SubmissionStatus `json:"status"`
+	SigningMode    SigningMode      `json:"signing_mode"`
+	Locale         string           `json:"locale,omitempty"` // locale for this submission
+	ExpiredAt      *time.Time       `json:"expired_at,omitempty"`
+	CompletedAt    *time.Time       `json:"completed_at,omitempty"`
+	Metadata       map[string]any   `json:"metadata,omitempty"`
+	CreatedAt      time.Time        `json:"created_at"`
+	UpdatedAt      time.Time        `json:"updated_at"`
 }

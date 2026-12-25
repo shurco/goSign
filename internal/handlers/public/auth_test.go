@@ -6,120 +6,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/storage/redis"
 )
 
 func setupTestApp() *fiber.App {
 	app := fiber.New()
 	return app
-}
-
-func TestRefreshTokenValidation(t *testing.T) {
-	// Test JWT token creation and validation
-	userID := "test-user-123"
-
-	// Create refresh token
-	refreshToken, err := middleware.CreateRefreshToken(userID)
-	if err != nil {
-		t.Fatalf("Failed to create refresh token: %v", err)
-	}
-
-	if refreshToken == "" {
-		t.Error("CreateRefreshToken() returned empty token")
-	}
-
-	// Validate refresh token
-	extractedUserID, _, err := middleware.ValidateRefreshToken(refreshToken)
-	if err != nil {
-		t.Errorf("ValidateRefreshToken() failed: %v", err)
-	}
-
-	if extractedUserID != userID {
-		t.Errorf("ValidateRefreshToken() userID = %v, want %v", extractedUserID, userID)
-	}
-}
-
-func TestRefreshTokenExpiration(t *testing.T) {
-	// This test verifies that tokens are generated with proper expiration
-	userID := "test-user-456"
-
-	refreshToken, err := middleware.CreateRefreshToken(userID)
-	if err != nil {
-		t.Fatalf("Failed to create refresh token: %v", err)
-	}
-
-	// Token should be valid immediately
-	_, _, err = middleware.ValidateRefreshToken(refreshToken)
-	if err != nil {
-		t.Errorf("ValidateRefreshToken() should be valid immediately, got error: %v", err)
-	}
-
-	// Note: Testing actual expiration would require time manipulation or waiting 7 days
-	// In production, you might use a testing library that supports time mocking
-}
-
-func TestRefreshTokenInvalidToken(t *testing.T) {
-	tests := []struct {
-		name  string
-		token string
-	}{
-		{
-			name:  "empty token",
-			token: "",
-		},
-		{
-			name:  "invalid format",
-			token: "invalid-token-format",
-		},
-		{
-			name:  "malformed JWT",
-			token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.invalid.signature",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, _, err := middleware.ValidateRefreshToken(tt.token)
-			if err == nil {
-				t.Error("ValidateRefreshToken() should return error for invalid token")
-			}
-		})
-	}
-}
-
-func TestAccessTokenCreation(t *testing.T) {
-	// Mock user for testing
-	user := &models.User{
-		ID:    "user-123",
-		Name:  "Test User",
-		Email: "test@example.com",
-	}
-
-	accessToken, err := middleware.CreateTokenWithOrg(user, "")
-	if err != nil {
-		t.Fatalf("CreateTokenWithOrg() failed: %v", err)
-	}
-
-	if accessToken == "" {
-		t.Error("CreateTokenWithOrg() returned empty token")
-	}
-
-	// Validate the access token
-	extractedUser, err := middleware.ValidateToken(accessToken)
-	if err != nil {
-		t.Errorf("ValidateToken() failed: %v", err)
-	}
-
-	if extractedUser.ID != user.ID {
-		t.Errorf("ValidateToken() user ID = %v, want %v", extractedUser.ID, user.ID)
-	}
 }
 
 func TestRefreshTokenEndpoint(t *testing.T) {
@@ -129,18 +24,7 @@ func TestRefreshTokenEndpoint(t *testing.T) {
 	app := setupTestApp()
 	app.Post("/auth/refresh", RefreshToken)
 
-	// Create a valid refresh token
-	userID := testutil.User1.ID
-	refreshToken, err := middleware.CreateRefreshToken(userID)
-	if err != nil {
-		t.Fatalf("Failed to create refresh token: %v", err)
-	}
-
-	// Store in Redis
-	refreshKey := "refresh_token:" + refreshToken
-	if err := redis.Conn.Set(refreshKey, userID, 7*24*time.Hour); err != nil {
-		t.Fatalf("Failed to store refresh token in Redis: %v", err)
-	}
+	refreshToken := signInAs(t, testutil.User1.Email, "user123")
 
 	// Test refresh endpoint
 	reqBody := map[string]string{
@@ -221,42 +105,5 @@ func TestRefreshTokenEndpointInvalidToken(t *testing.T) {
 				t.Errorf("RefreshToken endpoint status = %v, want %v", resp.StatusCode, tt.wantStatusCode)
 			}
 		})
-	}
-}
-
-func TestTokenRotation(t *testing.T) {
-	// Test that refresh token rotation works
-	userID := "test-user-rotation"
-
-	// Create first refresh token
-	token1, err := middleware.CreateRefreshToken(userID)
-	if err != nil {
-		t.Fatalf("Failed to create first token: %v", err)
-	}
-
-	// Wait a moment to ensure different timestamps
-	time.Sleep(10 * time.Millisecond)
-
-	// Create second refresh token (simulating rotation)
-	token2, err := middleware.CreateRefreshToken(userID)
-	if err != nil {
-		t.Fatalf("Failed to create second token: %v", err)
-	}
-
-	// Tokens should be different (different issued_at time)
-	if token1 == token2 {
-		t.Error("Token rotation should generate different tokens")
-	}
-
-	// Both should be valid and contain same user ID
-	user1, _, err1 := middleware.ValidateRefreshToken(token1)
-	user2, _, err2 := middleware.ValidateRefreshToken(token2)
-
-	if err1 != nil || err2 != nil {
-		t.Error("Both tokens should be valid")
-	}
-
-	if user1 != userID || user2 != userID {
-		t.Error("Both tokens should contain the same user ID")
 	}
 }

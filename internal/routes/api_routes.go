@@ -3,6 +3,7 @@ package routes
 import (
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/middleware"
@@ -55,7 +56,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	password.Post("/reset", public.ResetPassword)
 
 	// Two-factor authentication (protected routes)
-	twoFactor := auth.Group("/2fa", middleware.Protected())
+	twoFactor := auth.Group("/2fa", middleware.Protected(), authz.Require(authz.ProfileManage))
 	twoFactor.Post("/enable", public.Enable2FA)
 	twoFactor.Post("/verify", public.Verify2FA)
 	twoFactor.Post("/disable", public.Disable2FA)
@@ -83,8 +84,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Embed.RegisterRoutes(c)
 	}
 
-	// Invitations (public routes for accepting invitations)
+	// Invitations: who has the link sees them without signing in, but must sign in to accept
 	if handlers.Invitations != nil {
+		v1.Use("/invitations/:token/accept", middleware.Protected(), middleware.APIRateLimiter())
 		invitations := v1.Group("/invitations")
 		handlers.Invitations.RegisterRoutes(invitations)
 	}
@@ -107,10 +109,11 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Direct signing links (protected; creates submission without email sending)
 	if handlers.SigningLinks != nil {
 		signingLinks := protected("/signing-links")
-		signingLinks.Get("/", handlers.SigningLinks.List)
-		signingLinks.Get("/:submission_id/document", handlers.SigningLinks.DownloadCompletedDocument)
-		signingLinks.Get("/:submission_id", handlers.SigningLinks.Get)
-		signingLinks.Post("/", handlers.SigningLinks.Create)
+		read := authz.Require(authz.DocumentRead)
+		signingLinks.Get("/", read, handlers.SigningLinks.List)
+		signingLinks.Get("/:submission_id/document", read, handlers.SigningLinks.DownloadCompletedDocument)
+		signingLinks.Get("/:submission_id", read, handlers.SigningLinks.Get)
+		signingLinks.Post("/", authz.Require(authz.DocumentWrite), handlers.SigningLinks.Create)
 	}
 
 	// Submitters API
@@ -123,24 +126,23 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Templates.RegisterRoutes(protected("/templates"))
 	}
 
-	// Company API (formerly organizations)
+	// Organizations of the user
 	if handlers.Organizations != nil {
-		company := protected("/company")
-
-		// Members API (company members and invitations)
-		// Register members routes FIRST to avoid route conflicts
-		if handlers.Members != nil {
-			handlers.Members.RegisterRoutes(company)
-		}
-
-		handlers.Organizations.RegisterRoutes(company)
+		handlers.Organizations.RegisterRoutes(protected("/organizations"))
 	}
 
-	// Settings API (with stricter rate limiting)
-	settings := strict("/settings")
+	// Members and invitations of the current organization
+	if handlers.Members != nil {
+		handlers.Members.RegisterRoutes(protected("/members"))
+	}
+
+	// Settings of the server (with stricter rate limiting)
 	if handlers.Settings != nil {
-		handlers.Settings.RegisterRoutes(settings)
+		handlers.Settings.RegisterRoutes(strict("/server/settings"))
 	}
+
+	// Settings of the organization (with stricter rate limiting)
+	settings := strict("/settings")
 	if handlers.APIKeys != nil {
 		handlers.APIKeys.RegisterRoutes(settings.Group("/api"))
 	}

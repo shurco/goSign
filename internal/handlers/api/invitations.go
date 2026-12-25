@@ -1,14 +1,17 @@
 package api
 
 import (
+	"errors"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// InvitationHandler handles organization invitation-related requests
+// InvitationHandler is for the person who has got an invitation. The token from the email is in the path.
 type InvitationHandler struct {
 	organizationQueries *queries.OrganizationQueries
 }
@@ -20,142 +23,74 @@ func NewInvitationHandler(organizationQueries *queries.OrganizationQueries) *Inv
 	}
 }
 
-// AcceptInvitation accepts an organization invitation
+// invitationFailure answers a refused or failed request with the token of an invitation.
+func invitationFailure(c fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, queries.ErrInvitationInvalid):
+		return webutil.NewError(fiber.StatusNotFound, webutil.CodeInvitationInvalid, "The invitation has expired, was revoked or is already used")
+	case errors.Is(err, queries.ErrInvitationEmailMismatch):
+		return webutil.NewError(fiber.StatusForbidden, webutil.CodeInvitationEmailMismatch, "The invitation was sent to another email address")
+	}
+	return queryFailure(c, err, "Invitation not found", "Failed to process invitation")
+}
+
+// AcceptInvitation makes the person a member of the organization and opens it.
 // @Summary Accept invitation
-// @Description Accept invitation to join organization using token
-// @Tags organizations
+// @Description Enter the organization that the invitation is for, with the address it was sent to. Returns a token pair for the organization; the refresh token in the body, if any, stops working. Who is a member already keeps the role, and already_member is true. Without tokens in the answer the person is a member too, but has to sign in again. Errors: 403 invitation_email_mismatch, 404 invitation_invalid
+// @Tags invitations
 // @Accept json
 // @Produce json
 // @Param token path string true "Invitation token"
+// @Param request body switchRequest false "The refresh token to revoke"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
+// @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Router /v1/invitations/{token}/accept [post]
 func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
-	token := c.Params("token")
-	if token == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invitation token is required", nil)
-	}
-
-	// Get user ID from context
-	userIDStr, err := GetUserID(c)
+	refreshToken, err := usedRefreshToken(c)
 	if err != nil {
 		return err
 	}
 
-	// Get invitation by token
-	invitation, err := h.organizationQueries.GetOrganizationInvitation(c.Context(), token)
+	accepted, err := h.organizationQueries.AcceptOrganizationInvitation(c.Context(), c.Params("token"), authz.From(c).UserID)
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to get invitation")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to process invitation", nil)
+		return invitationFailure(c, err)
 	}
 
-	if invitation == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Invitation not found or expired", nil)
-	}
-
-	// Check if invitation is already accepted
-	if invitation.AcceptedAt != nil {
-		return webutil.Response(c, fiber.StatusConflict, "Invitation already accepted", nil)
-	}
-
-	// Get organization details
-	org, err := h.organizationQueries.GetOrganization(c.Context(), invitation.OrganizationID)
+	data, err := openOrganization(c, accepted.OrganizationID, refreshToken)
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to get organization")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to process invitation", nil)
+		// The person is a member already and the link is used up, so an error would be wrong.
+		log.Error().Err(err).Str("organization_id", accepted.OrganizationID).Msg("Failed to open the organization of an accepted invitation")
+		data = map[string]any{}
 	}
-
-	if org == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
-	}
-
-	// Check if user is already a member
-	existingMember, err := h.organizationQueries.GetOrganizationMember(c.Context(), invitation.OrganizationID, userIDStr)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to process invitation", nil)
-	}
-
-	if existingMember != nil {
-		return webutil.Response(c, fiber.StatusConflict, "You are already a member of this organization", nil)
-	}
-
-	// Accept the invitation
-	if err := h.organizationQueries.AcceptOrganizationInvitation(c.Context(), token, userIDStr); err != nil {
-		log.Error().Err(err).Msg("Failed to accept invitation")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to accept invitation", nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "Invitation accepted successfully", map[string]any{
-		"organization": map[string]any{
-			"id":   org.ID,
-			"name": org.Name,
-		},
-		"role": invitation.Role,
-	})
+	data["organization_id"] = accepted.OrganizationID
+	data["already_member"] = accepted.AlreadyMember
+	return webutil.Response(c, fiber.StatusOK, "Invitation accepted successfully", data)
 }
 
-// GetInvitationDetails gets invitation details without accepting
+// GetInvitationDetails shows the invitation to who has the link
 // @Summary Get invitation details
-// @Description Get invitation details using token (for preview before accepting)
-// @Tags organizations
+// @Description Get the organization, the role, the name of the inviter and the invited address by the token. 404 invitation_invalid if the link does not work any more
+// @Tags invitations
 // @Produce json
 // @Param token path string true "Invitation token"
 // @Success 200 {object} map[string]any
-// @Failure 401 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Router /v1/invitations/{token} [get]
 func (h *InvitationHandler) GetInvitationDetails(c fiber.Ctx) error {
-	token := c.Params("token")
-	if token == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invitation token is required", nil)
-	}
-
-	// Get invitation by token
-	invitation, err := h.organizationQueries.GetOrganizationInvitation(c.Context(), token)
+	details, err := h.organizationQueries.GetOrganizationInvitation(c.Context(), c.Params("token"))
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to get invitation")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get invitation details", nil)
+		return invitationFailure(c, err)
 	}
-
-	if invitation == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Invitation not found or expired", nil)
-	}
-
-	// Get organization details
-	org, err := h.organizationQueries.GetOrganization(c.Context(), invitation.OrganizationID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to get organization")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get organization details", nil)
-	}
-
-	if org == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "Invitation details retrieved", map[string]any{
-		"invitation": map[string]any{
-			"email":      invitation.Email,
-			"role":       invitation.Role,
-			"expires_at": invitation.ExpiresAt,
-			"invited_by": invitation.InvitedByID,
-		},
-		"organization": map[string]any{
-			"id":          org.ID,
-			"name":        org.Name,
-			"description": org.Description,
-		},
-	})
+	return webutil.Response(c, fiber.StatusOK, "Invitation details retrieved", details)
 }
 
 // RegisterRoutes registers all invitation routes
 func (h *InvitationHandler) RegisterRoutes(router fiber.Router) {
-	// Public routes (no auth required)
-	router.Get("/:token", h.GetInvitationDetails)
-	router.Post("/:token/accept", h.AcceptInvitation)
+	router.Get("/:token", h.GetInvitationDetails) // public, no auth required
+	router.Post("/:token/accept", authz.Require(authz.ProfileManage), h.AcceptInvitation)
 }

@@ -27,43 +27,44 @@ func newMemWebhookStore() *memWebhookStore {
 	return &memWebhookStore{items: make(map[string]models.Webhook)}
 }
 
-func (s *memWebhookStore) ListWebhooks(_ context.Context, accountID string) ([]models.Webhook, error) {
+func (s *memWebhookStore) ListWebhooks(_ context.Context, orgID string) ([]models.Webhook, error) {
 	var out []models.Webhook
 	for _, w := range s.items {
-		if w.AccountID == accountID {
+		if w.OrganizationID == orgID {
 			out = append(out, w)
 		}
 	}
 	return out, nil
 }
 
-func (s *memWebhookStore) GetWebhook(_ context.Context, accountID, id string) (*models.Webhook, error) {
+func (s *memWebhookStore) GetWebhook(_ context.Context, orgID, id string) (*models.Webhook, error) {
 	w, ok := s.items[id]
-	if !ok || w.AccountID != accountID {
+	if !ok || w.OrganizationID != orgID {
 		return nil, pgx.ErrNoRows
 	}
 	return &w, nil
 }
 
-func (s *memWebhookStore) CreateWebhook(_ context.Context, webhook *models.Webhook) error {
+func (s *memWebhookStore) CreateWebhook(_ context.Context, orgID string, webhook *models.Webhook) error {
 	s.nextID++
+	webhook.OrganizationID = orgID
 	webhook.ID = fmt.Sprintf("wh-%d", s.nextID)
 	s.items[webhook.ID] = *webhook
 	return nil
 }
 
-func (s *memWebhookStore) UpdateWebhook(_ context.Context, webhook *models.Webhook) error {
-	existing, ok := s.items[webhook.ID]
-	if !ok || existing.AccountID != webhook.AccountID {
+func (s *memWebhookStore) UpdateWebhook(_ context.Context, orgID string, webhook *models.Webhook) error {
+	if w, ok := s.items[webhook.ID]; !ok || w.OrganizationID != orgID {
 		return pgx.ErrNoRows
 	}
+	webhook.OrganizationID = orgID
 	s.items[webhook.ID] = *webhook
 	return nil
 }
 
-func (s *memWebhookStore) DeleteWebhook(_ context.Context, accountID, id string) error {
+func (s *memWebhookStore) DeleteWebhook(_ context.Context, orgID, id string) error {
 	w, ok := s.items[id]
-	if !ok || w.AccountID != accountID {
+	if !ok || w.OrganizationID != orgID {
 		return pgx.ErrNoRows
 	}
 	delete(s.items, id)
@@ -117,8 +118,8 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 			wantStatus: http.StatusCreated,
 			check: func(t *testing.T, body map[string]any) {
 				data := body["data"].(map[string]any)
-				if data["account_id"] != testutil.User1.AccountID {
-					t.Fatalf("account_id = %v, want %s", data["account_id"], testutil.User1.AccountID)
+				if data["organization_id"] != testutil.User1.OrganizationID {
+					t.Fatalf("organization_id = %v, want %s", data["organization_id"], testutil.User1.OrganizationID)
 				}
 				if data["enabled"] != true {
 					t.Fatalf("enabled = %v, want true by default", data["enabled"])
@@ -192,18 +193,17 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 	}
 }
 
-func TestWebhookHandler_AccountIsolation(t *testing.T) {
+func TestWebhookHandler_OrganizationIsolation(t *testing.T) {
 	store := newMemWebhookStore()
 	h := NewWebhookHandler(store)
 
-	// Webhook belongs to User1's account.
+	// Webhook belongs to User1's organization.
 	owned := &models.Webhook{
-		AccountID: testutil.User1.AccountID,
-		URL:       "https://x",
-		Events:    []string{"submission.created"},
-		Enabled:   true,
+		URL:     "https://x",
+		Events:  []string{"submission.created"},
+		Enabled: true,
 	}
-	if err := store.CreateWebhook(context.Background(), owned); err != nil {
+	if err := store.CreateWebhook(t.Context(), testutil.User1.OrganizationID, owned); err != nil {
 		t.Fatalf("seed webhook: %v", err)
 	}
 

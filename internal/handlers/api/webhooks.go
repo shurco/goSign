@@ -2,13 +2,10 @@ package api
 
 import (
 	"context"
-	"errors"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5"
-	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -16,14 +13,16 @@ import (
 // WebhookStore is the persistence contract used by WebhookHandler.
 // Implemented by *queries.WebhookQueries.
 type WebhookStore interface {
-	ListWebhooks(ctx context.Context, accountID string) ([]models.Webhook, error)
-	GetWebhook(ctx context.Context, accountID, id string) (*models.Webhook, error)
-	CreateWebhook(ctx context.Context, webhook *models.Webhook) error
-	UpdateWebhook(ctx context.Context, webhook *models.Webhook) error
-	DeleteWebhook(ctx context.Context, accountID, id string) error
+	ListWebhooks(ctx context.Context, orgID string) ([]models.Webhook, error)
+	GetWebhook(ctx context.Context, orgID, id string) (*models.Webhook, error)
+	CreateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error
+	UpdateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error
+	DeleteWebhook(ctx context.Context, orgID, id string) error
 }
 
-// WebhookHandler handles account-scoped webhook CRUD
+const webhookNotFound = "Webhook not found"
+
+// WebhookHandler handles the webhooks of an organization
 type WebhookHandler struct {
 	store WebhookStore
 }
@@ -33,7 +32,7 @@ func NewWebhookHandler(store WebhookStore) *WebhookHandler {
 	return &WebhookHandler{store: store}
 }
 
-// webhookRequest is the create/update payload.
+// webhookRequest is the create/update payload. An update with an empty secret keeps the stored one.
 type webhookRequest struct {
 	URL     string   `json:"url"`
 	Events  []string `json:"events"`
@@ -56,9 +55,9 @@ func (r *webhookRequest) enabledOrDefault() bool {
 	return r.Enabled == nil || *r.Enabled
 }
 
-// List returns all webhooks of the authenticated account
+// List returns all webhooks of the organization
 // @Summary List webhooks
-// @Description Returns all webhooks configured for the authenticated account
+// @Description Returns all webhooks of the current organization
 // @Tags webhooks
 // @Produce json
 // @Success 200 {object} map[string]any
@@ -67,15 +66,9 @@ func (r *webhookRequest) enabledOrDefault() bool {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks [get]
 func (h *WebhookHandler) List(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
-	webhooks, err := h.store.ListWebhooks(c.Context(), auth.AccountID)
+	webhooks, err := h.store.ListWebhooks(c.Context(), authz.From(c).OrgID)
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to list webhooks")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to retrieve webhooks", nil)
+		return queryFailure(c, err, webhookNotFound, "Failed to retrieve webhooks")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "webhooks", map[string]any{
@@ -96,18 +89,9 @@ func (h *WebhookHandler) List(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [get]
 func (h *WebhookHandler) Get(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
-	webhook, err := h.store.GetWebhook(c.Context(), auth.AccountID, c.Params("id"))
+	webhook, err := h.store.GetWebhook(c.Context(), authz.From(c).OrgID, c.Params("id"))
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, "Webhook not found", nil)
-		}
-		log.Error().Err(err).Msg("Failed to get webhook")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to retrieve webhook", nil)
+		return queryFailure(c, err, webhookNotFound, "Failed to retrieve webhook")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "webhook", webhook)
@@ -115,7 +99,7 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 
 // Create creates a new webhook
 // @Summary Create webhook
-// @Description Creates a webhook subscription for the authenticated account
+// @Description Creates a webhook of the current organization. The secret is write-only.
 // @Tags webhooks
 // @Accept json
 // @Produce json
@@ -126,11 +110,6 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks [post]
 func (h *WebhookHandler) Create(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
 	var req webhookRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -140,15 +119,13 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	}
 
 	webhook := &models.Webhook{
-		AccountID: auth.AccountID,
-		URL:       req.URL,
-		Events:    req.Events,
-		Secret:    req.Secret,
-		Enabled:   req.enabledOrDefault(),
+		URL:     req.URL,
+		Events:  req.Events,
+		Secret:  req.Secret,
+		Enabled: req.enabledOrDefault(),
 	}
-	if err := h.store.CreateWebhook(c.Context(), webhook); err != nil {
-		log.Error().Err(err).Msg("Failed to create webhook")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create webhook", nil)
+	if err := h.store.CreateWebhook(c.Context(), authz.From(c).OrgID, webhook); err != nil {
+		return queryFailure(c, err, webhookNotFound, "Failed to create webhook")
 	}
 
 	return webutil.Response(c, fiber.StatusCreated, "webhook", webhook)
@@ -156,7 +133,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 
 // Update updates an existing webhook
 // @Summary Update webhook
-// @Description Updates a webhook by ID
+// @Description Updates a webhook by ID. The secret is write-only: an empty one keeps the stored one.
 // @Tags webhooks
 // @Accept json
 // @Produce json
@@ -169,11 +146,6 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [put]
 func (h *WebhookHandler) Update(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
 	var req webhookRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
@@ -183,19 +155,14 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 	}
 
 	webhook := &models.Webhook{
-		ID:        c.Params("id"),
-		AccountID: auth.AccountID,
-		URL:       req.URL,
-		Events:    req.Events,
-		Secret:    req.Secret,
-		Enabled:   req.enabledOrDefault(),
+		ID:      c.Params("id"),
+		URL:     req.URL,
+		Events:  req.Events,
+		Secret:  req.Secret,
+		Enabled: req.enabledOrDefault(),
 	}
-	if err := h.store.UpdateWebhook(c.Context(), webhook); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, "Webhook not found", nil)
-		}
-		log.Error().Err(err).Msg("Failed to update webhook")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update webhook", nil)
+	if err := h.store.UpdateWebhook(c.Context(), authz.From(c).OrgID, webhook); err != nil {
+		return queryFailure(c, err, webhookNotFound, "Failed to update webhook")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "webhook", webhook)
@@ -212,17 +179,8 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 // @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [delete]
 func (h *WebhookHandler) Delete(c fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil || auth.AccountID == "" {
-		return webutil.Response(c, fiber.StatusUnauthorized, "Unauthorized", nil)
-	}
-
-	if err := h.store.DeleteWebhook(c.Context(), auth.AccountID, c.Params("id")); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return webutil.Response(c, fiber.StatusNotFound, "Webhook not found", nil)
-		}
-		log.Error().Err(err).Msg("Failed to delete webhook")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete webhook", nil)
+	if err := h.store.DeleteWebhook(c.Context(), authz.From(c).OrgID, c.Params("id")); err != nil {
+		return queryFailure(c, err, webhookNotFound, "Failed to delete webhook")
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)
@@ -230,9 +188,10 @@ func (h *WebhookHandler) Delete(c fiber.Ctx) error {
 
 // RegisterRoutes registers all routes for webhooks
 func (h *WebhookHandler) RegisterRoutes(router fiber.Router) {
-	router.Get("/", h.List)
-	router.Get("/:id", h.Get)
-	router.Post("/", h.Create)
-	router.Put("/:id", h.Update)
-	router.Delete("/:id", h.Delete)
+	manage := authz.Require(authz.WebhookManage)
+	router.Get("/", manage, h.List)
+	router.Get("/:id", manage, h.Get)
+	router.Post("/", manage, h.Create)
+	router.Put("/:id", manage, h.Update)
+	router.Delete("/:id", manage, h.Delete)
 }

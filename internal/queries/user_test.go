@@ -3,6 +3,7 @@ package queries
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -78,6 +79,33 @@ func TestCreateUser_FirstIsAdmin(t *testing.T) {
 	assertStoredAccess(t, q, first.Email, models.UserRoleAdmin, true)
 	assertAccess(t, second, models.UserRoleUser, false)
 	assertStoredAccess(t, q, second.Email, models.UserRoleUser, false)
+}
+
+func TestCreateUser_PersonalOrganization(t *testing.T) {
+	q, pool := emptyUserQueries(t)
+
+	for _, tt := range []struct{ email, firstName, lastName, want string }{
+		{"ann@example.com", "Ann", "Lee", "Ann Lee"},
+		{"nameless@example.com", "", "", "nameless@example.com"},
+		{"long@example.com", strings.Repeat("ю", 200), strings.Repeat("я", 200), strings.Repeat("ю", 200) + " " + strings.Repeat("я", 54)},
+	} {
+		user, err := q.CreateUser(t.Context(), tt.email, "hash", tt.firstName, tt.lastName)
+		if err != nil {
+			t.Fatalf("create user %s: %v", tt.email, err)
+		}
+
+		var name, role string
+		err = pool.QueryRow(t.Context(), `
+			SELECT o.name, m.role FROM organization o JOIN organization_member m ON m.organization_id = o.id AND m.user_id = $1
+			WHERE o.personal_user_id = $1
+		`, user.ID).Scan(&name, &role)
+		if err != nil {
+			t.Fatalf("personal organization of %s: %v", tt.email, err)
+		}
+		if name != tt.want || role != "owner" {
+			t.Errorf("%s: name = %q, role = %q, want %q, owner", tt.email, name, role, tt.want)
+		}
+	}
 }
 
 func TestCreateUser_ConcurrentFirst(t *testing.T) {
@@ -197,7 +225,7 @@ func TestPromoteToAdmin(t *testing.T) {
 	createTestUser(t, q, "first@example.com")
 	user := createTestUser(t, q, "second@example.com")
 
-	if err := q.PromoteToAdmin(t.Context(), user.Email); err != nil {
+	if err := q.PromoteToAdmin(t.Context(), "Second@Example.com"); err != nil {
 		t.Fatalf("promote: %v", err)
 	}
 	assertStoredAccess(t, q, user.Email, models.UserRoleAdmin, true)
@@ -207,10 +235,32 @@ func TestPromoteToAdmin(t *testing.T) {
 		t.Fatalf("archive user: %v", err)
 	}
 
-	// Sign-in and sign-up compare addresses exactly and skip archived users.
-	for _, email := range []string{"nobody@example.com", "Second@example.com", archived.Email} {
+	// Sign-in skips archived users too.
+	for _, email := range []string{"nobody@example.com", archived.Email} {
 		if err := q.PromoteToAdmin(t.Context(), email); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("promote %s: err = %v, want pgx.ErrNoRows", email, err)
 		}
+	}
+}
+
+// The columns of the names allow NULL, and such a person can sign in and change the password too.
+func TestGetUser_NoNames(t *testing.T) {
+	q, pool := emptyUserQueries(t)
+	user := createTestUser(t, q, "nameless@example.com")
+	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET first_name = NULL, last_name = NULL WHERE id = $1`, user.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := q.GetUserByID(t.Context(), user.ID); err != nil || got.FirstName != "" || got.LastName != "" {
+		t.Errorf("by id: %+v, %v", got, err)
+	}
+	if got, err := q.GetUserByEmail(t.Context(), user.Email); err != nil || got.FirstName != "" || got.LastName != "" {
+		t.Errorf("by email: %+v, %v", got, err)
+	}
+	if err := q.CreateOrUpdateOAuthAccount(t.Context(), user.ID, "google", "g-1", "access", "refresh", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := q.GetUserByOAuthProvider(t.Context(), "google", "g-1"); err != nil || got.FirstName != "" || got.LastName != "" {
+		t.Errorf("by provider: %+v, %v", got, err)
 	}
 }

@@ -47,23 +47,6 @@ func TestAPIKeyHandler(t *testing.T) {
 		}
 	})
 
-	t.Run("list without account_id returns 401", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.FixtureUser{
-			ID: testutil.User1.ID,
-		}))
-		routes(app)
-
-		req := httptest.NewRequest(http.MethodGet, "/settings/api", nil)
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
-		}
-	})
-
 	t.Run("list valid user returns 200", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(testutil.AuthMiddleware(testutil.User1))
@@ -179,7 +162,7 @@ func apiKeyFixture(t *testing.T, caller testutil.FixtureUser) (*fiber.App, *serv
 	t.Helper()
 
 	service := services.NewAPIKeyService(queries.NewAPIKeyRepository(testutil.NewTestDB(t)))
-	_, key, err := service.CreateAPIKey(testutil.User1.AccountID, "fixture", nil)
+	_, key, err := service.CreateAPIKey(t.Context(), testutil.User1.OrganizationID, "fixture", nil)
 	if err != nil {
 		t.Fatalf("create api key: %v", err)
 	}
@@ -192,7 +175,7 @@ func apiKeyFixture(t *testing.T, caller testutil.FixtureUser) (*fiber.App, *serv
 func storedAPIKey(t *testing.T, service *services.APIKeyService) *models.APIKey {
 	t.Helper()
 
-	keys, err := service.ListAccountKeys(testutil.User1.AccountID)
+	keys, err := service.ListKeys(t.Context(), testutil.User1.OrganizationID)
 	if err != nil {
 		t.Fatalf("list api keys: %v", err)
 	}
@@ -215,7 +198,7 @@ func TestAPIKey_ForeignAccount(t *testing.T) {
 	}
 
 	if !storedAPIKey(t, service).Enabled {
-		t.Error("key was disabled by another account")
+		t.Error("key was disabled by another organization")
 	}
 }
 

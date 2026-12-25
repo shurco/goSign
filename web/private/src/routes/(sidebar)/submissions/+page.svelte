@@ -12,7 +12,9 @@
   import Alert from "@/components/ui/Alert.svelte";
   import SigningModeSelector from "@/components/field/SigningModeSelector.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
+  import type { Template, TemplateFolder } from "@/models";
   import { apiGet, apiPost } from "@/services/api";
+  import { loadFolders, loadTemplates } from "@/services/templates";
   import { getBadgeVariantForSubmissionStatus, getBadgeVariantForSubmitterStatus, statusLabel } from "@/utils/status";
   import { openCompletedDocument } from "@/utils/file";
 
@@ -30,7 +32,6 @@
     submitter_id: string;
     slug: string;
     direct_url: string;
-    full_url: string;
   }
 
   interface Signing {
@@ -41,19 +42,14 @@
     status: string;
     completed_count: number;
     total_count: number;
-    submitters: Array<{ id: string; name: string; phone: string; email: string; slug: string; status: string }>;
-    links: Array<{ submitter_id: string; slug: string; direct_url: string }>;
-  }
-
-  interface Template {
-    id: string;
-    name: string;
-    folder_id?: string;
+    submitters: Array<{ id: string; name: string; phone: string; email: string; slug?: string; status: string }>;
+    /** Absent for a viewer, as the slug of a submitter: whoever has the link can sign. */
+    links?: Array<{ submitter_id: string; slug: string; direct_url: string }>;
   }
 
   let submissions = $state<Signing[]>([]);
   let templates = $state<Template[]>([]);
-  let folders = $state<{ id: string; name: string }[]>([]);
+  let folders = $state<TemplateFolder[]>([]);
   let isLoading = $state(false);
   let showModal = $state(false);
 
@@ -69,7 +65,6 @@
   let insertBeforeIndex = $state<number | null>(null);
 
   let loadSubmissionsPromise: Promise<void> | null = null;
-  let loadTemplatesPromise: Promise<void> | null = null;
 
   const columns = $derived([
     { key: "template_name", label: t("submissions.template"), sortable: true },
@@ -101,7 +96,7 @@
   const modalTitle = $derived(t("submissions.create"));
 
   onMount(async () => {
-    await Promise.all([loadSubmissions(), loadTemplates(), loadFolders()]);
+    await Promise.all([loadSubmissions(), loadLibrary()]);
   });
 
   async function loadSubmissions(): Promise<void> {
@@ -133,59 +128,12 @@
     return loadSubmissionsPromise;
   }
 
-  async function loadTemplates(): Promise<void> {
-    // Prevent multiple simultaneous loads
-    if (loadTemplatesPromise) {
-      return loadTemplatesPromise;
-    }
-
-    loadTemplatesPromise = (async () => {
-      try {
-        // Use search endpoint which properly filters by organization
-        // This will return all templates from root and folders in current organization
-        const response = await apiGet("/templates/search?limit=1000");
-
-        if (response && response.data) {
-          // Search endpoint returns: { success: true, message: "templates", data: { templates: [...], total: ... } }
-          const result = response.data;
-          if (result.templates && Array.isArray(result.templates)) {
-            templates = result.templates;
-          } else if (Array.isArray(result)) {
-            // Fallback if API returns array directly
-            templates = result;
-          } else {
-            templates = [];
-          }
-        } else {
-          templates = [];
-        }
-      } catch (error) {
-        console.error("Failed to load templates:", error);
-        templates = [];
-      } finally {
-        loadTemplatesPromise = null;
-      }
-    })();
-
-    return loadTemplatesPromise;
-  }
-
-  async function loadFolders(): Promise<void> {
+  async function loadLibrary(): Promise<void> {
     try {
-      const response = await apiGet("/templates/folders");
-      if (response && response.data) {
-        const result = response.data;
-        if (Array.isArray(result)) {
-          folders = result.map((f: any) => ({ id: f.id, name: f.name }));
-        } else if (result.folders && Array.isArray(result.folders)) {
-          folders = result.folders.map((f: any) => ({ id: f.id, name: f.name }));
-        } else {
-          folders = [];
-        }
-      }
+      [folders, templates] = await Promise.all([loadFolders(), loadTemplates()]);
+      templates.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)); // the last changed first
     } catch (error) {
-      console.error("Failed to load folders:", error);
-      folders = [];
+      console.error("Failed to load templates:", error);
     }
   }
 
@@ -315,11 +263,7 @@
       });
 
       const payload = data.data || data;
-      const links = (payload.links || []) as Array<{ submitter_id: string; slug: string; direct_url: string }>;
-      createdLinks = links.map((l) => ({
-        ...l,
-        full_url: `${window.location.origin}${l.direct_url}`
-      }));
+      createdLinks = payload.links || [];
 
       await loadSubmissions();
       // Close modal after successful creation (requested UX).
@@ -347,7 +291,7 @@
     if (!createdLinks.length) {
       return;
     }
-    await copyText(createdLinks.map((l) => l.full_url).join("\n"));
+    await copyText(createdLinks.map((l) => l.direct_url).join("\n"));
   }
 
   function openLinksModal(signing: Signing): void {
@@ -422,15 +366,17 @@
 
   {#snippet tableActions(item: unknown)}
     <div class="flex items-center justify-end gap-2">
-      <button
-        class={ICON_BUTTON_CLASS}
-        type="button"
-        title={t("signing.links")}
-        aria-label={t("signing.links")}
-        onclick={() => openLinksModal(item as Signing)}
-      >
-        <SvgIcon name="link" class={ICON_SVG_CLASS} />
-      </button>
+      {#if (item as Signing).links?.length}
+        <button
+          class={ICON_BUTTON_CLASS}
+          type="button"
+          title={t("signing.links")}
+          aria-label={t("signing.links")}
+          onclick={() => openLinksModal(item as Signing)}
+        >
+          <SvgIcon name="link" class={ICON_SVG_CLASS} />
+        </button>
+      {/if}
 
       {#if String((item as Signing).status) === "completed"}
         <button
@@ -451,6 +397,7 @@
     data={submissions}
     {columns}
     {isLoading}
+    idKey="submission_id"
     searchable
     searchKeys={["template_name", "status"]}
     searchPlaceholder={t("submissions.searchSubmissions")}
@@ -612,7 +559,7 @@
                   >
                     <input
                       class="min-w-0 flex-1 rounded border-0 bg-transparent px-2 py-1.5 text-sm focus:outline-none"
-                      value={l.full_url}
+                      value={l.direct_url}
                       readonly
                     />
                     <div class="flex gap-1">
@@ -621,7 +568,7 @@
                         class="rounded p-1.5 transition-colors hover:bg-[var(--color-base-content)]/10"
                         title={t("signing.copyLink")}
                         aria-label={t("signing.copyLink")}
-                        onclick={() => copyText(l.full_url)}
+                        onclick={() => copyText(l.direct_url)}
                       >
                         <SvgIcon name="copy" class="h-4 w-4" />
                       </button>
@@ -630,7 +577,7 @@
                         class="rounded p-1.5 transition-colors hover:bg-[var(--color-base-content)]/10"
                         title={t("submissionStatus.signers.openLink")}
                         aria-label={t("submissionStatus.signers.openLink")}
-                        onclick={() => openUrl(l.full_url)}
+                        onclick={() => openUrl(l.direct_url)}
                       >
                         <SvgIcon name="arrow-left" class="h-4 w-4 rotate-180" />
                       </button>
@@ -708,7 +655,7 @@
       </span>
     {/snippet}
 
-    {#if activeSigning}
+    {#if activeSigning?.links?.length}
       <div class="space-y-4">
         <ResourceTable
           data={activeSigning.submitters}

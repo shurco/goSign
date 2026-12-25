@@ -2,13 +2,16 @@ package api
 
 import (
 	"bytes"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -60,4 +63,27 @@ func TestBrandingHandler(t *testing.T) {
 			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
 		}
 	})
+}
+
+func TestBranding_SavedAndShown(t *testing.T) {
+	app := settingsApp(testutil.AdminUser)
+	NewBrandingHandler(queries.NewBrandQueries(testutil.NewTestDB(t))).RegisterRoutes(app.Group("/settings/branding"))
+
+	for _, body := range []string{`{"branding":{"company_name":"Acme"}}`, `{"branding":{"logo_url":"logo.png"}}`} {
+		if got := settingsStatus(t, app, http.MethodPut, "/settings/branding", body); got != http.StatusOK {
+			t.Fatalf("PUT %s: status = %d, want %d", body, got, http.StatusOK)
+		}
+	}
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/branding", nil))
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	if !strings.Contains(string(body), `"company_name":"Acme"`) || !strings.Contains(string(body), `"logo_url":"logo.png"`) {
+		t.Errorf("branding = %s, want the saved one", body)
+	}
 }

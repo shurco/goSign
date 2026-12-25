@@ -1,12 +1,13 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { apiDelete, apiGet, apiPost } from "@/services/api";
+  import { apiDelete, apiGet, apiPost, loadErrorText } from "@/services/api";
   import { onMount, getContext } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
   import FormModal from "@/components/common/FormModal.svelte";
   import FieldInput from "@/components/common/FieldInput.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
+  import Alert from "@/components/ui/Alert.svelte";
   import Badge from "@/components/ui/Badge.svelte";
   import Switch from "@/components/ui/Switch.svelte";
 
@@ -15,10 +16,10 @@
     url: string;
     events: string[];
     enabled: boolean;
-    secret?: string;
   }
 
   let webhooks = $state<Webhook[]>([]);
+  let loadError = $state("");
   let showWebhookModal = $state(false);
 
   // Get trigger ref from parent and register open function
@@ -64,10 +65,10 @@
       } else {
         webhooks = [];
       }
+      loadError = "";
     } catch (error) {
-      if (!window.location.pathname.includes("/auth/") && !window.location.pathname.includes("/signin")) {
-        console.error("Failed to load webhooks:", error);
-      }
+      console.error("Failed to load webhooks:", error);
+      loadError = loadErrorText(error);
     }
   }
 
@@ -133,21 +134,25 @@
 {/snippet}
 
 <div class="space-y-4">
-  <ResourceTable
-    data={webhooks}
-    columns={webhookColumns}
-    hasActions={true}
-    showPagination={false}
-    searchable={false}
-    showFilters={false}
-    emptyMessage={t("webhooks.noWebhooks")}
-    cellSnippets={{
-      enabled: enabledCell as Snippet<[item: unknown, value: string]>,
-      events: eventsCell as Snippet<[item: unknown, value: string]>
-    }}
-    onEdit={(item) => editWebhook(item as Webhook)}
-    onDelete={(item) => deleteWebhook(item as Webhook)}
-  />
+  {#if loadError}
+    <Alert variant="error">{loadError}</Alert>
+  {:else}
+    <ResourceTable
+      data={webhooks}
+      columns={webhookColumns}
+      hasActions={true}
+      showPagination={false}
+      searchable={false}
+      showFilters={false}
+      emptyMessage={t("webhooks.noWebhooks")}
+      cellSnippets={{
+        enabled: enabledCell as Snippet<[item: unknown, value: string]>,
+        events: eventsCell as Snippet<[item: unknown, value: string]>
+      }}
+      onEdit={(item) => editWebhook(item as Webhook)}
+      onDelete={(item) => deleteWebhook(item as Webhook)}
+    />
+  {/if}
 
   <!-- Webhook Modal -->
   <FormModal bind:open={showWebhookModal} title={t("webhooks.configureWebhook")} onSubmit={saveWebhook}>

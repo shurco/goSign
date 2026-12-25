@@ -203,8 +203,7 @@
       opened_at: s.opened_at,
       completed_at: s.completed_at,
       declined_at: s.declined_at,
-      decline_reason: s.decline_reason,
-      slug: s.slug
+      decline_reason: s.decline_reason
     }));
   });
 

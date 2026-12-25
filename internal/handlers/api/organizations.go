@@ -2,12 +2,13 @@ package api
 
 import (
 	"errors"
-	"time"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -29,68 +30,41 @@ func NewOrganizationHandler(organizationQueries *queries.OrganizationQueries, us
 	}
 }
 
+var errPersonalOrganization = webutil.NewError(fiber.StatusConflict, webutil.CodePersonalOrganization, "This is not possible with a personal organization")
+
+// trimSpace removes the spaces around an optional text of a request.
+func trimSpace(text *string) {
+	if text != nil {
+		*text = strings.TrimSpace(*text)
+	}
+}
+
 // CreateOrganization creates a new organization
 // @Summary Create organization
-// @Description Create a new organization and make the current user its owner
+// @Description Create a new organization and make the current user its owner. The user stays in the current organization
 // @Tags organizations
 // @Accept json
 // @Produce json
-// @Param request body models.Organization true "Organization data"
+// @Param request body models.CreateOrganization true "Organization data"
 // @Success 201 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company [post]
+// @Router /v1/organizations [post]
 func (h *OrganizationHandler) CreateOrganization(c fiber.Ctx) error {
-	accountID, err := ResolveAccountID(c, h.userQueries)
-	if err != nil {
-		return err
-	}
-
-	// Parse request body
-	var req models.Organization
+	var req models.CreateOrganization
 	if err := c.Bind().JSON(&req); err != nil {
-		log.Error().Err(err).Msg("Failed to parse organization request")
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	trimSpace(&req.Name)
+	if err := webutil.ValidateStruct(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
-	// Validate input
-	if req.Name == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization name is required", nil)
-	}
-
-	if len(req.Name) > 100 {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization name must be less than 100 characters", nil)
-	}
-
-	if len(req.Description) > 500 {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization description must be less than 500 characters", nil)
-	}
-
-	// Create organization
-	org := &models.Organization{
-		ID:          uuid.New().String(),
-		Name:        req.Name,
-		Description: req.Description,
-		OwnerID:     accountID, // Use account_id instead of user_id
-	}
-
-	if err := h.organizationQueries.CreateOrganization(c.Context(), org); err != nil {
+	org := &models.Organization{ID: uuid.NewString(), Name: req.Name, Description: req.Description}
+	if err := h.organizationQueries.CreateOrganization(c.Context(), org, authz.From(c).UserID); err != nil {
 		log.Error().Err(err).Msg("Failed to create organization")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create organization", nil)
-	}
-
-	// Add creator as owner member
-	ownerMember := &models.OrganizationMember{
-		ID:             uuid.New().String(),
-		OrganizationID: org.ID,
-		UserID:         accountID, // Use account_id instead of user_id
-		Role:           models.OrganizationRoleOwner,
-	}
-
-	if err := h.organizationQueries.AddOrganizationMember(c.Context(), ownerMember); err != nil {
-		log.Error().Err(err).Msg("Failed to add owner member")
-		// Don't return error as organization was created successfully
 	}
 
 	return webutil.Response(c, fiber.StatusCreated, "Organization created successfully", map[string]any{
@@ -100,21 +74,16 @@ func (h *OrganizationHandler) CreateOrganization(c fiber.Ctx) error {
 
 // GetUserOrganizations returns organizations where the user is a member
 // @Summary Get user organizations
-// @Description Get all organizations where the current user is a member
+// @Description Get all organizations where the current user is a member, with the role of the user
 // @Tags organizations
 // @Produce json
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company [get]
+// @Router /v1/organizations [get]
 func (h *OrganizationHandler) GetUserOrganizations(c fiber.Ctx) error {
-	accountID, err := ResolveAccountID(c, h.userQueries)
-	if err != nil {
-		return err
-	}
-
-	// Get organizations
-	organizations, err := h.organizationQueries.GetUserOrganizations(c.Context(), accountID)
+	principal := authz.From(c)
+	organizations, err := h.organizationQueries.GetUserOrganizations(c.Context(), principal.OrgID, principal.UserID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get user organizations")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get organizations", nil)
@@ -125,47 +94,38 @@ func (h *OrganizationHandler) GetUserOrganizations(c fiber.Ctx) error {
 	})
 }
 
-// GetOrganization returns organization details
+// currentOrganization answers 404 unless the organization in the path is the one of the
+// request: the rights that are checked after it are only for that one.
+func currentOrganization(c fiber.Ctx) error {
+	orgID, err := webutil.UUIDParam(c, "organization_id")
+	if err != nil {
+		return err
+	}
+	if orgID != authz.From(c).OrgID {
+		return fiber.ErrNotFound
+	}
+	return c.Next()
+}
+
+// GetOrganization returns the current organization
 // @Summary Get organization
-// @Description Get organization details by ID
+// @Description Get the organization of the token. Any other id answers 404
 // @Tags organizations
 // @Produce json
 // @Param organization_id path string true "Organization ID"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
-// @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company/{organization_id} [get]
+// @Router /v1/organizations/{organization_id} [get]
 func (h *OrganizationHandler) GetOrganization(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
-	if orgID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
-	}
-
-	// Get organization
-	org, err := h.organizationQueries.GetOrganization(c.Context(), orgID)
+	org, err := h.organizationQueries.GetOrganization(c.Context(), authz.From(c).OrgID)
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to get organization")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get organization", nil)
 	}
-
 	if org == nil {
 		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
-	}
-
-	// Check if user has permission to view this organization
-	accountID, resolveErr := ResolveAccountID(c, h.userQueries)
-	if resolveErr == nil {
-		member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
-		if err != nil {
-			log.Error().Err(err).Msg("Failed to check organization membership")
-			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
-		}
-
-		if member == nil {
-			return webutil.Response(c, fiber.StatusForbidden, "Access denied", nil)
-		}
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Organization retrieved successfully", map[string]any{
@@ -173,91 +133,47 @@ func (h *OrganizationHandler) GetOrganization(c fiber.Ctx) error {
 	})
 }
 
-// UpdateOrganization updates organization details
+// UpdateOrganization updates the current organization
 // @Summary Update organization
-// @Description Update organization name and description
+// @Description Update the name, description and language of the organization of the token. A missing field stays as it is
 // @Tags organizations
 // @Accept json
 // @Produce json
 // @Param organization_id path string true "Organization ID"
-// @Param request body map[string]string true "Update data"
+// @Param request body models.UpdateOrganization true "Update data"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company/{organization_id} [put]
+// @Router /v1/organizations/{organization_id} [put]
 func (h *OrganizationHandler) UpdateOrganization(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
-	if orgID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
-	}
-
-	// Parse request body
-	var req map[string]string
+	var req models.UpdateOrganization
 	if err := c.Bind().JSON(&req); err != nil {
-		log.Error().Err(err).Msg("Failed to parse update request")
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	if req == (models.UpdateOrganization{}) {
+		return fiber.NewError(fiber.StatusBadRequest, "At least one field must be provided")
+	}
+	trimSpace(req.Name)
+	if err := webutil.ValidateStruct(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
-	name, hasName := req["name"]
-	description, hasDescription := req["description"]
-
-	if !hasName && !hasDescription {
-		return webutil.Response(c, fiber.StatusBadRequest, "At least one field must be provided", nil)
-	}
-
-	if hasName && (name == "" || len(name) > 100) {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid organization name", nil)
-	}
-
-	if hasDescription && len(description) > 500 {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization description too long", nil)
-	}
-
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	org, err := h.organizationQueries.UpdateOrganization(c.Context(), authz.From(c).OrgID, req)
 	if err != nil {
-		return err
-	}
-
-	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check organization membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
-	}
-
-	if member == nil {
-		return webutil.Response(c, fiber.StatusForbidden, "Access denied", nil)
-	}
-
-	// Only admins and owners can update organization
-	if member.Role != models.OrganizationRoleAdmin && member.Role != models.OrganizationRoleOwner {
-		return webutil.Response(c, fiber.StatusForbidden, "Insufficient permissions", nil)
-	}
-
-	// Update organization
-	if err := h.organizationQueries.UpdateOrganization(c.Context(), orgID, name, description); err != nil {
-		log.Error().Err(err).Msg("Failed to update organization")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update organization", nil)
-	}
-
-	// Get updated organization to return
-	updatedOrg, err := h.organizationQueries.GetOrganization(c.Context(), orgID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to get updated organization")
-		// Still return success as update was successful
-		return webutil.Response(c, fiber.StatusOK, "Organization updated successfully", nil)
+		return queryFailure(c, err, "Organization not found", "Failed to update organization")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Organization updated successfully", map[string]any{
-		"organization": updatedOrg,
+		"organization": org,
 	})
 }
 
-// DeleteOrganization deletes an organization (owner only)
+// DeleteOrganization archives the current organization (owner only)
 // @Summary Delete organization
-// @Description Delete organization (only owner can perform this action)
+// @Description Close the organization of the token for its members and API keys. The documents stay for the signers. A personal organization answers 409 personal_organization
 // @Tags organizations
 // @Produce json
 // @Param organization_id path string true "Organization ID"
@@ -265,179 +181,94 @@ func (h *OrganizationHandler) UpdateOrganization(c fiber.Ctx) error {
 // @Failure 401 {object} map[string]any
 // @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company/{organization_id} [delete]
+// @Router /v1/organizations/{organization_id} [delete]
 func (h *OrganizationHandler) DeleteOrganization(c fiber.Ctx) error {
-	orgID := c.Params("organization_id")
-	if orgID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
+	principal := authz.From(c)
+	err := h.organizationQueries.ArchiveOrganization(c.Context(), principal.OrgID)
+	if errors.Is(err, queries.ErrPersonalOrganization) {
+		return errPersonalOrganization
 	}
-
-	accountID, err := ResolveAccountID(c, h.userQueries)
 	if err != nil {
-		return err
+		return queryFailure(c, err, "Organization not found", "Failed to delete organization")
 	}
 
-	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check organization membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check permissions", nil)
-	}
-
-	if member == nil {
-		return webutil.Response(c, fiber.StatusForbidden, "Access denied", nil)
-	}
-
-	// Only owners can delete organization
-	if member.Role != models.OrganizationRoleOwner {
-		return webutil.Response(c, fiber.StatusForbidden, "Only organization owner can delete organization", nil)
-	}
-
-	// Delete organization
-	if err := h.organizationQueries.DeleteOrganization(c.Context(), orgID); err != nil {
-		log.Error().Err(err).Msg("Failed to delete organization")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to delete organization", nil)
-	}
+	log.Info().Str("organization_id", principal.OrgID).Str("user_id", principal.UserID).Msg("Organization archived")
 
 	return webutil.Response(c, fiber.StatusOK, "Organization deleted successfully", nil)
 }
 
-// issueSwitchTokens exchanges the access token of the request for a new token pair.
-func issueSwitchTokens(c fiber.Ctx, user *queries.UserRecord, orgID string) (access, refresh string, err error) {
-	var issuedAt time.Time
-	if auth := middleware.GetAuthContext(c); auth != nil {
-		issuedAt = auth.IssuedAt
-	}
-
-	access, refresh, err = services.IssueAuthTokens(user, orgID, issuedAt)
-	if errors.Is(err, services.ErrSessionEnded) {
-		return "", "", fiber.NewError(fiber.StatusUnauthorized, "Unauthorized")
-	}
-	if err != nil {
-		return "", "", fiber.NewError(fiber.StatusInternalServerError, err.Error())
-	}
-	return access, refresh, nil
+type switchRequest struct {
+	RefreshToken string `json:"refresh_token"`
 }
 
-// SwitchOrganization switches the current user's context to a different organization. Admin only.
-// @Summary Switch organization context
-// @Description Switch to a different organization and get new access tokens (administrators only)
+// usedRefreshToken reads the refresh token that openOrganization revokes from the body, which may be empty.
+func usedRefreshToken(c fiber.Ctx) (string, error) {
+	var req switchRequest
+	if len(c.Body()) == 0 {
+		return "", nil
+	}
+	if err := c.Bind().JSON(&req); err != nil {
+		return "", fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	return req.RefreshToken, nil
+}
+
+// openOrganization returns the data of an answer: a token pair for the person of the request in
+// another organization of theirs. The refresh token they had stops working.
+func openOrganization(c fiber.Ctx, orgID, usedRefreshToken string) (map[string]any, error) {
+	access, refresh, err := services.IssueAuthTokens(c.Context(), authz.From(c).UserID, orgID, middleware.SessionVersion(c))
+	if err != nil {
+		return nil, err
+	}
+	// The old token goes last, so that an error above does not sign the user out.
+	services.RevokeRefreshToken(usedRefreshToken)
+	return map[string]any{"access_token": access, "refresh_token": refresh, "token_type": "Bearer"}, nil
+}
+
+// SwitchOrganization opens another organization of the user and remembers it for the next sign-in.
+// @Summary Switch organization
+// @Description Get a token pair for another organization of the user. The refresh token in the body, if any, stops working
 // @Tags organizations
+// @Accept json
 // @Produce json
 // @Param organization_id path string true "Organization ID"
+// @Param request body switchRequest false "The refresh token to revoke"
 // @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
-// @Failure 403 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
-// @Router /v1/company/{organization_id}/switch [post]
+// @Router /v1/organizations/{organization_id}/switch [post]
 func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
-	userIDStr, err := GetUserID(c)
+	orgID, err := webutil.UUIDParam(c, "organization_id")
+	if err != nil {
+		return err
+	}
+	refreshToken, err := usedRefreshToken(c)
 	if err != nil {
 		return err
 	}
 
-	userRecord, err := h.userQueries.GetUserByID(c.Context(), userIDStr)
-	if err != nil || userRecord == nil {
-		return webutil.Response(c, fiber.StatusUnauthorized, "User not found", nil)
+	if err := h.userQueries.SetLastOrganization(c.Context(), orgID, authz.From(c).UserID); err != nil {
+		return queryFailure(c, err, "Organization not found", "Failed to switch organization")
 	}
-	if userRecord.Role != int(models.UserRoleAdmin) {
-		return webutil.Response(c, fiber.StatusForbidden, "Only administrators can switch organization", nil)
-	}
-
-	orgID := c.Params("organization_id")
-	if orgID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Organization ID is required", nil)
-	}
-
-	accountID, err := ResolveAccountID(c, h.userQueries)
+	pair, err := openOrganization(c, orgID, refreshToken)
 	if err != nil {
 		return err
 	}
-
-	member, err := h.organizationQueries.GetOrganizationMember(c.Context(), orgID, accountID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to check organization membership")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check membership", nil)
-	}
-
-	if member == nil {
-		return webutil.Response(c, fiber.StatusForbidden, "You are not a member of this organization", nil)
-	}
-
-	// Get organization details
-	org, err := h.organizationQueries.GetOrganization(c.Context(), orgID)
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to get organization")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get organization", nil)
-	}
-
-	if org == nil {
-		return webutil.Response(c, fiber.StatusNotFound, "Organization not found", nil)
-	}
-
-	accessToken, refreshToken, err := issueSwitchTokens(c, userRecord, orgID)
-	if err != nil {
-		return err
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "Organization switched successfully", map[string]any{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"organization": map[string]any{
-			"id":   org.ID,
-			"name": org.Name,
-		},
-		"role": member.Role,
-	})
-}
-
-// ExitOrganization switches the current user's context to personal account (no organization). Admin only.
-// @Summary Exit organization context
-// @Description Switch to personal account and get new access tokens (administrators only)
-// @Tags organizations
-// @Produce json
-// @Success 200 {object} map[string]any
-// @Failure 401 {object} map[string]any
-// @Failure 403 {object} map[string]any
-// @Failure 500 {object} map[string]any
-// @Router /v1/company/switch [post]
-func (h *OrganizationHandler) ExitOrganization(c fiber.Ctx) error {
-	userIDStr, err := GetUserID(c)
-	if err != nil {
-		return err
-	}
-
-	userRecord, err := h.userQueries.GetUserByID(c.Context(), userIDStr)
-	if err != nil || userRecord == nil {
-		return webutil.Response(c, fiber.StatusUnauthorized, "User not found", nil)
-	}
-	if userRecord.Role != int(models.UserRoleAdmin) {
-		return webutil.Response(c, fiber.StatusForbidden, "Only administrators can exit organization", nil)
-	}
-
-	accessToken, refreshToken, err := issueSwitchTokens(c, userRecord, "")
-	if err != nil {
-		return err
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "Exited organization successfully", map[string]any{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"organization":  nil,
-	})
+	return webutil.Response(c, fiber.StatusOK, "Organization switched successfully", pair)
 }
 
 // RegisterRoutes registers all organization routes
 func (h *OrganizationHandler) RegisterRoutes(router fiber.Router) {
-	// Organization CRUD
-	router.Post("", h.CreateOrganization)
-	router.Get("", h.GetUserOrganizations)
-	router.Get("/:organization_id", h.GetOrganization)
-	router.Put("/:organization_id", h.UpdateOrganization)
-	router.Delete("/:organization_id", h.DeleteOrganization)
+	person := authz.Require(authz.ProfileManage)
+	router.Post("", person, h.CreateOrganization)
+	router.Get("", person, h.GetUserOrganizations)
+	router.Post("/:organization_id/switch", person, h.SwitchOrganization)
 
-	// Organization switching
-	router.Post("/switch", h.ExitOrganization) // Must be before /:organization_id/switch
-	router.Post("/:organization_id/switch", h.SwitchOrganization)
+	router.Get("/:organization_id", currentOrganization, authz.Require(authz.OrgRead), h.GetOrganization)
+	router.Put("/:organization_id", currentOrganization, authz.Require(authz.OrgUpdate), h.UpdateOrganization)
+	router.Delete("/:organization_id", currentOrganization, authz.Require(authz.OrgDelete), h.DeleteOrganization)
 }

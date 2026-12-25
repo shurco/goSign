@@ -9,29 +9,34 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// useDB makes the database the one that middleware reads the membership from.
+func useDB(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	prev := queries.DB
+	queries.New(pool)
+	t.Cleanup(func() { queries.DB = prev })
+}
+
 func TestOrganizationHandler_CRUD(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	orgQ := queries.NewOrganizationQueries(pool)
-	userQ := queries.NewUserQueries(pool)
-	h := NewOrganizationHandler(orgQ, userQ)
+	h := NewOrganizationHandler(orgQ, queries.NewUserQueries(pool))
 
 	nonExistingOrgID := "11111111-1111-1111-1111-111111111111"
 
+	useDB(t, pool)
 	routes := func(app *fiber.App) {
-		app.Post("/company", h.CreateOrganization)
-		app.Get("/company", h.GetUserOrganizations)
-		app.Get("/company/:organization_id", h.GetOrganization)
-		app.Put("/company/:organization_id", h.UpdateOrganization)
-		app.Delete("/company/:organization_id", h.DeleteOrganization)
+		h.RegisterRoutes(app.Group("/organizations"))
 	}
 
 	t.Run("CreateOrganization no auth returns 401", func(t *testing.T) {
@@ -39,7 +44,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		app.Use(middleware.Protected())
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodPost, "/company", bytes.NewReader([]byte(`{}`)))
+		req := httptest.NewRequest(http.MethodPost, "/organizations", bytes.NewReader([]byte(`{}`)))
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := app.Test(req)
 		if err != nil {
@@ -55,7 +60,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodPost, "/company", bytes.NewReader([]byte(`{}`)))
+		req := httptest.NewRequest(http.MethodPost, "/organizations", bytes.NewReader([]byte(`{}`)))
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := app.Test(req)
 		if err != nil {
@@ -71,7 +76,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodPost, "/company", bytes.NewReader([]byte(`{"name":"Test Org"}`)))
+		req := httptest.NewRequest(http.MethodPost, "/organizations", bytes.NewReader([]byte(`{"name":"Test Org"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		createResp, err := app.Test(req)
 		if err != nil {
@@ -98,7 +103,14 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 			t.Fatalf("org[\"id\"] is not string: %v", org["id"])
 		}
 
-		getReq := httptest.NewRequest(http.MethodGet, "/company/"+orgID, nil)
+		// The answer is only for the current organization.
+		user := testutil.User1
+		user.OrganizationID = orgID
+		app = fiber.New()
+		app.Use(testutil.AuthMiddleware(user))
+		routes(app)
+
+		getReq := httptest.NewRequest(http.MethodGet, "/organizations/"+orgID, nil)
 		getResp, err := app.Test(getReq)
 		if err != nil {
 			t.Fatalf("get app.Test: %v", err)
@@ -113,7 +125,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		app.Use(middleware.Protected())
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodGet, "/company", nil)
+		req := httptest.NewRequest(http.MethodGet, "/organizations", nil)
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -128,7 +140,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodGet, "/company", nil)
+		req := httptest.NewRequest(http.MethodGet, "/organizations", nil)
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -143,7 +155,7 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodGet, "/company/"+nonExistingOrgID, nil)
+		req := httptest.NewRequest(http.MethodGet, "/organizations/"+nonExistingOrgID, nil)
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
@@ -153,34 +165,34 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 		}
 	})
 
-	t.Run("UpdateOrganization not found returns 403", func(t *testing.T) {
+	t.Run("UpdateOrganization not found returns 404", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodPut, "/company/"+nonExistingOrgID, bytes.NewReader([]byte(`{"name":"x"}`)))
+		req := httptest.NewRequest(http.MethodPut, "/organizations/"+nonExistingOrgID, bytes.NewReader([]byte(`{"name":"x"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
-		if resp.StatusCode != http.StatusForbidden {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 		}
 	})
 
-	t.Run("DeleteOrganization not found returns 403", func(t *testing.T) {
+	t.Run("DeleteOrganization not found returns 404", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(testutil.AuthMiddleware(testutil.User1))
 		routes(app)
 
-		req := httptest.NewRequest(http.MethodDelete, "/company/"+nonExistingOrgID, nil)
+		req := httptest.NewRequest(http.MethodDelete, "/organizations/"+nonExistingOrgID, nil)
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
-		if resp.StatusCode != http.StatusForbidden {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusForbidden)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 		}
 	})
 }
@@ -189,27 +201,24 @@ func TestOrganizationHandler_CRUD(t *testing.T) {
 func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	testutil.UseRedis(t)
+	useDB(t, pool)
 	orgQ := queries.NewOrganizationQueries(pool)
 	h := NewOrganizationHandler(orgQ, queries.NewUserQueries(pool))
 	admin := testutil.AdminUser
-	org := &models.Organization{ID: uuid.NewString(), Name: "Switch Org", OwnerID: admin.AccountID}
-	if err := orgQ.CreateOrganization(t.Context(), org); err != nil {
+	org := &models.Organization{ID: uuid.NewString(), Name: "Switch Org"}
+	if err := orgQ.CreateOrganization(t.Context(), org, admin.ID); err != nil {
 		t.Fatalf("create organization: %v", err)
 	}
-	member := &models.OrganizationMember{ID: uuid.NewString(), OrganizationID: org.ID, UserID: admin.AccountID, Role: models.OrganizationRoleOwner}
-	if err := orgQ.AddOrganizationMember(t.Context(), member); err != nil {
-		t.Fatalf("add member: %v", err)
-	}
-	token, err := middleware.CreateTokenWithOrg(&models.User{ID: admin.ID, AccountID: admin.AccountID}, "")
+	token, _, err := middleware.NewToken(middleware.TokenAccess, admin.ID, admin.OrganizationID, 1)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
-	h.RegisterRoutes(app.Group("/company", middleware.Protected()))
+	h.RegisterRoutes(app.Group("/organizations", middleware.Protected()))
 
 	assertStatus := func(want int) {
 		t.Helper()
-		for _, path := range []string{"/company/switch", "/company/" + org.ID + "/switch"} {
+		for _, path := range []string{"/organizations/" + admin.OrganizationID + "/switch", "/organizations/" + org.ID + "/switch"} {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
 			resp, err := app.Test(req)
@@ -223,7 +232,7 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	}
 
 	assertStatus(http.StatusOK)
-	if err := services.EndUserSessions(admin.ID); err != nil {
+	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET session_version = session_version + 1 WHERE id = $1`, admin.ID); err != nil {
 		t.Fatalf("end sessions: %v", err)
 	}
 	assertStatus(http.StatusUnauthorized)

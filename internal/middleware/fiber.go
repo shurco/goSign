@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"bytes"
 	"errors"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/compress"
@@ -10,13 +12,14 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/earlydata"
 	"github.com/gofiber/fiber/v3/middleware/etag"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
-	"github.com/gofiber/fiber/v3/middleware/idempotency"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/rs/zerolog"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 func requestLogger(logger *zerolog.Logger) fiber.Handler {
@@ -41,12 +44,71 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 		event.
 			Err(err).
 			Str("method", c.Method()).
-			Str("path", c.Path()). // never the query string: it carries tokens
+			Str("path", webutil.LogPath(c)). // never the query string: it carries tokens
 			Str("ip", c.IP()).
 			Int("status", status).
 			Dur("latency", time.Since(start)).
 			Msg("http request")
 		return err
+	}
+}
+
+var errBrokenText = fiber.NewError(fiber.StatusBadRequest, "The request has a zero byte or broken UTF-8")
+
+// refuseBrokenText answers 400 to a text that PostgreSQL cannot store, or the query would fail
+// with an error of the server: a zero byte in the query or in a JSON body, or broken UTF-8 in the
+// query. In a JSON body the decoder replaces broken UTF-8. In the path it answers 404: no object
+// has such an id or name.
+func refuseBrokenText(c fiber.Ctx) error {
+	if isBrokenText([]byte(c.Path())) {
+		return fiber.ErrNotFound
+	}
+	for name, value := range c.Request().URI().QueryArgs().All() {
+		if isBrokenText(name) || isBrokenText(value) {
+			return errBrokenText
+		}
+	}
+
+	if hasUnparsedBody(c) {
+		body := c.Body()
+		// A form carries files as they are. JSON never begins so, whatever its Content-Type says.
+		isForm := bytes.HasPrefix(body, []byte("--"))
+		if !isForm && hasZeroEscape(body) {
+			return errBrokenText
+		}
+	}
+	return c.Next()
+}
+
+// hasUnparsedBody is false where c.Body() does harm. The server has already parsed a form of a
+// known length, and c.Body() builds it again in memory. Without a body, c.Body() still answers 415
+// to an unknown Content-Encoding.
+func hasUnparsedBody(c fiber.Ctx) bool {
+	header := &c.Request().Header
+	length := header.ContentLength() // -1: in chunks
+	if length == 0 || header.IsGet() || header.IsHead() {
+		return false
+	}
+	isParsedForm := length > 0 && len(header.ContentEncoding()) == 0 && len(header.MultipartFormBoundary()) > 0
+	return !isParsedForm
+}
+
+func isBrokenText(text []byte) bool {
+	return !utf8.Valid(text) || bytes.IndexByte(text, 0) >= 0
+}
+
+// hasZeroEscape finds \u0000 in JSON. After an odd number of backslashes it is ordinary text:
+// in \\u0000 the first one escapes the second.
+func hasZeroEscape(body []byte) bool {
+	for {
+		before, after, found := bytes.Cut(body, []byte(`\u0000`))
+		if !found {
+			return false
+		}
+		if (len(before)-len(bytes.TrimRight(before, `\`)))%2 == 0 {
+			return true
+		}
+		body = after
 	}
 }
 
@@ -62,7 +124,6 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 			"Accept",
 			"Authorization",
 			"X-API-Key",
-			"X-Organization-ID",
 		},
 		AllowMethods: []string{
 			"GET",
@@ -85,7 +146,6 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 		earlydata.New(),
 		helmet.New(),
 		etag.New(),
-		idempotency.New(),
 
 		compress.New(compress.Config{
 			Level: compress.LevelBestSpeed,
@@ -95,6 +155,9 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 
 		recover.New(),
 	)
+
+	// Only the API: the page of a customer may add a parameter in another encoding to /embed.
+	a.Use("/v1", refuseBrokenText)
 
 	// The web app may live on another origin than the API (app.localhost and
 	// api.localhost), where the browser blocks its page images without this.
@@ -112,18 +175,17 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 }
 
 // rateLimitKey derives a stable rate-limit bucket from the authenticated
-// principal (API key or user) and falls back to the client IP.
+// principal (the organization of an API key, or the user) and falls back to the client IP.
 func rateLimitKey(c fiber.Ctx) string {
-	auth := GetAuthContext(c)
-	if auth != nil {
-		switch auth.Type {
-		case AuthTypeAPIKey:
-			return "apikey:" + auth.UserID
-		case AuthTypeJWT:
-			return "user:" + auth.UserID
-		}
+	p := authz.From(c)
+	switch p.Kind {
+	case authz.KindAPIKey:
+		return "apikey:" + p.OrgID
+	case authz.KindUser:
+		return "user:" + p.UserID
+	default:
+		return c.IP()
 	}
-	return c.IP()
 }
 
 // RateLimiter creates rate limiting middleware with customizable limits.

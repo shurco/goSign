@@ -85,25 +85,50 @@ services:
       - private
     logging: *default-logging
 
-  # Test DB (pgtestdb) — ephemeral, uses tmpfs for speed.
-  # Start: docker compose -f compose.dev.yaml up -d pgtestdb
-  # Tests connect to localhost:5453, user=postgres password=password
+  # Test services for internal/testutil. The profile keeps them out of a plain `up`.
+  # Start: docker compose -f compose.dev.yaml up -d --wait pgtestdb testredis
+  # Stop:  docker compose -f compose.dev.yaml rm -sfv pgtestdb testredis
   pgtestdb:
     image: postgres:18-alpine
+    container_name: gosign-test-db
+    profiles: ["test"]
     restart: "no"
     ports:
-      - "5453:5432"
+      - 127.0.0.1:5453:5432
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
+    # Test data is disposable. It stays on disk, in the anonymous volume of the image:
+    # the database clones grow to gigabytes, too much for a tmpfs.
     command:
       - "postgres"
       - "-c"
       - "fsync=off"
       - "-c"
       - "synchronous_commit=off"
-    tmpfs:
-      - /var/lib/postgresql/data
+    healthcheck:
+      # TCP, because the temporary server of the first start listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     deploy:
-      resources: *res-medium
+      resources: *res-large
+    logging: *default-logging
+
+  testredis:
+    image: redis:7-alpine
+    container_name: gosign-test-redis
+    profiles: ["test"]
+    restart: "no"
+    ports:
+      - 127.0.0.1:6390:6379
+    command: redis-server --requirepass stand
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a stand ping | grep PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources: *res-small
     logging: *default-logging
