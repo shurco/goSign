@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import { apiDelete, apiGet, apiPost } from "@/services/api";
+  import { formatDate } from "@/utils/time";
   import type { OrganizationInvitation } from "@/models";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
   import FormModal from "@/components/common/FormModal.svelte";
@@ -27,7 +28,7 @@
       key: "expires_at",
       label: t("organizationMembers.expiresAt"),
       sortable: true,
-      formatter: (value: unknown): string => (value ? formatDate(value as string) : "")
+      formatter: (value: unknown): string => formatDate(value as string)
     }
   ]);
 
@@ -107,13 +108,6 @@
       alert(errorMessage);
       // Don't close modal on error so user can retry
     }
-  };
-
-  const formatDate = (dateString: string | undefined) => {
-    if (!dateString) {
-      return "";
-    }
-    return new Date(dateString).toLocaleDateString();
   };
 
   onMount(loadInvitations);
