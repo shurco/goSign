@@ -98,7 +98,7 @@ func TestLastOwner_Refused(t *testing.T) {
 // A person falls back to the personal organization, so nobody takes it from them, a second owner either.
 func TestMember_PersonalOrganization(t *testing.T) {
 	app := newAccessApp(t)
-	org := testutil.User1.AccountID
+	org := testutil.User1.OrganizationID
 	path := membersPath + "/" + app.memberID(t, org, testutil.User1.ID)
 	refused := func(name string, sender auth) {
 		t.Helper()
@@ -148,7 +148,7 @@ func TestMember_Leave(t *testing.T) {
 			app.assert(t, s.auth(), http.MethodDelete, path, "", http.StatusOK, "")
 
 			app.assert(t, s.auth(), http.MethodGet, "/v1/users/me", "", http.StatusUnauthorized, "session_revoked")
-			assertOrganization(t, sessionFrom(t, app.refresh(t, s.Refresh)), testutil.User2.AccountID)
+			assertOrganization(t, sessionFrom(t, app.refresh(t, s.Refresh)), testutil.User2.OrganizationID)
 			if app.templateData(t) != templates || app.documentData(t) != documents {
 				t.Error("the templates or documents have changed")
 			}

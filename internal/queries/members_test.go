@@ -39,7 +39,7 @@ func TestChangeMember_ActorAtThatMoment(t *testing.T) {
 	}
 
 	change := MemberChange{ActorID: testutil.User1.ID, MemberID: member, Allowed: func(models.OrganizationRole, models.OrganizationMember) bool { return true }}
-	if err := q.RemoveOrganizationMember(t.Context(), testutil.User1.AccountID, change); !errors.Is(err, pgx.ErrNoRows) {
+	if err := q.RemoveOrganizationMember(t.Context(), testutil.User1.OrganizationID, change); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("member of another organization: %v, want pgx.ErrNoRows", err)
 	}
 	if err := q.ArchiveOrganization(t.Context(), acme); err != nil {

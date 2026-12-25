@@ -175,10 +175,10 @@ func TestDocuments_KeyGetsFinishedPDF(t *testing.T) {
 	app.exec(t, `UPDATE submitter SET status = 'completed', completed_at = now()`)
 
 	path := "/v1/signing-links/" + doc.ID + "/document"
-	if got := app.send(t, app.asKey(t, testutil.AdminUser.AccountID), http.MethodGet, path, ""); got.status != http.StatusOK || !strings.HasPrefix(got.body, "%PDF") {
+	if got := app.send(t, app.asKey(t, testutil.AdminUser.OrganizationID), http.MethodGet, path, ""); got.status != http.StatusOK || !strings.HasPrefix(got.body, "%PDF") {
 		t.Errorf("own key: %d %.200s, want a PDF", got.status, got.body)
 	}
-	app.assert(t, app.asKey(t, testutil.User1.AccountID), http.MethodGet, path, "", http.StatusNotFound, "not_found")
+	app.assert(t, app.asKey(t, testutil.User1.OrganizationID), http.MethodGet, path, "", http.StatusNotFound, "not_found")
 }
 
 // Only the signer signs or declines, through the public link.
@@ -187,7 +187,7 @@ func TestSubmitters_OthersCannotSign(t *testing.T) {
 	admin := as(t, testutil.AdminUser, "")
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)
 
-	senders := map[string]auth{"member": admin, "key": app.asKey(t, testutil.AdminUser.AccountID)}
+	senders := map[string]auth{"member": admin, "key": app.asKey(t, testutil.AdminUser.OrganizationID)}
 	before := app.documentData(t)
 	for name, sender := range senders {
 		for _, action := range []string{"complete", "decline"} {
@@ -311,7 +311,7 @@ func TestEvents_TeammateSees(t *testing.T) {
 // A signer types the email of a user. The document stays without an author and in its organization.
 func TestPublicSign_DoesNotReassignOwner(t *testing.T) {
 	app := newAccessApp(t)
-	org := testutil.User1.AccountID
+	org := testutil.User1.OrganizationID
 	key := app.asKey(t, org)
 	template := app.newSignable(t, key)
 
@@ -340,7 +340,7 @@ func TestBulkCreate_ForeignTemplate(t *testing.T) {
 	app.exec(t, `UPDATE template SET archived_at = now() WHERE id = $1`, archived)
 	before := app.documentData(t)
 
-	for name, sender := range map[string]auth{"user": user, "key": app.asKey(t, testutil.User1.AccountID)} {
+	for name, sender := range map[string]auth{"user": user, "key": app.asKey(t, testutil.User1.OrganizationID)} {
 		for object, template := range map[string]string{
 			"foreign": fixtureTemplate, "archived": archived, "missing": uuid.NewString(), "not an id": "abc",
 		} {
@@ -361,7 +361,7 @@ func TestBulkCreate_KeepsAuthor(t *testing.T) {
 			app := newAccessApp(t)
 			sender := as(t, testutil.AdminUser, "")
 			if author == "" {
-				sender = app.asKey(t, testutil.AdminUser.AccountID)
+				sender = app.asKey(t, testutil.AdminUser.OrganizationID)
 			}
 			body := fmt.Sprintf(`{"template_id":%q,"submitters":[{"name":"A"},{"name":"B"}]}`, fixtureTemplate)
 			app.assert(t, sender, http.MethodPost, "/v1/submissions/bulk", body, http.StatusOK, "")
@@ -371,7 +371,7 @@ func TestBulkCreate_KeepsAuthor(t *testing.T) {
 				SELECT count(*) FROM submission d
 				JOIN event e ON e.resource_id = d.id AND e.type = 'submission.created' AND e.actor_id IS NOT DISTINCT FROM d.created_by_user_id
 				WHERE COALESCE(d.created_by_user_id::text, '') = $1 AND d.organization_id = $2
-			`, author, testutil.AdminUser.AccountID).Scan(&documents)
+			`, author, testutil.AdminUser.OrganizationID).Scan(&documents)
 			if err != nil || documents != 2 {
 				t.Errorf("documents with the author and the event = %d, %v, want 2", documents, err)
 			}

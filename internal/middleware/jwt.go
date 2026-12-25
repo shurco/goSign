@@ -149,10 +149,10 @@ func keyPrincipal(ctx context.Context, apiKey string) (authz.Principal, error) {
 	}
 
 	go func() {
-		_ = validator.UpdateLastUsed(context.WithoutCancel(ctx), key.AccountID, key.ID) // the request may end first
+		_ = validator.UpdateLastUsed(context.WithoutCancel(ctx), key.OrganizationID, key.ID) // the request may end first
 	}()
 
-	return authz.Principal{OrgID: key.AccountID, Kind: authz.KindAPIKey}, nil
+	return authz.Principal{OrgID: key.OrganizationID, Kind: authz.KindAPIKey}, nil
 }
 
 // ErrSessionEnded means that the session of the token has ended, maybe while the request was running.

@@ -42,7 +42,7 @@ type auth struct{ name, value string }
 func as(t *testing.T, user testutil.FixtureUser, orgID string) auth {
 	t.Helper()
 
-	token, _, err := middleware.NewToken(middleware.TokenAccess, user.ID, cmp.Or(orgID, user.AccountID), 1)
+	token, _, err := middleware.NewToken(middleware.TokenAccess, user.ID, cmp.Or(orgID, user.OrganizationID), 1)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}

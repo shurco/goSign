@@ -32,7 +32,7 @@ func newFinishedDocument(t *testing.T) (builder *CompletedDocumentBuilder, docum
 	}{
 		{`INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order, preferences)
 			VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0', '{"public_base_url":"https://example.com"}')`,
-			[]any{document, template, testutil.User1.AccountID}},
+			[]any{document, template, testutil.User1.OrganizationID}},
 		{`INSERT INTO submitter (submission_id, name, slug, status, completed_at)
 			VALUES ($1, 'Signer', gen_random_uuid(), 'completed', now())`, []any{document}},
 		{`UPDATE template SET archived_at = now() WHERE id = $1`, []any{template}},

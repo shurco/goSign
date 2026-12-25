@@ -75,13 +75,13 @@ func TestUserHomeOrganization(t *testing.T) {
 		}
 	}
 
-	assertHome("no last organization", user.AccountID)
+	assertHome("no last organization", user.OrganizationID)
 	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET last_organization_id = $2 WHERE id = $1`, user.ID, acme); err != nil {
 		t.Fatalf("set last organization: %v", err)
 	}
 	assertHome("member of the last organization", acme)
 	for _, archived := range []struct{ step, at, want string }{
-		{"the last organization is archived", "now()", user.AccountID},
+		{"the last organization is archived", "now()", user.OrganizationID},
 		{"the last organization is back", "NULL", acme},
 	} {
 		if _, err := pool.Exec(t.Context(), `UPDATE organization SET archived_at = `+archived.at+` WHERE id = $1`, acme); err != nil {
@@ -92,7 +92,7 @@ func TestUserHomeOrganization(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `DELETE FROM organization_member WHERE organization_id = $1 AND user_id = $2`, acme, user.ID); err != nil {
 		t.Fatalf("remove member: %v", err)
 	}
-	assertHome("removed from the last organization", user.AccountID)
+	assertHome("removed from the last organization", user.OrganizationID)
 }
 
 func TestSearchTemplates_Organization(t *testing.T) {
@@ -100,7 +100,7 @@ func TestSearchTemplates_Organization(t *testing.T) {
 	q := &TemplateQueries{Pool: pool}
 	acme := newOrganization(t, pool, testutil.User1.ID)
 	template := newTemplate(t, q, acme, "")
-	newTemplate(t, q, testutil.User1.AccountID, "")
+	newTemplate(t, q, testutil.User1.OrganizationID, "")
 
 	search := func(favorites bool) []models.Template {
 		t.Helper()
@@ -134,7 +134,7 @@ func TestSearchTemplates_Organization(t *testing.T) {
 func TestTemplateQueries_ForeignOrg(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	q := &TemplateQueries{Pool: pool}
-	owner, user := testutil.User1.AccountID, testutil.User1.ID
+	owner, user := testutil.User1.OrganizationID, testutil.User1.ID
 	folder := &models.TemplateFolder{ID: uuid.NewString(), Name: "Contracts", CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	if err := q.CreateTemplateFolder(t.Context(), owner, folder); err != nil {
 		t.Fatalf("create folder: %v", err)
@@ -169,7 +169,7 @@ func TestTemplateQueries_ForeignOrg(t *testing.T) {
 		"DeleteTemplateFolder":   func(orgID string) error { return q.DeleteTemplateFolder(t.Context(), orgID, folder.ID) },
 	}
 	for name, call := range calls {
-		if err := call(testutil.User2.AccountID); !errors.Is(err, pgx.ErrNoRows) {
+		if err := call(testutil.User2.OrganizationID); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("%s of another organization: %v, want pgx.ErrNoRows", name, err)
 		}
 		if err := call(""); err == nil {
@@ -194,7 +194,7 @@ func TestTemplateQueries_EmptyOrganization(t *testing.T) {
 	if result, err := q.SearchTemplates(t.Context(), "", TemplateSearchRequest{}); err == nil {
 		t.Errorf("search: %+v, want an error", result)
 	}
-	if result, err := q.SearchTemplates(t.Context(), testutil.AdminUser.AccountID, TemplateSearchRequest{Favorites: true}); err == nil {
+	if result, err := q.SearchTemplates(t.Context(), testutil.AdminUser.OrganizationID, TemplateSearchRequest{Favorites: true}); err == nil {
 		t.Errorf("favorites of nobody: %+v, want an error", result)
 	}
 	if folders, err := q.GetTemplateFolders(t.Context(), ""); err == nil {
@@ -222,8 +222,8 @@ func TestCreateSubmission_Organization(t *testing.T) {
 	}{
 		{"own template", template, acme, testutil.User1.ID, true},
 		{"no author", template, acme, "", true},
-		{"foreign template", template, testutil.User2.AccountID, testutil.User2.ID, false},
-		{"the author does not choose the organization", template, testutil.User2.AccountID, testutil.User1.ID, false},
+		{"foreign template", template, testutil.User2.OrganizationID, testutil.User2.ID, false},
+		{"the author does not choose the organization", template, testutil.User2.OrganizationID, testutil.User1.ID, false},
 		{"unknown template", uuid.NewString(), acme, testutil.User1.ID, false},
 		{"archived template", archived, acme, testutil.User1.ID, false},
 	} {
@@ -245,8 +245,8 @@ func TestCreateSubmission_Organization(t *testing.T) {
 			if err != nil {
 				t.Fatalf("get submission: %v", err)
 			}
-			if got.AccountID != tt.orgID || got.CreatedByID != tt.author {
-				t.Errorf("organization = %s, author = %q, want %s, %q", got.AccountID, got.CreatedByID, tt.orgID, tt.author)
+			if got.OrganizationID != tt.orgID || got.CreatedByID != tt.author {
+				t.Errorf("organization = %s, author = %q, want %s, %q", got.OrganizationID, got.CreatedByID, tt.orgID, tt.author)
 			}
 		})
 	}
@@ -255,14 +255,14 @@ func TestCreateSubmission_Organization(t *testing.T) {
 func TestEmailTemplates_Organization(t *testing.T) {
 	q := &EmailTemplateQueries{Pool: testutil.NewTestDB(t)}
 	own := &models.EmailTemplate{Name: "invitation", Content: "own"}
-	if err := q.CreateEmailTemplate(t.Context(), testutil.User1.AccountID, own); err != nil {
+	if err := q.CreateEmailTemplate(t.Context(), testutil.User1.OrganizationID, own); err != nil {
 		t.Fatalf("create template: %v", err)
 	}
 
 	for _, tt := range []struct {
 		orgID string
 		own   bool
-	}{{testutil.User1.AccountID, true}, {testutil.User2.AccountID, false}, {"", false}} {
+	}{{testutil.User1.OrganizationID, true}, {testutil.User2.OrganizationID, false}, {"", false}} {
 		got, err := q.GetEmailTemplate(t.Context(), tt.orgID, "invitation", "en")
 		if err != nil {
 			t.Fatalf("get template: %v", err)
@@ -288,7 +288,7 @@ func TestEmailTemplates_Organization(t *testing.T) {
 
 func TestBrand(t *testing.T) {
 	q := NewBrandQueries(testutil.NewTestDB(t))
-	org := testutil.User1.AccountID
+	org := testutil.User1.OrganizationID
 
 	if brand, err := q.GetBrand(t.Context(), org); err != nil || brand != nil {
 		t.Errorf("brand before the first save = %v, %v, want none", brand, err)
@@ -306,7 +306,7 @@ func TestBrand(t *testing.T) {
 	if len(brand) != 2 || brand["company_name"] != "Acme" || brand["logo_url"] != "b" {
 		t.Errorf("brand = %v", brand)
 	}
-	if other, err := q.GetBrand(t.Context(), testutil.User2.AccountID); err != nil || other != nil {
+	if other, err := q.GetBrand(t.Context(), testutil.User2.OrganizationID); err != nil || other != nil {
 		t.Errorf("brand of another organization = %v, %v, want none", other, err)
 	}
 }

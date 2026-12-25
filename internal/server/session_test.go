@@ -145,7 +145,7 @@ func TestIssueAuthTokens_NoOrganization(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 
-	assertOrganization(t, issue(t, ""), testutil.User2.AccountID)
+	assertOrganization(t, issue(t, ""), testutil.User2.OrganizationID)
 
 	last := app.organization(t, models.OrganizationRoleMember)
 	app.exec(t, `UPDATE "user" SET last_organization_id = $1 WHERE id = $2`, last, testutil.User2.ID)
@@ -166,7 +166,7 @@ func TestRefresh_AfterRemovalFallsBack(t *testing.T) {
 
 	for _, s := range []session{inLeft, inArchived} {
 		s = sessionFrom(t, app.refresh(t, s.Refresh))
-		assertOrganization(t, s, testutil.User2.AccountID)
+		assertOrganization(t, s, testutil.User2.OrganizationID)
 		app.assertAlive(t, "personal organization", s)
 	}
 }

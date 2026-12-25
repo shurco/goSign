@@ -33,7 +33,7 @@ func (r *APIKeyRepository) GetByKeyHash(ctx context.Context, keyHash string) (*m
 		&apiKey.ID,
 		&apiKey.Name,
 		&apiKey.KeyHash,
-		&apiKey.AccountID,
+		&apiKey.OrganizationID,
 		&apiKey.Enabled,
 		&apiKey.LastUsedAt,
 		&apiKey.ExpiresAt,
@@ -68,7 +68,7 @@ func (r *APIKeyRepository) Create(ctx context.Context, orgID string, apiKey *mod
 		apiKey.ExpiresAt,
 		apiKey.CreatedAt,
 		apiKey.UpdatedAt,
-	).Scan(&apiKey.ID, &apiKey.AccountID)
+	).Scan(&apiKey.ID, &apiKey.OrganizationID)
 }
 
 // SetEnabled enables or disables a key; returns pgx.ErrNoRows if the organization has no such key.
@@ -103,7 +103,7 @@ func (r *APIKeyRepository) List(ctx context.Context, orgID string) ([]*models.AP
 			&key.ID,
 			&key.Name,
 			&key.KeyHash,
-			&key.AccountID,
+			&key.OrganizationID,
 			&key.Enabled,
 			&key.LastUsedAt,
 			&key.ExpiresAt,

@@ -80,9 +80,9 @@ func TestSwitch_AnyMember(t *testing.T) {
 			switched = sessionFrom(t, app.refresh(t, switched.Refresh))
 			assertOrganization(t, switched, org)
 
-			home := sessionFrom(t, app.switchTo(t, switched, user.AccountID))
-			assertOrganization(t, home, user.AccountID)
-			if got := app.lastOrganization(t, user.ID); got != user.AccountID {
+			home := sessionFrom(t, app.switchTo(t, switched, user.OrganizationID))
+			assertOrganization(t, home, user.OrganizationID)
+			if got := app.lastOrganization(t, user.ID); got != user.OrganizationID {
 				t.Errorf("last organization = %s, want the personal one", got)
 			}
 		})
@@ -111,7 +111,7 @@ func TestSwitch_ForeignOrg(t *testing.T) {
 	before := app.organizationData(t)
 
 	for name, org := range map[string]string{
-		"foreign": testutil.User1.AccountID, "archived": archived, "missing": uuid.NewString(), "not an id": "abc",
+		"foreign": testutil.User1.OrganizationID, "archived": archived, "missing": uuid.NewString(), "not an id": "abc",
 	} {
 		assertAnswer(t, name, app.switchTo(t, user, org), http.StatusNotFound, "not_found")
 		assertAnswer(t, name+", server admin", app.switchTo(t, admin, org), http.StatusNotFound, "not_found")
@@ -130,12 +130,12 @@ func TestSignIn_OpensLastOrg(t *testing.T) {
 	signIn := func() session { return app.signIn(t, testutil.User2.Email, user2Password) }
 
 	first := signIn()
-	assertOrganization(t, first, testutil.User2.AccountID)
+	assertOrganization(t, first, testutil.User2.OrganizationID)
 	sessionFrom(t, app.switchTo(t, first, org))
 	assertOrganization(t, signIn(), org)
 
 	app.exec(t, `DELETE FROM organization_member WHERE organization_id = $1 AND user_id = $2`, org, testutil.User2.ID)
-	assertOrganization(t, signIn(), testutil.User2.AccountID)
+	assertOrganization(t, signIn(), testutil.User2.OrganizationID)
 }
 
 func TestCreateOrganization(t *testing.T) {
@@ -191,7 +191,7 @@ func TestOrganizations_List(t *testing.T) {
 		switch org["id"] {
 		case acme:
 			want["description"], want["current"] = "Team", true
-		case testutil.User2.AccountID:
+		case testutil.User2.OrganizationID:
 			want["name"], want["role"], want["personal"], want["members_count"] = org["name"], "owner", true, 1.0
 		}
 		if fmt.Sprint(org) != fmt.Sprint(want) {
@@ -228,7 +228,7 @@ func TestUpdateOrganization(t *testing.T) {
 	for _, body := range []string{`{}`, `{"name":" "}`, `{"locale":"xx"}`, `{"locale":""}`, `{"name":"x","description":"` + strings.Repeat("d", 501) + `"}`} {
 		app.assert(t, admin, http.MethodPut, path, body, http.StatusBadRequest, "validation_failed")
 	}
-	app.assertNotFound(t, "key of another organization", app.asKey(t, testutil.User1.AccountID), []settingsRequest{
+	app.assertNotFound(t, "key of another organization", app.asKey(t, testutil.User1.OrganizationID), []settingsRequest{
 		{http.MethodPut, path, `{"name":"Stolen"}`}, {http.MethodDelete, path, ""},
 	})
 	if app.organizationData(t) != before {
@@ -279,7 +279,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		assertAnswer(t, name, app.send(t, s.auth(), http.MethodGet, "/v1/users/me", ""), http.StatusUnauthorized, "session_revoked")
 		assertAnswer(t, name+" switches back", app.switchTo(t, sessionFrom(t, app.refresh(t, s.Refresh)), org), http.StatusNotFound, "not_found")
 	}
-	assertOrganization(t, app.signIn(t, testutil.User1.Email, "user123"), testutil.User1.AccountID)
+	assertOrganization(t, app.signIn(t, testutil.User1.Email, "user123"), testutil.User1.OrganizationID)
 	app.assert(t, key, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "unauthorized")
 	app.assert(t, auth{}, http.MethodGet, "/v1/invitations/"+token, "", http.StatusNotFound, "invitation_invalid")
 	if list := app.send(t, as(t, testutil.User2, ""), http.MethodGet, organizationsPath, ""); strings.Contains(list.body, org) {
@@ -316,7 +316,7 @@ func TestDeleteOrg_Personal(t *testing.T) {
 	app := newAccessApp(t)
 	before := app.organizationData(t)
 
-	path := organizationsPath + "/" + testutil.User1.AccountID
+	path := organizationsPath + "/" + testutil.User1.OrganizationID
 	app.assert(t, as(t, testutil.User1, ""), http.MethodDelete, path, "", http.StatusConflict, "personal_organization")
 
 	if app.organizationData(t) != before {

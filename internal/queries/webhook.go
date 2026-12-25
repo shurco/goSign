@@ -30,7 +30,7 @@ func scanWebhook(row pgx.Row) (*models.Webhook, error) {
 	)
 	if err := row.Scan(
 		&webhook.ID,
-		&webhook.AccountID,
+		&webhook.OrganizationID,
 		&webhook.URL,
 		&eventsRaw,
 		&webhook.Secret,
@@ -100,7 +100,7 @@ func (q *WebhookQueries) CreateWebhook(ctx context.Context, orgID string, webhoo
 		VALUES ($1, $2, $3::jsonb, $4, $5)
 		RETURNING id, organization_id, created_at, updated_at
 	`, orgID, webhook.URL, string(eventsJSON), webhook.Secret, webhook.Enabled)
-	if err := row.Scan(&webhook.ID, &webhook.AccountID, &webhook.CreatedAt, &webhook.UpdatedAt); err != nil {
+	if err := row.Scan(&webhook.ID, &webhook.OrganizationID, &webhook.CreatedAt, &webhook.UpdatedAt); err != nil {
 		return fmt.Errorf("queries: create webhook: %w", err)
 	}
 	return nil

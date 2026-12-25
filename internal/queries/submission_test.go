@@ -16,7 +16,7 @@ import (
 func TestSubmissionQueries_ForeignOrg(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	repo := NewSubmissionRepository(pool)
-	ctx, own, foreign := t.Context(), testutil.User1.AccountID, testutil.User2.AccountID
+	ctx, own, foreign := t.Context(), testutil.User1.OrganizationID, testutil.User2.OrganizationID
 	document, signer := uuid.NewString(), uuid.NewString()
 
 	newSigner := func(id string) *models.Submitter {
@@ -68,7 +68,7 @@ func TestSubmissionQueries_ForeignOrg(t *testing.T) {
 func TestCreateEvent_Stored(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	repo := NewSubmissionRepository(pool)
-	org, document := testutil.User1.AccountID, uuid.NewString()
+	org, document := testutil.User1.OrganizationID, uuid.NewString()
 	err := repo.CreateSubmission(t.Context(), org, &models.Submission{
 		ID: document, TemplateID: newTemplate(t, &TemplateQueries{Pool: pool}, org, ""), CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	})

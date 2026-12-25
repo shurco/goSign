@@ -124,7 +124,6 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 			"Accept",
 			"Authorization",
 			"X-API-Key",
-			"X-Organization-ID",
 		},
 		AllowMethods: []string{
 			"GET",

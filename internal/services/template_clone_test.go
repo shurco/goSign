@@ -66,7 +66,7 @@ func TestCloneTemplate_SaveFails(t *testing.T) {
 			}
 
 			cloner := &TemplateCloner{TemplateQueries: &queries.TemplateQueries{Pool: limited}, PagesDir: pages}
-			if _, err := cloner.CloneTemplate(t.Context(), testutil.AdminUser.AccountID, "00c95859-98ef-42cd-a801-2023b75a9431", "Copy"); err == nil {
+			if _, err := cloner.CloneTemplate(t.Context(), testutil.AdminUser.OrganizationID, "00c95859-98ef-42cd-a801-2023b75a9431", "Copy"); err == nil {
 				t.Error("no error, want that of the statement")
 			}
 

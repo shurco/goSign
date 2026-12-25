@@ -53,13 +53,13 @@ func (n *WebhookNotifier) deliver(hook *models.Webhook, event *models.WebhookEve
 
 	if err := n.dispatcher.Send(ctx, hook, event); err != nil {
 		log.Warn().Err(err).Str("webhook_id", hook.ID).Str("event", event.Type).Msg("Webhook delivery failed")
-		if err := n.queries.MarkFailed(ctx, hook.AccountID, hook.ID, webhookDisableAfter); err != nil {
+		if err := n.queries.MarkFailed(ctx, hook.OrganizationID, hook.ID, webhookDisableAfter); err != nil {
 			log.Error().Err(err).Str("webhook_id", hook.ID).Msg("Failed to record webhook failure")
 		}
 		return
 	}
 
-	if err := n.queries.MarkTriggered(ctx, hook.AccountID, hook.ID); err != nil {
+	if err := n.queries.MarkTriggered(ctx, hook.OrganizationID, hook.ID); err != nil {
 		log.Error().Err(err).Str("webhook_id", hook.ID).Msg("Failed to record webhook success")
 	}
 }
