@@ -236,6 +236,8 @@ After the start:
 
 The migration `20261225000005_mail_templates` removes the built-in email templates from the database, because their texts are part of the program now. Templates of organizations stay. If the table has a template that belongs to no organization and did not come with goSign, the migration stops, and the message tells how to find it.
 
+The migration `20261225000008_geolocation_url` removes the built-in download address of the GeoLite2 database, `https://git.io/GeoLite2-City.mmdb`. If you did not enter your own URL or a MaxMind license key, the database is no longer updated. Enter one of them under `/admin/settings/geolocation`.
+
 The case of letters no longer matters in the email address of a user. If two users have addresses that differ only in the case, the migration `20261225000001_user_email_case` stops and names them, and the server does not start. Change or delete all but one in the database and start again.
 
 Programs that use the API have to change these addresses. The old ones answer 404.
@@ -604,7 +606,7 @@ To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 ## Architecture
 
 - `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk and counts request limits in memory, so run one instance.
-- `gosign-worker` sends the emails and webhooks from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. By default it downloads GeoLite2 from `https://git.io/GeoLite2-City.mmdb`. Administrators can set another URL or a MaxMind license key.
+- `gosign-worker` sends the emails and webhooks from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/admin/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
 - PostgreSQL holds the data, Redis the refresh tokens.
 
