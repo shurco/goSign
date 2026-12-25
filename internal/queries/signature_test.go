@@ -12,14 +12,6 @@ import (
 
 // pending are the methods that still take no organization, by the task of plan 1A that converts them.
 var pending = map[int][]string{
-	7: {
-		"APIKeyRepository.UpdateLastUsed", "APIKeyRepository.Create", "APIKeyRepository.SetEnabled", "APIKeyRepository.Delete",
-		"APIKeyRepository.ListByAccount",
-		"EmailTemplateQueries.GetEmailTemplate", "EmailTemplateQueries.GetAllEmailTemplates", "EmailTemplateQueries.CreateEmailTemplate",
-		"EmailTemplateQueries.UpdateEmailTemplate", "EmailTemplateQueries.DeleteEmailTemplate", "EmailTemplateQueries.GetEmailTemplateByID",
-		"WebhookQueries.ListWebhooks", "WebhookQueries.GetWebhook", "WebhookQueries.CreateWebhook", "WebhookQueries.UpdateWebhook",
-		"WebhookQueries.DeleteWebhook", "WebhookQueries.EnabledWebhooksForEvent", "WebhookQueries.MarkTriggered", "WebhookQueries.MarkFailed",
-	},
 	8: {
 		"OrganizationQueries.GetOrganization", "OrganizationQueries.UpdateOrganization", "OrganizationQueries.DeleteOrganization",
 		"OrganizationQueries.AddOrganizationMember",

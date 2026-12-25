@@ -13,7 +13,7 @@ import (
 
 const webhookColumns = `id, organization_id, url, events, secret, enabled, last_triggered_at, failure_count, created_at, updated_at`
 
-// WebhookQueries provides account-scoped webhook persistence.
+// WebhookQueries keeps the webhooks of organizations.
 type WebhookQueries struct {
 	pool *pgxpool.Pool
 }
@@ -64,32 +64,32 @@ func collectWebhooks(rows pgx.Rows) ([]models.Webhook, error) {
 	return webhooks, rows.Err()
 }
 
-// ListWebhooks returns all webhooks of the account.
-func (q *WebhookQueries) ListWebhooks(ctx context.Context, accountID string) ([]models.Webhook, error) {
+// ListWebhooks returns all webhooks of the organization.
+func (q *WebhookQueries) ListWebhooks(ctx context.Context, orgID string) ([]models.Webhook, error) {
 	rows, err := q.pool.Query(ctx, `
 		SELECT `+webhookColumns+`
 		FROM webhook
 		WHERE organization_id = $1
 		ORDER BY created_at DESC
-	`, accountID)
+	`, orgID)
 	if err != nil {
 		return nil, fmt.Errorf("queries: list webhooks: %w", err)
 	}
 	return collectWebhooks(rows)
 }
 
-// GetWebhook returns a webhook by id within the account. Returns pgx.ErrNoRows when missing.
-func (q *WebhookQueries) GetWebhook(ctx context.Context, accountID, id string) (*models.Webhook, error) {
+// GetWebhook returns a webhook of the organization, pgx.ErrNoRows if it has no such webhook.
+func (q *WebhookQueries) GetWebhook(ctx context.Context, orgID, id string) (*models.Webhook, error) {
 	row := q.pool.QueryRow(ctx, `
 		SELECT `+webhookColumns+`
 		FROM webhook
 		WHERE id = $1 AND organization_id = $2
-	`, id, accountID)
+	`, id, orgID)
 	return scanWebhook(row)
 }
 
-// CreateWebhook inserts a webhook and fills generated fields on the passed model.
-func (q *WebhookQueries) CreateWebhook(ctx context.Context, webhook *models.Webhook) error {
+// CreateWebhook inserts a webhook of the organization and fills the generated fields of the model.
+func (q *WebhookQueries) CreateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error {
 	eventsJSON, err := json.Marshal(webhook.Events)
 	if err != nil {
 		return fmt.Errorf("queries: create webhook: %w", err)
@@ -98,49 +98,45 @@ func (q *WebhookQueries) CreateWebhook(ctx context.Context, webhook *models.Webh
 	row := q.pool.QueryRow(ctx, `
 		INSERT INTO webhook (organization_id, url, events, secret, enabled)
 		VALUES ($1, $2, $3::jsonb, $4, $5)
-		RETURNING id, created_at, updated_at
-	`, webhook.AccountID, webhook.URL, string(eventsJSON), webhook.Secret, webhook.Enabled)
-	if err := row.Scan(&webhook.ID, &webhook.CreatedAt, &webhook.UpdatedAt); err != nil {
+		RETURNING id, organization_id, created_at, updated_at
+	`, orgID, webhook.URL, string(eventsJSON), webhook.Secret, webhook.Enabled)
+	if err := row.Scan(&webhook.ID, &webhook.AccountID, &webhook.CreatedAt, &webhook.UpdatedAt); err != nil {
 		return fmt.Errorf("queries: create webhook: %w", err)
 	}
 	return nil
 }
 
-// UpdateWebhook updates a webhook within the account. Returns pgx.ErrNoRows when missing.
-func (q *WebhookQueries) UpdateWebhook(ctx context.Context, webhook *models.Webhook) error {
-	eventsJSON, err := json.Marshal(webhook.Events)
+// WebhookPatch is a change of a webhook. A nil secret keeps the stored one.
+type WebhookPatch struct {
+	URL     string
+	Events  []string
+	Secret  *string
+	Enabled bool
+}
+
+// UpdateWebhook changes a webhook of the organization and returns the stored one,
+// pgx.ErrNoRows if the organization has no such webhook.
+func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID, id string, patch WebhookPatch) (*models.Webhook, error) {
+	eventsJSON, err := json.Marshal(patch.Events)
 	if err != nil {
-		return fmt.Errorf("queries: update webhook: %w", err)
+		return nil, fmt.Errorf("queries: update webhook: %w", err)
 	}
 
-	tag, err := q.pool.Exec(ctx, `
+	return scanWebhook(q.pool.QueryRow(ctx, `
 		UPDATE webhook
-		SET url = $3, events = $4::jsonb, secret = $5, enabled = $6, updated_at = NOW()
+		SET url = $3, events = $4::jsonb, secret = COALESCE($5, secret), enabled = $6, updated_at = NOW()
 		WHERE id = $1 AND organization_id = $2
-	`, webhook.ID, webhook.AccountID, webhook.URL, string(eventsJSON), webhook.Secret, webhook.Enabled)
-	if err != nil {
-		return fmt.Errorf("queries: update webhook: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return pgx.ErrNoRows
-	}
-	return nil
+		RETURNING `+webhookColumns+`
+	`, id, orgID, patch.URL, string(eventsJSON), patch.Secret, patch.Enabled))
 }
 
-// DeleteWebhook removes a webhook within the account. Returns pgx.ErrNoRows when missing.
-func (q *WebhookQueries) DeleteWebhook(ctx context.Context, accountID, id string) error {
-	tag, err := q.pool.Exec(ctx, `DELETE FROM webhook WHERE id = $1 AND organization_id = $2`, id, accountID)
-	if err != nil {
-		return fmt.Errorf("queries: delete webhook: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return pgx.ErrNoRows
-	}
-	return nil
+// DeleteWebhook removes a webhook, pgx.ErrNoRows if the organization has no such webhook.
+func (q *WebhookQueries) DeleteWebhook(ctx context.Context, orgID, id string) error {
+	return changeOne(ctx, q.pool, `DELETE FROM webhook WHERE id = $1 AND organization_id = $2`, id, orgID)
 }
 
-// EnabledWebhooksForEvent returns enabled account webhooks subscribed to the event type.
-func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, accountID, eventType string) ([]models.Webhook, error) {
+// EnabledWebhooksForEvent returns the enabled webhooks of the organization that want the event type.
+func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, orgID, eventType string) ([]models.Webhook, error) {
 	eventsJSON, err := json.Marshal([]string{eventType})
 	if err != nil {
 		return nil, fmt.Errorf("queries: webhooks for event: %w", err)
@@ -153,7 +149,7 @@ func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, accountID,
 		  AND enabled = true
 		  AND (events @> $2::jsonb OR events @> '["*"]'::jsonb)
 		ORDER BY last_triggered_at ASC NULLS FIRST
-	`, accountID, string(eventsJSON))
+	`, orgID, string(eventsJSON))
 	if err != nil {
 		return nil, fmt.Errorf("queries: webhooks for event: %w", err)
 	}
@@ -161,23 +157,23 @@ func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, accountID,
 }
 
 // MarkTriggered records a successful delivery and resets the failure counter.
-func (q *WebhookQueries) MarkTriggered(ctx context.Context, webhookID string) error {
+func (q *WebhookQueries) MarkTriggered(ctx context.Context, orgID, webhookID string) error {
 	_, err := q.pool.Exec(ctx, `
 		UPDATE webhook
 		SET last_triggered_at = NOW(), failure_count = 0
-		WHERE id = $1
-	`, webhookID)
+		WHERE id = $1 AND organization_id = $2
+	`, webhookID, orgID)
 	return err
 }
 
 // MarkFailed increments the failure counter and disables the webhook once
 // disableAfter consecutive failures are reached.
-func (q *WebhookQueries) MarkFailed(ctx context.Context, webhookID string, disableAfter int) error {
+func (q *WebhookQueries) MarkFailed(ctx context.Context, orgID, webhookID string, disableAfter int) error {
 	_, err := q.pool.Exec(ctx, `
 		UPDATE webhook
 		SET failure_count = failure_count + 1,
-		    enabled = CASE WHEN failure_count + 1 >= $2 THEN false ELSE enabled END
-		WHERE id = $1
-	`, webhookID, disableAfter)
+		    enabled = CASE WHEN failure_count + 1 >= $3 THEN false ELSE enabled END
+		WHERE id = $1 AND organization_id = $2
+	`, webhookID, orgID, disableAfter)
 	return err
 }

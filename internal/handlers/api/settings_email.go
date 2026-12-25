@@ -41,7 +41,7 @@ type UpdateEmailRequest struct {
 // @Produce json
 // @Param body body UpdateEmailRequest true "Email settings"
 // @Success 200 {object} map[string]any
-// @Router /api/settings/email [put]
+// @Router /v1/server/settings/email [put]
 func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 	var req UpdateEmailRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -154,7 +154,7 @@ type TestEmailRequest struct {
 // @Param body body TestEmailRequest true "Email settings to test"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
-// @Router /api/settings/email/test [post]
+// @Router /v1/server/settings/email/test [post]
 func (h *SettingsHandler) TestEmail(c fiber.Ctx) error {
 	var req TestEmailRequest
 	if err := c.Bind().JSON(&req); err != nil {

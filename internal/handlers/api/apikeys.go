@@ -1,13 +1,9 @@
 package api
 
 import (
-	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/services"
@@ -18,6 +14,8 @@ import (
 type APIKeyHandler struct {
 	service *services.APIKeyService
 }
+
+const apiKeyNotFound = "API key not found"
 
 // NewAPIKeyHandler creates new API key handler
 func NewAPIKeyHandler(service *services.APIKeyService) *APIKeyHandler {
@@ -39,9 +37,9 @@ type CreateRequest struct {
 	ExpiresAt *int64 `json:"expires_at,omitempty"` // Unix timestamp
 }
 
-// List lists all API keys for authenticated account
+// List lists all API keys of the organization
 // @Summary List API keys
-// @Description Get all API keys for the authenticated account
+// @Description Get all API keys of the current organization
 // @Tags apikeys
 // @Accept json
 // @Produce json
@@ -51,9 +49,9 @@ type CreateRequest struct {
 // @Security BearerAuth
 // @Router /v1/settings/api [get]
 func (h *APIKeyHandler) List(c fiber.Ctx) error {
-	keys, err := h.service.ListAccountKeys(authz.From(c).OrgID)
+	keys, err := h.service.ListKeys(c.Context(), authz.From(c).OrgID)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to list API keys", nil)
+		return queryFailure(c, err, apiKeyNotFound, "Failed to list API keys")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "API keys retrieved successfully", keys)
@@ -61,7 +59,7 @@ func (h *APIKeyHandler) List(c fiber.Ctx) error {
 
 // Create creates new API key
 // @Summary Create API key
-// @Description Create a new API key for the authenticated account
+// @Description Create a new API key of the current organization
 // @Tags apikeys
 // @Accept json
 // @Produce json
@@ -75,7 +73,7 @@ func (h *APIKeyHandler) List(c fiber.Ctx) error {
 func (h *APIKeyHandler) Create(c fiber.Ctx) error {
 	var req CreateRequest
 	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "", nil)
+		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
 	}
 
 	var expiresAt *time.Time
@@ -85,9 +83,9 @@ func (h *APIKeyHandler) Create(c fiber.Ctx) error {
 	}
 
 	// Generate new API key
-	key, apiKey, err := h.service.CreateAPIKey(authz.From(c).OrgID, req.Name, expiresAt)
+	key, apiKey, err := h.service.CreateAPIKey(c.Context(), authz.From(c).OrgID, req.Name, expiresAt)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create API key", nil)
+		return queryFailure(c, err, apiKeyNotFound, "Failed to create API key")
 	}
 
 	// Return plain key and masked model
@@ -129,12 +127,8 @@ func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusBadRequest, "Field 'enabled' is required", nil)
 	}
 
-	keyID, err := uuid.Parse(c.Params("id"))
-	if err != nil {
-		return apiKeyNotFound(c)
-	}
-	if err := h.service.SetEnabled(keyID.String(), authz.From(c).OrgID, *req.Enabled); err != nil {
-		return apiKeyFailure(c, err, "Failed to update API key")
+	if err := h.service.SetEnabled(c.Context(), authz.From(c).OrgID, c.Params("id"), *req.Enabled); err != nil {
+		return queryFailure(c, err, apiKeyNotFound, "Failed to update API key")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "API key updated successfully", nil)
@@ -154,26 +148,9 @@ func (h *APIKeyHandler) Update(c fiber.Ctx) error {
 // @Security BearerAuth
 // @Router /v1/settings/api/{id} [delete]
 func (h *APIKeyHandler) Delete(c fiber.Ctx) error {
-	keyID, err := uuid.Parse(c.Params("id"))
-	if err != nil {
-		return apiKeyNotFound(c)
-	}
-	if err := h.service.DeleteKey(keyID.String(), authz.From(c).OrgID); err != nil {
-		return apiKeyFailure(c, err, "Failed to delete API key")
+	if err := h.service.DeleteKey(c.Context(), authz.From(c).OrgID, c.Params("id")); err != nil {
+		return queryFailure(c, err, apiKeyNotFound, "Failed to delete API key")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "API key deleted successfully", nil)
-}
-
-func apiKeyNotFound(c fiber.Ctx) error {
-	return webutil.Response(c, fiber.StatusNotFound, "API key not found", nil)
-}
-
-// apiKeyFailure answers 404 for a key the account does not have and 500 for anything else.
-func apiKeyFailure(c fiber.Ctx, err error, message string) error {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return apiKeyNotFound(c)
-	}
-	log.Error().Err(err).Msg(message)
-	return webutil.Response(c, fiber.StatusInternalServerError, message, nil)
 }

@@ -24,7 +24,7 @@
 
   async function loadSettings(): Promise<void> {
     try {
-      const data = await apiGet("/settings");
+      const data = await apiGet("/server/settings");
       const settings = data.data || data;
       if (settings.email) {
         smtpSettings = {
@@ -48,7 +48,7 @@
   async function saveSmtp(): Promise<void> {
     try {
       // Convert UI fields to API format
-      await apiPut("/settings/email", {
+      await apiPut("/server/settings/email", {
         provider: smtpSettings.provider,
         smtp_host: smtpSettings.host,
         smtp_port: smtpSettings.port,

@@ -655,7 +655,6 @@ export interface Webhook {
   account_id: string;
   url: string;
   events: string[]; // ["submission.created", "submission.completed", etc.]
-  secret: string;
   enabled: boolean;
   last_triggered_at?: any /* time.Time */;
   failure_count: number /* int */;

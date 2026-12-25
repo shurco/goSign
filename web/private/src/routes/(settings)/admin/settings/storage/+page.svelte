@@ -21,7 +21,7 @@
 
   async function loadSettings(): Promise<void> {
     try {
-      const data = await apiGet("/settings");
+      const data = await apiGet("/server/settings");
       const settings = data.data || data;
       if (settings.storage) {
         storageSettings = {
@@ -41,7 +41,7 @@
 
   async function saveStorage(): Promise<void> {
     try {
-      await apiPut("/settings/storage", storageSettings);
+      await apiPut("/server/settings/storage", storageSettings);
       alert(t("settings.storageSaved"));
     } catch (error) {
       console.error("Failed to save storage settings:", error);

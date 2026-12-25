@@ -14,6 +14,7 @@ import (
 
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -27,43 +28,45 @@ func newMemWebhookStore() *memWebhookStore {
 	return &memWebhookStore{items: make(map[string]models.Webhook)}
 }
 
-func (s *memWebhookStore) ListWebhooks(_ context.Context, accountID string) ([]models.Webhook, error) {
+func (s *memWebhookStore) ListWebhooks(_ context.Context, orgID string) ([]models.Webhook, error) {
 	var out []models.Webhook
 	for _, w := range s.items {
-		if w.AccountID == accountID {
+		if w.AccountID == orgID {
 			out = append(out, w)
 		}
 	}
 	return out, nil
 }
 
-func (s *memWebhookStore) GetWebhook(_ context.Context, accountID, id string) (*models.Webhook, error) {
+func (s *memWebhookStore) GetWebhook(_ context.Context, orgID, id string) (*models.Webhook, error) {
 	w, ok := s.items[id]
-	if !ok || w.AccountID != accountID {
+	if !ok || w.AccountID != orgID {
 		return nil, pgx.ErrNoRows
 	}
 	return &w, nil
 }
 
-func (s *memWebhookStore) CreateWebhook(_ context.Context, webhook *models.Webhook) error {
+func (s *memWebhookStore) CreateWebhook(_ context.Context, orgID string, webhook *models.Webhook) error {
 	s.nextID++
+	webhook.AccountID = orgID
 	webhook.ID = fmt.Sprintf("wh-%d", s.nextID)
 	s.items[webhook.ID] = *webhook
 	return nil
 }
 
-func (s *memWebhookStore) UpdateWebhook(_ context.Context, webhook *models.Webhook) error {
-	existing, ok := s.items[webhook.ID]
-	if !ok || existing.AccountID != webhook.AccountID {
-		return pgx.ErrNoRows
+func (s *memWebhookStore) UpdateWebhook(_ context.Context, orgID, id string, patch queries.WebhookPatch) (*models.Webhook, error) {
+	w, ok := s.items[id]
+	if !ok || w.AccountID != orgID {
+		return nil, pgx.ErrNoRows
 	}
-	s.items[webhook.ID] = *webhook
-	return nil
+	w.URL, w.Events, w.Enabled = patch.URL, patch.Events, patch.Enabled
+	s.items[id] = w
+	return &w, nil
 }
 
-func (s *memWebhookStore) DeleteWebhook(_ context.Context, accountID, id string) error {
+func (s *memWebhookStore) DeleteWebhook(_ context.Context, orgID, id string) error {
 	w, ok := s.items[id]
-	if !ok || w.AccountID != accountID {
+	if !ok || w.AccountID != orgID {
 		return pgx.ErrNoRows
 	}
 	delete(s.items, id)
@@ -198,12 +201,11 @@ func TestWebhookHandler_AccountIsolation(t *testing.T) {
 
 	// Webhook belongs to User1's account.
 	owned := &models.Webhook{
-		AccountID: testutil.User1.AccountID,
-		URL:       "https://x",
-		Events:    []string{"submission.created"},
-		Enabled:   true,
+		URL:     "https://x",
+		Events:  []string{"submission.created"},
+		Enabled: true,
 	}
-	if err := store.CreateWebhook(context.Background(), owned); err != nil {
+	if err := store.CreateWebhook(t.Context(), testutil.User1.AccountID, owned); err != nil {
 		t.Fatalf("seed webhook: %v", err)
 	}
 

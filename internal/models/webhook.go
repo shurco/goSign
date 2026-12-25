@@ -8,7 +8,7 @@ type Webhook struct {
 	AccountID       string     `json:"account_id"`
 	URL             string     `json:"url"`
 	Events          []string   `json:"events"` // ["submission.created", "submission.completed", etc.]
-	Secret          string     `json:"secret"`
+	Secret          string     `json:"-"`      // signs the deliveries, never goes to a client
 	Enabled         bool       `json:"enabled"`
 	LastTriggeredAt *time.Time `json:"last_triggered_at,omitempty"`
 	FailureCount    int        `json:"failure_count"`

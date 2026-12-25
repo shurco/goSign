@@ -18,7 +18,7 @@ const (
 	webhookDeliveryTimeout = 2 * time.Minute
 )
 
-// WebhookNotifier finds account webhooks subscribed to an event and delivers
+// WebhookNotifier finds the webhooks of an organization subscribed to an event and delivers
 // the payload asynchronously via the dispatcher.
 type WebhookNotifier struct {
 	queries    *queries.WebhookQueries
@@ -30,12 +30,12 @@ func NewWebhookNotifier(q *queries.WebhookQueries, d *webhook.Dispatcher) *Webho
 	return &WebhookNotifier{queries: q, dispatcher: d}
 }
 
-// SendEvent delivers the event to all enabled account webhooks subscribed to
+// SendEvent delivers the event to all enabled webhooks of the organization subscribed to
 // event.Type. Delivery runs in background goroutines and never blocks the caller.
-func (n *WebhookNotifier) SendEvent(ctx context.Context, accountID string, event *models.WebhookEvent) {
-	hooks, err := n.queries.EnabledWebhooksForEvent(ctx, accountID, event.Type)
+func (n *WebhookNotifier) SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent) {
+	hooks, err := n.queries.EnabledWebhooksForEvent(ctx, orgID, event.Type)
 	if err != nil {
-		log.Error().Err(err).Str("account_id", accountID).Str("event", event.Type).Msg("Failed to load webhooks for event")
+		log.Error().Err(err).Str("organization_id", orgID).Str("event", event.Type).Msg("Failed to load webhooks for event")
 		return
 	}
 
@@ -53,13 +53,13 @@ func (n *WebhookNotifier) deliver(hook *models.Webhook, event *models.WebhookEve
 
 	if err := n.dispatcher.Send(ctx, hook, event); err != nil {
 		log.Warn().Err(err).Str("webhook_id", hook.ID).Str("event", event.Type).Msg("Webhook delivery failed")
-		if err := n.queries.MarkFailed(ctx, hook.ID, webhookDisableAfter); err != nil {
+		if err := n.queries.MarkFailed(ctx, hook.AccountID, hook.ID, webhookDisableAfter); err != nil {
 			log.Error().Err(err).Str("webhook_id", hook.ID).Msg("Failed to record webhook failure")
 		}
 		return
 	}
 
-	if err := n.queries.MarkTriggered(ctx, hook.ID); err != nil {
+	if err := n.queries.MarkTriggered(ctx, hook.AccountID, hook.ID); err != nil {
 		log.Error().Err(err).Str("webhook_id", hook.ID).Msg("Failed to record webhook success")
 	}
 }

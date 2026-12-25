@@ -203,7 +203,7 @@ Authorization: Bearer <jwt_token>
 
 **Sensitive operations (settings, apikeys):**
 - 10 requests / minute per user/API key
-- Applied to everything under `/v1/settings`
+- Applied to everything under `/v1/settings` and, with its own counter, `/v1/server/settings`
 
 **Public endpoints have no limit:** `/v1/auth/*`, `/v1/public/*`, `/v1/invitations/*` and `/v1/verify/pdf`. This includes sign-in, so nothing stops password guessing yet. If the server is on the internet, limit these paths in your proxy.
 

@@ -31,7 +31,7 @@ type UpdateStorageRequest struct {
 // @Produce json
 // @Param body body UpdateStorageRequest true "Storage settings"
 // @Success 200 {object} map[string]any
-// @Router /api/settings/storage [put]
+// @Router /v1/server/settings/storage [put]
 func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 	var req UpdateStorageRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -99,7 +99,7 @@ type TestStorageRequest struct {
 // @Param body body TestStorageRequest true "Storage settings to test"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
-// @Router /api/settings/storage/test [post]
+// @Router /v1/server/settings/storage/test [post]
 func (h *SettingsHandler) TestStorage(c fiber.Ctx) error {
 	var req TestStorageRequest
 	if err := c.Bind().JSON(&req); err != nil {

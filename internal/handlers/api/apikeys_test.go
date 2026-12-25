@@ -162,7 +162,7 @@ func apiKeyFixture(t *testing.T, caller testutil.FixtureUser) (*fiber.App, *serv
 	t.Helper()
 
 	service := services.NewAPIKeyService(queries.NewAPIKeyRepository(testutil.NewTestDB(t)))
-	_, key, err := service.CreateAPIKey(testutil.User1.AccountID, "fixture", nil)
+	_, key, err := service.CreateAPIKey(t.Context(), testutil.User1.AccountID, "fixture", nil)
 	if err != nil {
 		t.Fatalf("create api key: %v", err)
 	}
@@ -175,7 +175,7 @@ func apiKeyFixture(t *testing.T, caller testutil.FixtureUser) (*fiber.App, *serv
 func storedAPIKey(t *testing.T, service *services.APIKeyService) *models.APIKey {
 	t.Helper()
 
-	keys, err := service.ListAccountKeys(testutil.User1.AccountID)
+	keys, err := service.ListKeys(t.Context(), testutil.User1.AccountID)
 	if err != nil {
 		t.Fatalf("list api keys: %v", err)
 	}

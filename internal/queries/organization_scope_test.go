@@ -257,8 +257,8 @@ func TestCreateSubmission_Organization(t *testing.T) {
 
 func TestEmailTemplates_Organization(t *testing.T) {
 	q := &EmailTemplateQueries{Pool: testutil.NewTestDB(t)}
-	own := &models.EmailTemplate{OrganizationID: &testutil.User1.AccountID, Name: "invitation", Content: "own"}
-	if err := q.CreateEmailTemplate(t.Context(), own); err != nil {
+	own := &models.EmailTemplate{Name: "invitation", Content: "own"}
+	if err := q.CreateEmailTemplate(t.Context(), testutil.User1.AccountID, own); err != nil {
 		t.Fatalf("create template: %v", err)
 	}
 
@@ -266,7 +266,7 @@ func TestEmailTemplates_Organization(t *testing.T) {
 		orgID string
 		own   bool
 	}{{testutil.User1.AccountID, true}, {testutil.User2.AccountID, false}, {"", false}} {
-		got, err := q.GetEmailTemplate(t.Context(), "invitation", "en", tt.orgID)
+		got, err := q.GetEmailTemplate(t.Context(), tt.orgID, "invitation", "en")
 		if err != nil {
 			t.Fatalf("get template: %v", err)
 		}
