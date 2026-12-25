@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -111,7 +112,7 @@ func TestPublicSign_FinishedPage(t *testing.T) {
 		if err := json.Unmarshal(got.Data, &page); err != nil || got.status != http.StatusOK {
 			t.Fatalf("signer %d: %d %s", i, got.status, got.body)
 		}
-		if page.Template["name"] == "" || page.Submitter["name"] != "Signer" || page.Status != last.document {
+		if page.Template["name"] != "Example Template" || page.Submitter["name"] != "Signer" || page.Status != last.document {
 			t.Errorf("signer %d: %s, want the names and the status %s", i, got.body, last.document)
 		}
 		for _, secret := range []string{"+15550100", "signer@example.com", "attachment_id", "preview_images", `"areas"`, doc.ID} {
@@ -122,26 +123,43 @@ func TestPublicSign_FinishedPage(t *testing.T) {
 	}
 }
 
-// The address in the history is an IP address, whatever the header says.
+// Every action writes the address of the client into the history, and the header counts only from
+// a trusted proxy. app.Test sends from 0.0.0.0.
 func TestPublicSign_ForwardedFor(t *testing.T) {
-	app := newAccessApp(t)
+	d := testDeps(t)
 	admin := as(t, testutil.AdminUser, "")
+	proxy := []netip.Prefix{netip.MustParsePrefix("0.0.0.0/32")}
 
-	for i, header := range []string{"unknown", "203.0.113.9:4711", "'", "fe80::1%eth0", ", 203.0.113.9"} {
+	for _, tt := range []struct {
+		trusted      []netip.Prefix
+		header, want string
+	}{
+		{nil, "203.0.113.9", "0.0.0.0"},
+		{proxy, "203.0.113.9", "203.0.113.9"},
+		{proxy, "6.6.6.6, 203.0.113.9", "203.0.113.9"},
+		{proxy, "'", "0.0.0.0"},
+	} {
+		d.cfg.TrustedProxies = tt.trusted
+		app := accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
+		app.exec(t, `DELETE FROM event`)
+
 		body := `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
-		if got := app.send(t, admin, http.MethodPost, "/v1/signing-links", body, "X-Forwarded-For", header); got.status != http.StatusCreated {
-			t.Errorf("%q: create: %d %s, want 201", header, got.status, got.body)
+		created := app.send(t, admin, http.MethodPost, "/v1/signing-links", body, "X-Forwarded-For", tt.header)
+		var doc document
+		if err := json.Unmarshal(created.Data, &doc); err != nil || created.status != http.StatusCreated {
+			t.Fatalf("%q: create: %d %s, want 201", tt.header, created.status, created.body)
 		}
-		signers := app.newDocument(t, admin, fixtureTemplate, 3).Links
-		for j, action := range []string{"open", "complete", "decline"} {
-			path := "/v1/public/sign/" + signers[j].Slug + "/" + action
-			if got := app.send(t, auth{}, http.MethodPost, path, signBody, "X-Forwarded-For", header); got.status != http.StatusOK {
-				t.Errorf("%q: %s: %d %s, want 200", header, action, got.status, got.body)
+		for i, action := range []string{"open", "complete", "decline"} {
+			path := "/v1/public/sign/" + doc.Links[i].Slug + "/" + action
+			if got := app.send(t, auth{}, http.MethodPost, path, signBody, "X-Forwarded-For", tt.header); got.status != http.StatusOK {
+				t.Errorf("%q: %s: %d %s, want 200", tt.header, action, got.status, got.body)
 			}
 		}
-		var events int
-		if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM event WHERE ip IS NOT NULL`).Scan(&events); err != nil || events != (i+1)*5 {
-			t.Fatalf("%q: events with an address = %d, %v, want %d", header, events, err, (i+1)*5)
+
+		var events, right int
+		err := app.pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE ip = $1::inet) FROM event`, tt.want).Scan(&events, &right)
+		if err != nil || events != 4 || right != 4 {
+			t.Errorf("%q: %d of %d events have the address %s, %v, want 4 of 4", tt.header, right, events, tt.want, err)
 		}
 	}
 }

@@ -187,7 +187,7 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 	}
 
 	// Record event for dashboard timeline.
-	clientIP := webutil.ClientIP(c)
+	clientIP := c.IP()
 	_, err = tx.Exec(ctx, `
 		INSERT INTO event (id, type, actor_id, resource_type, resource_id, metadata_json, ip, created_at)
 		VALUES (gen_random_uuid(), 'submission.created', NULLIF($1, '')::uuid, 'submission', $2, '{}'::jsonb, $3::inet, NOW())

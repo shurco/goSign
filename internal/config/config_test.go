@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/base64"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -121,6 +122,51 @@ func TestLoad_AppURL(t *testing.T) {
 			}
 			if err != nil || Data().AppURL != tt.want {
 				t.Errorf("AppURL = %q, %v, want %q", Data().AppURL, err, tt.want)
+			}
+		})
+	}
+}
+
+// Fiber only logs a proxy it cannot read, and the server would start with the wrong addresses.
+func TestConfig_BadTrustedProxy(t *testing.T) {
+	tests := []struct {
+		value string
+		want  []string // nil: Load must fail and name the variable
+	}{
+		{"10.21.0.0/33", nil},
+		{"10.21.0/16", nil},
+		{"nginx", nil},
+		{"*", nil},
+		{"10.21.0.2:80", nil},
+		{"10.21.0.2, 10.21.0.300", nil},
+		{"::ffff:10.21.0.0/112", nil}, // would match no address
+		{"", []string{}},
+		{" 10.21.0.2 ,,2001:DB8::1, 192.0.2.0/24,2001:db8:a::/48", []string{"10.21.0.2/32", "2001:db8::1/128", "192.0.2.0/24", "2001:db8:a::/48"}},
+		{"::ffff:10.21.0.2", []string{"10.21.0.2/32"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+			t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+			t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+			t.Setenv(envPrefix+"TRUSTED_PROXIES", tt.value)
+
+			err := Load()
+			if tt.want == nil {
+				if err == nil || !strings.Contains(err.Error(), "GOSIGN_TRUSTED_PROXIES") {
+					t.Fatalf("Load() = %v, want an error that names GOSIGN_TRUSTED_PROXIES", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() = %v", err)
+			}
+			got := []string{}
+			for _, proxy := range Data().TrustedProxies {
+				got = append(got, proxy.String())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("TrustedProxies = %v, want %v", got, tt.want)
 			}
 		})
 	}

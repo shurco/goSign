@@ -142,6 +142,8 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 	}
 
 	a.Use(
+		clientIP(log.Logger, cfg.TrustedProxies), // first: the others call c.IP()
+
 		cors.New(corsCfg),
 		earlydata.New(),
 		helmet.New(),

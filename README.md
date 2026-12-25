@@ -64,7 +64,26 @@ Start the stack:
 docker compose up -d
 ```
 
-The web app is at `http://app.localhost` and the API at `http://api.localhost`. The stack serves plain HTTP on port 80. For a public server, set `API_DOMAIN` and `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`.
+The web app is at `http://app.localhost` and the API at `http://api.localhost`. The stack serves plain HTTP on port 80. For a public server, set `API_DOMAIN` and `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`. Then [tell goSign about the proxy](#a-proxy-in-front-of-nginx).
+
+### A proxy in front of nginx
+
+goSign writes the address of every signer into the signing history. Proxies pass it on in `X-Forwarded-For`, and anyone can send that header, so goSign accepts it only from the proxies it knows. `compose.yaml` names the nginx of the stack. If one more proxy stands in front, all visitors have the address of that proxy until you add it to `.env`:
+
+```bash
+GOSIGN_TRUSTED_PROXIES=192.0.2.7
+```
+
+Several addresses and subnets are separated by commas. Apply the change:
+
+```bash
+docker compose up -d gosign
+docker compose restart nginx
+```
+
+- The proxy must add the address of its visitor to the end of `X-Forwarded-For` or replace the header with it, as an address without a port.
+- goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
+- For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Before you add it, close port 80 to everyone except the proxy: Docker can show visitors who come to that port directly, over IPv6 for example, with the same address, and they could then forge theirs.
 
 ### First user and administrators
 
@@ -422,6 +441,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
 | `GOSIGN_APP_URL` | none, required | Public address of the web app with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
+| `GOSIGN_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. goSign takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own nginx, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx) |
 | `GOSIGN_DEV_MODE` | `false` | For local work. If no origins are set, allow the usual localhost ports. `GOSIGN_APP_URL` is then `http://localhost:5173` by default |
 | `GOSIGN_POSTGRES_URL` | `postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10` | PostgreSQL connection |
 | `GOSIGN_REDIS_ADDRESS` | `localhost:6379` | Redis address |
@@ -430,7 +450,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
 | `GOSIGN_DATA_DIR` | folder of the binary | Where documents and the GeoLite2 database are stored |
 
-`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
 
 ## API
 
