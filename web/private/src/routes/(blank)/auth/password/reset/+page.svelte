@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
-  import { apiUrl } from "@/services/api";
+  import { apiUrl, rateLimitText } from "@/services/api";
   import { takeFragment } from "@/utils/fragment";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
@@ -48,7 +48,9 @@
 
       if (!response.ok) {
         throw new Error(
-          data.code === "token_invalid" ? t("auth.linkInvalid") : data.message || "Failed to reset password"
+          data.code === "token_invalid"
+            ? t("auth.linkInvalid")
+            : rateLimitText(response) || data.message || "Failed to reset password"
         );
       }
 

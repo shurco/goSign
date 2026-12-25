@@ -151,10 +151,16 @@ func (h *UserHandler) userWithPassword(c fiber.Ctx, given string) (*queries.User
 	return user, nil
 }
 
+// Who knows one password must not use the server to write to strangers.
+var (
+	emailChangesPerUser    = middleware.Limit{Name: "change_email_user", Max: 5, Window: time.Hour}
+	emailChangesPerAddress = middleware.Limit{Name: "change_email_address", Max: 5, Window: time.Hour}
+)
+
 // RequestEmailChange sends a link to the new address. Nothing changes until it is opened, see
 // ChangeEmail in the public handlers.
 // @Summary Ask for another email address
-// @Description Send a link to the new address. The address changes when the link is confirmed: POST /v1/auth/change-email. The answer is the same if another user has the address, but then no email goes out. Errors: 400 current_password_invalid, 400 password_not_set, 503 email_not_configured
+// @Description Send a link to the new address. The address changes when the link is confirmed: POST /v1/auth/change-email. The answer is the same if another user has the address, but then no email goes out. Errors: 400 current_password_invalid, 400 password_not_set, 429 rate_limited after 5 links in an hour, 503 email_not_configured
 // @Tags users
 // @Accept json
 // @Produce json
@@ -181,6 +187,13 @@ func (h *UserHandler) RequestEmailChange(c fiber.Ctx) error {
 	}
 	if strings.EqualFold(req.NewEmail, user.Email) {
 		return fiber.NewError(fiber.StatusBadRequest, "This is your email already")
+	}
+
+	if err := emailChangesPerUser.Take(c, user.ID); err != nil {
+		return err
+	}
+	if err := emailChangesPerAddress.Take(c, middleware.EmailKey(req.NewEmail)); err != nil {
+		return err
 	}
 
 	// The job looks whether the address is free, so that neither the answer nor its time tells it.

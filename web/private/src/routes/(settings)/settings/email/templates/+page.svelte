@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { onMount, tick } from "svelte";
   import { t, getLocale, SUPPORTED_LOCALES } from "@/i18n/index.svelte";
-  import { ApiError, apiDelete, apiGet, apiPut, loadErrorText } from "@/services/api";
+  import { ApiError, apiDelete, apiGet, apiPut, loadErrorText, refusalText } from "@/services/api";
   import ResourceTable from "@/components/common/ResourceTable.svelte";
   import Alert from "@/components/ui/Alert.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
@@ -107,7 +107,9 @@
     } catch (error) {
       console.error("Failed to save email template:", error);
       const invalid = error instanceof ApiError && error.code === "email_template_invalid";
-      alert(invalid ? `${t("settings.invalidTemplate")}\n${error.message}` : t("settings.saveError"));
+      alert(
+        invalid ? `${t("settings.invalidTemplate")}\n${error.message}` : refusalText(error, t("settings.saveError"))
+      );
     }
   }
 
@@ -121,7 +123,7 @@
       await loadTemplates();
     } catch (error) {
       console.error("Failed to restore email template:", error);
-      alert(t("settings.restoreError"));
+      alert(refusalText(error, t("settings.restoreError")));
     }
   }
 </script>

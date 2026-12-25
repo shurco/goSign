@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
-  import { ApiError, apiPost } from "@/services/api";
+  import { ApiError, apiPost, refusalText } from "@/services/api";
   import { takeFragment } from "@/utils/fragment";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
@@ -21,8 +21,7 @@
   const token = takeFragment().get("token") ?? "";
 
   let view = $state<"question" | "refused" | "done">(token ? "question" : "refused");
-  /** The key of the text. */
-  let problem = $state(token ? "" : "auth.linkIncomplete");
+  let problem = $state(token ? "" : t("auth.linkIncomplete"));
   let isSending = $state(false);
 
   const refusals: Record<string, string> = {
@@ -42,7 +41,7 @@
       if (refusal) {
         view = "refused";
       }
-      problem = refusal ?? "auth.linkFailed";
+      problem = refusal ? t(refusal) : refusalText(error, t("auth.linkFailed"));
     } finally {
       isSending = false;
     }
@@ -65,7 +64,7 @@
     </div>
 
     {#if problem}
-      <div class="auth-error" role="alert">{t(problem)}</div>
+      <div class="auth-error" role="alert">{problem}</div>
     {/if}
     {#if view === "question"}
       <Button size="lg" class="w-full" loading={isSending} onclick={send}>{action}</Button>

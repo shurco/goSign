@@ -327,6 +327,16 @@ func (q *UserQueries) UpdateLoginInfo(ctx context.Context, userID, ipAddress str
 	return nil
 }
 
+// HasSignedInFrom tells whether one of the last two sign-ins of the user came from the network,
+// for example 203.0.113.9/32.
+func (q *UserQueries) HasSignedInFrom(ctx context.Context, userID, network string) (bool, error) {
+	var found bool
+	err := q.pool.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM "user" WHERE id = $1 AND (current_sign_in_ip <<= $2::inet OR last_sign_in_ip <<= $2::inet))
+	`, userID, network).Scan(&found)
+	return found, err
+}
+
 // CreateOrUpdateOAuthAccount creates or updates OAuth account link
 func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, provider, providerUserID string) error {
 	_, err := q.pool.Exec(ctx, `

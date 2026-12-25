@@ -53,6 +53,7 @@ it.each([
   ["password_not_set", "Your account has no password yet."],
   ["validation_failed", "Enter a valid address"],
   ["email_not_configured", "The address cannot be changed"],
+  ["rate_limited", "refused"], // the message of the API client tells when to try again
   ["internal", "An error occurred"]
 ])("explains the refusal %s and keeps the input", async (code, text) => {
   apiPost.mockRejectedValueOnce(new ApiError(400, "refused", code));

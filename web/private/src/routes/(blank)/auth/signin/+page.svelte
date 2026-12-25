@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { apiUrl } from "@/services/api";
+  import { apiUrl, rateLimitText } from "@/services/api";
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
   import { openInvitation, pageAfterSignIn } from "@/utils/invitation";
@@ -38,7 +38,7 @@
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to sign in");
+        throw new Error(rateLimitText(response) || data.message || "Failed to sign in");
       }
 
       // Check if 2FA is required

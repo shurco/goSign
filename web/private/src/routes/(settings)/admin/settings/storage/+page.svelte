@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ApiError, apiGet, apiPost, apiPut } from "@/services/api";
+  import { ApiError, apiGet, apiPost, apiPut, refusalText } from "@/services/api";
   import { t } from "@/i18n/index.svelte";
   import FormControl from "@/components/ui/FormControl.svelte";
   import Input from "@/components/ui/Input.svelte";
@@ -84,7 +84,7 @@
       case "validation_failed":
         return `${fallback} (${error.message})`;
       default:
-        return fallback;
+        return refusalText(error, fallback);
     }
   }
 </script>
