@@ -120,7 +120,7 @@ func TestChangeEmail_SameResponse(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	mail := app.useMail(t)
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE id = $1`, testutil.AdminUser.ID)
 	user := as(t, testutil.User1, "")
 

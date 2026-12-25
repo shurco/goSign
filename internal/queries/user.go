@@ -252,13 +252,9 @@ func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
 
 // CreateEmailVerificationToken creates an email verification token. The database keeps only its hash.
 func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
-	token, err := generateSecureToken()
-	if err != nil {
-		return "", fmt.Errorf("failed to generate token: %w", err)
-	}
-
+	token := generateSecureToken()
 	expiresAt := time.Now().UTC().Add(expiresIn) // the column has no time zone
-	_, err = q.pool.Exec(ctx, `
+	_, err := q.pool.Exec(ctx, `
 		INSERT INTO email_verification_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())
 	`, userID, hashToken(token), expiresAt)
@@ -373,10 +369,8 @@ func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, prov
 }
 
 // generateSecureToken generates a cryptographically secure random token of 32 bytes
-func generateSecureToken() (string, error) {
+func generateSecureToken() string {
 	bytes := make([]byte, 32)
-	if _, err := rand.Read(bytes); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(bytes), nil
+	_, _ = rand.Read(bytes) // never fails
+	return hex.EncodeToString(bytes)
 }

@@ -240,7 +240,7 @@ func TestWorker_CleanUp(t *testing.T) {
 
 // The log tells about jobs that end or wait without an attempt, but not what is in them.
 func TestWorker_CleanUpLog(t *testing.T) {
-	pool, c, log := testutil.NewTestDB(t), newClock(), captureLog(t)
+	pool, c, log := testutil.NewTestDB(t), newClock(), testutil.CaptureLog(t)
 	cleanUp := func(w *worker) string {
 		t.Helper()
 		log.Reset()

@@ -142,7 +142,7 @@ func TestSMSJob_Refused(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			app := newAccessApp(t)
-			log := captureLog(t)
+			log := testutil.CaptureLog(t)
 			sms := app.useSMS(t)
 			sms.answer = tt.answer
 			doc := app.newMailedDocument(t, models.SigningModeParallel)

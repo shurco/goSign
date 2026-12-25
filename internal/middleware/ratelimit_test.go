@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"bytes"
 	"io"
 	"net"
 	"net/http"
@@ -14,10 +13,8 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/rs/zerolog"
 
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -145,15 +142,12 @@ func TestLimit_KeysExpire(t *testing.T) {
 }
 
 func TestRateLimit_RedisDown(t *testing.T) {
-	prevConn, prevLog := redis.Conn, logging.Log
-	var log bytes.Buffer
-	logger := zerolog.New(&log)
-	logging.Log = &logging.Logger{Logger: &logger}
+	log, prev := testutil.CaptureLog(t), redis.Conn
 	conn := redis.New(t.Context(), "127.0.0.1:1", "")
 	redisDownWarnedAt.Store(0)
 	t.Cleanup(func() {
 		_ = conn.Close()
-		redis.Conn, logging.Log = prevConn, prevLog
+		redis.Conn = prev
 		redisDownWarnedAt.Store(0)
 	})
 

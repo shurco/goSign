@@ -302,6 +302,7 @@ Programs that use the API have to change these addresses. The old ones answer 40
 | `GET /v1/templates/favorites` | `GET /v1/templates?favorites=true` |
 | `POST /v1/templates/empty` | `POST /v1/templates` |
 | `POST /v1/templates/clone` | `POST /v1/templates/:id/copy` |
+| `host`, `port`, `username` and `password` in `PUT /v1/server/settings/email` | `smtp_host`, `smtp_port`, `smtp_user` and `smtp_pass`. The old names have no effect |
 | `POST /v1/settings/email/templates`, `PUT` and `DELETE /v1/settings/email/templates/:id` | `PUT` and `DELETE /v1/settings/email/templates/:name?locale=` |
 | `GET /v1/submissions`, `GET /v1/submitters` | `GET /v1/signing-links` |
 | `POST /v1/submissions` | `POST /v1/signing-links` |

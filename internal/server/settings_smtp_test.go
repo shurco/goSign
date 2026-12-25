@@ -179,7 +179,6 @@ func TestSMTPSettings_OtherServerNeedsPassword(t *testing.T) {
 	otherPort.Pass, otherPort.Port = "", "2525"
 	assertRefused("other host", otherHost.json(t))
 	assertRefused("other port", otherPort.json(t))
-	assertRefused("old names of the fields", `{"host":"evil.example","port":2525}`)
 
 	// It shows as empty, but it is there again as soon as the server gets the right key.
 	app.exec(t, `UPDATE setting SET value = value || '{"smtp_pass":"enc:v1:unreadable"}' WHERE key = 'smtp'`)

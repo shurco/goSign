@@ -36,7 +36,7 @@ func TestComplete_SettingsBroken(t *testing.T) {
 			app.exec(t, `UPDATE submitter SET phone = '+15550101' WHERE id = $1`, doc.Links[0].ID)
 			app.exec(t, state.broken)
 
-			log := captureLog(t)
+			log := testutil.CaptureLog(t)
 			for _, signer := range doc.Links {
 				if strings.Contains(log.String(), "queued anyway") {
 					t.Errorf("the log warns before the last signature: %s", log)
@@ -81,7 +81,7 @@ func TestUpdateSigner_SettingsBroken(t *testing.T) {
 // Without a mail server and Twilio a finished document tells nobody. The log says so once.
 func TestComplete_LogsSkippedSigners(t *testing.T) {
 	app := newAccessApp(t)
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	doc := app.newMailedDocument(t, models.SigningModeParallel)
 	app.exec(t, `UPDATE submitter SET phone = '+15550101' WHERE id = $1`, doc.Links[0].ID)
 	for i, signer := range doc.Links {

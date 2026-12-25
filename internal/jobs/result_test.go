@@ -1,18 +1,15 @@
 package jobs
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/rs/zerolog"
 
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/logging"
 )
 
 // failingExec is a database that takes jobs, but fails to save results while fail returns true.
@@ -28,16 +25,6 @@ func (q failingExec) Exec(ctx context.Context, sql string, args ...any) (pgconn.
 	return q.Querier.Exec(ctx, sql, args...)
 }
 
-// captureLog collects the log of one test.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var out bytes.Buffer
-	logger, prev := zerolog.New(&out), logging.Log
-	logging.Log = &logging.Logger{Logger: &logger}
-	t.Cleanup(func() { logging.Log = prev })
-	return &out
-}
-
 // The email has gone out. A short failure of the database must not send it again.
 func TestWorker_SaveRepeated(t *testing.T) {
 	for _, tt := range []struct {
@@ -51,7 +38,7 @@ func TestWorker_SaveRepeated(t *testing.T) {
 		{"failed for good", Permanent(errors.New("no such mailbox")), "dead", 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			pool, c, log := testutil.NewTestDB(t), newClock(), captureLog(t)
+			pool, c, log := testutil.NewTestDB(t), newClock(), testutil.CaptureLog(t)
 			w := newTestWorker(pool, c, func(context.Context, Job) error { return tt.result })
 			w.savePause = 0
 			failures := 3
@@ -81,7 +68,7 @@ func TestWorker_SaveGivesUp(t *testing.T) {
 		{"the worker stops", func(_ *clock, abort func()) { abort() }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			pool, c, log := testutil.NewTestDB(t), newClock(), captureLog(t)
+			pool, c, log := testutil.NewTestDB(t), newClock(), testutil.CaptureLog(t)
 			w := newTestWorker(pool, c, func(context.Context, Job) error { return nil })
 			w.savePause, w.saveTimeout = 0, 0
 			work, abort := context.WithCancel(t.Context())

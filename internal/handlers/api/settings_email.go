@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"strings"
 
@@ -15,7 +14,6 @@ import (
 
 // UpdateEmailRequest request body for updating email settings
 type UpdateEmailRequest struct {
-	// Accept both old and UI-friendly shapes.
 	Provider string `json:"provider"`
 
 	SMTPHost string `json:"smtp_host"`
@@ -25,62 +23,28 @@ type UpdateEmailRequest struct {
 	SMTPTLS  string `json:"smtp_tls"`            // starttls, tls or none
 	SMTPAuth string `json:"smtp_auth"`           // auto, plain, login or none, which deletes the password
 
-	Host     string `json:"host"`
-	Port     any    `json:"port"` // number or string from UI
-	Username string `json:"username"`
-	Password string `json:"password,omitempty"` // optional - only if changing
-
 	FromEmail string `json:"from_email"`
 	FromName  string `json:"from_name"`
 }
 
 // patch returns the fields of the setting that the request changes: the other fields stay.
 func (req UpdateEmailRequest) patch() map[string]any {
-	// Normalize payload from UI
-	if req.SMTPHost == "" && req.Host != "" {
-		req.SMTPHost = req.Host
-	}
-	if req.SMTPUser == "" && req.Username != "" {
-		req.SMTPUser = req.Username
-	}
-	if req.SMTPPass == "" && req.Password != "" {
-		req.SMTPPass = req.Password
-	}
-	if req.SMTPPort == "" && req.Port != nil {
-		req.SMTPPort = fmt.Sprint(req.Port)
-	}
-
 	patch := map[string]any{}
-	if req.Provider != "" {
-		patch["provider"] = req.Provider
+	for name, value := range map[string]string{
+		"provider":  req.Provider,
+		"smtp_host": req.SMTPHost, "smtp_port": req.SMTPPort, "smtp_user": req.SMTPUser,
+		"smtp_tls": req.SMTPTLS, "smtp_auth": req.SMTPAuth,
+		"from_email": req.FromEmail, "from_name": req.FromName,
+	} {
+		if value = strings.TrimSpace(value); value != "" {
+			patch[name] = value
+		}
 	}
-	if strings.TrimSpace(req.SMTPHost) != "" {
-		patch["smtp_host"] = strings.TrimSpace(req.SMTPHost)
-	}
-	if strings.TrimSpace(req.SMTPPort) != "" {
-		patch["smtp_port"] = strings.TrimSpace(req.SMTPPort)
-	}
-	if strings.TrimSpace(req.SMTPUser) != "" {
-		patch["smtp_user"] = strings.TrimSpace(req.SMTPUser)
-	}
-	// Only overwrite password if provided
-	if strings.TrimSpace(req.SMTPPass) != "" {
-		patch["smtp_pass"] = req.SMTPPass
-	}
-	if strings.TrimSpace(req.FromEmail) != "" {
-		patch["from_email"] = strings.TrimSpace(req.FromEmail)
-	}
-	if strings.TrimSpace(req.FromName) != "" {
-		patch["from_name"] = strings.TrimSpace(req.FromName)
-	}
-	if req.SMTPTLS != "" {
-		patch["smtp_tls"] = req.SMTPTLS
-	}
-	if req.SMTPAuth != "" {
-		patch["smtp_auth"] = req.SMTPAuth
-	}
-	if req.SMTPAuth == mail.AuthNone {
+	switch {
+	case patch["smtp_auth"] == mail.AuthNone:
 		patch["smtp_pass"] = ""
+	case strings.TrimSpace(req.SMTPPass) != "":
+		patch["smtp_pass"] = req.SMTPPass
 	}
 	return patch
 }

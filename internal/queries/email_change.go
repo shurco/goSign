@@ -60,12 +60,9 @@ type EmailChangeLink struct {
 // RenewEmailChangeToken makes a new link for the request. The one before stops working. It gives
 // pgx.ErrNoRows if nobody waits for the link any more, or if another user has the address.
 func (q *UserQueries) RenewEmailChangeToken(ctx context.Context, requestID string) (*EmailChangeLink, error) {
-	token, err := generateSecureToken()
-	if err != nil {
-		return nil, err
-	}
+	token := generateSecureToken()
 	link := EmailChangeLink{Token: token}
-	err = q.pool.QueryRow(ctx, `
+	err := q.pool.QueryRow(ctx, `
 		UPDATE email_verification_token t SET token = $2
 		FROM "user" u
 		WHERE t.id = $1 AND t.new_email IS NOT NULL AND t.used_at IS NULL AND t.expires_at > `+utcNow+`

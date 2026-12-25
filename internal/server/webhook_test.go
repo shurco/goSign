@@ -131,7 +131,7 @@ func TestWebhook_Answers(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			receiver, app := useReceiver(t), newAccessApp(t)
-			log := captureLog(t)
+			log := testutil.CaptureLog(t)
 			hook := app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/token-in-the-path")
 			app.finishDocument(t)
 			app.runJobs(t) // the event only
@@ -183,7 +183,7 @@ func TestWebhook_NoConnection(t *testing.T) {
 // secret proves nothing.
 func TestWebhook_SecretNeverListed(t *testing.T) {
 	app := newAccessApp(t)
-	log := captureLog(t)
+	log := testutil.CaptureLog(t)
 	owner := as(t, testutil.User1, "")
 	const path = "/v1/settings/webhooks"
 
