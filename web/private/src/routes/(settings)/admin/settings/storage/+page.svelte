@@ -6,7 +6,9 @@
   import Input from "@/components/ui/Input.svelte";
   import Select from "@/components/ui/Select.svelte";
   import Button from "@/components/ui/Button.svelte";
+  import SettingsForm, { type LoadState } from "../SettingsForm.svelte";
 
+  let loadState = $state<LoadState>("loading");
   let storageSettings = $state({
     provider: "local",
     s3_bucket: "",
@@ -32,7 +34,9 @@
           s3_secret_key: ""
         };
       }
+      loadState = "loaded";
     } catch (error) {
+      loadState = "failed";
       if (!window.location.pathname.includes("/auth/") && !window.location.pathname.includes("/signin")) {
         console.error("Failed to load settings:", error);
       }
@@ -50,37 +54,39 @@
   }
 </script>
 
-<div class="space-y-4">
-  <FormControl label={t("settings.storageProvider")}>
-    <Select bind:value={storageSettings.provider}>
-      <option value="local">{t("settings.localFilesystem")}</option>
-      <option value="s3">{t("settings.amazonS3")}</option>
-      <option value="gcs">{t("settings.googleCloudStorage")}</option>
-      <option value="azure">{t("settings.azureBlobStorage")}</option>
-    </Select>
-  </FormControl>
-
-  {#if storageSettings.provider === "s3"}
-    <FormControl label={t("settings.s3Bucket")}>
-      <Input bind:value={storageSettings.s3_bucket} type="text" />
+<SettingsForm {loadState}>
+  <div class="space-y-4">
+    <FormControl label={t("settings.storageProvider")}>
+      <Select bind:value={storageSettings.provider}>
+        <option value="local">{t("settings.localFilesystem")}</option>
+        <option value="s3">{t("settings.amazonS3")}</option>
+        <option value="gcs">{t("settings.googleCloudStorage")}</option>
+        <option value="azure">{t("settings.azureBlobStorage")}</option>
+      </Select>
     </FormControl>
 
-    <FormControl label={t("settings.region")}>
-      <Input bind:value={storageSettings.s3_region} type="text" placeholder="us-east-1" />
-    </FormControl>
-
-    <div class="grid grid-cols-2 gap-4">
-      <FormControl label={t("settings.accessKeyId")}>
-        <Input bind:value={storageSettings.s3_access_key} type="text" />
+    {#if storageSettings.provider === "s3"}
+      <FormControl label={t("settings.s3Bucket")}>
+        <Input bind:value={storageSettings.s3_bucket} type="text" />
       </FormControl>
 
-      <FormControl label={t("settings.secretAccessKey")}>
-        <Input bind:value={storageSettings.s3_secret_key} type="password" />
+      <FormControl label={t("settings.region")}>
+        <Input bind:value={storageSettings.s3_region} type="text" placeholder="us-east-1" />
       </FormControl>
+
+      <div class="grid grid-cols-2 gap-4">
+        <FormControl label={t("settings.accessKeyId")}>
+          <Input bind:value={storageSettings.s3_access_key} type="text" />
+        </FormControl>
+
+        <FormControl label={t("settings.secretAccessKey")}>
+          <Input bind:value={storageSettings.s3_secret_key} type="password" />
+        </FormControl>
+      </div>
+    {/if}
+
+    <div class="flex justify-end pt-4">
+      <Button variant="primary" onclick={saveStorage}>{t("common.save")}</Button>
     </div>
-  {/if}
-
-  <div class="flex justify-end pt-4">
-    <Button variant="primary" onclick={saveStorage}>{t("common.save")}</Button>
   </div>
-</div>
+</SettingsForm>

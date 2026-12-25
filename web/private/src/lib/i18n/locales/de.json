@@ -370,6 +370,7 @@
     "savedMaxMindKeyMasked": "Gespeicherter Schlüssel: {masked}",
     "settingsSaved": "Einstellungen erfolgreich gespeichert",
     "failedToSaveSettings": "Einstellungen konnten nicht gespeichert werden",
+    "loadError": "Die Einstellungen konnten nicht geladen werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "manualUpdate": "Manuelles Datenbank-Update",
     "manualUpdateDescription": "Datenbank jetzt mit Ihrer gespeicherten Konfiguration aktualisieren",
     "updateNow": "Jetzt aktualisieren",

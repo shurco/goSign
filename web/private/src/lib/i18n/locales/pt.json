@@ -370,6 +370,7 @@
     "savedMaxMindKeyMasked": "Chave salva: {masked}",
     "settingsSaved": "Configurações salvas com sucesso",
     "failedToSaveSettings": "Falha ao salvar as configurações",
+    "loadError": "Falha ao carregar as configurações. Recarregue a página e tente novamente.",
     "manualUpdate": "Atualização manual do banco de dados",
     "manualUpdateDescription": "Atualize o banco agora usando a configuração salva",
     "updateNow": "Atualizar agora",

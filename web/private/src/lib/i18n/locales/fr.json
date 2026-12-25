@@ -370,6 +370,7 @@
     "savedMaxMindKeyMasked": "Clé enregistrée : {masked}",
     "settingsSaved": "Paramètres enregistrés avec succès",
     "failedToSaveSettings": "Échec de l’enregistrement des paramètres",
+    "loadError": "Échec du chargement des paramètres. Rechargez la page et réessayez.",
     "manualUpdate": "Mise à jour manuelle de la base",
     "manualUpdateDescription": "Mettre à jour la base maintenant avec la configuration enregistrée",
     "updateNow": "Mettre à jour",

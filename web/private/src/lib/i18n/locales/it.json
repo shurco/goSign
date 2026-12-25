@@ -370,6 +370,7 @@
     "savedMaxMindKeyMasked": "Chiave salvata: {masked}",
     "settingsSaved": "Impostazioni salvate con successo",
     "failedToSaveSettings": "Impossibile salvare le impostazioni",
+    "loadError": "Impossibile caricare le impostazioni. Ricarica la pagina e riprova.",
     "manualUpdate": "Aggiornamento manuale del database",
     "manualUpdateDescription": "Aggiorna ora il database usando la configurazione salvata",
     "updateNow": "Aggiorna ora",
