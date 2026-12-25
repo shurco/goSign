@@ -139,7 +139,7 @@ func TestTemplates_ForeignOrg(t *testing.T) {
 		}
 	}
 
-	senders := map[string]auth{"user": user, "key": app.asKey(t, testutil.User1.AccountID)}
+	senders := map[string]auth{"user": user, "key": app.asKey(t, testutil.User1.OrganizationID)}
 	before := app.templateData(t)
 	for name, sender := range senders {
 		for object, ids := range map[string][2]string{
@@ -292,7 +292,7 @@ func TestPublicSign_ForeignTemplate(t *testing.T) {
 	app.exec(t, `
 		INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order)
 		VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0')
-	`, document, fixtureTemplate, testutil.User1.AccountID)
+	`, document, fixtureTemplate, testutil.User1.OrganizationID)
 	app.exec(t, `INSERT INTO submitter (submission_id, name, slug) VALUES ($1, 'Signer', $2)`, document, slug)
 	app.exec(t, `UPDATE template SET archived_at = now() WHERE id = $1`, fixtureTemplate)
 

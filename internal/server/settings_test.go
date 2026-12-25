@@ -202,8 +202,8 @@ func TestAPIKeys_PerOrg(t *testing.T) {
 	if err := json.Unmarshal(got.Data, &created); err != nil || got.status != http.StatusCreated {
 		t.Fatalf("create key: %d %s", got.status, got.body)
 	}
-	if created.APIKey.AccountID != org {
-		t.Errorf("organization of the key = %q, want %s", created.APIKey.AccountID, org)
+	if created.APIKey.OrganizationID != org {
+		t.Errorf("organization of the key = %q, want %s", created.APIKey.OrganizationID, org)
 	}
 
 	for name, sender := range map[string]auth{"member": member, "home": home} {
@@ -268,7 +268,7 @@ func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	const path, body = "/v1/settings/email/templates", `{"subject":"stolen","content":"stolen"}`
 
 	before := app.settingsData(t)
-	for name, sender := range map[string]auth{"user": as(t, testutil.User1, ""), "key": app.asKey(t, testutil.User1.AccountID)} {
+	for name, sender := range map[string]auth{"user": as(t, testutil.User1, ""), "key": app.asKey(t, testutil.User1.OrganizationID)} {
 		for _, id := range []string{created.Template.ID, uuid.NewString(), "abc"} {
 			app.assertNotFound(t, name, sender, []settingsRequest{{http.MethodPut, path + "/" + id, body}, {http.MethodDelete, path + "/" + id, ""}})
 		}

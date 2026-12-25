@@ -42,7 +42,7 @@ func TestMembershipResolve(t *testing.T) {
 			t.Errorf("%s: %+v, %v, want pgx.ErrNoRows", name, got, err)
 		}
 	}
-	assertNone("server admin in a foreign organization", testutil.User1.AccountID, testutil.AdminUser.ID)
+	assertNone("server admin in a foreign organization", testutil.User1.OrganizationID, testutil.AdminUser.ID)
 	assertNone("unknown organization", uuid.NewString(), testutil.User1.ID)
 
 	exec(`UPDATE "user" SET archived_at = now() WHERE id = $1`, testutil.User2.ID)

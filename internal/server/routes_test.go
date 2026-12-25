@@ -211,9 +211,9 @@ func (a accessApp) sendForeign(t *testing.T, r foreignRequest, sender string, fo
 		path, body = strings.ReplaceAll(path, r.object, value), strings.ReplaceAll(body, r.object, value)
 	}
 	if rest, ok := strings.CutPrefix(body, `{"`); ok {
-		body = `{"organization_id":"` + id + `","account_id":"` + id + `","` + rest
+		body = `{"organization_id":"` + id + `","` + rest
 	}
-	path += "?organization_id=" + id + "&account_id=" + id
+	path += "?organization_id=" + id
 
 	got := a.send(t, r.stand.auth(t, sender), r.method, r.stand.fill(t, path, sender), r.stand.fill(t, body, sender), "X-Organization-ID", id)
 	if strings.Contains(got.body, foreign.mark) {

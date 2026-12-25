@@ -151,7 +151,7 @@ func TestCloneTemplate_IndependentPages(t *testing.T) {
 func TestCloneTemplate_NoPreview(t *testing.T) {
 	useDataDir(t)
 	app := newAccessApp(t)
-	key := app.asKey(t, testutil.User1.AccountID) // a key copies as well
+	key := app.asKey(t, testutil.User1.OrganizationID) // a key copies as well
 	id, page := app.newTemplate(t, key), uuid.NewString()
 	app.exec(t, `
 		UPDATE template SET schema = jsonb_build_array(jsonb_build_object('attachment_id', $2::text, 'name', 'one'),

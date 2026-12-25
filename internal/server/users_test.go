@@ -37,7 +37,7 @@ func TestMe_Shape(t *testing.T) {
 	}
 
 	home := app.me(t, as(t, testutil.User2, ""), http.MethodGet, "")["organization"].(map[string]any)
-	if home["id"] != testutil.User2.AccountID || home["role"] != "owner" || home["personal"] != true {
+	if home["id"] != testutil.User2.OrganizationID || home["role"] != "owner" || home["personal"] != true {
 		t.Errorf("at home: %v", home)
 	}
 	if admin := app.me(t, as(t, testutil.AdminUser, ""), http.MethodGet, ""); admin["server_admin"] != true {

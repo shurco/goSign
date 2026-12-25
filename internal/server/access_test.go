@@ -110,14 +110,14 @@ func TestSubmissionsBulk_OwnTemplate(t *testing.T) {
 		t.Errorf("bulk: %d %s, want two documents", got.status, got.body)
 	}
 	var own int
-	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM submission WHERE organization_id = $1`, testutil.AdminUser.AccountID).Scan(&own); err != nil || own != 2 {
+	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM submission WHERE organization_id = $1`, testutil.AdminUser.OrganizationID).Scan(&own); err != nil || own != 2 {
 		t.Errorf("documents in the organization = %d, %v, want 2", own, err)
 	}
 }
 
 func TestAPIKey_CreatesSigningLink(t *testing.T) {
 	app := newAccessApp(t)
-	org := testutil.AdminUser.AccountID // owns the template of the fixtures
+	org := testutil.AdminUser.OrganizationID // owns the template of the fixtures
 	const body = `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
 
 	var created struct {
@@ -147,7 +147,7 @@ func TestAPIKey_CreatesSigningLink(t *testing.T) {
 		t.Errorf("signer: %d %s, want the document without the id of the organization", public.status, public.body)
 	}
 
-	foreign := app.asKey(t, testutil.User1.AccountID)
+	foreign := app.asKey(t, testutil.User1.OrganizationID)
 	app.assert(t, foreign, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusNotFound, "not_found")
 }
 

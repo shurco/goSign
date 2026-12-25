@@ -84,7 +84,6 @@ func (r *SubmissionRepository) CreateSubmission(ctx context.Context, orgID strin
 }
 
 // GetSubmission returns a submission with derived status and signing mode.
-// AccountID is the organization of the submission.
 func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error) {
 	var (
 		sub         models.Submission
@@ -119,7 +118,7 @@ func (r *SubmissionRepository) GetSubmission(ctx context.Context, orgID, id stri
 		&sub.ID,
 		&sub.TemplateID,
 		&sub.CreatedByID,
-		&sub.AccountID,
+		&sub.OrganizationID,
 		&sub.Locale,
 		&signingMode,
 		&sub.CreatedAt,

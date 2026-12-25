@@ -209,7 +209,7 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	if err := orgQ.CreateOrganization(t.Context(), org, admin.ID); err != nil {
 		t.Fatalf("create organization: %v", err)
 	}
-	token, _, err := middleware.NewToken(middleware.TokenAccess, admin.ID, admin.AccountID, 1)
+	token, _, err := middleware.NewToken(middleware.TokenAccess, admin.ID, admin.OrganizationID, 1)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 
 	assertStatus := func(want int) {
 		t.Helper()
-		for _, path := range []string{"/organizations/" + admin.AccountID + "/switch", "/organizations/" + org.ID + "/switch"} {
+		for _, path := range []string{"/organizations/" + admin.OrganizationID + "/switch", "/organizations/" + org.ID + "/switch"} {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
 			resp, err := app.Test(req)

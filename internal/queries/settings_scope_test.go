@@ -16,13 +16,13 @@ import (
 func TestSettingsQueries_ForeignOrg(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	webhooks, keys, templates := NewWebhookQueries(pool), NewAPIKeyRepository(pool), &EmailTemplateQueries{Pool: pool}
-	owner, foreign := testutil.User1.AccountID, testutil.User2.AccountID
+	owner, foreign := testutil.User1.OrganizationID, testutil.User2.OrganizationID
 
-	hook := &models.Webhook{AccountID: foreign, URL: "https://hook.example", Events: []string{"*"}, Enabled: true}
+	hook := &models.Webhook{OrganizationID: foreign, URL: "https://hook.example", Events: []string{"*"}, Enabled: true}
 	if err := webhooks.CreateWebhook(t.Context(), owner, hook); err != nil {
 		t.Fatalf("create webhook: %v", err)
 	}
-	key := &models.APIKey{AccountID: foreign, Name: "ci", KeyHash: uuid.NewString(), Enabled: true, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	key := &models.APIKey{OrganizationID: foreign, Name: "ci", KeyHash: uuid.NewString(), Enabled: true, CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	if err := keys.Create(t.Context(), owner, key); err != nil {
 		t.Fatalf("create key: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 	if err := templates.CreateEmailTemplate(t.Context(), owner, template); err != nil {
 		t.Fatalf("create template: %v", err)
 	}
-	if hook.AccountID != owner || key.AccountID != owner || *template.OrganizationID != owner {
+	if hook.OrganizationID != owner || key.OrganizationID != owner || *template.OrganizationID != owner {
 		t.Error("the model chose the organization, want the parameter")
 	}
 
@@ -96,7 +96,7 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 // Nobody changes a system template through an organization, also with an empty one.
 func TestSystemEmailTemplate_ReadOnly(t *testing.T) {
 	q := &EmailTemplateQueries{Pool: testutil.NewTestDB(t)}
-	org := testutil.User1.AccountID
+	org := testutil.User1.OrganizationID
 	system, err := q.GetEmailTemplate(t.Context(), "", "invitation", "en")
 	if err != nil {
 		t.Fatalf("get system template: %v", err)
@@ -117,7 +117,7 @@ func TestSystemEmailTemplate_ReadOnly(t *testing.T) {
 
 func TestWebhook_MarkOwn(t *testing.T) {
 	q := NewWebhookQueries(testutil.NewTestDB(t))
-	org := testutil.User1.AccountID
+	org := testutil.User1.OrganizationID
 	hook := &models.Webhook{URL: "https://hook.example", Events: []string{"*"}, Enabled: true}
 	if err := q.CreateWebhook(t.Context(), org, hook); err != nil {
 		t.Fatalf("create webhook: %v", err)

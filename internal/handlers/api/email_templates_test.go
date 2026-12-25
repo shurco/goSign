@@ -145,8 +145,8 @@ func foreignAccountTemplate(t *testing.T) (*fiber.App, *EmailTemplateHandler, *q
 	emailQ := &queries.EmailTemplateQueries{Pool: pool}
 	h := NewEmailTemplateHandler(emailQ)
 
-	tpl := &models.EmailTemplate{Name: "foreign-account", Subject: "original", Content: "<p>original</p>"}
-	if err := emailQ.CreateEmailTemplate(t.Context(), testutil.User1.AccountID, tpl); err != nil {
+	tpl := &models.EmailTemplate{Name: "foreign-organization", Subject: "original", Content: "<p>original</p>"}
+	if err := emailQ.CreateEmailTemplate(t.Context(), testutil.User1.OrganizationID, tpl); err != nil {
 		t.Fatalf("create template: %v", err)
 	}
 
@@ -170,7 +170,7 @@ func TestUpdateEmailTemplate_ForeignAccount(t *testing.T) {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 	}
 
-	stored, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.AccountID, tpl.ID)
+	stored, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.OrganizationID, tpl.ID)
 	if err != nil {
 		t.Fatalf("get template: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestDeleteEmailTemplate_ForeignAccount(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
 	}
-	if _, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.AccountID, tpl.ID); err != nil {
+	if _, err := emailQ.GetEmailTemplateByID(t.Context(), testutil.User1.OrganizationID, tpl.ID); err != nil {
 		t.Errorf("template was deleted: %v", err)
 	}
 }

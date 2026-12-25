@@ -92,7 +92,7 @@ export interface OrganizationInvitation {
  */
 export interface APIKey {
   id: string;
-  account_id: string;
+  organization_id: string;
   name: string;
   enabled: boolean;
   last_used_at?: any /* time.Time */;
@@ -336,7 +336,7 @@ export const SubmissionStatusCancelled: SubmissionStatus = "cancelled";
 export interface Submission {
   id: string;
   template_id: string;
-  account_id?: string;
+  organization_id?: string;
   created_by_id?: string;
   status: SubmissionStatus;
   signing_mode: SigningMode;
@@ -709,7 +709,7 @@ export interface TrustCert {
  */
 export interface Webhook {
   id: string;
-  account_id: string;
+  organization_id: string;
   url: string;
   events: string[]; // ["submission.created", "submission.completed", etc.]
   enabled: boolean;

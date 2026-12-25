@@ -43,7 +43,7 @@ func (a accessApp) templates(t *testing.T, sender auth, query string) templateLi
 
 func TestTemplates_List(t *testing.T) {
 	app := newAccessApp(t)
-	key := app.asKey(t, testutil.User1.AccountID)
+	key := app.asKey(t, testutil.User1.OrganizationID)
 	want := app.newTemplate(t, key)
 	app.newTemplate(t, as(t, testutil.User2, ""))
 
@@ -70,7 +70,7 @@ func TestListTemplates_Paging(t *testing.T) {
 	app.exec(t, `
 		INSERT INTO template (slug, name, source, organization_id, schema, fields, submitters)
 		SELECT gen_random_uuid(), 'Lease', 'web', $1, '[]', '[]', '[]' FROM generate_series(1, $2)
-	`, testutil.User1.AccountID, total)
+	`, testutil.User1.OrganizationID, total)
 
 	for _, sort := range []string{"", "name", "created_at", "updated_at"} {
 		for _, order := range []string{"asc", "desc"} {
@@ -103,7 +103,7 @@ func TestListTemplates_Filters(t *testing.T) {
 		INSERT INTO template (slug, name, source, organization_id, schema, fields, submitters, category, tags)
 		SELECT gen_random_uuid(), n, 'web', $1, '[]', '[]', '[]', c, string_to_array(tags, ' ')
 		FROM (VALUES ('Lease', 'legal', 'rent home'), ('Lease 100%', 'business', 'rent'), ('Offer \ old', 'business', NULL)) v(n, c, tags)
-	`, testutil.User1.AccountID)
+	`, testutil.User1.OrganizationID)
 
 	for query, want := range map[string][]string{
 		"query=LEASE":                             {"Lease", "Lease 100%"},
@@ -157,7 +157,7 @@ func TestFavorites_List(t *testing.T) {
 
 func TestAPIKey_FavoritesSearch(t *testing.T) {
 	app := newAccessApp(t)
-	key := app.asKey(t, testutil.AdminUser.AccountID)
+	key := app.asKey(t, testutil.AdminUser.OrganizationID)
 
 	app.assert(t, key, http.MethodGet, "/v1/templates?favorites=true", "", http.StatusBadRequest, "validation_failed")
 	app.assert(t, key, http.MethodGet, "/v1/templates?favorites=false", "", http.StatusOK, "")

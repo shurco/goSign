@@ -5,7 +5,7 @@ import "time"
 // Webhook represents webhook endpoint for integrations
 type Webhook struct {
 	ID              string     `json:"id"`
-	AccountID       string     `json:"account_id"`
+	OrganizationID  string     `json:"organization_id"`
 	URL             string     `json:"url"`
 	Events          []string   `json:"events"` // ["submission.created", "submission.completed", etc.]
 	Secret          string     `json:"-"`      // signs the deliveries, never goes to a client
