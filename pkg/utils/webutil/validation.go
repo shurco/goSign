@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/gofiber/fiber/v3"
 )
 
 var validate *validator.Validate
@@ -19,6 +20,22 @@ func init() {
 	}); err != nil {
 		panic(err)
 	}
+}
+
+// BindJSON reads the JSON body of a request into v and checks its validate tags. An error is a 400.
+// prepare runs between the two, for example to trim what a person has typed. A body that is
+// read in another way has tags that nobody checks.
+func BindJSON(c fiber.Ctx, v any, prepare ...func()) error {
+	if err := c.Bind().JSON(v); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+	for _, f := range prepare {
+		f()
+	}
+	if err := ValidateStruct(v); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return nil
 }
 
 // ValidateStruct validates a struct using go-playground/validator

@@ -66,7 +66,7 @@ type CreateTemplateRequest struct {
 // @Router /v1/templates [post]
 func (h *TemplateHandler) Create(c fiber.Ctx) error {
 	var req CreateTemplateRequest
-	if err := parseAndValidateJSON(c, &req); err != nil {
+	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
 
@@ -121,7 +121,7 @@ func (h *TemplateHandler) Copy(c fiber.Ctx) error {
 		return err
 	}
 	var req CopyTemplateRequest
-	if err := parseAndValidateJSON(c, &req); err != nil {
+	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
 
@@ -180,8 +180,8 @@ func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
 	}
 
 	var req ValidateConditionsRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if err := field.ValidateConditions(req.Fields); err != nil {

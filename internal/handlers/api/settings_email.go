@@ -116,8 +116,8 @@ func checkEmailPatch(saved, patch map[string]any, hasPassword bool) error {
 // @Router /v1/server/settings/email [put]
 func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 	var req UpdateEmailRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if h.settingQueries == nil {

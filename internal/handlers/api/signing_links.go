@@ -100,7 +100,7 @@ type CreateSigningLinkResponse struct {
 // @Router /v1/signing-links [post]
 func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 	var req CreateSigningLinkRequest
-	if err := parseAndValidateJSON(c, &req); err != nil {
+	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
 
@@ -206,15 +206,4 @@ func (h *SigningLinkHandler) Create(c fiber.Ctx) error {
 		Links:        links,
 	}
 	return webutil.Response(c, fiber.StatusCreated, "signing_link_created", resp)
-}
-
-// parseAndValidateJSON is a small helper to keep handler code minimal.
-func parseAndValidateJSON(c fiber.Ctx, v any) error {
-	if err := c.Bind().JSON(v); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	if err := webutil.ValidateStruct(v); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
-	return nil
 }

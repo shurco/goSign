@@ -67,12 +67,8 @@ type SendRequest struct {
 // @Router /v1/submissions/send [post]
 func (h *SubmissionHandler) Send(c fiber.Ctx) error {
 	var req SendRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.SubmissionID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	orgID := authz.From(c).OrgID
@@ -120,12 +116,8 @@ type SubmitterBulkData struct {
 // @Router /v1/submissions/bulk [post]
 func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 	var req BulkCreateRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 	hasEmail := slices.ContainsFunc(req.Submitters, func(s SubmitterBulkData) bool { return s.Email != "" })
 	if hasEmail {
@@ -187,12 +179,8 @@ type ExpireRequest struct {
 // @Router /v1/submissions/expire [post]
 func (h *SubmissionHandler) Expire(c fiber.Ctx) error {
 	var req ExpireRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.SubmissionID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "submission_id is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if err := h.submissionService.Expire(c.Context(), authz.From(c).OrgID, req.SubmissionID); err != nil {

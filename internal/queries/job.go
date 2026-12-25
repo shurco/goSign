@@ -3,6 +3,10 @@ package queries
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,6 +16,7 @@ import (
 // Querier runs a statement. A pool and a transaction both fit.
 type Querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
@@ -25,11 +30,33 @@ type Job struct {
 	lockedUntil time.Time // tells two owners with the same attempt number apart, see ReturnJob
 }
 
-// JobStats shows whether the queue keeps up.
-type JobStats struct {
-	OldestOverdue time.Duration // how long the oldest due job waits, 0 if none does
-	Dead          int
+// ErrJobNotDead means that a job waits, runs or is done, so there is nothing to repeat.
+var ErrJobNotDead = errors.New("queries: the job is not dead")
+
+// JobInfo is what the administrator of the server sees of a job. The payload stays inside: it has
+// data of organizations.
+type JobInfo struct {
+	ID         string     `json:"id"`
+	Kind       string     `json:"kind"`
+	Status     string     `json:"status"`
+	Attempts   int        `json:"attempts"`
+	LastError  string     `json:"last_error"`
+	CreatedAt  time.Time  `json:"created_at"`
+	RunAt      time.Time  `json:"run_at"`
+	FinishedAt *time.Time `json:"finished_at"`
 }
+
+// overdueSQL is true for a job that could run at the time @now and that nobody runs.
+const overdueSQL = `status IN ('queued', 'running') AND run_at <= @now AND (status = 'queued' OR locked_until <= @now)`
+
+// jobLists are the lists of ListJobs: which jobs they have, and in which order. No other word is a list.
+var jobLists = map[string]struct{ where, order string }{
+	"dead":    {`status = 'dead'`, `finished_at DESC, id`},
+	"overdue": {overdueSQL, `run_at, id`}, // also those of a kind that no worker knows
+}
+
+// JobLists are the names of the lists.
+func JobLists() []string { return slices.Sorted(maps.Keys(jobLists)) }
 
 // JobQueries keeps the queue of jobs. The jobs belong to the server, not to an organization.
 //
@@ -128,10 +155,8 @@ func (q *JobQueries) OverdueKindsExcept(ctx context.Context, kinds []string, now
 	var other []string
 	err := q.q.QueryRow(ctx, `
 		SELECT array_agg(DISTINCT kind ORDER BY kind) FROM job
-		WHERE status IN ('queued', 'running') AND run_at <= $2
-			AND (status = 'queued' OR locked_until <= $2)
-			AND kind <> ALL(coalesce($1::text[], '{}'))
-	`, kinds, now).Scan(&other)
+		WHERE `+overdueSQL+` AND kind <> ALL(coalesce(@kinds::text[], '{}'))
+	`, pgx.NamedArgs{"now": now, "kinds": kinds}).Scan(&other)
 	return other, err
 }
 
@@ -144,19 +169,56 @@ func (q *JobQueries) DeleteFinishedJobs(ctx context.Context, doneBefore, deadBef
 	return err
 }
 
-// JobStats returns the state of the queue. A job is overdue when it could run and nobody runs it.
-func (q *JobQueries) JobStats(ctx context.Context, now time.Time) (JobStats, error) {
-	var (
-		stats JobStats
-		due   *time.Time
-	)
+// OldestOverdue tells how long the oldest job waits that could run and that nobody runs, 0 if there
+// is none.
+func (q *JobQueries) OldestOverdue(ctx context.Context, now time.Time) (time.Duration, error) {
+	var due *time.Time
 	err := q.q.QueryRow(ctx, `
-		SELECT
-			(SELECT count(*) FROM job WHERE status = 'dead'),
-			(SELECT min(CASE status WHEN 'queued' THEN run_at ELSE locked_until END) FROM job WHERE status IN ('queued', 'running'))
-	`).Scan(&stats.Dead, &due)
-	if due != nil {
-		stats.OldestOverdue = max(0, now.Sub(*due))
+		SELECT min(CASE status WHEN 'queued' THEN run_at ELSE locked_until END) FROM job WHERE status IN ('queued', 'running')
+	`).Scan(&due)
+	if due == nil {
+		return 0, err
 	}
-	return stats, err
+	return max(0, now.Sub(*due)), err
+}
+
+// ListJobs returns a page of a list of JobLists, and how many jobs the whole list has.
+func (q *JobQueries) ListJobs(ctx context.Context, list string, now time.Time, limit, offset int) (jobs []JobInfo, total int, err error) {
+	choice, ok := jobLists[list]
+	if !ok {
+		return nil, 0, fmt.Errorf("queries: there is no list of jobs %q", list)
+	}
+	args := pgx.NamedArgs{"now": now, "limit": limit, "offset": offset}
+	if err := q.q.QueryRow(ctx, `SELECT count(*) FROM job WHERE `+choice.where, args).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := q.q.Query(ctx, `
+		SELECT id, kind, status, attempts, COALESCE(last_error, ''), created_at, run_at, finished_at
+		FROM job WHERE `+choice.where+` ORDER BY `+choice.order+` LIMIT @limit OFFSET @offset
+	`, args)
+	if err != nil {
+		return nil, 0, err
+	}
+	jobs, err = pgx.CollectRows(rows, pgx.RowToStructByPos[JobInfo])
+	return jobs, total, err
+}
+
+// ReviveJob puts a dead job back as if it had never run. The id stays, so a receiver recognizes the
+// repetition. It gives pgx.ErrNoRows if there is no such job, and ErrJobNotDead: of two requests at
+// once only one puts the job back.
+func (q *JobQueries) ReviveJob(ctx context.Context, id string, now time.Time) error {
+	err := changeOne(ctx, q.q, `
+		UPDATE job SET status = 'queued', attempts = 0, run_at = $2, finished_at = NULL WHERE id = $1 AND status = 'dead'
+	`, id, now)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	var exists bool
+	if err := q.q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM job WHERE id = $1)`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return ErrJobNotDead
+	}
+	return pgx.ErrNoRows
 }

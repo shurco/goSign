@@ -34,7 +34,7 @@ var (
 // SignUp handles user registration
 func SignUp(c fiber.Ctx) error {
 	request := &models.SignUp{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -108,7 +108,7 @@ const absentUserHash = "$2a$10$bBeKwxz2WM2I.WssUom5QO2BRoQdDZSiW2FKH5zGArTJPURBn
 // SignIn handles user login with optional 2FA
 func SignIn(c fiber.Ctx) error {
 	request := &models.SignIn{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -179,8 +179,8 @@ func SignOut(c fiber.Ctx) error {
 	}
 
 	var req SignOutRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	services.RevokeRefreshToken(req.RefreshToken)
@@ -194,12 +194,8 @@ func RefreshToken(c fiber.Ctx) error {
 	}
 
 	var req RefreshRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
-	}
-
-	if req.RefreshToken == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "refresh_token is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	// Validate refresh token
@@ -249,7 +245,7 @@ func RefreshToken(c fiber.Ctx) error {
 // ForgotPassword handles password reset request
 func ForgotPassword(c fiber.Ctx) error {
 	request := &models.ForgotPassword{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 	ctx := c.Context()
@@ -270,7 +266,7 @@ func ForgotPassword(c fiber.Ctx) error {
 // ResetPassword handles password reset confirmation. It ends all sessions of the user.
 func ResetPassword(c fiber.Ctx) error {
 	request := &models.ResetPassword{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 

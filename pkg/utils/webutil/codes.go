@@ -30,6 +30,9 @@ const (
 	CodeEmailTemplateInvalid    = "email_template_invalid"
 	CodeEmailTemplateProtected  = "email_template_protected"
 	CodeDocumentClosed          = "document_closed"
+	CodeJobNotDead              = "job_not_dead"
+	CodeStorageSecretRequired   = "storage_secret_required"
+	CodeStorageFailed           = "storage_failed"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.

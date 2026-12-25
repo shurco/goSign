@@ -77,7 +77,7 @@ func TestServerSettings_Get(t *testing.T) {
 var secretSettings = []struct{ path, key, secret, set, change string }{
 	{"/email", "smtp", "smtp_pass", `{"smtp_pass":"hidden-secret"}`, `{"from_name":"new","smtp_pass":""}`},
 	{"/sms", "sms", "twilio_auth_token", `{"twilio_auth_token":"hidden-secret"}`, `{"twilio_account_sid":"new","twilio_auth_token":""}`},
-	{"/storage", "storage", "secret_access_key", `{"provider":"s3","secret_access_key":"hidden-secret"}`, `{"provider":"new"}`},
+	{"/storage", "storage", "secret_access_key", `{"provider":"s3","secret_access_key":"hidden-secret"}`, `{"provider":"local","region":"new"}`},
 	{"/geolocation", "geolocation", "maxmind_license_key", `{"maxmind_license_key":"hidden-secret"}`, `{"download_url":"new"}`},
 }
 

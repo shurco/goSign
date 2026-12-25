@@ -43,8 +43,8 @@ type TestEmailRequest struct {
 // @Router /v1/server/settings/email/test [post]
 func (h *SettingsHandler) TestEmail(c fiber.Ctx) error {
 	var req TestEmailRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	config, err := h.testConfig(c.Context(), req)

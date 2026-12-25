@@ -78,12 +78,8 @@ type ResendRequest struct {
 // @Router /v1/submitters/resend [post]
 func (h *SubmitterHandler) Resend(c fiber.Ctx) error {
 	var req ResendRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.SubmitterID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "submitter_id is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	orgID := authz.From(c).OrgID

@@ -72,7 +72,7 @@ it("tells that the license key is set, and an empty field keeps it", async () =>
 describe.each([
   ["smtp", Smtp, { smtp_host: "mail.example", smtp_port: "2525", from_name: "Acme" }],
   ["sms", Sms, { twilio_account_sid: "AC1", twilio_from_number: "+1" }],
-  ["storage", Storage, { provider: "s3", s3_bucket: "acme", s3_region: "eu-west-1" }],
+  ["storage", Storage, { provider: "s3", bucket: "acme", region: "eu-west-1" }],
   ["geolocation", Geolocation, { download_url: "https://example.com/db.mmdb" }]
 ])("%s", (_name, Page, saved) => {
   it("shows an error instead of the form when the settings do not load", async () => {

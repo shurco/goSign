@@ -17,6 +17,7 @@ type APIHandlers struct {
 	Templates      *api.TemplateHandler
 	Webhooks       *api.WebhookHandler
 	Settings       *api.SettingsHandler
+	Jobs           *api.JobHandler
 	APIKeys        *api.APIKeyHandler
 	Stats          *api.StatsHandler
 	Events         *api.EventHandler
@@ -140,6 +141,11 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Settings of the server (with stricter rate limiting)
 	if handlers.Settings != nil {
 		handlers.Settings.RegisterRoutes(strict("/server/settings"))
+	}
+
+	// Jobs of the server that did not run
+	if handlers.Jobs != nil {
+		handlers.Jobs.RegisterRoutes(protected("/server/jobs"))
 	}
 
 	// Settings of the organization (with stricter rate limiting)

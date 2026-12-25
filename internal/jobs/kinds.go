@@ -5,8 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // The kinds of jobs and what is in their payloads. A payload names people and documents by id: the
@@ -118,7 +117,7 @@ type WebhookEvent struct {
 // EnqueueWebhookEvent adds an event that happens now. Call it in the transaction of the change.
 func EnqueueWebhookEvent(ctx context.Context, q Querier, orgID, eventType string, data map[string]any) error {
 	return Enqueue(ctx, q, KindWebhookEvent, WebhookEvent{
-		EventID: uuid.NewString(), OrgID: orgID, Type: eventType, OccurredAt: time.Now(), Data: data,
+		EventID: uuid.NewV4().String(), OrgID: orgID, Type: eventType, OccurredAt: time.Now(), Data: data,
 	}, time.Time{})
 }
 

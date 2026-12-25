@@ -31,8 +31,8 @@ type UpdateGeolocationRequest struct {
 // @Router /v1/server/settings/geolocation [put]
 func (h *SettingsHandler) UpdateGeolocation(c fiber.Ctx) error {
 	var req UpdateGeolocationRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if h.settingQueries == nil {
@@ -104,11 +104,8 @@ const geoLite2SyncTimeout = 6 * time.Minute
 // @Router /v1/server/settings/geolocation/download [post]
 func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 	var req DownloadGeoLite2Request
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	if h.worker == nil {

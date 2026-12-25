@@ -477,6 +477,9 @@ This needs no login, because the link may be opened in another browser. All sess
 | `email_template_invalid` | Replacing the text of an email: it has a mistake. The message names it, with the line if there is one |
 | `email_template_protected` | Replacing or restoring an email for signing in: its text cannot be changed |
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
+| `job_not_dead` | Retry of a job that waits, runs or is done |
+| `storage_secret_required` | Checking or saving the storage: the address or the access key has changed, and the secret is missing |
+| `storage_failed` | Checking the storage: `data.error` has the step and the code of S3 |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
 

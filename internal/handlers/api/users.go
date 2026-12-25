@@ -59,16 +59,14 @@ func (h *UserHandler) GetCurrentUser(c fiber.Ctx) error {
 // @Router /v1/users/me [patch]
 func (h *UserHandler) UpdateCurrentUser(c fiber.Ctx) error {
 	var req models.UpdateProfile
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	if err := webutil.BindJSON(c, &req, func() {
+		trimSpace(req.FirstName)
+		trimSpace(req.LastName)
+	}); err != nil {
+		return err
 	}
 	if req == (models.UpdateProfile{}) {
 		return fiber.NewError(fiber.StatusBadRequest, "At least one field must be provided")
-	}
-	trimSpace(req.FirstName)
-	trimSpace(req.LastName)
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
 	if err := h.userQueries.UpdateProfile(c.Context(), authz.From(c).UserID, req); err != nil {
@@ -101,11 +99,8 @@ func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
 // @Router /v1/users/me/password [post]
 func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 	var req models.ChangePassword
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	principal := authz.From(c)
@@ -172,11 +167,8 @@ func (h *UserHandler) userWithPassword(c fiber.Ctx, given string) (*queries.User
 // @Router /v1/users/me/email [post]
 func (h *UserHandler) RequestEmailChange(c fiber.Ctx) error {
 	var req models.ChangeEmail
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-	if err := webutil.ValidateStruct(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 	ctx := c.Context()
 	if err := requires.Email(ctx); err != nil {

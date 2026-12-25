@@ -4,14 +4,11 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -113,7 +110,11 @@ func post(ctx context.Context, client *http.Client, address, secret string, p jo
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s: %w", req.URL.Hostname(), connectionError(err))
+		reason := netguard.Describe(err)
+		if errors.Is(reason, netguard.ErrForbidden) {
+			reason = jobs.Permanent(reason)
+		}
+		return fmt.Errorf("%s: %w", req.URL.Hostname(), reason)
 	}
 	_ = resp.Body.Close()
 
@@ -127,23 +128,6 @@ func post(ctx context.Context, client *http.Client, address, secret string, p jo
 	default:
 		return fmt.Errorf("the receiver answered %d", resp.StatusCode)
 	}
-}
-
-// connectionError replaces the text of Go, which has the address and what its host resolved to.
-func connectionError(err error) error {
-	if errors.Is(err, netguard.ErrForbidden) {
-		return jobs.Permanent(netguard.ErrForbidden)
-	}
-	if failure, ok := errors.AsType[*url.Error](err); ok && failure.Timeout() {
-		return fmt.Errorf("no answer in %s", webhookTimeout)
-	}
-	if _, ok := errors.AsType[*net.DNSError](err); ok {
-		return errors.New("the name of the host cannot be resolved")
-	}
-	if _, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
-		return errors.New("the certificate is not valid")
-	}
-	return errors.New("the connection failed")
 }
 
 // sign returns the HMAC-SHA256 of the body in hex.

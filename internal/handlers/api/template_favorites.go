@@ -26,12 +26,8 @@ func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
 	var req struct {
 		TemplateID string `json:"template_id" validate:"required"`
 	}
-	if err := c.Bind().JSON(&req); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Invalid request body", nil)
-	}
-
-	if req.TemplateID == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "template_id is required", nil)
+	if err := webutil.BindJSON(c, &req); err != nil {
+		return err
 	}
 
 	// Add to favorites

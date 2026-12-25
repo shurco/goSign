@@ -101,7 +101,7 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 ### Email
 
-The worker sends the emails, so keep it running next to the server. Without it they wait in the database. If the mail server is down or refuses the settings, the worker tries again up to six times within about 31 hours.
+The worker sends the emails, so keep it running next to the server. Without it they wait in the database. If the mail server is down or refuses the settings, the worker tries again up to six times within about 31 hours. After that a server administrator can list the failed emails and send them again, see `/v1/server/jobs` in the [API](#api).
 
 Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset, a change of the email address and invitations to an organization answer `503`.
 
@@ -592,10 +592,12 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/server/settings/email/test`, `/sms/test`, `/storage/test` | Try the settings |
 | DELETE | `/v1/server/settings/geolocation/maxmind-key` | Delete the MaxMind license key |
 | POST | `/v1/server/settings/geolocation/download` | Update the GeoLite2 database now |
+| GET | `/v1/server/jobs?status=&limit=&offset=` | Emails, SMS and webhooks that failed for good (`dead`, the default) or that wait and nobody sends (`overdue`), with the reason. For server administrators only |
+| POST | `/v1/server/jobs/:id/retry` | Send a dead one again. `409` if it is not dead |
 | GET | `/v1/events` | Recent events |
 | GET | `/v1/stats` | Dashboard counters |
 | POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |
-| GET | `/health` | State of the server and the worker |
+| GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 
 To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 

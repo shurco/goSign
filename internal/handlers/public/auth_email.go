@@ -17,7 +17,7 @@ import (
 // VerifyEmail handles email verification
 func VerifyEmail(c fiber.Ctx) error {
 	request := &models.EmailLink{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
@@ -48,7 +48,7 @@ func VerifyEmail(c fiber.Ctx) error {
 // user and tells the old address. The link is the only proof: it may be opened in another browser.
 func ChangeEmail(c fiber.Ctx) error {
 	request := &models.EmailLink{}
-	if err := parseAndValidate(c, request); err != nil {
+	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 

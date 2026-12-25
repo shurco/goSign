@@ -44,7 +44,6 @@ type Config struct {
 	Provider string            // local, s3, gcs, azure
 	Bucket   string            // bucket/container name
 	Region   string            // region (for cloud storage)
-	Endpoint string            // custom endpoint (for MinIO, etc.)
-	BasePath string            // base path (for local)
+	Endpoint string            // URL of MinIO or another S3-compatible storage, empty for AWS
 	Options  map[string]string // additional options
 }

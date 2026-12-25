@@ -203,7 +203,7 @@ func TestWebhook_SecretNeverListed(t *testing.T) {
 		secrets = append(secrets, hook.Secret)
 
 		for _, r := range []settingsRequest{
-			{http.MethodGet, path, ""}, {http.MethodGet, path + "/" + hook.ID, ""},
+			{http.MethodGet, path, ""}, // more requests would reach the limit of ten in a minute
 			{http.MethodPut, path + "/" + hook.ID, `{"url":"https://hook.example","events":["*"]}`},
 		} {
 			got := app.send(t, owner, r.method, r.path, r.body)
