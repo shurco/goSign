@@ -27,10 +27,10 @@ var noOrganization = map[string][]string{
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
 		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo",
 		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
-		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken", "UserQueries.HasRecentEmailVerificationToken",
+		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
 		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
-		"UserQueries.HasRecentPasswordResetToken", "UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
+		"UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
 		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA",
 	},
 	"finds the organization of a user": {
@@ -42,6 +42,9 @@ var noOrganization = map[string][]string{
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",
+	},
+	"the job of an invitation has only its id": {
+		"OrganizationQueries.RenewInvitationToken", "OrganizationQueries.UndoInvitationToken",
 	},
 	"a blob belongs to a template only after CreateStorageAttachment": {"TemplateQueries.CreateStorageBlob"},
 }

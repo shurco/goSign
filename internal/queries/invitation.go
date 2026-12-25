@@ -29,19 +29,67 @@ func lowerEmail(expr string) string {
 const openInvitation = `i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
 		AND o.id = i.organization_id AND o.archived_at IS NULL`
 
-// CreateOrganizationInvitation stores the invitation and fills its other fields. An earlier one
-// for the address, whatever has become of it, is replaced: its link stops working. It gives
-// pgx.ErrNoRows if there is no such organization or it is archived.
-func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, orgID string, invitation *models.OrganizationInvitation) error {
-	return q.QueryRow(ctx, `
-		INSERT INTO organization_invitation (organization_id, email, role, token_hash, expires_at, invited_by_id)
-		SELECT id, `+lowerEmail("$2")+`, $3, $4, $5, $6 FROM organization WHERE id = $1 AND archived_at IS NULL
-		ON CONFLICT (organization_id, email) DO UPDATE
-		SET role = EXCLUDED.role, token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at,
-		    invited_by_id = EXCLUDED.invited_by_id, created_at = now(), accepted_at = NULL
-		RETURNING id, organization_id, email, created_at
-	`, orgID, invitation.Email, invitation.Role, hashToken(invitation.Token), invitation.ExpiresAt, invitation.InvitedByID,
-	).Scan(&invitation.ID, &invitation.OrganizationID, &invitation.Email, &invitation.CreatedAt)
+// CreateOrganizationInvitation stores the invitation and fills its other fields. It has no link
+// until RenewInvitationToken makes one. An open invitation for the address is changed, and its link
+// works until then. One that was accepted or has expired is replaced. It gives pgx.ErrNoRows if
+// there is no such organization or it is archived. inTx is called last: an error of it undoes
+// everything.
+func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, orgID string, invitation *models.OrganizationInvitation, inTx func(tx Querier) error) error {
+	return pgx.BeginFunc(ctx, q.Pool, func(tx pgx.Tx) error {
+		// No token has a hash that begins with "unsent".
+		err := tx.QueryRow(ctx, `
+			INSERT INTO organization_invitation AS i (organization_id, email, role, token_hash, expires_at, invited_by_id)
+			SELECT id, `+lowerEmail("$2")+`, $3, 'unsent:' || gen_random_uuid(), $4, $5 FROM organization WHERE id = $1 AND archived_at IS NULL
+			ON CONFLICT (organization_id, email) DO UPDATE
+			SET id = CASE WHEN i.accepted_at IS NULL AND i.expires_at > now() THEN i.id ELSE gen_random_uuid() END,
+			    token_hash = CASE WHEN i.accepted_at IS NULL AND i.expires_at > now() THEN i.token_hash ELSE EXCLUDED.token_hash END,
+			    role = EXCLUDED.role, expires_at = EXCLUDED.expires_at,
+			    invited_by_id = EXCLUDED.invited_by_id, created_at = now(), accepted_at = NULL
+			RETURNING id, organization_id, email, created_at
+		`, orgID, invitation.Email, invitation.Role, invitation.ExpiresAt, invitation.InvitedByID,
+		).Scan(&invitation.ID, &invitation.OrganizationID, &invitation.Email, &invitation.CreatedAt)
+		if err != nil {
+			return err
+		}
+		return inTx(tx)
+	})
+}
+
+// InvitationLink is what the email of an invitation needs.
+type InvitationLink struct {
+	Email, OrganizationName string
+	Locale                  string // of the organization
+	Token                   string
+
+	previousHash string
+}
+
+// RenewInvitationToken makes a new link for the invitation. The one before stops working. It gives
+// ErrInvitationInvalid if the invitation is not open any more.
+func (q *OrganizationQueries) RenewInvitationToken(ctx context.Context, invitationID string) (*InvitationLink, error) {
+	token, err := generateSecureToken(32)
+	if err != nil {
+		return nil, err
+	}
+	link := InvitationLink{Token: token}
+	err = q.QueryRow(ctx, `
+		UPDATE organization_invitation i SET token_hash = $2
+		FROM organization o
+		WHERE i.id = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
+		  AND o.id = i.organization_id AND o.archived_at IS NULL
+		RETURNING i.email, o.name, o.locale, old.token_hash
+	`, invitationID, hashToken(token)).Scan(&link.Email, &link.OrganizationName, &link.Locale, &link.previousHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrInvitationInvalid
+	}
+	return &link, err
+}
+
+// UndoInvitationToken makes the link before this one work again: the email with this one was not sent.
+func (q *OrganizationQueries) UndoInvitationToken(ctx context.Context, invitationID string, link *InvitationLink) error {
+	_, err := q.Exec(ctx, `UPDATE organization_invitation SET token_hash = $3 WHERE id = $1 AND token_hash = $2`,
+		invitationID, hashToken(link.Token), link.previousHash)
+	return err
 }
 
 // GetOrganizationInvitation returns what the holder of the token may see. It gives ErrInvitationInvalid.

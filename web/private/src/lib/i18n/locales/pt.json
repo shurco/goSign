@@ -601,8 +601,7 @@
     "memberDescription": "Pode criar e editar documentos",
     "adminDescription": "Pode gerenciar membros e configurações da organização",
     "alreadyMember": "Esta pessoa já é membro da organização",
-    "emailNotConfigured": "Ninguém foi convidado: o e-mail não está configurado no servidor. Contacte o administrador.",
-    "emailNotSent": "Ninguém foi convidado: não foi possível enviar o e-mail. Tente mais tarde."
+    "emailNotConfigured": "Ninguém foi convidado: o e-mail não está configurado no servidor. Contacte o administrador."
   },
   "invite": {
     "title": "Convite",

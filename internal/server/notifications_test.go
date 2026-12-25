@@ -2,18 +2,10 @@ package server
 
 import (
 	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v3"
-
-	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -56,40 +48,6 @@ func TestInitNotificationService_Email(t *testing.T) {
 		t.Fatalf("remove provider: %v", err)
 	}
 	assertCanSend("no provider", true)
-}
-
-// A new installation has only the seeded settings: sign-up must refuse, not leave an unverified account.
-func TestSignUp_SeededEmailSettings(t *testing.T) {
-	pool := testutil.NewTestDB(t)
-	prev := queries.DB
-	queries.New(pool)
-	service := initNotificationService(queries.NewSettingQueries(pool))
-	public.SetAuthMailer(services.NewAuthMailer(service, "https://app.example.com"))
-	t.Cleanup(func() {
-		queries.DB = prev
-		public.SetAuthMailer(&services.AuthMailer{})
-	})
-
-	app := fiber.New()
-	app.Post("/", public.SignUp)
-	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(
-		`{"email":"new@example.com","password":"SecureP@ss1","first_name":"New","last_name":"User"}`))
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := app.Test(req, testutil.WaitForHandler)
-	if err != nil {
-		t.Fatalf("app.Test: %v", err)
-	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatalf("read body: %v", err)
-	}
-
-	if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(body), "Email is not configured. Contact the administrator.") {
-		t.Errorf("got %d %s, want 503 Email is not configured", resp.StatusCode, body)
-	}
-	if _, err := queries.DB.GetUserByEmail(t.Context(), "new@example.com"); err == nil {
-		t.Error("user was created")
-	}
 }
 
 func TestInitNotificationService_SMS(t *testing.T) {

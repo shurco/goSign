@@ -273,7 +273,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)
 	owner = sessionFrom(t, app.switchTo(t, owner, org))
 	doc := app.newDocument(t, owner.auth(), fixtureTemplate, 3)
-	token := app.invite(t, app.useMailbox(t), owner.auth(), testutil.AdminUser.Email, "admin")
+	token := app.invite(t, app.useMail(t), owner.auth(), testutil.AdminUser.Email, "admin")
 
 	path := organizationsPath + "/" + org
 	app.assert(t, member.auth(), http.MethodDelete, path, "", http.StatusForbidden, "forbidden")

@@ -47,13 +47,17 @@ func NewJobQueries(q Querier) *JobQueries {
 }
 
 // AddJob puts a job into the queue. A second job with the same kind and dedupKey is skipped
-// without an error. An empty dedupKey turns this off.
-func (q *JobQueries) AddJob(ctx context.Context, kind string, payload []byte, dedupKey string, runAt time.Time) error {
+// without an error. An empty dedupKey turns this off. With a window the second one replaces the
+// first if that is older than the window and not running. It gets an id of its own.
+func (q *JobQueries) AddJob(ctx context.Context, kind string, payload []byte, dedupKey string, window time.Duration, runAt time.Time) error {
 	_, err := q.q.Exec(ctx, `
 		INSERT INTO job (kind, payload, dedup_key, run_at)
 		VALUES ($1, $2, NULLIF($3, ''), $4)
-		ON CONFLICT (kind, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
-	`, kind, payload, dedupKey, runAt)
+		ON CONFLICT (kind, dedup_key) WHERE dedup_key IS NOT NULL DO UPDATE
+		SET id = DEFAULT, payload = EXCLUDED.payload, status = 'queued', attempts = 0, run_at = EXCLUDED.run_at,
+			last_error = NULL, created_at = now(), finished_at = NULL
+		WHERE $5::interval > '0' AND job.created_at <= now() - $5::interval AND job.status <> 'running'
+	`, kind, payload, dedupKey, runAt, window)
 	return err
 }
 

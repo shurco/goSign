@@ -14,18 +14,15 @@ import (
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 )
-
-type stubMailer struct{}
-
-func (stubMailer) Ready() bool                         { return true }
-func (stubMailer) SendInvitation(_, _, _ string) error { return nil }
 
 func TestMemberHandler_OrganizationMembersAndInvite(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	orgQ := queries.NewOrganizationQueries(pool)
-	h := NewMemberHandler(orgQ, stubMailer{})
+	h := NewMemberHandler(orgQ)
 	useDB(t, pool)
+	mailbox.Use(t, pool, nil)
 
 	ctx := context.Background()
 

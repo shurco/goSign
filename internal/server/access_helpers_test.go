@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 	"github.com/shurco/gosign/pkg/notification"
 )
 
@@ -103,22 +103,10 @@ func (a accessApp) assert(t *testing.T, sender auth, method, path, body string, 
 	}
 }
 
-// useSMTP starts a mail server for the emails that go through mail.Send.
-func (a accessApp) useSMTP(t *testing.T) *testutil.SMTPServer {
+// useMail gives the app a mail server and runs its jobs when the test asks for the emails.
+func (a accessApp) useMail(t *testing.T) *mailbox.Mailbox {
 	t.Helper()
-
-	server := testutil.StartSMTP(t, &testutil.SMTPServer{TLS: "none"})
-	a.exec(t, `UPDATE setting SET value = jsonb_build_object('smtp_host', '127.0.0.1', 'smtp_port', $1::text,
-		'smtp_tls', 'none', 'smtp_auth', 'none', 'from_email', 'from@example.com') WHERE key = 'smtp'`, strconv.Itoa(server.Port))
-	return server
-}
-
-// useMail takes the emails of both ways to send them.
-func (a accessApp) useMail(t *testing.T) {
-	t.Helper()
-
-	a.useMailbox(t)
-	a.useSMTP(t)
+	return mailbox.Use(t, a.pool, nil)
 }
 
 // organization creates an organization of User1 where User2 has the role.

@@ -8,14 +8,13 @@ import (
 	"testing"
 
 	"github.com/shurco/gosign/internal/config"
-	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 )
 
-const testAppURL = "https://app.example.com"
+const testAppURL = mailbox.AppURL
 
 // testDeps returns deps of an app on a test database, and puts back after the test
 // the globals that newApp sets.
@@ -26,9 +25,13 @@ func testDeps(t *testing.T) deps {
 	prev := queries.DB
 	t.Cleanup(func() {
 		queries.DB = prev
-		public.SetAuthMailer(&services.AuthMailer{})
 		middleware.SetAPIKeyValidator(nil)
 	})
+
+	// It stays: finished documents are built in the background, also after the end of the test.
+	if config.Data().AppURL != testAppURL {
+		config.Data().AppURL = testAppURL
+	}
 
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
