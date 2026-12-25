@@ -6,6 +6,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -54,14 +55,14 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 	}
 
 	// Ensure we have an absolute base URL stored for QR codes in the certificate.
-	baseURL := fmt.Sprintf("%s://%s", c.Protocol(), c.Get("Host"))
+	baseURL := config.Data().BaseURL(c.BaseURL())
 	_, _ = h.pool.Exec(c.Context(), `
 		UPDATE submission
 		SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{public_base_url}', to_jsonb($2::text), true),
 		    updated_at = NOW()
 		WHERE id = $1
 		  AND organization_id = $3
-		  AND COALESCE(preferences->>'public_base_url', '') = ''
+		  AND COALESCE(preferences->>'public_base_url', '') NOT LIKE 'http%' -- older versions stored HTTP/1.1://
 	`, submissionID, baseURL, orgID)
 
 	path, err := h.completedDoc.EnsureCompletedPDF(c.Context(), submissionID)
