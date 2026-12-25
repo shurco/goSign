@@ -82,9 +82,9 @@ func deliverWebhook(client *http.Client) func(context.Context, jobs.Job, jobs.We
 		case sent == nil:
 			result = hooks.MarkTriggered(context.WithoutCancel(ctx), p.OrgID, p.WebhookID)
 		case errors.Is(sent, errGone):
-			result = hooks.MarkFailed(ctx, p.OrgID, p.WebhookID, 1)
+			result = hooks.MarkFailed(context.WithoutCancel(ctx), p.OrgID, p.WebhookID, 1)
 		case ctx.Err() == nil && jobs.IsFinal(job, sent): // a worker that stops gives the attempt back
-			result = hooks.MarkFailed(ctx, p.OrgID, p.WebhookID, webhookDisableAfter)
+			result = hooks.MarkFailed(context.WithoutCancel(ctx), p.OrgID, p.WebhookID, webhookDisableAfter)
 		}
 		if result != nil {
 			logging.Log.Error().Err(result).Str("webhook_id", p.WebhookID).Msg("Failed to record the result of a webhook")

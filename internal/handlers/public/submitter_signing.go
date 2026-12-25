@@ -313,7 +313,7 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	}
 
 	ctx := c.Context()
-	sendEmail := canSend(mail.Ready(ctx))
+	emailReady, settingsErr := mail.Ready(ctx)
 	err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
 		var newAddressAt *time.Time
 		job := jobs.Mail{Template: "invitation"}
@@ -328,7 +328,7 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 			  AND `+queries.UnfinishedSignerSQL+`
 			RETURNING s.id, doc.organization_id, CASE WHEN old.email IS DISTINCT FROM s.email THEN s.updated_at END
 		`, slug, req.Name, req.Email).Scan(&job.SignerID, &job.OrgID, &newAddressAt)
-		if err != nil || !sendEmail {
+		if err != nil || !canSend(emailReady, settingsErr) {
 			return err
 		}
 		if newAddressAt != nil {
@@ -342,6 +342,9 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to update submitter")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to update submitter", nil)
+	}
+	if settingsErr != nil {
+		warnSettings(settingsErr)
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "updated", map[string]any{"slug": slug})

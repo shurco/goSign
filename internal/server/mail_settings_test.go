@@ -36,10 +36,18 @@ func TestComplete_SettingsBroken(t *testing.T) {
 			app.exec(t, `UPDATE submitter SET phone = '+15550101' WHERE id = $1`, doc.Links[0].ID)
 			app.exec(t, state.broken)
 
+			log := captureLog(t)
 			for _, signer := range doc.Links {
+				if strings.Contains(log.String(), "queued anyway") {
+					t.Errorf("the log warns before the last signature: %s", log)
+				}
 				if got := app.sign(t, signer.Slug, "complete"); got.status != http.StatusOK {
 					t.Fatalf("complete: %d %s", got.status, got.body)
 				}
+			}
+
+			if got := strings.Count(log.String(), "queued anyway"); got != 1 {
+				t.Errorf("%d warnings, want one: %s", got, log)
 			}
 
 			app.exec(t, state.repaired)

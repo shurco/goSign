@@ -64,6 +64,9 @@ func TestWorker_SaveRepeated(t *testing.T) {
 			if got := strings.Count(log.String(), "A job failed"); got != tt.logged {
 				t.Errorf("the failure is logged %d times, want %d:\n%s", got, tt.logged, log)
 			}
+			if got := strings.Count(log.String(), "cannot be saved yet"); got != 1 {
+				t.Errorf("three failed tries to save are logged %d times, want once:\n%s", got, log)
+			}
 		})
 	}
 }

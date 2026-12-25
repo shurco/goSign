@@ -248,3 +248,15 @@ func TestService_ClosedDocument(t *testing.T) {
 		})
 	}
 }
+
+// The last signer can decline while the document is being sent: the lock does not stop that.
+func TestService_SendAfterLastDecline(t *testing.T) {
+	for _, mode := range []models.SigningMode{models.SigningModeSequential, models.SigningModeParallel} {
+		repo := newMockRepository()
+		repo.submissions["d"] = &models.Submission{ID: "d", SigningMode: mode, Status: models.SubmissionStatusInProgress}
+		repo.submitters["a"] = &models.Submitter{ID: "a", SubmissionID: "d", Email: "a@example.com", Status: models.SubmitterStatusCompleted}
+		repo.submitters["b"] = &models.Submitter{ID: "b", SubmissionID: "d", Email: "b@example.com", Status: models.SubmitterStatusDeclined}
+
+		assert.ErrorIs(t, NewService(repo, inviteNobody, publishNothing).Send(t.Context(), "org", "d"), ErrClosed, mode)
+	}
+}

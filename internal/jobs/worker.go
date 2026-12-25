@@ -140,7 +140,7 @@ func (w *worker) runJobs(ctx, work context.Context) {
 // runNext runs one job. It returns false if none is due.
 //
 // A kind without a handler is never taken: during an update an old worker can meet a job of the
-// new version. Such a job waits, loses no attempt and shows up as overdue in /health.
+// new version. Such a job waits, loses no attempt and makes /health answer "delayed".
 func (w *worker) runNext(work context.Context) bool {
 	now := w.now()
 	leaseEnd := now.Add(lease)
@@ -154,7 +154,7 @@ func (w *worker) runNext(work context.Context) bool {
 
 	result := w.call(work, job)
 
-	err = w.save(work, leaseEnd, w.outcome(job, result, work.Err() != nil))
+	err = w.save(work, job, leaseEnd, w.outcome(job, result, work.Err() != nil))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		logJob(logging.Log.Warn(), job).Msg("The result of a job changed nothing: another worker has the job, or an earlier try saved it")
@@ -218,18 +218,22 @@ func (w *worker) outcome(job Job, result error, aborted bool) func(context.Conte
 
 // save repeats write while the database fails: a lost result would run the job again, and send
 // its email twice. It gives up when the lease ends, or saveTimeout after work has ended.
-func (w *worker) save(work context.Context, leaseEnd time.Time, write func(context.Context) error) error {
+func (w *worker) save(work context.Context, job Job, leaseEnd time.Time, write func(context.Context) error) error {
 	limit, cancel := context.WithCancel(context.WithoutCancel(work))
 	defer cancel()
 	stop := context.AfterFunc(work, func() { time.AfterFunc(w.saveTimeout, cancel) })
 	defer stop()
 
-	for {
+	for logged := false; ; {
 		ctx, done := context.WithTimeout(limit, w.saveTimeout)
 		err := write(ctx)
 		done()
 		if err == nil || errors.Is(err, pgx.ErrNoRows) || !w.now().Before(leaseEnd) {
 			return err
+		}
+		if !logged {
+			logJob(logging.Log.Warn().Err(err), job).Msg("The result of a job cannot be saved yet, trying again")
+			logged = true
 		}
 		select {
 		case <-limit.Done():
