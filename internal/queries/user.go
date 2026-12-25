@@ -10,10 +10,16 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/models"
 )
+
+// ErrEmailTaken means that a user, maybe an archived one, has the address, see lowerEmail.
+var ErrEmailTaken = errors.New("queries: the email is taken")
+
+const uniqueViolation = "23505" // the code of PostgreSQL
 
 // UserQueries handles user-related database operations
 type UserQueries struct {
@@ -64,7 +70,7 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 }
 
 // CreateUser creates a new user who owns a personal organization.
-// The first user becomes the server admin with a verified email.
+// The first user becomes the server admin with a verified email. It gives ErrEmailTaken.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
 	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "")
 }
@@ -103,6 +109,9 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 		VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
 		RETURNING email_verified_at, session_version
 	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt, &sessionVersion)
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
+		return nil, ErrEmailTaken
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
@@ -150,7 +159,7 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 	}, nil
 }
 
-// GetUserByEmail retrieves user by email
+// GetUserByEmail retrieves user by email, see lowerEmail
 func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
@@ -158,7 +167,7 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret, 
 		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
-		WHERE email = $1 AND archived_at IS NULL
+		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
 		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
@@ -224,7 +233,7 @@ func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
 	tag, err := q.pool.Exec(ctx, `
 		UPDATE "user"
 		SET role = $2, email_verified = true, email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
-		WHERE email = $1 AND archived_at IS NULL
+		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email, models.UserRoleAdmin)
 	if err != nil {
 		return fmt.Errorf("failed to promote user: %w", err)

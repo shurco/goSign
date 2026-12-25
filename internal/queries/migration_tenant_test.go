@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -157,6 +158,28 @@ func TestTenantUp_Invitations(t *testing.T) {
 	}
 	if invitation.Email != "by bob@example.com" {
 		t.Errorf("old link opens the invitation of %s", invitation.Email)
+	}
+}
+
+// The old version kept the case of the address, and an organization could invite one person twice.
+func TestTenantUp_InvitationsCase(t *testing.T) {
+	db := newOldDB(t)
+	db.person("alice")
+	db.org("acme", "alice's account")
+	db.org("others", "alice's account")
+	for _, invitation := range []struct{ name, org, email string }{
+		{"first", "acme", "bob@example.com"}, {"newest", "acme", "Bob@Example.com"}, {"other", "others", "BOB@example.com"},
+	} {
+		db.invitation(invitation.name, invitation.org, "alice's account")
+		db.exec(`UPDATE organization_invitation SET email = $2, created_at = $3 WHERE id = $1`, db.id(invitation.name), invitation.email, db.at())
+	}
+
+	db.up()
+
+	db.assertPairs("addresses", map[string]string{"newest": "bob@example.com", "other": "bob@example.com"},
+		`SELECT id::text, email FROM organization_invitation`)
+	if want := "tenant migration: 1 older invitation(s) to the same address deleted"; !slices.Contains(db.warnings, want) {
+		t.Errorf("warnings = %q, want %q", db.warnings, want)
 	}
 }
 

@@ -225,7 +225,7 @@ func TestPromoteToAdmin(t *testing.T) {
 	createTestUser(t, q, "first@example.com")
 	user := createTestUser(t, q, "second@example.com")
 
-	if err := q.PromoteToAdmin(t.Context(), user.Email); err != nil {
+	if err := q.PromoteToAdmin(t.Context(), "Second@Example.com"); err != nil {
 		t.Fatalf("promote: %v", err)
 	}
 	assertStoredAccess(t, q, user.Email, models.UserRoleAdmin, true)
@@ -235,8 +235,8 @@ func TestPromoteToAdmin(t *testing.T) {
 		t.Fatalf("archive user: %v", err)
 	}
 
-	// Sign-in and sign-up compare addresses exactly and skip archived users.
-	for _, email := range []string{"nobody@example.com", "Second@example.com", archived.Email} {
+	// Sign-in skips archived users too.
+	for _, email := range []string{"nobody@example.com", archived.Email} {
 		if err := q.PromoteToAdmin(t.Context(), email); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("promote %s: err = %v, want pgx.ErrNoRows", email, err)
 		}

@@ -298,3 +298,46 @@ func TestAuth_ErrorCodes(t *testing.T) {
 	}
 	app.assert(t, auth{}, http.MethodGet, "/v1/auth/verify-email?token="+unknown, "", http.StatusBadRequest, "token_invalid")
 }
+
+// An invitation stores the address in lower case, so two spellings of it must not be two people.
+func TestAccount_AddressCase(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	mail := app.useMailbox(t)
+	signUp := func(email string) answer {
+		return app.send(t, auth{}, http.MethodPost, "/v1/auth/signup", `{"email":"`+email+`","password":"SecureP@ss1","first_name":"New","last_name":"User"}`)
+	}
+
+	if got := signUp("Ann@Example.com"); got.status != http.StatusOK {
+		t.Fatalf("sign up: %d %s", got.status, got.body)
+	}
+	for _, email := range []string{"ann@example.com", "Ann@Example.com", "USER1@gosign.local"} {
+		if got := signUp(email); got.status != http.StatusBadRequest || got.Code != "email_taken" {
+			t.Errorf("sign up as %s: %d %s, want email_taken", email, got.status, got.body)
+		}
+	}
+	app.exec(t, `UPDATE "user" SET email_verified = true WHERE email = 'Ann@Example.com'`)
+	for _, email := range []string{"Ann@Example.com", "ann@example.com", "ANN@EXAMPLE.COM"} {
+		app.signIn(t, email, "SecureP@ss1")
+	}
+	app.assert(t, auth{}, http.MethodPost, "/v1/auth/password/forgot", `{"email":"ann@example.COM"}`, http.StatusOK, "")
+	mail.waitFor(t, "Reset your password")
+
+	// An archived user keeps the address.
+	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE email = 'Ann@Example.com'`)
+	if got := signUp("ann@example.com"); got.status != http.StatusBadRequest || got.Code != "email_taken" {
+		t.Errorf("sign up as an archived user: %d %s, want email_taken", got.status, got.body)
+	}
+
+	var taken atomic.Int32
+	won := atOnce(6, func(i int) int {
+		got := signUp([]string{"race@example.com", "Race@example.com", "RACE@example.com"}[i%3])
+		if got.Code == "email_taken" {
+			taken.Add(1)
+		}
+		return got.status
+	})
+	if won != 1 || taken.Load() != 5 {
+		t.Errorf("sign-ups at once: %d won, %d got email_taken, want 1 and 5", won, taken.Load())
+	}
+}
