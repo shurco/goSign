@@ -2,10 +2,12 @@ package middleware
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -203,5 +205,74 @@ func TestRefuseBrokenText(t *testing.T) {
 	const file = "--x\r\nContent-Disposition: form-data; name=\"document\"; filename=\"a.pdf\"\r\n\r\n\\u0000\x00\r\n--x--\r\n"
 	if got := send("/file", "multipart/form-data; boundary=x", file); got != http.StatusOK {
 		t.Errorf("file in a form: %d, want 200", got)
+	}
+}
+
+// The check runs before the sign-in and before the limits of requests, so it must not copy an upload.
+func TestRefuseBrokenText_UploadNotCopied(t *testing.T) {
+	const size = 3 << 20
+	var used uint64
+	app := fiber.New()
+	app.Use(func(c fiber.Ctx) error {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		err := refuseBrokenText(c)
+		runtime.ReadMemStats(&after)
+		used = after.TotalAlloc - before.TotalAlloc
+		return err
+	})
+	app.Post("/", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+
+	body := "--x\r\nContent-Disposition: form-data; name=\"document\"; filename=\"a.pdf\"\r\n\r\n" + strings.Repeat("a", size) + "\r\n--x--\r\n"
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK || used > size/2 {
+		t.Errorf("status = %d, memory = %d, want no copy of %d bytes", resp.StatusCode, used, size)
+	}
+}
+
+func TestRefuseBrokenText_Encoding(t *testing.T) {
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Use(refuseBrokenText)
+	app.All("/", func(c fiber.Ctx) error { return c.SendString("file") }) // a download sets no status
+
+	var zipped bytes.Buffer
+	w := gzip.NewWriter(&zipped)
+	_, _ = w.Write([]byte(`{"a":"\u0000"}`))
+	_ = w.Close()
+
+	const zero, form = `{"a":"\u0000"}`, "multipart/form-data; boundary=x"
+	for _, tt := range []struct {
+		name, method, contentType, encoding, body string
+		chunked                                   bool
+		want                                      int
+	}{
+		{"unknown, no body", http.MethodGet, "", "unknown", "", false, http.StatusOK},
+		{"unknown, GET with a body", http.MethodGet, "", "unknown", "x", false, http.StatusOK},
+		{"unknown, POST without a body", http.MethodPost, "", "unknown", "", false, http.StatusOK},
+		{"gzip", http.MethodPost, "application/json", "gzip", zipped.String(), false, http.StatusBadRequest},
+		// The server does not parse these as a form, and a handler would read the JSON.
+		{"JSON with the type of a form", http.MethodPost, form, "identity", zero, false, http.StatusBadRequest},
+		{"JSON with the type of a form, in chunks", http.MethodPost, form, "", zero, true, http.StatusBadRequest},
+	} {
+		req := httptest.NewRequest(tt.method, "/", strings.NewReader(tt.body))
+		if tt.chunked {
+			req.TransferEncoding = []string{"chunked"}
+		}
+		req.Header.Set("Content-Type", tt.contentType)
+		if tt.encoding != "" {
+			req.Header.Set("Content-Encoding", tt.encoding)
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if resp.StatusCode != tt.want {
+			t.Errorf("%s: %d, want %d", tt.name, resp.StatusCode, tt.want)
+		}
 	}
 }

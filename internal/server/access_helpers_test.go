@@ -70,6 +70,7 @@ func (a accessApp) send(t *testing.T, sender auth, method, path, body string, he
 	t.Helper()
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.URL.Opaque, _, _ = strings.Cut(path, "?") // sends the bytes of the path as they are
 	req.Header.Set("Content-Type", "application/json")
 	if sender.name != "" {
 		req.Header.Set(sender.name, sender.value)
