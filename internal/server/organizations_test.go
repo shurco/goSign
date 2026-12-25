@@ -228,6 +228,9 @@ func TestUpdateOrganization(t *testing.T) {
 	for _, body := range []string{`{}`, `{"name":" "}`, `{"locale":"xx"}`, `{"locale":""}`, `{"name":"x","description":"` + strings.Repeat("d", 501) + `"}`} {
 		app.assert(t, admin, http.MethodPut, path, body, http.StatusBadRequest, "validation_failed")
 	}
+	app.assertNotFound(t, "key of another organization", app.asKey(t, testutil.User1.AccountID), []settingsRequest{
+		{http.MethodPut, path, `{"name":"Stolen"}`}, {http.MethodDelete, path, ""},
+	})
 	if app.organizationData(t) != before {
 		t.Error("a refused request changed the data")
 	}

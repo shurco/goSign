@@ -150,3 +150,31 @@ func TestAPIKey_CreatesSigningLink(t *testing.T) {
 	foreign := app.asKey(t, testutil.User1.AccountID)
 	app.assert(t, foreign, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusNotFound, "not_found")
 }
+
+// PostgreSQL cannot store a zero byte, so no text of a request may have one.
+func TestZeroByte_Refused(t *testing.T) {
+	app := newAccessApp(t)
+	owner := as(t, testutil.AdminUser, "")
+	documents, templates := app.documentData(t), app.templateData(t)
+
+	for _, r := range []struct{ method, path, body string }{
+		{http.MethodPost, "/v1/templates", `{"name":"a\u0000"}`},
+		{http.MethodPut, "/v1/templates/" + fixtureTemplate, `{"name":"a\u0000"}`},
+		{http.MethodPost, "/v1/submissions/bulk", `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"a\u0000"}]}`},
+		{http.MethodPost, "/v1/auth/signin", `{"email":"a\u0000@example.com","password":"x"}`},
+		{http.MethodGet, "/v1/templates?query=a%00", ""},
+		{http.MethodGet, "/v1/settings/email/templates?locale=%00", ""},
+		{http.MethodGet, "/v1/auth/verify-email?token=%00", ""},
+	} {
+		app.assert(t, owner, r.method, r.path, r.body, http.StatusBadRequest, "validation_failed")
+	}
+	if app.documentData(t) != documents || app.templateData(t) != templates {
+		t.Error("a refused request changed the data")
+	}
+
+	// The same letters after a backslash are an ordinary text.
+	if got := app.send(t, owner, http.MethodPost, "/v1/templates", `{"name":"a\\u0000"}`); got.status != http.StatusCreated || !strings.Contains(got.body, `"name":"a\\u0000"`) {
+		t.Errorf("backslash: %d %s, want the template", got.status, got.body)
+	}
+	app.assert(t, owner, http.MethodGet, "/v1/templates?query=%2500", "", http.StatusOK, "")
+}
