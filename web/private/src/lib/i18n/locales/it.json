@@ -346,7 +346,8 @@
     "smtpAuth": "Accesso al server",
     "smtpAuthAuto": "Automatico",
     "smtpAuthNone": "Senza accesso",
-    "smtpPasswordSaved": "Una password è salvata. Lascia vuoto il campo per mantenerla. Per un test con un altro server o un'altra porta, inseriscila di nuovo.",
+    "smtpPasswordSaved": "Una password è salvata. Lascia vuoto il campo per mantenerla. Per un altro server o un'altra porta, inseriscila di nuovo.",
+    "smtpPasswordRequired": "La password salvata vale solo per il server e la porta salvati. Inseriscila di nuovo o scegli l'opzione senza accesso.",
     "smtpAuthInsecure": "Una password richiede una connessione crittografata. Scegli STARTTLS o TLS, oppure l'opzione senza accesso.",
     "smtpStage": {
       "connect": "Connessione al server di posta non riuscita: {answer}",

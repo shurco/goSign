@@ -346,7 +346,8 @@
     "smtpAuth": "Sign-in",
     "smtpAuthAuto": "Automatic",
     "smtpAuthNone": "No sign-in",
-    "smtpPasswordSaved": "A password is saved. Leave the field empty to keep it. A test with another server or port needs it again.",
+    "smtpPasswordSaved": "A password is saved. Leave the field empty to keep it. For another server or port, enter it again.",
+    "smtpPasswordRequired": "The saved password works only with the saved server and port. Enter the password again, or choose no sign-in.",
     "smtpAuthInsecure": "A password needs an encrypted connection. Choose STARTTLS or TLS, or no sign-in.",
     "smtpStage": {
       "connect": "Connecting to the mail server failed: {answer}",

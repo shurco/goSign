@@ -346,7 +346,8 @@
     "smtpAuth": "Connexion au serveur",
     "smtpAuthAuto": "Automatique",
     "smtpAuthNone": "Sans connexion",
-    "smtpPasswordSaved": "Un mot de passe est enregistré. Laissez le champ vide pour le conserver. Pour un test avec un autre serveur ou port, saisissez-le à nouveau.",
+    "smtpPasswordSaved": "Un mot de passe est enregistré. Laissez le champ vide pour le conserver. Pour un autre serveur ou port, saisissez-le à nouveau.",
+    "smtpPasswordRequired": "Le mot de passe enregistré n'est valable que pour le serveur et le port enregistrés. Saisissez-le à nouveau ou choisissez l'option sans connexion.",
     "smtpAuthInsecure": "Un mot de passe exige une connexion chiffrée. Choisissez STARTTLS ou TLS, ou l'option sans connexion.",
     "smtpStage": {
       "connect": "Impossible de joindre le serveur de messagerie : {answer}",

@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"mime"
 	"net"
+	netmail "net/mail"
 	"slices"
 	"strings"
 	"testing"
@@ -91,8 +93,8 @@ func TestSMTP_Modes(t *testing.T) {
 
 				err := config.Send(t.Context(), testMessage)
 				if tlsMode == TLSNone && tt.login != "" {
-					if !errors.Is(err, ErrAuthInsecure) || !sendError(t, err).Permanent {
-						t.Errorf("Send() = %v, want ErrAuthInsecure", err)
+					if !errors.Is(err, ErrAuthInsecure) || sendError(t, err).Permanent {
+						t.Errorf("Send() = %v, want ErrAuthInsecure that is not permanent", err)
 					}
 					if commands := server.Commands(); len(commands) != 0 {
 						t.Errorf("the server got %v, want no connection", commands)
@@ -160,28 +162,101 @@ func TestSMTP_NoDowngrade(t *testing.T) {
 func TestSMTP_HeaderInjection(t *testing.T) {
 	for _, lineBreak := range []string{"\r\n", "\n", "\r"} {
 		injected := "x" + lineBreak + "Bcc: victim@example.com"
-		tests := map[string]func(*SMTPConfig, *Message){
-			"subject":      func(_ *SMTPConfig, m *Message) { m.Subject = injected },
-			"recipient":    func(_ *SMTPConfig, m *Message) { m.To = "to@example.com" + lineBreak + "RCPT TO:<victim@example.com>" },
-			"name of it":   func(_ *SMTPConfig, m *Message) { m.To = `"` + injected + `" <to@example.com>` },
-			"sender":       func(c *SMTPConfig, _ *Message) { c.FromEmail = "from@example.com" + lineBreak + "DATA" },
-			"sender name":  func(c *SMTPConfig, _ *Message) { c.FromName = injected },
-			"server":       func(c *SMTPConfig, _ *Message) { c.Host += lineBreak },
-			"no recipient": func(_ *SMTPConfig, m *Message) { m.To = "" },
+		tests := map[string]struct {
+			change    func(*SMTPConfig, *Message)
+			permanent bool // the message is wrong, not the settings
+		}{
+			"subject":      {func(_ *SMTPConfig, m *Message) { m.Subject = injected }, true},
+			"recipient":    {func(_ *SMTPConfig, m *Message) { m.To = "to@example.com" + lineBreak + "RCPT TO:<victim@example.com>" }, true},
+			"name of it":   {func(_ *SMTPConfig, m *Message) { m.To = `"` + injected + `" <to@example.com>` }, true},
+			"no recipient": {func(_ *SMTPConfig, m *Message) { m.To = "" }, true},
+			"message ID":   {func(_ *SMTPConfig, m *Message) { m.ID = injected }, true},
+			"sender":       {func(c *SMTPConfig, _ *Message) { c.FromEmail = "from@example.com" + lineBreak + "DATA" }, false},
+			"sender name":  {func(c *SMTPConfig, _ *Message) { c.FromName = injected }, false},
+			"server":       {func(c *SMTPConfig, _ *Message) { c.Host += lineBreak }, false},
 		}
-		for name, change := range tests {
+		for name, tt := range tests {
 			t.Run(name, func(t *testing.T) {
 				server := startServer(t, &testutil.SMTPServer{TLS: TLSNone})
 				config, message := configFor(server), testMessage
-				change(&config, &message)
+				tt.change(&config, &message)
 
-				if failure := sendError(t, config.Send(t.Context(), message)); failure.Stage != StageSettings || !failure.Permanent {
-					t.Errorf("Send() = %+v, want a permanent refusal", failure)
+				if failure := sendError(t, config.Send(t.Context(), message)); failure.Stage != StageSettings || failure.Permanent != tt.permanent {
+					t.Errorf("Send() = %v, permanent %t, want a refusal, permanent %t", failure, failure.Permanent, tt.permanent)
 				}
 				if commands := server.Commands(); len(commands) != 0 {
 					t.Errorf("the server got %v, want no connection", commands)
 				}
 			})
+		}
+	}
+}
+
+func TestSMTP_Headers(t *testing.T) {
+	server := startServer(t, &testutil.SMTPServer{TLS: TLSNone})
+	send := func(m Message) *netmail.Message {
+		t.Helper()
+		if err := configFor(server).Send(t.Context(), m); err != nil {
+			t.Fatalf("Send() = %v", err)
+		}
+		mails := server.Mails()
+		data := mails[len(mails)-1].Data
+		for line := range strings.Lines(data) {
+			if len(line) > 999 { // 998 bytes and the end of the line, which is one byte here
+				t.Errorf("a line has %d bytes", len(line))
+			}
+		}
+		parsed, err := netmail.ReadMessage(strings.NewReader(data))
+		if err != nil {
+			t.Fatalf("read message: %v", err)
+		}
+		return parsed
+	}
+	subject := func(m *netmail.Message) string {
+		t.Helper()
+		decoded, err := new(mime.WordDecoder).DecodeHeader(m.Header.Get("Subject"))
+		if err != nil {
+			t.Fatalf("decode subject: %v", err)
+		}
+		return decoded
+	}
+
+	message := testMessage
+	message.ID, message.Subject = "job-1", `Договор "№ 5" подписан, все стороны получили письмо с готовым документом`
+	got := send(message)
+	if from, err := got.Header.AddressList("From"); err != nil || len(from) != 1 || from[0].Name != `goSign "Привет"` || from[0].Address != "from@example.com" {
+		t.Errorf("From = %v, %v", from, err)
+	}
+	if subject(got) != message.Subject {
+		t.Errorf("Subject = %q, want %q", subject(got), message.Subject)
+	}
+	if id := got.Header.Get("Message-ID"); id != "<job-1@example.com>" {
+		t.Errorf("Message-ID = %q, want the one of the message", id)
+	}
+
+	first, second := send(testMessage).Header.Get("Message-ID"), send(testMessage).Header.Get("Message-ID")
+	if first == second || !strings.HasSuffix(first, "@example.com>") {
+		t.Errorf("Message-ID = %q and %q, want a new one for each message", first, second)
+	}
+
+	message.Subject = strings.Repeat("x", 2000)
+	if long := subject(send(message)); !strings.HasPrefix(long, "xxx") || !strings.HasSuffix(long, "…") {
+		t.Errorf("long subject: %q, want it cut", long)
+	}
+}
+
+func TestSMTPConfig_SameServer(t *testing.T) {
+	saved := SMTPFromSettings(map[string]any{"smtp_host": "Mail.example", "smtp_pass": "p"})
+	for _, tt := range []struct {
+		value map[string]any
+		want  bool
+	}{
+		{map[string]any{"smtp_host": "mail.EXAMPLE", "smtp_port": "1025", "smtp_tls": "tls", "smtp_user": "other"}, true},
+		{map[string]any{"smtp_host": "mail.example", "smtp_port": "587"}, false},
+		{map[string]any{"smtp_host": "mail.example.org"}, false},
+	} {
+		if got := saved.SameServer(SMTPFromSettings(tt.value)); got != tt.want {
+			t.Errorf("SameServer(%v) = %t, want %t", tt.value, got, tt.want)
 		}
 	}
 }
@@ -198,6 +273,9 @@ func TestSMTP_Failures(t *testing.T) {
 		{"recipient refused for now", map[string]string{"RCPT": "450 4.2.1 greylisted"}, StageSend, false, "450 4.2.1 greylisted"},
 		{"sender refused", map[string]string{"MAIL": "553 not yours"}, StageSend, true, "553 not yours"},
 		{"message refused", map[string]string{"END": "554 spam"}, StageSend, true, "554 spam"},
+		{"sign-in is missing", map[string]string{"MAIL": "530 5.7.0 authentication required"}, StageSend, false, "530 5.7.0 authentication required"},
+		{"sign-in is not valid", map[string]string{"MAIL": "535 5.7.8 sign in again"}, StageSend, false, "535 5.7.8 sign in again"},
+		{"encryption is missing", map[string]string{"RCPT": "538 5.7.11 encryption required"}, StageSend, false, "538 5.7.11 encryption required"},
 		{"no space for the message", map[string]string{"DATA": "452 full"}, StageSend, false, "452 full"},
 		{"dropped after the message", map[string]string{"END": ""}, StageSend, false, "the server closed the connection"},
 		{"wrong password", map[string]string{"AUTH": "535 5.7.8 bad credentials"}, StageLogin, false, "535 5.7.8 bad credentials"},
@@ -249,8 +327,8 @@ func TestSMTP_Unreachable(t *testing.T) {
 
 	config.Host = "169.254.169.254"
 	err = config.Send(t.Context(), testMessage)
-	if failure := sendError(t, err); failure.Stage != StageConnect || !failure.Permanent || !errors.Is(err, netguard.ErrForbidden) {
-		t.Errorf("metadata of a cloud: %+v, want a permanent refusal", failure)
+	if failure := sendError(t, err); failure.Stage != StageConnect || failure.Permanent || !errors.Is(err, netguard.ErrForbidden) {
+		t.Errorf("metadata of a cloud: %v, permanent %t, want ErrForbidden that is not permanent", failure, failure.Permanent)
 	}
 }
 

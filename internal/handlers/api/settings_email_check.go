@@ -82,8 +82,7 @@ func (h *SettingsHandler) TestEmail(c fiber.Ctx) error {
 }
 
 // testConfig is the config of the form. The saved password belongs to the saved server: with
-// another one in the form it would tell the password to that server. The encryption does not
-// matter for that, because no config sends a password without it.
+// another one in the form it would tell the password to that server.
 func (h *SettingsHandler) testConfig(ctx context.Context, req TestEmailRequest) (mail.SMTPConfig, error) {
 	config := mail.SMTPFromSettings(map[string]any{
 		"smtp_host":  strings.TrimSpace(req.SMTPHost),
@@ -104,7 +103,7 @@ func (h *SettingsHandler) testConfig(ctx context.Context, req TestEmailRequest) 
 		return mail.SMTPConfig{}, err
 	}
 	saved := mail.SMTPFromSettings(settings["smtp"])
-	if strings.EqualFold(config.Host, saved.Host) && config.Port == saved.Port {
+	if config.SameServer(saved) {
 		config.Password = saved.Password
 	}
 	return config, nil
