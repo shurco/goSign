@@ -13,7 +13,7 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 )
 
-// The texts of the emails name these times too.
+// The texts of the emails name these times too. See also queries.EmailChangeTTL.
 const (
 	verificationTokenTTL  = 24 * time.Hour
 	passwordResetTokenTTL = time.Hour

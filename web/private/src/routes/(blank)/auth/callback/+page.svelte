@@ -24,6 +24,9 @@
   });
 </script>
 
+<!-- Tokens pasted into this tab change only the fragment: without a reload they would stay in the address. -->
+<svelte:window onhashchange={() => window.location.reload()} />
+
 <div class="auth-page">
   <div class="auth-card">
     <div class="auth-header">

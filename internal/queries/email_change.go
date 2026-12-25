@@ -4,10 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// EmailChangeTTL is how long a change of email waits for its confirmation. The text of the email names
+// it too.
+const EmailChangeTTL = 24 * time.Hour
 
 const utcNow = `(now() AT TIME ZONE 'UTC')` // expires_at has no time zone
 
@@ -15,7 +20,7 @@ const utcNow = `(now() AT TIME ZONE 'UTC')` // expires_at has no time zone
 var sameEmailChange = `t.used_at IS NULL AND t.expires_at > ` + utcNow + ` AND t.session_version = EXCLUDED.session_version
 	AND ` + lowerEmail("t.new_email") + ` = ` + lowerEmail("EXCLUDED.new_email")
 
-// RequestEmailChange stores that the user wants another address, for 24 hours. It has no link until
+// RequestEmailChange stores that the user wants another address, for EmailChangeTTL. It has no link until
 // RenewEmailChangeToken makes one. A request for another address takes the place of the one before,
 // whose link stops working; a repeated one keeps its id and its link. inTx gets the id and is
 // called last: an error of it undoes everything.
@@ -26,7 +31,7 @@ func (q *UserQueries) RequestEmailChange(ctx context.Context, userID, newEmail s
 		// No token has a hash that begins with "unsent".
 		err := tx.QueryRow(ctx, `
 			INSERT INTO email_verification_token AS t (user_id, new_email, session_version, token, expires_at)
-			SELECT id, $2, session_version, 'unsent:' || gen_random_uuid(), `+utcNow+` + interval '24 hours'
+			SELECT id, $2, session_version, 'unsent:' || gen_random_uuid(), `+utcNow+` + $4::interval
 			FROM "user" WHERE id = $1 AND session_version = $3 AND archived_at IS NULL
 			FOR UPDATE
 			ON CONFLICT (user_id) WHERE new_email IS NOT NULL DO UPDATE
@@ -35,7 +40,7 @@ func (q *UserQueries) RequestEmailChange(ctx context.Context, userID, newEmail s
 			    new_email = EXCLUDED.new_email, session_version = EXCLUDED.session_version,
 			    expires_at = EXCLUDED.expires_at, used_at = NULL, created_at = now()
 			RETURNING t.id
-		`, userID, newEmail, sessionVersion).Scan(&requestID)
+		`, userID, newEmail, sessionVersion, EmailChangeTTL).Scan(&requestID)
 		if err != nil {
 			return fmt.Errorf("failed to store the change of email: %w", err)
 		}
