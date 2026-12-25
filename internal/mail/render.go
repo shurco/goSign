@@ -66,25 +66,20 @@ func Check(name string, text Template) error {
 
 	const sampleText, sampleLink = "https://example.com/sample", "https://example.com/sign"
 	frame, content := insertContent, text // alone, so that a tag that stays open is seen
-	needed, reason := "", ""
-	switch name {
-	case nameBase:
+	if name == nameBase {
 		frame, content = text.Content, BuiltIn("invitation", "en")
-		needed, reason = `<a href="`+sampleLink+`"`, "the frame must always show the text of the email: "+insertContent
-	case "invitation", "reminder":
-		needed, reason = sampleLink, "{{.SigningLink}} is missing, without it nobody can open the document"
 	}
 	for _, value := range []string{sampleText, ""} { // both ways of every {{if}}
 		values := sampleValues(name, value)
-		if needed != "" {
+		if name == nameBase || needsLink(name) {
 			values["SigningLink"] = sampleLink // these emails always have one
 		}
-		_, html, err := render(frame, content, values)
+		_, html, err := renderOwn(name, frame, content, values)
 		if err != nil {
 			return templateError(err, text.Content)
 		}
-		if !strings.Contains(html, needed) {
-			return &TemplateError{Reason: reason}
+		if name == nameBase && !strings.Contains(html, `<a href="`+sampleLink+`"`) {
+			return &TemplateError{Reason: "the frame must always show the text of the email: " + insertContent}
 		}
 	}
 	return nil

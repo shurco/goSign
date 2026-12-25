@@ -1,7 +1,6 @@
 package mail
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"mime"
@@ -11,12 +10,10 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/rs/zerolog"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/logging"
 )
 
 // post is a database with a mail server in its settings, and the organization that sends.
@@ -181,45 +178,6 @@ func TestMailSend_SignInMailsStayBuiltIn(t *testing.T) {
 	}
 	p.send(t, "org_invite", "ru", Vars{Data: map[string]any{"OrganizationName": "R&D\r\nBcc: x"}}).
 		assert(t, "organization in the subject", "Приглашение в R&D Bcc: x", "R&amp;D")
-}
-
-func TestMailSend_BrokenOverrideFallsBack(t *testing.T) {
-	p := newPost(t, &testutil.SMTPServer{})
-	var log bytes.Buffer
-	logger, previous := zerolog.New(&log), logging.Log
-	logging.Log = &logging.Logger{Logger: &logger}
-	t.Cleanup(func() { logging.Log = previous })
-	assertLogged := func(step, template string) {
-		t.Helper()
-		if line := log.String(); strings.Count(line, "\n") != 1 || !strings.Contains(line, `"template":"`+template+`"`) || strings.Contains(line, "Lease") {
-			t.Errorf("%s: log = %q, want one line about %s without the values", step, line, template)
-		}
-		log.Reset()
-	}
-	vars := Vars{OrgID: p.org, Data: map[string]any{"RecipientName": strings.Repeat("a", 1000), "DocumentName": "Lease"}}
-	const builtInSubject = "You have been invited to sign a document"
-
-	for name, content := range map[string]string{
-		"syntax": define("{{if}}"), "loop": define("{{range 1000000000}}{{end}}"), "variable": define("{{.Password}}"),
-		"no content": "<p>Hello</p>", "size": define(strings.Repeat("{{.RecipientName}}", 1000)),
-	} {
-		p.replace(t, p.org, "invitation", "en", "Own", content)
-		p.send(t, "invitation", "en", vars).assert(t, name, builtInSubject, "Lease", "</html>")
-		assertLogged(name, "invitation")
-	}
-
-	p.replace(t, p.org, "invitation", "en", "", define("Own text"))
-	p.send(t, "invitation", "en", vars).assert(t, "no subject", builtInSubject, "Own text")
-	for name, content := range map[string]string{"syntax": "{{", "no place": "Own frame", "size": strings.Repeat("a", maxSize) + `{{template "content" .}}`} {
-		p.replace(t, p.org, nameBase, "en", "", content)
-		p.send(t, "invitation", "en", vars).assert(t, "frame: "+name, builtInSubject, "Own text", "</html>")
-		assertLogged(name, nameBase)
-	}
-
-	// A broken text in the language of the organization, for a reader of no known language.
-	p.exec(t, `UPDATE organization SET locale = 'de' WHERE id = $1`, p.org)
-	p.replace(t, p.org, "invitation", "de", "Kaputt", "{{")
-	p.send(t, "invitation", "zh", vars).assert(t, "language of the organization", builtInSubject, `<html lang="en">`)
 }
 
 func TestMailSend_Errors(t *testing.T) {

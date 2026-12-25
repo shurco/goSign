@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"slices"
 	"strings"
@@ -44,6 +45,28 @@ func finish(frame string, text Template, values map[string]any) (subject, html s
 		return "", "", permanent(err)
 	}
 	return subject, html, nil
+}
+
+// needsLink tells whether the email is useless without the link to the document.
+func needsLink(name string) bool { return name == "invitation" || name == "reminder" }
+
+// renderOwn renders an email with a text or a frame of an organization. An email that needs the
+// link to the document must show it.
+func renderOwn(name, frame string, text Template, values map[string]any) (subject, body string, err error) {
+	if subject, body, err = render(frame, text, values); err != nil || !needsLink(name) {
+		return subject, body, err
+	}
+	// In a tag the link is not always the same as in a text: "ü" becomes "%c3%bc" there.
+	_, tag, err := render(insertContent, Template{Content: `{{define "content"}}<a href="{{.SigningLink}}">{{end}}`}, values)
+	if err != nil {
+		return "", "", err
+	}
+	link, _ := values["SigningLink"].(string)
+	address := html.UnescapeString(strings.TrimSuffix(strings.TrimPrefix(tag, `<a href="`), `">`))
+	if shown := html.UnescapeString(body); !strings.Contains(shown, link) && !strings.Contains(shown, address) {
+		return "", "", &TemplateError{Reason: "{{.SigningLink}} is missing, without it nobody can open the document"}
+	}
+	return subject, body, nil
 }
 
 // valuesFor gives every variable of the email a text. A name that the email does not know is a
@@ -153,7 +176,7 @@ func writeOwn(ctx context.Context, name, locale, orgID string, values map[string
 	text, own := from.template(name, language)
 	if own {
 		text.Subject = cmp.Or(text.Subject, BuiltIn(name, language).Subject)
-		_, _, err := render(BuiltIn(nameBase, language).Content, text, values)
+		_, _, err := renderOwn(name, BuiltIn(nameBase, language).Content, text, values)
 		own = from.works(name, language, err)
 	}
 	if !own {
@@ -161,7 +184,7 @@ func writeOwn(ctx context.Context, name, locale, orgID string, values map[string
 		text = BuiltIn(name, language)
 	}
 	if frame, ok := from.template(nameBase, language); ok {
-		subject, html, err := render(frame.Content, text, values)
+		subject, html, err := renderOwn(name, frame.Content, text, values)
 		if from.works(nameBase, language, err) {
 			return subject, html, nil
 		}
