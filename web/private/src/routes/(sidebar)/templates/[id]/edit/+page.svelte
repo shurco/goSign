@@ -44,6 +44,7 @@
   let selectedFile = $state<File | null>(null);
   let uploading = $state(false);
   let uploadError = $state<string | null>(null);
+  let loadError = $state("");
   let loadingTemplate = $state(true);
 
   let showAddPagesModal = $state(false);
@@ -209,18 +210,10 @@
       // Load specific template by ID
       const res = await apiGet<Template>(`/templates/${templateId}`);
       // API v1 returns: { message: "template", data: Template }
-      if (res && res.data) {
-        applyLoadedTemplate(res.data);
-      } else {
-        console.error("Template not found");
-      }
-    } catch (error) {
+      applyLoadedTemplate(res.data);
+    } catch (error: any) {
       console.error("Failed to load template:", error);
-      // If auth failed, redirect will happen automatically
-      if (page.url.pathname.match(/\/templates\/[^/]+\/edit$/)) {
-        // Only show error if still on edit page (not redirected)
-        console.error("Could not load template data");
-      }
+      loadError = error?.message || t("errors.notFound");
     }
 
     try {
@@ -989,6 +982,8 @@
         <div class="text-sm font-medium">{t("templates.loadingTemplate")}</div>
       </div>
     </div>
+  {:else if loadError}
+    <div class="py-10 text-center text-red-600">{loadError}</div>
   {:else if template && template.schema && template.schema.length > 0}
     <!-- the upload reply replaces the template, so an edit made meanwhile would be lost -->
     <div class="flex min-h-0 flex-1 overflow-hidden" inert={uploading}>

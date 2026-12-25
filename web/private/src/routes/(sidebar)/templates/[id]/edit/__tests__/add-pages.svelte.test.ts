@@ -240,3 +240,16 @@ describe("template editor: add pages", () => {
     expect(calls).toEqual(["PUT"]);
   });
 });
+
+// For a template of another organization the server answers the same as for a missing one.
+it("shows no editor for a template that is not there", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  loaded = () => {
+    throw new Error("Template not found");
+  };
+  const component = mount(EditPage, { target: document.body });
+
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Template not found"));
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  unmount(component);
+});
