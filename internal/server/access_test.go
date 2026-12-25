@@ -151,8 +151,8 @@ func TestAPIKey_CreatesSigningLink(t *testing.T) {
 	app.assert(t, foreign, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusNotFound, "not_found")
 }
 
-// PostgreSQL cannot store a zero byte, so no text of a request may have one.
-func TestZeroByte_Refused(t *testing.T) {
+// PostgreSQL stores neither a zero byte nor broken UTF-8, which must not end in an error of the server.
+func TestBrokenText_Refused(t *testing.T) {
 	app := newAccessApp(t)
 	owner := as(t, testutil.AdminUser, "")
 	documents, templates := app.documentData(t), app.templateData(t)
@@ -165,6 +165,8 @@ func TestZeroByte_Refused(t *testing.T) {
 		{http.MethodGet, "/v1/templates?query=a%00", ""},
 		{http.MethodGet, "/v1/settings/email/templates?locale=%00", ""},
 		{http.MethodGet, "/v1/auth/verify-email?token=%00", ""},
+		{http.MethodGet, "/v1/templates?query=%ff", ""},
+		{http.MethodGet, "/v1/settings/email/templates?locale=%ff", ""},
 	} {
 		app.assert(t, owner, r.method, r.path, r.body, http.StatusBadRequest, "validation_failed")
 	}
@@ -177,4 +179,11 @@ func TestZeroByte_Refused(t *testing.T) {
 		t.Errorf("backslash: %d %s, want the template", got.status, got.body)
 	}
 	app.assert(t, owner, http.MethodGet, "/v1/templates?query=%2500", "", http.StatusOK, "")
+
+	// The decoder replaces broken UTF-8, also half of a pair of surrogates.
+	for _, name := range []string{"a\xff", `a\ud800`} {
+		app.assert(t, owner, http.MethodPost, "/v1/templates", `{"name":"`+name+`"}`, http.StatusCreated, "")
+		app.assert(t, owner, http.MethodPut, "/v1/templates/"+fixtureTemplate, `{"name":"`+name+`"}`, http.StatusOK, "")
+		app.assert(t, owner, http.MethodPut, "/v1/settings/branding", `{"branding":{"company_name":"`+name+`"}}`, http.StatusOK, "")
+	}
 }
