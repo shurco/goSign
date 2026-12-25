@@ -41,7 +41,7 @@
   bind:open
   title={t("templates.createFolder")}
   submitText={t("templates.createFolderButton")}
-  onSubmitEvent={handleCreateFolder}
+  onSubmit={handleCreateFolder}
 >
   {#snippet children(formData)}
     <div class="space-y-4">

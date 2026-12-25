@@ -51,7 +51,7 @@
   bind:open
   title={t("templates.moveTemplate")}
   submitText={t("templates.moveTemplateButton")}
-  onSubmitEvent={handleMoveTemplate}
+  onSubmit={handleMoveTemplate}
 >
   {#snippet children(formData)}
     <div class="space-y-4">

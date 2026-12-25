@@ -59,7 +59,7 @@
   bind:open
   title={t("templates.renameFolder")}
   submitText={t("templates.renameFolderButton")}
-  onSubmitEvent={handleRenameFolder}
+  onSubmit={handleRenameFolder}
 >
   {#snippet children(formData)}
     <div class="space-y-4">
