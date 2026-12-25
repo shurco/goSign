@@ -64,7 +64,7 @@ func newApp(d deps) *fiber.App {
 	})
 
 	middleware.Fiber(app, logging.Log, d.cfg)
-	routes.SiteRoutes(app, public.NewHealthHandler(d.worker))
+	routes.SiteRoutes(app, public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool)))
 	app.Use("/drive/pages", static.New(appdir.LcPages()))
 	app.Use("/drive/signed", static.New(appdir.LcSigned()))
 	app.Use("/drive/uploads", static.New(appdir.LcUploads()))

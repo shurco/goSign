@@ -151,12 +151,13 @@ services:
       - private
     logging: *default-logging
 
-  # Background worker: GeoLite2 (download + IP lookups over gRPC) and Adobe
-  # trust lists. Serves authenticated gRPC requests from the API server and
-  # opens no public web ports (8089 is reachable only inside the private
-  # network, never published). Scalable: docker compose up --scale worker=N;
-  # a Postgres advisory lock guarantees only one replica updates the shared
-  # database file at a time (no container_name so replicas can start).
+  # Background worker: the job queue (four jobs at a time in every replica),
+  # GeoLite2 (download + IP lookups over gRPC) and Adobe trust lists. Serves
+  # authenticated gRPC requests from the API server and opens no public web
+  # ports (8089 is reachable only inside the private network, never published).
+  # Scalable: docker compose up --scale worker=N; a Postgres advisory lock
+  # guarantees only one replica updates the shared database file at a time
+  # (no container_name so replicas can start).
   worker:
     image: ghcr.io/shurco/gosign-worker:latest
     restart: always
@@ -165,7 +166,7 @@ services:
         condition: service_completed_successfully
     environment:
       GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
-      GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=4"
+      GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=8"
       GOSIGN_WORKER_GRPC_ADDR: "0.0.0.0:8089"
       GOSIGN_APP_URL: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
       GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
