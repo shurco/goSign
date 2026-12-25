@@ -56,9 +56,6 @@ func newApp(d deps) *fiber.App {
 	// Initialize submission repository and service
 	submissionRepo := queries.NewSubmissionRepository(d.pool)
 
-	authMailer := services.NewAuthMailer(d.notifications, d.cfg.AppURL)
-	public.SetAuthMailer(authMailer)
-
 	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
 	webhookQueries := queries.NewWebhookQueries(d.pool)
 	webhookPolicy := netguard.Public.Allow(d.cfg.AllowedPrivateNets...)
@@ -121,7 +118,7 @@ func newApp(d deps) *fiber.App {
 		Stats:          api.NewStatsHandler(d.pool),
 		Events:         api.NewEventHandler(d.pool),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
-		Members:        api.NewMemberHandler(organizationQueries, authMailer),
+		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
 		Users:          api.NewUserHandler(userQueries),
 		I18n:           api.NewI18nHandler(),

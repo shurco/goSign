@@ -136,11 +136,6 @@ func (q *UserQueries) MarkPasswordResetTokenAsUsed(ctx context.Context, token st
 	return nil
 }
 
-// HasRecentPasswordResetToken reports whether the user got an unused token within the given time
-func (q *UserQueries) HasRecentPasswordResetToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
-	return q.hasRecentToken(ctx, "password_reset_token", userID, within)
-}
-
 // GetOTPSecret returns the secret for the codes of the user, empty if 2FA was never enabled. It is
 // not a part of UserRecord: a secret that cannot be read must not stop anything but a code.
 func (q *UserQueries) GetOTPSecret(ctx context.Context, userID string) (string, error) {

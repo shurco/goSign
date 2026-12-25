@@ -2,12 +2,15 @@ package handlers
 
 import (
 	"errors"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 	"github.com/pquerna/otp/totp"
 	goredis "github.com/redis/go-redis/v9"
 
+	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -53,7 +56,7 @@ func SignUp(c fiber.Ctx) error {
 	if !invited {
 		request.InvitationToken = ""
 	}
-	if hasUsers && !invited && !authMailer.Ready() {
+	if hasUsers && !invited && !mail.Ready(ctx) {
 		return errEmailNotConfigured
 	}
 
@@ -68,7 +71,7 @@ func SignUp(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	user, err := queries.DB.CreateInvitedUser(ctx, request.Email, hashedPassword, request.FirstName, request.LastName, request.InvitationToken)
+	user, err := queries.DB.CreateInvitedUser(ctx, request.Email, hashedPassword, request.FirstName, request.LastName, request.InvitationToken, enqueueVerification)
 	if errors.Is(err, queries.ErrEmailTaken) { // by an archived user, or at this moment
 		return errEmailTaken
 	}
@@ -82,10 +85,6 @@ func SignUp(c fiber.Ctx) error {
 	message := "Registration successful. You can sign in now."
 	if !user.EmailVerified {
 		message = "Registration successful. Please check your email to verify your account."
-		if err := sendVerification(ctx, user); err != nil {
-			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to send verification email")
-			message = "Account created, but the email could not be sent. Sign in to get a new link."
-		}
 		if invited {
 			invitation = webutil.CodeInvitationInvalid // it was revoked or used after the check
 		}
@@ -282,13 +281,17 @@ func ForgotPassword(c fiber.Ctx) error {
 	if err := parseAndValidate(c, request); err != nil {
 		return err
 	}
+	ctx := c.Context()
 
-	if !authMailer.Ready() {
+	if !mail.Ready(ctx) {
 		return errEmailNotConfigured
 	}
 
-	// In the background, so that the response time does not reveal if the user exists.
-	go sendPasswordReset(request.Email)
+	// The job looks for the user, so that the response time does not reveal if there is one.
+	if err := jobs.Enqueue(ctx, queries.DB.Pool, jobs.KindPasswordReset, jobs.PasswordReset{Email: request.Email}, time.Time{}); err != nil {
+		logging.Log.Err(err).Send()
+		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+	}
 
 	return webutil.Response(c, fiber.StatusOK, "If the email exists, a password reset link has been sent", nil)
 }

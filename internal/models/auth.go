@@ -20,7 +20,7 @@ type SignUp struct {
 
 // ForgotPassword represents password reset request
 type ForgotPassword struct {
-	Email string `json:"email" validate:"required,email"`
+	Email string `json:"email" validate:"required,email,max=255"`
 }
 
 // ResetPassword represents password reset confirmation

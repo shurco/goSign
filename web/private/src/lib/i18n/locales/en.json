@@ -601,8 +601,7 @@
     "memberDescription": "Can create and edit documents",
     "adminDescription": "Can manage members and organization settings",
     "alreadyMember": "This person is already a member of the organization",
-    "emailNotConfigured": "Nobody was invited: email is not configured on the server. Contact the administrator.",
-    "emailNotSent": "Nobody was invited: the email could not be sent. Please try again later."
+    "emailNotConfigured": "Nobody was invited: email is not configured on the server. Contact the administrator."
   },
   "invite": {
     "title": "Invitation",

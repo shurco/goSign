@@ -189,37 +189,6 @@ func TestTokensValidOutsideUTC(t *testing.T) {
 	}
 }
 
-func TestHasRecentEmailVerificationToken(t *testing.T) {
-	q, _ := emptyUserQueries(t)
-	user := createTestUser(t, q, "first@example.com")
-	other := createTestUser(t, q, "second@example.com")
-
-	assertRecent := func(step, userID string, within time.Duration, want bool) {
-		t.Helper()
-		got, err := q.HasRecentEmailVerificationToken(t.Context(), userID, within)
-		if err != nil {
-			t.Fatalf("%s: %v", step, err)
-		}
-		if got != want {
-			t.Errorf("%s: recent = %t, want %t", step, got, want)
-		}
-	}
-
-	assertRecent("no token", user.ID, time.Minute, false)
-	token, err := q.CreateEmailVerificationToken(t.Context(), user.ID, time.Hour)
-	if err != nil {
-		t.Fatalf("create token: %v", err)
-	}
-	assertRecent("new token", user.ID, time.Minute, true)
-	assertRecent("older than the window", user.ID, 0, false)
-	assertRecent("another user", other.ID, time.Minute, false)
-
-	if err := q.MarkEmailVerificationTokenAsUsed(t.Context(), token); err != nil {
-		t.Fatalf("mark token as used: %v", err)
-	}
-	assertRecent("used token", user.ID, time.Minute, false)
-}
-
 func TestPromoteToAdmin(t *testing.T) {
 	q, pool := emptyUserQueries(t)
 	createTestUser(t, q, "first@example.com")

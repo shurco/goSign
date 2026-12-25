@@ -12,6 +12,8 @@ var DB *Base
 
 // Base aggregates all query structs for convenient access.
 type Base struct {
+	Pool *pgxpool.Pool
+
 	SystemQueries
 	TrustQueries
 	TemplateQueries
@@ -26,6 +28,7 @@ type Base struct {
 // New creates the global DB instance with all query structs.
 func New(pool *pgxpool.Pool) {
 	DB = &Base{
+		Pool:                 pool,
 		SystemQueries:        SystemQueries{pool},
 		TrustQueries:         TrustQueries{pool},
 		TemplateQueries:      TemplateQueries{pool},

@@ -38,6 +38,7 @@ type UserRecord struct {
 	LastName        string
 	Email           string
 	Password        string
+	Locale          string // empty until the user chooses one
 	Role            int
 	EmailVerified   bool
 	EmailVerifiedAt *time.Time
@@ -71,13 +72,14 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 // CreateUser creates a new user who owns a personal organization.
 // The first user becomes the server admin with a verified email. It gives ErrEmailTaken.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
-	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "")
+	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "", nil)
 }
 
 // CreateInvitedUser is CreateUser for who has the token of an invitation to the address: the user
 // also enters the organization, and the email is verified. If the invitation does not work for the
 // address, the user is created as without one.
-func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, firstName, lastName, invitationToken string) (*UserRecord, error) {
+// inTx, if not nil, is called last: an error of it undoes everything.
+func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, firstName, lastName, invitationToken string, inTx func(ctx context.Context, tx Querier, user *UserRecord) error) (*UserRecord, error) {
 	// The first-user check below needs a fresh snapshot after the lock.
 	tx, err := q.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
@@ -138,11 +140,7 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 		}
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
-	return &UserRecord{
+	user := &UserRecord{
 		ID:              userID,
 		FirstName:       firstName,
 		LastName:        lastName,
@@ -155,21 +153,30 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 		SessionVersion:  sessionVersion,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
-	}, nil
+	}
+	if inTx != nil {
+		if err := inTx(ctx, tx, user); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	return user, nil
 }
 
 // GetUserByEmail retrieves user by email, see lowerEmail
 func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, COALESCE(preferred_locale, ''), role,
 		       email_verified, email_verified_at,
 		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
 		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
 		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
@@ -182,14 +189,14 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, COALESCE(preferred_locale, ''), role,
 		       email_verified, email_verified_at,
 		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
 		WHERE id = $1 AND archived_at IS NULL
 	`, userID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
 		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
@@ -260,27 +267,6 @@ func (q *UserQueries) CreateEmailVerificationToken(ctx context.Context, userID s
 	}
 
 	return token, nil
-}
-
-// HasRecentEmailVerificationToken reports whether the user got an unused token within the given time
-func (q *UserQueries) HasRecentEmailVerificationToken(ctx context.Context, userID string, within time.Duration) (bool, error) {
-	return q.hasRecentToken(ctx, "email_verification_token", userID, within)
-}
-
-// hasRecentToken puts table into the query as is, so it must be a constant.
-func (q *UserQueries) hasRecentToken(ctx context.Context, table, userID string, within time.Duration) (bool, error) {
-	var exists bool
-	err := q.pool.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM `+table+`
-			WHERE user_id = $1 AND used_at IS NULL AND created_at > NOW() - $2::interval
-		)
-	`, userID, within).Scan(&exists)
-	if err != nil {
-		return false, fmt.Errorf("failed to check %s: %w", table, err)
-	}
-	return exists, nil
 }
 
 // ValidateEmailVerificationToken validates and returns userID for an email verification token
@@ -358,7 +344,7 @@ func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, pr
 func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, providerUserID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), u.email, u.password, u.role,
+		SELECT u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), u.email, u.password, COALESCE(u.preferred_locale, ''), u.role,
 		       u.email_verified, u.email_verified_at,
 		       u.otp_enabled, u.session_version, u.created_at, u.updated_at
 		FROM "user" u
@@ -366,7 +352,7 @@ func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, prov
 		WHERE oa.provider = $1 AND oa.provider_user_id = $2 AND u.archived_at IS NULL
 	`, provider, providerUserID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
 		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {

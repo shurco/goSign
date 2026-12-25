@@ -40,7 +40,9 @@ func Register(kind string, h Handler) {
 // JSON and must not hold tokens, passwords or other secrets.
 //
 // A payload may have the method DedupKey() string. While the queue remembers a job of this kind
-// with the same key, finished or not, Enqueue adds nothing and gives no error.
+// with the same key, finished or not, Enqueue adds nothing and gives no error. With the method
+// DedupWindow() time.Duration this ends when the job is older than that: then the new job takes its
+// place, unless the old one is running at this moment.
 func Enqueue(ctx context.Context, q Querier, kind string, payload any, runAt time.Time) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -50,10 +52,14 @@ func Enqueue(ctx context.Context, q Querier, kind string, payload any, runAt tim
 	if p, ok := payload.(interface{ DedupKey() string }); ok {
 		dedupKey = p.DedupKey()
 	}
+	var window time.Duration
+	if p, ok := payload.(interface{ DedupWindow() time.Duration }); ok {
+		window = p.DedupWindow()
+	}
 	if runAt.IsZero() {
 		runAt = time.Now()
 	}
-	if err := queries.NewJobQueries(q).AddJob(ctx, kind, body, dedupKey, runAt); err != nil {
+	if err := queries.NewJobQueries(q).AddJob(ctx, kind, body, dedupKey, window, runAt); err != nil {
 		return fmt.Errorf("jobs: enqueue %s: %w", kind, err)
 	}
 	return nil

@@ -601,8 +601,7 @@
     "memberDescription": "Kann Dokumente erstellen und bearbeiten",
     "adminDescription": "Kann Mitglieder und Organisationseinstellungen verwalten",
     "alreadyMember": "Diese Person ist bereits Mitglied der Organisation",
-    "emailNotConfigured": "Niemand wurde eingeladen: Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator.",
-    "emailNotSent": "Niemand wurde eingeladen: Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."
+    "emailNotConfigured": "Niemand wurde eingeladen: Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator."
   },
   "invite": {
     "title": "Einladung",

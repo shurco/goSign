@@ -1,0 +1,38 @@
+// Package handlers runs the jobs of the queue that write to people: emails and SMS.
+//
+// Between the request and the job the world goes on. Every handler reads the current state first,
+// and a message that nobody needs any more ends the job without an error.
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/mail"
+)
+
+// Register tells the queue who runs these jobs. Call it after queries.New and before jobs.Run.
+func Register() {
+	jobs.Register(jobs.KindVerifyEmail, handle(verifyEmail))
+	jobs.Register(jobs.KindPasswordReset, handle(passwordReset))
+	jobs.Register(jobs.KindInvite, handle(invite))
+}
+
+// handle makes a handler for the queue. It reads the payload and tells the queue when another
+// attempt cannot help.
+func handle[P any](run func(ctx context.Context, job jobs.Job, payload P) error) jobs.Handler {
+	return func(ctx context.Context, job jobs.Job) error {
+		var payload P
+		if err := json.Unmarshal(job.Payload, &payload); err != nil {
+			return jobs.Permanent(fmt.Errorf("read the payload: %w", err))
+		}
+		err := run(ctx, job, payload)
+		if failure, ok := errors.AsType[*mail.Error](err); ok && failure.Permanent {
+			return jobs.Permanent(err)
+		}
+		return err
+	}
+}

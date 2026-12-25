@@ -15,7 +15,7 @@ import (
 func TestReturnJob_Repeated(t *testing.T) {
 	q := NewJobQueries(testutil.NewTestDB(t))
 	now := time.Now()
-	if err := q.AddJob(t.Context(), "test", []byte(`{}`), "", now); err != nil {
+	if err := q.AddJob(t.Context(), "test", []byte(`{}`), "", 0, now); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 	claim := func(now time.Time) Job {

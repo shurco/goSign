@@ -65,10 +65,7 @@
     if (error.code === "email_not_configured") {
       return t("organizationMembers.emailNotConfigured");
     }
-    // The mail server has refused the email. A 502 without the code is of a proxy, and then the
-    // invitation may be stored.
-    const notSent = error.status === 502 && error.code === "internal";
-    return notSent ? t("organizationMembers.emailNotSent") : error.message;
+    return error.message;
   }
 
   const handleInviteMember = async (formData: Record<string, unknown>) => {

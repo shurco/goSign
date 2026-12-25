@@ -12,6 +12,7 @@ import (
 
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
 
@@ -118,8 +119,7 @@ func TestSignIn_PasswordResetMeanwhile(t *testing.T) {
 
 // bcrypt takes 72 bytes, and a Cyrillic letter has two.
 func TestPasswordLongerThanBcryptTakes(t *testing.T) {
-	useTestDB(t)
-	useAuthMailer(t)
+	mailbox.Use(t, useTestDB(t), nil)
 	testutil.UseRedis(t)
 	link := newResetToken(t, testutil.User1.ID)
 	signUp := func(password string) (int, string) {

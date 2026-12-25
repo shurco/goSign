@@ -101,6 +101,8 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 ### Email
 
+The worker sends the emails, so keep it running next to the server. Without it they wait in the database. If the mail server is down or refuses the settings, the worker tries again up to six times within about 31 hours.
+
 Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`.
 
 An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
@@ -149,7 +151,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | Service | Image | Purpose |
 | --- | --- | --- |
 | `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
-| `worker` | `ghcr.io/shurco/gosign-worker` | Background maintenance |
+| `worker` | `ghcr.io/shurco/gosign-worker` | Emails and background maintenance |
 | `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
@@ -381,7 +383,7 @@ go build -o bin/gosign-server ./cmd/server
 
 The server keeps uploaded and finished files next to its binary, so here they are in `bin/`. With `go run`, that is a temporary folder: set `GOSIGN_DATA_DIR` to an absolute path if you prefer `go run`.
 
-The worker is optional. Build it with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment. Without it, goSign cannot tell a signer's location from the IP address.
+The worker sends the emails and finds a signer's location from the IP address. Build it with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment. The rest works without it.
 
 `compose.dev.yaml` also has Mailpit, which shows the emails at http://localhost:8025 and delivers nothing. In the SMTP settings enter the port 1025, the encryption None and the sign-in None.
 
@@ -581,7 +583,7 @@ To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 ## Architecture
 
 - `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk and counts request limits in memory, so run one instance.
-- `gosign-worker` updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. By default it downloads GeoLite2 from `https://git.io/GeoLite2-City.mmdb`. Administrators can set another URL or a MaxMind license key.
+- `gosign-worker` sends the emails from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. By default it downloads GeoLite2 from `https://git.io/GeoLite2-City.mmdb`. Administrators can set another URL or a MaxMind license key.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
 - PostgreSQL holds the data, Redis the refresh tokens.
 
@@ -596,6 +598,7 @@ internal/
   queries/               database queries
   mail/                  SMTP and the texts of the emails
   services/              signing, final document, email, webhooks
+  jobs/                  the job queue
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists
   config/, middleware/, models/, server/, assets/, testutil/

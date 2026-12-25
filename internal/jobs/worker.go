@@ -81,6 +81,15 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 	return newWorker(pool, maps.Clone(registered)).run(ctx)
 }
 
+// RunDue runs the jobs that are due at the given time, one after another, and returns. It is for
+// tests, which must not wait for a worker.
+func RunDue(ctx context.Context, pool *pgxpool.Pool, at time.Time) {
+	w := newWorker(pool, maps.Clone(registered))
+	w.now = func() time.Time { return at }
+	for w.runNext(ctx) {
+	}
+}
+
 func (w *worker) run(ctx context.Context) error {
 	if err := w.cleanUp(ctx); err != nil && ctx.Err() == nil {
 		return fmt.Errorf("jobs: start: %w", err)

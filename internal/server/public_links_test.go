@@ -2,17 +2,19 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/skip2/go-qrcode"
 
 	"github.com/shurco/gosign/internal/assets"
-	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -22,10 +24,6 @@ func appWithFiles(t *testing.T) accessApp {
 	t.Helper()
 
 	useFixturePages(t)
-	previous := config.Data().AppURL
-	config.Data().AppURL = testAppURL
-	t.Cleanup(func() { config.Data().AppURL = previous })
-
 	d := testDeps(t)
 	files, err := assets.EnsureOnDisk(t.TempDir())
 	if err != nil {
@@ -69,7 +67,22 @@ func qrPixels(t *testing.T, address string) string {
 }
 
 // waitFor returns the first email with the subject; some are sent after the answer.
-func (m *mailbox) waitFor(t *testing.T, subject string) string {
+// oldMailbox takes the emails that do not go through the queue yet.
+type oldMailbox struct {
+	mu   sync.Mutex
+	sent []models.Notification
+}
+
+func (m *oldMailbox) Type() models.NotificationType { return models.NotificationTypeEmail }
+
+func (m *oldMailbox) Send(_ context.Context, n *models.Notification) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sent = append(m.sent, *n)
+	return nil
+}
+
+func (m *oldMailbox) waitFor(t *testing.T, subject string) string {
 	t.Helper()
 
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
@@ -89,7 +102,8 @@ func (m *mailbox) waitFor(t *testing.T, subject string) string {
 // A signer has no account: every link outside the web app must lead to the page of the signer.
 func TestPublicLinks(t *testing.T) {
 	app := appWithFiles(t)
-	mail := app.useMailbox(t)
+	mail := &oldMailbox{}
+	app.notifications.RegisterProvider(mail)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 	slug := doc.Links[0].Slug
 	page := testAppURL + "/s/" + slug
@@ -113,7 +127,7 @@ func TestPublicLinks(t *testing.T) {
 // email has the texts and the names of the organization that sends it.
 func TestMailSend_HostHeaderIgnored(t *testing.T) {
 	app := appWithFiles(t)
-	server := app.useSMTP(t)
+	server := app.useMail(t)
 	admin := as(t, testutil.AdminUser, "")
 	app.assert(t, admin, http.MethodPut, "/v1/settings/email/templates/invitation?locale=en",
 		`{"content":"{{define \"content\"}}{{.DocumentName}} of {{.SenderName}} for {{.RecipientName}}: {{.SigningLink}} !{{end}}"}`, http.StatusOK, "")

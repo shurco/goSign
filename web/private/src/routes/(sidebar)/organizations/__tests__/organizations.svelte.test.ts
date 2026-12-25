@@ -203,8 +203,7 @@ describe("members", () => {
   it.each([
     [new ApiError(409, "a member", "already_member"), "This person is already a member of the organization"],
     [new ApiError(503, "no email", "email_not_configured"), "email is not configured on the server"],
-    [new ApiError(502, "refused", "internal"), "the email could not be sent"],
-    [new ApiError(502, "HTTP 502"), "HTTP 502"], // of a proxy: the invitation may be stored
+    [new ApiError(502, "HTTP 502"), "HTTP 502"],
     [new ApiError(400, "Email is wrong", "validation_failed"), "Email is wrong"],
     [null, "Invitation sent successfully!"]
   ])("invites a person and tells how it went: %s", async (error, text) => {

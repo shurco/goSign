@@ -14,6 +14,7 @@ import (
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/secrets"
+	"github.com/shurco/gosign/internal/worker/handlers"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
@@ -89,6 +90,7 @@ func Run() error {
 	fmt.Printf("├─[🔌] gRPC: %s (internal, requests from the API server)\n", cfg.WorkerGRPCAddr)
 	fmt.Printf("└─[⚙️] Maintenance tasks scheduled every %s\n", checkInterval)
 
+	handlers.Register()
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.
 	jobsStopped := make(chan error, 1)
 	go func() {
