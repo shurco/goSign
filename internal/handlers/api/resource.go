@@ -11,13 +11,17 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-const invalidText = "22P02" // the code of PostgreSQL for a value that is not a UUID
+// The codes of PostgreSQL for a value that is not a UUID.
+const (
+	invalidText      = "22P02"
+	invalidCharacter = "22021" // a zero byte, which PostgreSQL refuses before it reads the UUID
+)
 
 // isNotFound reports whether a query failed because the organization has no such object, also
 // when the id from the body cannot be the id of anything.
 func isNotFound(err error) bool {
 	pgErr, ok := errors.AsType[*pgconn.PgError](err)
-	return errors.Is(err, pgx.ErrNoRows) || ok && pgErr.Code == invalidText
+	return errors.Is(err, pgx.ErrNoRows) || ok && (pgErr.Code == invalidText || pgErr.Code == invalidCharacter)
 }
 
 // queryFailure answers a failed query: 404 if the organization has no such object.
