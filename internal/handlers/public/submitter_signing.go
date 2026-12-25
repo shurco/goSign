@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog/log"
 
+	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
@@ -22,7 +23,7 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// WebhookSender delivers an event to all subscribed webhooks of the account.
+// WebhookSender delivers an event to all subscribed webhooks of the organization.
 // Implemented by *services.WebhookNotifier.
 type WebhookSender interface {
 	SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent)
@@ -314,7 +315,7 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	}
 
 	ctx := c.Context()
-	baseURL := fmt.Sprintf("%s://%s", c.Protocol(), c.Get("Host"))
+	baseURL := config.Data().BaseURL(c.BaseURL())
 
 	tag, err := h.pool.Exec(ctx, `
 		UPDATE submitter s
@@ -334,7 +335,7 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 
 	// Send confirmation email (best-effort)
 	if h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeEmail) {
-		signingURL := fmt.Sprintf("%s/s/%s", strings.TrimRight(baseURL, "/"), slug)
+		signingURL := baseURL + "/s/" + slug
 		n := &models.Notification{
 			ID:        uuid.NewString(),
 			Type:      models.NotificationTypeEmail,
@@ -443,7 +444,7 @@ func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
 
 	// Best-effort finalization (generate completed PDF + auto-send links).
 	// Uses a DB idempotency flag in submission.preferences, so concurrent completions won't double-send.
-	baseURL := fmt.Sprintf("%s://%s", c.Protocol(), c.Get("Host"))
+	baseURL := config.Data().BaseURL(c.BaseURL())
 	ctxAsync, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	go func() {
 		defer cancel()
@@ -535,13 +536,13 @@ func (h *PublicSigningHandler) GetCompletedDocument(c fiber.Ctx) error {
 	}
 
 	// Ensure we have an absolute base URL stored for QR codes in the certificate.
-	baseURL := fmt.Sprintf("%s://%s", c.Protocol(), c.Get("Host"))
+	baseURL := config.Data().BaseURL(c.BaseURL())
 	_, _ = h.pool.Exec(c.Context(), `
 		UPDATE submission
 		SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{public_base_url}', to_jsonb($2::text), true),
 		    updated_at = NOW()
 		WHERE id = $1
-		  AND COALESCE(preferences->>'public_base_url', '') = ''
+		  AND COALESCE(preferences->>'public_base_url', '') NOT LIKE 'http%' -- older versions stored HTTP/1.1://
 	`, submissionID, baseURL)
 
 	path, err := h.completedDoc.EnsureCompletedPDF(c.Context(), submissionID)
@@ -583,13 +584,13 @@ func (h *PublicSigningHandler) GetCertificate(c fiber.Ctx) error {
 	}
 
 	// Ensure we have an absolute base URL stored for QR codes.
-	baseURL := fmt.Sprintf("%s://%s", c.Protocol(), c.Get("Host"))
+	baseURL := config.Data().BaseURL(c.BaseURL())
 	_, _ = h.pool.Exec(c.Context(), `
 		UPDATE submission
 		SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{public_base_url}', to_jsonb($2::text), true),
 		    updated_at = NOW()
 		WHERE id = $1
-		  AND COALESCE(preferences->>'public_base_url', '') = ''
+		  AND COALESCE(preferences->>'public_base_url', '') NOT LIKE 'http%' -- older versions stored HTTP/1.1://
 	`, submissionID, baseURL)
 
 	path, err := h.completedDoc.EnsureCertificatePDF(c.Context(), submissionID)
@@ -638,12 +639,12 @@ func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissi
 			RETURNING id::text
 		)
 		SELECT id FROM upd
-	`, submissionID, strings.TrimRight(baseURL, "/")).Scan(&marked)
+	`, submissionID, baseURL).Scan(&marked)
 	if err != nil || marked == "" {
 		return // not completed yet OR already sent
 	}
 
-	// Notify account webhooks (best-effort).
+	// Notify the webhooks of the organization (best-effort).
 	h.sendSubmissionWebhook(ctx, submissionID, models.EventSubmissionCompleted)
 
 	// Ensure the completed PDF exists (cached).
@@ -665,10 +666,9 @@ func (h *PublicSigningHandler) finalizeIfCompleted(ctx context.Context, submissi
 		return
 	}
 
-	baseURL = strings.TrimRight(baseURL, "/")
 	for _, r := range recipients {
 		email, phone, slug := r.Email, r.Phone, r.Slug
-		downloadURL := fmt.Sprintf("%s/public/sign/%s/document", baseURL, slug)
+		downloadURL := baseURL + "/s/" + slug // the page of the signer has the button
 
 		if strings.TrimSpace(email) != "" && h.notificationSvc != nil && h.notificationSvc.CanSend(models.NotificationTypeEmail) {
 			n := &models.Notification{

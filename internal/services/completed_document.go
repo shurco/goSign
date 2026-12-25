@@ -397,7 +397,7 @@ func (b *CompletedDocumentBuilder) EnsureCompletedPDF(ctx context.Context, submi
 	if strings.TrimSpace(qrSlug) == "" {
 		return "", fmt.Errorf("missing submitter slug for certificate QR url")
 	}
-	qrURL := fmt.Sprintf("%s/public/sign/%s/certificate", strings.TrimRight(data.publicBaseURL, "/"), qrSlug)
+	qrURL := data.publicBaseURL + "/s/" + qrSlug // the page of the signer, it has the finished document
 
 	certBytes, err := pdf.GenerateSignatureCertificatePDF(pdf.SignatureCertificateInput{
 		DocumentName: tpl.Name,
@@ -523,7 +523,7 @@ func (b *CompletedDocumentBuilder) EnsureCertificatePDF(ctx context.Context, sub
 	if strings.TrimSpace(qrSlug) == "" {
 		return "", fmt.Errorf("missing submitter slug for certificate QR url")
 	}
-	qrURL := fmt.Sprintf("%s/public/sign/%s/certificate", strings.TrimRight(data.publicBaseURL, "/"), qrSlug)
+	qrURL := data.publicBaseURL + "/s/" + qrSlug // the page of the signer, it has the finished document
 
 	certBytes, err := pdf.GenerateSignatureCertificatePDF(pdf.SignatureCertificateInput{
 		DocumentName: tpl.Name,

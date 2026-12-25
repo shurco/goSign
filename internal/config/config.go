@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"strings"
@@ -44,6 +45,12 @@ type Config struct {
 // With empty AppURL the path is returned as-is (same-origin deployment).
 func (c *Config) AppLink(path string) string {
 	return c.AppURL + path
+}
+
+// BaseURL is the address of the web app for links that leave the server: the configured one, or
+// without it the address of the request (same-origin deployment).
+func (c *Config) BaseURL(request string) string {
+	return cmp.Or(c.AppURL, request)
 }
 
 // Default returns config with default values (used when env vars are not set).
