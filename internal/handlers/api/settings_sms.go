@@ -1,13 +1,12 @@
 package api
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/notification"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/gosign/internal/sms"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -54,19 +53,8 @@ func (h *SettingsHandler) UpdateSMS(c fiber.Ctx) error {
 	}
 
 	// Save to database
-	stored, err := h.settingQueries.PatchGlobalSetting(c.Context(), "sms", patch, "sms")
-	if err != nil {
+	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), "sms", patch, "sms"); err != nil {
 		return queryFailure(c, err, "Settings not found", "Failed to save settings")
-	}
-
-	// Update provider instance
-	if h.notificationSvc != nil {
-		h.notificationSvc.RegisterProvider(notification.NewSMSProvider(notification.TwilioConfig{
-			AccountSID: utils.GetStringFromMap(stored, "twilio_account_sid", ""),
-			AuthToken:  utils.GetStringFromMap(stored, "twilio_auth_token", ""),
-			FromNumber: utils.GetStringFromMap(stored, "twilio_from_number", ""),
-			Enabled:    utils.GetBoolFromMap(stored, "twilio_enabled", false),
-		}))
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "sms_settings", map[string]any{
@@ -98,21 +86,20 @@ func (h *SettingsHandler) TestSMS(c fiber.Ctx) error {
 	if err := webutil.ValidateStruct(&req); err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
 	}
-	if h.notificationSvc == nil || !h.notificationSvc.CanSend(models.NotificationTypeSMS) {
-		return webutil.Response(c, fiber.StatusBadRequest, "SMS provider is not configured", nil)
-	}
 	body := strings.TrimSpace(req.Message)
 	if body == "" {
 		body = "goSign test SMS"
 	}
-	n := &models.Notification{
-		Type:      models.NotificationTypeSMS,
-		Recipient: strings.TrimSpace(req.ToPhone),
-		Body:      body,
-		Context:   map[string]any{},
+	err := sms.Send(c.Context(), strings.TrimSpace(req.ToPhone), body)
+	if errors.Is(err, sms.ErrNotConfigured) {
+		return webutil.Response(c, fiber.StatusBadRequest, "SMS provider is not configured", nil)
 	}
-	if err := h.notificationSvc.Send(n); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, "Failed to send test SMS", map[string]any{"error": err.Error()})
+	if err != nil {
+		reason := err.Error()
+		if refusal, ok := errors.AsType[*sms.Error](err); ok {
+			reason = refusal.Answer
+		}
+		return webutil.Response(c, fiber.StatusBadRequest, "Failed to send test SMS", map[string]any{"error": reason})
 	}
 	return webutil.Response(c, fiber.StatusOK, "test_sms", map[string]any{"status": "success"})
 }

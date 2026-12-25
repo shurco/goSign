@@ -1,10 +1,13 @@
 package api
 
 import (
+	"errors"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/submission"
@@ -62,7 +65,7 @@ type ResendRequest struct {
 
 // Resend resends invitation to submitter
 // @Summary Resend invitation
-// @Description Resends invitation email to a submitter
+// @Description Emails the link to the signer again, in the background and once a minute at most. Errors: 409 the signer has finished or has no email address, 503 email_not_configured
 // @Tags submitters
 // @Accept json
 // @Produce json
@@ -71,6 +74,7 @@ type ResendRequest struct {
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
+// @Failure 503 {object} map[string]any
 // @Router /v1/submitters/resend [post]
 func (h *SubmitterHandler) Resend(c fiber.Ctx) error {
 	var req ResendRequest
@@ -97,8 +101,16 @@ func (h *SubmitterHandler) Resend(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusConflict, "Cannot resend to declined submitter", nil)
 	}
 
+	if !mail.Ready(c.Context()) {
+		return errEmailNotConfigured
+	}
+
 	// Resend invitation via submission service
-	if err := h.submissionService.ResendInvitation(c.Context(), orgID, req.SubmitterID); err != nil {
+	err = h.submissionService.ResendInvitation(c.Context(), orgID, req.SubmitterID)
+	if errors.Is(err, submission.ErrNoEmail) {
+		return errNoSignerEmail
+	}
+	if err != nil {
 		log.Error().Err(err).Str("submitter_id", req.SubmitterID).Msg("Failed to resend invitation")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to resend invitation", nil)
 	}

@@ -252,47 +252,6 @@ export const EventTemplateUpdated = "template.updated";
 export const EventTemplateDeleted = "template.deleted";
 
 //////////
-// source: notification.go
-
-/**
- * NotificationType represents the type of notification
- */
-export type NotificationType = string;
-export const NotificationTypeEmail: NotificationType = "email";
-export const NotificationTypeSMS: NotificationType = "sms";
-export const NotificationTypeReminder: NotificationType = "reminder";
-/**
- * NotificationStatus represents notification status
- */
-export type NotificationStatus = string;
-export const NotificationStatusPending: NotificationStatus = "pending";
-export const NotificationStatusSending: NotificationStatus = "sending";
-export const NotificationStatusSent: NotificationStatus = "sent";
-export const NotificationStatusFailed: NotificationStatus = "failed";
-export const NotificationStatusCancelled: NotificationStatus = "cancelled";
-/**
- * Notification represents a universal model for all notification types
- */
-export interface Notification {
-  id: string;
-  type: NotificationType;
-  recipient: string;
-  template: string;
-  subject?: string;
-  body?: string;
-  context: { [key: string]: any };
-  status: NotificationStatus;
-  scheduled_at?: any /* time.Time */;
-  sent_at?: any /* time.Time */;
-  related_type?: string;
-  related_id?: string;
-  error_message?: string;
-  retry_count: number /* int */;
-  created_at: any /* time.Time */;
-  updated_at: any /* time.Time */;
-}
-
-//////////
 // source: sign.go
 
 /**

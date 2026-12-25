@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -89,17 +88,12 @@ func TestSMTPSettings_SaveAndShow(t *testing.T) {
 	app.assert(t, admin, http.MethodPut, emailSettings, form.json(t), http.StatusOK, "")
 	assertShown("an empty password", "starttls", "auto", true)
 
-	// The mails of the app go the way that was saved, at once and after a restart.
-	restarted := initNotificationService(queries.NewSettingQueries(app.pool))
-	for i, service := range []interface {
-		Send(*models.Notification) error
-	}{app.notifications, restarted} {
-		if err := service.Send(&models.Notification{Type: models.NotificationTypeEmail, Recipient: "to@example.com", Subject: "Hi", Body: "text"}); err != nil {
-			t.Errorf("service %d: %v", i, err)
-		}
+	// The mails of the app go the way that was saved.
+	if err := mail.Send(t.Context(), "password_reset", "en", "to@example.com", mail.Vars{}); err != nil {
+		t.Errorf("Send() = %v", err)
 	}
-	if mails := server.Mails(); len(mails) != 2 || mails[0].Login != "PLAIN" || !mails[1].Encrypted {
-		t.Errorf("mails = %+v, want two with a sign-in and TLS", mails)
+	if mails := server.Mails(); len(mails) != 1 || mails[0].Login != "PLAIN" || !mails[0].Encrypted {
+		t.Errorf("mails = %+v, want one with a sign-in and TLS", mails)
 	}
 
 	form.Auth = mail.AuthNone

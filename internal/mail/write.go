@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/logging"
@@ -121,11 +123,12 @@ func readSender(ctx context.Context, orgID, name string) (s sender, err error) {
 	if orgID == "" {
 		return s, permanent(fmt.Errorf("the email %s needs an organization", name))
 	}
-	if s.org, err = queries.DB.GetOrganization(ctx, orgID); err != nil {
-		return s, fmt.Errorf("mail: read the organization: %w", err)
-	}
-	if s.org == nil {
+	s.org, err = queries.DB.GetSender(ctx, orgID)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return s, permanent(errors.New("the organization does not exist"))
+	}
+	if err != nil {
+		return s, fmt.Errorf("mail: read the organization: %w", err)
 	}
 	if s.brand, err = queries.DB.GetBrand(ctx, orgID); err != nil {
 		return s, fmt.Errorf("mail: %w", err)

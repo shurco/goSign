@@ -52,7 +52,7 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusForbidden, "Insufficient permissions to invite with this role")
 	}
 	if !mail.Ready(c.Context()) {
-		return webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, "Email is not configured. Contact the administrator.")
+		return errEmailNotConfigured
 	}
 
 	isMember, err := h.organizationQueries.HasMember(c.Context(), principal.OrgID, req.Email)

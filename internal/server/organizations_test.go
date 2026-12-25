@@ -257,7 +257,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	}
 	d.assetsDir = files.Dir
 	d.cfg.AllowedPrivateNets = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")} // the receiver of the webhooks
-	app := accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
+	app := accessApp{App: newApp(d), pool: d.pool}
 
 	org, live := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)
 	hooks := make(chan string, 10)

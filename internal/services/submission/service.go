@@ -2,10 +2,14 @@ package submission
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/models"
@@ -21,9 +25,14 @@ const (
 	StateExpired    SubmissionState = "expired"
 )
 
+// ErrNoEmail means that no signer who should get an invitation has an address.
+var ErrNoEmail = errors.New("submission: no signer has an email address")
+
 // Repository is an interface for database operations.
 // It gives pgx.ErrNoRows if the organization has no such document, signer or template.
 type Repository interface {
+	// InTx runs fn with a repository inside a transaction. An error of fn undoes everything.
+	InTx(ctx context.Context, fn func(repo Repository, tx pgx.Tx) error) error
 	CreateSubmission(ctx context.Context, orgID string, submission *models.Submission) error
 	GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error)
 	UpdateSubmissionState(ctx context.Context, orgID, id string, state SubmissionState) error
@@ -39,23 +48,23 @@ type WebhookSender interface {
 	SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent)
 }
 
-// InvitationSender emails a signer the link to a document. The locale can be empty, data is for the
-// variables of the email.
-type InvitationSender func(ctx context.Context, orgID, locale, to string, data map[string]any) error
+// InvitationSender puts the email with the link of a signer into the queue. The email goes out only
+// if tx is committed.
+type InvitationSender func(ctx context.Context, tx pgx.Tx, orgID, submitterID string) error
 
 // Service manages submission workflow. Its methods take the organization of the document first.
 type Service struct {
-	repo            Repository
-	emailInvitation InvitationSender
-	webhooks        WebhookSender
+	repo     Repository
+	invite   InvitationSender
+	webhooks WebhookSender
 }
 
 // NewService creates a new service
-func NewService(repo Repository, emailInvitation InvitationSender, webhooks WebhookSender) *Service {
+func NewService(repo Repository, invite InvitationSender, webhooks WebhookSender) *Service {
 	return &Service{
-		repo:            repo,
-		emailInvitation: emailInvitation,
-		webhooks:        webhooks,
+		repo:     repo,
+		invite:   invite,
+		webhooks: webhooks,
 	}
 }
 
@@ -63,8 +72,7 @@ func NewService(repo Repository, emailInvitation InvitationSender, webhooks Webh
 type CreateSubmissionInput struct {
 	TemplateID  string
 	CreatedByID string
-	SigningMode models.SigningMode
-	Submitters  []SubmitterInput
+	Submitter   SubmitterInput
 }
 
 // SubmitterInput is submitter data
@@ -74,108 +82,127 @@ type SubmitterInput struct {
 	Phone string
 }
 
-// Create creates a new submission in draft status in the organization of the template
-func (s *Service) Create(ctx context.Context, orgID string, input CreateSubmissionInput) (*models.Submission, error) {
-	// Set default signing mode if not provided
-	signingMode := input.SigningMode
-	if signingMode == "" {
-		signingMode = models.SigningModeSequential
-	}
-
+// CreateAndSend creates a document for one signer in the organization of the template and invites
+// the signer. Both happen or neither. A signer without an address gets no invitation.
+func (s *Service) CreateAndSend(ctx context.Context, orgID string, input CreateSubmissionInput) (*models.Submission, error) {
 	submission := &models.Submission{
 		ID:          uuid.New().String(),
 		TemplateID:  input.TemplateID,
 		CreatedByID: input.CreatedByID,
-		SigningMode: signingMode,
+		SigningMode: models.SigningModeParallel, // one signer has nobody to wait for
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	}
-
-	if err := s.repo.CreateSubmission(ctx, orgID, submission); err != nil {
-		return nil, fmt.Errorf("failed to create submission: %w", err)
+	var sent *models.Submission
+	err := s.repo.InTx(ctx, func(repo Repository, tx pgx.Tx) (err error) {
+		if err := create(ctx, repo, orgID, submission, input.Submitter); err != nil {
+			return err
+		}
+		sent, err = s.send(ctx, repo, tx, orgID, submission.ID)
+		if errors.Is(err, ErrNoEmail) {
+			return nil
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	// Create submitters with assigned order
-	for i, submitterInput := range input.Submitters {
-		submitter := &models.Submitter{
-			ID:           uuid.New().String(),
-			Name:         submitterInput.Name,
-			Email:        submitterInput.Email,
-			Phone:        submitterInput.Phone,
-			Slug:         uuid.New().String(), // Generate unique signing link
-			Status:       models.SubmitterStatusPending,
-			SubmissionID: submission.ID,
-			Order:        i, // Assign sequential order
-			CreatedAt:    time.Now(),
-			UpdatedAt:    time.Now(),
-		}
-
-		if err := s.repo.CreateSubmitter(ctx, orgID, submitter); err != nil {
-			return nil, fmt.Errorf("failed to create submitter %d: %w", i, err)
-		}
+	log.Info().Str("submission_id", submission.ID).Bool("sent", sent != nil).Msg("Submission created")
+	if sent != nil {
+		s.sendWebhook(ctx, orgID, models.EventSubmissionCreated, sent)
 	}
-
-	s.logEvent(ctx, orgID, models.EventSubmissionCreated, submission.CreatedByID, "submission", submission.ID)
-
-	log.Info().Str("submission_id", submission.ID).Str("signing_mode", string(signingMode)).Msg("Submission created")
 	return submission, nil
 }
 
-// Send sends invitations to submitters and changes status to pending
+func create(ctx context.Context, repo Repository, orgID string, submission *models.Submission, signer SubmitterInput) error {
+	if err := repo.CreateSubmission(ctx, orgID, submission); err != nil {
+		return fmt.Errorf("failed to create submission: %w", err)
+	}
+	err := repo.CreateSubmitter(ctx, orgID, &models.Submitter{
+		ID:           uuid.New().String(),
+		Name:         signer.Name,
+		Email:        signer.Email,
+		Phone:        signer.Phone,
+		Slug:         uuid.New().String(), // Generate unique signing link
+		Status:       models.SubmitterStatusPending,
+		SubmissionID: submission.ID,
+		CreatedAt:    time.Now(),
+		UpdatedAt:    time.Now(),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create submitter: %w", err)
+	}
+	return createEvent(ctx, repo, orgID, models.EventSubmissionCreated, submission.CreatedByID, submission.ID)
+}
+
+// Send invites the signers and changes the status to in progress. Both happen or neither. It gives
+// ErrNoEmail if nobody can be invited.
 func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
-	submission, err := s.repo.GetSubmission(ctx, orgID, submissionID)
+	var sent *models.Submission
+	err := s.repo.InTx(ctx, func(repo Repository, tx pgx.Tx) (err error) {
+		sent, err = s.send(ctx, repo, tx, orgID, submissionID)
+		return err
+	})
 	if err != nil {
-		return fmt.Errorf("failed to get submission: %w", err)
+		return err
 	}
 
-	// Get submitters
-	submitters, err := s.repo.GetSubmitters(ctx, orgID, submissionID)
-	if err != nil {
-		return fmt.Errorf("failed to get submitters: %w", err)
-	}
-
-	if len(submitters) == 0 {
-		return fmt.Errorf("no submitters found for submission")
-	}
-
-	// Validate signing mode requirements
-	if submission.SigningMode == models.SigningModeSequential && len(submitters) < 2 {
-		return fmt.Errorf("sequential signing mode requires at least 2 submitters")
-	}
-
-	// Send invitations based on signing mode
-	switch submission.SigningMode {
-	case models.SigningModeParallel:
-		// Send invitations to all submitters simultaneously
-		for _, submitter := range submitters {
-			if err := s.sendInvitation(ctx, orgID, submission, submitter); err != nil {
-				log.Error().Err(err).Str("submitter_id", submitter.ID).Msg("Failed to send invitation")
-				// Continue with other submitters even if one fails
-			}
-		}
-	case models.SigningModeSequential:
-		// Send invitation only to the first submitter (order 0)
-		firstSubmitter, err := s.getNextSequentialSubmitter(submitters)
-		if err != nil {
-			return fmt.Errorf("failed to get first sequential submitter: %w", err)
-		}
-		if err := s.sendInvitation(ctx, orgID, submission, firstSubmitter); err != nil {
-			return fmt.Errorf("failed to send invitation: %w", err)
-		}
-	default:
-		return fmt.Errorf("unsupported signing mode: %s", submission.SigningMode)
-	}
-
-	// Update submission status
-	if err := s.repo.UpdateSubmissionState(ctx, orgID, submissionID, StateInProgress); err != nil {
-		return fmt.Errorf("failed to update submission state: %w", err)
-	}
-
-	// Send webhook
-	s.sendWebhook(ctx, orgID, models.EventSubmissionCreated, submission)
-
-	log.Info().Str("submission_id", submissionID).Str("signing_mode", string(submission.SigningMode)).Msg("Submission sent")
+	s.sendWebhook(ctx, orgID, models.EventSubmissionCreated, sent)
+	log.Info().Str("submission_id", submissionID).Str("signing_mode", string(sent.SigningMode)).Msg("Submission sent")
 	return nil
+}
+
+func (s *Service) send(ctx context.Context, repo Repository, tx pgx.Tx, orgID, submissionID string) (*models.Submission, error) {
+	submission, err := repo.GetSubmission(ctx, orgID, submissionID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get submission: %w", err)
+	}
+	submitters, err := repo.GetSubmitters(ctx, orgID, submissionID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get submitters: %w", err)
+	}
+	invited, err := firstToSign(submission.SigningMode, submitters)
+	if err != nil {
+		return nil, err
+	}
+	invited = slices.DeleteFunc(invited, func(signer *models.Submitter) bool { return strings.TrimSpace(signer.Email) == "" })
+	if len(invited) == 0 {
+		return nil, ErrNoEmail
+	}
+
+	for _, submitter := range invited {
+		if err := s.invite(ctx, tx, orgID, submitter.ID); err != nil {
+			return nil, fmt.Errorf("failed to invite submitter %s: %w", submitter.ID, err)
+		}
+	}
+	if err := repo.UpdateSubmissionState(ctx, orgID, submissionID, StateInProgress); err != nil {
+		return nil, fmt.Errorf("failed to update submission state: %w", err)
+	}
+	return submission, nil
+}
+
+// firstToSign returns who gets an invitation when the document is sent: everybody, or only the
+// first one if they sign one after another.
+func firstToSign(mode models.SigningMode, submitters []*models.Submitter) ([]*models.Submitter, error) {
+	if len(submitters) == 0 {
+		return nil, errors.New("no submitters found for submission")
+	}
+	switch mode {
+	case models.SigningModeParallel:
+		return submitters, nil
+	case models.SigningModeSequential:
+		if len(submitters) < 2 {
+			return nil, errors.New("sequential signing mode requires at least 2 submitters")
+		}
+		first := slices.IndexFunc(submitters, func(signer *models.Submitter) bool { return signer.Order == 0 })
+		if first < 0 {
+			return nil, errors.New("no submitter with order 0 found")
+		}
+		return submitters[first : first+1], nil
+	default:
+		return nil, fmt.Errorf("unsupported signing mode: %s", mode)
+	}
 }
 
 // Expire marks submission as expired
@@ -184,43 +211,31 @@ func (s *Service) Expire(ctx context.Context, orgID, submissionID string) error 
 		return fmt.Errorf("failed to expire submission: %w", err)
 	}
 
-	s.logEvent(ctx, orgID, models.EventSubmissionExpired, "", "submission", submissionID)
+	// The document has already expired, so a failure only goes to the log.
+	if err := createEvent(ctx, s.repo, orgID, models.EventSubmissionExpired, "", submissionID); err != nil {
+		log.Error().Err(err).Str("submission_id", submissionID).Msg("Failed to store event")
+	}
 
 	log.Info().Str("submission_id", submissionID).Msg("Submission expired")
 	return nil
 }
 
-// ResendInvitation resends invitation to a submitter
+// ResendInvitation resends invitation to a submitter. It gives ErrNoEmail if there is no address.
 func (s *Service) ResendInvitation(ctx context.Context, orgID, submitterID string) error {
-	submitter, err := s.repo.GetSubmitter(ctx, orgID, submitterID)
+	err := s.repo.InTx(ctx, func(repo Repository, tx pgx.Tx) error {
+		submitter, err := repo.GetSubmitter(ctx, orgID, submitterID)
+		if err != nil {
+			return fmt.Errorf("failed to get submitter: %w", err)
+		}
+		if strings.TrimSpace(submitter.Email) == "" {
+			return ErrNoEmail
+		}
+		return s.invite(ctx, tx, orgID, submitter.ID)
+	})
 	if err != nil {
-		return fmt.Errorf("failed to get submitter: %w", err)
+		return err
 	}
-
-	// Ensure the parent submission still exists before resending.
-	submission, err := s.repo.GetSubmission(ctx, orgID, submitter.SubmissionID)
-	if err != nil {
-		return fmt.Errorf("failed to get submission: %w", err)
-	}
-
-	if err := s.sendInvitation(ctx, orgID, submission, submitter); err != nil {
-		return fmt.Errorf("failed to send invitation: %w", err)
-	}
-
-	now := time.Now()
-	submitter.SentAt = &now
 
 	log.Info().Str("submitter_id", submitterID).Msg("Invitation resent")
 	return nil
-}
-
-// getNextSequentialSubmitter returns the next submitter in sequential order
-func (s *Service) getNextSequentialSubmitter(submitters []*models.Submitter) (*models.Submitter, error) {
-	// Sort submitters by order
-	for _, submitter := range submitters {
-		if submitter.Order == 0 {
-			return submitter, nil
-		}
-	}
-	return nil, fmt.Errorf("no submitter with order 0 found")
 }

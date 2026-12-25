@@ -16,6 +16,11 @@ const (
 	folderKey   = "template_folder_id_fkey" // the foreign key from a template to its folder
 )
 
+var (
+	errEmailNotConfigured = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, "Email is not configured. Contact the administrator.")
+	errNoSignerEmail      = fiber.NewError(fiber.StatusConflict, "The signer has no email address")
+)
+
 // isNotFound reports whether a query failed because the organization has no such object, also
 // when the id from the body cannot be the id of anything, or when the folder of a template was
 // deleted at the same moment.

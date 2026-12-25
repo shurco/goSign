@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -54,9 +54,9 @@ func TestSecrets_EncryptedAtRest(t *testing.T) {
 		t.Error("the database has a secret as plain text")
 	}
 
-	// The settings work with the values that were entered, also those that the service got at once.
-	if !app.notifications.CanSend(models.NotificationTypeEmail) {
-		t.Error("the service cannot send email after the settings are saved")
+	// The settings work with the values that were entered.
+	if !mail.Ready(t.Context()) {
+		t.Error("the server cannot send email after the settings are saved")
 	}
 	settings := app.send(t, admin, http.MethodGet, "/v1/server/settings", "")
 	for _, flag := range []string{"smtp_pass_set", "twilio_auth_token_set", "secret_access_key_set", "maxmind_license_key_set"} {
@@ -76,7 +76,7 @@ func TestSecrets_PlaintextPasswordIsNotConfigured(t *testing.T) {
 	app := newAccessApp(t)
 	app.exec(t, `UPDATE setting SET value = value || '{"smtp_user":"u","smtp_pass":"old-plain-text"}' WHERE key = 'smtp'`)
 
-	if initNotificationService(queries.NewSettingQueries(app.pool)).CanSend(models.NotificationTypeEmail) {
+	if mail.Ready(t.Context()) {
 		t.Error("email is configured with a password that is not encrypted")
 	}
 	got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodGet, "/v1/server/settings", "")

@@ -12,6 +12,7 @@ import (
 
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/mail"
+	"github.com/shurco/gosign/internal/sms"
 )
 
 // Register tells the queue who runs these jobs. Call it after queries.New and before jobs.Run.
@@ -19,6 +20,8 @@ func Register() {
 	jobs.Register(jobs.KindVerifyEmail, handle(verifyEmail))
 	jobs.Register(jobs.KindPasswordReset, handle(passwordReset))
 	jobs.Register(jobs.KindInvite, handle(invite))
+	jobs.Register(jobs.KindMail, handle(signerMail))
+	jobs.Register(jobs.KindSMS, handle(signerSMS))
 }
 
 // handle makes a handler for the queue. It reads the payload and tells the queue when another
@@ -31,6 +34,9 @@ func handle[P any](run func(ctx context.Context, job jobs.Job, payload P) error)
 		}
 		err := run(ctx, job, payload)
 		if failure, ok := errors.AsType[*mail.Error](err); ok && failure.Permanent {
+			return jobs.Permanent(err)
+		}
+		if failure, ok := errors.AsType[*sms.Error](err); ok && failure.Permanent {
 			return jobs.Permanent(err)
 		}
 		return err

@@ -6,12 +6,13 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
-	"github.com/shurco/gosign/internal/mail"
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/routes"
@@ -22,7 +23,6 @@ import (
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/notification"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 	"github.com/shurco/gosign/pkg/webhook"
 )
@@ -30,16 +30,15 @@ import (
 // deps is what the app needs from outside. Run fills it from the environment,
 // tests from a test database.
 type deps struct {
-	cfg           *config.Config
-	pool          *pgxpool.Pool
-	worker        workerv1.WorkerServiceClient // nil disables worker-backed features
-	assetsDir     string                       // fonts and images for certificate rendering
-	notifications *notification.Service
+	cfg       *config.Config
+	pool      *pgxpool.Pool
+	worker    workerv1.WorkerServiceClient // nil disables worker-backed features
+	assetsDir string                       // fonts and images for certificate rendering
 }
 
-// emailInvitation is the submission.InvitationSender of the server.
-func emailInvitation(ctx context.Context, orgID, locale, to string, data map[string]any) error {
-	return mail.Send(ctx, "invitation", locale, to, mail.Vars{OrgID: orgID, Data: data})
+// inviteSigner is the submission.InvitationSender of the server.
+func inviteSigner(ctx context.Context, tx pgx.Tx, orgID, submitterID string) error {
+	return jobs.Enqueue(ctx, tx, jobs.KindMail, jobs.Mail{OrgID: orgID, Template: "invitation", SignerID: submitterID}, time.Time{})
 }
 
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
@@ -61,7 +60,7 @@ func newApp(d deps) *fiber.App {
 	webhookPolicy := netguard.Public.Allow(d.cfg.AllowedPrivateNets...)
 	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second, webhookPolicy))
 
-	submissionService := submission.NewService(submissionRepo, emailInvitation, webhookNotifier)
+	submissionService := submission.NewService(submissionRepo, inviteSigner, webhookNotifier)
 
 	// web init
 	trustedProxies := make([]string, len(d.cfg.TrustedProxies))
@@ -113,7 +112,7 @@ func newApp(d deps) *fiber.App {
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
 		Webhooks:       api.NewWebhookHandler(webhookQueries, webhookPolicy),
-		Settings:       api.NewSettingsHandler(d.notifications, d.worker, settingQueries, userQueries),
+		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
 		Events:         api.NewEventHandler(d.pool),
@@ -124,7 +123,7 @@ func newApp(d deps) *fiber.App {
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, d.notifications, completedDoc, geoLocator, webhookNotifier),
+		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, completedDoc, geoLocator, webhookNotifier),
 		Embed:          public.NewEmbedHandler(submissionRepo),
 	}
 

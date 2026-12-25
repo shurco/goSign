@@ -102,7 +102,7 @@ To add a language to the emails, copy `en.json` to a file with the code of the l
 | `completed` | Everybody has signed | Yes |
 | `verify_email`, `password_reset`, `change_email`, `org_invite` | A person signs up, forgets the password, changes the address or is invited to an organization | No, and they always have the built-in frame and the name goSign |
 
-For now goSign sends only `invitation` with these texts, through the API calls `send`, `bulk` and `resend`. The other emails that it sends have fixed English texts.
+goSign does not send `reminder` and `change_email` yet. The test email of the settings and the SMS about a finished document are always in English.
 
 ### Which text is sent
 

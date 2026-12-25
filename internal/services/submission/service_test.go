@@ -7,14 +7,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/shurco/gosign/internal/models"
 )
 
-// emailNobody is an InvitationSender that always succeeds.
-func emailNobody(context.Context, string, string, string, map[string]any) error { return nil }
+// inviteNobody is an InvitationSender that always succeeds.
+func inviteNobody(context.Context, pgx.Tx, string, string) error { return nil }
 
 // Mock repository for testing
 type mockRepository struct {
@@ -27,6 +28,10 @@ func newMockRepository() *mockRepository {
 		submissions: make(map[string]*models.Submission),
 		submitters:  make(map[string]*models.Submitter),
 	}
+}
+
+func (m *mockRepository) InTx(_ context.Context, fn func(Repository, pgx.Tx) error) error {
+	return fn(m, nil)
 }
 
 func (m *mockRepository) GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error) {
@@ -83,7 +88,7 @@ func TestResendInvitation(t *testing.T) {
 		wantErr     bool
 	}{
 		{
-			name:        "resend invitation requires notification service",
+			name:        "submitter with an address",
 			submitterID: "submitter1",
 			setupFunc: func(repo *mockRepository) {
 				repo.submissions["sub1"] = &models.Submission{
@@ -97,7 +102,6 @@ func TestResendInvitation(t *testing.T) {
 					Email:        "test@example.com",
 				}
 			},
-			wantErr: true, // Fails without notification service (integration test needed)
 		},
 		{
 			name:        "non-existent submitter returns error",
@@ -114,13 +118,7 @@ func TestResendInvitation(t *testing.T) {
 			repo := newMockRepository()
 			tt.setupFunc(repo)
 
-			service := NewService(repo, nil, nil)
-
-			// Skip tests that require notification service for unit testing
-			// These should be covered by integration tests
-			if tt.name == "resend invitation requires notification service" {
-				t.Skip("Requires notification service - integration test needed")
-			}
+			service := NewService(repo, inviteNobody, nil)
 
 			err := service.ResendInvitation(context.Background(), "org", tt.submitterID)
 
@@ -194,7 +192,7 @@ func TestService_Send_SequentialValidation(t *testing.T) {
 				repo.submitters[submitter.ID] = submitter
 			}
 
-			service := NewService(repo, emailNobody, nil)
+			service := NewService(repo, inviteNobody, nil)
 			err := service.Send(context.Background(), "org", submission.ID)
 
 			if tt.wantErr {

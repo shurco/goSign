@@ -11,6 +11,8 @@ const (
 	KindVerifyEmail   = "auth.verify_email"
 	KindPasswordReset = "auth.password_reset"
 	KindInvite        = "org.invite"
+	KindMail          = "mail.send"
+	KindSMS           = "sms.send"
 )
 
 // oncePerMinute is for an email that a person asks for: a double click is one request, but who asks
@@ -52,3 +54,21 @@ type Invite struct {
 }
 
 func (p Invite) DedupKey() string { return p.InvitationID }
+
+// Mail sends an email about a document to a signer. Template is one of mail.Names.
+type Mail struct {
+	oncePerMinute
+	OrgID    string `json:"org_id"`
+	Template string `json:"template"`
+	SignerID string `json:"signer_id"`
+}
+
+func (p Mail) DedupKey() string { return p.Template + ":" + p.SignerID }
+
+// SMS tells a signer that the document is finished, which happens once.
+type SMS struct {
+	OrgID    string `json:"org_id"`
+	SignerID string `json:"signer_id"`
+}
+
+func (p SMS) DedupKey() string { return p.SignerID }

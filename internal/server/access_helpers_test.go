@@ -7,32 +7,33 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/pkg/notification"
+	"github.com/shurco/gosign/internal/worker/handlers"
 )
 
 // accessApp is the app of the server with its database, and who sends the requests.
 type accessApp struct {
 	*fiber.App
-	pool          *pgxpool.Pool
-	notifications *notification.Service
+	pool *pgxpool.Pool
 }
 
 func newAccessApp(t *testing.T) accessApp {
 	t.Helper()
 
 	d := testDeps(t)
-	return accessApp{App: newApp(d), pool: d.pool, notifications: d.notifications}
+	return accessApp{App: newApp(d), pool: d.pool}
 }
 
 // auth is a header that identifies the sender of a request.
@@ -107,6 +108,13 @@ func (a accessApp) assert(t *testing.T, sender auth, method, path, body string, 
 func (a accessApp) useMail(t *testing.T) *mailbox.Mailbox {
 	t.Helper()
 	return mailbox.Use(t, a.pool, nil)
+}
+
+// runJobs runs the jobs that are due, for a test without a mail server.
+func (a accessApp) runJobs(t *testing.T) {
+	t.Helper()
+	handlers.Register()
+	jobs.RunDue(t.Context(), a.pool, time.Now())
 }
 
 // organization creates an organization of User1 where User2 has the role.

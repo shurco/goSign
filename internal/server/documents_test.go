@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,15 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/assets"
-	"github.com/shurco/gosign/internal/handlers/api"
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -201,26 +196,19 @@ func TestSubmitters_OthersCannotSign(t *testing.T) {
 	}
 }
 
-// The handlers run with a mail server that works: without one, resend can only fail.
 func TestDocuments_ActionsStoreEvents(t *testing.T) {
 	app := newAccessApp(t)
-	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
+	mail := app.useMail(t)
+	admin := as(t, testutil.AdminUser, "")
+	doc := app.newMailedDocument(t, models.SigningModeSequential)
 
-	works := func(context.Context, string, string, string, map[string]any) error { return nil }
-	repo := queries.NewSubmissionRepository(app.pool)
-	service := submission.NewService(repo, works, nil)
-	actions := accessApp{App: fiber.New(), pool: app.pool}
-	actions.Use(testutil.AuthMiddleware(testutil.AdminUser))
-	api.NewSubmissionHandler(repo, service).RegisterRoutes(actions.Group("/submissions"))
-	api.NewSubmitterHandler(repo, service).RegisterRoutes(actions.Group("/submitters"))
-
-	document := `{"submission_id":"` + doc.ID + `"}`
-	actions.assert(t, auth{}, http.MethodPost, "/submissions/send", document, http.StatusOK, "")
-	actions.assert(t, auth{}, http.MethodPost, "/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`, http.StatusOK, "")
-	actions.assert(t, auth{}, http.MethodPost, "/submissions/expire", document, http.StatusOK, "")
+	app.assert(t, admin, http.MethodPost, "/v1/submissions/send", sendBody(doc), http.StatusOK, "")
+	app.assert(t, admin, http.MethodPost, "/v1/submitters/resend", resendBody(doc.Links[1]), http.StatusOK, "")
+	mail.Run(t)
+	app.assert(t, admin, http.MethodPost, "/v1/submissions/expire", sendBody(doc), http.StatusOK, "")
 	for _, status := range []string{"completed", "declined"} {
 		app.exec(t, `UPDATE submitter SET status = $2 WHERE id = $1`, doc.Links[1].ID, status)
-		actions.assert(t, auth{}, http.MethodPost, "/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`, http.StatusConflict, "validation_failed")
+		app.assert(t, admin, http.MethodPost, "/v1/submitters/resend", resendBody(doc.Links[1]), http.StatusConflict, "validation_failed")
 	}
 
 	want := []string{
