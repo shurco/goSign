@@ -155,3 +155,50 @@ func TestFiber_SecurityHeaders(t *testing.T) {
 		})
 	}
 }
+
+func TestRefuseZeroByte(t *testing.T) {
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Use(refuseZeroByte)
+	app.Post("/", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	app.Post("/file", func(c fiber.Ctx) error {
+		_, err := c.FormFile("document")
+		return err
+	})
+	send := func(path, contentType, body string) int {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", contentType)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		return resp.StatusCode
+	}
+
+	for _, tt := range []struct {
+		name, query, body string
+		want              int
+	}{
+		{"nothing", "", "", http.StatusOK},
+		{"zero", "", `{"a":"\u0000"}`, http.StatusBadRequest},
+		{"zero in a key", "", `{"\u0000":1}`, http.StatusBadRequest},
+		{"backslash and letters", "", `{"a":"\\u0000"}`, http.StatusOK},
+		{"backslash and zero", "", `{"a":"\\\u0000"}`, http.StatusBadRequest},
+		{"letters, then zero", "", `{"a":"\\u0000\u0000"}`, http.StatusBadRequest},
+		{"another character", "", `{"a":"\u0001"}`, http.StatusOK},
+		{"zero in the query", "?q=a%00", "", http.StatusBadRequest},
+		{"percent in the query", "?q=%2500", "", http.StatusOK},
+	} {
+		// The handlers read JSON whatever the client calls it.
+		for _, contentType := range []string{"application/json", "multipart/form-data"} {
+			if got := send("/"+tt.query, contentType, tt.body); got != tt.want {
+				t.Errorf("%s, %s: %d, want %d", tt.name, contentType, got, tt.want)
+			}
+		}
+	}
+
+	const file = "--x\r\nContent-Disposition: form-data; name=\"document\"; filename=\"a.pdf\"\r\n\r\n\\u0000\x00\r\n--x--\r\n"
+	if got := send("/file", "multipart/form-data; boundary=x", file); got != http.StatusOK {
+		t.Errorf("file in a form: %d, want 200", got)
+	}
+}

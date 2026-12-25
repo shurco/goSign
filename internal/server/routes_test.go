@@ -286,8 +286,12 @@ func TestRoutes_BadUUID404(t *testing.T) {
 			for inPath, inBody := range ids {
 				path, body := strings.ReplaceAll(r.path, object, inPath), strings.ReplaceAll(r.body, object, inBody)
 				got := app.send(t, s.auth(t, "owner"), r.method, s.fill(t, path, "owner"), s.fill(t, body, "owner"))
-				if got.status != http.StatusNotFound {
-					t.Errorf("%s %s, %s = %.40q: %d %s, want 404", r.method, r.path, object, inPath, got.status, got.body)
+				want := http.StatusNotFound
+				if inPath == "%00" && strings.Contains(r.body, object) {
+					want = http.StatusBadRequest // no text of a body may have a zero byte
+				}
+				if got.status != want {
+					t.Errorf("%s %s, %s = %.40q: %d %s, want %d", r.method, r.path, object, inPath, got.status, got.body, want)
 				}
 			}
 		}

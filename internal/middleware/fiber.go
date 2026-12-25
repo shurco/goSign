@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"bytes"
 	"errors"
 	"time"
 
@@ -51,6 +52,33 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 	}
 }
 
+// refuseZeroByte answers 400 to a zero byte in the query or in a text of a JSON body:
+// PostgreSQL cannot store it and fails the query with an error of the server.
+func refuseZeroByte(c fiber.Ctx) error {
+	body := c.Body() // of an uploaded form it is a copy, up to the body limit
+	// A form carries files as they are. JSON never begins so, whatever its Content-Type says.
+	isForm := bytes.HasPrefix(body, []byte("--"))
+	if bytes.Contains(c.Request().URI().QueryString(), []byte("%00")) || !isForm && hasZeroEscape(body) {
+		return fiber.NewError(fiber.StatusBadRequest, "The request must not contain a zero byte")
+	}
+	return c.Next()
+}
+
+// hasZeroEscape finds \u0000 in JSON. After an odd number of backslashes it is ordinary text:
+// in \\u0000 the first one escapes the second.
+func hasZeroEscape(body []byte) bool {
+	for {
+		before, after, found := bytes.Cut(body, []byte(`\u0000`))
+		if !found {
+			return false
+		}
+		if (len(before)-len(bytes.TrimRight(before, `\`)))%2 == 0 {
+			return true
+		}
+		body = after
+	}
+}
+
 // Fiber applies common middleware to the Fiber app.
 // With GOSIGN_CORS_ALLOWED_ORIGINS (or dev defaults when GOSIGN_DEV_MODE), credentialed
 // cross-origin requests are allowed for those origins only. Otherwise credentials are off
@@ -94,6 +122,8 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 		requestLogger(log.Logger),
 
 		recover.New(),
+
+		refuseZeroByte,
 	)
 
 	// The web app may live on another origin than the API (app.localhost and

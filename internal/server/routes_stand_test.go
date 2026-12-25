@@ -25,7 +25,7 @@ type stand struct {
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "mail",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "mail", "page", "blob",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
 }
 
@@ -50,6 +50,10 @@ FROM "user" WHERE email LIKE '%-{mark}@example.com';
 INSERT INTO template_folder (id, name, organization_id) VALUES ('{folder}', 'Folder {mark}', '{organization}');
 INSERT INTO template (id, slug, name, schema, fields, submitters, source, organization_id)
 VALUES ('{template}', '{template}', 'Template {mark}', '[]', '[]', '[{"id":"{signer}","name":"First"}]', 'web', '{organization}');
+INSERT INTO template_favorite (template_id, user_id) SELECT '{template}', user_id FROM organization_member WHERE organization_id = '{organization}';
+INSERT INTO storage_blob (id, filename, byte_size) VALUES ('{blob}', '{mark}.jpg', 1);
+INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
+VALUES ('{page}', '{blob}', 'Template', '{template}', 'documents', 'disk');
 INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
 VALUES ('{document}', '{template}', '{owner}', '{document}', 'api', '0', '{"signing_mode":"parallel"}', '{organization}');
 INSERT INTO submitter (id, submission_id, name, email, slug) VALUES ('{signer}', '{document}', 'Signer {mark}', 'signer-{mark}@example.com', '{signer}');

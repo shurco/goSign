@@ -15,6 +15,7 @@ type route struct {
 }
 
 // rights repeats the matrix of the plan, so that a mistake in internal/authz/policy.go is seen.
+// Without authz.AdminManage: it depends on the role in the body, see TestMembers_Rights.
 var rights = map[authz.Action]string{
 	authz.TemplateRead:       "viewer member admin owner key",
 	authz.DocumentRead:       "viewer member admin owner key",
@@ -84,7 +85,7 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/signing-links/{document}/document", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/submissions/{document}", authz.DocumentRead, ""},
 	{http.MethodPost, "/v1/submissions/send", authz.DocumentWrite, `{"submission_id":"{document}"}`},
-	{http.MethodPost, "/v1/submissions/bulk", authz.DocumentWrite, `{"template_id":"{template}","submitters":[{"name":"New"}]}`},
+	{http.MethodPost, "/v1/submissions/bulk", authz.DocumentWrite, `{"template_id":"{template}","signing_mode":"parallel","submitters":[{"name":"New"}]}`},
 	{http.MethodPost, "/v1/submissions/expire", authz.DocumentWrite, `{"submission_id":"{document}"}`},
 	{http.MethodGet, "/v1/submitters/{signer}", authz.DocumentRead, ""},
 	{http.MethodPost, "/v1/submitters/resend", authz.DocumentWrite, `{"submitter_id":"{signer}"}`},

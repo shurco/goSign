@@ -148,9 +148,11 @@ func TestFavorites_List(t *testing.T) {
 	assert("archived", viewer)
 	app.exec(t, `UPDATE template SET archived_at = NULL WHERE id = $1`, template)
 
+	app.assert(t, as(t, testutil.User1, org), http.MethodPost, "/v1/templates/favorites", add, http.StatusCreated, "")
 	app.assert(t, viewer, http.MethodDelete, "/v1/templates/favorites/"+template, "", http.StatusOK, "")
 	app.assert(t, viewer, http.MethodDelete, "/v1/templates/favorites/"+template, "", http.StatusOK, "")
 	assert("removed", viewer)
+	assert("of a colleague", as(t, testutil.User1, org), template)
 }
 
 func TestAPIKey_FavoritesSearch(t *testing.T) {
