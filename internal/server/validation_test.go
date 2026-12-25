@@ -19,6 +19,8 @@ func TestRequests_Validated(t *testing.T) {
 		{http.MethodPut, "/v1/server/settings/storage", `{}`},
 		{http.MethodPut, "/v1/server/settings/storage", `{"provider":"ftp"}`},
 		{http.MethodPut, "/v1/server/settings/storage", `{"provider":"s3","endpoint":"minio:9000"}`},
+		{http.MethodPut, "/v1/server/settings/storage", `{"provider":"s3","endpoint":"https://minio.example/path"}`},
+		{http.MethodPut, "/v1/server/settings/storage", `{"provider":"s3","region":"evil.example/"}`},
 		{http.MethodPost, "/v1/server/settings/storage/test", `{"provider":"gcs"}`},
 		{http.MethodPost, "/v1/settings/webhooks", `{"url":"https://hook.example","events":[]}`},
 		{http.MethodPost, "/v1/templates/folders", `{"name":""}`},
