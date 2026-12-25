@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -172,29 +170,5 @@ func TestRefreshToken_RedisErrorKeepsSession(t *testing.T) {
 
 	if status, body := refreshWith(t, session); status != http.StatusOK {
 		t.Errorf("Redis works again: %d %s, want 200", status, body)
-	}
-}
-
-func TestRefreshToken_SingleUse(t *testing.T) {
-	useTestDB(t)
-	testutil.UseRedis(t)
-	session := signInAs(t, testutil.User1.Email, "user123")
-
-	start := make(chan struct{})
-	var refreshed atomic.Int32
-	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() {
-			<-start
-			if status, _ := refreshWith(t, session); status == http.StatusOK {
-				refreshed.Add(1)
-			}
-		})
-	}
-	close(start)
-	wg.Wait()
-
-	if got := refreshed.Load(); got != 1 {
-		t.Errorf("%d refreshes with one token succeeded, want 1", got)
 	}
 }

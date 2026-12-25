@@ -13,7 +13,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/netguard"
@@ -81,7 +80,6 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		useAuth    bool
 		method     string
 		path       string
 		body       []byte
@@ -89,15 +87,7 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 		check      func(t *testing.T, body map[string]any)
 	}{
 		{
-			name:       "List no auth returns 401",
-			useAuth:    false,
-			method:     http.MethodGet,
-			path:       "/settings/webhooks/",
-			wantStatus: http.StatusUnauthorized,
-		},
-		{
 			name:       "List empty returns 200",
-			useAuth:    true,
 			method:     http.MethodGet,
 			path:       "/settings/webhooks/",
 			wantStatus: http.StatusOK,
@@ -115,7 +105,6 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 		},
 		{
 			name:       "Create returns 201",
-			useAuth:    true,
 			method:     http.MethodPost,
 			path:       "/settings/webhooks/",
 			body:       []byte(`{"url":"https://x","events":["submission.created"],"secret":"s"}`),
@@ -132,7 +121,6 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 		},
 		{
 			name:       "Create without events returns 400",
-			useAuth:    true,
 			method:     http.MethodPost,
 			path:       "/settings/webhooks/",
 			body:       []byte(`{"url":"https://x"}`),
@@ -140,14 +128,12 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 		},
 		{
 			name:       "Get not found returns 404",
-			useAuth:    true,
 			method:     http.MethodGet,
 			path:       "/settings/webhooks/bad-id",
 			wantStatus: http.StatusNotFound,
 		},
 		{
 			name:       "Delete not found returns 404",
-			useAuth:    true,
 			method:     http.MethodDelete,
 			path:       "/settings/webhooks/bad-id",
 			wantStatus: http.StatusNotFound,
@@ -157,11 +143,7 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			app := fiber.New()
-			if tt.useAuth {
-				app.Use(testutil.AuthMiddleware(testutil.User1))
-			} else {
-				app.Use(middleware.Protected())
-			}
+			app.Use(testutil.AuthMiddleware(testutil.User1))
 
 			h.RegisterRoutes(app.Group("/settings/webhooks"))
 

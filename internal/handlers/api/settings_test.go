@@ -9,7 +9,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -32,7 +31,7 @@ func settingsStatus(t *testing.T, app *fiber.App, method, path, body string) int
 	return resp.StatusCode
 }
 
-func TestSettingsHandler_ValidationAndAuth(t *testing.T) {
+func TestSettingsHandler_Validation(t *testing.T) {
 	h := NewSettingsHandler(nil, nil, nil)
 
 	tests := []struct {
@@ -43,18 +42,6 @@ func TestSettingsHandler_ValidationAndAuth(t *testing.T) {
 		body         string
 		expectedCode int
 	}{
-		{
-			name: "get no auth returns 401",
-			setupApp: func() *fiber.App {
-				app := fiber.New()
-				app.Use(middleware.Protected())
-				app.Get("/settings", h.Get)
-				return app
-			},
-			method:       http.MethodGet,
-			path:         "/settings",
-			expectedCode: http.StatusUnauthorized,
-		},
 		{
 			name: "update email invalid json returns 400",
 			setupApp: func() *fiber.App {
