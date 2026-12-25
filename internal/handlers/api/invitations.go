@@ -77,7 +77,7 @@ func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
 // @Tags invitations
 // @Produce json
 // @Param token path string true "Invitation token"
-// @Success 200 {object} models.InvitationDetails
+// @Success 200 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 500 {object} map[string]any
 // @Router /v1/invitations/{token} [get]

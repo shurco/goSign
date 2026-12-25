@@ -169,7 +169,7 @@ type ValidateConditionsRequest struct {
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Router /v1/templates/:id/conditions/validate [post]
+// @Router /v1/templates/{template_id}/conditions/validate [post]
 func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
 	templateID, err := webutil.UUIDParam(c, "template_id")
 	if err != nil {

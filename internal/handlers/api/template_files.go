@@ -55,7 +55,7 @@ type AttachFileToTemplateRequest struct {
 // @Success 200 {object} models.Template
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Router /api/templates/{template_id}/from-file [post]
+// @Router /v1/templates/{template_id}/from-file [post]
 func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 	templateID, err := webutil.UUIDParam(c, "template_id")
 	if err != nil {
@@ -127,7 +127,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 // @Param body body CreateFromTypeRequest true "Create from type request"
 // @Success 201 {object} models.Template
 // @Failure 400 {object} map[string]any
-// @Router /api/templates/from-file [post]
+// @Router /v1/templates/from-file [post]
 func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 	var req CreateFromTypeRequest
 	if err := c.Bind().JSON(&req); err != nil {

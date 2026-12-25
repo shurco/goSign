@@ -7,33 +7,33 @@ A self-hosted server for filling in and signing PDF documents through a link. Th
 goSign is under development. Read this before you put real documents into it:
 
 - The final PDF has no cryptographic signature. It contains the filled fields, pictures of the signatures and a page that lists the signers. PDF readers will not show it as signed.
-- Different companies must not share one server. Any signed-in user who knows its id can open another user's template or submission. Template search shows the templates of all users, and anyone can change them.
+- Files need no sign-in. Whoever knows the address of a page picture, an uploaded image or a finished PDF under `/drive` can open it, and the address of a finished PDF contains the id of the submission.
 
 Other limits you will meet:
 
 - goSign does not email signing invitations. You copy the links and send them yourself. The one exception: a signer who enters a missing name and email gets an email, but its link is broken.
-- The signing order is saved but not enforced, and a signer who declined can still sign.
+- The signing order is saved but not enforced.
 - An edit to a template also changes documents that were already sent for signing.
 - Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
 - The download link in the completion notice (email or SMS) is broken, and so is the QR code on the page with the signers.
 - Sign-in, signing links, PDF verification and the other public endpoints have no request limit. Nothing stops someone from guessing passwords.
 - PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
-- An API key can create a signing link and read it by id, but the list of links, the counters and the finished PDF are still tied to the user who created them, so a key does not get them.
 
 The [roadmap](#roadmap) lists what is planned.
 
 ## What works
 
-- Templates: upload a PDF, place fields on the pages, sort templates into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
+- Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, submissions, API keys and webhooks belong to one organization, and other organizations get 404 for them.
+- Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
 - Signing links: one link per signer, with no account needed. Signers can fill in, sign or decline in any order.
 - Conditional fields: show, hide, require or disable a field depending on other fields. The rules run in the browser and the server does not check them. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
 - Final document: the filled PDF with a page of signer names, emails, times and IP addresses.
 - Dashboard with submission status and recent events.
-- Webhooks for the `submission.completed` event, signed with HMAC-SHA256.
+- Webhooks of an organization for the `submission.completed` event, signed with HMAC-SHA256.
 - Completion notice by SMS through Twilio (see the broken link above).
-- Accounts: email verification and password reset, once email is configured.
+- Users: email verification, password reset and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
-- REST API with JWT or API keys, limited to 100 requests per minute per user and 10 per minute for settings. Endpoints that need no login have no limit.
+- REST API with JWT or API keys, limited to 100 requests per minute and 10 per minute for settings. The limit counts per user or, for API keys, per organization. Endpoints that need no login have no limit.
 
 ## Quick start with Docker
 
@@ -79,7 +79,7 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 ### Email
 
-Everyone after the first user has to verify their email address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`. You need both of these:
+Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset and invitations to an organization answer `503`. You need both of these:
 
 - `GOSIGN_APP_URL`, the public address of the web app. The links in the emails start with it. `compose.yaml` builds it from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 - SMTP settings, entered by an administrator at `/admin/settings/smtp`: host, port, user, password and sender address.
@@ -109,11 +109,12 @@ GOOSE_COMMAND=status docker compose run --rm migrate  # status
 
 The commands below assume the names from `.env.example`: project `gosign`, database and user `goSign`. Each block prints `done` at the end. If you do not see it, the block stopped at an error: solve that before you go on to the next block.
 
-Make a backup while the old version is still running:
+Stop the server and the worker, and make a backup:
 
 ```bash
 (
 set -e
+docker compose stop gosign worker
 mkdir ../gosign-backup
 cp .env ../gosign-backup/env
 docker compose exec -T postgres pg_dump -U goSign goSign > ../gosign-backup/gosign.sql
@@ -125,7 +126,9 @@ echo done
 )
 ```
 
-Get the new code and build the images as in the quick start. Go through the sections below that apply to you, and then run:
+If this block stops at an error, `docker compose start gosign worker` brings the old version back.
+
+Get the new code and build the images as in the quick start. Go through the sections below that apply to you, and then start the new version. The migrations run first, and the server waits for them:
 
 ```bash
 docker compose up -d --remove-orphans
@@ -139,6 +142,62 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
 Only administrators can open the server settings now. An installation that already has users does not get an administrator automatically, so use [`make-admin`](#first-user-and-administrators).
+
+### Accounts became organizations
+
+This applies if your code is older than commit `6036b54`. The migration turns every account into an organization and gives every user a personal one. Templates, submissions, webhooks, API keys and finished PDFs stay, and links that were sent to signers still work. The server and the worker must not run during the migration, so do not skip the first block above. It takes seconds in a usual installation, and took under half a minute with 500,000 submissions.
+
+After the start:
+
+- Everybody has to sign in again.
+- People who shared one account are in one organization now and see each other's submissions. Before, only the author saw them.
+- The webhooks of an organization get only the events of its own submissions.
+- PostgreSQL logs a warning for everything that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`. No line means that nothing was lost.
+
+Programs that use the API have to change these addresses. The old ones answer 404.
+
+| Old address | New address |
+| --- | --- |
+| `/v1/company` | `/v1/organizations` |
+| `/v1/company/:id` | `/v1/organizations/:id`, only for the current organization |
+| `POST /v1/company/:id/switch` | `POST /v1/organizations/:id/switch`, now for every member |
+| `POST /v1/company/switch` | Switch to the personal organization by its id |
+| `/v1/company/:id/members` | `/v1/members` |
+| `PUT /v1/company/:id/members/:member_id/role` | `PUT /v1/members/:member_id` |
+| `DELETE /v1/company/:id/members/:member_id` | `DELETE /v1/members/:member_id` |
+| `POST /v1/company/:id/members/invite` | `POST /v1/members/invitations` |
+| `/v1/company/:id/invitations` | `/v1/members/invitations` |
+| `/v1/company/:id/invitations/:invitation_id` | `/v1/members/invitations/:invitation_id` |
+| `GET /v1/settings` | `GET /v1/server/settings` |
+| `/v1/settings/email`, `/sms`, `/storage`, `/geolocation` and the addresses below them | The same under `/v1/server/settings`. Only `/v1/settings/email/templates` stays |
+| `PUT /v1/settings/i18n/user/locale` | `PATCH /v1/users/me` |
+| `PUT /v1/settings/i18n/account/locale` | `PUT /v1/organizations/:id` |
+| `GET /v1/templates/search` | `GET /v1/templates` |
+| `GET /v1/templates/favorites` | `GET /v1/templates?favorites=true` |
+| `POST /v1/templates/empty` | `POST /v1/templates` |
+| `POST /v1/templates/clone` | `POST /v1/templates/:id/copy` |
+| `GET /v1/submissions`, `GET /v1/submitters` | `GET /v1/signing-links` |
+| `POST /v1/submissions` | `POST /v1/signing-links` |
+| `PUT` and `DELETE /v1/submissions/:id`, `POST /v1/submitters`, `PUT` and `DELETE /v1/submitters/:id` | None |
+| `POST /v1/submitters/complete`, `/decline` | None. Only the signer signs or declines, through the link |
+
+These answers changed:
+
+| Request | Change |
+| --- | --- |
+| Any object of another organization | 404. A role that is too low gets 403 |
+| `GET /v1/users/me` | Has `user`, `organization` and `server_admin` instead of one flat object |
+| API keys, webhooks, `GET /v1/submissions/:id` | `account_id` is now `organization_id` |
+| `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
+| `DELETE /v1/templates/:id` | Works. Submissions that were made from the template still open |
+| Webhooks | The secret is never returned. `PUT` without `secret` keeps the stored one |
+| `GET /v1/signing-links`, `/v1/signing-links/:id`, `/v1/submitters/:id` | A viewer gets no signing links and no `slug` |
+| `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
+| `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
+| Signing, declining or `update` of a submission that is finished for this signer | 409 |
+| A zero byte or text that is not UTF-8, in any request to `/v1` | 400 |
+
+An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object.
 
 ### PostgreSQL 17 to 18
 
@@ -330,9 +389,11 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 
 ## API
 
-Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). The tables list the endpoints that work today. The code registers more routes in `internal/routes/api_routes.go`, and some of them always return an error.
+Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
 
-### Accounts
+The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error, and the unfinished `/embed` pages.
+
+### Users
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -346,6 +407,7 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | GET | `/v1/users/me` | Current user, current organization with the role in it, and whether the user is a server administrator |
 | PATCH | `/v1/users/me` | Change the first name, last name or language |
 | POST | `/v1/users/me/password` | Change the own password, returns a new pair of tokens |
+| POST | `/v1/auth/2fa/enable`, `/verify`, `/disable` | Two-factor authentication: get a secret, turn it on with the first code, turn it off |
 
 ### Organizations
 
@@ -388,6 +450,11 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | POST | `/v1/signing-links` | Create a submission and one link per signer |
 | GET | `/v1/signing-links/:submission_id` | Status and event history |
 | GET | `/v1/signing-links/:submission_id/document` | Download the finished document |
+| GET | `/v1/submissions/:id` | One submission |
+| GET | `/v1/submitters/:id` | One signer |
+| POST | `/v1/submissions/expire` | Close a submission: nobody can sign it any more |
+| POST | `/v1/submissions/bulk` | Create a submission for each person of a list and email them. The emails are empty |
+| POST | `/v1/submissions/send`, `/v1/submitters/resend` | Email the signers of a submission, or one signer. The emails are empty |
 
 ### Signer, no account needed
 
@@ -409,8 +476,17 @@ Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [
 | PATCH, DELETE | `/v1/settings/api/:id` | Enable, disable or delete an API key |
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks |
 | GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. Answers never contain its secret |
-| GET | `/v1/server/settings` | Server settings, administrators only |
-| PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings, administrators only |
+| GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. They are saved, but not shown to signers |
+| GET, POST | `/v1/settings/email/templates` | List or create email templates. They are saved, but not used in emails |
+| GET | `/v1/settings/email/templates/:name` | Read an email template |
+| PUT, DELETE | `/v1/settings/email/templates/:id` | Change or delete an own email template |
+| GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
+| GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
+| PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
+| PUT | `/v1/server/settings/storage` | Save storage settings. They have no effect: documents stay on the local disk |
+| POST | `/v1/server/settings/email/test`, `/sms/test`, `/storage/test` | Try the settings |
+| DELETE | `/v1/server/settings/geolocation/maxmind-key` | Delete the MaxMind license key |
+| POST | `/v1/server/settings/geolocation/download` | Update the GeoLite2 database now |
 | GET | `/v1/events` | Recent events |
 | GET | `/v1/stats` | Dashboard counters |
 | POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |
@@ -430,6 +506,7 @@ The server and the worker do not run migrations. They stop with an error if the 
 ```
 cmd/server, cmd/worker   entry points
 internal/
+  authz/                 who sends a request, and the table of rights
   handlers/              HTTP handlers: api (needs a login) and public
   routes/                route registration
   queries/               database queries
@@ -467,13 +544,10 @@ None of this works from end to end yet. Some items already have code or endpoint
 - [ ] Cryptographic signature in the final PDF: X.509 certificates, PKCS7/CMS, PAdES
 - [ ] PDF verification with a real check of the certificate chain
 - [ ] Issuing and revoking certificates (CRL)
-- [ ] Separation of companies on one server
-- [ ] Teams: members, invitations and roles
 - [ ] Email invitations to signers, enforced signing order, reminders and expiry
 - [ ] A fixed copy of the template for every document sent
 - [ ] All PDF versions and page sizes
 - [ ] Creating, changing and deleting submissions through the API, and the list of signers
-- [ ] Cloning and deleting templates, favorites
 - [ ] Bulk sending from CSV and XLSX
 - [ ] Two-factor authentication
 - [ ] Sign-in with Google and GitHub
