@@ -4,19 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"net/netip"
 	"os"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -256,18 +252,12 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		t.Fatalf("assets: %v", err)
 	}
 	d.assetsDir = files.Dir
-	d.cfg.AllowedPrivateNets = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")} // the receiver of the webhooks
 	app := accessApp{App: newApp(d), pool: d.pool}
 
 	org, live := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)
-	hooks := make(chan string, 10)
-	receiver := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { hooks <- r.URL.Path }))
-	t.Cleanup(receiver.Close)
+	receiver := useReceiver(t)
 	for _, id := range []string{org, live} {
-		hook := &models.Webhook{URL: receiver.URL + "/" + id, Events: []string{"*"}, Secret: "s", Enabled: true}
-		if err := queries.NewWebhookQueries(app.pool).CreateWebhook(t.Context(), id, hook); err != nil {
-			t.Fatalf("create webhook: %v", err)
-		}
+		app.addWebhook(t, id, receiver.URL+"/"+id)
 	}
 	app.exec(t, `UPDATE template SET organization_id = $1, folder_id = NULL WHERE id = $2`, org, fixtureTemplate)
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)
@@ -308,14 +298,8 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	// The same event in an organization that is not archived shows that the webhooks work.
 	user := as(t, testutil.User2, live)
 	app.sign(t, app.newDocument(t, user, app.newSignable(t, user), 1).Links[0].Slug, "complete")
-	select {
-	case got := <-hooks:
-		if got != "/"+live {
-			t.Errorf("a webhook of the archived organization was called: %s", got)
-		}
-	case <-time.After(10 * time.Second):
-		t.Error("no webhook was called")
-	}
+	app.runWebhooks(t, 0)
+	receiver.assertPaths(t, "completed", "/"+live)
 }
 
 func TestDeleteOrg_Personal(t *testing.T) {

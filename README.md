@@ -28,7 +28,7 @@ The [roadmap](#roadmap) lists what is planned.
 - Conditional fields: show, hide, require or disable a field depending on other fields. The rules run in the browser and the server does not check them. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
 - Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page of a signer, where the PDF can be downloaded without an account.
 - Dashboard with submission status and recent events.
-- Webhooks of an organization, signed with HMAC-SHA256: `submission.completed`, and `submission.created` for submissions sent with the API calls `send` and `bulk`.
+- Webhooks of an organization, signed with HMAC-SHA256: `submission.completed`, and `submission.created` for submissions sent with the API calls `send` and `bulk`. See [Webhooks](#webhooks).
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
@@ -121,6 +121,18 @@ The texts of the emails come with goSign in 7 languages. An organization can rep
 
 An empty password field means the saved password, in a test and when you save. The saved password is only for the saved host and port. If you change one of them, enter the password again.
 
+### Webhooks
+
+The worker sends every event as a `POST` with a JSON body:
+
+```json
+{"id": "0197…", "type": "submission.completed", "timestamp": "2026-12-25T10:00:00Z", "data": {"submission_id": "…"}}
+```
+
+`X-Webhook-Signature` is the HMAC-SHA256 of the body in hex, made with the secret of the webhook. Check it before you read the body. `X-Webhook-Delivery` has the same `id` as the body. An event can arrive twice, so remember the ids that you have processed.
+
+Answer with a 2xx status within 10 seconds. After any other answer, or none, the worker tries again up to six times within about 31 hours. Two answers end the delivery at once: a redirect, which goSign does not follow, and `410`, which also disables the webhook. After ten failed deliveries in a row the webhook is disabled too.
+
 ### Secrets that cannot be read
 
 goSign encrypts the SMTP password and the other secrets in the database with `GOSIGN_SECRET_KEY`. It cannot read a secret if the key is lost, or if the secret was stored before goSign encrypted them. The log names the table and the record.
@@ -151,7 +163,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | Service | Image | Purpose |
 | --- | --- | --- |
 | `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
-| `worker` | `ghcr.io/shurco/gosign-worker` | Emails and background maintenance |
+| `worker` | `ghcr.io/shurco/gosign-worker` | Emails, webhooks and background maintenance |
 | `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
@@ -268,7 +280,7 @@ These answers changed:
 | API keys, webhooks, `GET /v1/submissions/:id` | `account_id` is now `organization_id` |
 | `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
 | `DELETE /v1/templates/:id` | Works. Submissions that were made from the template still open |
-| Webhooks | The secret is never returned. `PUT` without `secret` keeps the stored one |
+| Webhooks | Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and an answer other than 2xx, 3xx and 410 is repeated for about 31 hours |
 | `GET /v1/signing-links`, `/v1/signing-links/:id`, `/v1/submitters/:id` | A viewer gets no signing links and no `slug` |
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
@@ -388,7 +400,7 @@ go build -o bin/gosign-server ./cmd/server
 
 The server keeps uploaded and finished files next to its binary, so here they are in `bin/`. With `go run`, that is a temporary folder: set `GOSIGN_DATA_DIR` to an absolute path if you prefer `go run`.
 
-The worker sends the emails and finds a signer's location from the IP address. Build it with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment. The rest works without it.
+The worker sends the emails and webhooks and finds a signer's location from the IP address. Build it with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment. The rest works without it.
 
 `compose.dev.yaml` also has Mailpit, which shows the emails at http://localhost:8025 and delivers nothing. In the SMTP settings enter the port 1025, the encryption None and the sign-in None.
 
@@ -567,8 +579,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET, POST | `/v1/settings/api` | List or create API keys |
 | PATCH, DELETE | `/v1/settings/api/:id` | Enable, disable or delete an API key |
-| GET, POST | `/v1/settings/webhooks` | List or create webhooks |
-| GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. Answers never contain its secret |
+| GET, POST | `/v1/settings/webhooks` | List or create webhooks. Only the answer to the creation has the secret |
+| GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. `secret_set` tells whether it has a secret |
 | GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. They are saved, but not shown to signers |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
@@ -590,7 +602,7 @@ To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 ## Architecture
 
 - `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk and counts request limits in memory, so run one instance.
-- `gosign-worker` sends the emails from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. By default it downloads GeoLite2 from `https://git.io/GeoLite2-City.mmdb`. Administrators can set another URL or a MaxMind license key.
+- `gosign-worker` sends the emails and webhooks from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. By default it downloads GeoLite2 from `https://git.io/GeoLite2-City.mmdb`. Administrators can set another URL or a MaxMind license key.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
 - PostgreSQL holds the data, Redis the refresh tokens.
 
@@ -604,14 +616,13 @@ internal/
   routes/                route registration
   queries/               database queries
   mail/, sms/            SMTP with the texts of the emails, and Twilio
-  services/              signing, final document, webhooks
+  services/              signing, final document
   jobs/                  the job queue
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists
   config/, middleware/, models/, server/, assets/, testutil/
 pkg/
   pdf/                   page rendering, filling, signer page, verification
-  webhook/               webhook delivery
   netguard/              outgoing requests that cannot reach the internal network
   storage/, security/, geolocation/, appdir/, logging/, utils/
 web/private/             web app

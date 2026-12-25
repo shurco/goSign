@@ -192,3 +192,34 @@ func TestRun_NoTable(t *testing.T) {
 		t.Error("Run without the table job: no error")
 	}
 }
+
+// Receivers that do not answer hold only a part of the worker, so the emails go out.
+func TestWorker_DeliveriesLeaveRoom(t *testing.T) {
+	pool := testutil.NewTestDB(t)
+	for range concurrency {
+		enqueue(t, pool, KindWebhookDeliver, nil, time.Now().Add(-time.Hour)) // first in the queue
+	}
+	silent, held, mailed := make(chan struct{}), make(chan struct{}, concurrency), make(chan struct{})
+	stop, wait := start(t, newWorker(pool, map[string]Handler{
+		KindWebhookDeliver: func(context.Context, Job) error {
+			held <- struct{}{}
+			<-silent
+			return nil
+		},
+		testKind: func(context.Context, Job) error {
+			close(mailed)
+			return nil
+		},
+	}))
+	for range maxDeliveries {
+		receive(t, held, "the deliveries")
+	}
+	enqueue(t, pool, testKind, nil, time.Time{})
+	receive(t, mailed, "the email")
+	if running := countStatus(t, pool, "running", 1); running > maxDeliveries+1 { // the email may still be saved
+		t.Errorf("%d jobs run, want at most %d deliveries", running, maxDeliveries)
+	}
+	close(silent)
+	stop()
+	wait()
+}

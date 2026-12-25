@@ -24,7 +24,6 @@ import (
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/utils/webutil"
-	"github.com/shurco/gosign/pkg/webhook"
 )
 
 // deps is what the app needs from outside. Run fills it from the environment,
@@ -41,6 +40,11 @@ func inviteSigner(ctx context.Context, tx pgx.Tx, orgID, submitterID string) err
 	return jobs.Enqueue(ctx, tx, jobs.KindMail, jobs.Mail{OrgID: orgID, Template: "invitation", SignerID: submitterID}, time.Time{})
 }
 
+// publishEvent is the submission.EventPublisher of the server.
+func publishEvent(ctx context.Context, tx pgx.Tx, orgID, eventType string, data map[string]any) error {
+	return jobs.EnqueueWebhookEvent(ctx, tx, orgID, eventType, data)
+}
+
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
 func newApp(d deps) *fiber.App {
 	queries.New(d.pool)
@@ -55,12 +59,7 @@ func newApp(d deps) *fiber.App {
 	// Initialize submission repository and service
 	submissionRepo := queries.NewSubmissionRepository(d.pool)
 
-	// Webhook storage + async delivery (HMAC-signed, retries, auto-disable).
-	webhookQueries := queries.NewWebhookQueries(d.pool)
-	webhookPolicy := netguard.Public.Allow(d.cfg.AllowedPrivateNets...)
-	webhookNotifier := services.NewWebhookNotifier(webhookQueries, webhook.NewDispatcher(3, 30*time.Second, webhookPolicy))
-
-	submissionService := submission.NewService(submissionRepo, inviteSigner, webhookNotifier)
+	submissionService := submission.NewService(submissionRepo, inviteSigner, publishEvent)
 
 	// web init
 	trustedProxies := make([]string, len(d.cfg.TrustedProxies))
@@ -111,7 +110,7 @@ func newApp(d deps) *fiber.App {
 		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
-		Webhooks:       api.NewWebhookHandler(webhookQueries, webhookPolicy),
+		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(d.pool),
@@ -123,7 +122,7 @@ func newApp(d deps) *fiber.App {
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, completedDoc, geoLocator, webhookNotifier),
+		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, completedDoc, geoLocator),
 		Embed:          public.NewEmbedHandler(submissionRepo),
 	}
 

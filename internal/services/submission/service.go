@@ -48,11 +48,9 @@ type Repository interface {
 	CreateEvent(ctx context.Context, orgID string, event *models.Event) error
 }
 
-// WebhookSender delivers an event to all subscribed webhooks of the organization.
-// Implemented by *services.WebhookNotifier.
-type WebhookSender interface {
-	SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent)
-}
+// EventPublisher tells the webhooks of the organization about an event. They get it only if tx is
+// committed.
+type EventPublisher func(ctx context.Context, tx pgx.Tx, orgID, eventType string, data map[string]any) error
 
 // InvitationSender puts the email with the link of a signer into the queue. The email goes out only
 // if tx is committed.
@@ -60,17 +58,17 @@ type InvitationSender func(ctx context.Context, tx pgx.Tx, orgID, submitterID st
 
 // Service manages submission workflow. Its methods take the organization of the document first.
 type Service struct {
-	repo     Repository
-	invite   InvitationSender
-	webhooks WebhookSender
+	repo    Repository
+	invite  InvitationSender
+	publish EventPublisher
 }
 
 // NewService creates a new service
-func NewService(repo Repository, invite InvitationSender, webhooks WebhookSender) *Service {
+func NewService(repo Repository, invite InvitationSender, publish EventPublisher) *Service {
 	return &Service{
-		repo:     repo,
-		invite:   invite,
-		webhooks: webhooks,
+		repo:    repo,
+		invite:  invite,
+		publish: publish,
 	}
 }
 
@@ -115,9 +113,6 @@ func (s *Service) CreateAndSend(ctx context.Context, orgID string, input CreateS
 	}
 
 	log.Info().Str("submission_id", submission.ID).Bool("sent", sent != nil).Msg("Submission created")
-	if sent != nil {
-		s.sendWebhook(ctx, orgID, models.EventSubmissionCreated, sent)
-	}
 	return submission, nil
 }
 
@@ -142,7 +137,8 @@ func create(ctx context.Context, repo Repository, orgID string, submission *mode
 	return createEvent(ctx, repo, orgID, models.EventSubmissionCreated, submission.CreatedByID, submission.ID)
 }
 
-// Send invites the signers and changes the status to in progress. Both happen or neither. It gives
+// Send invites the signers, changes the status to in progress and tells the webhooks. All of it
+// happens or nothing. It gives
 // ErrNoEmail if nobody can be invited, and ErrClosed if nobody can sign.
 func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
 	var sent *models.Submission
@@ -154,7 +150,6 @@ func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
 		return err
 	}
 
-	s.sendWebhook(ctx, orgID, models.EventSubmissionCreated, sent)
 	log.Info().Str("submission_id", submissionID).Str("signing_mode", string(sent.SigningMode)).Msg("Submission sent")
 	return nil
 }
@@ -184,6 +179,14 @@ func (s *Service) send(ctx context.Context, repo Repository, tx pgx.Tx, orgID, s
 	}
 	if err := repo.UpdateSubmissionState(ctx, orgID, submissionID, StateInProgress); err != nil {
 		return nil, fmt.Errorf("failed to update submission state: %w", err)
+	}
+	err = s.publish(ctx, tx, orgID, models.EventSubmissionCreated, map[string]any{
+		"submission_id": submission.ID,
+		"template_id":   submission.TemplateID,
+		"status":        submission.Status,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to publish the event: %w", err)
 	}
 	return submission, nil
 }

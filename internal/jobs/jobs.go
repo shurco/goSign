@@ -81,3 +81,8 @@ func isPermanent(err error) bool {
 	_, ok := errors.AsType[permanentError](err)
 	return ok
 }
+
+// IsFinal tells whether the job ends for good if this attempt gives the error.
+func IsFinal(j Job, err error) bool {
+	return j.Attempt >= maxAttempts || isPermanent(err)
+}

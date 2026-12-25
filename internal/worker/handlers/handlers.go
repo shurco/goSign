@@ -1,4 +1,5 @@
-// Package handlers runs the jobs of the queue that write to people: emails and SMS.
+// Package handlers runs the jobs of the queue that write to people and to other servers: emails, SMS
+// and webhooks.
 //
 // Between the request and the job the world goes on. Every handler reads the current state first,
 // and a message that nobody needs any more ends the job without an error.
@@ -10,12 +11,15 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/sms"
+	"github.com/shurco/gosign/pkg/netguard"
 )
 
-// Register tells the queue who runs these jobs. Call it after queries.New and before jobs.Run.
+// Register tells the queue who runs these jobs. Call it after config.Load and queries.New and before
+// jobs.Run.
 func Register() {
 	jobs.Register(jobs.KindVerifyEmail, handle(verifyEmail))
 	jobs.Register(jobs.KindPasswordReset, handle(passwordReset))
@@ -24,6 +28,9 @@ func Register() {
 	jobs.Register(jobs.KindInvite, handle(invite))
 	jobs.Register(jobs.KindMail, handle(signerMail))
 	jobs.Register(jobs.KindSMS, handle(signerSMS))
+	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
+	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhookTimeout)
+	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers)))
 }
 
 // handle makes a handler for the queue. It reads the payload and tells the queue when another

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,12 +20,6 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// WebhookSender delivers an event to all subscribed webhooks of the organization.
-// Implemented by *services.WebhookNotifier.
-type WebhookSender interface {
-	SendEvent(ctx context.Context, orgID string, event *models.WebhookEvent)
-}
-
 // GeoLocator resolves an IP address to a human-readable location.
 // Implemented by the worker gRPC adapter (internal/rpc/workerclient).
 type GeoLocator interface {
@@ -40,7 +33,6 @@ type PublicSigningHandler struct {
 	templateQueries *queries.TemplateQueries
 	completedDoc    *services.CompletedDocumentBuilder
 	geolocationSvc  GeoLocator
-	webhooks        WebhookSender
 }
 
 func NewPublicSigningHandler(
@@ -48,14 +40,12 @@ func NewPublicSigningHandler(
 	templateQueries *queries.TemplateQueries,
 	completedDoc *services.CompletedDocumentBuilder,
 	geolocationSvc GeoLocator,
-	webhooks WebhookSender,
 ) *PublicSigningHandler {
 	return &PublicSigningHandler{
 		pool:            pool,
 		templateQueries: templateQueries,
 		completedDoc:    completedDoc,
 		geolocationSvc:  geolocationSvc,
-		webhooks:        webhooks,
 	}
 }
 

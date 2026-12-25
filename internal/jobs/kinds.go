@@ -1,21 +1,26 @@
 package jobs
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // The kinds of jobs and what is in their payloads. A payload names people and documents by id: the
 // handler reads the rest when it runs, also the secret address of a signing link.
 const (
-	KindVerifyEmail   = "auth.verify_email"
-	KindPasswordReset = "auth.password_reset"
-	KindChangeEmail   = "auth.change_email"
-	KindEmailChanged  = "auth.email_changed"
-	KindInvite        = "org.invite"
-	KindMail          = "mail.send"
-	KindSMS           = "sms.send"
+	KindVerifyEmail    = "auth.verify_email"
+	KindPasswordReset  = "auth.password_reset"
+	KindChangeEmail    = "auth.change_email"
+	KindEmailChanged   = "auth.email_changed"
+	KindInvite         = "org.invite"
+	KindMail           = "mail.send"
+	KindSMS            = "sms.send"
+	KindWebhookEvent   = "webhook.event"
+	KindWebhookDeliver = "webhook.deliver"
 )
 
 // oncePerMinute is for an email that a person asks for: a double click is one request, but who asks
@@ -99,3 +104,31 @@ type SMS struct {
 }
 
 func (p SMS) DedupKey() string { return p.SignerID }
+
+// WebhookEvent tells the webhooks of the organization what happened. Its job makes one
+// WebhookDelivery for each of them, so that a broken receiver neither delays nor repeats the others.
+type WebhookEvent struct {
+	EventID    string         `json:"event_id"`
+	OrgID      string         `json:"org_id"`
+	Type       string         `json:"type"`
+	OccurredAt time.Time      `json:"occurred_at"`
+	Data       map[string]any `json:"data"` // goes to the receivers as it is
+}
+
+// EnqueueWebhookEvent adds an event that happens now. Call it in the transaction of the change.
+func EnqueueWebhookEvent(ctx context.Context, q Querier, orgID, eventType string, data map[string]any) error {
+	return Enqueue(ctx, q, KindWebhookEvent, WebhookEvent{
+		EventID: uuid.NewString(), OrgID: orgID, Type: eventType, OccurredAt: time.Now(), Data: data,
+	}, time.Time{})
+}
+
+// WebhookDelivery sends an event to one webhook. Body is a string because the database changes the
+// order of keys in JSON, and every attempt must send the same bytes.
+type WebhookDelivery struct {
+	OrgID     string `json:"org_id"`
+	WebhookID string `json:"webhook_id"`
+	EventID   string `json:"event_id"`
+	Body      string `json:"body"`
+}
+
+func (p WebhookDelivery) DedupKey() string { return p.EventID + ":" + p.WebhookID }
