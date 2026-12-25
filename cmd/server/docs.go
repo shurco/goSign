@@ -5,10 +5,9 @@ package main
 // @description API for goSign digital document signing platform
 // @description
 // @description Key features:
-// @description - Multi-signer workflow with email notifications
+// @description - Multi-signer documents through signing links, and a notice when everybody has signed
 // @description - 12 field types for filling (signature, initials, text, date, number, checkbox, radio, select, multi_select, file, image, cells)
 // @description - Webhook integrations for events
-// @description - Flexible storage (local, S3, GCS, Azure)
 // @description - Audit trail for each document
 
 // @contact.name goSign Support
