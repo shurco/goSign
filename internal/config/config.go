@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -37,6 +38,8 @@ type Config struct {
 	JWTSecret          string
 	SecretKey          [secrets.KeySize]byte // encrypts the secrets in the database
 	CORSAllowedOrigins []string
+	// TrustedProxies are the proxies that X-Forwarded-For is accepted from. Empty: from nobody.
+	TrustedProxies []netip.Prefix
 	// AppURL is the public URL of the web app (e.g. https://app.example.com).
 	// Used for links that leave the API origin: signing links in emails and in the QR code,
 	// OAuth redirects, the /embed iframe. Never taken from a request: anybody can choose its Host.
@@ -125,6 +128,23 @@ func loadAppURL(devMode bool) (string, error) {
 	return appURL, nil
 }
 
+// loadTrustedProxies reads addresses and subnets, separated by commas.
+func loadTrustedProxies() ([]netip.Prefix, error) {
+	var proxies []netip.Prefix
+	for _, value := range splitCommaNonEmpty(getenv("TRUSTED_PROXIES", "")) {
+		proxy, err := netip.ParsePrefix(value)
+		if addr, addrErr := netip.ParseAddr(value); addrErr == nil {
+			addr = addr.Unmap()
+			proxy, err = netip.PrefixFrom(addr, addr.BitLen()), nil
+		}
+		if err != nil || proxy.Addr().Is4In6() {
+			return nil, fmt.Errorf("GOSIGN_TRUSTED_PROXIES must have addresses and subnets like 192.0.2.7 or 192.0.2.0/24, separated by commas, got %q", value)
+		}
+		proxies = append(proxies, proxy)
+	}
+	return proxies, nil
+}
+
 // loadSecretKey reads the key of the secrets in the database. There is no default, and the server
 // does not make a key itself: it would be lost together with the container.
 func loadSecretKey() ([secrets.KeySize]byte, error) {
@@ -159,6 +179,10 @@ func Load() error {
 		return err
 	}
 	config.AppURL = appURL
+	config.TrustedProxies, err = loadTrustedProxies()
+	if err != nil {
+		return err
+	}
 	if raw := getenv("CORS_ALLOWED_ORIGINS", ""); raw != "" {
 		config.CORSAllowedOrigins = splitCommaNonEmpty(raw)
 	} else if config.DevMode {

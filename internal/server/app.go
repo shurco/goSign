@@ -58,9 +58,18 @@ func newApp(d deps) *fiber.App {
 	submissionService := submission.NewService(submissionRepo, d.notifications, webhookNotifier)
 
 	// web init
+	trustedProxies := make([]string, len(d.cfg.TrustedProxies))
+	for i, proxy := range d.cfg.TrustedProxies {
+		trustedProxies[i] = proxy.String()
+	}
 	app := fiber.New(fiber.Config{
 		BodyLimit:    50 * 1024 * 1024,
 		ErrorHandler: webutil.ErrorHandler,
+		// c.IP() is the address of the client: see clientIP in internal/middleware.
+		TrustProxy:         true,
+		TrustProxyConfig:   fiber.TrustProxyConfig{Proxies: trustedProxies},
+		ProxyHeader:        fiber.HeaderXForwardedFor,
+		EnableIPValidation: true, // without it c.IP() is empty if the header is missing
 	})
 
 	middleware.Fiber(app, logging.Log, d.cfg)

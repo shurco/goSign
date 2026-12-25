@@ -45,8 +45,10 @@ server {
 
     proxy_http_version 1.1;
     proxy_set_header Host              $host;
-    proxy_set_header X-Real-IP         $remote_addr;
+    # The backend trusts what this server sends (GOSIGN_TRUSTED_PROXIES). It looks for the client
+    # from the end of X-Forwarded-For, and would take X-Forwarded-Host of a client for the host.
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Host  "";
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Connection        "";
     proxy_connect_timeout 10s;

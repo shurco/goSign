@@ -290,7 +290,7 @@ func (h *PublicSigningHandler) Open(c fiber.Ctx) error {
 	}
 
 	// Also record an event for the submission dashboard (best-effort).
-	clientIP := webutil.ClientIP(c)
+	clientIP := c.IP()
 	_, _ = h.pool.Exec(c.Context(), `
 		WITH upd AS (
 			UPDATE submitter s
@@ -403,7 +403,7 @@ func (h *PublicSigningHandler) Complete(c fiber.Ctx) error {
 	}
 
 	// Mark as completed and return ids (single statement).
-	clientIP := webutil.ClientIP(c)
+	clientIP := c.IP()
 
 	// Determine location from IP address (saved once, used later for certificate)
 	var locationData map[string]any
@@ -505,7 +505,7 @@ func (h *PublicSigningHandler) Decline(c fiber.Ctx) error {
 	var req declineRequest
 	_ = c.Bind().JSON(&req) // optional
 
-	clientIP := webutil.ClientIP(c)
+	clientIP := c.IP()
 	tag, err := h.pool.Exec(c.Context(), `
 		WITH upd AS (
 			UPDATE submitter s
