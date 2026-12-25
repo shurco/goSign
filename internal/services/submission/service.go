@@ -1,6 +1,7 @@
 package submission
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,12 +29,17 @@ const (
 // ErrNoEmail means that no signer who should get an invitation has an address.
 var ErrNoEmail = errors.New("submission: no signer has an email address")
 
+// ErrClosed means that nobody can sign the document any more, or that the signer has finished.
+var ErrClosed = errors.New("submission: the document is closed")
+
 // Repository is an interface for database operations.
 // It gives pgx.ErrNoRows if the organization has no such document, signer or template.
 type Repository interface {
 	// InTx runs fn with a repository inside a transaction. An error of fn undoes everything.
 	InTx(ctx context.Context, fn func(repo Repository, tx pgx.Tx) error) error
 	CreateSubmission(ctx context.Context, orgID string, submission *models.Submission) error
+	// LockSubmission keeps the document as it is until the end of the transaction.
+	LockSubmission(ctx context.Context, orgID, id string) (archived bool, err error)
 	GetSubmission(ctx context.Context, orgID, id string) (*models.Submission, error)
 	UpdateSubmissionState(ctx context.Context, orgID, id string, state SubmissionState) error
 	CreateSubmitter(ctx context.Context, orgID string, submitter *models.Submitter) error
@@ -137,7 +143,7 @@ func create(ctx context.Context, repo Repository, orgID string, submission *mode
 }
 
 // Send invites the signers and changes the status to in progress. Both happen or neither. It gives
-// ErrNoEmail if nobody can be invited.
+// ErrNoEmail if nobody can be invited, and ErrClosed if nobody can sign.
 func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
 	var sent *models.Submission
 	err := s.repo.InTx(ctx, func(repo Repository, tx pgx.Tx) (err error) {
@@ -154,9 +160,9 @@ func (s *Service) Send(ctx context.Context, orgID, submissionID string) error {
 }
 
 func (s *Service) send(ctx context.Context, repo Repository, tx pgx.Tx, orgID, submissionID string) (*models.Submission, error) {
-	submission, err := repo.GetSubmission(ctx, orgID, submissionID)
+	submission, err := lockOpen(ctx, repo, orgID, submissionID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get submission: %w", err)
+		return nil, err
 	}
 	submitters, err := repo.GetSubmitters(ctx, orgID, submissionID)
 	if err != nil {
@@ -182,24 +188,44 @@ func (s *Service) send(ctx context.Context, repo Repository, tx pgx.Tx, orgID, s
 	return submission, nil
 }
 
-// firstToSign returns who gets an invitation when the document is sent: everybody, or only the
-// first one if they sign one after another.
+// lockOpen returns the document and keeps it open until the end of the transaction. It gives ErrClosed
+// if the document is completed, declined, expired or cancelled.
+func lockOpen(ctx context.Context, repo Repository, orgID, submissionID string) (*models.Submission, error) {
+	archived, err := repo.LockSubmission(ctx, orgID, submissionID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to lock submission: %w", err)
+	}
+	submission, err := repo.GetSubmission(ctx, orgID, submissionID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get submission: %w", err)
+	}
+	// Somebody has declined: the status is cancelled.
+	if archived || submission.Status == models.SubmissionStatusCompleted || submission.Status == models.SubmissionStatusCancelled {
+		return nil, ErrClosed
+	}
+	return submission, nil
+}
+
+func hasFinished(signer *models.Submitter) bool {
+	return signer.Status == models.SubmitterStatusCompleted || signer.Status == models.SubmitterStatusDeclined
+}
+
+// firstToSign returns who gets an invitation when the document is sent: everybody who has not signed
+// yet, or only the next one if they sign one after another.
 func firstToSign(mode models.SigningMode, submitters []*models.Submitter) ([]*models.Submitter, error) {
 	if len(submitters) == 0 {
 		return nil, errors.New("no submitters found for submission")
 	}
+	waiting := slices.DeleteFunc(slices.Clone(submitters), hasFinished)
 	switch mode {
 	case models.SigningModeParallel:
-		return submitters, nil
+		return waiting, nil
 	case models.SigningModeSequential:
 		if len(submitters) < 2 {
 			return nil, errors.New("sequential signing mode requires at least 2 submitters")
 		}
-		first := slices.IndexFunc(submitters, func(signer *models.Submitter) bool { return signer.Order == 0 })
-		if first < 0 {
-			return nil, errors.New("no submitter with order 0 found")
-		}
-		return submitters[first : first+1], nil
+		next := slices.MinFunc(waiting, func(a, b *models.Submitter) int { return cmp.Compare(a.Order, b.Order) })
+		return []*models.Submitter{next}, nil
 	default:
 		return nil, fmt.Errorf("unsupported signing mode: %s", mode)
 	}
@@ -220,12 +246,22 @@ func (s *Service) Expire(ctx context.Context, orgID, submissionID string) error 
 	return nil
 }
 
-// ResendInvitation resends invitation to a submitter. It gives ErrNoEmail if there is no address.
+// ResendInvitation resends invitation to a submitter. It gives ErrNoEmail if there is no address, and
+// ErrClosed if the signer cannot sign any more.
 func (s *Service) ResendInvitation(ctx context.Context, orgID, submitterID string) error {
 	err := s.repo.InTx(ctx, func(repo Repository, tx pgx.Tx) error {
 		submitter, err := repo.GetSubmitter(ctx, orgID, submitterID)
 		if err != nil {
 			return fmt.Errorf("failed to get submitter: %w", err)
+		}
+		if _, err := lockOpen(ctx, repo, orgID, submitter.SubmissionID); err != nil {
+			return err
+		}
+		if submitter, err = repo.GetSubmitter(ctx, orgID, submitterID); err != nil { // may have signed meanwhile
+			return fmt.Errorf("failed to get submitter: %w", err)
+		}
+		if hasFinished(submitter) {
+			return ErrClosed
 		}
 		if strings.TrimSpace(submitter.Email) == "" {
 			return ErrNoEmail

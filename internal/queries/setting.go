@@ -23,8 +23,8 @@ func NewSettingQueries(pool *pgxpool.Pool) *SettingQueries {
 	return &SettingQueries{pool: pool}
 }
 
-// GetGlobalSetting retrieves a global setting by key. The error tells if a secret in it cannot be
-// read: then there is no setting to work with.
+// GetGlobalSetting retrieves a global setting by key. If a secret in it cannot be read, the secret is
+// empty and the error is ErrSecretUnreadable: for most callers there is no setting to work with then.
 func (q *SettingQueries) GetGlobalSetting(ctx context.Context, key string) (map[string]any, error) {
 	var valueJSON []byte
 	err := q.pool.QueryRow(ctx, `
@@ -40,11 +40,7 @@ func (q *SettingQueries) GetGlobalSetting(ctx context.Context, key string) (map[
 	if err := json.Unmarshal(valueJSON, &value); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal setting value: %w", err)
 	}
-	if err := openSetting(key, value); err != nil {
-		return nil, err
-	}
-
-	return value, nil
+	return value, openSetting(key, value)
 }
 
 // GetAllGlobalSettings retrieves all global settings grouped by category. A secret that cannot be

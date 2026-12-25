@@ -39,8 +39,8 @@ func useDB(t *testing.T) {
 
 func TestReady(t *testing.T) {
 	useDB(t)
-	if Ready(t.Context()) {
-		t.Error("ready without settings")
+	if ready, err := Ready(t.Context()); ready || err != nil {
+		t.Errorf("without settings: Ready() = %t, %v, want false", ready, err)
 	}
 	for _, tt := range []struct {
 		key   string
@@ -56,8 +56,8 @@ func TestReady(t *testing.T) {
 		{"twilio_from_number", "", false},
 	} {
 		save(t, map[string]any{tt.key: tt.value})
-		if got := Ready(t.Context()); got != tt.want {
-			t.Errorf("%s = %#v: ready = %t, want %t", tt.key, tt.value, got, tt.want)
+		if got, err := Ready(t.Context()); got != tt.want || err != nil {
+			t.Errorf("%s = %#v: Ready() = %t, %v, want %t", tt.key, tt.value, got, err, tt.want)
 		}
 		if tt.want {
 			continue
@@ -65,6 +65,30 @@ func TestReady(t *testing.T) {
 		if err := Send(t.Context(), "", ""); !errors.Is(err, ErrNotConfigured) {
 			t.Errorf("%s = %#v: Send() = %v, want ErrNotConfigured", tt.key, tt.value, err)
 		}
+	}
+}
+
+// Nobody knows whether the token works, but a token that is not used does not matter.
+func TestReady_SettingsBroken(t *testing.T) {
+	useDB(t)
+	exec := func(query string) {
+		t.Helper()
+		if _, err := queries.DB.Pool.Exec(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(t, nil)
+	exec(`UPDATE setting SET value = value || '{"twilio_auth_token":"not-encrypted"}' WHERE key = 'sms'`)
+	if ready, err := Ready(t.Context()); ready || !errors.Is(err, queries.ErrSecretUnreadable) {
+		t.Errorf("unreadable token: Ready() = %t, %v, want ErrSecretUnreadable", ready, err)
+	}
+	exec(`UPDATE setting SET value = value || '{"twilio_enabled":false}' WHERE key = 'sms'`)
+	if ready, err := Ready(t.Context()); ready || err != nil {
+		t.Errorf("turned off: Ready() = %t, %v, want false", ready, err)
+	}
+	exec(`DROP TABLE setting`)
+	if ready, err := Ready(t.Context()); ready || err == nil {
+		t.Errorf("no table: Ready() = %t, %v, want an error", ready, err)
 	}
 }
 

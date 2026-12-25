@@ -2,7 +2,10 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/queries"
@@ -20,10 +23,14 @@ type Vars struct {
 	Data map[string]any
 }
 
-// Ready tells whether emails can be sent and their links lead to the app.
-func Ready(ctx context.Context) bool {
+// Ready tells whether emails can be sent and their links lead to the app. An error means that nobody
+// knows: the settings could not be read. For a password it is queries.ErrSecretUnreadable.
+func Ready(ctx context.Context) (bool, error) {
 	server, err := smtpSettings(ctx)
-	return err == nil && server.Validate() == nil && config.Data().AppURL != ""
+	if errors.Is(err, ErrIncomplete) {
+		return false, nil
+	}
+	return err == nil && server.Validate() == nil && config.Data().AppURL != "", err
 }
 
 // Send writes one of Names in the language of the recipient and sends it. An empty locale is the
@@ -43,13 +50,17 @@ func Send(ctx context.Context, name, locale, to string, vars Vars) error {
 
 // smtpSettings reads the settings for every email: another process may have changed them.
 func smtpSettings(ctx context.Context) (SMTPConfig, error) {
-	// A password that cannot be read is empty here, and a server without a sign-in needs none.
-	settings, err := queries.DB.GetAllGlobalSettings(ctx)
-	if err != nil {
+	setting, err := queries.DB.GetGlobalSetting(ctx, "smtp")
+	unreadable := errors.Is(err, queries.ErrSecretUnreadable)
+	if err != nil && !unreadable && !errors.Is(err, pgx.ErrNoRows) {
 		return SMTPConfig{}, fmt.Errorf("mail: %w", err)
 	}
-	if utils.GetStringFromMap(settings["smtp"], "provider", "smtp") != "smtp" {
+	if utils.GetStringFromMap(setting, "provider", "smtp") != "smtp" {
 		return SMTPConfig{}, &Error{Stage: StageSettings, Answer: ErrIncomplete.Error(), err: ErrIncomplete}
 	}
-	return SMTPFromSettings(settings["smtp"]), nil
+	server := SMTPFromSettings(setting)
+	if unreadable && server.Validate() != nil { // a server without a sign-in needs no password
+		return SMTPConfig{}, fmt.Errorf("mail: %w", err)
+	}
+	return server, nil
 }

@@ -2,15 +2,12 @@ package handlers
 
 import (
 	"context"
-	"errors"
 	"time"
 
+	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
 )
-
-const msgEmailNotConfigured = "Email is not configured. Contact the administrator."
 
 // enqueueVerification puts the email with the link that verifies the address of the user into the
 // queue, unless it is verified.
@@ -23,8 +20,8 @@ func enqueueVerification(ctx context.Context, q queries.Querier, user *queries.U
 
 // resendVerification asks for another email. The queue sends one a minute at most.
 func resendVerification(ctx context.Context, user *queries.UserRecord) error {
-	if !mail.Ready(ctx) {
-		return errors.New("email is not configured")
+	if err := requires.Email(ctx); err != nil {
+		return err
 	}
 	return enqueueVerification(ctx, queries.DB.Pool, user)
 }

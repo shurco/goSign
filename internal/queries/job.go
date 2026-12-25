@@ -49,6 +49,10 @@ func NewJobQueries(q Querier) *JobQueries {
 // AddJob puts a job into the queue. A second job with the same kind and dedupKey is skipped
 // without an error. An empty dedupKey turns this off. With a window the second one replaces the
 // first if that is older than the window and not running. It gets an id of its own.
+//
+// While the first one runs, the second one is dropped whatever the window says: the attempt that runs
+// does the work. If just this attempt fails for good, for example because the mail server refuses the
+// recipient, nothing is left of the wish and the person has to ask again.
 func (q *JobQueries) AddJob(ctx context.Context, kind string, payload []byte, dedupKey string, window time.Duration, runAt time.Time) error {
 	_, err := q.q.Exec(ctx, `
 		INSERT INTO job (kind, payload, dedup_key, run_at)

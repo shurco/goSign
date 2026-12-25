@@ -39,9 +39,14 @@ func (a accessApp) useSMS(t *testing.T) *twilio {
 	stub, previous := &twilio{}, http.DefaultTransport
 	http.DefaultTransport = stub
 	t.Cleanup(func() { http.DefaultTransport = previous })
+	a.saveSMS(t)
+	return stub
+}
+
+func (a accessApp) saveSMS(t *testing.T) {
+	t.Helper()
 	a.assert(t, as(t, testutil.AdminUser, ""), http.MethodPut, "/v1/server/settings/sms",
 		`{"twilio_enabled":true,"twilio_account_sid":"AC1","twilio_auth_token":"hidden","twilio_from_number":"+15550000"}`, http.StatusOK, "")
-	return stub
 }
 
 // The last signature brings the finished document to everybody, once, also if two sign at the same

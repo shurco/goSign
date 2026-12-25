@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 
@@ -9,7 +8,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/mail"
+	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -55,7 +54,7 @@ type SendRequest struct {
 
 // Send sends invitations to submitters
 // @Summary Send submission invitations
-// @Description Emails the signers whose turn it is and changes the status to in_progress. The emails go out in the background, once a minute at most for a signer. Errors: 409 no signer has an email address, 503 email_not_configured. After an error nothing is changed
+// @Description Emails the signers whose turn it is and changes the status to in_progress. The emails go out in the background, once a minute at most for a signer. Errors: 409 document_closed if nobody can sign any more, 409 no signer has an email address, 503 email_not_configured. After an error nothing is changed
 // @Tags submissions
 // @Accept json
 // @Produce json
@@ -80,15 +79,11 @@ func (h *SubmissionHandler) Send(c fiber.Ctx) error {
 	if _, err := h.repo.GetSubmission(c.Context(), orgID, req.SubmissionID); err != nil {
 		return queryFailure(c, err, "Submission not found", "Failed to retrieve submission")
 	}
-	if !mail.Ready(c.Context()) {
-		return errEmailNotConfigured
+	if err := requires.Email(c.Context()); err != nil {
+		return err
 	}
-	err := h.submissionService.Send(c.Context(), orgID, req.SubmissionID)
-	if errors.Is(err, submission.ErrNoEmail) {
-		return errNoSignerEmail
-	}
-	if err != nil {
-		return queryFailure(c, fmt.Errorf("submission %s: %w", req.SubmissionID, err), "Submission not found", "Failed to send submission")
+	if err := h.submissionService.Send(c.Context(), orgID, req.SubmissionID); err != nil {
+		return sendFailure(c, fmt.Errorf("submission %s: %w", req.SubmissionID, err), "Submission not found", "Failed to send submission")
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "submission_sent", map[string]any{
@@ -113,7 +108,7 @@ type SubmitterBulkData struct {
 
 // BulkCreate bulk creation submissions
 // @Summary Bulk create submissions
-// @Description Creates a document of the template for each person and emails the link to everybody who has an address. A document and its email exist only together: if one person fails, the others still get theirs. Error 503 email_not_configured: somebody has an address, and nothing is created
+// @Description Creates a document of the template for each person and emails the link to everybody who has an address. A document and its email exist only together: if one person fails, the others still get theirs, and failed_rows has the indexes of the failed ones, from 0. Error 400 names the wrong field and its row. Error 503 email_not_configured: somebody has an address, and nothing is created
 // @Tags submissions
 // @Accept json
 // @Produce json
@@ -133,15 +128,18 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	hasEmail := slices.ContainsFunc(req.Submitters, func(s SubmitterBulkData) bool { return s.Email != "" })
-	if hasEmail && !mail.Ready(c.Context()) {
-		return errEmailNotConfigured
+	if hasEmail {
+		if err := requires.Email(c.Context()); err != nil {
+			return err
+		}
 	}
 
 	principal := authz.From(c)
 
 	// Create submissions for each submitter
 	createdIDs := make([]string, 0, len(req.Submitters))
-	for _, submitterData := range req.Submitters {
+	failedRows := []int{}
+	for i, submitterData := range req.Submitters {
 		sub, err := h.submissionService.CreateAndSend(c.Context(), principal.OrgID, submission.CreateSubmissionInput{
 			TemplateID:  req.TemplateID,
 			CreatedByID: principal.UserID,
@@ -155,7 +153,8 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 			return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 		}
 		if err != nil {
-			log.Error().Err(err).Msg("Failed to create submission in bulk")
+			log.Error().Err(err).Int("row", i).Msg("Failed to create submission in bulk")
+			failedRows = append(failedRows, i)
 			continue // continue with others
 		}
 
@@ -166,6 +165,7 @@ func (h *SubmissionHandler) BulkCreate(c fiber.Ctx) error {
 		"total_requested": len(req.Submitters),
 		"total_created":   len(createdIDs),
 		"submission_ids":  createdIDs,
+		"failed_rows":     failedRows,
 	})
 }
 

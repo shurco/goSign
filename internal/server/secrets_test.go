@@ -55,8 +55,8 @@ func TestSecrets_EncryptedAtRest(t *testing.T) {
 	}
 
 	// The settings work with the values that were entered.
-	if !mail.Ready(t.Context()) {
-		t.Error("the server cannot send email after the settings are saved")
+	if ready, err := mail.Ready(t.Context()); !ready {
+		t.Errorf("the server cannot send email after the settings are saved: %v", err)
 	}
 	settings := app.send(t, admin, http.MethodGet, "/v1/server/settings", "")
 	for _, flag := range []string{"smtp_pass_set", "twilio_auth_token_set", "secret_access_key_set", "maxmind_license_key_set"} {
@@ -76,7 +76,7 @@ func TestSecrets_PlaintextPasswordIsNotConfigured(t *testing.T) {
 	app := newAccessApp(t)
 	app.exec(t, `UPDATE setting SET value = value || '{"smtp_user":"u","smtp_pass":"old-plain-text"}' WHERE key = 'smtp'`)
 
-	if mail.Ready(t.Context()) {
+	if ready, _ := mail.Ready(t.Context()); ready {
 		t.Error("email is configured with a password that is not encrypted")
 	}
 	got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodGet, "/v1/server/settings", "")

@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
@@ -61,9 +62,18 @@ type Mail struct {
 	OrgID    string `json:"org_id"`
 	Template string `json:"template"`
 	SignerID string `json:"signer_id"`
+	// NewAddressAt is set when the signer has just entered another address: that email is no
+	// repetition of the one before.
+	NewAddressAt time.Time `json:"new_address_at,omitzero"`
 }
 
-func (p Mail) DedupKey() string { return p.Template + ":" + p.SignerID }
+func (p Mail) DedupKey() string {
+	key := p.Template + ":" + p.SignerID
+	if !p.NewAddressAt.IsZero() {
+		key += ":" + strconv.FormatInt(p.NewAddressAt.UnixMicro(), 10)
+	}
+	return key
+}
 
 // SMS tells a signer that the document is finished, which happens once.
 type SMS struct {

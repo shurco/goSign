@@ -28,6 +28,7 @@ const (
 	CodeSMTPFailed              = "smtp_failed"
 	CodeEmailTemplateInvalid    = "email_template_invalid"
 	CodeEmailTemplateProtected  = "email_template_protected"
+	CodeDocumentClosed          = "document_closed"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.
