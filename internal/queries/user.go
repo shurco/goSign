@@ -154,7 +154,7 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, first_name, last_name, email, password, role,
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
 		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret, 
 		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
@@ -174,7 +174,7 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, first_name, last_name, email, password, role,
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, role,
 		       email_verified, email_verified_at, COALESCE((otp_secret->>'secret')::text, '') as otp_secret,
 		       otp_enabled, session_version, created_at, updated_at
 		FROM "user"
@@ -354,7 +354,7 @@ func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, pr
 func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, providerUserID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT u.id, u.first_name, u.last_name, u.email, u.password, u.role,
+		SELECT u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), u.email, u.password, u.role,
 		       u.email_verified, u.email_verified_at, COALESCE((u.otp_secret->>'secret')::text, '') as otp_secret,
 		       u.otp_enabled, u.session_version, u.created_at, u.updated_at
 		FROM "user" u
