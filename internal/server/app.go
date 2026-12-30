@@ -113,6 +113,7 @@ func newApp(d deps) *fiber.App {
 		PublicSigning:  legacy.NewSignHandler(signingService, signHandler, queries.NewFileQueries(d.pool), d.files),
 		Sign:           signHandler,
 		Embed:          public.NewEmbedHandler(signingService),
+		Verify:         public.NewVerifyHandler(&queries.TrustQueries{Pool: d.pool}, d.engine),
 	}
 
 	routes.APIRoutes(app, apiHandlers)

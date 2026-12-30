@@ -1,116 +1,73 @@
 package handlers
 
 import (
-	"context"
-	"encoding/hex"
+	"errors"
 	"io"
-	"os"
-	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/verify"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// VerifyPDF is ...
-func VerifyPDF(c fiber.Ctx) error {
-	response := &models.Verify{}
+// revocationTimeout is for one request to an authority. Its address is in the certificate of the file.
+const revocationTimeout = 10 * time.Second
 
-	fileHeader, err := c.FormFile("document")
+// VerifyHandler checks the signatures of files that visitors send.
+type VerifyHandler struct {
+	trust  *queries.TrustQueries
+	engine *engine.Engine
+}
+
+// NewVerifyHandler creates a handler that checks signatures.
+func NewVerifyHandler(trust *queries.TrustQueries, e *engine.Engine) *VerifyHandler {
+	return &VerifyHandler{trust: trust, engine: e}
+}
+
+// PDF checks a file
+// @Summary Check the signatures of a PDF
+// @Description Tells whether the file is unchanged since it was signed, and who signed it. The file is not stored.
+// @Tags verify
+// @Accept multipart/form-data
+// @Produce json
+// @Param document formData file true "PDF, at most 50 MB"
+// @Success 200 {object} verify.Report
+// @Failure 413 {object} map[string]any "pdf_too_large"
+// @Failure 422 {object} map[string]any "pdf_damaged"
+// @Router /v1/verify/pdf [post]
+func (h *VerifyHandler) PDF(c fiber.Ctx) error {
+	header, err := c.FormFile("document")
 	if err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+		return webutil.Response(c, fiber.StatusBadRequest, "document is required", nil)
 	}
-
-	// Be defensive: Content-Type may be missing or include parameters (e.g. "application/pdf; charset=binary").
-	contentType := strings.ToLower(strings.TrimSpace(fileHeader.Header.Get("Content-Type")))
-	if !strings.HasPrefix(contentType, "application/pdf") {
-		response.Error = "File format not supported"
-		return webutil.Response(c, fiber.StatusOK, "Verify", response)
-	}
-
-	file, err := fileHeader.Open()
+	file, err := header.Open()
 	if err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
+		return err
 	}
-	defer file.Close()
-
-	// Use a dedicated temp directory next to the executable
-	tmpDir := appdir.LcTmp()
-	if err := os.MkdirAll(tmpDir, 0o755); err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	tempFile, err := os.CreateTemp(tmpDir, "verify-*.pdf")
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(file)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
+		return err
 	}
-	defer func() {
-		tempFile.Close()
-		os.Remove(tempFile.Name())
-	}()
-
-	if _, err := io.Copy(tempFile, file); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
-	}
-
-	verifyInfo, err := verify.File(tempFile)
+	roots, err := h.trust.Roots(c.Context())
 	if err != nil {
-		response.Error = err.Error()
-		return webutil.Response(c, fiber.StatusOK, "Verify", response)
+		return err
 	}
 
-	if verifyInfo.Signers == nil {
-		return webutil.Response(c, fiber.StatusOK, "Verify", response)
+	report, err := verify.Document(c.Context(), data, verify.Options{
+		Roots: roots, HTTP: netguard.Client(netguard.Public, revocationTimeout), Now: time.Now(), Engine: h.engine,
+	})
+	switch {
+	case errors.Is(err, verify.ErrTooLarge):
+		return webutil.NewError(fiber.StatusRequestEntityTooLarge, webutil.CodePDFTooLarge, "The file is too large or too complex to check")
+	case errors.Is(err, verify.ErrNotPDF):
+		return webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodePDFDamaged, "The file is not a PDF, is damaged or has a password")
+	case err != nil:
+		return err
 	}
-
-	for _, value := range verifyInfo.Signers {
-		signer := &models.Signer{
-			Name:           value.Name,
-			Reason:         value.Reason,
-			ValidSignature: value.ValidSignature,
-			TrustedIssuer: models.TrustedIssuer{
-				Valid: value.TrustedIssuer,
-			},
-			CertSubject: &models.CertSubject{
-				Organization: value.Certificates[0].Certificate.Subject.Organization[0],
-				CommonName:   value.Certificates[0].Certificate.Subject.CommonName,
-			},
-			RevokedCertificate: value.RevokedCertificate,
-			SigFormat:          value.SigFormat,
-		}
-		if value.TimeStamp != nil {
-			signer.TimeStamp = &models.TimeStamp{
-				Time: value.TimeStamp.Time.Unix(),
-			}
-		}
-
-		// check in trusted base
-		if !value.TrustedIssuer {
-			for _, cert := range value.Certificates {
-				aki := cert.Certificate.AuthorityKeyId
-				trustCert, err := queries.DB.CheckAKI(context.Background(), strings.ToUpper(hex.EncodeToString(aki)))
-				if err != nil && err != pgx.ErrNoRows {
-					return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-				}
-				if trustCert != nil && trustCert.List != "" {
-					signer.TrustedIssuer = models.TrustedIssuer{
-						Valid: true,
-						List:  trustCert.List,
-						Name:  trustCert.Name,
-					}
-				}
-			}
-		}
-
-		response.Signers = append(response.Signers, signer)
-	}
-
-	response.Verify = true
-
-	return webutil.Response(c, fiber.StatusOK, "Verify", response)
+	return webutil.Response(c, fiber.StatusOK, "Verify", report)
 }

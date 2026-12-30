@@ -1,0 +1,226 @@
+package verify
+
+import (
+	"bytes"
+	"errors"
+	"regexp"
+	"strconv"
+)
+
+// maxDepth is how deep arrays and dictionaries may lie in each other.
+const maxDepth = 100
+
+// errDoubt is every reason not to trust a change of a file: a difference, and also what this package
+// does not understand. It never leaves the package, the report says only that a check failed.
+var errDoubt = errors.New("verify: the bytes cannot be trusted")
+
+// node is a value in the bytes of a file.
+type node struct {
+	start, end int
+	entries    map[string]node // of a dictionary
+	items      []node          // of an array
+}
+
+// scanner reads PDF syntax from bytes. The parser of the library reads the values, this one is for
+// what the library does not tell: where a value is, and whether other programs could read it in
+// another way. It is stricter than the standard, for example it knows no comments inside an object.
+type scanner struct {
+	data []byte
+	pos  int
+}
+
+func isSpace(c byte) bool { return bytes.IndexByte([]byte("\x00\t\n\f\r "), c) >= 0 }
+
+func isDelimiter(c byte) bool { return bytes.IndexByte([]byte("()<>[]{}/%"), c) >= 0 }
+
+func (s *scanner) rest() []byte { return s.data[s.pos:] }
+
+func (s *scanner) space() {
+	for s.pos < len(s.data) && isSpace(s.data[s.pos]) {
+		s.pos++
+	}
+}
+
+// filler skips spaces and comments between objects. A comment that looks like an object is a doubt: a
+// program that repairs files could take it for one.
+func (s *scanner) filler() error {
+	for {
+		s.space()
+		if s.pos == len(s.data) || s.data[s.pos] != '%' {
+			return nil
+		}
+		line := s.rest()
+		if end := bytes.IndexAny(line, "\r\n"); end >= 0 {
+			line = line[:end]
+		}
+		if bytes.Contains(line, []byte("obj")) || bytes.Contains(line, []byte("%%EOF")) {
+			return errDoubt
+		}
+		s.pos += len(line)
+	}
+}
+
+// word skips spaces and then exactly this text.
+func (s *scanner) word(text string) error {
+	s.space()
+	if !bytes.HasPrefix(s.rest(), []byte(text)) {
+		return errDoubt
+	}
+	s.pos += len(text)
+	return nil
+}
+
+// match skips what the pattern finds at this place and returns its groups. The pattern begins with ^.
+func (s *scanner) match(pattern *regexp.Regexp) ([][]byte, error) {
+	found := pattern.FindSubmatch(s.rest())
+	if found == nil {
+		return nil, errDoubt
+	}
+	s.pos += len(found[0])
+	return found[1:], nil
+}
+
+var objectHeader = regexp.MustCompile(`^(\d{1,10})[\x00\s]+(\d{1,5})[\x00\s]+obj`)
+
+// header reads "12 0 obj" and returns the number.
+func (s *scanner) header() (uint32, error) {
+	s.space()
+	found, err := s.match(objectHeader)
+	if err != nil {
+		return 0, err
+	}
+	number, err := strconv.ParseUint(string(found[0]), 10, 32)
+	if err != nil {
+		return 0, errDoubt
+	}
+	return uint32(number), nil
+}
+
+var (
+	reference = regexp.MustCompile(`^\d+[\x00\s]+\d+[\x00\s]+R`)
+	simple    = regexp.MustCompile(`^(?:[+-]?(?:\d+\.?\d*|\.\d+)|true|false|null)`)
+)
+
+// value reads one value, which can be a dictionary but not a stream.
+func (s *scanner) value() (node, error) { return s.nested(0) }
+
+func (s *scanner) nested(depth int) (node, error) {
+	s.space()
+	if depth > maxDepth || s.pos == len(s.data) {
+		return node{}, errDoubt
+	}
+	found := node{start: s.pos}
+	var err error
+	switch c := s.data[s.pos]; {
+	case bytes.HasPrefix(s.rest(), []byte("<<")):
+		found.entries, err = s.dictionary(depth)
+	case c == '[':
+		found.items, err = s.array(depth)
+	case c == '<':
+		err = s.hexString()
+	case c == '(':
+		err = s.text()
+	case c == '/':
+		_, err = s.name()
+	default:
+		if _, err = s.match(reference); err != nil {
+			_, err = s.match(simple)
+		}
+		if s.pos < len(s.data) && !isSpace(s.data[s.pos]) && !isDelimiter(s.data[s.pos]) {
+			err = errDoubt // a longer word
+		}
+	}
+	found.end = s.pos
+	return found, err
+}
+
+// dictionary refuses a key with two different values: one program takes the first, another the last.
+func (s *scanner) dictionary(depth int) (map[string]node, error) {
+	s.pos += len("<<")
+	entries := map[string]node{}
+	for {
+		s.space()
+		if bytes.HasPrefix(s.rest(), []byte(">>")) {
+			s.pos += len(">>")
+			return entries, nil
+		}
+		key, err := s.name()
+		if err != nil {
+			return nil, err
+		}
+		value, err := s.nested(depth + 1)
+		if err != nil {
+			return nil, err
+		}
+		if old, ok := entries[key]; ok && !bytes.Equal(s.data[old.start:old.end], s.data[value.start:value.end]) {
+			return nil, errDoubt
+		}
+		entries[key] = value
+	}
+}
+
+func (s *scanner) array(depth int) ([]node, error) {
+	s.pos++
+	var items []node
+	for {
+		s.space()
+		if s.pos < len(s.data) && s.data[s.pos] == ']' {
+			s.pos++
+			return items, nil
+		}
+		item, err := s.nested(depth + 1)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+}
+
+// name returns the name without its slash and with #20 as the character.
+func (s *scanner) name() (string, error) {
+	if s.pos == len(s.data) || s.data[s.pos] != '/' {
+		return "", errDoubt
+	}
+	s.pos++
+	var name []byte
+	for ; s.pos < len(s.data) && !isSpace(s.data[s.pos]) && !isDelimiter(s.data[s.pos]); s.pos++ {
+		c := s.data[s.pos]
+		if c == '#' {
+			if s.pos+2 >= len(s.data) {
+				return "", errDoubt
+			}
+			code, err := strconv.ParseUint(string(s.data[s.pos+1:s.pos+3]), 16, 8)
+			if err != nil {
+				return "", errDoubt
+			}
+			c = byte(code)
+			s.pos += 2
+		}
+		name = append(name, c)
+	}
+	return string(name), nil
+}
+
+var hexDigits = regexp.MustCompile(`^<[0-9A-Fa-f\x00\s]*>`)
+
+func (s *scanner) hexString() error {
+	_, err := s.match(hexDigits)
+	return err
+}
+
+func (s *scanner) text() error {
+	for open := 0; s.pos < len(s.data); s.pos++ {
+		switch s.data[s.pos] {
+		case '\\':
+			s.pos++
+		case '(':
+			open++
+		case ')':
+			if open--; open == 0 {
+				s.pos++
+				return nil
+			}
+		}
+	}
+	return errDoubt
+}

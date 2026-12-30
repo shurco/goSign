@@ -43,8 +43,6 @@ Source: https://github.com/digitorus/pdfsign
 Files derived from it or copied from it:
 
 - `pkg/pdf/sign/`
-- `pkg/pdf/verify/`
-- `pkg/pdf/revocation/`
 - `fixtures/testfiles/testfile12.pdf`, `testfile14.pdf` and `testfile20.pdf`
 
 ```text
