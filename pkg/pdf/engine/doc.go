@@ -87,6 +87,9 @@ func (d *Doc) check() error {
 		if !(max(size.W, size.H) <= d.limits.MaxSidePt) { // also refuses NaN
 			return ErrTooLarge
 		}
+		if min(size.W, size.H) <= 0 { // PDFium would write a blank page of letter size in its place
+			return damaged("read the size of a page", errors.New("nothing of the page is visible"))
+		}
 	}
 	d.pages = count.PageCount
 	return nil
