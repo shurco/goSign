@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -88,7 +86,7 @@ func TestComplete_VsDecline(t *testing.T) {
 
 func TestComplete_VsVoid(t *testing.T) {
 	d := newDesk(t, "ann")
-	d.race(DocumentVoided, d.void)
+	d.race(DocumentVoided, func(doc *Document) error { return d.service.Void(t.Context(), user1, doc.ID, "a mistake", Meta{}) })
 }
 
 // race lets the only signer sign while somebody closes the document. One of the two wins.
@@ -113,34 +111,4 @@ func (d *desk) race(closed string, closeDocument func(*Document) error) {
 		}
 		d.wantIntact(doc.ID)
 	}
-}
-
-// decline does what Service.Decline has to do.
-func (d *desk) decline(doc *Document, role string) error {
-	ctx := d.t.Context()
-	return d.service.act(ctx, d.token(doc, role), Meta{}, func(tx pgx.Tx, doc *Document, signer *Signer, e entry) error {
-		if _, err := tx.Exec(ctx, `UPDATE signer SET status = 'declined' WHERE id = $1`, signer.ID); err != nil {
-			return err
-		}
-		e.Type = EventSignerDeclined
-		if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
-			return err
-		}
-		return finish(ctx, tx, doc, EventDocumentDeclined, e)
-	})
-}
-
-// void does what Service.Void has to do.
-func (d *desk) void(doc *Document) error {
-	ctx := d.t.Context()
-	return d.service.change(ctx, func(tx pgx.Tx) (*Document, error) {
-		locked, err := lockDocument(ctx, tx, user1.OrgID, doc.ID)
-		if err != nil {
-			return nil, err
-		}
-		if err := checkState(locked.Status, DocumentSent); err != nil {
-			return locked, err
-		}
-		return locked, finish(ctx, tx, locked, EventDocumentVoided, entry{At: d.now, Actor: sender})
-	})
 }

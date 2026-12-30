@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -113,4 +115,26 @@ func TestLink_Refused(t *testing.T) {
 	if got, want := d.events(doc.ID), "document.created document.sent signer.invited"; got != want {
 		t.Errorf("events = %q, want %q", got, want)
 	}
+}
+
+// The request finds the signer by the old link and then waits, while the sender changes the link.
+func TestToken_ReplacedWhileWaiting(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.sent("ann")
+	old, answer := d.token(doc, "ann"), make(chan error, 1)
+	ok(t, pgx.BeginFunc(t.Context(), d.pool, func(tx pgx.Tx) error {
+		_, signer, err := lockSigner(t.Context(), tx, user1.OrgID, doc.Signers[0].ID)
+		if err != nil {
+			return err
+		}
+		go func() { answer <- d.service.Open(t.Context(), old, Meta{}) }()
+		for waiting := "0"; waiting == "0" && len(answer) == 0; {
+			waiting = d.text(`SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+		}
+		_, err = setToken(t.Context(), tx, signer.ID, signer.tokenVersion+1)
+		return err
+	}))
+
+	wantRefusal(t, <-answer, 404, webutil.CodeNotFound)
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited")
 }

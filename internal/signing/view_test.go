@@ -86,3 +86,31 @@ func TestView_Finished(t *testing.T) {
 	ok(t, d.complete(doc, "bob", "Bob"))
 	check(DocumentCompleted)
 }
+
+// A closed document shows nobody its content, also those who can still open the link.
+func TestView_Closed(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	closed := map[string]*Document{}
+	for status, end := range map[string]func(*Document) error{
+		DocumentDeclined: func(doc *Document) error { return d.decline(doc, "ann") },
+		DocumentVoided:   func(doc *Document) error { return d.service.Void(t.Context(), user1, doc.ID, "a mistake", Meta{}) },
+	} {
+		closed[status] = d.sent("ann", "bob")
+		ok(t, end(closed[status]))
+	}
+
+	for status, doc := range closed {
+		for _, role := range []string{"ann", "bob"} {
+			view := d.view(d.token(doc, role))
+			if view.Status != status || view.Form != nil || view.Message != "" || view.Answers != nil || view.Draft != nil || view.Consent != nil || view.Signer.Email != "" {
+				t.Errorf("%s, %s: view = %+v, want the state and no content", status, role, view)
+			}
+			if waiting := role == "bob"; waiting != (view.Signer.Status == SignerWaiting) || waiting != (view.Signer.Name == "") {
+				t.Errorf("%s, %s: signer = %+v", status, role, view.Signer)
+			}
+		}
+	}
+	if signer := d.view(d.token(closed[DocumentDeclined], "ann")).Signer; signer.Status != SignerDeclined || signer.DeclinedAt == nil || !signer.DeclinedAt.Equal(d.now) {
+		t.Errorf("signer = %+v, want the time of the refusal", signer)
+	}
+}

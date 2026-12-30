@@ -99,6 +99,11 @@ type signedData struct {
 	Consent      acceptedConsent `json:"consent"`
 }
 
+// reasonData is the data of signer.declined, document.declined and document.voided.
+type reasonData struct {
+	Reason string `json:"reason"`
+}
+
 // changedData is the data of signer.changed.
 type changedData struct {
 	Old contact `json:"old"`
