@@ -28,28 +28,20 @@ func (d *Doc) Flatten() (*Doc, error) {
 		return nil, err
 	}
 	for page := range flat.pages {
-		if err := flat.keepSize(d, page); err != nil {
+		if err := flat.flattenPage(page); err != nil {
 			return nil, err
 		}
-		if err := flat.flattenPage(page); err != nil {
+		if err := flat.keepBox(d, page); err != nil {
 			return nil, err
 		}
 	}
 	return flat, nil
 }
 
-// keepSize gives a copied page the size of the original, which check has compared with the limit. They differ if the
-// page has no MediaBox: PDFium reads it as a page of letter size that the CropBox cuts, but copies it with the
-// CropBox as the MediaBox, and that can have any size.
-func (d *Doc) keepSize(from *Doc, page int) error {
-	want, err := from.Size(page)
-	if err != nil {
-		return err
-	}
-	got, err := d.Size(page)
-	if err != nil || got == want {
-		return err
-	}
+// keepBox gives a copied page the visible part of the original, which check has compared with the limit. PDFium loses
+// it twice: it copies a page without a MediaBox with the CropBox as the MediaBox, and to flatten a page it makes the
+// CropBox the MediaBox. A CropBox can have any size, a viewer shows only what is inside the MediaBox.
+func (d *Doc) keepBox(from *Doc, page int) error {
 	seen, err := d.pdfium.FPDF_GetPageBoundingBox(&requests.FPDF_GetPageBoundingBox{Page: from.page(page)})
 	if err != nil {
 		return damaged("read the box of a page", err)
@@ -58,8 +50,13 @@ func (d *Doc) keepSize(from *Doc, page int) error {
 	_, err = d.pdfium.FPDFPage_SetMediaBox(&requests.FPDFPage_SetMediaBox{
 		Page: d.page(page), Left: box.Left, Bottom: box.Bottom, Right: box.Right, Top: box.Top,
 	})
+	if err == nil {
+		_, err = d.pdfium.FPDFPage_SetCropBox(&requests.FPDFPage_SetCropBox{
+			Page: d.page(page), Left: box.Left, Bottom: box.Bottom, Right: box.Right, Top: box.Top,
+		})
+	}
 	if err != nil {
-		return damaged("set the size of a page", err)
+		return damaged("set the box of a page", err)
 	}
 	return nil
 }

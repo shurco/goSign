@@ -89,5 +89,8 @@ func FuzzNormalize(f *testing.F) {
 		if err != nil || info.Encrypted || info.Signed || info.HasForm {
 			t.Fatalf("the new file: %+v, %v, want one that opens, without a form and a signature", info, err)
 		}
+		if original, err := page.Inspect(t.Context(), e, data); err == nil && !slices.Equal(info.Pages, original.Pages) {
+			t.Fatalf("the pages of the new file: %v, want %v", info.Pages, original.Pages)
+		}
 	})
 }

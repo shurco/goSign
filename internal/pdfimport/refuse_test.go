@@ -36,6 +36,7 @@ func TestImport_Rejects(t *testing.T) {
 		"XFA":       {onePage("", testpdf.File{Catalog: "/AcroForm << /Fields [] /XFA 4 0 R >>", Objects: []string{testpdf.Stream("", "<xdp/>")}}), "pdf_xfa"},
 		"damaged":   {[]byte("no PDF"), "pdf_damaged"},
 		"empty":     {nil, "pdf_damaged"},
+		"invisible": {testpdf.Build(testpdf.Page{W: 612, H: 792, Crop: [4]float64{0, 792, 612, 900}}), "pdf_damaged"},
 		"damaged content": {testpdf.File{
 			Objects: []string{damaged},
 			Pages:   []testpdf.Page{{W: 612, H: 792, Extra: "/Resources << /XObject << /X 4 0 R >> >>", Content: "/X Do"}},
