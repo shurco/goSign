@@ -5,15 +5,14 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/pem"
-	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"time"
 
 	pdfsign "github.com/digitorus/pdfsign/verify"
 	"golang.org/x/crypto/ocsp"
+
+	"github.com/shurco/gosign/pkg/netguard"
 )
 
 const (
@@ -141,7 +140,7 @@ func askService(ctx context.Context, client *http.Client, address string, cert, 
 		return nil, err
 	}
 	request.Header.Set("Content-Type", "application/ocsp-request")
-	body, err := fetch(client, request, maxRevocationAnswer)
+	body, err := netguard.Fetch(client, request, maxRevocationAnswer)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +152,7 @@ func askList(ctx context.Context, client *http.Client, address string) (*x509.Re
 	if err != nil {
 		return nil, err
 	}
-	body, err := fetch(client, request, maxRevocationList)
+	body, err := netguard.Fetch(client, request, maxRevocationList)
 	if err != nil {
 		return nil, err
 	}
@@ -161,22 +160,6 @@ func askList(ctx context.Context, client *http.Client, address string) (*x509.Re
 		body = block.Bytes
 	}
 	return x509.ParseRevocationList(body)
-}
-
-func fetch(client *http.Client, request *http.Request, limit int64) ([]byte, error) {
-	response, err := client.Do(request)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("status %d", response.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
-	if err == nil && int64(len(body)) > limit {
-		err = errors.New("the answer is too large")
-	}
-	return body, err
 }
 
 // isAnswerOf tells whether the issuer has signed the answer, or somebody whom it allowed to (RFC 6960, 4.2.2.2).
