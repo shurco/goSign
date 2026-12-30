@@ -45,13 +45,13 @@ var styles = map[string]struct {
 // without any text. missing is told each character that the font does not have, maybe more than once; it can be nil.
 // Of several functions for one style only the first is used.
 func Set(pdf *gopdf.GoPdf, style string, size float64, missing func(rune)) error {
+	font, found := styles[style] // gopdf ignores letters of a style that it does not know
+	if !found {
+		return fmt.Errorf("the font has no style %q", style)
+	}
 	err := pdf.SetFont(Family, style, size)
 	if !errors.Is(err, gopdf.ErrMissingFontFamily) {
 		return err
-	}
-	font, found := styles[style]
-	if !found {
-		return fmt.Errorf("the font has no style %q", style)
 	}
 	data, err := assets.Embedded.ReadFile("fonts/" + font.file)
 	if err != nil {
