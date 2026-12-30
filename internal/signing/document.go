@@ -38,8 +38,12 @@ type Signer struct {
 	Status   string
 	Delivery string
 
+	SignedAt   *time.Time
+	DeclinedAt *time.Time
+
 	tokenVersion int
 	tokenHash    []byte // nil in a draft
+	valuesHash   []byte // of the signed answers
 }
 
 // currentGroup is the position whose turn it is: the smallest one where somebody has not signed.
@@ -52,6 +56,11 @@ func (d *Document) currentGroup() int {
 		}
 	}
 	return group
+}
+
+// overdue tells whether the deadline has passed and nobody has stored it yet.
+func (d *Document) overdue(now time.Time) bool {
+	return d.Status == DocumentSent && d.ExpiresAt != nil && !now.Before(*d.ExpiresAt)
 }
 
 // loadDocument reads a document of the organization, else it gives errNotFound.
@@ -78,14 +87,16 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	}
 
 	rows, err := q.Query(ctx, `
-		SELECT id::text, role_id, position, name, email, phone, status, delivery, token_version, token_hash
+		SELECT id::text, role_id, position, name, email, phone, status, delivery,
+			signed_at, declined_at, token_version, token_hash, values_sha256
 		FROM signer WHERE document_id = $1 ORDER BY position, role_id
 	`, d.ID)
 	if err != nil {
 		return nil, err
 	}
 	d.Signers, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (s Signer, err error) {
-		err = row.Scan(&s.ID, &s.RoleID, &s.Position, &s.Name, &s.Email, &s.Phone, &s.Status, &s.Delivery, &s.tokenVersion, &s.tokenHash)
+		err = row.Scan(&s.ID, &s.RoleID, &s.Position, &s.Name, &s.Email, &s.Phone, &s.Status, &s.Delivery,
+			&s.SignedAt, &s.DeclinedAt, &s.tokenVersion, &s.tokenHash, &s.valuesHash)
 		return s, err
 	})
 	if err != nil {

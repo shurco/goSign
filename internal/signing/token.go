@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/secrets"
 )
 
@@ -64,6 +65,28 @@ func currentToken(ctx context.Context, tx pgx.Tx, signer *Signer) (string, error
 		return token, nil
 	}
 	return setToken(ctx, tx, signer.ID, signer.tokenVersion+1)
+}
+
+// readByToken finds the signer who has the link with this token, and the document. An unknown token
+// gives errNotFound. The locking is the one of readDocument.
+func readByToken(ctx context.Context, q queries.Querier, token, locking string) (*Document, *Signer, error) {
+	hash := hashToken(token)
+	var orgID, docID string
+	err := q.QueryRow(ctx, `
+		SELECT d.organization_id::text, d.id::text FROM signer s JOIN document d ON d.id = s.document_id WHERE s.token_hash = $1
+	`, hash).Scan(&orgID, &docID)
+	if err != nil {
+		return nil, nil, notFound(err)
+	}
+	doc, err := readDocument(ctx, q, orgID, docID, locking)
+	if err != nil {
+		return nil, nil, err
+	}
+	i := slices.IndexFunc(doc.Signers, func(signer Signer) bool { return bytes.Equal(signer.tokenHash, hash) })
+	if i < 0 { // the signer has got a new link while this request was waiting for the lock
+		return nil, nil, errNotFound
+	}
+	return doc, &doc.Signers[i], nil
 }
 
 // lockSigner locks the document of a signer and returns both.

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -201,4 +202,62 @@ func setToken(ctx context.Context, tx pgx.Tx, signerID string, version int) (str
 	token := signerToken(signerID, version)
 	_, err := tx.Exec(ctx, `UPDATE signer SET token_version = $2, token_hash = $3 WHERE id = $1`, signerID, version, hashToken(token))
 	return token, err
+}
+
+// markOpened also keeps where the signer was: the columns have the last action, the journal has all.
+func markOpened(ctx context.Context, tx pgx.Tx, e entry) error {
+	meta := e.Meta.clean()
+	_, err := tx.Exec(ctx, `
+		UPDATE signer SET status = 'opened', opened_at = $2, ip = $3, user_agent = $4, location = $5 WHERE id = $1
+	`, e.SignerID, e.At, meta.IP, meta.UserAgent, meta.Location)
+	return err
+}
+
+func markSigned(ctx context.Context, tx pgx.Tx, values, hash []byte, consent acceptedConsent, e entry) error {
+	meta := e.Meta.clean()
+	_, err := tx.Exec(ctx, `
+		UPDATE signer SET status = 'signed', signed_at = $2, ip = $3, user_agent = $4, location = $5,
+			"values" = $6, values_sha256 = $7, consent = $8
+		WHERE id = $1
+	`, e.SignerID, e.At, meta.IP, meta.UserAgent, meta.Location, values, hash, consent)
+	return err
+}
+
+func markFinished(ctx context.Context, tx pgx.Tx, docID, status string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE document SET status = $2, finished_at = $3 WHERE id = $1`, docID, status, at)
+	return err
+}
+
+func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
+	_, err := tx.Exec(ctx, `UPDATE signer SET name = $2, email = $3 WHERE id = $1`, signerID, c.Name, c.Email)
+	return err
+}
+
+func saveDraft(ctx context.Context, tx pgx.Tx, signerID string, values map[string]any) error {
+	_, err := tx.Exec(ctx, `UPDATE signer SET "values" = $2 WHERE id = $1`, signerID, values)
+	return err
+}
+
+// loadAnswers reads the answers of the other signers who have signed, all in one map, and what the
+// signer has stored: a draft or the signed answers.
+func loadAnswers(ctx context.Context, q queries.Querier, docID, signerID string) (others, own map[string]any, err error) {
+	rows, err := q.Query(ctx, `
+		SELECT id = $2, "values" FROM signer WHERE document_id = $1 AND (id = $2 OR status = 'signed')
+	`, docID, signerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	stored, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		Own    bool
+		Values map[string]any
+	}])
+	others = map[string]any{}
+	for _, row := range stored {
+		if row.Own {
+			own = row.Values
+		} else {
+			maps.Copy(others, row.Values)
+		}
+	}
+	return others, own, err
 }
