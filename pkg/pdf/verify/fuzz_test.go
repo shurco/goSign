@@ -19,7 +19,7 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
-// Run it: go test -run '^$' -fuzz '^FuzzVerify$' -fuzztime 60s ./pkg/pdf/verify
+// Run it: go test -run '^$' -fuzz '^FuzzVerify$' -fuzztime 60s -fuzzminimizetime 10x ./pkg/pdf/verify
 
 // fuzzSigner is the same self-signed certificate in every process: one process of the fuzzer makes the
 // seeds, others check what comes from them and have to trust the same root. Trusted and its own issuer,

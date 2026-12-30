@@ -36,12 +36,13 @@ jobs:
           go-version-file: 'go.mod'
 
       # Without -race, with which PDFium in WebAssembly is very slow.
+      # Without a limit, one new input is made smaller for a minute and nothing else runs.
       - name: Fuzz
         env:
           TARGET: ${{ matrix.test }}
           PACKAGE: ${{ matrix.package }}
           FUZZTIME: ${{ inputs.time }}
-        run: go test -run '^$' -fuzz "^${TARGET}\$" -fuzztime "${FUZZTIME}" "${PACKAGE}"
+        run: go test -run '^$' -fuzz "^${TARGET}\$" -fuzztime "${FUZZTIME}" -fuzzminimizetime 10x "${PACKAGE}"
 
       # The inputs that failed belong into testdata/fuzz of the repository.
       - name: Keep the inputs that failed
