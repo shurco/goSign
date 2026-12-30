@@ -142,6 +142,26 @@ func (d *desk) wantNoConsent(doc *Document, consent Consent) {
 	}
 }
 
+func TestComplete_NoName(t *testing.T) {
+	d := newDesk(t, "ann")
+	in := d.input("ann")
+	in.Signers[0].Name = " "
+	doc := d.send(d.create(in).ID)
+	before := d.rows(doc.ID)
+
+	wantRefusal(t, d.complete(doc, "ann", "Ann"), 422, webutil.CodeNameRequired)
+	if d.rows(doc.ID) != before {
+		t.Error("the refusal has changed something")
+	}
+
+	ok(t, d.service.Identify(t.Context(), d.token(doc, "ann"), "Ann Lee", "ann@example.com", Meta{}))
+	ok(t, d.complete(doc, "ann", "Ann"))
+	if got := d.text(`SELECT body->'actor'->>'name' FROM document_event WHERE document_id = $1 AND type = 'signer.signed'`, doc.ID); got != "Ann Lee" {
+		t.Errorf("the journal says that %q has signed", got)
+	}
+	d.wantIntact(doc.ID)
+}
+
 func TestComplete_RequiredEmpty(t *testing.T) {
 	d := newDesk(t)
 	form := d.ownForm(d.page)

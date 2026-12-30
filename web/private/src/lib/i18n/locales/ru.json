@@ -170,6 +170,7 @@
     "sign": "Подписать",
     "enterYourInfo": "Введите ваши данные",
     "enterYourInfoDescription": "Пожалуйста, укажите ваше имя и email для продолжения подписания этого документа.",
+    "fullName": "Имя и фамилия",
     "invalidEmail": "Неверный адрес email",
     "updateFailed": "Не удалось обновить информацию",
     "drawSignature": "Нарисуйте подпись",

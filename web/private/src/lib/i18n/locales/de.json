@@ -170,6 +170,7 @@
     "sign": "Unterschreiben",
     "enterYourInfo": "Geben Sie Ihre Informationen ein",
     "enterYourInfoDescription": "Bitte geben Sie Ihren Namen und Ihre E-Mail-Adresse ein, um die Unterzeichnung dieses Dokuments fortzusetzen.",
+    "fullName": "Vor- und Nachname",
     "invalidEmail": "Ungültige E-Mail-Adresse",
     "updateFailed": "Informationen konnten nicht aktualisiert werden",
     "drawSignature": "Unterschrift zeichnen",

@@ -170,6 +170,7 @@
     "sign": "Assinar",
     "enterYourInfo": "Digite suas informações",
     "enterYourInfoDescription": "Por favor, forneça seu nome e e-mail para continuar assinando este documento.",
+    "fullName": "Nome completo",
     "invalidEmail": "Endereço de e-mail inválido",
     "updateFailed": "Falha ao atualizar informações",
     "drawSignature": "Desenhe sua assinatura",
