@@ -5,8 +5,8 @@
 
 -- The guard: data of people is never deleted silently. A migration that drops a table or a column
 -- with such data copies this block and has its own checks. A check is a table, a condition for the
--- rows that would be lost, and what a person can do about them. The lock stays until the end of the transaction, so that no row comes
--- after the count.
+-- rows that would be lost, and what a person can do about them. The lock stays until the end of the
+-- transaction, so that no row comes after the count.
 -- +goose StatementBegin
 DO $$
 DECLARE

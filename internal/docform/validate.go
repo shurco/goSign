@@ -204,8 +204,10 @@ func (f Field) checkText(text string) string {
 	return f.checkPattern(text)
 }
 
+// checkCells lets the author leave cells of a read-only field empty.
 func (f Field) checkCells(text string) string {
-	if len(f.Places) == 0 || lengthOf(text) != f.Places[0].Cells {
+	length := lengthOf(text)
+	if len(f.Places) == 0 || length > f.Places[0].Cells || length < f.Places[0].Cells && !f.ReadOnly {
 		return "Fill all cells with exactly one character each"
 	}
 	return f.checkPattern(text)
