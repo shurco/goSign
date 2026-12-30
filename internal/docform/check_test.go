@@ -154,6 +154,26 @@ func TestCheck_UnplacedOption(t *testing.T) {
 	}, problemsOf(form, nil))
 }
 
+// One choice must not mark two options.
+func TestCheck_RepeatedOption(t *testing.T) {
+	field := func(id, kind string, options ...Option) Field {
+		f := placed(id, "r1", kind)
+		f.Options = options
+		return f
+	}
+	form := testForm(
+		field("good", TypeRadio, Option{"a", "A"}, Option{"b", "B"}),
+		field("without ids", TypeSelect, Option{"", "A"}, Option{"", "B"}),
+		field("label", TypeRadio, Option{"a", "A"}, Option{"b", "A"}),
+		field("id", TypeMultiple, Option{"a", "A"}, Option{"a", "B"}),
+		placed("other role", "r2", TypeText),
+	)
+	require.Equal(t, []found{
+		{ProblemSameOption, "label", ""},
+		{ProblemSameOption, "id", ""},
+	}, problemsOf(form, nil))
+}
+
 func TestCheck_Ids(t *testing.T) {
 	form := testForm(
 		placed("", "r1", TypeText), placed("", "r1", TypeText),
