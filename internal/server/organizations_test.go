@@ -248,6 +248,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		app.addWebhook(t, id, receiver.URL+"/"+id)
 	}
 	app.exec(t, `UPDATE template SET organization_id = $1, folder_id = NULL WHERE id = $2`, org, fixtureTemplate)
+	app.exec(t, `UPDATE file SET organization_id = $1`, org) // its pages: a document takes only those of its organization
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)
 	owner = sessionFrom(t, app.switchTo(t, owner, org))
 	doc := app.newDocument(t, owner.auth(), fixtureTemplate, 3)

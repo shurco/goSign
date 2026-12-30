@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io/fs"
 	"net/http"
 	"path/filepath"
@@ -71,6 +72,7 @@ func TestSeal_OneFile(t *testing.T) {
 	if o.paper(t, o.owner, p.ID).Sealed {
 		t.Error("the document is sealed before the worker has run")
 	}
+	before := storedFiles(t)
 	o.runTogether(t, p.ID)
 
 	sums := make([][sha256.Size]byte, 20)
@@ -100,8 +102,8 @@ func TestSeal_OneFile(t *testing.T) {
 		t.Errorf("%d events, the hash %x, %v, want one event and the hash of the downloads", events, sum, err)
 	}
 	o.assertFinishedFiles(t, 1)
-	if found := storedFiles(t); found != o.fileCount(t) {
-		t.Errorf("%d files on the disk, want the %d of the database: the slower worker deletes its file", found, o.fileCount(t))
+	if found := storedFiles(t); found != before+1 {
+		t.Errorf("%d files on the disk, want %d: the slower worker deletes its file", found, before+1)
 	}
 	if !o.paper(t, o.owner, p.ID).Sealed {
 		t.Error("the document is not sealed")
@@ -110,7 +112,7 @@ func TestSeal_OneFile(t *testing.T) {
 	o.assert(t, o.viewer, http.MethodPost, path+"/seal", "", http.StatusForbidden, "forbidden")
 }
 
-// storedFiles counts the files in the local storage.
+// storedFiles counts the files in the local storage. Its folder is made with the first file.
 func storedFiles(t *testing.T) (found int) {
 	t.Helper()
 
@@ -120,6 +122,9 @@ func storedFiles(t *testing.T) (found int) {
 		}
 		return err
 	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
