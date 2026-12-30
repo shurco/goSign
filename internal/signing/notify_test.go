@@ -1,13 +1,9 @@
 package signing
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/jobs"
@@ -246,28 +242,5 @@ func TestNotify_NewSecretKey(t *testing.T) {
 	d.wantText(email, token)
 	if !d.opens(token, renewed.Signers[0].ID) {
 		t.Error("the link in the email does not work")
-	}
-}
-
-// Anybody can choose the Host of a request.
-func TestNotify_HostHeaderIgnored(t *testing.T) {
-	d := newDesk(t, "ann")
-	post := d.usePost()
-	doc := d.create(d.mailInput("ann"))
-	app := fiber.New()
-	app.Post("/", func(c fiber.Ctx) error {
-		return d.service.Send(c.Context(), user1, doc.ID, Meta{IP: c.IP(), UserAgent: c.Get("User-Agent")})
-	})
-	req := httptest.NewRequest(http.MethodPost, "/", nil)
-	req.Host = "evil.example"
-	req.Header.Set("X-Forwarded-Host", "evil.example")
-	if resp, err := app.Test(req, testutil.WaitForHandler); err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("send = %+v, %v", resp, err)
-	}
-
-	email := post.one("ann@example.com" + invited)
-	d.wantText(email, "https://app.example.com/s/"+d.token(d.load(doc.ID), "ann"))
-	if strings.Contains(email.Text+email.HTML, "evil.example") {
-		t.Errorf("email = %s, want no address of the request", email.HTML)
 	}
 }

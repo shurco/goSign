@@ -1,31 +1,36 @@
 package handlers
 
 import (
-	"context"
-
 	"github.com/gofiber/fiber/v3"
-	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// SubmitterRepository is an interface for submitter database operations
-type SubmitterRepository interface {
-	GetSubmitterBySlug(ctx context.Context, slug string) (*models.Submitter, error)
-}
-
 // EmbedHandler handles requests for embedded signing interface
 type EmbedHandler struct {
-	submitterRepo SubmitterRepository
+	service *signing.Service
 }
 
 // NewEmbedHandler creates new embed handler
-func NewEmbedHandler(submitterRepo SubmitterRepository) *EmbedHandler {
-	return &EmbedHandler{
-		submitterRepo: submitterRepo,
+func NewEmbedHandler(service *signing.Service) *EmbedHandler {
+	return &EmbedHandler{service: service}
+}
+
+// view reads the document of the token in the path. It is an error if the signer has nothing more to
+// do. A signer whose turn has not come gets the page, which explains it.
+func (h *EmbedHandler) view(c fiber.Ctx) (*signing.View, error) {
+	view, err := h.service.View(c.Context(), c.Params("slug"))
+	switch {
+	case err != nil:
+		return nil, err
+	case view.Status != signing.DocumentSent:
+		return nil, fiber.NewError(fiber.StatusGone, "Document "+view.Status)
+	case view.Signer.Status == signing.SignerSigned:
+		return nil, fiber.NewError(fiber.StatusGone, "Document already signed")
 	}
+	return view, nil
 }
 
 // GetEmbedPage returns HTML page for embedding in iframe
@@ -33,32 +38,16 @@ func NewEmbedHandler(submitterRepo SubmitterRepository) *EmbedHandler {
 // @Description Returns HTML page that can be embedded in iframe
 // @Tags Embed
 // @Produce html
-// @Param slug path string true "Submitter slug"
+// @Param slug path string true "Token of the link"
 // @Success 200 {string} string "HTML page"
-// @Failure 404 {object} map[string]any "Submission not found"
+// @Failure 404 {object} map[string]any "Unknown token"
+// @Failure 410 {object} map[string]any "Signed or closed document"
 // @Router /embed/{slug} [get]
 func (h *EmbedHandler) GetEmbedPage(c fiber.Ctx) error {
-	slug := c.Params("slug")
-	if slug == "" {
-		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
+	if _, err := h.view(c); err != nil {
+		return err
 	}
-
-	// Validate slug in database
-	submitter, err := h.submitterRepo.GetSubmitterBySlug(c.Context(), slug)
-	if err != nil || submitter == nil {
-		log.Warn().Msg("Invalid slug")
-		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
-	}
-
-	// Check if already completed
-	if submitter.Status == models.SubmitterStatusCompleted {
-		return webutil.Response(c, fiber.StatusGone, "Document already completed", nil)
-	}
-
-	// Check if declined
-	if submitter.Status == models.SubmitterStatusDeclined {
-		return webutil.Response(c, fiber.StatusGone, "Document declined", nil)
-	}
+	slug := c.Params("slug") // a known token has only letters, digits, - and _, so it needs no escaping below
 
 	// Minimal wrapper page: iframes the signing portal (/s/:slug) and
 	// relays its postMessage events to the customer's parent window.
@@ -123,33 +112,23 @@ func (h *EmbedHandler) GetEmbedPage(c fiber.Ctx) error {
 // @Description Returns configuration and URLs for embedding
 // @Tags Embed
 // @Produce json
-// @Param slug path string true "Submitter slug"
+// @Param slug path string true "Token of the link"
 // @Success 200 {object} map[string]any "Embed configuration"
-// @Failure 404 {object} map[string]any "Submission not found"
+// @Failure 404 {object} map[string]any "Unknown token"
+// @Failure 410 {object} map[string]any "Signed or closed document"
 // @Router /embed/{slug}/config [get]
 func (h *EmbedHandler) GetEmbedConfig(c fiber.Ctx) error {
+	view, err := h.view(c)
+	if err != nil {
+		return err
+	}
 	slug := c.Params("slug")
-	if slug == "" {
-		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
-	}
-
-	// Validate slug in database
-	submitter, err := h.submitterRepo.GetSubmitterBySlug(c.Context(), slug)
-	if err != nil || submitter == nil {
-		log.Warn().Msg("Invalid slug for config")
-		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
-	}
-
-	// Check status
-	if submitter.Status == models.SubmitterStatusCompleted {
-		return webutil.Response(c, fiber.StatusGone, "Document already completed", nil)
-	}
 
 	config := map[string]any{
 		"slug":       slug,
 		"embed_url":  "/embed/" + slug,
 		"direct_url": config.Data().AppLink("/s/" + slug),
-		"status":     string(submitter.Status),
+		"status":     view.Signer.Status,
 		"events": []string{
 			"ready",
 			"opened",

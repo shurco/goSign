@@ -99,6 +99,8 @@ func TestRequestLogger_HidesSecretPath(t *testing.T) {
 		"/v1/members/invitations/2":    "/v1/members/invitations/2",
 		"/v1/public/sign/s3cret":       "/v1/public/sign/***",
 		"/V1/public//sign/s3cret/open": "/V1/public//sign/***/open", // the router ignores the case
+		"/v1/sign/s3cret":              "/v1/sign/***",
+		"/V1//sign/s3cret/complete":    "/V1//sign/***/complete",
 		"/embed/s3cret/config":         "/embed/***/config",
 		"/s/s3cret":                    "/s/***", // the page of the signer
 	} {

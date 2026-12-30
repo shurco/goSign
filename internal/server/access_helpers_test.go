@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -63,6 +64,7 @@ func (a accessApp) asKey(t *testing.T, orgID string) auth {
 
 type answer struct {
 	status int
+	header http.Header
 	body   string
 	Code   string          `json:"code"`
 	Data   json.RawMessage `json:"data"`
@@ -91,7 +93,7 @@ func (a accessApp) send(t *testing.T, sender auth, method, path, body string, he
 	if err != nil {
 		t.Fatalf("read body: %v", err)
 	}
-	got := answer{status: resp.StatusCode, body: string(raw)}
+	got := answer{status: resp.StatusCode, header: resp.Header, body: string(raw)}
 	_ = json.Unmarshal(raw, &got) // not every answer is JSON
 	return got
 }

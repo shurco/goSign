@@ -143,16 +143,6 @@ func (r *SubmissionRepository) GetSubmitter(ctx context.Context, orgID, id strin
 	return submitter, nil
 }
 
-// GetSubmitterBySlug returns a submitter by signing slug
-func (r *SubmissionRepository) GetSubmitterBySlug(ctx context.Context, slug string) (*models.Submitter, error) {
-	row := r.db.QueryRow(ctx, submitterSelectSQL+` WHERE s.slug = $1`, slug)
-	submitter, err := scanSubmitterRow(row)
-	if err != nil {
-		return nil, fmt.Errorf("queries: get submitter by slug: %w", err)
-	}
-	return submitter, nil
-}
-
 // UnfinishedSignerSQL is true while the signer s may sign or decline: the signer has done neither,
 // nobody else has declined, and the document is not archived, which means expired or cancelled. It
 // belongs into the UPDATE itself, so that of a complete and a decline at the same moment only one

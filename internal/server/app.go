@@ -127,7 +127,8 @@ func newApp(d deps) *fiber.App {
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
 		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, completedDoc, geoLocator),
-		Embed:          public.NewEmbedHandler(submissionRepo),
+		Sign:           public.NewSignHandler(signingService, completedDoc, geoLocator),
+		Embed:          public.NewEmbedHandler(signingService),
 	}
 
 	routes.APIRoutes(app, apiHandlers)
