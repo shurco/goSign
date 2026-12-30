@@ -106,7 +106,9 @@ func (e *Engine) Do(ctx context.Context, data []byte, fn func(*Doc) error) error
 	case e.slots <- struct{}{}:
 		defer func() { <-e.slots }()
 	case <-ctx.Done():
-		return ctx.Err()
+	}
+	if err := ctx.Err(); err != nil { // select takes any case that is ready
+		return err
 	}
 
 	memory, err := reserve(e.config.MemoryMB << 20)
