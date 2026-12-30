@@ -92,9 +92,50 @@ func TestChain_EditStatus(t *testing.T) {
 	p.tamper(`UPDATE document SET status = 'completed' WHERE id = $1`, p.id)
 	p.tamper(`UPDATE signer SET status = 'declined' WHERE id = $1`, p.signers[0])
 	p.wantBroken(10, ReasonSignerStatus)
+}
 
-	p.tamper(`DELETE FROM signer WHERE id = $1`, p.signers[0])
-	p.wantBroken(3, ReasonTransition)
+// Ann is invited and Bob waits: no event but document.sent knows him.
+func TestChain_EditSigners(t *testing.T) {
+	pool := testutil.NewTestDB(t)
+
+	for name, changes := range map[string][]string{
+		"delete":  {`DELETE FROM signer WHERE document_id = $1 AND role_id = 'Bob'`},
+		"insert":  {`INSERT INTO signer (document_id, role_id, position, delivery) VALUES ($1, 'Eve', 3, 'link')`},
+		"replace": {`UPDATE signer SET id = gen_random_uuid() WHERE document_id = $1 AND role_id = 'Bob'`},
+		"swap roles": {
+			`UPDATE signer SET role_id = 'free' WHERE document_id = $1 AND position = 1`,
+			`UPDATE signer SET role_id = 'Ann' WHERE document_id = $1 AND position = 2`,
+			`UPDATE signer SET role_id = 'Bob' WHERE document_id = $1 AND position = 1`,
+		},
+		"swap positions": {`UPDATE signer SET position = 3 - position WHERE document_id = $1`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPaper(t, pool)
+			p.send()
+			for _, change := range changes {
+				p.tamper(change, p.id)
+			}
+			p.wantBroken(2, ReasonSigners)
+		})
+	}
+
+	// A new name or address is no break: signer.changed has it.
+	p := newPaper(t, pool)
+	p.send()
+	p.exec(`UPDATE signer SET name = 'Robert', email = 'bob@example.com' WHERE id = $1`, p.signers[1])
+	p.add(EventSignerChanged, p.signers[1], nil)
+	if got := p.verify(); !got.OK {
+		t.Errorf("after signer.changed: %+v, want no break", got)
+	}
+}
+
+func TestChain_CompletedUnsigned(t *testing.T) {
+	p := newPaper(t, testutil.NewTestDB(t))
+	p.send()
+	p.sign(0)
+	p.exec(`UPDATE document SET status = 'completed' WHERE id = $1`, p.id)
+	p.add(EventDocumentCompleted, "", nil)
+	p.wantBroken(6, ReasonTransition)
 }
 
 // The hashes beside the data are changed too: only the journal knows better.

@@ -40,6 +40,7 @@ const (
 	ReasonColumns        = "columns"         // the columns differ from the text
 	ReasonTransition     = "transition"      // the event cannot happen at this point
 	ReasonSnapshot       = "snapshot"        // the form is not the one that was sent
+	ReasonSigners        = "signers"         // the signers, their roles or their order are not the ones of the sending
 	ReasonValues         = "values"          // the answers are not the ones that were signed
 	ReasonDocumentStatus = "document_status" // the state of the document does not follow from the events
 	ReasonSignerStatus   = "signer_status"   // the same for a signer
@@ -75,9 +76,21 @@ const (
 	actorSystem = "system" // a job, for example when the deadline has passed
 )
 
-// sentData is the data of document.sent. The hash is in hex.
+// sentData is the data of document.sent: what was sent and to whom. The hash is in hex. Signers
+// has every signer of the document.
 type sentData struct {
-	SnapshotSHA256 string `json:"snapshot_sha256"`
+	SnapshotSHA256 string       `json:"snapshot_sha256"`
+	Signers        []sentSigner `json:"signers"`
+}
+
+// sentSigner is a signer at the moment of sending. The id is as the database gives it. The id, the
+// role and the position never change after that. Name and email can, with signer.changed.
+type sentSigner struct {
+	ID       string `json:"id"`
+	RoleID   string `json:"role_id"`
+	Position int    `json:"position"`
+	Name     string `json:"name"`
+	Email    string `json:"email"`
 }
 
 // signedData is the data of signer.signed. The hash is in hex.
@@ -126,8 +139,10 @@ type chain struct {
 }
 
 type chainSigner struct {
-	status string
-	values digest
+	status   string
+	roleID   string
+	position int
+	values   digest
 }
 
 type chainEvent struct {
@@ -192,6 +207,9 @@ func (c chain) fault(e chainEvent, seq int, prev []byte) string {
 		if json.Unmarshal(b.Data, &data) != nil || !c.snapshot.is(data.SnapshotSHA256) {
 			return ReasonSnapshot
 		}
+		if !c.hasSigners(data.Signers) {
+			return ReasonSigners
+		}
 	case EventSignerSigned:
 		var data signedData
 		if json.Unmarshal(b.Data, &data) != nil || !c.signers[e.SignerID].values.is(data.ValuesSHA256) {
@@ -199,4 +217,15 @@ func (c chain) fault(e chainEvent, seq int, prev []byte) string {
 		}
 	}
 	return ""
+}
+
+// hasSigners tells whether the signers are exactly the ones that the document was sent to.
+func (c chain) hasSigners(sent []sentSigner) bool {
+	for _, s := range sent {
+		row, found := c.signers[s.ID]
+		if !found || row.roleID != s.RoleID || row.position != s.Position {
+			return false
+		}
+	}
+	return len(sent) == len(c.signers)
 }
