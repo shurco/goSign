@@ -28,7 +28,7 @@ func noDatabase(t *testing.T) *VerifyHandler {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return NewVerifyHandler(nil, &queries.TrustQueries{Pool: pool}, nil, nil)
+	return NewVerifyHandler(nil, &queries.TrustQueries{Pool: pool}, nil, nil, make(chan struct{}, 1))
 }
 
 // sendPDF sends a file of this size and returns the status, the code of the answer and Retry-After.

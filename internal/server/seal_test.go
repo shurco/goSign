@@ -155,6 +155,10 @@ func TestFile_NotReady(t *testing.T) {
 		if name := got.header.Get("Content-Disposition"); name != `attachment; filename="Sale 1_2.pdf"` {
 			t.Errorf("%s: %s, want the title as the name", path, name)
 		}
+		// The middleware would pack it again, with a second copy in memory. A link of a signer also says no-store.
+		if cache := got.header.Get("Cache-Control"); !strings.HasSuffix(cache, "no-transform") || strings.Contains(path, "/sign/") != strings.Contains(cache, "no-store") {
+			t.Errorf("%s: Cache-Control %q", path, cache)
+		}
 	}
 }
 
