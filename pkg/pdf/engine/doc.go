@@ -73,6 +73,9 @@ func (d *Doc) check() error {
 	if err != nil {
 		return damaged("count the pages", err)
 	}
+	if count.PageCount == 0 {
+		return damaged("count the pages", errors.New("there is none"))
+	}
 	if count.PageCount > d.limits.MaxPages {
 		return ErrTooManyPages
 	}
