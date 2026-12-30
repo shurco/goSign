@@ -189,7 +189,7 @@ The answer is `UPDATE 1`, or `UPDATE 0` if no user has this address. The user th
 
 Signing links that were sent before still work with a new key. The next email to a signer, or `POST /v1/documents/:id/signers/:signer_id/link`, makes a new link, and the old one stops working.
 
-PDFs that are already sealed stay valid, but two things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). After both, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
+PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, goSign can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
 
 After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/admin/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret.
 
