@@ -143,7 +143,7 @@ Answer with a 2xx status within 10 seconds. After any other answer, or none, the
 
 The settings page cannot change a webhook. To enable a disabled one or give it another secret, delete it and create it again, or send `PUT /v1/settings/webhooks/:id` with `url`, `events`, `"enabled": true` and, for a new secret, `secret`.
 
-A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker makes two deliveries at a time for all organizations together, so receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
+A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker makes two deliveries at a time for all organizations together, and one finished PDF, so receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
 
 ### Secrets in the database
 

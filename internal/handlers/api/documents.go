@@ -200,7 +200,7 @@ func (h *DocumentHandler) File(c fiber.Ctx) error {
 
 // Events returns the journal
 // @Summary Get the journal of a document
-// @Description Returns everything that has happened to the document, the oldest first. chain tells whether the journal, the form, the answers and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not.
+// @Description Returns everything that has happened to the document, the oldest first. chain tells whether the journal, the form, the answers, the finished PDF and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not.
 // @Tags documents
 // @Produce json
 // @Param id path string true "Document ID"

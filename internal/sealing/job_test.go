@@ -2,13 +2,16 @@ package sealing
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/pdf/engine"
@@ -110,6 +113,73 @@ func TestSeal_WorkerStops(t *testing.T) {
 	}
 	if got := w.ends(doc.id); got != "" {
 		t.Errorf("events = %q, want none", got)
+	}
+}
+
+// The handler has no chance to write why there is no file. The next look at the documents does it, once.
+func TestSeal_LostJob(t *testing.T) {
+	for name, lose := range map[string]func(w *workshop){
+		"panic": func(w *workshop) {
+			broken := *w.sealer
+			broken.engine = nil // the first call of it panics
+			jobs.Register(jobs.KindDocumentSeal, func(ctx context.Context, job jobs.Job) error {
+				var payload jobs.DocumentSeal
+				if err := json.Unmarshal(job.Payload, &payload); err != nil {
+					return err
+				}
+				return broken.Run(ctx, job, payload)
+			})
+			w.exec(`UPDATE job SET attempts = $2 WHERE kind = $1 AND status = 'queued'`, jobs.KindDocumentSeal, lastAttempt-1)
+			jobs.RunDue(w.t.Context(), w.pool, time.Now())
+		},
+		"killed worker": func(w *workshop) {
+			w.exec(`UPDATE job SET status = 'running', attempts = $2, locked_until = now() - interval '1 second' WHERE kind = $1 AND status = 'queued'`,
+				jobs.KindDocumentSeal, lastAttempt)
+			const count = `SELECT count(*)::text FROM document_event`
+			before := w.text(count)
+			w.sealer.MarkLost(w.t.Context())
+			if w.text(count) != before {
+				w.t.Error("an event is written before the queue has given up the job")
+			}
+			_, err := queries.NewJobQueries(w.pool).KillLostJobs(w.t.Context(), lastAttempt, time.Now())
+			w.ok(err)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorkshop(t)
+			doc := w.contract()
+			w.sealer.MarkLost(t.Context())
+			if got := w.ends(doc.id); got != "" {
+				t.Fatalf("events = %q while the job waits, want none", got)
+			}
+
+			want := "document.seal_failed failed"
+			for range 2 { // the second time after somebody has asked again
+				lose(w)
+				if got := w.text(`SELECT string_agg(DISTINCT status, ' ') FROM job WHERE kind = $1`, jobs.KindDocumentSeal); got != "dead" {
+					t.Fatalf("jobs = %s, want them dead", got)
+				}
+				for range 2 {
+					w.sealer.MarkLost(t.Context())
+					if got := w.ends(doc.id); got != want {
+						t.Fatalf("events = %q, want %q", got, want)
+					}
+				}
+				w.ok(w.documents.Reseal(t.Context(), owner, doc.id))
+				w.sealer.MarkLost(t.Context())
+				if got := w.ends(doc.id); got != want {
+					t.Errorf("events = %q while the new job waits, want %q", got, want)
+				}
+				want += ", document.seal_failed failed"
+			}
+
+			w.seal(doc.id)
+			w.exec(`DELETE FROM job`)
+			w.sealer.MarkLost(t.Context())
+			if got := w.ends(doc.id); !strings.HasSuffix(got, "failed, document.sealed") {
+				t.Errorf("events = %q, want nothing after the seal", got)
+			}
+		})
 	}
 }
 

@@ -32,6 +32,9 @@ import (
 // whether real work is due (trust: daily; GeoLite2: Wednesday/Saturday).
 const checkInterval = time.Hour
 
+// lostFilesInterval is how often the worker looks for documents that wait for a file which nobody makes.
+const lostFilesInterval = time.Minute
+
 // Run starts the background worker and blocks until Ctrl+C or SIGTERM.
 func Run() error {
 	fmt.Print("✍️ goSign worker\n")
@@ -104,7 +107,9 @@ func Run() error {
 	fmt.Printf("├─[🔌] gRPC: %s (internal, requests from the API server)\n", cfg.WorkerGRPCAddr)
 	fmt.Printf("└─[⚙️] Maintenance tasks scheduled every %s\n", checkInterval)
 
-	handlers.Register(handlers.Deps{Sealer: newSealer(pool, pdfEngine, cfg.AppURL)})
+	sealer := newSealer(pool, pdfEngine, cfg.AppURL)
+	handlers.Register(handlers.Deps{Sealer: sealer})
+	go runEvery(ctx, lostFilesInterval, func() { sealer.MarkLost(ctx) })
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.
 	jobsStopped := make(chan error, 1)
 	go func() {

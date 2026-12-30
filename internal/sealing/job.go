@@ -62,3 +62,11 @@ func (b *Sealer) Run(ctx context.Context, job jobs.Job, p jobs.DocumentSeal) err
 	}
 	return err
 }
+
+// MarkLost writes document.seal_failed for the documents whose job has died without a word: the handler
+// has panicked, the worker was killed, or the journal could not be written. Call it regularly.
+func (b *Sealer) MarkLost(ctx context.Context) {
+	if err := b.documents.MarkLostFiles(ctx, reasonFailed); err != nil && ctx.Err() == nil {
+		logging.Log.Err(err).Msg("Failed to look for documents that wait for a file which nobody makes")
+	}
+}
