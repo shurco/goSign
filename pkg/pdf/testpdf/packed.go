@@ -102,19 +102,24 @@ func predicted(number int, truth, forged string) string {
 		columns, columns), deflated(string(rows), "", 0, ""))
 }
 
-// Bombs are small files that unpack to many times their size. All of them ask for more than a server has.
+// Bombs are small files that unpack to many times their size, or make a library print a line for a few bytes. All
+// of them ask for more than a server has.
 func Bombs() map[string][]byte {
 	const megabyte = 1 << 20
 	flate := "/Filter /FlateDecode"
+	unknown := streamUpdate{out: []byte("%PDF-1.5\n")}
+	unknown.write(1, "<< /Type /Catalog >>")
+	unknown.entry(2, 3, 0, 0) // there are kinds from 0 to 2
 	return map[string][]byte{
 		"two filters": PackedText("/Filter [/FlateDecode /FlateDecode]", deflated(deflated("1 0 (", "a", 64*megabyte, ")"), "", 0, "")),
 		"text":        PackedText(flate, deflated("1 0 (", "a", 64*megabyte, ")")),
 		"spaces":      PackedText(flate, deflated("1 0 ", " ", 64*megabyte, "<< >>")),
 		// Two bytes are an array, which takes a thousand in memory.
-		"arrays":         PackedText(flate, deflated("1 0 [", "[]", megabyte, "]")),
-		"plain arrays":   File{Catalog: "/X [" + strings.Repeat("[]", megabyte) + "]", Pages: []Page{{W: 612, H: 792}}}.Build(),
-		"trailer":        File{Trailer: "/X [" + strings.Repeat("[]", megabyte) + "]", Pages: []Page{{W: 612, H: 792}}}.Build(),
-		"highest number": bytes.Replace(Build(Page{W: 612, H: 792}), []byte("xref\n0 "), []byte("xref\n8388606 1\n0000000009 00000 n \n0 "), 1),
+		"arrays":          PackedText(flate, deflated("1 0 [", "[]", megabyte, "]")),
+		"plain arrays":    File{Catalog: "/X [" + strings.Repeat("[]", megabyte) + "]", Pages: []Page{{W: 612, H: 792}}}.Build(),
+		"trailer":         File{Trailer: "/X [" + strings.Repeat("[]", megabyte) + "]", Pages: []Page{{W: 612, H: 792}}}.Build(),
+		"unknown entries": unknown.finish("/Root 1 0 R"),
+		"highest number":  bytes.Replace(Build(Page{W: 612, H: 792}), []byte("xref\n0 "), []byte("xref\n8388606 1\n0000000009 00000 n \n0 "), 1),
 	}
 }
 
