@@ -2,7 +2,6 @@ package signing
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"strings"
 	"sync"
@@ -144,7 +143,7 @@ func TestSend_Problems(t *testing.T) {
 	in.ExpiresAt = &past
 	doc := d.create(in)
 	d.exec(`UPDATE template SET fields = jsonb_set(fields, '{0,type}', '"payment"') WHERE id = $1`, d.template)
-	d.files = nil
+	d.givePage(user2.OrgID)
 
 	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
 	if !strings.Contains(fields["field-ann"], "payment") {
@@ -234,13 +233,7 @@ func TestSend_OwnForm(t *testing.T) {
 	in.Form = d.ownForm("../../secret")
 	broken := d.create(in)
 
-	// The pages of the table, as the server reads them.
-	d.service.opts.Pages = queries.NewFileQueries(d.pool).Pages
-	hash := sha256.Sum256([]byte("the first page"))
-	d.exec(`
-		INSERT INTO file (id, organization_id, kind, backend, storage_key, sha256, size, mime)
-		VALUES ($1, $2, 'page', 'local', 'the-page', $3, 14, 'application/pdf')
-	`, d.page, user2.OrgID, hash[:])
+	d.givePage(user2.OrgID)
 	for _, id := range []string{doc.ID, broken.ID} {
 		fields := wantRefusal(t, d.service.Send(t.Context(), user1, id, Meta{}), 422, webutil.CodeFieldsInvalid)
 		if !strings.Contains(fields[""], "page 1") {
@@ -248,7 +241,7 @@ func TestSend_OwnForm(t *testing.T) {
 		}
 	}
 
-	d.exec(`UPDATE file SET organization_id = $2 WHERE id = $1`, d.page, user1.OrgID)
+	d.givePage(user1.OrgID)
 	sent := d.send(doc.ID)
 	if sent.Form.Pages[0].SHA256 != hexSum("the first page") {
 		t.Errorf("hash of the page = %q, want the one of the file", sent.Form.Pages[0].SHA256)
@@ -261,7 +254,7 @@ func TestSend_PagesTooLarge(t *testing.T) {
 	d := newDesk(t, "ann")
 	doc := d.create(d.input("ann"))
 	d.service.opts.Pages = func(context.Context, string, []string) (map[string]queries.File, error) {
-		return map[string]queries.File{d.page: {Size: files.MaxPagesSize + 1}}, nil
+		return map[string]queries.File{d.page: {Size: files.MaxPagesSize + 1, Width: 612, Height: 792}}, nil
 	}
 
 	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)

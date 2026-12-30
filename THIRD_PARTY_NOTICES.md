@@ -6,7 +6,8 @@ dependencies that are downloaded at build time are not listed here.
 
 ## Liberation Sans
 
-Files: `LiberationSans-Regular.ttf` and `LiberationSans-Bold.ttf` in
+Files: `LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`,
+`LiberationSans-Italic.ttf` and `LiberationSans-BoldItalic.ttf` in
 `internal/assets/fonts/`, unmodified.
 
 - Version: 2.1.5, https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5
@@ -14,6 +15,8 @@ Files: `LiberationSans-Regular.ttf` and `LiberationSans-Bold.ttf` in
 - SHA-256 of the archive: `7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0`
 - SHA-256 of `LiberationSans-Regular.ttf`: `76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8`
 - SHA-256 of `LiberationSans-Bold.ttf`: `788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173`
+- SHA-256 of `LiberationSans-Italic.ttf`: `e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0`
+- SHA-256 of `LiberationSans-BoldItalic.ttf`: `698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee`
 
 License: SIL Open Font License 1.1. The full text is in `LICENSE-LiberationSans.txt`
 next to the font files.

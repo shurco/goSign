@@ -36,7 +36,7 @@ func TestDocuments(t *testing.T) {
 		Now:    func() time.Time { return time.Now().Add(-2 * time.Hour) }, // so that a deadline has passed by now
 		Pages: func(context.Context, string, []string) (map[string]queries.File, error) {
 			hash := sha256.Sum256(nil)
-			return map[string]queries.File{"page": {SHA256: hash[:]}}, nil
+			return map[string]queries.File{"page": {SHA256: hash[:], Width: 612, Height: 792}}, nil
 		},
 	})
 	send := func(deadline *time.Time) *signing.Document {

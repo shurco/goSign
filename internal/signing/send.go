@@ -66,7 +66,7 @@ func (s *Service) Send(ctx context.Context, p authz.Principal, docID string, m M
 // mail and the pages. It returns the form with the hashes of its pages.
 func (s *Service) prepare(ctx context.Context, draft *Document, form docform.Form) (docform.Form, error) {
 	problems := s.problems(draft, form)
-	pageProblems, err := s.hashPages(ctx, draft.OrganizationID, &form)
+	pageProblems, err := s.checkPages(ctx, draft.OrganizationID, &form)
 	if err != nil {
 		return docform.Form{}, err
 	}
@@ -82,15 +82,12 @@ func (s *Service) prepare(ctx context.Context, draft *Document, form docform.For
 	return form, nil
 }
 
-// hashPages puts into the form the hash of every page, which the store has calculated when it wrote
-// the file. A form without a template comes from the client and can name any file: only the pages of
-// the own organization are found.
-func (s *Service) hashPages(ctx context.Context, orgID string, form *docform.Form) ([]docform.Problem, error) {
+// checkPages finds what is wrong with the pages and with the texts that go on them. It puts into the form
+// the hash of every page, which the store has calculated when it wrote the file. A form without a template
+// comes from the client and can name any file: only the pages of the own organization are found.
+func (s *Service) checkPages(ctx context.Context, orgID string, form *docform.Form) ([]docform.Problem, error) {
 	form.Pages = slices.Clone(form.Pages)
-	ids := make([]string, len(form.Pages))
-	for i := range form.Pages {
-		ids[i] = form.Pages[i].FileID
-	}
+	ids := pageFiles(*form)
 	pages, err := s.opts.Pages(ctx, orgID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("signing: read the pages: %w", err)
@@ -106,6 +103,9 @@ func (s *Service) hashPages(ctx context.Context, orgID string, form *docform.For
 		}
 		size += file.Size
 		form.Pages[i].SHA256 = hex.EncodeToString(file.SHA256)
+	}
+	if len(problems) == 0 {
+		problems = checkFixedTexts(*form, pageSizes(*form, pages))
 	}
 	if len(ids) > files.MaxPages {
 		problems = append(problems, docform.Problem{Message: fmt.Sprintf("The document has more than %d pages", files.MaxPages)})

@@ -2,7 +2,9 @@ package pdf
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"os"
 
 	"github.com/signintech/gopdf"
 )
@@ -63,4 +65,20 @@ func AppendPDF(basePDF []byte, extraPDF []byte) ([]byte, error) {
 		return nil, fmt.Errorf("failed to write merged PDF: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+// tempPDFFile writes data to a unique file under os.TempDir(); cleanup removes the file (no-op on write error).
+func tempPDFFile(data []byte, prefix string) (path string, cleanup func(), err error) {
+	cleanup = func() {}
+	file, err := os.CreateTemp("", prefix+"_*.pdf")
+	if err != nil {
+		return "", cleanup, err
+	}
+	remove := func() { _ = os.Remove(file.Name()) }
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Close()); err != nil {
+		remove()
+		return "", cleanup, err
+	}
+	return file.Name(), remove, nil
 }

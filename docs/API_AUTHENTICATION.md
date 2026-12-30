@@ -483,7 +483,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
 | `file_not_ready` | Finished PDF: somebody still has to sign, or the document was declined, expired or voided |
-| `fields_invalid` | Sending: the form or the signers are not complete. Signing: answers are missing or wrong. `data.fields` has a text by the id of each field |
+| `fields_invalid` | Sending: the form or the signers are not complete, or a text of the author has no room in its place. Signing: answers are missing, wrong or too long for their place in the document. `data.fields` has a text by the id of each field |
 | `consent_required` | Signing without consent to a known version of the text |
 | `name_required` | Signing without a name. The signer gives it with `POST /v1/sign/:token/identify` |
 | `not_your_turn` | Other people sign the document first |
