@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/asn1"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -25,15 +26,15 @@ type certBag struct {
 	Data []byte `asn1:"tag:0,explicit"`
 }
 
-func decodePkcs8ShroudedKeyBag(asn1Data, password []byte) (privateKey interface{}, err error) {
+func decodePkcs8ShroudedKeyBag(asn1Data, password []byte, budget *kdfBudget) (privateKey interface{}, err error) {
 	pkinfo := new(encryptedPrivateKeyInfo)
 	if err = unmarshal(asn1Data, pkinfo); err != nil {
 		return nil, errors.New("pkcs12: error decoding PKCS#8 shrouded key bag: " + err.Error())
 	}
 
-	pkData, err := pbDecrypt(pkinfo, password)
+	pkData, err := pbDecrypt(pkinfo, password, budget)
 	if err != nil {
-		return nil, errors.New("pkcs12: error decrypting PKCS#8 shrouded key bag: " + err.Error())
+		return nil, fmt.Errorf("pkcs12: error decrypting PKCS#8 shrouded key bag: %w", err)
 	}
 
 	ret := new(asn1.RawValue)
@@ -41,8 +42,8 @@ func decodePkcs8ShroudedKeyBag(asn1Data, password []byte) (privateKey interface{
 		return nil, errors.New("pkcs12: error unmarshaling decrypted private key: " + err.Error())
 	}
 
-	if privateKey, err = x509.ParsePKCS8PrivateKey(fixPKCS8PrivateKey(pkData)); err != nil {
-		return nil, errors.New("pkcs12: error parsing PKCS#8 private key: " + err.Error())
+	if privateKey, err = parsePKCS8PrivateKey(pkData); err != nil {
+		return nil, fmt.Errorf("pkcs12: error parsing PKCS#8 private key: %w", err)
 	}
 
 	return privateKey, nil

@@ -203,7 +203,7 @@ func TestKeys_ImportUsages(t *testing.T) {
 	}
 }
 
-// Files that are never done keep their places. The next one waits and then gets an answer.
+// A file that finds no place waits and then gets an answer. A place that was used is free again.
 func TestReadKeyFile_Busy(t *testing.T) {
 	for range cap(readers) {
 		readers <- struct{}{}
@@ -216,7 +216,9 @@ func TestReadKeyFile_Busy(t *testing.T) {
 	for range cap(readers) {
 		<-readers
 	}
-	if _, err := readKeyFile(t.Context(), nil, ""); err != errKeyFile {
-		t.Errorf("read = %v, want %v", err, errKeyFile)
+	for range cap(readers) + 1 {
+		if _, err := readKeyFile(t.Context(), nil, ""); err != errKeyFile {
+			t.Errorf("read = %v, want %v", err, errKeyFile)
+		}
 	}
 }

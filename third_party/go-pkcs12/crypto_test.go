@@ -28,13 +28,13 @@ func TestPbDecrypterFor(t *testing.T) {
 
 	pass, _ := bmpStringZeroTerminated("Sesame open")
 
-	_, _, err := pbDecrypterFor(alg, pass)
+	_, _, err := pbDecrypterFor(alg, pass, nil)
 	if _, ok := err.(NotImplementedError); !ok {
 		t.Errorf("expected not implemented error, got: %T %s", err, err)
 	}
 
 	alg.Algorithm = sha1WithTripleDES
-	cbc, blockSize, err := pbDecrypterFor(alg, pass)
+	cbc, blockSize, err := pbDecrypterFor(alg, pass, nil)
 	if err != nil {
 		t.Errorf("unexpected error from pbDecrypterFor %v", err)
 	}
@@ -127,7 +127,7 @@ func TestPbDecrypt(t *testing.T) {
 		}
 		password, _ := bmpStringZeroTerminated("sesame")
 
-		plaintext, err := pbDecrypt(decryptable, password)
+		plaintext, err := pbDecrypt(decryptable, password, nil)
 		if err != test.expectedError {
 			t.Errorf("#%d: got error %q, but wanted %q", i, err, test.expectedError)
 			continue
@@ -212,7 +212,7 @@ func TestPbDecryptBadPBES2IVLength(t *testing.T) {
 			data:      make([]byte, 16),
 			algorithm: pbes2AlgorithmWithIV(t, ivLen),
 		}
-		_, err := pbDecrypt(&td, password)
+		_, err := pbDecrypt(&td, password, nil)
 		if err == nil {
 			t.Errorf("ivLen=%d: expected an error, got nil", ivLen)
 		}
@@ -220,7 +220,7 @@ func TestPbDecryptBadPBES2IVLength(t *testing.T) {
 
 	// Sanity check: the correct (16-byte) IV length is still accepted by
 	// pbDecrypterFor (it fails later, on padding, not on the IV).
-	if _, _, err := pbDecrypterFor(pbes2AlgorithmWithIV(t, 16), password); err != nil {
+	if _, _, err := pbDecrypterFor(pbes2AlgorithmWithIV(t, 16), password, nil); err != nil {
 		t.Errorf("ivLen=16: unexpected error %v", err)
 	}
 }

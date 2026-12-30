@@ -35,7 +35,7 @@ them in `/usr/share/licenses/gosign/third-party/`.
 | [PDFium](https://pdfium.googlesource.com/pdfium/) | chromium/8111 | BSD-3-Clause and Apache-2.0 | `licenses/pdfium/pdfium.txt` |
 | [wazero](https://github.com/tetratelabs/wazero) | 1.12.0 | Apache-2.0 | `licenses/wazero.txt`, `licenses/wazero-NOTICE.txt` |
 | [pdfsign](https://github.com/digitorus/pdfsign) | 1.0.1 | BSD-2-Clause | `licenses/pdfsign.txt` |
-| [go-pkcs12](https://github.com/SSLMate/go-pkcs12) | 0.8.0 | BSD-3-Clause | `licenses/go-pkcs12.txt` |
+| [go-pkcs12](https://github.com/SSLMate/go-pkcs12) | 0.8.0, changed | BSD-3-Clause | `licenses/go-pkcs12.txt` |
 
 PDFium is a WebAssembly file that comes with go-pdfium, built from
 https://github.com/jerbob92/pdfium-binaries (branch `wasm-standalone`). It contains further
@@ -58,6 +58,15 @@ Files derived from it or copied from it:
 
 - `fixtures/testfiles/testfile12.pdf`, `testfile14.pdf` and `testfile20.pdf`
 - `scripts/dss/Dockerfile`, after `testfiles/dss/Dockerfile.dss`
+
+## go-pkcs12, changed copy
+
+Source: https://github.com/SSLMate/go-pkcs12, version 0.8.0, BSD-3-Clause, the text is in
+`third_party/go-pkcs12/LICENSE` and in `licenses/go-pkcs12.txt`.
+
+The copy is in `third_party/go-pkcs12/`. It differs from the original in two limits for files
+that it reads: `limits.go` for the iterations of the key derivation and `rsa.go` for the size
+of an RSA key, with the calls and tests that belong to them.
 
 ## Tabler Icons
 

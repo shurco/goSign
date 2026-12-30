@@ -95,7 +95,7 @@ type pbeParams struct {
 	Iterations int
 }
 
-func pbeCipherFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher.Block, []byte, error) {
+func pbeCipherFor(algorithm pkix.AlgorithmIdentifier, password []byte, budget *kdfBudget) (cipher.Block, []byte, error) {
 	var cipherType pbeCipher
 
 	switch {
@@ -115,13 +115,18 @@ func pbeCipherFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher.B
 			return nil, nil, err
 		}
 		utf8Password := []byte(originalPassword)
-		return pbes2CipherFor(algorithm, utf8Password)
+		return pbes2CipherFor(algorithm, utf8Password, budget)
 	default:
 		return nil, nil, NotImplementedError("pbe algorithm " + algorithm.Algorithm.String() + " is not supported")
 	}
 
 	var params pbeParams
 	if err := unmarshal(algorithm.Parameters.FullBytes, &params); err != nil {
+		return nil, nil, err
+	}
+
+	// The key takes at most two SHA-1 blocks, and the IV takes one
+	if err := budget.spend(params.Iterations, 3); err != nil {
 		return nil, nil, err
 	}
 
@@ -136,8 +141,8 @@ func pbeCipherFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher.B
 	return block, iv, nil
 }
 
-func pbDecrypterFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher.BlockMode, int, error) {
-	block, iv, err := pbeCipherFor(algorithm, password)
+func pbDecrypterFor(algorithm pkix.AlgorithmIdentifier, password []byte, budget *kdfBudget) (cipher.BlockMode, int, error) {
+	block, iv, err := pbeCipherFor(algorithm, password, budget)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -145,8 +150,8 @@ func pbDecrypterFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher
 	return cipher.NewCBCDecrypter(block, iv), block.BlockSize(), nil
 }
 
-func pbDecrypt(info decryptable, password []byte) (decrypted []byte, err error) {
-	cbc, blockSize, err := pbDecrypterFor(info.Algorithm(), password)
+func pbDecrypt(info decryptable, password []byte, budget *kdfBudget) (decrypted []byte, err error) {
+	cbc, blockSize, err := pbDecrypterFor(info.Algorithm(), password, budget)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +210,7 @@ type pbkdf2Params struct {
 	Prf        pkix.AlgorithmIdentifier `asn1:"optional"`
 }
 
-func pbes2CipherFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher.Block, []byte, error) {
+func pbes2CipherFor(algorithm pkix.AlgorithmIdentifier, password []byte, budget *kdfBudget) (cipher.Block, []byte, error) {
 	var params pbes2Params
 	if err := unmarshal(algorithm.Parameters.FullBytes, &params); err != nil {
 		return nil, nil, err
@@ -250,6 +255,10 @@ func pbes2CipherFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher
 		return nil, nil, NotImplementedError("pbes2 algorithm " + params.EncryptionScheme.Algorithm.String() + " is not supported")
 	}
 
+	hashLen := prf().Size()
+	if err := budget.spend(kdfParams.Iterations, (keyLen+hashLen-1)/hashLen); err != nil {
+		return nil, nil, err
+	}
 	key := pbkdf2.Key(password, kdfParams.Salt.Bytes, kdfParams.Iterations, keyLen, prf)
 	iv := params.EncryptionScheme.Parameters.Bytes
 
@@ -270,7 +279,7 @@ type decryptable interface {
 }
 
 func pbEncrypterFor(algorithm pkix.AlgorithmIdentifier, password []byte) (cipher.BlockMode, int, error) {
-	block, iv, err := pbeCipherFor(algorithm, password)
+	block, iv, err := pbeCipherFor(algorithm, password, nil)
 	if err != nil {
 		return nil, 0, err
 	}
