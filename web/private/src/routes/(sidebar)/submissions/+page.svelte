@@ -13,7 +13,7 @@
   import SigningModeSelector from "@/components/field/SigningModeSelector.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import type { Template, TemplateFolder } from "@/models";
-  import { apiGet, apiPost } from "@/services/api";
+  import { ApiError, apiGet, apiPost } from "@/services/api";
   import { loadFolders, loadTemplates } from "@/services/templates";
   import { getBadgeVariantForSubmissionStatus, getBadgeVariantForSubmitterStatus, statusLabel } from "@/utils/status";
   import { openCompletedDocument } from "@/utils/file";
@@ -53,7 +53,6 @@
   let isLoading = $state(false);
   let showModal = $state(false);
 
-  let expectedSubmittersCount = $state(0);
   let templateRoles = $state<string[]>([]); // the server gives the first role to the first signer, and so on
   let createSubmitters = $state<Array<{ name: string; email: string; phone: string }>>([]);
   let createSigningMode = $state<"sequential" | "parallel">("parallel");
@@ -152,7 +151,7 @@
   }
 
   function openCreateModal(): void {
-    expectedSubmittersCount = 0;
+    templateRoles = [];
     createSubmitters = [];
     createdLinks = [];
     showModal = true;
@@ -160,7 +159,7 @@
 
   async function onTemplateChange(templateID: string): Promise<void> {
     if (!templateID) {
-      expectedSubmittersCount = 0;
+      templateRoles = [];
       createSubmitters = [];
       createdLinks = [];
       return;
@@ -168,15 +167,12 @@
 
     try {
       const res: any = await apiGet(`/templates/${templateID}`);
-      const tpl = res.data;
-      const count = Array.isArray(tpl?.submitters) ? tpl.submitters.length : 0;
-      expectedSubmittersCount = count;
-      templateRoles = (tpl?.submitters ?? []).map((role: { name?: string }) => role.name || "");
-      createSubmitters = Array.from({ length: count }).map(() => ({ name: "", email: "", phone: "" }));
+      templateRoles = (res.data?.submitters ?? []).map((role: { name?: string }) => role.name || "");
+      createSubmitters = templateRoles.map(() => ({ name: "", email: "", phone: "" }));
       createdLinks = [];
     } catch (e) {
       console.error("Failed to load template:", e);
-      expectedSubmittersCount = 0;
+      templateRoles = [];
       createSubmitters = [];
     }
   }
@@ -245,7 +241,7 @@
         return;
       }
 
-      if (expectedSubmittersCount <= 0 || createSubmitters.length !== expectedSubmittersCount) {
+      if (templateRoles.length === 0 || createSubmitters.length !== templateRoles.length) {
         alert(String(t("submissions.invalidTemplateSubmitters")));
         return;
       }
@@ -268,7 +264,9 @@
       showModal = false;
     } catch (error) {
       console.error("Failed to save submission:", error);
-      alert(String(t("submissions.saveFailed")));
+      // A template can have faults that keep it from being sent. The server names every one.
+      const reasons = error instanceof ApiError ? [error.message, ...Object.values(error.data?.fields ?? {})] : [];
+      alert([t("submissions.saveFailed"), ...reasons].join("\n"));
     }
   }
 
@@ -440,7 +438,7 @@
           </Select>
         </FormControl>
 
-        {#if expectedSubmittersCount > 0}
+        {#if templateRoles.length > 0}
           <SigningModeSelector
             signingMode={createSigningMode}
             submitters={createSubmittersForOrder}

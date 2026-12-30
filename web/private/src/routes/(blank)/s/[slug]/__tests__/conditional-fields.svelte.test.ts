@@ -106,3 +106,32 @@ it("finds the unfilled fields after a reset hides the ones before", async () => 
   click(button("Next"));
   expect(dot("last")!.getAttribute("aria-current")).toBe("true");
 });
+
+it("lets the signer sign after an empty field with an error becomes optional", async () => {
+  await open([field("choice"), field("details", when("yes", "require"))], { choice: "yes" });
+  await fill("details", "");
+  expect(button("Sign")).toBeUndefined();
+
+  await fill("choice", "no");
+  expect(dot("details")).not.toBeNull();
+  expect(document.body.textContent).not.toContain("This field is required");
+  expect(button("Sign")).toBeDefined();
+});
+
+it("does not let the signer sign with a wrong zero in an optional field", async () => {
+  await open([field("choice"), field("sum", { type: "number", validation: { min: 1 } })], { choice: "yes" });
+  await fill("sum", "0");
+  expect(button("Sign")).toBeUndefined();
+});
+
+it("goes to the last unfilled field with no field open", async () => {
+  const fields = [field("choice"), field("note", { required: true }), field("last", { required: true })];
+  await open(fields, { choice: "yes" });
+  await vi.waitFor(() => expect(dot("note")!.getAttribute("aria-current")).toBe("true"));
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  flushSync();
+  expect(dot("note")!.getAttribute("aria-current")).toBeNull();
+
+  click(button("Previous"));
+  expect(dot("last")!.getAttribute("aria-current")).toBe("true");
+});
