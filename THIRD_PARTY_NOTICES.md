@@ -56,7 +56,7 @@ Source: https://github.com/digitorus/pdfsign, BSD-2-Clause, the text is in
 
 Files derived from it or copied from it:
 
-- `fixtures/testfiles/testfile12.pdf`, `testfile14.pdf` and `testfile20.pdf`
+- `fixtures/testfiles/testfile12.pdf` and `testfile14.pdf`
 - `scripts/dss/Dockerfile`, after `testfiles/dss/Dockerfile.dss`
 
 ## go-pkcs12, changed copy
