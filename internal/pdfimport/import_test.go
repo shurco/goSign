@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -52,7 +53,7 @@ func TestImport_Atomic(t *testing.T) {
 	b.exec(`CREATE TRIGGER fail_third_page BEFORE INSERT ON file FOR EACH ROW EXECUTE FUNCTION fail_third_page()`)
 	templates, rows, onDisk := b.stored()
 
-	_, err := b.importer.Create(t.Context(), org, newTemplate(), testpdf.Build(letter, letter, letter))
+	_, err := b.importer.Create(t.Context(), org, newTemplate(), upload(testpdf.Build(letter, letter, letter)))
 	if err == nil || !strings.Contains(err.Error(), "no third page") {
 		t.Fatalf("error = %v, want the one of the third page", err)
 	}
@@ -123,7 +124,7 @@ func TestImport_PictureLimits(t *testing.T) {
 
 	b.importer.picturesLimit = 1
 	templates, rows, onDisk := b.stored()
-	if _, err := b.importer.Create(t.Context(), org, newTemplate(), testpdf.Build(letter)); !errors.Is(err, errTooLarge) {
+	if _, err := b.importer.Create(t.Context(), org, newTemplate(), upload(testpdf.Build(letter))); !errors.Is(err, errTooLarge) {
 		t.Errorf("error = %v, want %v", err, errTooLarge)
 	}
 	if gotTemplates, gotRows, gotOnDisk := b.stored(); gotTemplates != templates || gotRows != rows || gotOnDisk != onDisk {
@@ -143,7 +144,7 @@ func TestImport_AppendAtOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for _, importer := range []*Importer{b.importer, &second} {
 		wg.Go(func() {
-			if _, err := importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), true); err != nil {
+			if _, err := importer.Import(t.Context(), org, template.ID, upload(testpdf.Build(letter)), true); err != nil {
 				t.Error(err)
 			}
 		})
@@ -165,7 +166,7 @@ func TestImport_KeepsItsTurn(t *testing.T) {
 	blocked, release := b.hold(template.ID)
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		if _, err := b.importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), true); err != nil {
+		if _, err := b.importer.Import(t.Context(), org, template.ID, upload(testpdf.Build(letter)), true); err != nil {
 			t.Error(err)
 		}
 	})
@@ -189,7 +190,7 @@ func TestImport_WaitsForItsTurn(t *testing.T) {
 	// In a bubble of synctest, Wait returns when the goroutine can go on no more, without a sleep.
 	synctest.Test(t, func(t *testing.T) {
 		importer := *b.importer
-		importer.slot = make(chan struct{}, 1) // of the bubble
+		importer.slot, importer.line = make(chan struct{}, 1), make(chan struct{}, maxWaiting) // of the bubble
 		done, err := importer.turn(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -200,7 +201,7 @@ func TestImport_WaitsForItsTurn(t *testing.T) {
 
 		result := make(chan error, 1)
 		go func() {
-			_, err := importer.Create(ctx, org, newTemplate(), file)
+			_, err := importer.Create(ctx, org, newTemplate(), upload(file))
 			result <- err
 		}()
 		synctest.Wait()
@@ -217,11 +218,47 @@ func TestImport_WaitsForItsTurn(t *testing.T) {
 	})
 }
 
+// Only a few uploads wait, and not for ever. None of them has its file in memory.
+func TestImport_Busy(t *testing.T) {
+	b := newBench(t)
+	unread := func() ([]byte, error) {
+		t.Error("the file was read before its turn")
+		return nil, nil
+	}
+
+	synctest.Test(t, func(t *testing.T) {
+		importer := *b.importer
+		importer.slot, importer.line = make(chan struct{}, 1), make(chan struct{}, maxWaiting) // of the bubble
+		importer.slot <- struct{}{}
+		create := func() error {
+			_, err := importer.Create(t.Context(), org, newTemplate(), unread)
+			return err
+		}
+
+		start, waiting := time.Now(), make(chan error, maxWaiting)
+		for range maxWaiting {
+			go func() { waiting <- create() }()
+		}
+		synctest.Wait()
+		if err := create(); !errors.Is(err, ErrBusy) || time.Since(start) != 0 {
+			t.Errorf("one more = %v after %v, want %v at once", err, time.Since(start), ErrBusy)
+		}
+		for range maxWaiting {
+			if err := <-waiting; !errors.Is(err, ErrBusy) || time.Since(start) != maxWait {
+				t.Errorf("waiting = %v after %v, want %v after %v", err, time.Since(start), ErrBusy, maxWait)
+			}
+		}
+		if len(importer.line) != 0 {
+			t.Error("a wait has ended and keeps its place")
+		}
+	})
+}
+
 func TestImport_TemplateLimit(t *testing.T) {
 	b := newBench(t)
 	template := b.create(testpdf.Build(letter))
 	more := func(add bool) error {
-		_, err := b.importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), add)
+		_, err := b.importer.Import(t.Context(), org, template.ID, upload(testpdf.Build(letter)), add)
 		return err
 	}
 	refused := func(name, code string) {
@@ -259,7 +296,7 @@ func TestImport_ForeignTemplate(t *testing.T) {
 	template := b.create(testpdf.Build(letter))
 
 	// The file is not even read: a broken one gets the same answer.
-	_, err := b.importer.Import(t.Context(), testutil.User2.OrganizationID, template.ID, []byte("no PDF"), true)
+	_, err := b.importer.Import(t.Context(), testutil.User2.OrganizationID, template.ID, upload([]byte("no PDF")), true)
 	if !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("error = %v, want pgx.ErrNoRows", err)
 	}

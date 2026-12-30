@@ -35,9 +35,10 @@ export function extractErrorMessage(errorData: any, status: number): string {
   return errorData?.data?.error || errorData?.error || errorData?.message || `HTTP ${status}`;
 }
 
-/** What to tell about too many requests, and when to try again. Null for every other answer. */
+/** What to tell about too many requests or a busy server, and when to try again. Null for every other answer. */
 export function rateLimitText(response: Response): string | null {
-  if (response.status !== 429) {
+  const isBusy = response.status === 503 && response.headers.has("Retry-After");
+  if (response.status !== 429 && !isBusy) {
     return null;
   }
   const seconds = Number(response.headers.get("Retry-After")) || 60;

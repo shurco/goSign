@@ -52,12 +52,14 @@ func newTemplate() *models.Template {
 	}
 }
 
+func upload(data []byte) Upload { return func() ([]byte, error) { return data, nil } }
+
 // create imports the file into a new template and returns it.
 func (b bench) create(data []byte) *models.Template {
 	b.t.Helper()
 
 	t := newTemplate()
-	if _, err := b.importer.Create(b.t.Context(), org, t, data); err != nil {
+	if _, err := b.importer.Create(b.t.Context(), org, t, upload(data)); err != nil {
 		b.t.Fatalf("create: %v", err)
 	}
 	return b.template(t.ID)

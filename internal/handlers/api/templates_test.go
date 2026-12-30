@@ -2,14 +2,33 @@ package api
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
+
+// A client learns when to try again, whether the wait or the time for the request has ended.
+func TestImportFailure_Busy(t *testing.T) {
+	for _, err := range []error{pdfimport.ErrBusy, fmt.Errorf("store: %w", context.DeadlineExceeded)} {
+		app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+		app.Get("/", func(c fiber.Ctx) error { return importFailure(c, err) })
+		response, testErr := app.Test(httptest.NewRequest(http.MethodGet, "/", nil))
+		if testErr != nil {
+			t.Fatal(testErr)
+		}
+		if after := response.Header.Get("Retry-After"); response.StatusCode != http.StatusServiceUnavailable || after != "60" {
+			t.Errorf("%v: %d, Retry-After %q, want 503 and 60", err, response.StatusCode, after)
+		}
+	}
+}
 
 func TestTemplateHandler_Validation(t *testing.T) {
 	h := NewTemplateHandler(nil, nil, nil)

@@ -1,6 +1,7 @@
 package pdfimport
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -51,7 +52,7 @@ func TestImport_Rejects(t *testing.T) {
 		}.Build(), "pdf_active_content"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := b.importer.Create(t.Context(), org, newTemplate(), tc.data)
+			_, err := b.importer.Create(t.Context(), org, newTemplate(), upload(tc.data))
 			status, code, data := answerOf(t, err)
 			if status != 422 || code != tc.code {
 				t.Errorf("answer = %d %q (%v), want 422 %q", status, code, err, tc.code)
@@ -67,11 +68,23 @@ func TestImport_Rejects(t *testing.T) {
 	}
 }
 
+// The time of the request ends while the engine works on the file.
+func TestImport_TimeLimit(t *testing.T) {
+	b := newBench(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 0)
+	defer cancel()
+
+	_, err := b.importer.read(ctx, upload(onePage("", testpdf.File{})))
+	if status, code, _ := answerOf(t, err); status != 422 || code != "pdf_damaged" {
+		t.Errorf("answer = %d %q (%v), want 422 pdf_damaged", status, code, err)
+	}
+}
+
 func TestImport_SignedUntouched(t *testing.T) {
 	b := newBench(t)
 	templates, rows, onDisk := b.stored()
 
-	_, err := b.importer.Create(t.Context(), org, newTemplate(), signedFile())
+	_, err := b.importer.Create(t.Context(), org, newTemplate(), upload(signedFile()))
 	if _, code, _ := answerOf(t, err); code != "pdf_signed" {
 		t.Errorf("code = %q, want pdf_signed", code)
 	}
