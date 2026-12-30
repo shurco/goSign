@@ -29,6 +29,7 @@ type meter struct {
 	until int           // the end of the object that was read last
 	heads map[int][]int // what can be the dictionary of a stream, by the place where its content begins
 	paid  map[int]bool  // the same dictionaries
+	gap   gap           // of the weigher
 }
 
 // maxHeads is far more than a file needs: only its last bytes are read twice.
@@ -61,11 +62,11 @@ func (m *meter) ReadAt(p []byte, offset int64) (int, error) {
 
 // pay takes what the library is going to read from the place out of the budget.
 func (m *meter) pay(start int) bool {
-	w := weigher{data: m.data[:m.end], pos: start, left: m.left}
+	w := weigher{data: m.data[:m.end], pos: start, left: m.left, gap: m.gap}
 	if !w.object() {
 		return false
 	}
-	m.left, m.until = w.left, w.pos
+	m.left, m.until, m.gap = w.left, w.pos, w.gap
 	if !m.payPlaces(w.most) {
 		return false
 	}

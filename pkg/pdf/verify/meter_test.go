@@ -76,3 +76,24 @@ func TestMeter_Weight(t *testing.T) {
 		t.Errorf("the library could read %d objects, too few to show something", read)
 	}
 }
+
+// The known gap saves time and changes nothing, from whatever place the library reads.
+func TestWeigher_Gap(t *testing.T) {
+	random := rand.New(rand.NewSource(1))
+	for range 2000 {
+		var text strings.Builder
+		for range 1 + random.Intn(20) {
+			text.WriteString(pieces[random.Intn(len(pieces))] + strings.Repeat(" ", random.Intn(9)))
+		}
+		data := []byte(text.String())
+		var known gap
+		for range 20 {
+			start := random.Intn(len(data) + 1)
+			slow, fast := weigher{data: data, pos: start, left: maxParsed}, weigher{data: data, pos: start, left: maxParsed, gap: known}
+			if a, b := slow.object(), fast.object(); a != b || slow.pos != fast.pos || slow.left != fast.left || slow.head != fast.head {
+				t.Fatalf("%q from %d: %t %+v, without the gap %t %+v", data, start, b, fast, a, slow)
+			}
+			known = fast.gap
+		}
+	}
+}
