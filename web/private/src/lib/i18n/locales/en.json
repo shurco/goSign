@@ -587,7 +587,7 @@
       "pdf_signed": "This file is already signed. Splitting it into pages would destroy the signature.",
       "pdf_xfa": "This file has an XFA form, which goSign cannot read. Print it to a new PDF and upload that one.",
       "pdf_damaged": "This file is damaged, too complex or takes too long to read.",
-      "pdf_too_large": "This file is too large. A file can have at most 50 MB, the pages of a template 40 MB together, and the pictures of the pages of one file 256 MB together.",
+      "pdf_too_large": "This file is too large. A file can have at most 50 MB, the pages of a template 40 MB together, and the pictures of the pages of one file 1 GB together.",
       "pdf_too_many_pages": "A template can have at most 500 pages.",
       "pdf_value_without_appearance": "The form field \"{field}\" has a value that the file does not show. Save the file again in a PDF program and upload it.",
       "pdf_active_content": "The pages of this file have scripts, actions or attached files. Print it to a new PDF and upload that one.",

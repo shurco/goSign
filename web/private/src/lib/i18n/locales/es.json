@@ -587,7 +587,7 @@
       "pdf_signed": "Este archivo ya está firmado. Al dividirlo en páginas se destruiría la firma.",
       "pdf_xfa": "Este archivo tiene un formulario XFA que goSign no puede leer. Imprímalo en un PDF nuevo y suba ese.",
       "pdf_damaged": "El archivo está dañado, es demasiado complejo o tarda demasiado en leerse.",
-      "pdf_too_large": "El archivo es demasiado grande. Un archivo puede tener 50 MB como máximo, las páginas de una plantilla 40 MB en total y las imágenes de las páginas de un archivo 256 MB en total.",
+      "pdf_too_large": "El archivo es demasiado grande. Un archivo puede tener 50 MB como máximo, las páginas de una plantilla 40 MB en total y las imágenes de las páginas de un archivo 1 GB en total.",
       "pdf_too_many_pages": "Una plantilla puede tener 500 páginas como máximo.",
       "pdf_value_without_appearance": "El campo de formulario «{field}» tiene un valor que el archivo no muestra. Vuelva a guardar el archivo en un programa de PDF y súbalo.",
       "pdf_active_content": "Las páginas de este archivo tienen scripts, acciones o archivos adjuntos. Imprímalo en un PDF nuevo y suba ese.",

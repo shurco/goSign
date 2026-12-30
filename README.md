@@ -248,11 +248,15 @@ goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read
 | Files of all pages of a template together | 40 MB |
 | Longest side of a page | 14,400 points (200 inches) |
 | Picture of a page | 2,500 pixels on the longest side, a larger page gets a lower resolution |
-| Pictures of all pages of one file together | 256 MB |
-| Processing time | 60 seconds, without the wait for the file before it |
+| Pictures of all pages of one file together | 1 GB. A page full of text takes about 0.8 MB |
+| Processing time | 60 seconds for one step of the work, 280 seconds for a whole upload with its wait |
 | Memory of PDFium | 512 MB |
 
-goSign refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, has a form value that the page does not show, or has damaged pictures, fonts or texts that programs show in different ways. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each, and another upload waits for its turn. Up to four uploads to templates wait, each for at most 2 minutes. The server answers `503` to a fifth one, and to one whose wait is over. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The images and `compose.yaml` set `GOMEMLIMIT=350MiB`, which keeps that other memory small. The page that checks signatures shares that turn with the uploads: four of its files can be there at once, one of each client, and the server answers `429` to the next one. A finished PDF has at most 50 MB and 600 pages, with the page of signatures. Large pictures that signers put into many places can pass these limits. goSign finds that out only after everybody has signed: the document gets no PDF, and its journal has `document.seal_failed` with the reason `too_large`.
+While a file is imported, its pictures wait in the folder `lc_files`, also with S3. Keep 1 GB free there on top of the files themselves.
+
+goSign refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, has a form value that the page does not show, or has damaged pictures, fonts or texts that programs show in different ways. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each, and another upload waits for its turn. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The images and `compose.yaml` set `GOMEMLIMIT=350MiB`, which keeps that other memory small.
+
+Up to four uploads to templates wait, each for at most 2 minutes. The server answers `503` to a fifth one, and to one whose wait is over. The page that checks signatures shares that turn with the uploads: four of its files can be there at once, one of each client, and the server answers `429` to the next one. A finished PDF has at most 50 MB and 600 pages, with the page of signatures. Large pictures that signers put into many places can pass these limits. goSign finds that out only after everybody has signed: the document gets no PDF, and its journal has `document.seal_failed` with the reason `too_large`.
 
 The limits are in the code and have no setting.
 

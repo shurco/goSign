@@ -20,7 +20,7 @@ var (
 	errXFA           = refusal(webutil.CodePDFXFA, "The file has an XFA form, which cannot be read")
 	errDamaged       = refusal(webutil.CodePDFDamaged, "The file is damaged or too complex to read")
 	errTimeout       = refusal(webutil.CodePDFDamaged, "The file takes too long to read")
-	errTooLarge      = refusal(webutil.CodePDFTooLarge, "The file is too large: a file has at most 50 MB, the pages of a template 40 MB together, the pictures of the pages of a file 256 MB together")
+	errTooLarge      = refusal(webutil.CodePDFTooLarge, "The file is too large: a file has at most 50 MB, the pages of a template 40 MB together, the pictures of the pages of a file 1 GB together")
 	errTooManyPages  = refusal(webutil.CodePDFTooManyPages, "A template has at most 500 pages")
 	errActiveContent = refusal(webutil.CodePDFActiveContent, "The pages of the file have scripts, actions or attached files")
 	errHiddenLayers  = refusal(webutil.CodePDFHiddenLayers, "The file has hidden layers, which would become visible")
