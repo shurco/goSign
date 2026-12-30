@@ -157,6 +157,18 @@ func (w *workshop) swapPage(page string, careful bool) {
 	}
 }
 
+// waitForLock returns when a statement waits for the lock of another transaction.
+func (w *workshop) waitForLock() {
+	w.t.Helper()
+
+	const waiting = `SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
+	for deadline := time.Now().Add(cleanUpTimeout); w.text(waiting) == "0"; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			w.t.Fatal("nobody waits for the lock")
+		}
+	}
+}
+
 // useTSA saves the address of a time service.
 func (w *workshop) useTSA(address string) {
 	w.t.Helper()
