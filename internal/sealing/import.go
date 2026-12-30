@@ -22,12 +22,15 @@ import (
 const (
 	minRSABits = 2048
 	maxRSABits = 8192 // a larger one would keep the worker busy with every document
+
+	maxFileCerts = 20 // more would take seconds to put in order, and the issuers go into every seal
 )
 
 // Reasons to refuse a file. The texts of the library can quote the file, so they are not here.
 var (
 	errKeyFile        = refusal(webutil.CodeKeyFileInvalid, "This is not a PKCS#12 file (.p12 or .pfx), or it is damaged")
-	errKeyRounds      = refusal(webutil.CodeKeyFileInvalid, "The password protection of the file takes more than 10 million iterations. Export the file again with fewer")
+	errKeyRounds      = refusal(webutil.CodeKeyFileInvalid, "The password protection of the file takes too many iterations. Export the file again with fewer")
+	errKeyCerts       = refusal(webutil.CodeKeyFileInvalid, "The file has more than 20 certificates. Export it again with only the certificate of the key and its issuers")
 	errKeyPassword    = refusal(webutil.CodeKeyPasswordWrong, "The password of the file is wrong")
 	errKeyMissing     = refusal(webutil.CodeKeyMissing, "The file has no private key for its certificate")
 	errCertExpired    = refusal(webutil.CodeCertExpired, "The certificate in the file has expired")
@@ -53,7 +56,8 @@ type keyFile struct {
 const maxReadersWait = 10 * time.Second
 
 // readers has a place for every file that is being read. Our copy of the library limits the work for
-// a file, but a crafted one still takes a processor for seconds, and everybody who signs up can send it.
+// the password and the key, and maxFileCerts the work for the certificates. A crafted file still takes
+// a processor for seconds, and everybody who signs up can send it.
 var readers = make(chan struct{}, 2)
 
 // readKeyFile reads a file of a user when there is a place for it.
@@ -91,6 +95,9 @@ func decodeKeyFile(p12 []byte, password string) (keyFile, error) {
 		return keyFile{}, errKeyWeak // a key that cannot sign
 	}
 	certs := append([]*x509.Certificate{first}, others...)
+	if len(certs) > maxFileCerts {
+		return keyFile{}, errKeyCerts
+	}
 	own := slices.IndexFunc(certs, func(cert *x509.Certificate) bool { return sign.IsKeyOf(signer, cert) })
 	if own < 0 {
 		return keyFile{}, errKeyMissing
