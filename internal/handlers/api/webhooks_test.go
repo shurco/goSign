@@ -127,6 +127,13 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 			wantStatus: http.StatusBadRequest,
 		},
 		{
+			name:       "Create for an event of an old version returns 400",
+			method:     http.MethodPost,
+			path:       "/settings/webhooks/",
+			body:       []byte(`{"url":"https://x","events":["document.created","submission.completed"]}`),
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name:       "Get not found returns 404",
 			method:     http.MethodGet,
 			path:       "/settings/webhooks/bad-id",
