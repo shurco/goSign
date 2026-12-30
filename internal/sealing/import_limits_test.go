@@ -9,7 +9,10 @@ import (
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"math/big"
+	"slices"
 	"testing"
+
+	"github.com/shurco/gosign/internal/testutil"
 )
 
 var (
@@ -123,6 +126,16 @@ func TestReadKeyFile_Limits(t *testing.T) {
 	} {
 		if _, err := readKeyFile(t.Context(), tt.file, ""); err != tt.want {
 			t.Errorf("%s: read = %v, want %v", tt.name, err, tt.want)
+		}
+	}
+}
+
+func TestReadKeyFile_Certificates(t *testing.T) {
+	cert := testutil.NewCert("Acme", testutil.RSAKey(), nil, nil)
+	for count, want := range map[int]error{maxFileCerts: nil, maxFileCerts + 1: errKeyCerts} {
+		others := slices.Repeat([]*testutil.Cert{cert}, count-1)
+		if _, err := readKeyFile(t.Context(), p12File(t, modern, cert.Key, cert, others...), filePassword); err != want {
+			t.Errorf("%d certificates: read = %v, want %v", count, err, want)
 		}
 	}
 }

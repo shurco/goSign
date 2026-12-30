@@ -513,7 +513,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `storage_secret_required` | Checking or saving the storage: the address or the access key has changed, and the secret is missing |
 | `tsa_password_required` | Saving the time service: the address or the user name has changed, and the password is missing |
 | `signing_key_expired` | Activating a signing key: its certificate has expired |
-| `key_file_invalid` | Loading a signing key: the file is not PKCS#12, is damaged, has more than 64 KB or needs more than 10 million iterations for its password |
+| `key_file_invalid` | Loading a signing key: the file is not PKCS#12, is damaged, has more than 64 KB or more than 20 certificates, or takes too many iterations for its password |
 | `key_password_wrong` | Loading a signing key: the password of the file is wrong |
 | `key_missing` | Loading a signing key: the file has no private key for its certificate |
 | `key_too_weak` | Loading a signing key: it is not RSA with 2048 to 8192 bits and not ECDSA P-256, P-384 or P-521 |
