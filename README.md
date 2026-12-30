@@ -226,9 +226,9 @@ goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read
 | Longest side of a page | 14,400 points (200 inches) |
 | Picture of a page | 40 million pixels, a larger page gets a lower resolution |
 | Processing time | 60 seconds, without the wait for the file before it |
-| Memory | 512 MB for each process |
+| Memory of PDFium | 512 MB |
 
-Files that are encrypted or have restrictions are refused, also when they open without a password. The server and the worker process one file at a time each. The limits are in the code and have no setting.
+Files that are encrypted or have restrictions are refused, also when they open without a password. The server and the worker process one file at a time each. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The limits are in the code and have no setting.
 
 ## Upgrading
 

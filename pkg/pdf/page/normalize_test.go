@@ -112,7 +112,6 @@ func TestNormalize_HiddenAnnotation(t *testing.T) {
 }
 
 func TestNormalize_RemovesActive(t *testing.T) {
-	script := "<< /S /JavaScript /JS (app.alert\\(1\\)) >>"
 	f := testpdf.Form(
 		testpdf.Field{Entries: "/FT /Tx /T (name) /V (JOHN) /AA << /F " + script + " >>", Appearance: shownValue},
 		testpdf.Field{Entries: "/Subtype /Link /A << /S /Launch /F (run.exe) >>"},

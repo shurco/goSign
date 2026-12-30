@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -25,6 +26,9 @@ var (
 	ErrTooLarge     = errors.New("the PDF is too large")
 	ErrTooManyPages = errors.New("the PDF has too many pages")
 	ErrTimeout      = errors.New("the PDF takes too long to process")
+
+	// ErrActiveContent comes from Save: a script, an action or an attached file is in a part that pages need.
+	ErrActiveContent = errors.New("the PDF has active content inside its pages")
 )
 
 // Config limits what one file may cost.
@@ -60,14 +64,22 @@ type Engine struct {
 	config Config
 	pool   pdfium.Pool
 	slots  chan struct{} // one for each running Do
+
+	starting sync.Mutex // guards next
+	next     memory     // for the instance that starts now
 }
 
 // New compiles PDFium, which takes a second or more: one engine per process, made at the start.
 // The engine lives until Close, also when ctx ends earlier.
 func New(ctx context.Context, c Config) (*Engine, error) {
-	workers := min(compileWorkers, runtime.GOMAXPROCS(0))
+	e := &Engine{config: c, slots: make(chan struct{}, c.Instances)}
+	ctx = context.WithoutCancel(ctx)
+	ctx = experimental.WithCompilationWorkers(ctx, min(compileWorkers, runtime.GOMAXPROCS(0)))
+	ctx = experimental.WithMemoryAllocator(ctx, experimental.MemoryAllocatorFunc(func(_, _ uint64) experimental.LinearMemory {
+		return e.next
+	}))
 	pool, err := webassembly.Init(webassembly.Config{
-		Context:  experimental.WithCompilationWorkers(context.WithoutCancel(ctx), workers),
+		Context:  ctx,
 		MaxTotal: c.Instances,
 		FSConfig: wazero.NewFSConfig(), // empty: without it the library mounts the root of the host
 		RuntimeConfig: wazero.NewRuntimeConfig().
@@ -80,11 +92,14 @@ func New(ctx context.Context, c Config) (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("start PDFium: %w", err)
 	}
-	return &Engine{config: c, pool: pool, slots: make(chan struct{}, c.Instances)}, nil
+	e.pool = pool
+	debug.FreeOSMemory() // compiling takes some hundred MB
+	return e, nil
 }
 
 // Do opens data, checks it against the limits and calls fn. It waits for a free instance as long as ctx allows.
-// The Doc and every file made from it are gone when Do returns. fn must not change data.
+// The Doc and every file made from it are gone when Do returns, and the memory of PDFium with them.
+// fn must not change data.
 func (e *Engine) Do(ctx context.Context, data []byte, fn func(*Doc) error) error {
 	// The queue is here and not in the pool: a waiting call of the pool can miss the instance that becomes free.
 	select {
@@ -94,7 +109,12 @@ func (e *Engine) Do(ctx context.Context, data []byte, fn func(*Doc) error) error
 		return ctx.Err()
 	}
 
-	instance, err := e.pool.GetInstanceWithContext(ctx)
+	memory, err := reserve(e.config.MemoryMB << 20)
+	if err != nil {
+		return fmt.Errorf("reserve memory for PDFium: %w", err)
+	}
+	defer memory.release()
+	instance, err := e.start(ctx, memory)
 	if err != nil {
 		return fmt.Errorf("start a PDFium instance: %w", err)
 	}
@@ -117,6 +137,14 @@ func (e *Engine) Do(ctx context.Context, data []byte, fn func(*Doc) error) error
 		return ErrTimeout
 	}
 	return err
+}
+
+// start makes an instance that uses the memory. The library has no way to pass it along with the call.
+func (e *Engine) start(ctx context.Context, m memory) (pdfium.Pdfium, error) {
+	e.starting.Lock()
+	defer e.starting.Unlock()
+	e.next = m
+	return e.pool.GetInstanceWithContext(ctx)
 }
 
 // Close waits for the running calls and frees the memory. A later Do returns an error.

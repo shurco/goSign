@@ -105,6 +105,49 @@ func TestInspect_Facts(t *testing.T) {
 	}
 }
 
+// layered is a page with text on a layer, the object 4. properties is the value of /OCProperties, more are the
+// objects from 5 on.
+func layered(properties string, more ...string) []byte {
+	return testpdf.File{
+		Catalog: "/OCProperties " + properties,
+		Objects: append([]string{"<< /Type /OCG /Name (Note) >>"}, more...),
+		Pages: []testpdf.Page{{
+			W: 612, H: 792,
+			Extra:   "/Resources << /Font << /F1 3 0 R >> /Properties << /L 4 0 R >> >>",
+			Content: "/OC /L BDC " + testpdf.Line(72, 700, "NOTE") + "EMC",
+		}},
+	}.Build()
+}
+
+func TestInspect_HiddenLayers(t *testing.T) {
+	const groups = "<< /OCGs [4 0 R] /D "
+	for name, tc := range map[string]struct {
+		data []byte
+		want bool
+	}{
+		"off":                   {layered(groups + "<< /OFF [4 0 R] >> >>"), true},
+		"off, all by reference": {layered("5 0 R", groups+"6 0 R >>", "<< /OFF 7 0 R >>", "[4 0 R]"), true},
+		"all off at first":      {layered(groups + "<< /BaseState /OFF >> >>"), true},
+		"shown while a layer is off": {testpdf.File{
+			Catalog: "/OCProperties " + groups + "<< >> >>",
+			Objects: []string{"<< /Type /OCG /Name (Note) >>", "<< /Type /OCMD /OCGs [4 0 R] /P /AllOff >>"},
+			Pages:   []testpdf.Page{{W: 612, H: 792, Extra: "/Resources << /Properties << /L 5 0 R >> >>"}},
+		}.Build(), true},
+		"on":                           {layered(groups + "<< /ON [4 0 R] /Order [4 0 R] >> >>"), false},
+		"none is off":                  {layered(groups + "<< /OFF [] >> >>"), false},
+		"none is off, by reference":    {layered(groups+"<< /OFF 5 0 R >> >>", "[]"), false},
+		"off in another configuration": {layered(groups + "<< >> /Configs [<< /OFF [4 0 R] >>] >>"), false},
+		"no layers":                    {letters("ONE"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			info, err := page.Inspect(t.Context(), testpdf.Engine(t), tc.data)
+			if err != nil || info.HiddenLayers != tc.want {
+				t.Errorf("hidden layers = %t, %v, want %t", info.HiddenLayers, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestInspect_Refused(t *testing.T) {
 	encrypted := testpdf.File{
 		Pages:   []testpdf.Page{{W: 612, H: 792}},
