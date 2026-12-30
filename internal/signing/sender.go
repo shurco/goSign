@@ -124,7 +124,8 @@ func (d *Document) toRemind(ids []string) ([]*Signer, error) {
 
 // UpdateSigner gives the place of a signer to another person, or corrects the address. The link of
 // before dies and the answers so far are deleted: they belong to whoever had that link. For the same
-// reason a signer whose turn it is starts again with a new invitation.
+// reason a signer whose turn it is starts again with a new invitation. The phone number goes too, else
+// the person before gets the SMS with the new link.
 func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID, name, email string, m Meta) error {
 	typed, err := newContact(name, email)
 	if err != nil {
@@ -146,10 +147,7 @@ func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID,
 			return doc, err
 		}
 
-		if err := saveContact(ctx, tx, signer.ID, typed); err != nil {
-			return doc, err
-		}
-		if err := saveDraft(ctx, tx, signer.ID, nil); err != nil {
+		if err := replaceSigner(ctx, tx, signer.ID, typed); err != nil {
 			return doc, err
 		}
 		if _, err := setToken(ctx, tx, signer.ID, signer.tokenVersion+1); err != nil {
