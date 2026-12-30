@@ -25,7 +25,7 @@ The [roadmap](#roadmap) lists what is planned.
 - Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
 - Signing links: one link per signer, with no account needed. Signers can fill in, sign or decline in any order.
 - Conditional fields: show, hide, require or disable a field depending on other fields. The rules run in the browser and the server does not check them. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
-- Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page of a signer, where the PDF can be downloaded without an account.
+- Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page where a PDF is checked.
 - Dashboard with submission status and recent events.
 - Webhooks of an organization, signed with HMAC-SHA256: `submission.completed`, and `submission.created` for submissions sent with the API calls `send` and `bulk`. See [Webhooks](#webhooks).
 - Completion notice with a download link by email, or by SMS through Twilio.
@@ -600,7 +600,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/templates` | List and search templates. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
+| GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
 | POST | `/v1/templates` | Create a template without pages |
 | POST | `/v1/templates/from-file` | Create a template from a PDF (base64 in JSON) |
 | POST | `/v1/templates/:id/from-file` | Add PDF pages to a template |
@@ -614,6 +614,22 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/templates/:id/conditions/validate` | Check conditional rules |
 | GET, POST | `/v1/templates/folders` | List or create folders |
 | PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename a folder, or delete it and move its templates to the root |
+
+### Documents
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
+| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft |
+| POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
+| POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
+| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is |
+| GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed |
+| GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
+| GET | `/v1/documents/:id/signers` | Signers and their states |
+| PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working |
+| POST | `/v1/documents/:id/signers/:signer_id/link` | Get the link of a signer. The journal keeps who asked for it |
 
 ### Signing links
 
@@ -639,7 +655,6 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/public/sign/:slug/complete` | Submit the fields |
 | POST | `/v1/public/sign/:slug/decline` | Decline to sign |
 | GET | `/v1/public/sign/:slug/document` | Finished document |
-| GET | `/v1/public/sign/:slug/certificate` | Page with the list of signers |
 
 ### Integrations and server
 
@@ -662,8 +677,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/server/settings/geolocation/download` | Update the GeoLite2 database now |
 | GET | `/v1/server/jobs?status=&limit=&offset=` | Emails, SMS and webhooks that failed for good (`dead`, the default) or that wait and nobody sends (`overdue`), with the reason. For server administrators only |
 | POST | `/v1/server/jobs/:id/retry` | Send a dead one again. `409` if it is not dead |
-| GET | `/v1/events` | Recent events |
-| GET | `/v1/stats` | Dashboard counters |
+| GET | `/v1/events` | Recent events, `limit` (10, at most 100) and `cursor` give the next part |
+| GET | `/v1/stats` | Dashboard counters, without drafts |
 | POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |
 | GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 

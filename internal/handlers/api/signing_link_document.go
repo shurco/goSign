@@ -37,17 +37,9 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusNotFound, "Submission not found", nil)
 	}
 
-	isDone, err := h.completedDoc.IsSubmissionFullyCompleted(c.Context(), submissionID)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check completion", nil)
-	}
-	if !isDone {
-		return webutil.Response(c, fiber.StatusConflict, "Submission not completed yet", nil)
-	}
-
 	path, err := h.completedDoc.EnsureCompletedPDF(c.Context(), submissionID)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to build completed document", map[string]any{"error": err.Error()})
+		return err
 	}
 
 	return c.Download(path, fmt.Sprintf("submission_%s.pdf", submissionID))

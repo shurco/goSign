@@ -24,6 +24,8 @@ type Document struct {
 	Status         string
 	Form           *docform.Form // the frozen form, or the own form of a draft; nil for a draft with a template
 	ExpiresAt      *time.Time
+	SentAt         *time.Time
+	FinishedAt     *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Signers        []Signer // in the order of signing
@@ -42,6 +44,8 @@ type Signer struct {
 	Status   string
 	Delivery string
 
+	InvitedAt  *time.Time
+	OpenedAt   *time.Time
 	SignedAt   *time.Time
 	DeclinedAt *time.Time
 	// DeclineReason is empty if the signer gave none.
@@ -78,6 +82,11 @@ func (d *Document) signer(id string) *Signer {
 	return &d.Signers[i]
 }
 
+// Document reads a document of the organization.
+func (s *Service) Document(ctx context.Context, orgID, docID string) (*Document, error) {
+	return loadDocument(ctx, s.pool, orgID, docID)
+}
+
 // loadDocument reads a document of the organization, else it gives errNotFound.
 func loadDocument(ctx context.Context, q queries.Querier, orgID, docID string) (*Document, error) {
 	return readDocument(ctx, q, orgID, docID, "")
@@ -102,17 +111,17 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	var d Document
 	err := q.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, coalesce(template_id::text, ''), coalesce(created_by::text, ''),
-			title, message, locale, status, snapshot, expires_at, created_at, updated_at
+			title, message, locale, status, snapshot, expires_at, sent_at, finished_at, created_at, updated_at
 		FROM document WHERE id = $1 AND organization_id = $2
 	`+locking, docID, orgID).Scan(&d.ID, &d.OrganizationID, &d.TemplateID, &d.CreatedBy,
-		&d.Title, &d.Message, &d.Locale, &d.Status, &d.Form, &d.ExpiresAt, &d.CreatedAt, &d.UpdatedAt)
+		&d.Title, &d.Message, &d.Locale, &d.Status, &d.Form, &d.ExpiresAt, &d.SentAt, &d.FinishedAt, &d.CreatedAt, &d.UpdatedAt)
 	if err != nil {
 		return nil, notFound(err)
 	}
 
 	rows, err := q.Query(ctx, `
 		SELECT id::text, role_id, position, name, email, phone, status, delivery,
-			signed_at, declined_at, decline_reason, token_version, token_hash, values_sha256
+			invited_at, opened_at, signed_at, declined_at, decline_reason, token_version, token_hash, values_sha256
 		FROM signer WHERE document_id = $1 ORDER BY position, role_id
 	`, d.ID)
 	if err != nil {
@@ -120,7 +129,7 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	}
 	d.Signers, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (s Signer, err error) {
 		err = row.Scan(&s.ID, &s.RoleID, &s.Position, &s.Name, &s.Email, &s.Phone, &s.Status, &s.Delivery,
-			&s.SignedAt, &s.DeclinedAt, &s.DeclineReason, &s.tokenVersion, &s.tokenHash, &s.valuesHash)
+			&s.InvitedAt, &s.OpenedAt, &s.SignedAt, &s.DeclinedAt, &s.DeclineReason, &s.tokenVersion, &s.tokenHash, &s.valuesHash)
 		return s, err
 	})
 	if err != nil {

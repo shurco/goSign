@@ -44,6 +44,7 @@ const (
 	CodeConsentRequired         = "consent_required"
 	CodeTooSoon                 = "too_soon"
 	CodeSignerNoEmail           = "signer_no_email"
+	CodeFileNotReady            = "file_not_ready"
 	CodeJobNotDead              = "job_not_dead"
 	CodeStorageSecretRequired   = "storage_secret_required"
 	CodeStorageFailed           = "storage_failed"

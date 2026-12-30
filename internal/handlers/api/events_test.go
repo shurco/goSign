@@ -9,12 +9,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
 func TestEventHandler_List(t *testing.T) {
 	pool := testutil.NewTestDB(t)
-	h := NewEventHandler(pool)
+	h := NewEventHandler(&queries.DocumentQueries{Pool: pool})
 
 	tests := []struct {
 		name       string

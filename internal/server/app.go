@@ -20,6 +20,7 @@ import (
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/services/submission"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/netguard"
@@ -84,12 +85,13 @@ func newApp(d deps) *fiber.App {
 
 	// Completed document builder (filesystem-backed cache).
 	completedDoc := &services.CompletedDocumentBuilder{
-		Pool:            d.pool,
-		TemplateQueries: templateQueries,
-		PagesDir:        appdir.LcPages(),
-		SignedDir:       appdir.LcSigned(),
-		AssetsDir:       d.assetsDir,
+		Pool:      d.pool,
+		PagesDir:  appdir.LcPages(),
+		SignedDir: appdir.LcSigned(),
+		AssetsDir: d.assetsDir,
 	}
+	documentQueries := &queries.DocumentQueries{Pool: d.pool}
+	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL, PageHash: services.PageHash(appdir.LcPages())})
 
 	// Geolocation lookups go through the worker over gRPC (best-effort):
 	// the worker owns the GeoLite2 database, the server never touches it.
@@ -106,6 +108,7 @@ func newApp(d deps) *fiber.App {
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
+		Documents:      api.NewDocumentHandler(signingService, documentQueries, completedDoc),
 		Submissions:    api.NewSubmissionHandler(submissionRepo, submissionService),
 		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
 		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
@@ -114,8 +117,8 @@ func newApp(d deps) *fiber.App {
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
-		Stats:          api.NewStatsHandler(d.pool),
-		Events:         api.NewEventHandler(d.pool),
+		Stats:          api.NewStatsHandler(documentQueries),
+		Events:         api.NewEventHandler(documentQueries),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
 		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),

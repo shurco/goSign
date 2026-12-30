@@ -13,6 +13,7 @@ import (
 
 // APIHandlers contains all API handlers
 type APIHandlers struct {
+	Documents      *api.DocumentHandler
 	Submissions    *api.SubmissionHandler
 	Submitters     *api.SubmitterHandler
 	SigningLinks   *api.SigningLinkHandler
@@ -122,6 +123,11 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	strict := func(prefix string) fiber.Router {
 		return v1.Group(prefix, middleware.Protected(), perPrincipal(prefix),
 			middleware.RateLimit("write:"+prefix, 10, time.Minute, middleware.WriterKey))
+	}
+
+	// Documents API
+	if handlers.Documents != nil {
+		handlers.Documents.RegisterRoutes(protected("/documents"))
 	}
 
 	// Submissions API
