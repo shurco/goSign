@@ -33,6 +33,11 @@ func TestState_Apply(t *testing.T) {
 			append(sent[:3:3], step{EventSignerOpened, ann}, step{EventSignerChanged, ann}, step{EventSignerChanged, bob}, step{EventSignerReminded, ann}),
 			DocumentSent, SignerOpened, SignerWaiting,
 		},
+		"another person": {
+			append(sent[:3:3], step{EventSignerOpened, ann}, step{EventSignerChanged, ann}, step{EventSignerInvited, ann}),
+			DocumentSent, SignerInvited, SignerWaiting,
+		},
+		"invited after signing":   {steps: append(sent[:3:3], step{EventSignerSigned, ann}, step{EventSignerInvited, ann})},
 		"two documents in one":    {steps: []step{{EventDocumentCreated, ""}, {EventDocumentCreated, ""}}},
 		"starts without creation": {steps: []step{{EventDocumentSent, ""}}},
 		"sent twice":              {steps: append(sent[:3:3], step{EventDocumentSent, ""})},

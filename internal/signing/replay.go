@@ -29,7 +29,8 @@ var effects = map[string]effect{
 	EventDocumentExpired:   {from: onlySent, to: DocumentExpired},
 	EventDocumentVoided:    {from: []string{DocumentDraft, DocumentSent}, to: DocumentVoided},
 
-	EventSignerInvited:  {from: onlySent, signerFrom: []string{SignerWaiting}, signerTo: SignerInvited},
+	// The sender can give the place of a signer whose turn it is to another person, who starts again.
+	EventSignerInvited:  {from: onlySent, signerFrom: []string{SignerWaiting, SignerInvited, SignerOpened}, signerTo: SignerInvited},
 	EventSignerOpened:   {from: onlySent, signerFrom: []string{SignerInvited}, signerTo: SignerOpened},
 	EventSignerSigned:   {from: onlySent, signerFrom: inTurn, signerTo: SignerSigned},
 	EventSignerDeclined: {from: onlySent, signerFrom: inTurn, signerTo: SignerDeclined},

@@ -92,6 +92,12 @@ func TestRemind_TooSoon(t *testing.T) {
 	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.invited signer.reminded")
 	d.now = d.now.Add(remindPause)
 	ok(t, remind(ann, bob))
+
+	d.now = d.now.Add(remindPause)
+	ok(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", Meta{})) // invites again
+	wantRefusal(t, remind(ann), 429, webutil.CodeTooSoon)
+	ok(t, remind(bob))
+	d.wantIntact(doc.ID)
 }
 
 func TestRemind_Refused(t *testing.T) {
@@ -117,9 +123,10 @@ func TestUpdateSigner_OldLinkDead(t *testing.T) {
 	d := newDesk(t, "ann")
 	doc := d.sent("ann")
 	old := d.token(doc, "ann")
-	ok(t, d.service.Open(t.Context(), old, Meta{}))
+	ok(t, d.service.Open(t.Context(), old, Meta{IP: "192.0.2.7", UserAgent: "browser", Location: "Riga"}))
 	ok(t, d.service.SaveDraft(t.Context(), old, map[string]any{"field-ann": "secret"}))
 
+	d.now = d.now.Add(time.Hour)
 	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, " Eve ", "eve@example.com", Meta{}))
 
 	_, err := d.service.View(t.Context(), old)
@@ -128,15 +135,22 @@ func TestUpdateSigner_OldLinkDead(t *testing.T) {
 
 	updated := d.load(doc.ID)
 	view := d.view(d.token(updated, "ann"))
-	if view.Signer.Name != "Eve" || view.Signer.Email != "eve@example.com" || view.Signer.Status != SignerOpened || len(view.Draft) != 0 {
+	if view.Signer.Name != "Eve" || view.Signer.Email != "eve@example.com" || view.Signer.Status != SignerInvited || len(view.Draft) != 0 {
 		t.Errorf("view = %+v, want Eve without the answers of before", view)
+	}
+	// Nothing says that Eve was invited then, or has seen the document.
+	if got := d.text(`SELECT concat_ws('|', invited_at = $2, opened_at IS NULL, ip, user_agent, location) FROM signer WHERE document_id = $1`, doc.ID, d.now); got != "t|t|||" {
+		t.Errorf("signer = %q, want a new invitation and nothing of the person before", got)
 	}
 	var data changedData
 	ok(t, json.Unmarshal([]byte(d.text(`SELECT body->>'data' FROM document_event WHERE document_id = $1 AND type = 'signer.changed'`, doc.ID)), &data))
 	if want := (changedData{Old: contact{Name: "Signer ann"}, New: contact{Name: "Eve", Email: "eve@example.com"}}); data != want {
 		t.Errorf("data = %+v, want %+v", data, want)
 	}
+	ok(t, d.service.Open(t.Context(), d.token(updated, "ann"), Meta{}))
 	ok(t, d.complete(updated, "ann", "Eve"))
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.opened signer.changed signer.invited "+
+		"signer.opened signer.signed document.completed")
 	d.wantIntact(doc.ID)
 }
 
@@ -149,6 +163,7 @@ func TestUpdateSigner_Waiting(t *testing.T) {
 	if bob := updated.Signers[1]; bob.Status != SignerWaiting || bob.Email != "eve@example.com" || bob.tokenVersion != 2 {
 		t.Errorf("signer = %+v, want one who waits, with a new link", bob)
 	}
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.changed")
 	ok(t, d.complete(updated, "ann", "Ann"))
 	ok(t, d.complete(updated, "bob", "Eve"))
 	d.wantIntact(doc.ID)

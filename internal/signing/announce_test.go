@@ -21,12 +21,12 @@ func TestWebhook_Events(t *testing.T) {
 	ok(t, d.complete(doc, "ann", "Ann"))
 	ok(t, d.complete(doc, "bob", "Bob"))
 
-	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.link_issued signer.changed "+
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.link_issued signer.changed signer.invited "+
 		"signer.opened signer.signed signer.invited signer.opened signer.signed document.completed")
-	d.wantWebhooks(doc.ID, "document.created:1 document.sent:2 signer.opened:6 signer.signed:7 signer.opened:9 signer.signed:10 document.completed:11")
+	d.wantWebhooks(doc.ID, "document.created:1 document.sent:2 signer.opened:7 signer.signed:8 signer.opened:10 signer.signed:11 document.completed:12")
 
 	var event jobs.WebhookEvent
-	ok(t, json.Unmarshal([]byte(d.text(`SELECT payload::text FROM job WHERE kind = $1 AND payload->>'event_id' = $2`, jobs.KindWebhookEvent, doc.ID+":7")), &event))
+	ok(t, json.Unmarshal([]byte(d.text(`SELECT payload::text FROM job WHERE kind = $1 AND payload->>'event_id' = $2`, jobs.KindWebhookEvent, doc.ID+":8")), &event))
 	if event.OrgID != user1.OrgID || !event.OccurredAt.Equal(d.now) ||
 		len(event.Data) != 3 || event.Data["document_id"] != doc.ID || event.Data["signer_id"] != ann || event.Data["status"] != SignerSigned {
 		t.Errorf("event = %+v, want ids and the state only", event)
