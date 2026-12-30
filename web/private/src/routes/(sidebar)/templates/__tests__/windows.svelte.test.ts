@@ -15,7 +15,8 @@ vi.mock("@/services/api", () => ({
       : { data: { items: [{ id: "t1", name: "Lease", folder_id: "" }], total: 1, limit: 100 } },
   apiDelete: save,
   apiPost: save,
-  apiPut: save
+  apiPut: save,
+  ApiError: class extends Error {}
 }));
 
 let library: Record<string, never>;
