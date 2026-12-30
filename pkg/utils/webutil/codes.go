@@ -48,6 +48,15 @@ const (
 	CodeJobNotDead              = "job_not_dead"
 	CodeStorageSecretRequired   = "storage_secret_required"
 	CodeStorageFailed           = "storage_failed"
+	CodeTSAPasswordRequired     = "tsa_password_required"
+	CodeSigningKeyExpired       = "signing_key_expired"
+	CodeKeyFileInvalid          = "key_file_invalid"
+	CodeKeyPasswordWrong        = "key_password_wrong"
+	CodeKeyMissing              = "key_missing"
+	CodeKeyTooWeak              = "key_too_weak"
+	CodeCertExpired             = "certificate_expired"
+	CodeCertNotYetValid         = "certificate_not_yet_valid"
+	CodeCertNotForSigning       = "certificate_not_for_signing"
 	CodeRateLimited             = "rate_limited"
 )
 

@@ -385,6 +385,7 @@ type Principal struct {
 | Change the organization | no | no | yes | yes | no |
 | Invite, change and remove members and viewers | no | no | yes | yes | no |
 | Manage API keys | no | no | yes | yes | no |
+| Manage signing keys | no | no | yes | yes | no |
 | Invite, change and remove administrators and owners | no | no | no | yes | no |
 | Delete the organization | no | no | no | yes | no |
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
@@ -509,10 +510,50 @@ This needs no login, because the link may be opened in another browser. All sess
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
 | `job_not_dead` | Retry of a job that waits, runs or is done |
 | `storage_secret_required` | Checking or saving the storage: the address or the access key has changed, and the secret is missing |
+| `tsa_password_required` | Saving the time service: the address or the user name has changed, and the password is missing |
+| `signing_key_expired` | Activating a signing key: its certificate has expired |
+| `key_file_invalid` | Loading a signing key: the file is not PKCS#12, is damaged or has more than 1 MB |
+| `key_password_wrong` | Loading a signing key: the password of the file is wrong |
+| `key_missing` | Loading a signing key: the file has no private key for its certificate |
+| `key_too_weak` | Loading a signing key: it is not RSA with 2048 to 8192 bits and not ECDSA P-256, P-384 or P-521 |
+| `certificate_expired`, `certificate_not_yet_valid` | Loading a signing key: the certificate is not valid today |
+| `certificate_not_for_signing` | Loading a signing key: the certificate is for something else, for example for a website |
 | `storage_failed` | Checking the storage: `data.error` has the step and the code of S3 |
 | `rate_limited` | Any route, status 429: too many requests. The header `Retry-After` has the seconds to wait |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
+
+## Signing Keys
+
+Every organization seals its finished documents with a key of its own. goSign makes one when the first document needs it: RSA 3072 with a self-signed certificate that is valid for 10 years. Owners and administrators can replace it.
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/settings/signing-keys` | Lists the keys, the newest first. `active` marks the one that seals |
+| `POST /v1/settings/signing-keys/generate` | Makes a new key |
+| `POST /v1/settings/signing-keys/import` | Loads a PKCS#12 file (`.p12` or `.pfx`) |
+| `POST /v1/settings/signing-keys/{id}/activate` | Goes back to an older key |
+| `GET /v1/settings/signing-keys/{id}/certificate` | Returns the certificate and its issuers in PEM |
+
+```bash
+curl -X POST https://api.example.com/v1/settings/signing-keys/import \
+  -H "Authorization: Bearer <jwt_token>" \
+  -F file=@company.p12 -F password=secret -F name="Company certificate"
+```
+
+`name` is only for the list and can be missing. A key that was made or loaded seals from that moment. The older ones stay in the list, because the verification page recognizes the signatures by them. The password of the file is not stored. No request returns a private key.
+
+goSign replaces its own key after 10 years without asking. It does not do so for a certificate that you have loaded: when that one expires, documents are not sealed until somebody loads or makes another.
+
+### Time Service
+
+`GET` and `PUT /v1/server/settings/tsa` are for the administrator of the server. The time service (RFC 3161) confirms when a document was sealed. Without one the seal has the time of the server.
+
+```json
+{"url": "https://tsa.example.com", "username": "acme", "password": "secret"}
+```
+
+`PUT` replaces the whole setting. An empty `url` removes the service and its password. `username` and `password` are for a service that needs them. `GET` returns `has_password` in the place of the password. If `password` is missing, the saved one stays, but only for the same address and user name.
 
 ## Journal of a Document
 

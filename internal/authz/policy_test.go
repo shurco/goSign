@@ -25,6 +25,7 @@ func TestPolicy_Matrix(t *testing.T) {
 		OrgUpdate:          {false, false, true, true, false},
 		MemberManage:       {false, false, true, true, false},
 		APIKeyManage:       {false, false, true, true, false},
+		SigningKeyManage:   {false, false, true, true, false},
 		OrgDelete:          {false, false, false, true, false},
 		AdminManage:        {false, false, false, true, false},
 		ProfileManage:      {true, true, true, true, false},
