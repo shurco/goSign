@@ -114,6 +114,13 @@ func (s *Service) addDraft(ctx context.Context, tx pgx.Tx, p authz.Principal, dr
 // UpdateDraft replaces everything in a draft, the signers too: they get new ids. It ignores in.ID
 // and in.Send. The journal says nothing about it, because nobody has seen the draft yet.
 func (s *Service) UpdateDraft(ctx context.Context, p authz.Principal, docID string, in CreateInput) (*Document, error) {
+	before, err := loadDocument(ctx, s.pool, p.OrgID, docID)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkState(before.Status, DocumentDraft); err != nil { // else a sent one can say that its template is gone
+		return nil, err
+	}
 	draft, _, err := s.newDraft(ctx, p.OrgID, in)
 	if err != nil {
 		return nil, err

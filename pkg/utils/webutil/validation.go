@@ -38,6 +38,14 @@ func BindJSON(c fiber.Ctx, v any, prepare ...func()) error {
 	return nil
 }
 
+// BindOptionalJSON is BindJSON for a request that may have no body.
+func BindOptionalJSON(c fiber.Ctx, v any) error {
+	if len(c.Body()) == 0 {
+		return nil
+	}
+	return BindJSON(c, v)
+}
+
 // ValidateStruct validates a struct using go-playground/validator
 func ValidateStruct(s any) error {
 	if err := validate.Struct(s); err != nil {

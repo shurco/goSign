@@ -423,58 +423,12 @@ func (h *PublicSigningHandler) GetCompletedDocument(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusNotFound, "Submitter not found", nil)
 	}
 
-	ok, err := h.completedDoc.IsSubmissionFullyCompleted(c.Context(), submissionID)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check completion", nil)
-	}
-	if !ok {
-		return webutil.Response(c, fiber.StatusConflict, "Submission not completed yet", nil)
-	}
-
 	path, err := h.completedDoc.EnsureCompletedPDF(c.Context(), submissionID)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to build completed document", map[string]any{"error": err.Error()})
+		return err
 	}
 
 	return c.Download(path, fmt.Sprintf("submission_%s.pdf", submissionID))
-}
-
-// GetCertificate returns the certificate PDF only when the whole submission is completed.
-// Public access is protected by submitter slug entropy.
-func (h *PublicSigningHandler) GetCertificate(c fiber.Ctx) error {
-	slug := c.Params("slug")
-	if slug == "" {
-		return webutil.Response(c, fiber.StatusNotFound, "Not found", nil)
-	}
-	if h.completedDoc == nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Document builder not configured", nil)
-	}
-
-	var submissionID string
-	err := h.pool.QueryRow(c.Context(), `
-		SELECT submission_id
-		FROM submitter
-		WHERE slug = $1
-		LIMIT 1
-	`, slug).Scan(&submissionID)
-	if err != nil || submissionID == "" {
-		return webutil.Response(c, fiber.StatusNotFound, "Submitter not found", nil)
-	}
-
-	ok, err := h.completedDoc.IsSubmissionFullyCompleted(c.Context(), submissionID)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to check completion", nil)
-	}
-	if !ok {
-		return webutil.Response(c, fiber.StatusConflict, "Submission not completed yet", nil)
-	}
-
-	path, err := h.completedDoc.EnsureCertificatePDF(c.Context(), submissionID)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to build certificate", map[string]any{"error": err.Error()})
-	}
-
-	return c.Download(path, fmt.Sprintf("submission_%s_certificate.pdf", submissionID))
 }
 
 func (h *PublicSigningHandler) RegisterRoutes(router fiber.Router) {
@@ -483,6 +437,5 @@ func (h *PublicSigningHandler) RegisterRoutes(router fiber.Router) {
 	router.Post("/sign/:slug/update", h.UpdateSubmitter)
 	router.Post("/sign/:slug/complete", h.Complete)
 	router.Get("/sign/:slug/document", h.GetCompletedDocument)
-	router.Get("/sign/:slug/certificate", h.GetCertificate)
 	router.Post("/sign/:slug/decline", h.Decline)
 }

@@ -378,8 +378,8 @@ type Principal struct {
 
 | Right | Viewer | Member | Administrator | Owner | API key |
 | --- | --- | --- | --- | --- | --- |
-| Read templates, submissions, events, counters, the organization and its members | yes | yes | yes | yes | yes |
-| Create, change and delete templates and folders. Create, send and expire submissions | no | yes | yes | yes | yes |
+| Read templates, documents, submissions, events, counters, the organization and its members | yes | yes | yes | yes | yes |
+| Create, change and delete templates and folders. Create, send and expire submissions. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
 | Webhooks, branding, email templates | no | no | yes | yes | yes |
 | Change the organization | no | no | yes | yes | no |
@@ -481,6 +481,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a submission to its signers |
+| `file_not_ready` | Finished PDF: somebody still has to sign, or the document was declined, expired or voided |
 | `document_closed` | `send` and `resend`: the submission is completed, declined, expired or cancelled, or the signer has completed |
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |

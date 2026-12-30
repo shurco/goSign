@@ -1,8 +1,11 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,6 +18,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/appdir"
 )
 
 // stand is an organization with a user of every role and one object of every kind. All its ids,
@@ -26,7 +30,7 @@ type stand struct {
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "blob", "job",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "blob", "job", "draft",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
 }
 
@@ -59,6 +63,17 @@ INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submi
 VALUES ('{document}', '{template}', '{owner}', '{document}', 'api', '0', '{"signing_mode":"parallel"}', '{organization}');
 INSERT INTO submitter (id, submission_id, name, email, slug) VALUES ('{signer}', '{document}', 'Signer {mark}', 'signer-{mark}@example.com', '{signer}');
 INSERT INTO event (type, actor_id, resource_type, resource_id) VALUES ('submission.created', '{owner}', 'submission', '{document}');
+INSERT INTO document (id, organization_id, created_by, title, locale, status, snapshot, snapshot_sha256, sent_at)
+VALUES ('{document}', '{organization}', '{owner}', 'Document {mark}', 'en', 'sent', '{"version":1}', '\x00', now());
+INSERT INTO signer (id, document_id, role_id, position, name, email, status, delivery)
+VALUES ('{signer}', '{document}', 'first', 1, 'Signer {mark}', 'signer-{mark}@example.com', 'invited', 'email');
+INSERT INTO document (id, organization_id, title, locale, snapshot) VALUES ('{draft}', '{organization}', 'Draft {mark}', 'en', '{
+	"roles": [{"id": "first", "name": "First"}], "pages": [{"id": "p1", "file_id": "{page}"}],
+	"fields": [{"id": "name", "type": "text", "role_id": "first", "places": [{"page_id": "p1", "w": 0.1, "h": 0.1}]}]}');
+INSERT INTO signer (document_id, role_id, position, name, delivery) VALUES ('{draft}', 'first', 1, 'Signer {mark}', 'link');
+INSERT INTO document_event (document_id, organization_id, seq, type, at, body, prev_hash, hash)
+SELECT id, organization_id, 1, 'document.created', now(), '{"actor":{"name":"Owner {mark}"}}', '\x00', '\x00'
+FROM document WHERE organization_id = '{organization}';
 INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'));
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
@@ -66,13 +81,18 @@ INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{o
 INSERT INTO job (id, kind, payload, status, attempts, run_at, finished_at) VALUES ('{job}', 'test', '{"name":"{mark}"}', 'dead', 7, now(), now());
 `
 
-// newStand creates a stand. The limits of requests count per user and per key, so a stand
-// for every row of the table keeps the tests under them.
+// newStand creates a stand. Call useDataDir before, because the draft has the file of a page. The
+// limits of requests count per user and per key, so a stand for every row of the table keeps the
+// tests under them.
 func (a accessApp) newStand(t *testing.T, redis *testutil.StubRedis, pdf string) stand {
 	t.Helper()
 
 	s := stand{mark: uuid.NewV4().String()[:8], pdf: pdf}
 	a.exec(t, s.fill(t, standSQL, ""))
+	page := filepath.Join(appdir.LcPages(), s.id("page"))
+	if err := errors.Join(os.MkdirAll(page, 0o755), os.WriteFile(filepath.Join(page, "0.pdf"), []byte("page"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
 	for _, user := range []string{"viewer", "member", "admin", "owner", "server"} {
 		_ = redis.Set("2fa_setup:"+s.id(user), standTOTP, time.Minute) // the stub never fails
 	}

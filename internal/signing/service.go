@@ -102,6 +102,9 @@ func New(pool *pgxpool.Pool, o Options) *Service {
 // Meta is where a request came from.
 type Meta struct{ IP, UserAgent, Location string }
 
+// MetaOf is where this request came from.
+func MetaOf(c fiber.Ctx) Meta { return Meta{IP: c.IP(), UserAgent: c.Get(fiber.HeaderUserAgent)} }
+
 // maxMeta is the longest text of Meta in bytes.
 const maxMeta = 512
 

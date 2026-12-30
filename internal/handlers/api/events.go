@@ -1,28 +1,31 @@
 package api
 
 import (
-	"strconv"
+	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 // EventHandler handles event requests
 type EventHandler struct {
-	pool *pgxpool.Pool
+	documents *queries.DocumentQueries
 }
 
 // NewEventHandler creates new event handler
-func NewEventHandler(pool *pgxpool.Pool) *EventHandler {
-	return &EventHandler{pool: pool}
+func NewEventHandler(documents *queries.DocumentQueries) *EventHandler {
+	return &EventHandler{documents: documents}
 }
 
 type EventItem struct {
-	ID           string `json:"id"`
+	ID           string `json:"id"` // <document id>:<number in its journal>
 	Type         string `json:"type"`
 	Message      string `json:"message"`
 	DocumentName string `json:"document_name,omitempty"`
@@ -32,202 +35,67 @@ type EventItem struct {
 	Reason       string `json:"reason,omitempty"`
 }
 
-// List returns paginated list of events
+// feedTypes are the events of the feed with the names and texts that the dashboard knows. The rest
+// is in the journal of the document.
+var feedTypes = map[string]struct{ name, message string }{
+	signing.EventDocumentCreated:   {"submission_created", "Signing created"},
+	signing.EventDocumentSent:      {"submission_sent", "Signing sent"},
+	signing.EventDocumentCompleted: {"submission_completed", "Signing completed"},
+	signing.EventSignerOpened:      {"submitter_opened", "Signer opened the document"},
+	signing.EventSignerSigned:      {"submitter_completed", "Signer completed the document"},
+	signing.EventSignerDeclined:    {"submitter_declined", "Signer declined the document"},
+}
+
+// List returns a part of the events
 // @Summary List events
-// @Description Returns a paginated list of activity events for all submissions of the organization.
+// @Description Returns the events of all documents of the organization, the newest first. next_cursor is empty at the end of the list.
 // @Tags events
-// @Param limit query int false "Limit" default(10)
-// @Param sort query string false "Sort" default(created_at:desc)
+// @Param limit query int false "Number of events, at most 100" default(10)
+// @Param cursor query string false "next_cursor of the answer before"
 // @Produce json
 // @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
 // @Router /v1/events [get]
 func (h *EventHandler) List(c fiber.Ctx) error {
-	// Get pagination parameters
-	limit := 10
-	if raw := c.Query("limit"); raw != "" {
-		if v, err := strconv.Atoi(raw); err == nil {
-			limit = v
-		}
-	}
-	if limit > 100 {
-		limit = 100
-	}
-	if limit < 1 {
-		limit = 10
-	}
-
-	if h.pool == nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Events service not initialized", nil)
-	}
-
-	rows, err := h.pool.Query(c.Context(), `
-		WITH scoped_submissions AS (
-			SELECT
-				sub.id,
-				sub.created_at,
-				COALESCE(t.name, '') AS document_name
-			FROM submission sub
-			JOIN template t ON t.id = sub.template_id
-			WHERE sub.organization_id = $1
-		),
-		activity AS (
-			-- Submission created
-			SELECT
-				('submission_created:' || ss.id::text) AS id,
-				'submission_created' AS type,
-				ss.created_at AS ts,
-				ss.document_name AS document_name,
-				host(e_created.ip) AS ip,
-				NULL AS location,
-				NULL::text AS reason
-			FROM scoped_submissions ss
-			LEFT JOIN event e_created ON e_created.type = 'submission.created'
-				AND e_created.resource_type = 'submission'
-				AND e_created.resource_id = ss.id
-
-			UNION ALL
-
-			-- Submitter opened
-			SELECT
-				('submitter_opened:' || s.id::text) AS id,
-				'submitter_opened' AS type,
-				s.opened_at AS ts,
-				ss.document_name AS document_name,
-				host(e_opened.ip) AS ip,
-				CASE 
-					WHEN s.metadata->'location'->>'full' IS NOT NULL THEN s.metadata->'location'->>'full'
-					WHEN s.metadata->>'location' IS NOT NULL AND jsonb_typeof(s.metadata->'location') = 'string' THEN s.metadata->>'location'
-					ELSE NULL
-				END AS location,
-				NULL::text AS reason
-			FROM submitter s
-			JOIN scoped_submissions ss ON ss.id = s.submission_id
-			LEFT JOIN LATERAL (
-				SELECT e.ip FROM event e
-				WHERE e.type = 'submitter.opened' AND e.resource_type = 'submission'
-					AND e.resource_id = ss.id AND e.metadata_json->>'submitter_id' = s.id::text
-				ORDER BY e.created_at DESC LIMIT 1
-			) e_opened ON true
-			WHERE s.opened_at IS NOT NULL
-
-			UNION ALL
-
-			-- Submitter completed
-			SELECT
-				('submitter_completed:' || s.id::text) AS id,
-				'submitter_completed' AS type,
-				s.completed_at AS ts,
-				ss.document_name AS document_name,
-				host(e_completed.ip) AS ip,
-				CASE 
-					WHEN s.metadata->'location'->>'full' IS NOT NULL THEN s.metadata->'location'->>'full'
-					WHEN s.metadata->>'location' IS NOT NULL AND jsonb_typeof(s.metadata->'location') = 'string' THEN s.metadata->>'location'
-					ELSE NULL
-				END AS location,
-				NULL::text AS reason
-			FROM submitter s
-			JOIN scoped_submissions ss ON ss.id = s.submission_id
-			LEFT JOIN LATERAL (
-				SELECT e.ip FROM event e
-				WHERE e.type = 'submitter.completed' AND e.resource_type = 'submission'
-					AND e.resource_id = ss.id AND e.metadata_json->>'submitter_id' = s.id::text
-				ORDER BY e.created_at DESC LIMIT 1
-			) e_completed ON true
-			WHERE s.completed_at IS NOT NULL
-
-			UNION ALL
-
-			-- Submitter declined
-			SELECT
-				('submitter_declined:' || s.id::text) AS id,
-				'submitter_declined' AS type,
-				s.declined_at AS ts,
-				ss.document_name AS document_name,
-				host(e_declined.ip) AS ip,
-				CASE 
-					WHEN s.metadata->'location'->>'full' IS NOT NULL THEN s.metadata->'location'->>'full'
-					WHEN s.metadata->>'location' IS NOT NULL AND jsonb_typeof(s.metadata->'location') = 'string' THEN s.metadata->>'location'
-					ELSE NULL
-				END AS location,
-				s.metadata->>'decline_reason' AS reason
-			FROM submitter s
-			JOIN scoped_submissions ss ON ss.id = s.submission_id
-			LEFT JOIN LATERAL (
-				SELECT e.ip FROM event e
-				WHERE e.type = 'submitter.declined' AND e.resource_type = 'submission'
-					AND e.resource_id = ss.id AND e.metadata_json->>'submitter_id' = s.id::text
-				ORDER BY e.created_at DESC LIMIT 1
-			) e_declined ON true
-			WHERE s.declined_at IS NOT NULL
-		)
-		SELECT id, type, ts, document_name, ip, location, reason
-		FROM activity
-		ORDER BY ts DESC
-		LIMIT $2
-	`, authz.From(c).OrgID, limit)
+	after, err := cursorParam(c)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load events", nil)
+		return err
 	}
-	defer rows.Close()
-
-	items := make([]EventItem, 0)
-	for rows.Next() {
-		var (
-			id        string
-			typ       string
-			createdAt time.Time
-			docName   string
-			ip        *string
-			location  *string
-			reason    *string
-		)
-		if err := rows.Scan(&id, &typ, &createdAt, &docName, &ip, &location, &reason); err != nil {
-			return webutil.Response(c, fiber.StatusInternalServerError, "Failed to parse events", nil)
-		}
-		ipStr := ""
-		if ip != nil {
-			ipStr = *ip
-		}
-		locationStr := ""
-		if location != nil {
-			locationStr = *location
-		}
-		reasonStr := ""
-		if reason != nil {
-			reasonStr = *reason
-		}
-		items = append(items, EventItem{
-			ID:           id,
-			Type:         typ,
-			Message:      eventMessage(typ),
-			DocumentName: docName,
-			CreatedAt:    createdAt.Format(time.RFC3339),
-			IP:           ipStr,
-			Location:     locationStr,
-			Reason:       reasonStr,
-		})
+	limit := limitParam(c, 10)
+	events, next, err := h.documents.Feed(c.Context(), authz.From(c).OrgID, slices.Collect(maps.Keys(feedTypes)), after, limit)
+	if err != nil {
+		return err
 	}
 
+	items := make([]EventItem, len(events))
+	for i, event := range events {
+		kind := feedTypes[event.Type]
+		items[i] = EventItem{
+			ID: fmt.Sprintf("%s:%d", event.DocumentID, event.Seq), Type: kind.name, Message: kind.message, DocumentName: event.Title,
+			CreatedAt: event.At.Format(time.RFC3339), IP: event.IP, Location: event.Location, Reason: event.Reason,
+		}
+	}
 	return webutil.Response(c, fiber.StatusOK, "Events retrieved", map[string]any{
-		"items": items,
-		"total": len(items),
-		"limit": limit,
+		"items": items, "total": len(items), "limit": limit, "next_cursor": next,
 	})
 }
 
-func eventMessage(eventType string) string {
-	switch eventType {
-	case "submission_created":
-		return "Signing created"
-	case "submitter_opened":
-		return "Signer opened the document"
-	case "submitter_completed":
-		return "Signer completed the document"
-	case "submitter_declined":
-		return "Signer declined the document"
-	default:
-		return eventType
+// cursorParam reads where a part of a list begins.
+func cursorParam(c fiber.Ctx) (queries.Cursor, error) {
+	cursor, err := queries.ParseCursor(c.Query("cursor"))
+	if err != nil {
+		return cursor, fiber.NewError(fiber.StatusBadRequest, "The cursor is not valid")
 	}
+	return cursor, nil
+}
+
+// limitParam reads how long a part of a list may be, 100 at most.
+func limitParam(c fiber.Ctx, usual int) int {
+	limit := fiber.Query[int](c, "limit")
+	if limit < 1 {
+		return usual
+	}
+	return min(limit, 100)
 }
 
 // RegisterRoutes registers event routes

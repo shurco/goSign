@@ -29,17 +29,14 @@ func appWithFiles(t *testing.T) accessApp {
 	return accessApp{App: newApp(d), pool: d.pool}
 }
 
-// assertQR looks for a QR code with the page of a signer in a PDF. It is of any signer: they are
-// created at the same time, so they have no order.
-func assertQR(t *testing.T, name string, pdf answer, doc document) {
+// assertQR looks for the QR code in the PDF of a document. It leads to the page that checks the
+// document, and never to a signer: anybody can read the paper.
+func assertQR(t *testing.T, name string, pdf answer, documentID string) {
 	t.Helper()
 
-	hasQR := false
-	for _, signer := range doc.Links {
-		hasQR = hasQR || strings.Contains(pdf.body, qrPixels(t, testAppURL+"/s/"+signer.Slug))
-	}
-	if pdf.status != http.StatusOK || !strings.HasPrefix(pdf.body, "%PDF") || !hasQR {
-		t.Errorf("%s: %d %.10q, want a PDF with a QR code of %s/s/<slug>", name, pdf.status, pdf.body, testAppURL)
+	address := testAppURL + "/verify?document=" + documentID
+	if pdf.status != http.StatusOK || !strings.HasPrefix(pdf.body, "%PDF") || !strings.Contains(pdf.body, qrPixels(t, address)) {
+		t.Errorf("%s: %d %.10q, want a PDF with a QR code of %s", name, pdf.status, pdf.body, address)
 	}
 }
 
@@ -80,9 +77,7 @@ func TestPublicLinks(t *testing.T) {
 	if m := mail.One(t, "signer@example.com"); m.Link(t, "/s/") != slug {
 		t.Errorf("email of the finished document: %q, want %s", m.Text, page)
 	}
-	for _, file := range []string{"document", "certificate"} {
-		assertQR(t, file, app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug+"/"+file, ""), doc)
-	}
+	assertQR(t, "signer", app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug+"/document", ""), doc.ID)
 }
 
 // The link in an invitation has the address from GOSIGN_APP_URL, whatever a request says, and the
@@ -119,14 +114,13 @@ func TestPublicLinks_StoredAddress(t *testing.T) {
 		sender auth
 		path   func(doc document) string
 	}{
-		"member":      {admin, func(doc document) string { return "/v1/signing-links/" + doc.ID + "/document" }},
-		"signer":      {auth{}, func(doc document) string { return "/v1/public/sign/" + doc.Links[0].Slug + "/document" }},
-		"certificate": {auth{}, func(doc document) string { return "/v1/public/sign/" + doc.Links[0].Slug + "/certificate" }},
+		"member": {admin, func(doc document) string { return "/v1/signing-links/" + doc.ID + "/document" }},
+		"signer": {auth{}, func(doc document) string { return "/v1/public/sign/" + doc.Links[0].Slug + "/document" }},
 	} {
 		doc := app.newDocument(t, admin, fixtureTemplate, 3)
 		app.exec(t, `UPDATE submitter SET status = 'completed', completed_at = now() WHERE submission_id = $1`, doc.ID)
 		app.exec(t, `UPDATE submission SET preferences = '{"public_base_url": "http://evil.test"}' WHERE id = $1`, doc.ID)
-		assertQR(t, name, app.send(t, file.sender, http.MethodGet, file.path(doc), ""), doc)
+		assertQR(t, name, app.send(t, file.sender, http.MethodGet, file.path(doc), ""), doc.ID)
 	}
 }
 

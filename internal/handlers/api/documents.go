@@ -1,0 +1,248 @@
+package api
+
+import (
+	"encoding/hex"
+	"slices"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+// DocumentHandler is /v1/documents. This file reads, document_actions.go changes.
+type DocumentHandler struct {
+	service   *signing.Service
+	documents *queries.DocumentQueries
+	files     *services.CompletedDocumentBuilder
+}
+
+// NewDocumentHandler creates the handler.
+func NewDocumentHandler(service *signing.Service, documents *queries.DocumentQueries, files *services.CompletedDocumentBuilder) *DocumentHandler {
+	return &DocumentHandler{service: service, documents: documents, files: files}
+}
+
+// RegisterRoutes registers the routes of documents.
+func (h *DocumentHandler) RegisterRoutes(router fiber.Router) {
+	read, write := authz.Require(authz.DocumentRead), authz.Require(authz.DocumentWrite)
+	router.Get("/", read, h.List)
+	router.Post("/", write, h.Create)
+	router.Get("/:id", read, h.Get)
+	router.Patch("/:id", write, h.Update)
+	router.Post("/:id/send", write, h.Send)
+	router.Post("/:id/void", write, h.Void)
+	router.Post("/:id/remind", write, h.Remind)
+	router.Get("/:id/file", read, h.File)
+	router.Get("/:id/events", read, h.Events)
+	router.Get("/:id/signers", read, h.Signers)
+	router.Patch("/:id/signers/:signer_id", write, h.UpdateSigner)
+	router.Post("/:id/signers/:signer_id/link", write, h.Link) // who has the link can sign
+}
+
+// documentAnswer is a document as members see it.
+type documentAnswer struct {
+	ID         string         `json:"id"`
+	Title      string         `json:"title"`
+	Message    string         `json:"message"`
+	Locale     string         `json:"locale"`
+	Status     string         `json:"status"`
+	TemplateID *string        `json:"template_id"`
+	Form       *docform.Form  `json:"form"` // null for a draft with a template: it is copied when the draft is sent
+	ExpiresAt  *time.Time     `json:"expires_at"`
+	SentAt     *time.Time     `json:"sent_at"`
+	FinishedAt *time.Time     `json:"finished_at"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+	Signers    []signerAnswer `json:"signers"`
+}
+
+// signerAnswer is a signer as members see them. The link is not here: asking for it leaves a trace.
+type signerAnswer struct {
+	ID            string     `json:"id"`
+	RoleID        string     `json:"role_id"`
+	Position      int        `json:"position"`
+	Name          string     `json:"name"`
+	Email         string     `json:"email"`
+	Phone         string     `json:"phone"`
+	Delivery      string     `json:"delivery"`
+	State         string     `json:"state"`
+	InvitedAt     *time.Time `json:"invited_at"`
+	OpenedAt      *time.Time `json:"opened_at"`
+	SignedAt      *time.Time `json:"signed_at"`
+	DeclinedAt    *time.Time `json:"declined_at"`
+	DeclineReason string     `json:"decline_reason"`
+}
+
+func newDocumentAnswer(d *signing.Document) documentAnswer {
+	answer := documentAnswer{
+		ID: d.ID, Title: d.Title, Message: d.Message, Locale: d.Locale, Status: d.Status, Form: d.Form,
+		ExpiresAt: d.ExpiresAt, SentAt: d.SentAt, FinishedAt: d.FinishedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		Signers: make([]signerAnswer, len(d.Signers)),
+	}
+	if d.TemplateID != "" {
+		answer.TemplateID = &d.TemplateID
+	}
+	for i, signer := range d.Signers {
+		answer.Signers[i] = newSignerAnswer(signer)
+	}
+	return answer
+}
+
+func newSignerAnswer(s signing.Signer) signerAnswer {
+	return signerAnswer{
+		ID: s.ID, RoleID: s.RoleID, Position: s.Position, Name: s.Name, Email: s.Email, Phone: s.Phone, Delivery: s.Delivery,
+		State: s.Status, InvitedAt: s.InvitedAt, OpenedAt: s.OpenedAt, SignedAt: s.SignedAt, DeclinedAt: s.DeclinedAt,
+		DeclineReason: s.DeclineReason,
+	}
+}
+
+// document reads the document in the path. A foreign one is a 404.
+func (h *DocumentHandler) document(c fiber.Ctx) (*signing.Document, error) {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return nil, err
+	}
+	return h.service.Document(c.Context(), authz.From(c).OrgID, id)
+}
+
+// signer reads the signer in the path, who must belong to the document in the path.
+func (h *DocumentHandler) signer(c fiber.Ctx) (signing.Signer, error) {
+	id, err := webutil.UUIDParam(c, "signer_id")
+	if err != nil {
+		return signing.Signer{}, err
+	}
+	document, err := h.document(c)
+	if err != nil {
+		return signing.Signer{}, err
+	}
+	i := slices.IndexFunc(document.Signers, func(s signing.Signer) bool { return s.ID == id })
+	if i < 0 {
+		return signing.Signer{}, webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Signer not found")
+	}
+	return document.Signers[i], nil
+}
+
+// List returns a part of the documents
+// @Summary List documents
+// @Description Returns the documents of the organization, the newest first, each with its last event and its signers. counts is about all documents of the organization and does not follow q. next_cursor is empty at the end of the list.
+// @Tags documents
+// @Produce json
+// @Param group query string false "mine: it is the turn of the user, by the confirmed email address. others: it is the turn of somebody else. draft. archive: completed, declined, expired or voided. All documents without it"
+// @Param q query string false "Part of the title, or of the name or the email address of a signer"
+// @Param limit query int false "Number of documents, at most 100" default(20)
+// @Param cursor query string false "next_cursor of the answer before"
+// @Success 200 {object} map[string]any
+// @Failure 400 {object} map[string]any
+// @Router /v1/documents [get]
+func (h *DocumentHandler) List(c fiber.Ctx) error {
+	filter := queries.DocumentFilter{Group: c.Query("group"), Search: c.Query("q"), Limit: limitParam(c, 20)}
+	if !queries.IsDocumentGroup(filter.Group) {
+		return fiber.NewError(fiber.StatusBadRequest, "The group is mine, others, draft or archive")
+	}
+	var err error
+	if filter.After, err = cursorParam(c); err != nil {
+		return err
+	}
+
+	p := authz.From(c)
+	items, next, err := h.documents.Documents(c.Context(), p.OrgID, p.UserID, filter)
+	if err != nil {
+		return err
+	}
+	counts, err := h.documents.CountDocuments(c.Context(), p.OrgID, p.UserID)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "documents", map[string]any{"items": items, "counts": counts, "next_cursor": next})
+}
+
+// Get returns a document
+// @Summary Get a document
+// @Description Returns a document with its form and its signers, without links and answers.
+// @Tags documents
+// @Produce json
+// @Param id path string true "Document ID"
+// @Success 200 {object} documentAnswer
+// @Failure 404 {object} map[string]any
+// @Router /v1/documents/{id} [get]
+func (h *DocumentHandler) Get(c fiber.Ctx) error {
+	document, err := h.document(c)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "document", newDocumentAnswer(document))
+}
+
+// File returns the finished PDF
+// @Summary Download the finished document
+// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed.
+// @Tags documents
+// @Produce application/pdf
+// @Param id path string true "Document ID"
+// @Success 200 {file} file
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
+// @Router /v1/documents/{id}/file [get]
+func (h *DocumentHandler) File(c fiber.Ctx) error {
+	document, err := h.document(c)
+	if err != nil {
+		return err
+	}
+	path, err := h.files.EnsureCompletedPDF(c.Context(), document.ID)
+	if err != nil {
+		return err
+	}
+	return c.Download(path)
+}
+
+// Events returns the journal
+// @Summary Get the journal of a document
+// @Description Returns everything that has happened to the document, the oldest first. chain tells whether the journal, the form, the answers and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not.
+// @Tags documents
+// @Produce json
+// @Param id path string true "Document ID"
+// @Success 200 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Router /v1/documents/{id}/events [get]
+func (h *DocumentHandler) Events(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	orgID := authz.From(c).OrgID
+	chain, err := h.service.VerifyChain(c.Context(), orgID, id) // 404 for a foreign document
+	if err != nil {
+		return err
+	}
+	events, err := h.documents.Journal(c.Context(), orgID, id)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "events", map[string]any{
+		"items": events,
+		"chain": map[string]any{
+			"ok": chain.OK, "events": chain.Events, "head": hex.EncodeToString(chain.Head), "broken_at": chain.BrokenAt, "reason": chain.Reason,
+		},
+	})
+}
+
+// Signers returns the signers
+// @Summary List the signers of a document
+// @Tags documents
+// @Produce json
+// @Param id path string true "Document ID"
+// @Success 200 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Router /v1/documents/{id}/signers [get]
+func (h *DocumentHandler) Signers(c fiber.Ctx) error {
+	document, err := h.document(c)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "signers", map[string]any{"items": newDocumentAnswer(document).Signers})
+}
