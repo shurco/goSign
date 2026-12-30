@@ -1,11 +1,15 @@
 package middleware
 
 import (
+	"context"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/models"
 )
 
 func TestNewToken_RoundTrip(t *testing.T) {
@@ -63,5 +67,25 @@ func TestParseToken_Refuses(t *testing.T) {
 		if claims, err := ParseToken(raw, TokenAccess); err == nil {
 			t.Errorf("%s: accepted, claims = %+v", name, claims)
 		}
+	}
+}
+
+// oneKey is a validator that knows one API key.
+type oneKey struct{ models.APIKey }
+
+func (k oneKey) ValidateAPIKey(context.Context, string) (*models.APIKey, error) {
+	return &k.APIKey, nil
+}
+func (oneKey) UpdateLastUsed(context.Context, string, string) error { return nil }
+
+// The journal of a document names the key.
+func TestKeyPrincipal_ID(t *testing.T) {
+	previous := apiKeyValidator
+	SetAPIKeyValidator(oneKey{models.APIKey{ID: "key-1", OrganizationID: "org", Enabled: true}})
+	t.Cleanup(func() { SetAPIKeyValidator(previous) })
+
+	got, err := keyPrincipal(t.Context(), "secret")
+	if want := (authz.Principal{OrgID: "org", Kind: authz.KindAPIKey, KeyID: "key-1"}); err != nil || got != want {
+		t.Errorf("principal = %+v, %v, want %+v", got, err, want)
 	}
 }

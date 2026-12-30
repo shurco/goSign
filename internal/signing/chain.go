@@ -47,7 +47,7 @@ const (
 	ReasonSignerStatus   = "signer_status"   // the same for a signer
 )
 
-const bodyVersion = 1
+const bodyVersion = 2
 
 // body is the JSON of an event. A key that changes or goes needs a new version, because old
 // events stay.
@@ -60,6 +60,7 @@ type body struct {
 	Actor      actor           `json:"actor"`
 	SignerID   string          `json:"signer_id"`
 	IP         string          `json:"ip"`
+	Location   string          `json:"location"`
 	UserAgent  string          `json:"ua"`
 	Data       json.RawMessage `json:"data"`
 }
@@ -70,6 +71,7 @@ type actor struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	KeyID string `json:"key_id"` // of an API key. It stays here when the key is deleted
 }
 
 const (

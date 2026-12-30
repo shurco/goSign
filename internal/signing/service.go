@@ -4,17 +4,16 @@
 // The journal is a chain: each event has a hash over its text and over the hash of the event
 // before it, and VerifyChain compares the chain with the document. Until a document is completed
 // this finds a change made in the database past the application, but not one by the owner of the
-// server, who can calculate the whole chain again. The hash printed on the page of signatures and
-// the seal of the file will fix it from that moment on.
+// server, who can calculate the whole chain again. The page of signatures has the number and the hash
+// of document.completed, and the seal of the file fixes them, and with them every event up to that one.
 //
-// The end of a journal can be cut without a trace if the events there changed no state, as
-// signer.notified or signer.link_issued.
+// What comes later, as signer.notified or document.sealed, is open. The end of a journal can be cut
+// without a trace if the events there changed no state.
 //
 // VerifyChain compares the form, the signers with their roles and order, the answers, the consents and
 // the states. It does not compare the other columns: title, message and deadline of the document, and
 // name, address, IP address, place and times of a signer. The columns are the last state for lists and
-// emails. Evidence is what the events say, except for the message, the deadline and the place, which
-// no event has.
+// emails. Evidence is what the events say, except for the message and the deadline, which no event has.
 package signing
 
 import (

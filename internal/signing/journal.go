@@ -57,7 +57,7 @@ func appendEvent(ctx context.Context, tx pgx.Tx, orgID, docID string, e entry) (
 	meta := e.Meta.clean()
 	event.Body, err = json.Marshal(body{
 		Version: bodyVersion, DocumentID: event.DocumentID, Seq: event.Seq, Type: event.Type, At: event.At,
-		Actor: e.Actor, SignerID: event.SignerID, IP: meta.IP, UserAgent: meta.UserAgent, Data: data,
+		Actor: e.Actor, SignerID: event.SignerID, IP: meta.IP, Location: meta.Location, UserAgent: meta.UserAgent, Data: data,
 	})
 	if err != nil {
 		return fail(err)
@@ -122,7 +122,7 @@ func loadChain(ctx context.Context, tx pgx.Tx, orgID, docID string) (chain, erro
 
 // loadActor is who sends the request. An API key has no name.
 func loadActor(ctx context.Context, tx pgx.Tx, p authz.Principal) (actor, error) {
-	who := actor{Kind: string(p.Kind), ID: p.UserID}
+	who := actor{Kind: string(p.Kind), ID: p.UserID, KeyID: p.KeyID}
 	if p.UserID == "" {
 		return who, nil
 	}

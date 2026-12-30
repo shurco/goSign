@@ -32,6 +32,7 @@ type Principal struct {
 	Role        Role // empty for an API key
 	ServerAdmin bool
 	Kind        Kind
+	KeyID       string // of an API key, empty for a person
 }
 
 type principalKey struct{}
