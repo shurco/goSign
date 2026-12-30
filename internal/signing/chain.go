@@ -95,7 +95,20 @@ type sentSigner struct {
 
 // signedData is the data of signer.signed. The hash is in hex.
 type signedData struct {
-	ValuesSHA256 string `json:"values_sha256"`
+	ValuesSHA256 string          `json:"values_sha256"`
+	Consent      acceptedConsent `json:"consent"`
+}
+
+// changedData is the data of signer.changed.
+type changedData struct {
+	Old contact `json:"old"`
+	New contact `json:"new"`
+}
+
+// contact is what the name and the address of a signer were.
+type contact struct {
+	Name  string `json:"name" validate:"required,max=255"`
+	Email string `json:"email" validate:"required,max=254,email"`
 }
 
 // hashEvent is SHA-256 over the hash of the event before, 32 zero bytes for the first one, and
