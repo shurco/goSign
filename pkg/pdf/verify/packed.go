@@ -105,7 +105,7 @@ func (s *scanner) packedObjects(stream map[string]node, content []byte) ([]packe
 	objects := make([]packedObject, count)
 	for i := range objects {
 		number, err := strconv.ParseUint(string(list[2*i]), 10, 32)
-		offset, err2 := strconv.ParseUint(string(list[2*i+1]), 10, 32)
+		offset, err2 := strconv.ParseUint(string(list[2*i+1]), 10, 31)
 		if err != nil || err2 != nil || int(offset) > len(content)-first {
 			return nil, errDoubt
 		}
