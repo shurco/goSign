@@ -18,7 +18,7 @@ func TestUserHandler_UnknownUser(t *testing.T) {
 	app.Use(testutil.AuthMiddleware(testutil.FixtureUser{ID: "00000000-0000-0000-0000-000000000000"}))
 	app.Get("/users/me", h.GetCurrentUser)
 
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/me", nil))
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/users/me", nil), testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
