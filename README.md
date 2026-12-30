@@ -223,7 +223,8 @@ goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read
 | Pages of a template | 500 |
 | Files of all pages of a template together | 40 MB |
 | Longest side of a page | 14,400 points (200 inches) |
-| Picture of a page | 40 million pixels, a larger page gets a lower resolution |
+| Picture of a page | 2,500 pixels on the longest side, a larger page gets a lower resolution |
+| Pictures of all pages of one file together | 256 MB |
 | Processing time | 60 seconds, without the wait for the file before it |
 | Memory of PDFium | 512 MB |
 

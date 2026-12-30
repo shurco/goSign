@@ -104,6 +104,33 @@ func TestImport_Sizes(t *testing.T) {
 	}
 }
 
+// The pictures of a file wait in memory, so a large page has no large picture, and all pictures of a
+// file have a limit together.
+func TestImport_PictureLimits(t *testing.T) {
+	b := newBench(t)
+
+	// The largest page that the engine takes, and one that is narrow and as high.
+	template := b.create(testpdf.Build(testpdf.Page{W: 14_400, H: 14_400}, testpdf.Page{W: 10, H: 14_400}))
+
+	for n, page := range b.pages(template.ID) {
+		for _, kind := range []string{files.KindPreview, files.KindThumb} {
+			picture, err := queries.NewFileQueries(b.pool).Child(t.Context(), org, page.ID, kind)
+			if err != nil || max(picture.Width, picture.Height) > pictureSide {
+				t.Errorf("page %d, %s = %g x %g, %v, want at most %d a side", n+1, kind, picture.Width, picture.Height, err, pictureSide)
+			}
+		}
+	}
+
+	b.importer.picturesLimit = 1
+	templates, rows, onDisk := b.stored()
+	if _, err := b.importer.Create(t.Context(), org, newTemplate(), testpdf.Build(letter)); !errors.Is(err, errTooLarge) {
+		t.Errorf("error = %v, want %v", err, errTooLarge)
+	}
+	if gotTemplates, gotRows, gotOnDisk := b.stored(); gotTemplates != templates || gotRows != rows || gotOnDisk != onDisk {
+		t.Errorf("stored = %d templates, %d rows, %d files, want nothing new", gotTemplates, gotRows, gotOnDisk)
+	}
+}
+
 // Two people add pages at the same time, and both keep theirs.
 func TestImport_AppendAtOnce(t *testing.T) {
 	b := newBench(t)
