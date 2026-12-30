@@ -16,6 +16,7 @@ func TestStates_SharedCases(t *testing.T) {
 		Name     string         `json:"name"`
 		Required bool           `json:"required"`
 		Rules    []Rule         `json:"rules"`
+		Fields   []Field        `json:"fields"` // after the target, so the order of the list does not help
 		Values   map[string]any `json:"values"`
 		State    struct {
 			Visible  bool `json:"visible"`
@@ -28,8 +29,9 @@ func TestStates_SharedCases(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
-			form := Form{Fields: []Field{{ID: "target", Required: c.Required, Rules: c.Rules}}}
-			require.Equal(t, map[string]State{"target": State(c.State)}, States(form, c.Values))
+			target := Field{ID: "target", Required: c.Required, Rules: c.Rules}
+			form := Form{Fields: append([]Field{target}, c.Fields...)}
+			require.Equal(t, State(c.State), States(form, c.Values)["target"])
 		})
 	}
 }

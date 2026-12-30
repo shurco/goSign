@@ -10,6 +10,12 @@ import (
 // Codes of problems.
 const (
 	ProblemUnknownType   = "unknown_type"
+	ProblemNoID          = "field_without_id"
+	ProblemRepeatedField = "repeated_field"
+	ProblemRepeatedRole  = "repeated_role"
+	ProblemUnknownAction = "unknown_action"
+	ProblemUnknownMatch  = "unknown_match"
+	ProblemUnknownOp     = "unknown_operator"
 	ProblemUnknownRole   = "unknown_role"
 	ProblemRoleNoFields  = "role_without_fields"
 	ProblemNoPlace       = "field_without_place"
@@ -27,17 +33,33 @@ type Problem struct {
 	Message string `json:"message"`
 }
 
-var types = []string{
-	TypeText, TypeNumber, TypeSignature, TypeInitials, TypeDate, TypeImage, TypeFile,
-	TypeCheckbox, TypeRadio, TypeSelect, TypeMultiple, TypeCells, TypeStamp, TypePhone,
-}
+var (
+	types = []string{
+		TypeText, TypeNumber, TypeSignature, TypeInitials, TypeDate, TypeImage, TypeFile,
+		TypeCheckbox, TypeRadio, TypeSelect, TypeMultiple, TypeCells, TypeStamp, TypePhone,
+	}
+	actions   = []string{ActionShow, ActionHide, ActionRequire, ActionDisable}
+	matches   = []string{MatchAll, MatchAny}
+	operators = []string{
+		OpEquals, OpNotEquals, OpContains, OpNotContains, OpGreaterThan, OpLessThan, OpIsEmpty, OpIsNotEmpty,
+	}
+)
 
 // Check returns everything that keeps the form from being sent. Positions is the signing
 // order by role id: 1, 2, 3 one after another, 1, 1, 1 at the same time. Without it the
 // order of the answers is not checked.
 func (f Form) Check(positions map[string]int) []Problem {
 	var problems []Problem
+	roles := map[string]bool{}
 	for _, role := range f.Roles {
+		if roles[role.ID] {
+			problems = append(problems, Problem{
+				Code: ProblemRepeatedRole, RoleID: role.ID,
+				Message: fmt.Sprintf("Signer %q repeats the id of another signer", cmp.Or(role.Name, role.ID)),
+			})
+			continue
+		}
+		roles[role.ID] = true
 		if !slices.ContainsFunc(f.Fields, func(field Field) bool { return field.RoleID == role.ID }) {
 			problems = append(problems, Problem{
 				Code: ProblemRoleNoFields, RoleID: role.ID,
@@ -48,10 +70,14 @@ func (f Form) Check(positions map[string]int) []Problem {
 
 	fields := make(map[string]Field, len(f.Fields))
 	for _, field := range f.Fields {
+		if _, repeated := fields[field.ID]; repeated && field.ID != "" {
+			problems = append(problems, field.problem(ProblemRepeatedField, "repeats the id of another field"))
+		}
 		fields[field.ID] = field
 	}
 	for _, field := range f.Fields {
 		problems = append(problems, f.checkField(field)...)
+		problems = append(problems, field.checkRuleWords()...)
 		problems = append(problems, checkRules(field, fields, positions)...)
 	}
 	return problems
@@ -59,6 +85,9 @@ func (f Form) Check(positions map[string]int) []Problem {
 
 func (f Form) checkField(field Field) []Problem {
 	var problems []Problem
+	if field.ID == "" {
+		problems = append(problems, field.problem(ProblemNoID, "has no id"))
+	}
 	if !slices.Contains(types, field.Type) {
 		problems = append(problems, field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
 	}
@@ -77,6 +106,25 @@ func (f Form) checkField(field Field) []Problem {
 
 func (f Form) hasPage(place Place) bool {
 	return slices.ContainsFunc(f.Pages, func(page Page) bool { return page.ID == place.PageID })
+}
+
+// checkRuleWords finds words that mean nothing to States, which would ignore them.
+func (f Field) checkRuleWords() []Problem {
+	var problems []Problem
+	for _, rule := range f.Rules {
+		if !slices.Contains(actions, rule.Action) {
+			problems = append(problems, f.problem(ProblemUnknownAction, "has a rule with the unknown action %q", rule.Action))
+		}
+		if !slices.Contains(matches, rule.Match) {
+			problems = append(problems, f.problem(ProblemUnknownMatch, "has a rule with the unknown match %q", rule.Match))
+		}
+		for _, condition := range rule.When {
+			if !slices.Contains(operators, condition.Op) {
+				problems = append(problems, f.problem(ProblemUnknownOp, "has a rule with the unknown operator %q", condition.Op))
+			}
+		}
+	}
+	return problems
 }
 
 func checkRules(field Field, fields map[string]Field, positions map[string]int) []Problem {

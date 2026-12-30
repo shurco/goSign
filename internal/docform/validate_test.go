@@ -55,6 +55,29 @@ func TestValidate_Disabled(t *testing.T) {
 	require.Equal(t, answers{"a": "yes"}, accepted(t, form, answers{"a": "yes", "b": "written anyway"}, nil))
 }
 
+// A value written into a field that the signer cannot use must not hide a required one.
+func TestValidate_DroppedAnswerRulesNothing(t *testing.T) {
+	disable := showIf("lock")
+	disable.Action = ActionDisable
+	form := testForm(
+		required(placed("need", "r1", TypeText, hideIf("flag"))),
+		placed("flag", "r1", TypeText, disable),
+		placed("lock", "r1", TypeText),
+	)
+
+	_, errs := Validate(form, "r1", answers{"lock": "yes", "flag": "yes"}, nil, signedAt)
+	require.Equal(t, map[string]string{"need": msgRequired}, errs)
+	require.Equal(t, answers{"lock": "", "flag": "yes"}, accepted(t, form, answers{"flag": "yes"}, nil), "flag can be used")
+}
+
+func TestValidate_RulesSeeStoredAnswer(t *testing.T) {
+	ifEmpty := Rule{Action: ActionRequire, Match: MatchAll, When: []Condition{{FieldID: "a", Op: OpIsEmpty}}}
+	form := testForm(placed("a", "r1", TypeText), placed("b", "r1", TypeText, ifEmpty))
+
+	_, errs := Validate(form, "r1", answers{"a": " \n "}, nil, signedAt)
+	require.Equal(t, map[string]string{"b": msgRequired}, errs)
+}
+
 func TestValidate_ForeignField(t *testing.T) {
 	form := testForm(placed("mine", "r1", TypeText), placed("theirs", "r2", TypeText))
 
