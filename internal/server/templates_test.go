@@ -1,12 +1,14 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -213,6 +215,46 @@ func TestDeleteFolder_WhileTemplateArrives(t *testing.T) {
 		}()
 		release(1)
 		<-done
+	}
+}
+
+// The delete has the folder and wants its template, while a copy of the template wants the folder.
+func TestDeleteFolder_WhileTemplateIsCopied(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+	template, folder := app.newTemplate(t, user), app.newFolder(t, user)
+	app.exec(t, `UPDATE template SET folder_id = $2 WHERE id = $1`, template, folder)
+
+	tx, err := app.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM template_folder WHERE id = $1 FOR UPDATE`, folder); err != nil {
+		t.Fatal(err)
+	}
+	copied := make(chan answer, 1)
+	go func() {
+		copied <- app.send(t, user, http.MethodPost, "/v1/templates/"+template+"/copy", `{"name":"Copy"}`)
+	}()
+	waiting := 0
+	for deadline := time.Now().Add(time.Minute); waiting == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		err := app.pool.QueryRow(t.Context(), `
+			SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+		`).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = tx.Exec(t.Context(), `DELETE FROM template_folder WHERE id = $1`, folder)
+	if err == nil {
+		err = tx.Commit(t.Context())
+	}
+	if err != nil {
+		t.Errorf("delete: %v", err)
+	}
+	if got := <-copied; got.status != http.StatusCreated || !strings.Contains(string(got.Data), `"folder_id":""`) {
+		t.Errorf("copy: %d %s, want it in the root", got.status, got.body)
 	}
 }
 
