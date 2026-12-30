@@ -92,6 +92,31 @@ func TestVerifyPDF_PlaceIsFreed(t *testing.T) {
 	}
 }
 
+// One client cannot take the places of all others: its second file is refused while the first one is here.
+func TestVerifyPDF_OneOfAClient(t *testing.T) {
+	h := noDatabase(t)
+	leave, ok := h.enter("0.0.0.0/32") // the address of app.Test
+	if !ok {
+		t.Fatal("the first file is refused")
+	}
+	if other, ok := h.enter("192.0.2.7/32"); !ok {
+		t.Error("another client is refused")
+	} else {
+		other()
+	}
+
+	if status, code, after := sendPDF(t, h, 1); status != http.StatusTooManyRequests || code != webutil.CodeRateLimited || after != "60" {
+		t.Errorf("second file: %d %s, Retry-After %q, want 429", status, code, after)
+	}
+	leave()
+	if status, code, _ := sendPDF(t, h, 1); status != http.StatusInternalServerError {
+		t.Errorf("after the first file: %d %s, want 500 of the missing database", status, code)
+	}
+	if len(h.clients) != 0 {
+		t.Errorf("clients = %v, want none", h.clients)
+	}
+}
+
 // Only one file at a time comes into memory, the next one waits for its turn.
 func TestVerifyPDF_Turn(t *testing.T) {
 	h := noDatabase(t)
