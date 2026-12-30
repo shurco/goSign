@@ -114,7 +114,7 @@ An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port,
 
 With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
 
-The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the completion notice and their common frame at `/settings/email/templates`. The reminder is not sent yet. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
+The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the notices about a completed, declined or expired document and their common frame at `/settings/email/templates`. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
 
 **Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server.
 
@@ -652,7 +652,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. The [emails to signers](docs/WHITE_LABEL.md) use some of them, the signing page does not |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
-| PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder` or `completed` in one language, or go back to the built-in one |
+| PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder`, `completed`, `declined` or `expired` in one language, or go back to the built-in one |
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |

@@ -28,7 +28,7 @@ var errTooLarge = errors.New("the email is larger than 256 KB")
 
 // The variables of the emails. All are texts and are empty if the sender has no value.
 var (
-	documentVariables = []string{"RecipientName", "DocumentName", "SigningLink", "ExpiresAt", "SenderName", "CustomMessage"}
+	documentVariables = []string{"RecipientName", "DocumentName", "SigningLink", "ExpiresAt", "SenderName", "CustomMessage", "SignerName", "Reason"}
 	signInVariables   = []string{"DocumentName", "Link", "OrganizationName", "NewEmail"} // the frame needs the first one
 	brandVariables    = []string{"CompanyName", "PrimaryColor", "LogoURL", "CustomCSS", "EmailFooterText", "TermsURL", "PrivacyURL"}
 )

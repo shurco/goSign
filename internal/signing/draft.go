@@ -104,7 +104,10 @@ func (s *Service) addDraft(ctx context.Context, tx pgx.Tx, p authz.Principal, dr
 	if err != nil {
 		return false, err
 	}
-	_, err = appendEvent(ctx, tx, p.OrgID, draft.ID, entry{Type: EventDocumentCreated, At: now, Actor: who, Meta: m})
+	if err := draft.record(ctx, tx, entry{Type: EventDocumentCreated, At: now, Actor: who, Meta: m}); err != nil {
+		return false, err
+	}
+	_, err = announce(ctx, tx, draft, channels{})
 	return true, err
 }
 

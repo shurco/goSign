@@ -101,10 +101,10 @@ func TestSend_MailNotReady(t *testing.T) {
 	d.send(doc.ID)
 }
 
-// Emails and webhooks come with their jobs in internal/signing/notify.go.
 func TestSend_Twice(t *testing.T) {
 	d := newDesk(t, "ann")
-	doc := d.create(d.input("ann"))
+	post := d.usePost()
+	doc := d.create(d.mailInput("ann"))
 
 	errs := make([]error, 10)
 	var calls sync.WaitGroup
@@ -127,6 +127,8 @@ func TestSend_Twice(t *testing.T) {
 	if got, want := d.events(doc.ID), "document.created document.sent signer.invited"; got != want {
 		t.Errorf("events = %q, want %q", got, want)
 	}
+	d.wantWebhooks(doc.ID, "document.created:1 document.sent:2")
+	post.want(0, "ann@example.com"+invited)
 	d.wantIntact(doc.ID)
 }
 

@@ -59,6 +59,12 @@ const (
 	EventSignerDeclined    = "signer.declined"
 )
 
+// webhookEvents are the events above.
+var webhookEvents = []string{
+	EventDocumentCreated, EventDocumentSent, EventDocumentCompleted, EventDocumentDeclined, EventDocumentExpired,
+	EventDocumentVoided, EventSignerOpened, EventSignerSigned, EventSignerDeclined,
+}
+
 // Events that stay in the journal.
 const (
 	EventSignerInvited    = "signer.invited"  // the turn of the signer has come
@@ -72,7 +78,7 @@ var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "
 
 // Options are what the service needs from the program around it.
 type Options struct {
-	AppURL string
+	AppURL string           // where every link leads, never the address of a request
 	Now    func() time.Time // time.Now if nil
 	// PageHash gives the SHA-256 of the file of a page, for Create and Send. The error is
 	// fs.ErrNotExist if there is no such file, also for an id that cannot be the id of a file.

@@ -2,7 +2,6 @@ package signing
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 	"time"
 	"uuid"
@@ -15,11 +14,7 @@ func (d *desk) runExpiry(now time.Time) {
 	d.t.Helper()
 
 	d.now = now
-	jobs.Register(jobs.KindDocumentExpire, func(ctx context.Context, job jobs.Job) error {
-		var p jobs.DocumentExpire
-		if err := json.Unmarshal(job.Payload, &p); err != nil {
-			return err
-		}
+	onJob(jobs.KindDocumentExpire, func(ctx context.Context, _ string, p jobs.DocumentExpire) error {
 		return d.service.Expire(ctx, p.DocumentID)
 	})
 	jobs.RunDue(d.t.Context(), d.pool, now)

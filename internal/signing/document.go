@@ -2,6 +2,8 @@ package signing
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +27,8 @@ type Document struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Signers        []Signer // in the order of signing
+
+	news []news // the events that announce has to pass on
 }
 
 // Signer is a person who signs. The token of the link is not here and never will be.
@@ -40,6 +44,8 @@ type Signer struct {
 
 	SignedAt   *time.Time
 	DeclinedAt *time.Time
+	// DeclineReason is empty if the signer gave none.
+	DeclineReason string
 
 	tokenVersion int
 	tokenHash    []byte // nil in a draft
@@ -63,6 +69,15 @@ func (d *Document) overdue(now time.Time) bool {
 	return d.Status == DocumentSent && d.ExpiresAt != nil && !now.Before(*d.ExpiresAt)
 }
 
+// signer finds a signer by the id, nil if the document has no such signer.
+func (d *Document) signer(id string) *Signer {
+	i := slices.IndexFunc(d.Signers, func(signer Signer) bool { return strings.EqualFold(signer.ID, id) })
+	if i < 0 {
+		return nil
+	}
+	return &d.Signers[i]
+}
+
 // loadDocument reads a document of the organization, else it gives errNotFound.
 func loadDocument(ctx context.Context, q queries.Querier, orgID, docID string) (*Document, error) {
 	return readDocument(ctx, q, orgID, docID, "")
@@ -72,6 +87,15 @@ func loadDocument(ctx context.Context, q queries.Querier, orgID, docID string) (
 // transaction. Every change begins with it: the signers are read after the lock was given.
 func lockDocument(ctx context.Context, tx pgx.Tx, orgID, docID string) (*Document, error) {
 	return readDocument(ctx, tx, orgID, docID, "FOR UPDATE")
+}
+
+// lockForJob is lockDocument for a job, whose payload names no organization.
+func lockForJob(ctx context.Context, tx pgx.Tx, docID string) (*Document, error) {
+	var orgID string
+	if err := tx.QueryRow(ctx, `SELECT organization_id::text FROM document WHERE id = $1`, docID).Scan(&orgID); err != nil {
+		return nil, notFound(err)
+	}
+	return lockDocument(ctx, tx, orgID, docID)
 }
 
 func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking string) (*Document, error) {
@@ -88,7 +112,7 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 
 	rows, err := q.Query(ctx, `
 		SELECT id::text, role_id, position, name, email, phone, status, delivery,
-			signed_at, declined_at, token_version, token_hash, values_sha256
+			signed_at, declined_at, decline_reason, token_version, token_hash, values_sha256
 		FROM signer WHERE document_id = $1 ORDER BY position, role_id
 	`, d.ID)
 	if err != nil {
@@ -96,7 +120,7 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	}
 	d.Signers, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (s Signer, err error) {
 		err = row.Scan(&s.ID, &s.RoleID, &s.Position, &s.Name, &s.Email, &s.Phone, &s.Status, &s.Delivery,
-			&s.SignedAt, &s.DeclinedAt, &s.tokenVersion, &s.tokenHash, &s.valuesHash)
+			&s.SignedAt, &s.DeclinedAt, &s.DeclineReason, &s.tokenVersion, &s.tokenHash, &s.valuesHash)
 		return s, err
 	})
 	if err != nil {

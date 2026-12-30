@@ -29,6 +29,7 @@ func Register() {
 	jobs.Register(jobs.KindSMS, handle(signerSMS))
 	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
 	jobs.Register(jobs.KindDocumentExpire, handle(documentExpire))
+	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))
 	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhookTimeout)
 	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers)))
 }

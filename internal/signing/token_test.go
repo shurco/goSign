@@ -34,7 +34,11 @@ func (d *desk) opens(token, signerID string) bool {
 
 func TestToken_NotStored(t *testing.T) {
 	d := newDesk(t, "ann", "bob")
-	sent := d.send(d.create(d.input("ann", "bob")).ID)
+	post := d.usePost()
+	sent := d.send(d.create(d.mailInput("ann", "bob")).ID)
+	if emails := post.run(0); len(emails) != 1 || !strings.Contains(emails[0].Text, d.token(sent, "ann")) {
+		t.Fatalf("emails = %+v, want one to ann with the link", emails)
+	}
 
 	for _, signer := range sent.Signers {
 		token := d.link(signer.ID)

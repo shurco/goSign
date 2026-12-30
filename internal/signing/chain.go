@@ -110,6 +110,12 @@ type changedData struct {
 	New contact `json:"new"`
 }
 
+// notifiedData is the data of signer.notified. The address can change later.
+type notifiedData struct {
+	Template string `json:"template"`
+	Email    string `json:"email"`
+}
+
 // contact is what the name and the address of a signer were.
 type contact struct {
 	Name  string `json:"name" validate:"required,max=255"`

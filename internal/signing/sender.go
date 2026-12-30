@@ -3,7 +3,6 @@ package signing
 import (
 	"context"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -28,7 +27,7 @@ func (s *Service) senderEntry(ctx context.Context, tx pgx.Tx, p authz.Principal,
 	return entry{At: s.opts.Now(), Actor: who, Meta: m}, err
 }
 
-// Void withdraws a document. The signers of a sent one have a right to know why.
+// Void withdraws a document. A sent one needs a reason: people have already seen it.
 func (s *Service) Void(ctx context.Context, p authz.Principal, docID, reason string, m Meta) error {
 	reason, err := cleanReason(reason)
 	if err != nil {
@@ -86,7 +85,7 @@ func (s *Service) Remind(ctx context.Context, p authz.Principal, docID string, s
 				return doc, errTooSoon
 			}
 			e.SignerID = signer.ID
-			if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
+			if err := doc.record(ctx, tx, e); err != nil {
 				return doc, err
 			}
 		}
@@ -106,11 +105,10 @@ func (d *Document) toRemind(ids []string) ([]*Signer, error) {
 	}
 	var signers []*Signer
 	for _, id := range ids {
-		i := slices.IndexFunc(d.Signers, func(signer Signer) bool { return strings.EqualFold(signer.ID, id) })
-		if i < 0 {
+		signer := d.signer(id)
+		if signer == nil {
 			return nil, errNotFound
 		}
-		signer := &d.Signers[i]
 		if err := checkSigner(signer, EventSignerReminded); err != nil {
 			return nil, err
 		}
@@ -158,7 +156,6 @@ func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID,
 		}
 		e.Type, e.SignerID = EventSignerChanged, signer.ID
 		e.Data = changedData{Old: contact{Name: signer.Name, Email: signer.Email}, New: typed}
-		_, err = appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e)
-		return doc, err
+		return doc, doc.record(ctx, tx, e)
 	})
 }

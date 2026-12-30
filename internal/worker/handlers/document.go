@@ -17,3 +17,7 @@ func documents() *signing.Service {
 func documentExpire(ctx context.Context, _ jobs.Job, p jobs.DocumentExpire) error {
 	return documents().Expire(ctx, p.DocumentID)
 }
+
+func signingNotify(ctx context.Context, job jobs.Job, p jobs.SigningNotify) error {
+	return documents().Notify(ctx, job.ID, p)
+}

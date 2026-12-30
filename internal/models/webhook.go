@@ -7,7 +7,7 @@ type Webhook struct {
 	ID              string     `json:"id"`
 	OrganizationID  string     `json:"organization_id"`
 	URL             string     `json:"url"`
-	Events          []string   `json:"events"` // ["submission.created", "submission.completed", etc.]
+	Events          []string   `json:"events"` // ["document.created", "document.completed", etc.]
 	Secret          string     `json:"-"`      // signs the deliveries, never goes to a client
 	SecretSet       bool       `json:"secret_set"`
 	Enabled         bool       `json:"enabled"`

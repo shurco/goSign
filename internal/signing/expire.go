@@ -16,11 +16,7 @@ const clockSkew = time.Minute
 // was moved, another job waits for the new one, and this one does nothing.
 func (s *Service) Expire(ctx context.Context, docID string) error {
 	err := s.change(ctx, func(tx pgx.Tx) (*Document, error) {
-		var orgID string
-		if err := tx.QueryRow(ctx, `SELECT organization_id::text FROM document WHERE id = $1`, docID).Scan(&orgID); err != nil {
-			return nil, notFound(err)
-		}
-		doc, err := lockDocument(ctx, tx, orgID, docID)
+		doc, err := lockForJob(ctx, tx, docID)
 		if err != nil {
 			return nil, err
 		}
