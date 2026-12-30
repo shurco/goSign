@@ -12,6 +12,14 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
+// endless is a page that is filled 100,000 times with a gradient. It needs many minutes and little memory.
+func endless() []byte {
+	page := letter(strings.Repeat("/S sh ", 100_000))
+	page.Extra = `/Resources << /Shading << /S << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 612 792]
+		/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> >> >>`
+	return testpdf.Build(page)
+}
+
 // nestedForms is a page with a form that draws the next form ten times, and so on: 10^12 rectangles.
 func nestedForms() []byte {
 	const levels = 12

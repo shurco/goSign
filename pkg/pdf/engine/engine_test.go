@@ -54,7 +54,7 @@ func assertAlive(t *testing.T, e *engine.Engine) {
 
 func TestEngine_Timeout(t *testing.T) {
 	e := testEngine(t)
-	if err := e.Do(t.Context(), nestedForms(), draw); !errors.Is(err, engine.ErrTimeout) {
+	if err := e.Do(t.Context(), endless(), draw); !errors.Is(err, engine.ErrTimeout) {
 		t.Errorf("error = %v, want ErrTimeout", err)
 	}
 	assertAlive(t, e)
@@ -63,14 +63,14 @@ func TestEngine_Timeout(t *testing.T) {
 func TestEngine_Cancel(t *testing.T) {
 	e := testEngine(t)
 	ctx, cancel := context.WithCancel(t.Context())
-	err := e.Do(ctx, nestedForms(), func(d *engine.Doc) error {
+	err := e.Do(ctx, endless(), func(d *engine.Doc) error {
 		cancel()
 		return draw(d)
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("error = %v, want context.Canceled", err)
 	}
-	if err := e.Do(ctx, nestedForms(), draw); !errors.Is(err, context.Canceled) {
+	if err := e.Do(ctx, endless(), draw); !errors.Is(err, context.Canceled) {
 		t.Errorf("a call with a dead context: error = %v, want context.Canceled", err)
 	}
 	assertAlive(t, e)
@@ -114,8 +114,8 @@ func TestEngine_Bombs(t *testing.T) {
 	}{
 		"huge page":        {testpdf.Build(testpdf.Page{W: 14_401, H: 100}), []error{engine.ErrTooLarge}},
 		"100 000 pages":    {testpdf.Build(slices.Repeat([]testpdf.Page{letter("")}, 100_000)...), []error{engine.ErrTooManyPages}},
-		"inflation 1:1000": {inflating(t), []error{engine.ErrDamaged, engine.ErrTimeout}}, // no memory, or no time on a slow machine
-		"nested XObjects":  {nestedForms(), []error{engine.ErrTimeout}},
+		"inflation 1:1000": {inflating(t), []error{engine.ErrDamaged, engine.ErrTimeout}},  // no memory, or no time on a slow machine
+		"nested XObjects":  {nestedForms(), []error{engine.ErrDamaged, engine.ErrTimeout}}, // the same: PDFium reads every form again
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := e.Do(t.Context(), tc.data, draw)
