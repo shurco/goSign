@@ -93,12 +93,13 @@ func New(pool *pgxpool.Pool, settings *queries.SettingQueries, dir string, now f
 }
 
 // backend returns the storage with the name and the current settings, which are read every time, so
-// that a change needs no restart. An empty name gives the storage of new files.
-func (s *Store) backend(ctx context.Context, name string) (string, backend, error) {
+// that a change needs no restart. An empty name gives the storage of new files. db reads the
+// settings: the transaction of the caller, if there is one.
+func (s *Store) backend(ctx context.Context, db queries.Querier, name string) (string, backend, error) {
 	if name == providerLocal {
 		return name, localDisk{s.dir}, nil
 	}
-	saved, err := s.settings.GetGlobalSetting(ctx, "storage")
+	saved, err := s.settings.GetGlobalSettingFrom(ctx, db, "storage")
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, queries.ErrSecretUnreadable) {
 		return "", nil, fmt.Errorf("files: read the settings: %w", err)
 	}
@@ -119,7 +120,8 @@ func (s *Store) backend(ctx context.Context, name string) (string, backend, erro
 }
 
 // Put writes the bytes and then adds the row with q. If the transaction of q is rolled back, the
-// caller calls Discard. A crash in between leaves bytes without a row, which does no harm.
+// caller calls Discard after that. A crash in between leaves bytes without a row, which does no harm.
+// Put uses no connection besides q: the pool may have none left while q holds one.
 func (s *Store) Put(ctx context.Context, q queries.Querier, in In) (File, error) {
 	org, err := uuid.Parse(in.OrgID)
 	if err != nil {
@@ -137,7 +139,7 @@ func (s *Store) Put(ctx context.Context, q queries.Querier, in In) (File, error)
 		}
 	}
 
-	name, storage, err := s.backend(ctx, "")
+	name, storage, err := s.backend(ctx, q, "")
 	if err != nil {
 		return File{}, err
 	}
@@ -148,13 +150,13 @@ func (s *Store) Put(ctx context.Context, q queries.Querier, in In) (File, error)
 		SHA256: sum[:], Size: int64(len(in.Data)), MIME: in.MIME, Width: in.Width, Height: in.Height,
 	}
 	if err := storage.put(ctx, f.Key, f.MIME, in.Data); err != nil {
-		_ = s.Discard(ctx, f) // the answer can be lost after the bytes were written
+		_ = remove(ctx, storage, f.Key) // the answer can be lost after the bytes were written
 		return File{}, fmt.Errorf("files: write: %w", err)
 	}
 	if err := rows.AddFile(ctx, f.OrgID, f); err != nil {
 		// Without an answer of the database the row may be there, and then the bytes must stay.
 		if _, refused := errors.AsType[*pgconn.PgError](err); refused {
-			_ = s.Discard(ctx, f)
+			_ = remove(ctx, storage, f.Key) // not Discard: the transaction of q reads no settings any more
 		}
 		return File{}, fmt.Errorf("files: add the row: %w", err)
 	}
@@ -168,7 +170,7 @@ func (s *Store) Open(ctx context.Context, orgID, id string) ([]byte, File, error
 	if err != nil {
 		return nil, File{}, err
 	}
-	_, storage, err := s.backend(ctx, f.Backend)
+	_, storage, err := s.backend(ctx, s.pool, f.Backend)
 	if err != nil {
 		return nil, File{}, err
 	}
@@ -208,14 +210,21 @@ func (s *Store) Delete(ctx context.Context, orgID, id string) error {
 
 // Discard deletes the bytes of a file that has no row, also if ctx has ended.
 func (s *Store) Discard(ctx context.Context, f File) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteTimeout) // also for the settings
 	defer cancel()
-	_, storage, err := s.backend(ctx, f.Backend)
+	_, storage, err := s.backend(ctx, s.pool, f.Backend)
 	if err != nil {
 		return err
 	}
-	if err := storage.delete(ctx, f.Key); err != nil {
+	if err := remove(ctx, storage, f.Key); err != nil {
 		return fmt.Errorf("files: delete %s: %w", f.ID, err)
 	}
 	return nil
+}
+
+// remove deletes the bytes under the key, also if ctx has ended.
+func remove(ctx context.Context, storage backend, key string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteTimeout)
+	defer cancel()
+	return storage.delete(ctx, key)
 }

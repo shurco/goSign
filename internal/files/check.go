@@ -28,18 +28,13 @@ func Check(ctx context.Context, cfg Config) (warning string, err error) {
 
 func check(ctx context.Context, storage backend) (warning string, err error) {
 	key, content := "gosign-check-"+rand.Text()+".txt", []byte(rand.Text())
-	remove := func() error {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteTimeout)
-		defer cancel()
-		return storage.delete(ctx, key)
-	}
 	if err := storage.put(ctx, key, "text/plain", content); err != nil {
-		_ = remove() // the answer can be lost after the file was written
+		_ = remove(ctx, storage, key) // the answer can be lost after the file was written
 		return "", errors.New("write: " + reason(err))
 	}
 
 	stored, err := storage.get(ctx, key, 1024)
-	deleted := remove()
+	deleted := remove(ctx, storage, key)
 	switch {
 	case err != nil:
 		return "", errors.New("read: " + reason(err))
