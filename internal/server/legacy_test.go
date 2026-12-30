@@ -162,7 +162,11 @@ func TestLegacy_States(t *testing.T) {
 			t.Errorf("signed at %q, want UTC with the zone", detail.Submitters[0].Completed)
 		}
 	}
-	app.assert(t, admin, http.MethodPost, "/v1/documents", `{"template_id":"`+fixtureTemplate+`"}`, http.StatusCreated, "") // no drafts in the list
+	var draft paper
+	for range 2 { // no drafts in the list, also not a withdrawn one
+		draft = paperFrom(t, app.send(t, admin, http.MethodPost, "/v1/documents", `{"template_id":"`+fixtureTemplate+`"}`), http.StatusCreated)
+	}
+	app.assert(t, admin, http.MethodPost, "/v1/documents/"+draft.ID+"/void", "", http.StatusOK, "")
 	app.exec(t, `DELETE FROM template WHERE id = $1`, fixtureTemplate)
 
 	states := map[string]string{}

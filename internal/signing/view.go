@@ -60,7 +60,10 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 	view.Signer = *signer
 	view.Message, view.Locale, view.ExpiresAt = doc.Message, doc.Locale, doc.ExpiresAt
 	view.Form, view.Consent = doc.Form, &consents[0]
-	if view.Answers, view.Draft, err = loadAnswers(ctx, s.pool, doc.ID, signer.ID); err != nil {
+	if view.Answers, err = loadOthers(ctx, s.pool, doc.ID, signer.ID); err != nil {
+		return nil, err
+	}
+	if view.Draft, err = loadDraft(ctx, s.pool, signer.ID); err != nil {
 		return nil, err
 	}
 	return view, nil

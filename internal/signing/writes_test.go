@@ -24,7 +24,7 @@ func TestOnlySigningWrites(t *testing.T) {
 	}
 
 	own := 0
-	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
+	check := func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
@@ -41,9 +41,11 @@ func TestOnlySigningWrites(t *testing.T) {
 			t.Errorf("%s has %q: only internal/signing changes documents", path, statement)
 		}
 		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	}
+	for _, root := range []string{"..", filepath.Join("..", "..", "cmd"), filepath.Join("..", "..", "pkg")} {
+		if err := filepath.WalkDir(root, check); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if own == 0 {
 		t.Error("no statement of internal/signing was found, so the search proves nothing")

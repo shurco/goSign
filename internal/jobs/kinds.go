@@ -107,4 +107,5 @@ type SigningNotify struct {
 	DocumentID string `json:"document_id"`
 	SignerID   string `json:"signer_id"`
 	Template   string `json:"template"`
+	Event      int    `json:"event"` // the number in the journal of the event that asks for the message
 }

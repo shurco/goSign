@@ -1,6 +1,7 @@
 package signing
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -21,9 +22,13 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-const deliveryEmail = "email" // the other one is link: the sender passes it on
+const (
+	deliveryEmail = "email" // the other one is link: the sender passes it on
 
-var errDraftChanged = webutil.NewError(fiber.StatusConflict, webutil.CodeDraftChanged, "Somebody has just changed the document. Check it and send it again.")
+	msgLate = "The deadline has already passed"
+)
+
+var errDraftChanged = webutil.NewError(fiber.StatusConflict, webutil.CodeDraftChanged, "Somebody has just changed the document. Check it and try again.")
 
 // Send freezes the form of a draft and invites the signers whose turn comes first. If it is
 // refused, the document stays a draft.
@@ -107,8 +112,8 @@ func (s *Service) problems(draft *Document, form docform.Form) []docform.Problem
 		problems = append(problems, docform.Problem{Message: fmt.Sprintf(format, args...)})
 	}
 
-	if draft.ExpiresAt != nil && !s.opts.Now().Before(*draft.ExpiresAt) {
-		add("The deadline has already passed")
+	if draft.late(s.opts.Now()) {
+		add(msgLate)
 	}
 	if len(draft.Signers) == 0 {
 		add("The document has no signers")
@@ -116,11 +121,14 @@ func (s *Service) problems(draft *Document, form docform.Form) []docform.Problem
 	positions := make(map[string]int, len(draft.Signers))
 	for _, signer := range draft.Signers {
 		positions[signer.RoleID] = signer.Position
-		if !slices.ContainsFunc(form.Roles, func(role docform.Role) bool { return role.ID == signer.RoleID }) {
+		name := signer.Name
+		if i := slices.IndexFunc(form.Roles, func(role docform.Role) bool { return role.ID == signer.RoleID }); i < 0 {
 			add("The form has no signer %q", signer.RoleID)
+		} else {
+			name = cmp.Or(name, form.Roles[i].Name)
 		}
 		if signer.Delivery == deliveryEmail && signer.Email == "" {
-			add("Signer %q has no email address", signer.Name)
+			add("Signer %q has no email address", cmp.Or(name, signer.RoleID))
 		}
 	}
 	for _, role := range form.Roles {
@@ -153,6 +161,9 @@ func fieldsInvalid(message string, fields map[string]string) error {
 // token, also those whose turn comes later.
 func (s *Service) send(ctx context.Context, tx pgx.Tx, p authz.Principal, doc *Document, form docform.Form, m Meta) error {
 	e := entry{Type: EventDocumentSent, At: s.opts.Now(), Meta: m}
+	if doc.late(e.At) { // it can pass after prepare, while the files are read
+		return problemsError([]docform.Problem{{Message: msgLate}})
+	}
 	form.Version, form.Title, form.Locale = docform.Version, doc.Title, doc.Locale
 	if form.Timezone == "" {
 		var err error

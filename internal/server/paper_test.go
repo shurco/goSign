@@ -59,10 +59,10 @@ func (a accessApp) newContract(t *testing.T, sender auth, roles ...string) strin
 		t.Fatalf("copy the page: %v", err)
 	}
 	var fields, submitters []string
-	for _, role := range roles {
+	for i, role := range roles {
 		submitters = append(submitters, fmt.Sprintf(`{"id":%q,"name":%q}`, role, role))
 		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","submitter_id":%q,"name":"Name","type":"text","required":true,
-			"areas":[{"attachment_id":%q,"page":0,"x":0.1,"y":0.1,"w":0.2,"h":0.1}]}`, role, role, page))
+			"areas":[{"attachment_id":%q,"page":0,"x":0.1,"y":%g,"w":0.2,"h":0.1}]}`, role, role, page, 0.1+0.2*float64(i)))
 	}
 	id := a.newTemplate(t, sender)
 	a.exec(t, `UPDATE template SET name = 'Contract', schema = $2, fields = $3, submitters = $4 WHERE id = $1`,

@@ -56,6 +56,7 @@ type draftAnswersRequest struct {
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
 // @Failure 410 {object} map[string]any
+// @Failure 413 {object} map[string]any "The request is larger than 6 MB"
 // @Failure 422 {object} map[string]any
 // @Router /v1/sign/{token}/draft [put]
 func (h *SignHandler) SaveDraft(c fiber.Ctx) error {
@@ -77,7 +78,7 @@ type identifyRequest struct {
 
 // Identify stores who signs
 // @Summary Set the name and the email address
-// @Description For a signer of whom the sender did not know both. Emails the link to the address if email is configured. 409 already_identified if the sender gave both.
+// @Description For a signer of whom the sender did not know both. Who gives another address than the sender gets the link there, and emails from then on, if email is configured. 409 already_identified if the sender gave both.
 // @Tags sign
 // @Accept json
 // @Produce json
@@ -88,6 +89,7 @@ type identifyRequest struct {
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
 // @Failure 410 {object} map[string]any
+// @Failure 413 {object} map[string]any "The request is larger than 6 MB"
 // @Router /v1/sign/{token}/identify [post]
 func (h *SignHandler) Identify(c fiber.Ctx) error {
 	var req identifyRequest
@@ -119,11 +121,8 @@ func (h *SignHandler) Open(c fiber.Ctx) error {
 }
 
 type signRequest struct {
-	Values  map[string]any `json:"values" validate:"required"` // answers by field id
-	Consent struct {
-		Version string `json:"version"`
-		Locale  string `json:"locale"`
-	} `json:"consent"` // to the text that the signer saw
+	Values  map[string]any  `json:"values" validate:"required"` // answers by field id
+	Consent signing.Consent `json:"consent"`                    // to the text that the signer saw
 }
 
 // Complete signs the document
@@ -139,6 +138,7 @@ type signRequest struct {
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
 // @Failure 410 {object} map[string]any
+// @Failure 413 {object} map[string]any "The request is larger than 6 MB"
 // @Failure 422 {object} map[string]any
 // @Router /v1/sign/{token}/complete [post]
 func (h *SignHandler) Complete(c fiber.Ctx) error {
@@ -150,7 +150,7 @@ func (h *SignHandler) Complete(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	in := signing.CompleteInput{Values: req.Values, Consent: signing.Consent(req.Consent)}
+	in := signing.CompleteInput{Values: req.Values, Consent: req.Consent}
 	if err := h.service.Complete(c.Context(), c.Params("token"), in, meta); err != nil {
 		return err
 	}
@@ -174,6 +174,7 @@ type declineRequest struct {
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
 // @Failure 410 {object} map[string]any
+// @Failure 413 {object} map[string]any "The request is larger than 6 MB"
 // @Router /v1/sign/{token}/decline [post]
 func (h *SignHandler) Decline(c fiber.Ctx) error {
 	var req declineRequest

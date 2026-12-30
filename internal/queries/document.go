@@ -115,11 +115,11 @@ func (q *DocumentQueries) Documents(ctx context.Context, orgID, userID string, f
 	return page, next, nil
 }
 
-// PageOfSent returns the ids of the documents that are no drafts, the newest first. Only the old list of
+// PageOfSent returns the ids of the documents that were sent, the newest first. Only the old list of
 // the web app has pages with numbers.
 func (q *DocumentQueries) PageOfSent(ctx context.Context, orgID string, limit, offset int) ([]string, error) {
 	rows, err := q.Query(ctx, `
-		SELECT id::text FROM document WHERE organization_id = $1 AND status <> 'draft' ORDER BY created_at DESC, id LIMIT $2 OFFSET $3
+		SELECT id::text FROM document WHERE organization_id = $1 AND sent_at IS NOT NULL ORDER BY created_at DESC, id LIMIT $2 OFFSET $3
 	`, orgID, limit, offset)
 	if err != nil {
 		return nil, err
@@ -154,7 +154,7 @@ type DocumentStats struct {
 func (q *DocumentQueries) Stats(ctx context.Context, orgID string) (DocumentStats, error) {
 	rows, err := q.Query(ctx, `
 		WITH own AS (
-			SELECT id, status FROM document WHERE organization_id = $1 AND status <> 'draft'
+			SELECT id, status FROM document WHERE organization_id = $1 AND sent_at IS NOT NULL
 		), signers AS (
 			SELECT own.id, own.status = 'sent' AND s.status IN ('opened', 'signed') AS active
 			FROM own JOIN signer s ON s.document_id = own.id

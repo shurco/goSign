@@ -28,12 +28,13 @@ const (
 type news struct {
 	Event
 	actorKind string
+	data      any // of the entry
 }
 
 // record writes an event to the journal and keeps it for announce.
 func (d *Document) record(ctx context.Context, tx pgx.Tx, e entry) error {
 	event, err := appendEvent(ctx, tx, d.OrganizationID, d.ID, e)
-	d.news = append(d.news, news{event, e.Actor.Kind})
+	d.news = append(d.news, news{event, e.Actor.Kind, e.Data})
 	return err
 }
 
@@ -52,7 +53,7 @@ func readChannels(ctx context.Context) channels {
 // transaction. It counts the people who get no message about the end because nothing can send it.
 func announce(ctx context.Context, tx pgx.Tx, doc *Document, can channels) (skipped int, err error) {
 	for _, n := range doc.news {
-		if slices.Contains(webhookEvents, n.Type) {
+		if slices.Contains(WebhookEvents, n.Type) {
 			if err := jobs.Enqueue(ctx, tx, jobs.KindWebhookEvent, webhookEvent(doc.OrganizationID, n.Event), time.Time{}); err != nil {
 				return 0, err
 			}
@@ -84,7 +85,7 @@ func webhookEvent(orgID string, event Event) jobs.WebhookEvent {
 // messages are the ones that an event needs, and how many people get none.
 func (d *Document) messages(n news, can channels) (messages []jobs.SigningNotify, silent int) {
 	add := func(template, signerID string) {
-		messages = append(messages, jobs.SigningNotify{DocumentID: d.ID, SignerID: signerID, Template: template})
+		messages = append(messages, jobs.SigningNotify{DocumentID: d.ID, SignerID: signerID, Template: template, Event: n.Seq})
 	}
 
 	switch n.Type {
@@ -93,8 +94,9 @@ func (d *Document) messages(n news, can channels) (messages []jobs.SigningNotify
 			add(templateInvitation, n.SignerID)
 		}
 	case EventSignerChanged:
-		// Who came by a link and has just typed an address. After a change by the sender comes signer.invited.
-		if n.actorKind == actorSigner && (can.mail || d.signer(n.SignerID).Delivery == deliveryEmail) {
+		// Who came by a link and has just typed another address. After a change by the sender comes signer.invited.
+		change, _ := n.data.(changedData)
+		if n.actorKind == actorSigner && change.New.Email != change.Old.Email && (can.mail || d.signer(n.SignerID).Delivery == deliveryEmail) {
 			add(templateInvitation, n.SignerID)
 		}
 	case EventSignerReminded:

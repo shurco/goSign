@@ -72,6 +72,24 @@ func TestCreate_SameIDTwice(t *testing.T) {
 	}
 }
 
+func TestCreate_SameIDAtOnce(t *testing.T) {
+	d := newDesk(t, "ann")
+	in := d.input("ann")
+	in.ID, in.Send = uuid.NewV4().String(), true
+	create := func() error {
+		doc, err := d.service.Create(t.Context(), user1, in, Meta{})
+		if err == nil && (doc.ID != in.ID || doc.Status != DocumentSent) {
+			t.Errorf("document = %+v, want the sent one", doc)
+		}
+		return err
+	}
+	for _, err := range atOnce(create, create, create) {
+		ok(t, err)
+	}
+	d.wantEvents(in.ID, "document.created document.sent signer.invited")
+	d.wantIntact(in.ID)
+}
+
 func TestCreate_ForeignTemplate(t *testing.T) {
 	d := newDesk(t, "ann")
 
@@ -95,6 +113,7 @@ func TestCreate_ForeignTemplate(t *testing.T) {
 func TestCreate_BadInput(t *testing.T) {
 	d := newDesk(t, "ann", "bob")
 	for name, change := range map[string]func(in *CreateInput){
+		"id is no UUID":      func(in *CreateInput) { in.ID = "1" },
 		"no form":            func(in *CreateInput) { in.TemplateID = "" },
 		"template and form":  func(in *CreateInput) { in.Form = d.ownForm(d.page) },
 		"no title":           func(in *CreateInput) { in.TemplateID, in.Form = "", &docform.Form{} },
@@ -175,7 +194,7 @@ func TestUpdateDraft(t *testing.T) {
 	deadline := d.now.Add(24 * time.Hour)
 	in := CreateInput{Title: "New title", Message: "Hello", Locale: "de", ExpiresAt: &deadline, Form: d.ownForm(d.page)}
 	in.Signers = []SignerInput{{RoleID: "ann", Name: "New Ann", Delivery: "link"}}
-	updated, err := d.service.UpdateDraft(t.Context(), user1, doc.ID, in)
+	updated, err := d.service.UpdateDraft(t.Context(), user1, doc, in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,16 +210,23 @@ func TestUpdateDraft(t *testing.T) {
 		t.Errorf("events = %q, want no event of the change", got)
 	}
 
-	_, err = d.service.UpdateDraft(t.Context(), user2, doc.ID, CreateInput{Form: d.ownForm(d.page)})
+	_, err = d.service.UpdateDraft(t.Context(), user2, updated, CreateInput{Form: d.ownForm(d.page)})
 	wantRefusal(t, err, 404, webutil.CodeNotFound)
 
-	if _, err := d.service.UpdateDraft(t.Context(), user1, doc.ID, d.input("ann", "bob")); err != nil {
+	// Two people had the draft open: the second one does not wipe out what the first has written.
+	_, err = d.service.UpdateDraft(t.Context(), user1, doc, d.input("ann"))
+	wantRefusal(t, err, 409, webutil.CodeDraftChanged)
+	if got := d.load(doc.ID); got.Title != "New title" {
+		t.Errorf("title = %q, want the one of the first change", got.Title)
+	}
+
+	if _, err := d.service.UpdateDraft(t.Context(), user1, updated, d.input("ann", "bob")); err != nil {
 		t.Fatal(err)
 	}
 	if sent := d.send(doc.ID); len(sent.Signers) != 2 || sent.Form.Title != "Contract" {
 		t.Errorf("sent = %+v, want the template again", sent)
 	}
-	_, err = d.service.UpdateDraft(t.Context(), user1, doc.ID, in)
+	_, err = d.service.UpdateDraft(t.Context(), user1, updated, in) // the draft was read before the sending
 	wantRefusal(t, err, 409, webutil.CodeAlreadySent)
 	d.wantIntact(doc.ID)
 }

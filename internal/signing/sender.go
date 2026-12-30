@@ -1,6 +1,7 @@
 package signing
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -54,11 +55,10 @@ func (s *Service) Void(ctx context.Context, p authz.Principal, docID, reason str
 }
 
 // Remind asks signers again to sign, with the same link. Without ids it asks everybody whose turn
-// it is. If one of them cannot be asked now, nobody is.
+// it is and who gets emails. If one of them cannot be asked now, nobody is.
 func (s *Service) Remind(ctx context.Context, p authz.Principal, docID string, signerIDs []string, m Meta) error {
-	if err := mail.Require(ctx); err != nil {
-		return err
-	}
+	// Read before the transaction, which holds a connection already. The faults of the request come first.
+	notReady := mail.Require(ctx)
 	return s.change(ctx, func(tx pgx.Tx) (*Document, error) {
 		doc, err := lockDocument(ctx, tx, p.OrgID, docID)
 		if err != nil {
@@ -72,7 +72,7 @@ func (s *Service) Remind(ctx context.Context, p authz.Principal, docID string, s
 			return doc, err
 		}
 		signers, err := doc.toRemind(signerIDs)
-		if err != nil {
+		if err := cmp.Or(err, notReady); err != nil {
 			return doc, err
 		}
 		e.Type = EventSignerReminded
@@ -93,14 +93,17 @@ func (s *Service) Remind(ctx context.Context, p authz.Principal, docID string, s
 	})
 }
 
-// toRemind finds the signers with these ids, or all whose turn it is. It gives an error if one of
-// them cannot get a reminder.
+// toRemind finds the signers with these ids, or all who can get a reminder. It gives an error if one
+// of the ids cannot, or if nobody can.
 func (d *Document) toRemind(ids []string) ([]*Signer, error) {
 	if len(ids) == 0 {
 		for _, signer := range d.Signers {
-			if slices.Contains(inTurn, signer.Status) {
+			if slices.Contains(inTurn, signer.Status) && signer.getsEmails() {
 				ids = append(ids, signer.ID)
 			}
+		}
+		if len(ids) == 0 {
+			return nil, errSignerNoEmail
 		}
 	}
 	var signers []*Signer
@@ -112,7 +115,7 @@ func (d *Document) toRemind(ids []string) ([]*Signer, error) {
 		if err := checkSigner(signer, EventSignerReminded); err != nil {
 			return nil, err
 		}
-		if signer.Delivery != deliveryEmail || signer.Email == "" {
+		if !signer.getsEmails() {
 			return nil, errSignerNoEmail
 		}
 		if !slices.Contains(signers, signer) { // the same id twice

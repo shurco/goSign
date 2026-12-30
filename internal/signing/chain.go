@@ -42,6 +42,7 @@ const (
 	ReasonSnapshot       = "snapshot"        // the form is not the one that was sent
 	ReasonSigners        = "signers"         // the signers, their roles or their order are not the ones of the sending
 	ReasonValues         = "values"          // the answers are not the ones that were signed
+	ReasonConsent        = "consent"         // the consent is not the one that was given
 	ReasonDocumentStatus = "document_status" // the state of the document does not follow from the events
 	ReasonSignerStatus   = "signer_status"   // the same for a signer
 )
@@ -167,6 +168,7 @@ type chainSigner struct {
 	roleID   string
 	position int
 	values   digest
+	consent  *acceptedConsent // nil until the signature
 }
 
 type chainEvent struct {
@@ -236,8 +238,12 @@ func (c chain) fault(e chainEvent, seq int, prev []byte) string {
 		}
 	case EventSignerSigned:
 		var data signedData
-		if json.Unmarshal(b.Data, &data) != nil || !c.signers[e.SignerID].values.is(data.ValuesSHA256) {
+		signer := c.signers[e.SignerID]
+		if json.Unmarshal(b.Data, &data) != nil || !signer.values.is(data.ValuesSHA256) {
 			return ReasonValues
+		}
+		if signer.consent == nil || *signer.consent != data.Consent {
+			return ReasonConsent
 		}
 	}
 	return ""
@@ -245,11 +251,13 @@ func (c chain) fault(e chainEvent, seq int, prev []byte) string {
 
 // hasSigners tells whether the signers are exactly the ones that the document was sent to.
 func (c chain) hasSigners(sent []sentSigner) bool {
+	seen := map[string]bool{}
 	for _, s := range sent {
 		row, found := c.signers[s.ID]
-		if !found || row.roleID != s.RoleID || row.position != s.Position {
+		if !found || seen[s.ID] || row.roleID != s.RoleID || row.position != s.Position {
 			return false
 		}
+		seen[s.ID] = true
 	}
 	return len(sent) == len(c.signers)
 }

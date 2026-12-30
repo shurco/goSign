@@ -153,6 +153,12 @@ func TestChain_EditValues(t *testing.T) {
 	p.wantBroken(9, ReasonValues)
 
 	p = completed(t, pool)
+	p.tamper(`UPDATE signer SET consent = replace(consent::text, '"en"', '"de"')::json WHERE id = $1`, p.signers[0])
+	p.wantBroken(5, ReasonConsent)
+	p.tamper(`UPDATE signer SET consent = NULL WHERE id = $1`, p.signers[0])
+	p.wantBroken(5, ReasonConsent)
+
+	p = completed(t, pool)
 	p.tamper(`UPDATE document SET snapshot_sha256 = 'other' WHERE id = $1`, p.id)
 	p.wantBroken(2, ReasonSnapshot)
 	p.tamper(`UPDATE document SET snapshot = '{}', snapshot_sha256 = sha256('{}') WHERE id = $1`, p.id)
@@ -207,12 +213,23 @@ func TestChain_ImpossibleEvent(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 
 	p := completed(t, pool)
-	p.add(EventSignerSigned, p.signers[0], signedData{ValuesSHA256: hexSum(answersJSON)})
+	p.add(EventSignerSigned, p.signers[0], signedData{ValuesSHA256: hexSum(answersJSON), Consent: paperConsent})
 	p.wantBroken(11, ReasonTransition)
 
 	p = completed(t, pool)
-	p.add("signer.unknown", p.signers[0], nil)
+	p.add(EventSignerNotified, p.signers[0], nil)
+	p.tamper(`UPDATE document_event SET type = 'signer.unknown', body = replace(body::text, 'signer.notified', 'signer.unknown')::json WHERE document_id = $1 AND seq = 11`, p.id)
+	p.tamper(rehash, p.id, 11)
 	p.wantBroken(11, ReasonTransition)
+}
+
+// The same signer twice has the right number of lines, and hides that another one is gone.
+func TestChain_RepeatedSigner(t *testing.T) {
+	c := chain{signers: map[string]chainSigner{"1": {roleID: "ann", position: 1}, "2": {roleID: "bob", position: 2}}}
+	ann, bob := sentSigner{ID: "1", RoleID: "ann", Position: 1}, sentSigner{ID: "2", RoleID: "bob", Position: 2}
+	if !c.hasSigners([]sentSigner{ann, bob}) || c.hasSigners([]sentSigner{ann, ann}) {
+		t.Error("only a list with both signers is the right one")
+	}
 }
 
 func TestHashEvent(t *testing.T) {

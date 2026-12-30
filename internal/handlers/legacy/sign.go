@@ -44,11 +44,8 @@ func answering(message string, run fiber.Handler) fiber.Handler {
 }
 
 type completeRequest struct {
-	Fields  map[string]any `json:"fields" validate:"required"` // answers by field id
-	Consent struct {
-		Version string `json:"version"`
-		Locale  string `json:"locale"`
-	} `json:"consent"` // to the text that the signer saw
+	Fields  map[string]any  `json:"fields" validate:"required"` // answers by field id
+	Consent signing.Consent `json:"consent"`                    // to the text that the signer saw
 }
 
 // Complete signs the document.
@@ -64,6 +61,7 @@ type completeRequest struct {
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
 // @Failure 410 {object} map[string]any
+// @Failure 413 {object} map[string]any "The request is larger than 6 MB"
 // @Failure 422 {object} map[string]any
 // @Router /v1/public/sign/{token}/complete [post]
 func (h *SignHandler) Complete(c fiber.Ctx) error {
@@ -75,7 +73,7 @@ func (h *SignHandler) Complete(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	in := signing.CompleteInput{Values: req.Fields, Consent: signing.Consent(req.Consent)}
+	in := signing.CompleteInput{Values: req.Fields, Consent: req.Consent}
 	return h.service.Complete(c.Context(), c.Params("token"), in, meta)
 }
 

@@ -18,6 +18,8 @@ const (
 	answersJSON = `{"name": "Ann & Bob"}`
 )
 
+var paperConsent = acceptedConsent{Version: "1", Locale: "en"}
+
 var sender = actor{Kind: string(authz.KindUser), ID: testutil.User1.ID, Name: testutil.User1.Name, Email: testutil.User1.Email}
 
 func hexSum(text string) string {
@@ -119,8 +121,9 @@ func (p *paper) sign(i int) {
 	p.t.Helper()
 
 	p.add(EventSignerOpened, p.signers[i], nil)
-	p.exec(`UPDATE signer SET status = 'signed', "values" = $2::text::json, values_sha256 = sha256(convert_to($2::text, 'UTF8')) WHERE id = $1`, p.signers[i], answersJSON)
-	p.add(EventSignerSigned, p.signers[i], signedData{ValuesSHA256: hexSum(answersJSON)})
+	p.exec(`UPDATE signer SET status = 'signed', "values" = $2::text::json, values_sha256 = sha256(convert_to($2::text, 'UTF8')), consent = $3 WHERE id = $1`,
+		p.signers[i], answersJSON, paperConsent)
+	p.add(EventSignerSigned, p.signers[i], signedData{ValuesSHA256: hexSum(answersJSON), Consent: paperConsent})
 }
 
 // completed is a document with ten events:

@@ -86,6 +86,9 @@ func (s *Service) signerLetter(ctx context.Context, tx pgx.Tx, doc *Document, p 
 		if err != nil || archived || doc.checkTurn(signer, s.opts.Now()) != nil {
 			return nil, err
 		}
+		if outdated, err := isOutdated(ctx, tx, p); err != nil || outdated {
+			return nil, err
+		}
 	}
 	token, err := currentToken(ctx, tx, signer)
 	if err != nil {

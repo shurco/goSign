@@ -74,7 +74,7 @@ func checkRepeat(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer, 
 // checkAnswers returns the answers in the form in which they are stored, or what is wrong with them
 // by field id.
 func checkAnswers(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer, values map[string]any, at time.Time) (answers []byte, faults map[string]string, err error) {
-	others, _, err := loadAnswers(ctx, tx, doc.ID, signer.ID)
+	others, err := loadOthers(ctx, tx, doc.ID, signer.ID)
 	if err != nil {
 		return nil, nil, err
 	}

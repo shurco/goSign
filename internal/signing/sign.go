@@ -96,8 +96,9 @@ func newContact(name, email string) (contact, error) {
 // SaveDraft keeps the answers so far as they are. It checks only their size, the journal says
 // nothing about it, and it does not open the document.
 func (s *Service) SaveDraft(ctx context.Context, token string, values map[string]any) error {
+	tooLarge := docform.TooLarge(values) // before the document is locked: megabytes take their time
 	return s.act(ctx, token, Meta{}, func(tx pgx.Tx, _ *Document, signer *Signer, _ entry) error {
-		if docform.TooLarge(values) {
+		if tooLarge {
 			return fieldsInvalid("The answers are too large", map[string]string{docform.AllFields: "The answers are larger than 5 MB"})
 		}
 		return saveDraft(ctx, tx, signer.ID, values)

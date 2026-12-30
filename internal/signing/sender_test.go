@@ -121,19 +121,44 @@ func TestRemind_Refused(t *testing.T) {
 	d := newDesk(t, "ann", "bob")
 	doc := d.sent("ann", "bob") // both get a link from the sender
 	ann := doc.Signers[0].ID
-	d.now = d.now.Add(time.Hour)
-
-	wantRefusal(t, d.service.Remind(t.Context(), user1, doc.ID, []string{ann}, Meta{}), 503, webutil.CodeEmailNotConfigured)
-	d.useMail(25)
-	for _, ids := range [][]string{{ann}, nil} {
-		wantRefusal(t, d.service.Remind(t.Context(), user1, doc.ID, ids, Meta{}), 409, webutil.CodeSignerNoEmail)
-	}
-	other := d.sent("ann")
+	other := d.sent("ann", "bob")
 	for _, id := range []string{other.Signers[0].ID, "no-uuid"} {
 		wantRefusal(t, d.service.Remind(t.Context(), user1, doc.ID, []string{id}, Meta{}), 404, webutil.CodeNotFound)
 	}
 	wantRefusal(t, d.service.Remind(t.Context(), user2, doc.ID, nil, Meta{}), 404, webutil.CodeNotFound)
+	for _, ids := range [][]string{{ann}, nil} {
+		wantRefusal(t, d.service.Remind(t.Context(), user1, doc.ID, ids, Meta{}), 409, webutil.CodeSignerNoEmail)
+	}
 	d.wantEvents(doc.ID, "document.created document.sent signer.invited")
+
+	d.useMail(25)
+	mailed := d.send(d.create(d.mailInput("ann", "bob")).ID)
+	d.exec(`UPDATE setting SET value = value - 'smtp_host' WHERE key = 'smtp'`)
+	d.now = d.now.Add(time.Hour)
+	wantRefusal(t, d.service.Remind(t.Context(), user1, mailed.ID, nil, Meta{}), 503, webutil.CodeEmailNotConfigured)
+	d.wantEvents(mailed.ID, "document.created document.sent signer.invited")
+}
+
+// The sender passes the link on to ann, which does not keep bob from getting his reminder.
+func TestRemind_LeavesOutLinks(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	d.useMail(25)
+	in := d.mailInput("ann", "bob")
+	in.Signers[0].Delivery, in.Signers[0].Email = "link", ""
+	in.Signers[0].Position, in.Signers[1].Position = 1, 1
+	doc := d.send(d.create(in).ID)
+	ann, bob := doc.Signers[0].ID, doc.Signers[1].ID
+	remind := func(ids ...string) error { return d.service.Remind(t.Context(), user1, doc.ID, ids, Meta{}) }
+
+	d.now = d.now.Add(remindPause)
+	wantRefusal(t, remind(ann, bob), 409, webutil.CodeSignerNoEmail)
+	ok(t, remind())
+	ok(t, d.service.Identify(t.Context(), d.token(doc, "ann"), "Ann", "ann@example.com", Meta{})) // now she gets emails
+	wantRefusal(t, remind(ann), 429, webutil.CodeTooSoon)
+	d.now = d.now.Add(remindPause)
+	ok(t, remind(ann))
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.invited signer.reminded signer.changed signer.reminded")
+	d.wantIntact(doc.ID)
 }
 
 func TestUpdateSigner_OldLinkDead(t *testing.T) {
@@ -174,6 +199,7 @@ func TestUpdateSigner_OldLinkDead(t *testing.T) {
 // The SMS about the finished document has a link that works, so it must not go to the person before.
 func TestUpdateSigner_Phone(t *testing.T) {
 	d := newDesk(t, "ann", "bob")
+	d.useMail(25)
 	in := d.mailInput("ann", "bob")
 	in.Signers[0].Phone, in.Signers[1].Phone = "+15550101", "+15550102"
 	doc := d.send(d.create(in).ID)

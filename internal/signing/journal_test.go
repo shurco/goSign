@@ -60,6 +60,15 @@ func TestAppendEvent_ForeignIDs(t *testing.T) {
 	if _, err := p.append(entry{Type: EventSignerOpened, SignerID: other.signers[0], At: p.at, Actor: sender}); err == nil {
 		t.Error("an event has the signer of another document")
 	}
+	for name, e := range map[string]entry{
+		"unknown event": {Type: "signer.unknown", SignerID: p.signers[0]}, "event without a signer": {Type: EventSignerOpened},
+		"document event with a signer": {Type: EventDocumentVoided, SignerID: p.signers[0]},
+	} {
+		e.At, e.Actor = p.at, sender
+		if _, err := p.append(e); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
 	err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
 		_, err := appendEvent(t.Context(), tx, testutil.User2.OrganizationID, p.id, entry{Type: EventDocumentVoided, At: p.at, Actor: sender})
 		return err

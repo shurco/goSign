@@ -3,6 +3,7 @@ package signing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -44,7 +45,10 @@ func checkState(status string, possible ...string) error {
 	if slices.Contains(possible, status) {
 		return nil
 	}
-	return documentErrors[status]
+	if err, known := documentErrors[status]; known {
+		return err
+	}
+	return fmt.Errorf("signing: unknown state %q of a document", status)
 }
 
 // checkOpen is checkState that also looks at the deadline.

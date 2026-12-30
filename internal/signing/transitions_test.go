@@ -40,7 +40,7 @@ func TestTransitions_Table(t *testing.T) {
 		do   func(doc *Document, role string) error
 	}{
 		{"UpdateDraft", func(doc *Document, _ string) error {
-			_, err := d.service.UpdateDraft(t.Context(), user1, doc.ID, input())
+			_, err := d.service.UpdateDraft(t.Context(), user1, d.load(doc.ID), input())
 			return err
 		}},
 		{"Send", func(doc *Document, _ string) error { return d.service.Send(t.Context(), user1, doc.ID, Meta{}) }},
@@ -196,5 +196,27 @@ func TestTransitions_Overdue(t *testing.T) {
 		}
 		d.wantStatus(doc.ID, DocumentExpired)
 		d.wantIntact(doc.ID)
+	}
+}
+
+func TestCheckState(t *testing.T) {
+	for status, want := range map[string]struct {
+		status int
+		code   string
+	}{
+		DocumentDraft:     {409, webutil.CodeNotSent},
+		DocumentSent:      {409, webutil.CodeAlreadySent},
+		DocumentCompleted: {409, webutil.CodeCompleted},
+		DocumentDeclined:  {409, webutil.CodeDeclined},
+		DocumentExpired:   {410, webutil.CodeExpired},
+		DocumentVoided:    {410, webutil.CodeVoided},
+	} {
+		wantRefusal(t, checkState(status), want.status, want.code)
+		if err := checkState(status, status); err != nil {
+			t.Errorf("%s: %v, want no error", status, err)
+		}
+	}
+	if checkState("unknown", DocumentSent) == nil {
+		t.Error("an unknown state allows everything")
 	}
 }
