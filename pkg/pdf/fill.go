@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/signintech/gopdf"
 )
@@ -82,88 +81,6 @@ func FillFields(input FillFieldsInput) ([]byte, error) {
 	var buf bytes.Buffer
 	if _, err := pdf.WriteTo(&buf); err != nil {
 		return nil, fmt.Errorf("failed to write filled PDF: %w", err)
-	}
-
-	return buf.Bytes(), nil
-}
-
-// MergeSignaturesInput input data for merging signatures
-type MergeSignaturesInput struct {
-	BasePDF    []byte
-	Signatures []SignatureInfo
-}
-
-// SignatureInfo signature information
-type SignatureInfo struct {
-	Page       int     // page number (starting from 1)
-	X          float64 // X position
-	Y          float64 // Y position
-	Width      float64
-	Height     float64
-	ImageData  []byte // signature image (PNG/JPEG)
-	SignerName string
-	Date       time.Time
-}
-
-// MergeSignatures merges signatures into PDF using gopdf
-func MergeSignatures(input MergeSignaturesInput) ([]byte, error) {
-	// If no signatures, return original
-	if len(input.Signatures) == 0 {
-		return input.BasePDF, nil
-	}
-
-	tmpInput, removeBase, err := tempPDFFile(input.BasePDF, "base")
-	if err != nil {
-		return nil, fmt.Errorf("failed to write base PDF: %w", err)
-	}
-	defer removeBase()
-
-	// Get page count
-	pageResult, err := ExtractPages(ExtractPagesInput{PDFPath: tmpInput})
-	if err != nil {
-		return nil, fmt.Errorf("failed to get page count: %w", err)
-	}
-
-	// Group signatures by page
-	signaturesByPage := make(map[int][]SignatureInfo)
-	for _, sig := range input.Signatures {
-		if sig.Page > 0 && sig.Page <= pageResult.PageCount {
-			signaturesByPage[sig.Page] = append(signaturesByPage[sig.Page], sig)
-		}
-	}
-
-	// Create new PDF with gopdf
-	pdf := gopdf.GoPdf{}
-	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-
-	// Import all pages and add signatures
-	for pageNum := 1; pageNum <= pageResult.PageCount; pageNum++ {
-		pdf.AddPage()
-		tpl := pdf.ImportPage(tmpInput, pageNum, "/MediaBox")
-		pdf.UseImportedTemplate(tpl, 0, 0, 0, 0)
-
-		// Add signatures for this page
-		if sigs, exists := signaturesByPage[pageNum]; exists {
-			for _, sig := range sigs {
-				image, err := gopdf.ImageHolderByBytes(sig.ImageData)
-				if err != nil {
-					continue
-				}
-				yPos := A4HeightPt - sig.Y - sig.Height
-				rect := &gopdf.Rect{}
-				if sig.Width > 0 && sig.Height > 0 {
-					rect.W = sig.Width
-					rect.H = sig.Height
-				}
-				_ = pdf.ImageByHolder(image, sig.X, yPos, rect)
-			}
-		}
-	}
-
-	// Write to buffer
-	var buf bytes.Buffer
-	if _, err := pdf.WriteTo(&buf); err != nil {
-		return nil, fmt.Errorf("failed to write PDF: %w", err)
 	}
 
 	return buf.Bytes(), nil

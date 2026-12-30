@@ -74,11 +74,6 @@ func (h *EmbedHandler) GetEmbedPage(c fiber.Ctx) error {
 <body>
     <iframe src="` + config.Data().AppLink("/s/"+slug) + `" allow="camera;microphone"></iframe>
     <script>
-        // Post message for communication with parent window
-        window.addEventListener('message', function(event) {
-            // Handle messages from parent window
-        });
-
         // Send events to parent window
         function notifyParent(event, data) {
             if (window.parent !== window) {
