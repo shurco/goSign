@@ -1,0 +1,128 @@
+package engine
+
+import (
+	"errors"
+
+	"github.com/klippa-app/go-pdfium/enums"
+	"github.com/klippa-app/go-pdfium/requests"
+	"github.com/klippa-app/go-pdfium/responses"
+)
+
+// Close frees a file that Open, New or Flatten made. Without it the file stays in memory until Do returns.
+func (d *Doc) Close() error {
+	if _, err := d.pdfium.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: d.ref}); err != nil {
+		return damaged("close", err)
+	}
+	return nil
+}
+
+// Flatten copies the pages into a new file and makes the annotations and the fields that a person sees part of
+// their content. It works on a copy because PDFium drops the fonts that a page inherits from the page tree when
+// it flattens the page itself. The copy gives every page its own.
+func (d *Doc) Flatten() (*Doc, error) {
+	flat, err := d.New()
+	if err != nil {
+		return nil, err
+	}
+	if err := flat.importPages(d); err != nil {
+		return nil, err
+	}
+	for page := range flat.pages {
+		if err := flat.flattenPage(page); err != nil {
+			return nil, err
+		}
+	}
+	return flat, nil
+}
+
+func (d *Doc) flattenPage(page int) error {
+	if err := d.eachAnnotation(page, d.showOrHide); err != nil {
+		return err
+	}
+	done, err := d.pdfium.FPDFPage_Flatten(&requests.FPDFPage_Flatten{
+		Page:  d.page(page),
+		Usage: requests.FPDFPage_FlattenUsageNormalDisplay,
+	})
+	if err == nil && done.Result == responses.FPDFPage_FlattenResultFail {
+		err = errors.New("no reason given")
+	}
+	if err != nil {
+		return damaged("flatten a page", err)
+	}
+	return nil
+}
+
+// showOrHide sets the flags so that PDFium flattens what a viewer shows: by itself it keeps an annotation with
+// NoView and drops every one with Invisible, which is only for types that the viewer does not know.
+func (d *Doc) showOrHide(a annotation) error {
+	flags := enums.FPDF_ANNOT_FLAG_NONE
+	if a.hidden() {
+		flags = enums.FPDF_ANNOT_FLAG_HIDDEN
+	}
+	_, err := d.pdfium.FPDFAnnot_SetFlags(&requests.FPDFAnnot_SetFlags{Annotation: a.ref, Flags: flags})
+	return err
+}
+
+// AddPage adds a page of the same size and draws a page of another file on it, then the same page of the files over
+// it. PDFium turns and moves the content, so the new page has no rotation and starts at 0, 0. Nothing else of the
+// old page comes along: no actions, links or fields.
+//
+// The page is made in a file of its own and copied from there: to write the content of a page, PDFium goes
+// through all objects of the file, and with 500 pages that takes most of a minute.
+func (d *Doc) AddPage(from *Doc, page int, over ...*Doc) error {
+	size, err := from.Size(page)
+	if err != nil {
+		return err
+	}
+	sheet, err := d.New()
+	if err != nil {
+		return err
+	}
+	created, err := d.pdfium.FPDFPage_New(&requests.FPDFPage_New{Document: sheet.ref, Width: size.W, Height: size.H})
+	if err != nil {
+		return damaged("add a page", err)
+	}
+	sheet.pages = 1
+	target := requests.Page{ByReference: &created.Page}
+	for _, layer := range append([]*Doc{from}, over...) {
+		if err := sheet.draw(target, layer, page); err != nil {
+			return damaged("draw on a page", err)
+		}
+	}
+	if _, err := d.pdfium.FPDFPage_GenerateContent(&requests.FPDFPage_GenerateContent{Page: target}); err != nil {
+		return damaged("add a page", err)
+	}
+	if err := d.importPages(sheet); err != nil {
+		return err
+	}
+	return sheet.Close()
+}
+
+// draw puts a page of another file on a page as one object.
+func (d *Doc) draw(target requests.Page, from *Doc, page int) error {
+	content, err := d.pdfium.FPDF_NewXObjectFromPage(&requests.FPDF_NewXObjectFromPage{
+		Source: from.ref, Destination: d.ref, SourcePageIndex: page,
+	})
+	if err != nil {
+		return err
+	}
+	object, err := d.pdfium.FPDF_NewFormObjectFromXObject(&requests.FPDF_NewFormObjectFromXObject{XObject: content.XObject})
+	if err != nil {
+		return err
+	}
+	if _, err := d.pdfium.FPDFPage_InsertObject(&requests.FPDFPage_InsertObject{Page: target, PageObject: object.PageObject}); err != nil {
+		return err
+	}
+	_, err = d.pdfium.FPDF_CloseXObject(&requests.FPDF_CloseXObject{XObject: content.XObject})
+	return err
+}
+
+// importPages copies all pages with everything on them behind the pages of d.
+func (d *Doc) importPages(from *Doc) error {
+	_, err := d.pdfium.FPDF_ImportPagesByIndex(&requests.FPDF_ImportPagesByIndex{Source: from.ref, Destination: d.ref, Index: d.pages})
+	if err != nil {
+		return damaged("copy the pages", err)
+	}
+	d.pages += from.pages
+	return nil
+}

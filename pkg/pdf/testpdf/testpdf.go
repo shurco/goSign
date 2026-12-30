@@ -29,6 +29,9 @@ type File struct {
 	Objects []string // the objects 4, 5 and so on; everything else can refer to them
 }
 
+// firstObject is the number of the first entry of Objects.
+const firstObject = 4
+
 // Build writes a file that has only pages.
 func Build(pages ...Page) []byte {
 	return File{Pages: pages}.Build()
