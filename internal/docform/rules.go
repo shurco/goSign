@@ -17,19 +17,54 @@ import (
 type State struct{ Visible, Required, Disabled bool }
 
 // States evaluates the rules of every field. The values are answers by field id, of the
-// types that encoding/json decodes into any. The answer of a hidden field still counts.
+// types that encoding/json decodes into any. A hidden or disabled field has no answer for
+// the rules of other fields, whatever its value is.
 func States(f Form, values map[string]any) map[string]State {
-	states := make(map[string]State, len(f.Fields))
+	e := evaluation{fields: map[string]Field{}, values: values, states: map[string]State{}}
 	for _, field := range f.Fields {
-		states[field.ID] = stateOf(field, values)
+		e.fields[field.ID] = field
 	}
-	return states
+	for _, field := range f.Fields {
+		e.visit(field)
+	}
+	return e.states
 }
 
-func stateOf(field Field, values map[string]any) State {
+type evaluation struct {
+	fields map[string]Field
+	values map[string]any
+	states map[string]State
+}
+
+// visit finds the state of the field after the states of the fields in its rules.
+func (e evaluation) visit(field Field) {
+	if _, visited := e.states[field.ID]; visited {
+		return
+	}
+	// Ends a cycle, which Check does not let through.
+	e.states[field.ID] = State{Visible: true, Required: field.Required}
+	for _, id := range field.dependsOn() {
+		if source, ok := e.fields[id]; ok {
+			e.visit(source)
+		}
+	}
+	e.states[field.ID] = e.stateOf(field)
+}
+
+func (e evaluation) answerOf(id string) any {
+	if state, ok := e.states[id]; ok && (!state.Visible || state.Disabled) {
+		return nil
+	}
+	if text, ok := e.values[id].(string); ok && strings.TrimSpace(text) == "" {
+		return ""
+	}
+	return e.values[id]
+}
+
+func (e evaluation) stateOf(field Field) State {
 	state := State{Visible: true, Required: field.Required}
 	for _, rule := range field.Rules {
-		met := rule.holds(values)
+		met := rule.holds(e.answerOf)
 		switch rule.Action {
 		case ActionShow:
 			state.Visible = met
@@ -44,8 +79,8 @@ func stateOf(field Field, values map[string]any) State {
 	return state
 }
 
-func (r Rule) holds(values map[string]any) bool {
-	met := func(c Condition) bool { return c.holds(values[c.FieldID]) }
+func (r Rule) holds(answerOf func(id string) any) bool {
+	met := func(c Condition) bool { return c.holds(answerOf(c.FieldID)) }
 	if r.Match == MatchAll {
 		return !slices.ContainsFunc(r.When, func(c Condition) bool { return !met(c) })
 	}

@@ -90,6 +90,33 @@ func TestCheck_AllProblemsAtOnce(t *testing.T) {
 	}, problemsOf(form, nil))
 }
 
+func TestCheck_Ids(t *testing.T) {
+	form := testForm(
+		placed("", "r1", TypeText), placed("", "r1", TypeText),
+		placed("twice", "r1", TypeText), placed("twice", "r2", TypeText),
+	)
+	form.Roles = append(form.Roles, Role{ID: "r2", Name: "Third"})
+
+	require.Equal(t, []found{
+		{ProblemRepeatedRole, "", "r2"},
+		{ProblemRepeatedField, "twice", ""},
+		{ProblemNoID, "", ""},
+		{ProblemNoID, "", ""},
+	}, problemsOf(form, nil))
+}
+
+func TestCheck_RuleWords(t *testing.T) {
+	broken := Rule{Action: "blink", Match: "none", When: []Condition{{FieldID: "a", Op: "matches"}, {FieldID: "a", Op: "like"}}}
+	form := testForm(placed("a", "r2", TypeText), placed("b", "r1", TypeText, showIf("a"), broken))
+
+	require.Equal(t, []found{
+		{ProblemUnknownAction, "b", ""},
+		{ProblemUnknownMatch, "b", ""},
+		{ProblemUnknownOp, "b", ""},
+		{ProblemUnknownOp, "b", ""},
+	}, problemsOf(form, nil))
+}
+
 func TestCheck_SigningOrder(t *testing.T) {
 	form := testForm(
 		placed("a", "r1", TypeText),

@@ -3,39 +3,46 @@ import { useConditions } from "@/composables/useConditions.svelte";
 import type { ConditionAction, ConditionOperator, Field, FieldCondition, FieldConditionGroup } from "@/models/template";
 import conditionCases from "../../../../../../fixtures/conditions.json";
 
+interface SharedRule {
+  action: ConditionAction;
+  match: "all" | "any";
+  when: { field_id: string; op: ConditionOperator; value: unknown }[];
+}
+
 interface SharedCase {
   name: string;
   required: boolean;
-  rules: {
-    action: ConditionAction;
-    match: "all" | "any";
-    when: { field_id: string; op: ConditionOperator; value: unknown }[];
-  }[];
+  rules: SharedRule[];
+  fields?: { id: string; rules: SharedRule[] }[];
   values: Record<string, unknown>;
   state: { visible: boolean; required: boolean; disabled: boolean };
 }
 
+function sharedField(id: string, rules: SharedRule[], required = false): Field {
+  return {
+    id,
+    type: "text",
+    name: id,
+    submitter_id: "",
+    required,
+    condition_groups: rules.map(({ action, match, when }) => ({
+      action,
+      logic: match === "all" ? "AND" : "OR",
+      conditions: when.map(({ field_id, op, value }) => ({ field_id, operator: op, value }))
+    }))
+  };
+}
+
 // The server runs the same file in internal/docform/rules_test.go.
 describe("useConditions - cases shared with the server", () => {
-  it.each(conditionCases as SharedCase[])("$name", ({ required, rules, values, state }) => {
-    const field: Field = {
-      id: "target",
-      type: "text",
-      name: "Target",
-      submitter_id: "",
-      required,
-      condition_groups: rules.map(({ action, match, when }) => ({
-        action,
-        logic: match === "all" ? "AND" : "OR",
-        conditions: when.map(({ field_id, op, value }) => ({ field_id, operator: op, value }))
-      }))
-    };
+  it.each(conditionCases as SharedCase[])("$name", ({ required, rules, fields = [], values, state }) => {
+    const all = [sharedField("target", rules, required), ...fields.map((f) => sharedField(f.id, f.rules))];
 
-    const { getFieldState } = useConditions(
-      () => [field],
+    const conditions = useConditions(
+      () => all,
       () => values
     );
-    expect(getFieldState(field)).toEqual(state);
+    expect(conditions.fieldStates.target).toEqual(state);
   });
 });
 

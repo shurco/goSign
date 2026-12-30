@@ -15,8 +15,7 @@ import (
 // it both ways until they are gone.
 
 const (
-	oldAnyMethod = "any"
-
+	oldAnyMethod      = "any"
 	defaultCells      = 6            // of the signing page
 	defaultDateFormat = "DD/MM/YYYY" // of the signing page and of the PDF
 )
@@ -52,8 +51,7 @@ func FromTemplate(t *models.Template) Form {
 }
 
 // uniqueFields repairs templates with repeated ids as dedupeFields of the browser does:
-// one field per id at the place of the first, the variant with the most areas. A field
-// without an id stays as it is.
+// one field per id at the place of the first, the variant with the most areas.
 func uniqueFields(fields []models.Field) []models.Field {
 	var unique []models.Field
 	index := map[string]int{}
@@ -190,6 +188,10 @@ func fromArea(kind string, old models.Areas) Place {
 	}
 	if kind == TypeCells {
 		place.Cells = cellCount(old)
+		// The cells may end before the area does, a place is as wide as its cells.
+		if old.CellW != nil && *old.CellW > 0 {
+			place.W = min(old.W, float64(place.Cells)**old.CellW)
+		}
 	}
 	return place
 }

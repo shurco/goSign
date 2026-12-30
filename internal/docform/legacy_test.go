@@ -153,6 +153,20 @@ func TestFromTemplate_CellCount(t *testing.T) {
 	}
 }
 
+// The old editor draws cells of cell_w and the PDF prints at that pitch.
+func TestFromTemplate_CellPitch(t *testing.T) {
+	for want, area := range map[float64]string{
+		0.35: `"w":0.4,"cell_w":0.05`, // 7 cells and a rest without borders
+		0.15: `"w":0.17,"cell_w":0.05,"cell_count":3`,
+		0.1:  `"w":0.1,"cell_w":0.05,"cell_count":3`, // never wider than the area
+		0.4:  `"w":0.4,"cell_count":3`,
+	} {
+		form := FromTemplate(oldTemplate(t, `{"id":"c","type":"cells","submitter_id":"r1","areas":[{"attachment_id":"p1",`+area+`}]}`))
+		require.InDelta(t, want, form.Fields[0].Places[0].W, 1e-9, area)
+		require.Equal(t, form, FromTemplate(ToTemplate(form)), area)
+	}
+}
+
 func TestToTemplate(t *testing.T) {
 	form := testForm(placed("s", "r2", TypeSignature))
 	form.Pages = []Page{{ID: "p1", FileID: "file1", Name: "page 1"}}

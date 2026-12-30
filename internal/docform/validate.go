@@ -61,19 +61,16 @@ func Validate(f Form, roleID string, own, others map[string]any, now time.Time) 
 				continue
 			}
 		}
-		if !isAnswer(value) {
-			clean[field.ID] = field.noAnswer()
-			continue
-		}
 		clean[field.ID] = value
-		if number, _ := own[field.ID+signatureIDSuffix].(string); field.isSignature() && signatureID.MatchString(number) {
+		number, _ := own[field.ID+signatureIDSuffix].(string)
+		if field.isSignature() && isAnswer(value) && signatureID.MatchString(number) {
 			clean[field.ID+signatureIDSuffix] = number
 		}
 	}
 	return clean, errs
 }
 
-// answers joins the answers that the rules see. The signer decides only about the fields
+// answers joins the answers that the rules see, in the form that is stored. The signer decides only about the fields
 // of their role that are not read-only.
 func (f Form) answers(roleID string, own, others map[string]any, now time.Time) map[string]any {
 	answers := map[string]any{}
@@ -89,7 +86,7 @@ func (f Form) answers(roleID string, own, others map[string]any, now time.Time) 
 				value = now.In(f.location()).Format(isoDate)
 			}
 		}
-		if value == nil {
+		if !isAnswer(value) {
 			value = field.noAnswer()
 		}
 		answers[field.ID] = value
