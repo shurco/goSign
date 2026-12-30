@@ -543,7 +543,7 @@ curl -X POST https://api.example.com/v1/settings/signing-keys/import \
   -F file=@company.p12 -F password=secret -F name="Company certificate"
 ```
 
-`name` is only for the list and can be missing. A key that was made or loaded seals from that moment. The older ones stay in the list, because the verification page recognizes the signatures by them. The password of the file is not stored. No request returns a private key.
+`name` is only for the list and can be missing. A key that was made or loaded seals from that moment. The older ones stay in the list, because the verification page recognizes the signatures by them. For a loaded key it says that this server signed only when the file is a finished document of this server, since other programs can sign with the same certificate. The password of the file is not stored. No request returns a private key.
 
 goSign replaces its own key after 10 years without asking. It does not do so for a certificate that you have loaded: when that one expires, documents are not sealed until somebody loads or makes another.
 
