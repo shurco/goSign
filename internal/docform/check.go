@@ -25,6 +25,7 @@ const (
 	ProblemAnsweredLater = "answered_later"
 	ProblemNoOptions     = "field_without_options"
 	ProblemUnplaced      = "option_without_place"
+	ProblemSameOption    = "repeated_option"
 	ProblemNoCells       = "field_without_cells"
 	ProblemLimits        = "invalid_limits"
 	ProblemDefault       = "invalid_default"
@@ -119,6 +120,14 @@ func (f Field) checkContent() []Problem {
 	case TypeRadio, TypeSelect, TypeMultiple:
 		if len(f.Options) == 0 {
 			problems = append(problems, f.problem(ProblemNoOptions, "has nothing to choose from"))
+		}
+		// The answer is a label, and a mark on the page has an id: one choice would mark both options.
+		ids, labels := map[string]bool{}, map[string]bool{}
+		for _, option := range f.Options {
+			if labels[option.Label] || option.ID != "" && ids[option.ID] {
+				problems = append(problems, f.problem(ProblemSameOption, "has the option %q twice", option.Label))
+			}
+			ids[option.ID], labels[option.Label] = true, true
 		}
 	case TypeCells:
 		if slices.ContainsFunc(f.Places, func(place Place) bool { return place.Cells < 1 }) {
