@@ -10,8 +10,8 @@
 // What comes later, as signer.notified or document.sealed, is open. The end of a journal can be cut
 // without a trace if the events there changed no state.
 //
-// VerifyChain compares the form, the signers with their roles and order, the answers, the consents and
-// the states. It does not compare the other columns: title, message and deadline of the document, and
+// VerifyChain compares the form, the signers with their roles and order, the answers, the consents, the
+// hash of the finished file and the states. It does not compare the other columns: title, message and deadline of the document, and
 // name, address, IP address, place and times of a signer. The columns are the last state for lists and
 // emails. Evidence is what the events say, except for the message and the deadline, which no event has. The
 // finished file shows nothing else.

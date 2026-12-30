@@ -79,6 +79,26 @@ func (s *Service) SealFailed(ctx context.Context, docID, reason string) error {
 	})
 }
 
+// MarkLostFiles is SealFailed for every completed document that waits for a file which nobody makes: its
+// job is dead, and the worker had no chance to say so. A worker that is killed cannot.
+func (s *Service) MarkLostFiles(ctx context.Context, reason string) error {
+	ids, err := lostFiles(ctx, s.pool, "")
+	for _, id := range ids {
+		err = errors.Join(err, s.change(ctx, func(tx pgx.Tx) (*Document, error) {
+			doc, err := lockForJob(ctx, tx, id)
+			if err != nil {
+				return nil, err
+			}
+			still, err := lostFiles(ctx, tx, id) // another worker may have been faster
+			if err != nil || len(still) == 0 {
+				return doc, err
+			}
+			return doc, doc.record(ctx, tx, s.systemEntry(EventDocumentSealFailed, reasonData{Reason: reason}))
+		}))
+	}
+	return err
+}
+
 func (s *Service) systemEntry(event string, data any) entry {
 	return entry{Type: event, At: s.opts.Now(), Actor: actor{Kind: actorSystem}, Data: data}
 }

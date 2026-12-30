@@ -19,9 +19,10 @@ const signedFiles = `SELECT count(*)::text FROM file WHERE kind = 'signed'`
 func (d *desk) publish(docID string) (published bool, err error) {
 	d.t.Helper()
 
-	return d.service.Publish(d.t.Context(), docID, Sealed{SHA256: "a hash", Fingerprint: "a certificate", Level: "B-B"},
+	sum := sha256.Sum256([]byte("finished"))
+	return d.service.Publish(d.t.Context(), docID, Sealed{SHA256: hexSum("finished"), Fingerprint: "a certificate", Level: "B-B"},
 		func(ctx context.Context, q queries.Querier) (string, error) {
-			id, sum := uuid.NewV4().String(), sha256.Sum256([]byte("finished"))
+			id := uuid.NewV4().String()
 			return id, queries.NewFileQueries(q).AddFile(ctx, user1.OrgID, queries.File{
 				ID: id, Kind: files.KindSigned, Backend: "local", Key: id, SHA256: sum[:], Size: 8, MIME: "application/pdf",
 			})
@@ -74,7 +75,7 @@ func TestPublish_Once(t *testing.T) {
 	}
 	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.opened signer.signed document.completed document.sealed")
 	const read = `SELECT concat_ws(' ', body->'actor'->>'kind', body->'data'->>'sha256', body->'data'->>'fingerprint', body->'data'->>'level') FROM document_event WHERE document_id = $1 AND type = 'document.sealed'`
-	if got := d.text(read, doc.ID); got != "system a hash a certificate B-B" {
+	if got := d.text(read, doc.ID); got != "system "+hexSum("finished")+" a certificate B-B" {
 		t.Errorf("event = %q", got)
 	}
 	d.wantIntact(doc.ID)
@@ -99,6 +100,34 @@ func TestPublish_Refused(t *testing.T) {
 	if got := d.text(`SELECT count(*)::text FROM document_event WHERE type = 'document.sealed'`); got != "0" {
 		t.Errorf("%s events, want none", got)
 	}
+}
+
+// Whoever puts another file in the place of the sealed one, or takes it away, breaks the chain.
+func TestChain_File(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.signed()
+	wantBroken := func(step string, at int) {
+		t.Helper()
+		report, err := d.service.VerifyChain(t.Context(), user1.OrgID, doc.ID)
+		if err != nil || report.OK || report.BrokenAt != at || report.Reason != ReasonFile {
+			t.Errorf("%s: %+v, %v, want a break at %d with %q", step, report, err, at, ReasonFile)
+		}
+	}
+	d.exec(`UPDATE document SET file_id = $2 WHERE id = $1`, doc.ID, d.page)
+	wantBroken("a file without an event", 6)
+	d.exec(`UPDATE document SET file_id = NULL WHERE id = $1`, doc.ID)
+	d.wantIntact(doc.ID)
+
+	d.seal(doc.ID)
+	sealed := d.load(doc.ID).FileID
+	d.wantIntact(doc.ID)
+	d.exec(`UPDATE document SET file_id = $2 WHERE id = $1`, doc.ID, d.page)
+	wantBroken("another file", 7)
+	d.exec(`UPDATE document SET file_id = NULL WHERE id = $1`, doc.ID)
+	wantBroken("no file", 7)
+	d.exec(`UPDATE document SET file_id = $2 WHERE id = $1`, doc.ID, sealed)
+	d.exec(`UPDATE file SET sha256 = sha256('forged') WHERE id = $1`, sealed)
+	wantBroken("another hash of the file", 7)
 }
 
 func TestSealFailed(t *testing.T) {

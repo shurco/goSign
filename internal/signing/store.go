@@ -115,6 +115,27 @@ func markSealed(ctx context.Context, tx pgx.Tx, docID, fileID string) (bool, err
 	return tag.RowsAffected() == 1, err
 }
 
+// lostFiles returns the completed documents without a file that have neither a job to make it nor an event
+// that says why there is none. An event counts if it is later than the last start of a job: somebody may
+// have asked again after it. With an id it looks only at this document.
+//
+// ponytail: reads all rows of document. A partial index if there are millions of them.
+func lostFiles(ctx context.Context, q queries.Querier, docID string) ([]string, error) {
+	rows, err := q.Query(ctx, `
+		SELECT d.id::text
+		FROM document d CROSS JOIN LATERAL (
+			SELECT coalesce(bool_or(status IN ('queued', 'running')), false) AS open, coalesce(max(run_at), '-infinity') AS last
+			FROM job WHERE kind = $1 AND payload->>'document_id' = d.id::text
+		) seal
+		WHERE d.status = 'completed' AND d.file_id IS NULL AND ($2 = '' OR d.id::text = $2) AND NOT seal.open
+			AND NOT EXISTS (SELECT 1 FROM document_event WHERE document_id = d.id AND type = $3 AND at >= seal.last)
+	`, jobs.KindDocumentSeal, docID, EventDocumentSealFailed)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // saveContact stores what the signer has typed. Who gives an address of their own gets emails from then on.
 func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
 	_, err := tx.Exec(ctx, `

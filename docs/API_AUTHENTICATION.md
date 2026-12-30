@@ -559,13 +559,13 @@ goSign replaces its own key after 10 years without asking. It does not do so for
 
 `GET /v1/documents/:id/events` returns every step of a document in `items`: what happened, when (in UTC), who did it and from which IP address. If a request came with an API key, `actor.key_id` has the id of the key, also after the key was deleted. Rows are only added. The database refuses to change or delete one.
 
-Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and consents, and the state of the document. The result is in `chain`:
+Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and consents, the finished PDF, and the state of the document. The result is in `chain`:
 
 ```json
 {"ok": false, "events": 7, "head": "", "broken_at": 6, "reason": "hash"}
 ```
 
-`broken_at` is the number of the event that does not fit, and `reason` says why. For the two states `broken_at` is the last event. A chain without a break has `"ok": true` and the last hash in `head`.
+`broken_at` is the number of the event that does not fit, and `reason` says why. For the two states, and for a PDF that is missing or has no event, `broken_at` is the last event. A chain without a break has `"ok": true` and the last hash in `head`.
 
 | `reason` | Meaning |
 | --- | --- |
@@ -576,6 +576,7 @@ Each event has a SHA-256 hash over its own text and the hash of the event before
 | `signers` | The signers, their roles or their order are not the ones the document was sent to |
 | `values` | The answers are not the ones that were signed |
 | `consent` | The consent is not the one that was given |
+| `file` | The finished PDF is not the one that was sealed, it is missing after `document.sealed`, or it is there without this event |
 | `document_status`, `signer_status` | The state does not follow from the events |
 
 This finds a change that somebody made in the database past goSign. It does not find everything:
@@ -587,7 +588,7 @@ This finds a change that somebody made in the database past goSign. It does not 
 
 ### The Finished PDF
 
-After the last signature the worker makes the PDF. Everything on its page of signatures comes from the journal and from the form that was sent, so a changed title, name, address, place or time in the tables does not get into it. The page has the number and the hash of `document.completed`. The PDF is sealed with the key of the organization, so the seal covers that hash too, and with it the journal up to this event. Later events are open.
+After the last signature the worker makes the PDF. Everything on its page of signatures comes from the journal and from the form that was sent, so a changed title, name, address, place or time in the tables does not get into it. The page has the number and the hash of `document.completed`. The PDF is sealed with the key of the organization, so the seal covers that hash too, and with it the journal up to this event. Later events are open. For `document.sealed` the server compares the hash in the event with the one of the stored PDF, and a download compares that one with the PDF itself.
 
 Two events follow `document.completed`:
 
@@ -601,7 +602,7 @@ Two events follow `document.completed`:
 | `signing_key_expired` | The certificate that the organization has loaded has expired. The worker does not try again |
 | `too_large` | The PDF would have more than 50 MB or 600 pages. The worker does not try again |
 | `timestamp_failed` | The time service did not answer, or answered wrong, in all attempts |
-| `failed` | Something else. The administrator of the server finds the error in `GET /v1/server/jobs` |
+| `failed` | Something else, also a worker that was stopped by force during its last attempt. The administrator of the server finds the error in `GET /v1/server/jobs` |
 
 `POST /v1/documents/:id/seal` starts the work again. It answers `202`, and `sealed` in `GET /v1/documents/:id` becomes `true` when the PDF is there.
 
