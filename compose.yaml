@@ -11,10 +11,9 @@ networks:
 volumes:
   postgres_data: {}
   redis_data: {}
-  gosign_files: {} # the files of organizations: the server writes them, the worker reads them
+  gosign_files: {} # the files of organizations: the server and the worker write and read them
   gosign_lc_tmp: {}
   gosign_base: {}
-  gosign_assets: {}
 
 x-logging: &default-logging
   driver: json-file
@@ -138,7 +137,6 @@ services:
       - gosign_files:/app/lc_files
       - gosign_lc_tmp:/app/lc_tmp
       - gosign_base:/app/base
-      - gosign_assets:/app/assets
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/health || exit 1"]
       interval: 10s

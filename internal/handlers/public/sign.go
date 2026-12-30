@@ -3,7 +3,7 @@ package handlers
 import (
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -23,12 +23,12 @@ type GeoLocator interface {
 // an unknown one gets the same 404 from every route, whatever else is wrong with the request.
 type SignHandler struct {
 	service *signing.Service
-	files   *services.CompletedDocumentBuilder
+	files   *files.Store
 	geo     GeoLocator
 }
 
 // NewSignHandler creates the handler.
-func NewSignHandler(service *signing.Service, files *services.CompletedDocumentBuilder, geo GeoLocator) *SignHandler {
+func NewSignHandler(service *signing.Service, files *files.Store, geo GeoLocator) *SignHandler {
 	return &SignHandler{service: service, files: files, geo: geo}
 }
 
@@ -195,7 +195,7 @@ func (h *SignHandler) Decline(c fiber.Ctx) error {
 
 // File returns the finished PDF
 // @Summary Download the finished document
-// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed, and for a document that was declined, expired or voided.
+// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file, and for a document that was declined, expired or voided.
 // @Tags sign
 // @Produce application/pdf
 // @Param token path string true "Token of the link"
@@ -208,11 +208,7 @@ func (h *SignHandler) File(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	path, err := h.files.EnsureCompletedPDF(c.Context(), view.DocumentID)
-	if err != nil {
-		return err
-	}
-	return c.Download(path)
+	return view.Finished.Serve(c, h.files)
 }
 
 func (h *SignHandler) view(c fiber.Ctx) (*signing.View, error) {

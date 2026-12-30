@@ -482,7 +482,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
-| `file_not_ready` | Finished PDF: somebody still has to sign, or the document was declined, expired or voided |
+| `file_not_ready` | Finished PDF: the worker is making it, somebody still has to sign, or the document was declined, expired or voided. The message tells which |
 | `fields_invalid` | Sending: the form or the signers are not complete, or a text of the author has no room in its place. Signing: answers are missing, wrong or too long for their place in the document. `data.fields` has a text by the id of each field |
 | `consent_required` | Signing without consent to a known version of the text |
 | `name_required` | Signing without a name. The signer gives it with `POST /v1/sign/:token/identify` |
@@ -490,7 +490,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `already_signed` | The signer has signed. The same answers a second time are a success |
 | `already_identified` | The sender has given the name and the email address of the signer |
 | `not_sent`, `already_sent` | The document is still a draft, or no longer one |
-| `completed`, `declined`, `expired`, `voided` | The document has ended this way |
+| `completed`, `declined`, `expired`, `voided` | The document has ended this way. For `POST /v1/documents/:id/seal`, `completed` means that the finished PDF is already there |
 | `too_soon` | Reminder: the signer was invited or reminded less than 5 minutes ago |
 | `signer_no_email` | Reminder: the signer has no email address, or gets the link from the sender |
 | `draft_changed` | Sending or changing a draft: somebody else has changed it at the same moment |
@@ -584,7 +584,26 @@ This finds a change that somebody made in the database past goSign. It does not 
 - The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
 - The name, email address, IP address, place and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
 - The message and the deadline are in no event, so a change of them stays unknown.
-- The page of signatures in the PDF is printed from the tables, so it can show a changed title, name, address, place or time.
+
+### The Finished PDF
+
+After the last signature the worker makes the PDF. Everything on its page of signatures comes from the journal and from the form that was sent, so a changed title, name, address, place or time in the tables does not get into it. The page has the number and the hash of `document.completed`. The PDF is sealed with the key of the organization, so the seal covers that hash too, and with it the journal up to this event. Later events are open.
+
+Two events follow `document.completed`:
+
+- `document.sealed`: the PDF is there. `data` has its SHA-256 (`sha256`), the `fingerprint` of the certificate and the `level` of the seal: `B-T` with a [time service](#time-service), `B-B` without one.
+- `document.seal_failed`: the worker has given up. `data.reason` says why.
+
+| `reason` | Meaning |
+| --- | --- |
+| `page_changed` | A page is not the one that was sent. The worker does not try again |
+| `journal_broken` | The journal does not fit the document. The worker does not try again |
+| `signing_key_expired` | The certificate that the organization has loaded has expired. The worker does not try again |
+| `too_large` | The PDF would have more than 50 MB or 600 pages. The worker does not try again |
+| `timestamp_failed` | The time service did not answer, or answered wrong, in all attempts |
+| `failed` | Something else. The administrator of the server finds the error in `GET /v1/server/jobs` |
+
+`POST /v1/documents/:id/seal` starts the work again. It answers `202`, and `sealed` in `GET /v1/documents/:id` becomes `true` when the PDF is there.
 
 ## Email Verification
 

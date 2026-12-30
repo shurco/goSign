@@ -189,7 +189,7 @@ func TestOverlay_Styles(t *testing.T) {
 		t.Errorf("widths = %g, %g, %g, %g, want the second and the last larger", words[0].W, words[1].W, words[2].W, words[3].W)
 	}
 	for i, isItalic := range []bool{false, false, true, true} {
-		layer, err := drawLayer(on(values, fields[i]), "p", letter, nil)
+		layer, err := drawLayer(on(values, fields[i]), "p", letter, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -22,7 +22,6 @@ import (
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/internal/worker/handlers"
 )
 
 // accessApp is the app of the server with its database, and who sends the requests.
@@ -126,10 +125,11 @@ func (a accessApp) useMail(t *testing.T) *mailbox.Mailbox {
 	return mailbox.Use(t, a.pool, nil)
 }
 
-// runJobs runs the jobs that are due, for a test without a mail server.
+// runJobs runs the jobs that are due, for a test without a mail server. After the last signature this
+// makes the finished file, and the emails about it are due in the next run.
 func (a accessApp) runJobs(t *testing.T) {
 	t.Helper()
-	handlers.Register()
+	mailbox.Register(t, a.pool)
 	jobs.RunDue(t.Context(), a.pool, time.Now())
 }
 

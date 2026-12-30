@@ -1,32 +1,20 @@
 package server
 
 import (
-	"bytes"
-	"encoding/binary"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
-	"github.com/skip2/go-qrcode"
-
-	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
-// appWithFiles is an app that builds finished PDFs.
+// appWithFiles is an app that has the files of the fixtures.
 func appWithFiles(t *testing.T) accessApp {
 	t.Helper()
 
 	useFixtureFiles(t)
-	d := testDeps(t)
-	files, err := assets.EnsureOnDisk(t.TempDir())
-	if err != nil {
-		t.Fatalf("assets: %v", err)
-	}
-	d.assetsDir = files.Dir
-	return accessApp{App: newApp(d), pool: d.pool}
+	return newAccessApp(t)
 }
 
 // assertQR looks for the QR code in the PDF of a document. It leads to the page that checks the
@@ -35,28 +23,9 @@ func assertQR(t *testing.T, name string, pdf answer, documentID string) {
 	t.Helper()
 
 	address := testAppURL + "/verify?document=" + documentID
-	if pdf.status != http.StatusOK || !strings.HasPrefix(pdf.body, "%PDF") || !strings.Contains(pdf.body, qrPixels(t, address)) {
+	if pdf.status != http.StatusOK || !strings.HasPrefix(pdf.body, "%PDF") || !testpdf.HasQR(t, []byte(pdf.body), address) {
 		t.Errorf("%s: %d %.10q, want a PDF with a QR code of %s", name, pdf.status, pdf.body, address)
 	}
-}
-
-// qrPixels is the QR code of the address as a PDF stores it: compressed as in the PNG.
-func qrPixels(t *testing.T, address string) string {
-	t.Helper()
-
-	picture, err := qrcode.Encode(address, qrcode.Medium, 256)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pixels []byte
-	for chunks := picture[8:]; len(chunks) > 0; {
-		size := binary.BigEndian.Uint32(chunks)
-		if bytes.Equal(chunks[4:8], []byte("IDAT")) {
-			pixels = append(pixels, chunks[8:8+size]...)
-		}
-		chunks = chunks[12+size:]
-	}
-	return string(pixels)
 }
 
 // A signer has no account: every link outside the web app must lead to the page of the signer.
@@ -72,6 +41,7 @@ func TestPublicLinks(t *testing.T) {
 		t.Errorf("email of update: %q %q, want %s", m.Subject, m.Text, page)
 	}
 	app.signAll(t, doc)
+	app.runJobs(t)
 	if m := mail.One(t, "signer@example.com"); m.Link(t, "/s/") != slug {
 		t.Errorf("email of the finished document: %q, want %s", m.Text, page)
 	}
@@ -110,6 +80,7 @@ func TestPublicLinks_OnePDF(t *testing.T) {
 	admin := as(t, testutil.AdminUser, "")
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)
 	app.signAll(t, doc)
+	app.runJobs(t)
 	first := app.send(t, admin, http.MethodGet, "/v1/signing-links/"+doc.ID+"/document", "")
 	app.exec(t, `UPDATE template SET name = 'Changed after signing'`)
 
@@ -119,9 +90,7 @@ func TestPublicLinks_OnePDF(t *testing.T) {
 			t.Errorf("%s: %d, the same file = %t", id, got.status, got.body == first.body)
 		}
 	}
-	if files, err := os.ReadDir(appdir.LcSigned()); err != nil || len(files) != 1 {
-		t.Errorf("finished files = %v, %v, want one", files, err)
-	}
+	app.assertFinishedFiles(t, 1)
 	for _, path := range []string{"/v1/signing-links/abc", "/v1/signing-links/abc/document"} {
 		app.assert(t, admin, http.MethodGet, path, "", http.StatusNotFound, "not_found")
 	}

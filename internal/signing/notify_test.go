@@ -73,6 +73,7 @@ func TestNotify_ArchivedOrganization(t *testing.T) {
 	post.want(0) // no invitation
 	ok(t, d.complete(doc, "ann", "Ann"))
 	ok(t, d.complete(doc, "bob", "Bob"))
+	d.seal(doc.ID)
 	post.want(0, "ann@example.com"+finished, "bob@example.com"+finished, testutil.User1.Email+finished)
 }
 
@@ -171,6 +172,7 @@ func TestNotify_Completed(t *testing.T) {
 		for _, role := range []string{"ann", "bob", "eve"} {
 			ok(t, d.complete(doc, role, role))
 		}
+		d.seal(doc.ID)
 	}
 
 	complete(user1, "ann@example.com")
@@ -241,6 +243,7 @@ func TestNotify_NotConfigured(t *testing.T) {
 		t.Errorf("log before the end = %s", log)
 	}
 	ok(t, d.complete(doc, "bob", "Bob"))
+	d.seal(doc.ID)
 	line := log.String()
 	if strings.Count(line, "\n") != 1 || !strings.Contains(line, doc.ID) || !strings.Contains(line, `"people":3`) {
 		t.Errorf("log = %s, want one line with the document, for two signers and the author", line)

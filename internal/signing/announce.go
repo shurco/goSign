@@ -1,10 +1,10 @@
 package signing
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +23,14 @@ const (
 	templateExpired    = "expired"
 	templateSMS        = "sms" // the SMS about a completed document
 )
+
+// authorTemplates are the emails to the author. Nobody hears that a document is completed before its
+// file is there.
+var authorTemplates = map[string]string{
+	EventDocumentSealed:   templateCompleted,
+	EventDocumentDeclined: templateDeclined,
+	EventDocumentExpired:  templateExpired,
+}
 
 // news is an event that other people and systems have not been told yet.
 type news struct {
@@ -73,7 +81,8 @@ func announce(ctx context.Context, tx pgx.Tx, doc *Document, can channels) (skip
 // webhookEvent has only ids and the new state, of the document or of the signer: the data in the
 // journal has names, addresses and reasons.
 func webhookEvent(orgID string, event Event) jobs.WebhookEvent {
-	data := map[string]any{"document_id": event.DocumentID, "status": effects[event.Type].to}
+	status := cmp.Or(effects[event.Type].to, DocumentCompleted) // only document.sealed has none of its own
+	data := map[string]any{"document_id": event.DocumentID, "status": status}
 	if event.SignerID != "" {
 		data["signer_id"], data["status"] = event.SignerID, effects[event.Type].signerTo
 	}
@@ -101,7 +110,7 @@ func (d *Document) messages(n news, can channels) (messages []jobs.SigningNotify
 		}
 	case EventSignerReminded:
 		add(templateReminder, n.SignerID)
-	case EventDocumentCompleted:
+	case EventDocumentSealed:
 		for _, signer := range d.Signers {
 			hasEmail, hasPhone := signer.Email != "", signer.Phone != ""
 			if hasEmail && can.mail {
@@ -116,8 +125,7 @@ func (d *Document) messages(n news, can channels) (messages []jobs.SigningNotify
 		}
 	}
 
-	template := strings.TrimPrefix(n.Type, "document.")
-	if slices.Contains([]string{templateCompleted, templateDeclined, templateExpired}, template) && d.CreatedBy != "" {
+	if template, found := authorTemplates[n.Type]; found && d.CreatedBy != "" {
 		if can.mail {
 			add(template, "")
 		} else {

@@ -20,6 +20,7 @@ type paper struct {
 	Title      string  `json:"title"`
 	Message    string  `json:"message"`
 	Status     string  `json:"status"`
+	Sealed     bool    `json:"sealed"`
 	TemplateID *string `json:"template_id"`
 	ExpiresAt  *string `json:"expires_at"`
 	Form       *struct {

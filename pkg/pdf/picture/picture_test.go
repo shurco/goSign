@@ -47,7 +47,7 @@ func TestDraw_Kinds(t *testing.T) {
 			pdf := new(gopdf.GoPdf)
 			pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 			pdf.AddPage()
-			if err := Draw(pdf, data, 10, 10, 100, 100); err != nil {
+			if err := Draw(pdf, data, 10, 10, 100, 100, nil); err != nil {
 				t.Fatal(err)
 			}
 			file, err := pdf.GetBytesPdfReturnErr()
@@ -62,7 +62,7 @@ func TestDraw_NoPicture(t *testing.T) {
 	pdf := new(gopdf.GoPdf)
 	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 	pdf.AddPage()
-	if err := Draw(pdf, []byte("text"), 0, 0, 10, 10); err == nil {
+	if err := Draw(pdf, []byte("text"), 0, 0, 10, 10, nil); err == nil {
 		t.Error("no error")
 	}
 }
@@ -105,7 +105,7 @@ func TestDraw_Shrinks(t *testing.T) {
 			pdf := new(gopdf.GoPdf)
 			pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 			pdf.AddPage()
-			if err := Draw(pdf, tc.data, 10, 10, tc.w, tc.h); err != nil {
+			if err := Draw(pdf, tc.data, 10, 10, tc.w, tc.h, nil); err != nil {
 				t.Fatal(err)
 			}
 			file, err := pdf.GetBytesPdfReturnErr()
@@ -124,6 +124,48 @@ func TestDraw_Shrinks(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A stamp can stand on every page.
+func TestDraw_Cache(t *testing.T) {
+	var large, other bytes.Buffer
+	for out, img := range map[*bytes.Buffer]image.Image{&large: halfNoise(900, 450), &other: halfNoise(800, 400)} {
+		if err := png.Encode(out, img); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cache := Cache{}
+	draw := func(data []byte, width float64, want int) {
+		t.Helper()
+		pdf := new(gopdf.GoPdf)
+		pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
+		pdf.AddPage()
+		if err := Draw(pdf, data, 10, 10, width, 100, cache); err != nil {
+			t.Fatal(err)
+		}
+		if len(cache) != want {
+			t.Errorf("%d pictures are kept, want %d", len(cache), want)
+		}
+	}
+	draw(large.Bytes(), 150, 1)
+	for key := range cache {
+		cache[key] = other.Bytes() // shows that the second place takes what is kept
+	}
+	pdf := new(gopdf.GoPdf)
+	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
+	pdf.AddPage()
+	if err := Draw(pdf, large.Bytes(), 50, 50, 150, 100, cache); err != nil {
+		t.Fatal(err)
+	}
+	file, err := pdf.GetBytesPdfReturnErr()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := testpdf.Pictures(t, file)[0].Bounds().Size(); got != image.Pt(800, 400) {
+		t.Errorf("picture = %v, want the kept one", got)
+	}
+	draw(large.Bytes(), 100, 2)
+	draw(other.Bytes(), 150, 3)
 }
 
 func TestShrink_Mean(t *testing.T) {

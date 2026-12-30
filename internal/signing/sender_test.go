@@ -217,7 +217,7 @@ func TestUpdateSigner_Phone(t *testing.T) {
 	}
 
 	doc = d.load(doc.ID)
-	messages, _ := doc.messages(news{Event: Event{Type: EventDocumentCompleted}}, channels{mail: true, sms: true})
+	messages, _ := doc.messages(news{Event: Event{Type: EventDocumentSealed}}, channels{mail: true, sms: true})
 	if len(messages) != 3 || slices.ContainsFunc(messages, func(m jobs.SigningNotify) bool { return m.Template == templateSMS }) {
 		t.Errorf("messages = %+v, want emails to the signers and the author, and no SMS", messages)
 	}

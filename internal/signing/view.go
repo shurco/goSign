@@ -21,6 +21,7 @@ type View struct {
 	Title          string
 	Sender         string // the name of the organization
 	Signer         Signer
+	Finished       Finished `json:"-"` // for the download
 
 	Message   string
 	Locale    string
@@ -46,7 +47,7 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 	now := s.opts.Now()
 	view := &View{
 		DocumentID: doc.ID, Status: doc.Status, Title: doc.Title, Sender: sender.Name,
-		Signer: Signer{Status: signer.Status},
+		Signer: Signer{Status: signer.Status}, Finished: doc.Finished(),
 	}
 	if doc.overdue(now) {
 		view.Status = DocumentExpired

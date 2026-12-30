@@ -32,6 +32,7 @@ func TestEndToEnd(t *testing.T) {
 		app.assertSigner(t, role+" opens", links[role], http.MethodPost, "/open", "", http.StatusOK, "")
 		assertAnswer(t, role+" signs", app.signAnswer(t, links[role], role, "Answer of "+role), http.StatusOK, "")
 	}
+	app.runJobs(t) // makes the file
 	app.assertRecipients(t, "completed", mail.Run(t), "ann@example.com", "bob@example.com", "sender@example.com")
 
 	if got := app.paper(t, sender, doc.ID); got.Status != "completed" || got.Signers[0].State != "signed" || got.Signers[1].State != "signed" {

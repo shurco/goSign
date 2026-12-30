@@ -18,7 +18,6 @@ import (
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/pdf/engine"
@@ -28,12 +27,11 @@ import (
 // deps is what the app needs from outside. Run fills it from the environment,
 // tests from a test database.
 type deps struct {
-	cfg       *config.Config
-	pool      *pgxpool.Pool
-	worker    workerv1.WorkerServiceClient // nil disables worker-backed features
-	files     *files.Store
-	engine    *engine.Engine
-	assetsDir string // fonts and images for certificate rendering
+	cfg    *config.Config
+	pool   *pgxpool.Pool
+	worker workerv1.WorkerServiceClient // nil disables worker-backed features
+	files  *files.Store
+	engine *engine.Engine
 }
 
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
@@ -65,13 +63,6 @@ func newApp(d deps) *fiber.App {
 	middleware.Fiber(app, logging.Log, d.cfg)
 	routes.SiteRoutes(app, public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool)))
 
-	// Completed document builder (filesystem-backed cache).
-	completedDoc := &services.CompletedDocumentBuilder{
-		Pool:      d.pool,
-		PagesDir:  appdir.LcPages(),
-		SignedDir: appdir.LcSigned(),
-		AssetsDir: d.assetsDir,
-	}
 	documentQueries := &queries.DocumentQueries{Pool: d.pool}
 	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL})
 
@@ -88,12 +79,12 @@ func newApp(d deps) *fiber.App {
 	// Initialize email template queries
 	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: d.pool}
 
-	signHandler := public.NewSignHandler(signingService, completedDoc, geoLocator)
+	signHandler := public.NewSignHandler(signingService, d.files, geoLocator)
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
-		Documents:      api.NewDocumentHandler(signingService, documentQueries, completedDoc),
-		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, completedDoc),
+		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files),
+		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, d.files),
 		Templates:      api.NewTemplateHandler(templateQueries, pdfimport.New(d.pool, d.files, d.engine), d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),

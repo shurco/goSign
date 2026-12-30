@@ -1,6 +1,7 @@
 package files
 
 import (
+	"mime"
 	"slices"
 
 	"github.com/gofiber/fiber/v3"
@@ -15,8 +16,9 @@ func Serve(c fiber.Ctx, data []byte, f File, name string) error {
 	// The web app may live on another origin than the API.
 	c.Set("Cross-Origin-Resource-Policy", "cross-origin")
 	if !slices.Contains(pictures, f.MIME) {
-		c.Attachment(name)
+		// Attachment of Fiber writes a plus for a space.
+		c.Set(fiber.HeaderContentDisposition, mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	}
-	c.Set(fiber.HeaderContentType, f.MIME) // after Attachment, which takes the type from the name
+	c.Set(fiber.HeaderContentType, f.MIME)
 	return c.Send(data)
 }

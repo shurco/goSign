@@ -50,7 +50,7 @@ func TestFit_SameAsRender(t *testing.T) {
 			if (faults["f"] == "") != tc.fits || len(faults) > 1 {
 				t.Errorf("faults = %q, fits = %t", faults, tc.fits)
 			}
-			if (err == nil) != tc.fits || err != nil && !errors.Is(err, errNoRoom) {
+			if (err == nil) != tc.fits || err != nil && !errors.Is(err, ErrNoRoom) {
 				t.Errorf("render: %v, fits = %t", err, tc.fits)
 			}
 		})

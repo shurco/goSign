@@ -109,6 +109,12 @@ func markFinished(ctx context.Context, tx pgx.Tx, docID, status string, at time.
 	return err
 }
 
+// markSealed gives the document its finished file. It gives false if the document has one.
+func markSealed(ctx context.Context, tx pgx.Tx, docID, fileID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE document SET file_id = $2 WHERE id = $1 AND file_id IS NULL`, docID, fileID)
+	return tag.RowsAffected() == 1, err
+}
+
 // saveContact stores what the signer has typed. Who gives an address of their own gets emails from then on.
 func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
 	_, err := tx.Exec(ctx, `
@@ -150,9 +156,10 @@ func isOutdated(ctx context.Context, tx pgx.Tx, p jobs.SigningNotify) (outdated 
 	return outdated, err
 }
 
-// loadOthers reads the answers of the other signers who have signed, all in one map.
+// loadOthers reads the answers of the other signers who have signed, all in one map. Without an id it
+// reads those of all.
 func loadOthers(ctx context.Context, q queries.Querier, docID, signerID string) (map[string]any, error) {
-	rows, err := q.Query(ctx, `SELECT "values" FROM signer WHERE document_id = $1 AND id <> $2 AND status = 'signed'`, docID, signerID)
+	rows, err := q.Query(ctx, `SELECT "values" FROM signer WHERE document_id = $1 AND id IS DISTINCT FROM NULLIF($2, '')::uuid AND status = 'signed'`, docID, signerID)
 	if err != nil {
 		return nil, err
 	}

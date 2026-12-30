@@ -1,0 +1,161 @@
+package signing
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"testing"
+	"uuid"
+
+	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+const signedFiles = `SELECT count(*)::text FROM file WHERE kind = 'signed'`
+
+// publish gives the document a file as the worker does, only without bytes.
+func (d *desk) publish(docID string) (published bool, err error) {
+	d.t.Helper()
+
+	return d.service.Publish(d.t.Context(), docID, Sealed{SHA256: "a hash", Fingerprint: "a certificate", Level: "B-B"},
+		func(ctx context.Context, q queries.Querier) (string, error) {
+			id, sum := uuid.NewV4().String(), sha256.Sum256([]byte("finished"))
+			return id, queries.NewFileQueries(q).AddFile(ctx, user1.OrgID, queries.File{
+				ID: id, Kind: files.KindSigned, Backend: "local", Key: id, SHA256: sum[:], Size: 8, MIME: "application/pdf",
+			})
+		})
+}
+
+func (d *desk) seal(docID string) {
+	d.t.Helper()
+
+	if published, err := d.publish(docID); err != nil || !published {
+		d.t.Fatalf("publish = %t, %v", published, err)
+	}
+}
+
+// signed is a completed document of ann.
+func (d *desk) signed() *Document {
+	d.t.Helper()
+
+	doc := d.sent("ann")
+	ok(d.t, d.complete(doc, "ann", "Ann"))
+	return d.load(doc.ID)
+}
+
+func (d *desk) sealJobs() string {
+	d.t.Helper()
+
+	return d.text(`SELECT coalesce(string_agg(payload->>'document_id', ' '), '') FROM job WHERE kind = $1`, jobs.KindDocumentSeal)
+}
+
+func TestPublish_Once(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.signed()
+	if got := d.sealJobs(); got != doc.ID {
+		t.Errorf("jobs for %q, want one for the completed document", got)
+	}
+	d.seal(doc.ID)
+	first := d.load(doc.ID)
+	if first.FileID == "" || first.Status != DocumentCompleted || !first.FinishedAt.Equal(*doc.FinishedAt) {
+		t.Errorf("document = %+v, want the file and no other change", first)
+	}
+
+	if published, err := d.publish(doc.ID); err != nil || published {
+		t.Errorf("second file: published = %t, %v", published, err)
+	}
+	if got := d.load(doc.ID).FileID; got != first.FileID {
+		t.Errorf("file = %s, want the first one %s", got, first.FileID)
+	}
+	if got := d.text(signedFiles); got != "1" {
+		t.Errorf("%s finished files, want 1", got)
+	}
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.opened signer.signed document.completed document.sealed")
+	const read = `SELECT concat_ws(' ', body->'actor'->>'kind', body->'data'->>'sha256', body->'data'->>'fingerprint', body->'data'->>'level') FROM document_event WHERE document_id = $1 AND type = 'document.sealed'`
+	if got := d.text(read, doc.ID); got != "system a hash a certificate B-B" {
+		t.Errorf("event = %q", got)
+	}
+	d.wantIntact(doc.ID)
+}
+
+// Nothing stays if the file cannot be stored, or if the document has no turn for a file.
+func TestPublish_Refused(t *testing.T) {
+	d := newDesk(t, "ann")
+	done, open := d.signed(), d.sent("ann")
+
+	broken := errors.New("the disk is full")
+	_, err := d.service.Publish(t.Context(), done.ID, Sealed{}, func(context.Context, queries.Querier) (string, error) { return "", broken })
+	if !errors.Is(err, broken) {
+		t.Errorf("error = %v, want the one of the storage", err)
+	}
+	if published, err := d.publish(open.ID); err == nil || published {
+		t.Errorf("a document that is not completed: published = %t, %v", published, err)
+	}
+	if got := d.text(signedFiles); got != "0" || d.load(done.ID).FileID != "" {
+		t.Errorf("%s finished files, want none", got)
+	}
+	if got := d.text(`SELECT count(*)::text FROM document_event WHERE type = 'document.sealed'`); got != "0" {
+		t.Errorf("%s events, want none", got)
+	}
+}
+
+func TestSealFailed(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.signed()
+	ok(t, d.service.SealFailed(t.Context(), doc.ID, "timestamp_failed"))
+	ok(t, d.service.SealFailed(t.Context(), doc.ID, "failed"))
+	d.seal(doc.ID)
+	ok(t, d.service.SealFailed(t.Context(), doc.ID, "failed")) // another job was faster
+
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.opened signer.signed document.completed "+
+		"document.seal_failed document.seal_failed document.sealed")
+	if got := d.text(`SELECT body->>'data' FROM document_event WHERE document_id = $1 AND seq = 7`, doc.ID); got != `{"reason":"timestamp_failed"}` {
+		t.Errorf("data = %s", got)
+	}
+	d.wantWebhooks(doc.ID, "document.created:1 document.sent:2 signer.opened:4 signer.signed:5 document.completed:6 document.sealed:9")
+	d.wantIntact(doc.ID)
+}
+
+func TestSeal_Reseal(t *testing.T) {
+	d := newDesk(t, "ann")
+	open, doc := d.sent("ann"), d.signed()
+	wantRefusal(t, d.service.Reseal(t.Context(), user1, open.ID), 409, webutil.CodeFileNotReady)
+	wantRefusal(t, d.service.Reseal(t.Context(), user2, doc.ID), 404, webutil.CodeNotFound)
+
+	before := d.rows(doc.ID)
+	ok(t, d.service.Reseal(t.Context(), user1, doc.ID))
+	if got := d.sealJobs(); got != doc.ID+" "+doc.ID {
+		t.Errorf("jobs for %q, want a second one", got)
+	}
+	if d.rows(doc.ID) != before {
+		t.Error("the request has changed the document")
+	}
+
+	d.seal(doc.ID)
+	wantRefusal(t, d.service.Reseal(t.Context(), user1, doc.ID), 409, webutil.CodeCompleted)
+}
+
+func TestReplay_SealedOnce(t *testing.T) {
+	start := []string{EventDocumentCreated, EventDocumentSent, EventDocumentCompleted}
+	for name, tc := range map[string]struct {
+		events  []string
+		refused bool // the last one
+	}{
+		"sealed":                 {append(start[:3:3], EventDocumentSealed), false},
+		"sealed after a failure": {append(start[:3:3], EventDocumentSealFailed, EventDocumentSealed), false},
+		"sealed twice":           {append(start[:3:3], EventDocumentSealed, EventDocumentSealed), true},
+		"sealed before the end":  {append(start[:2:2], EventDocumentSealed), true},
+		"failed before the end":  {append(start[:2:2], EventDocumentSealFailed), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := state{signers: map[string]string{}}
+			for i, event := range tc.events {
+				if refused := !s.apply(event, ""); refused != (tc.refused && i == len(tc.events)-1) {
+					t.Fatalf("%s: refused = %t", event, refused)
+				}
+			}
+		})
+	}
+}

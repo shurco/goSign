@@ -11,10 +11,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/sealing"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/worker/handlers"
+	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
 // AppURL is where the links in the emails lead.
@@ -48,8 +53,17 @@ func Use(t *testing.T, pool *pgxpool.Pool, server *testutil.SMTPServer) *Mailbox
 		config.Data().AppURL = AppURL
 		t.Cleanup(func() { config.Data().AppURL = previous })
 	}
-	handlers.Register()
+	Register(t, pool)
 	return m
+}
+
+// Register tells the queue who runs the jobs, as the worker does at its start.
+func Register(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	settings, appURL := queries.NewSettingQueries(pool), config.Data().AppURL
+	handlers.Register(handlers.Deps{Sealer: sealing.New(pool, files.New(pool, settings, appdir.LcFiles(), time.Now), testpdf.Engine(t),
+		sealing.NewKeys(pool, nil), signing.New(pool, signing.Options{AppURL: appURL}), settings, appURL)})
 }
 
 func (m *Mailbox) save(t *testing.T, port int) {

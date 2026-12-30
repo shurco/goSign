@@ -12,6 +12,7 @@ import (
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/page"
+	"github.com/shurco/gosign/pkg/pdf/picture"
 )
 
 // Input is a document with its answers.
@@ -24,7 +25,7 @@ type Input struct {
 // Render returns one PDF with all pages of the form in their order and the answers on them. missing has the characters
 // that the font does not have, each once: they are drawn as frames.
 //
-// An answer without room is an error and is never cut: Fit finds it before somebody signs.
+// An answer without room is ErrNoRoom and is never cut: Fit finds it before somebody signs.
 func Render(ctx context.Context, e *engine.Engine, in Input) (pdf []byte, missing string, err error) {
 	files := make([][]byte, len(in.Form.Pages))
 	for i, p := range in.Form.Pages {
@@ -54,9 +55,12 @@ func Render(ctx context.Context, e *engine.Engine, in Input) (pdf []byte, missin
 	}
 	// Every page has a file of its own: all pages of one file share their pictures and fonts, and PDFium copies what
 	// they share into every page that it writes.
-	layers := make([][]byte, len(files))
+	layers, pictures := make([][]byte, len(files)), picture.Cache{}
 	for i, p := range in.Form.Pages {
-		if layers[i], err = drawLayer(in, p.ID, sizes[i], note); err != nil {
+		if err := ctx.Err(); err != nil { // hundreds of pages with pictures take their time
+			return nil, "", err
+		}
+		if layers[i], err = drawLayer(in, p.ID, sizes[i], note, pictures); err != nil {
 			return nil, "", fmt.Errorf("overlay: %w", err)
 		}
 	}
@@ -86,8 +90,9 @@ func readSizes(ctx context.Context, e *engine.Engine, pdf []byte) ([]engine.Size
 }
 
 // drawLayer returns a transparent page with the answers that stand on this page of the form.
-func drawLayer(in Input, pageID string, size engine.Size, missing func(rune)) ([]byte, error) {
+func drawLayer(in Input, pageID string, size engine.Size, missing func(rune), pictures picture.Cache) ([]byte, error) {
 	p := newPen(size, missing)
+	p.pictures = pictures
 	p.AddPage()
 	for _, field := range in.Form.Fields {
 		number, _ := in.Values[field.ID+docform.SignatureIDSuffix].(string)
@@ -123,11 +128,12 @@ func Fit(form docform.Form, sizes map[string]engine.Size, values map[string]any)
 // pen writes into one file.
 type pen struct {
 	*gopdf.GoPdf
-	missing func(rune) // gets the characters that the font does not have
+	missing  func(rune)    // gets the characters that the font does not have
+	pictures picture.Cache // of the whole document
 }
 
 func newPen(size engine.Size, missing func(rune)) pen {
 	pdf := new(gopdf.GoPdf)
 	pdf.Start(gopdf.Config{PageSize: gopdf.Rect{W: size.W, H: size.H}})
-	return pen{pdf, missing}
+	return pen{GoPdf: pdf, missing: missing}
 }

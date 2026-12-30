@@ -32,7 +32,7 @@ func testDeps(t *testing.T) deps {
 		middleware.SetAPIKeyValidator(nil)
 	})
 
-	// It stays: finished documents are built in the background, also after the end of the test.
+	// It stays: the jobs read it.
 	if config.Data().AppURL != testAppURL {
 		config.Data().AppURL = testAppURL
 	}
@@ -40,7 +40,7 @@ func testDeps(t *testing.T) deps {
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
 	store := files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now)
-	return deps{cfg: cfg, pool: pool, files: store, engine: testpdf.Engine(t), assetsDir: t.TempDir()}
+	return deps{cfg: cfg, pool: pool, files: store, engine: testpdf.Engine(t)}
 }
 
 // The app of the server answers without a listening port, a worker or SMTP.

@@ -25,9 +25,9 @@ The [roadmap](#roadmap) lists what is planned.
 - Signing links: one link per signer, with no account needed. Signers sign one after another or all at the same time, and the server enforces the order. If email is configured, each gets the link when it is their turn.
 - Journal: every step of a document is stored with its time, person and IP address. A chain of hashes shows changes that were made in the database, [with limits](docs/API_AUTHENTICATION.md#journal-of-a-document).
 - Conditional fields: show, hide, require or disable a field depending on other fields. The page of the signer applies the rules, and the server checks them again when somebody signs. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
-- Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page where a PDF is checked.
+- Final document: the filled PDF with a page of signer names, emails, times and IP addresses, [sealed with the key of the organization](docs/API_AUTHENTICATION.md#the-finished-pdf). A QR code on that page opens the page where a PDF is checked.
 - Dashboard with the states of the documents and recent events.
-- Webhooks of an organization, signed with HMAC-SHA256, for nine events of documents and signers. See [Webhooks](#webhooks).
+- Webhooks of an organization, signed with HMAC-SHA256, for ten events of documents and signers. See [Webhooks](#webhooks).
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
@@ -124,8 +124,10 @@ An empty password field means the saved password, in a test and when you save. T
 
 A webhook gets the events that you choose, or all of them with `*`:
 
-- `document.created`, `document.sent`, `document.completed`, `document.declined`, `document.expired`, `document.voided`
+- `document.created`, `document.sent`, `document.completed`, `document.declined`, `document.expired`, `document.voided`, `document.sealed`
 - `signer.opened`, `signer.signed`, `signer.declined`
+
+`document.completed` comes with the last signature. The finished PDF can be downloaded from `document.sealed` on.
 
 An event is a `POST` with a JSON body:
 
@@ -141,7 +143,7 @@ Answer with a 2xx status within 10 seconds. After any other answer, or none, the
 
 The settings page cannot change a webhook. To enable a disabled one or give it another secret, delete it and create it again, or send `PUT /v1/settings/webhooks/:id` with `url`, `events`, `"enabled": true` and, for a new secret, `secret`.
 
-A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker makes two deliveries at a time for all organizations together, so receivers that do not answer delay the webhooks of others. More worker replicas help.
+A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker makes two deliveries at a time for all organizations together, so receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
 
 ### Secrets in the database
 
@@ -189,7 +191,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | Service | Image | Purpose |
 | --- | --- | --- |
 | `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
-| `worker` | `ghcr.io/shurco/gosign-worker` | Emails, SMS, webhooks and background maintenance |
+| `worker` | `ghcr.io/shurco/gosign-worker` | Finished PDFs, emails, SMS, webhooks and background maintenance |
 | `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
@@ -206,10 +208,11 @@ GOOSE_COMMAND=status docker compose run --rm migrate  # status
 ### What needs the worker
 
 - All emails, SMS and webhooks, except the test buttons of the settings. The server puts them into a queue in PostgreSQL and the worker sends them. While no worker runs they wait there, and nobody sees an error: sign-up and invitations look successful, but no email comes. `/health` then answers `"jobs": "delayed"` after a minute.
+- The finished PDF of a completed document. The worker makes it after the last signature, usually within seconds, and then sends the emails about it. If that fails, it tries again as often as for an [email](#email). After the last attempt the journal has [`document.seal_failed`](docs/API_AUTHENTICATION.md#the-finished-pdf).
 - The location of a signer. The page with the list of signers leaves it out if the worker does not answer.
 - The Adobe trust lists and the GeoLite2 database, which the worker downloads.
 
-Signing, the web app and the rest of the API work without it. The queue sends a message at least once: if a worker is killed right after sending, the message can go out twice.
+Signing, the web app and the rest of the API work without it, but a completed document has no PDF until a worker runs. The queue sends a message at least once: if a worker is killed right after sending, the message can go out twice.
 
 For more messages at a time, start more replicas with `docker compose up -d --scale worker=3`.
 
@@ -266,10 +269,10 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
-The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed` and `gosign_lc_uploads` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
+The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
 
 ```bash
-docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc_uploads
+docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc_uploads gosign_gosign_assets
 ```
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
@@ -510,7 +513,7 @@ Images built before commit `259da59` ran as root, so root owns the files in thei
 ```bash
 docker compose stop gosign worker
 docker compose run --rm --no-deps --user root --entrypoint chown gosign \
-  -R gosign:gosign /app/lc_tmp /app/base /app/assets
+  -R gosign:gosign /app/lc_tmp /app/base
 docker compose up -d
 docker compose restart nginx
 ```
@@ -709,7 +712,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
 | POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
-| GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed |
+| GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed and the worker has made it |
+| POST | `/v1/documents/:id/seal` | Let the worker make the finished PDF again after `document.seal_failed` |
 | GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
 | GET | `/v1/documents/:id/signers` | Signers and their states |
 | PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working. A signer with `"delivery": "link"` gets no email with the new one: fetch it with `/link` and pass it on |

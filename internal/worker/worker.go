@@ -10,14 +10,20 @@ import (
 	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/secrets"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/worker/handlers"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/utils"
 )
@@ -67,6 +73,14 @@ func Run() error {
 		return err
 	}
 
+	// The finished files need it, and without it the worker must not start: every such job would fail.
+	pdfEngine, err := engine.New(context.Background(), engine.Defaults)
+	if err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	defer func() { _ = pdfEngine.Close() }()
+
 	ctx, stop := utils.ShutdownContext(context.Background())
 	defer stop()
 
@@ -90,7 +104,7 @@ func Run() error {
 	fmt.Printf("├─[🔌] gRPC: %s (internal, requests from the API server)\n", cfg.WorkerGRPCAddr)
 	fmt.Printf("└─[⚙️] Maintenance tasks scheduled every %s\n", checkInterval)
 
-	handlers.Register()
+	handlers.Register(handlers.Deps{Sealer: newSealer(pool, pdfEngine, cfg.AppURL)})
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.
 	jobsStopped := make(chan error, 1)
 	go func() {
@@ -109,6 +123,12 @@ func Run() error {
 		return err
 	}
 	return nil
+}
+
+func newSealer(pool *pgxpool.Pool, e *engine.Engine, appURL string) *sealing.Sealer {
+	settings := queries.NewSettingQueries(pool)
+	return sealing.New(pool, files.New(pool, settings, appdir.LcFiles(), time.Now), e, sealing.NewKeys(pool, nil),
+		signing.New(pool, signing.Options{AppURL: appURL}), settings, appURL)
 }
 
 // geoLite2ReloadInterval is how often each replica checks whether another
