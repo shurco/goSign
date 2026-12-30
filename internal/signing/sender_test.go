@@ -2,9 +2,11 @@ package signing
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -151,6 +153,36 @@ func TestUpdateSigner_OldLinkDead(t *testing.T) {
 	ok(t, d.complete(updated, "ann", "Eve"))
 	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.opened signer.changed signer.invited "+
 		"signer.opened signer.signed document.completed")
+	d.wantIntact(doc.ID)
+}
+
+// The SMS about the finished document has a link that works, so it must not go to the person before.
+func TestUpdateSigner_Phone(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	in := d.mailInput("ann", "bob")
+	in.Signers[0].Phone, in.Signers[1].Phone = "+15550101", "+15550102"
+	doc := d.send(d.create(in).ID)
+
+	for i, before := range doc.Signers { // one in turn, one who waits
+		for _, change := range []struct{ name, email, phone string }{
+			{before.Name, before.Email, before.Phone}, // only a new link
+			{before.Name, "eve@example.com", ""},
+		} {
+			ok(t, d.service.UpdateSigner(t.Context(), user1, before.ID, change.name, change.email, Meta{}))
+			if got := d.load(doc.ID).Signers[i].Phone; got != change.phone {
+				t.Errorf("%s, %s: phone = %q, want %q", before.RoleID, change.email, got, change.phone)
+			}
+		}
+	}
+
+	doc = d.load(doc.ID)
+	messages, _ := doc.messages(news{Event: Event{Type: EventDocumentCompleted}}, channels{mail: true, sms: true})
+	if len(messages) != 3 || slices.ContainsFunc(messages, func(m jobs.SigningNotify) bool { return m.Template == templateSMS }) {
+		t.Errorf("messages = %+v, want emails to the signers and the author, and no SMS", messages)
+	}
+	if got := d.text(`SELECT count(*)::text FROM document_event WHERE document_id = $1 AND body::text LIKE '%+1555%'`, doc.ID); got != "0" {
+		t.Errorf("%s events have a phone number", got)
+	}
 	d.wantIntact(doc.ID)
 }
 
