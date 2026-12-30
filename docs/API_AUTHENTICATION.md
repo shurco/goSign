@@ -492,7 +492,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `completed`, `declined`, `expired`, `voided` | The document has ended this way |
 | `too_soon` | Reminder: the signer was invited or reminded less than 5 minutes ago |
 | `signer_no_email` | Reminder: the signer has no email address, or gets the link from the sender |
-| `draft_changed` | Sending: somebody has changed the draft at the same moment |
+| `draft_changed` | Sending or changing a draft: somebody else has changed it at the same moment |
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 | `invitation_email_mismatch` | The invitation is for another address |
@@ -518,7 +518,7 @@ This needs no login, because the link may be opened in another browser. All sess
 
 `GET /v1/documents/:id/events` returns every step of a document in `items`: what happened, when (in UTC), who did it and from which IP address. Rows are only added. The database refuses to change or delete one.
 
-Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and the state of the document. The result is in `chain`:
+Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and consents, and the state of the document. The result is in `chain`:
 
 ```json
 {"ok": false, "events": 7, "head": "", "broken_at": 6, "reason": "hash"}
@@ -534,13 +534,16 @@ Each event has a SHA-256 hash over its own text and the hash of the event before
 | `snapshot` | The form is not the one that was sent |
 | `signers` | The signers, their roles or their order are not the ones the document was sent to |
 | `values` | The answers are not the ones that were signed |
+| `consent` | The consent is not the one that was given |
 | `document_status`, `signer_status` | The state does not follow from the events |
 
 This finds a change that somebody made in the database past goSign. It does not find everything:
 
 - Whoever controls the server can calculate the whole chain again after a change.
 - The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
-- A changed name, email address, IP address or time in the table of the signers is not compared. The journal has the original.
+- The name, email address, IP address and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
+- The message, the deadline and the place of a signer are in no event, so a change of them stays unknown.
+- The page of signatures in the PDF is printed from the tables, so it can show a changed title, name, address, place or time.
 
 ## Email Verification
 
