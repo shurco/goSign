@@ -3,10 +3,13 @@
 package pdfimport
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,12 +18,19 @@ import (
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 const (
 	pdfMIME  = "application/pdf"
 	jpegMIME = "image/jpeg"
+
+	maxWaiting = 4 // uploads that wait for the one before them
+	maxWait    = 2 * time.Minute
 )
+
+// ErrBusy means that the file was not read, because others are before it.
+var ErrBusy = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeRateLimited, "The server is busy with other files. Try again in a minute")
 
 // Importer imports PDF files into templates.
 type Importer struct {
@@ -33,32 +43,49 @@ type Importer struct {
 	// slot lets one import run at a time, from its work on the file to its commit. The pages and
 	// pictures of a file wait in memory, and the engine alone lets the work of several files mix.
 	slot chan struct{}
+	// line has the uploads that wait for the slot.
+	line chan struct{}
 }
 
 // New creates an importer.
 func New(pool *pgxpool.Pool, store *files.Store, e *engine.Engine) *Importer {
-	return &Importer{pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e, picturesLimit: maxPicturesSize, slot: make(chan struct{}, 1)}
-}
-
-// turn waits until no other import runs. The caller calls done when its import has ended.
-func (i *Importer) turn(ctx context.Context) (done func(), err error) {
-	select {
-	case i.slot <- struct{}{}:
-		return func() { <-i.slot }, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	return &Importer{
+		pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e, picturesLimit: maxPicturesSize,
+		slot: make(chan struct{}, 1), line: make(chan struct{}, maxWaiting),
 	}
 }
 
+// turn waits until no other import runs, or gives ErrBusy. The caller calls done when its import has ended.
+func (i *Importer) turn(ctx context.Context) (done func(), err error) {
+	select {
+	case i.line <- struct{}{}:
+		defer func() { <-i.line }()
+	default:
+		return nil, ErrBusy
+	}
+	wait, cancel := context.WithTimeout(ctx, maxWait)
+	defer cancel()
+	select {
+	case i.slot <- struct{}{}:
+		return func() { <-i.slot }, nil
+	case <-wait.Done():
+		return nil, cmp.Or(ctx.Err(), ErrBusy)
+	}
+}
+
+// Upload brings the file into memory. That happens only when its import has its turn: the uploads that wait
+// are on the disk or small.
+type Upload func() ([]byte, error)
+
 // Create stores t as a new template of the organization with the pages of the file. t has the name and
 // the settings. It returns the warnings about the file. An error leaves no template.
-func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, data []byte) (warnings []string, err error) {
+func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, file Upload) (warnings []string, err error) {
 	done, err := i.turn(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer done()
-	d, err := i.read(ctx, data)
+	d, err := i.read(ctx, file)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +98,7 @@ func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template,
 
 // Import sets the pages of a template of the organization, or with add puts them behind its pages.
 // pgx.ErrNoRows if the organization has no such template. An error changes nothing.
-func (i *Importer) Import(ctx context.Context, orgID, templateID string, data []byte, add bool) (warnings []string, err error) {
+func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Upload, add bool) (warnings []string, err error) {
 	// A foreign template answers before the work on the file.
 	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
 		return nil, err
@@ -81,7 +108,7 @@ func (i *Importer) Import(ctx context.Context, orgID, templateID string, data []
 		return nil, err
 	}
 	defer done()
-	d, err := i.read(ctx, data)
+	d, err := i.read(ctx, file)
 	if err != nil {
 		return nil, err
 	}

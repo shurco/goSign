@@ -62,6 +62,13 @@ server {
     # No Referrer-Policy either: the backend sends no-referrer, and a second one would win.
     add_header X-Content-Type-Options "nosniff"                         always;
 
+    # The import of a large PDF takes minutes. The server gives up after 280 seconds, so that it is the one who
+    # answers: see importTimeLimit in internal/handlers/api/template_files.go.
+    location ~ ^/v1/templates/([^/]+/)?from-file/?$ {
+        proxy_read_timeout 300s;
+        proxy_pass http://gosign_backend;
+    }
+
     location / { proxy_pass http://gosign_backend; }
 }
 

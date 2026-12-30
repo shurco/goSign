@@ -117,7 +117,9 @@ func readFormFile(header *multipart.FileHeader) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
-	return io.ReadAll(file)
+	data := make([]byte, header.Size) // io.ReadAll would take twice as much
+	_, err = io.ReadFull(file, data)
+	return data, err
 }
 
 // Activate goes back to an older key

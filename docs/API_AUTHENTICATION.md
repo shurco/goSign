@@ -520,7 +520,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `certificate_expired`, `certificate_not_yet_valid` | Loading a signing key: the certificate is not valid today |
 | `certificate_not_for_signing` | Loading a signing key: the certificate is for something else, for example for a website |
 | `storage_failed` | Checking the storage: `data.error` has the step and the code of S3 |
-| `rate_limited` | Any route, status 429: too many requests. The header `Retry-After` has the seconds to wait |
+| `rate_limited` | Any route, status 429: too many requests. Also status 503 from an upload to a template: four others are waiting, or the wait took longer than 2 minutes. The header `Retry-After` has the seconds to wait |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
 

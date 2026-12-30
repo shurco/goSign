@@ -42,7 +42,11 @@ type picture struct {
 }
 
 // read does all the work of PDFium. It needs no database, so no transaction waits for it.
-func (i *Importer) read(ctx context.Context, data []byte) (document, error) {
+func (i *Importer) read(ctx context.Context, file Upload) (document, error) {
+	data, err := file()
+	if err != nil {
+		return document{}, err
+	}
 	d, err := i.split(ctx, data)
 	if err != nil {
 		return document{}, refused(err)

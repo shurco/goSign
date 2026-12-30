@@ -25,8 +25,8 @@ const (
 	// verifyPlaces is how many files the server takes at the same time. Nobody has to sign in to send one. Only
 	// the one whose turn it is comes into memory whole, the others wait on the disk or are small.
 	verifyPlaces = 4
-	// verifyTimeLimit is for one file, with the wait for the checks before it.
-	verifyTimeLimit = 2 * time.Minute
+	// verifyTimeLimit is for one file, with the wait for the checks before it. nginx gives up after 120 seconds.
+	verifyTimeLimit = 100 * time.Second
 )
 
 // VerifyHandler checks the signatures of files that visitors send, and tells them about documents.

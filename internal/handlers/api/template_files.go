@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -11,8 +13,13 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
+
+// importTimeLimit is for one upload, with the wait for those before it. The context of Fiber never ends, and the
+// answer has to come before nginx gives up after 300 seconds: see docker/nginx/default.conf.template.
+const importTimeLimit = 280 * time.Second
 
 // AttachFileToTemplate sets the pages of a template from a PDF file, or adds them behind its pages.
 //
@@ -28,18 +35,21 @@ import (
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 422 {object} map[string]any
+// @Failure 503 {object} map[string]any "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
 // @Router /v1/templates/{template_id}/from-file [post]
 func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 	templateID, err := webutil.UUIDParam(c, "template_id")
 	if err != nil {
 		return err
 	}
-	data, err := uploadedPDF(c)
+	file, err := uploadedPDF(c)
 	if err != nil {
 		return err
 	}
 
-	warnings, err := h.importer.Import(c.Context(), authz.From(c).OrgID, templateID, data, c.FormValue("append") == "true")
+	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
+	defer cancel()
+	warnings, err := h.importer.Import(ctx, authz.From(c).OrgID, templateID, file, c.FormValue("append") == "true")
 	if err != nil {
 		return importFailure(c, err)
 	}
@@ -60,9 +70,10 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 // @Success 201 {object} models.Template "with warnings: links_removed, fonts_not_embedded"
 // @Failure 400 {object} map[string]any
 // @Failure 422 {object} map[string]any
+// @Failure 503 {object} map[string]any "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
 // @Router /v1/templates/from-file [post]
 func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
-	data, err := uploadedPDF(c)
+	file, err := uploadedPDF(c)
 	if err != nil {
 		return err
 	}
@@ -71,25 +82,31 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 		return err
 	}
 
-	warnings, err := h.importer.Create(c.Context(), authz.From(c).OrgID, template, data)
+	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
+	defer cancel()
+	warnings, err := h.importer.Create(ctx, authz.From(c).OrgID, template, file)
 	if err != nil {
 		return importFailure(c, err)
 	}
 	return h.answer(c, fiber.StatusCreated, template.ID, warnings)
 }
 
-// uploadedPDF is the file of the form. The importer checks what it is.
-func uploadedPDF(c fiber.Ctx) ([]byte, error) {
+// uploadedPDF is the file of the form. The importer reads it and checks what it is.
+func uploadedPDF(c fiber.Ctx) (pdfimport.Upload, error) {
 	header, err := c.FormFile("file")
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "Send the PDF file as the form field file")
 	}
-	return readFormFile(header)
+	return func() ([]byte, error) { return readFormFile(header) }, nil
 }
 
-// importFailure answers for a missing template. The error handler knows the rest: a refusal of the
-// file has its code.
+// importFailure answers for a missing template and for a server that had no time for the file. The error
+// handler knows the rest: a refusal of the file has its code.
 func importFailure(c fiber.Ctx, err error) error {
+	if errors.Is(err, pdfimport.ErrBusy) || errors.Is(err, context.DeadlineExceeded) {
+		c.Set(fiber.HeaderRetryAfter, "60")
+		return pdfimport.ErrBusy
+	}
 	if isNotFound(err) {
 		return webutil.Response(c, fiber.StatusNotFound, "Template not found", nil)
 	}

@@ -1,6 +1,7 @@
 package pdfimport
 
 import (
+	"context"
 	"errors"
 
 	"github.com/gofiber/fiber/v3"
@@ -52,14 +53,15 @@ func check(info page.Info) error {
 // refused is the answer for an error of the engine or of the check. Other errors stay as they are.
 func refused(err error) error {
 	for cause, answer := range map[error]error{
-		engine.ErrEncrypted:     errEncrypted,
-		engine.ErrDamaged:       errDamaged,
-		engine.ErrTimeout:       errTimeout,
-		engine.ErrTooLarge:      errTooLarge,
-		engine.ErrTooManyPages:  errTooManyPages,
-		engine.ErrActiveContent: errActiveContent,
-		verify.ErrAmbiguous:     errDamaged,
-		verify.ErrTooLarge:      errDamaged,
+		engine.ErrEncrypted:      errEncrypted,
+		engine.ErrDamaged:        errDamaged,
+		engine.ErrTimeout:        errTimeout,
+		engine.ErrTooLarge:       errTooLarge,
+		engine.ErrTooManyPages:   errTooManyPages,
+		engine.ErrActiveContent:  errActiveContent,
+		verify.ErrAmbiguous:      errDamaged,
+		verify.ErrTooLarge:       errDamaged,
+		context.DeadlineExceeded: errTimeout, // of the request
 	} {
 		if errors.Is(err, cause) {
 			return answer
