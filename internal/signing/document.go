@@ -1,0 +1,95 @@
+package signing
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/queries"
+)
+
+// Document is a document with its signers.
+type Document struct {
+	ID             string
+	OrganizationID string
+	TemplateID     string // empty for a document with its own form
+	CreatedBy      string // empty for an API key
+	Title          string
+	Message        string
+	Locale         string
+	Status         string
+	Form           *docform.Form // the frozen form, or the own form of a draft; nil for a draft with a template
+	ExpiresAt      *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Signers        []Signer // in the order of signing
+}
+
+// Signer is a person who signs. The token of the link is not here and never will be.
+type Signer struct {
+	ID       string
+	RoleID   string
+	Position int
+	Name     string
+	Email    string
+	Phone    string
+	Status   string
+	Delivery string
+
+	tokenVersion int
+	tokenHash    []byte // nil in a draft
+}
+
+// currentGroup is the position whose turn it is: the smallest one where somebody has not signed.
+// It is 0 if everybody has.
+func (d *Document) currentGroup() int {
+	group := 0
+	for _, signer := range d.Signers {
+		if signer.Status != SignerSigned && (group == 0 || signer.Position < group) {
+			group = signer.Position
+		}
+	}
+	return group
+}
+
+// loadDocument reads a document of the organization, else it gives errNotFound.
+func loadDocument(ctx context.Context, q queries.Querier, orgID, docID string) (*Document, error) {
+	return readDocument(ctx, q, orgID, docID, "")
+}
+
+// lockDocument is loadDocument that lets nobody else change the document until the end of the
+// transaction. Every change begins with it: the signers are read after the lock was given.
+func lockDocument(ctx context.Context, tx pgx.Tx, orgID, docID string) (*Document, error) {
+	return readDocument(ctx, tx, orgID, docID, "FOR UPDATE")
+}
+
+func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking string) (*Document, error) {
+	var d Document
+	err := q.QueryRow(ctx, `
+		SELECT id::text, organization_id::text, coalesce(template_id::text, ''), coalesce(created_by::text, ''),
+			title, message, locale, status, snapshot, expires_at, created_at, updated_at
+		FROM document WHERE id = $1 AND organization_id = $2
+	`+locking, docID, orgID).Scan(&d.ID, &d.OrganizationID, &d.TemplateID, &d.CreatedBy,
+		&d.Title, &d.Message, &d.Locale, &d.Status, &d.Form, &d.ExpiresAt, &d.CreatedAt, &d.UpdatedAt)
+	if err != nil {
+		return nil, notFound(err)
+	}
+
+	rows, err := q.Query(ctx, `
+		SELECT id::text, role_id, position, name, email, phone, status, delivery, token_version, token_hash
+		FROM signer WHERE document_id = $1 ORDER BY position, role_id
+	`, d.ID)
+	if err != nil {
+		return nil, err
+	}
+	d.Signers, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (s Signer, err error) {
+		err = row.Scan(&s.ID, &s.RoleID, &s.Position, &s.Name, &s.Email, &s.Phone, &s.Status, &s.Delivery, &s.tokenVersion, &s.tokenHash)
+		return s, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}

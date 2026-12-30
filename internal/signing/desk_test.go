@@ -1,0 +1,170 @@
+package signing
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+var (
+	user1  = authz.Principal{Kind: authz.KindUser, UserID: testutil.User1.ID, OrgID: testutil.User1.OrganizationID, Role: authz.RoleOwner}
+	user2  = authz.Principal{Kind: authz.KindUser, UserID: testutil.User2.ID, OrgID: testutil.User2.OrganizationID, Role: authz.RoleOwner}
+	apiKey = authz.Principal{Kind: authz.KindAPIKey, OrgID: testutil.User1.OrganizationID}
+)
+
+// desk is where User1 makes documents. The organization has a template with one page and a text
+// field for each role.
+type desk struct {
+	testDB
+	service  *Service
+	template string
+	page     string
+	files    map[string]string // the content of the page files by id
+	now      time.Time
+}
+
+func newDesk(t *testing.T, roles ...string) *desk {
+	t.Helper()
+
+	pool := testutil.NewTestDB(t)
+	queries.New(pool) // mail.Ready reads the settings there
+	d := &desk{testDB: testDB{t, pool}, page: uuid.NewV4().String(), now: time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)}
+	d.files = map[string]string{d.page: "the first page"}
+	d.service = New(pool, Options{
+		AppURL: "https://app.example.com",
+		Now:    func() time.Time { return d.now },
+		PageHash: func(_ context.Context, fileID string) ([]byte, error) {
+			file, found := d.files[fileID]
+			if !found {
+				return nil, &fs.PathError{Op: "open", Path: fileID, Err: fs.ErrNotExist}
+			}
+			sum := sha256.Sum256([]byte(file))
+			return sum[:], nil
+		},
+	})
+
+	var submitters, fields []string
+	for _, role := range roles {
+		submitters = append(submitters, fmt.Sprintf(`{"id":%q,"name":%q}`, role, role))
+		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","type":"text","name":"Name","submitter_id":%q,"areas":[{"attachment_id":%q,"w":0.1,"h":0.1}]}`, role, role, d.page))
+	}
+	d.template = d.text(`
+		INSERT INTO template (slug, name, source, organization_id, schema, fields, submitters)
+		VALUES ('contract', 'Contract', 'web', $1, $2, $3, $4) RETURNING id::text
+	`, user1.OrgID, fmt.Sprintf(`[{"attachment_id":%q,"name":"First page"}]`, d.page),
+		"["+strings.Join(fields, ",")+"]", "["+strings.Join(submitters, ",")+"]")
+	return d
+}
+
+// input is a document from the template for signers who get a link.
+func (d *desk) input(roles ...string) CreateInput {
+	in := CreateInput{TemplateID: d.template}
+	for _, role := range roles {
+		in.Signers = append(in.Signers, SignerInput{RoleID: role, Name: "Signer " + role, Delivery: "link"})
+	}
+	return in
+}
+
+// ownForm is a form of a document without a template, with one signer "ann".
+func (d *desk) ownForm(fileID string) *docform.Form {
+	return &docform.Form{
+		Title: "Own form", Roles: []docform.Role{{ID: "ann", Name: "Ann"}},
+		Pages: []docform.Page{{ID: "p1", FileID: fileID, SHA256: "a hash from the client"}},
+		Fields: []docform.Field{{
+			ID: "name", Type: docform.TypeText, RoleID: "ann", Places: []docform.Place{{PageID: "p1", W: 0.1, H: 0.1}},
+		}},
+	}
+}
+
+func (d *desk) create(in CreateInput) *Document {
+	d.t.Helper()
+
+	doc, err := d.service.Create(d.t.Context(), user1, in, Meta{})
+	if err != nil {
+		d.t.Fatalf("create: %v", err)
+	}
+	return doc
+}
+
+func (d *desk) send(docID string) *Document {
+	d.t.Helper()
+
+	if err := d.service.Send(d.t.Context(), user1, docID, Meta{IP: "192.0.2.1"}); err != nil {
+		d.t.Fatalf("send: %v", err)
+	}
+	return d.load(docID)
+}
+
+func (d *desk) load(docID string) *Document {
+	d.t.Helper()
+
+	doc, err := loadDocument(d.t.Context(), d.pool, user1.OrgID, docID)
+	if err != nil {
+		d.t.Fatalf("load: %v", err)
+	}
+	return doc
+}
+
+func (d *desk) events(docID string) string {
+	d.t.Helper()
+
+	return d.text(`SELECT coalesce(string_agg(type, ' ' ORDER BY seq), '') FROM document_event WHERE document_id = $1`, docID)
+}
+
+func (d *desk) wantIntact(docID string) {
+	d.t.Helper()
+
+	report, err := d.service.VerifyChain(d.t.Context(), user1.OrgID, docID)
+	if err != nil || !report.OK {
+		d.t.Errorf("chain = %+v, %v, want no break", report, err)
+	}
+}
+
+// wantRefusal checks the answer that a client gets for the error, and returns data.fields.
+func wantRefusal(t *testing.T, err error, status int, code string) map[string]string {
+	t.Helper()
+
+	if err == nil {
+		t.Fatalf("no error, want %d %s", status, code)
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Get("/", func(fiber.Ctx) error { return err })
+	resp, testErr := app.Test(httptest.NewRequest(http.MethodGet, "/", nil))
+	if testErr != nil {
+		t.Fatal(testErr)
+	}
+	raw, readErr := io.ReadAll(resp.Body)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	var answer struct {
+		Code string `json:"code"`
+		Data struct {
+			Fields map[string]string `json:"fields"`
+		} `json:"data"`
+	}
+	if jsonErr := json.Unmarshal(raw, &answer); jsonErr != nil {
+		t.Fatalf("%s: %v", raw, jsonErr)
+	}
+	if resp.StatusCode != status || answer.Code != code {
+		t.Errorf("answer = %d %s, want %d %s", resp.StatusCode, raw, status, code)
+	}
+	return answer.Data.Fields
+}

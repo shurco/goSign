@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/queries"
 )
 
 // entry is what a change tells the journal.
@@ -113,4 +116,89 @@ func loadChain(ctx context.Context, tx pgx.Tx, orgID, docID string) (chain, erro
 		return e, err
 	})
 	return c, err
+}
+
+// loadActor is who sends the request. An API key has no name.
+func loadActor(ctx context.Context, tx pgx.Tx, p authz.Principal) (actor, error) {
+	who := actor{Kind: string(p.Kind), ID: p.UserID}
+	if p.UserID == "" {
+		return who, nil
+	}
+	err := tx.QueryRow(ctx, `SELECT concat_ws(' ', first_name, last_name), email FROM "user" WHERE id = $1`, p.UserID).Scan(&who.Name, &who.Email)
+	return who, err
+}
+
+func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, err error) {
+	err = tx.QueryRow(ctx, `SELECT timezone FROM organization WHERE id = $1`, orgID).Scan(&zone)
+	return zone, err
+}
+
+// ownsPage tells whether the file is a page of a template of the organization.
+func ownsPage(ctx context.Context, q queries.Querier, orgID, fileID string) (own bool, err error) {
+	err = q.QueryRow(ctx, `
+		SELECT true FROM storage_attachment a JOIN template t ON t.id = a.record_id
+		WHERE a.id = $1 AND a.record_type = 'Template' AND t.organization_id = $2
+	`, fileID, orgID).Scan(&own)
+	if errors.Is(notFound(err), errNotFound) {
+		return false, nil
+	}
+	return own, err
+}
+
+// insertDocument stores a draft without its signers. It gives false if the id is taken or the
+// organization is gone.
+func insertDocument(ctx context.Context, tx pgx.Tx, d *Document, at time.Time) (bool, error) {
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO document (id, organization_id, template_id, created_by, title, message, locale, snapshot, expires_at, created_at)
+		SELECT $1::uuid, id, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5::text, $6::text, coalesce(NULLIF($7, ''), locale),
+			$8::json, $9::timestamptz, $10::timestamptz
+		FROM organization WHERE id = $2 AND archived_at IS NULL
+		ON CONFLICT (id) DO NOTHING
+	`, d.ID, d.OrganizationID, d.TemplateID, d.CreatedBy, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, at)
+	return tag.RowsAffected() == 1, notFound(err) // an id that is no UUID
+}
+
+// updateDraft replaces the draft and deletes its signers.
+func updateDraft(ctx context.Context, tx pgx.Tx, d *Document) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE document SET template_id = NULLIF($3, '')::uuid, title = $4, message = $5,
+			locale = coalesce(NULLIF($6, ''), organization.locale), snapshot = $7, expires_at = $8
+		FROM organization WHERE document.id = $1 AND organization.id = document.organization_id AND organization.id = $2
+	`, d.ID, d.OrganizationID, d.TemplateID, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM signer WHERE document_id = $1`, d.ID)
+	return err
+}
+
+func insertSigners(ctx context.Context, tx pgx.Tx, docID string, signers []Signer) error {
+	for _, s := range signers {
+		_, err := tx.Exec(ctx, `
+			INSERT INTO signer (document_id, role_id, position, name, email, phone, delivery) VALUES ($1, $2, $3, $4, $5, $6, $7)
+		`, docID, s.RoleID, s.Position, s.Name, s.Email, s.Phone, s.Delivery)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func markSent(ctx context.Context, tx pgx.Tx, docID string, snapshot, hash []byte, at time.Time) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE document SET status = 'sent', snapshot = $2, snapshot_sha256 = $3, sent_at = $4 WHERE id = $1
+	`, docID, snapshot, hash, at)
+	return err
+}
+
+func markInvited(ctx context.Context, tx pgx.Tx, signerID string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE signer SET status = 'invited', invited_at = $2 WHERE id = $1`, signerID, at)
+	return err
+}
+
+// setToken stores the hash of the token with this version and returns the token.
+func setToken(ctx context.Context, tx pgx.Tx, signerID string, version int) (string, error) {
+	token := signerToken(signerID, version)
+	_, err := tx.Exec(ctx, `UPDATE signer SET token_version = $2, token_hash = $3 WHERE id = $1`, signerID, version, hashToken(token))
+	return token, err
 }

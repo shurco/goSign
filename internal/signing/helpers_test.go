@@ -25,10 +25,33 @@ func hexSum(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// testDB runs SQL that has to work.
+type testDB struct {
+	t    *testing.T
+	pool *pgxpool.Pool
+}
+
+func (db testDB) exec(query string, args ...any) {
+	db.t.Helper()
+
+	if _, err := db.pool.Exec(db.t.Context(), query, args...); err != nil {
+		db.t.Fatalf("%s: %v", query, err)
+	}
+}
+
+func (db testDB) text(query string, args ...any) string {
+	db.t.Helper()
+
+	var value string
+	if err := db.pool.QueryRow(db.t.Context(), query, args...).Scan(&value); err != nil {
+		db.t.Fatalf("%s: %v", query, err)
+	}
+	return value
+}
+
 // paper is a document of User1 with two signers in the test database.
 type paper struct {
-	t       *testing.T
-	pool    *pgxpool.Pool
+	testDB
 	service *Service
 	id      string
 	signers [2]string
@@ -39,7 +62,7 @@ func newPaper(t *testing.T, pool *pgxpool.Pool) *paper {
 	t.Helper()
 
 	p := &paper{
-		t: t, pool: pool, service: New(pool, Options{}),
+		testDB: testDB{t, pool}, service: New(pool, Options{}),
 		at: time.Date(2026, 12, 30, 1, 30, 0, 123456789, time.FixedZone("UTC+3", 3*60*60)),
 	}
 	p.id = p.text(`INSERT INTO document (organization_id, created_by, title, locale) VALUES ($1, $2, 'Contract', 'en') RETURNING id::text`,
@@ -50,24 +73,6 @@ func newPaper(t *testing.T, pool *pgxpool.Pool) *paper {
 	}
 	p.add(EventDocumentCreated, "", nil)
 	return p
-}
-
-func (p *paper) exec(query string, args ...any) {
-	p.t.Helper()
-
-	if _, err := p.pool.Exec(p.t.Context(), query, args...); err != nil {
-		p.t.Fatalf("%s: %v", query, err)
-	}
-}
-
-func (p *paper) text(query string, args ...any) string {
-	p.t.Helper()
-
-	var value string
-	if err := p.pool.QueryRow(p.t.Context(), query, args...).Scan(&value); err != nil {
-		p.t.Fatalf("%s: %v", query, err)
-	}
-	return value
 }
 
 // add writes an event one second after the one before.
