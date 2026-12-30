@@ -77,6 +77,9 @@ func (c *content) entry(d *value, key string, v value) {
 }
 
 func (c *content) object(id int, v value, stream bool) {
+	if v.kind == reference { // an object that is only a way to another one
+		c.usedElsewhere(v.number)
+	}
 	switch {
 	case stream && (v.suspect || v.has("F")), v.suspect && v.plain: // /F: the data is in another file
 		c.active = true

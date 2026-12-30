@@ -40,6 +40,8 @@ func TestNormalize_RefusesActive(t *testing.T) {
 			"<< /Type /Filespec /F (a.txt) /EF << /F 6 0 R >> >>", testpdf.Stream("/Type /EmbeddedFile", "attached")),
 		"the same without types": drawing("/Properties << /M << /MCAF [5 0 R] >> /N << /Font 5 0 R >> >>",
 			"<< /UF 7 0 R /EF << /F 6 0 R >> >>", testpdf.Stream("", "attached"), "(a.txt)"),
+		"the same behind another object": drawing("/Properties << /M << /MCAF 8 0 R >> /N << /Font 5 0 R >> >>",
+			"<< /UF 7 0 R /EF << /F 6 0 R >> >>", testpdf.Stream("", "attached"), "(a.txt)", "9 0 R", "5 0 R"),
 		"attached file as a list of fonts": drawing("/Font << /F (a.txt) /EF << /F 5 0 R >> >>", testpdf.Stream("", "attached")),
 		"script as a font": testpdf.Build(testpdf.Page{
 			W: 612, H: 792, Extra: "/Resources << /Font << /F1 3 0 R /F2 " + script + " >> >>", Content: testpdf.Line(72, 700, "TEXT"),
