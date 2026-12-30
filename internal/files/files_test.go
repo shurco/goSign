@@ -376,3 +376,23 @@ func TestStore_PutInTransaction(t *testing.T) {
 		})
 	}
 }
+
+// What waits on the disk leaves nothing there.
+func TestTemp(t *testing.T) {
+	s := Store{dir: filepath.Join(t.TempDir(), "lc_files")}
+	file, remove, err := s.Temp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := make([]byte, 4)
+	if _, err := file.WriteString("a picture"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.ReadAt(data, 2); err != nil || string(data) != "pict" {
+		t.Errorf("read %q, %v, want the bytes of the place", data, err)
+	}
+	remove()
+	if left, err := os.ReadDir(filepath.Join(s.dir, tempDir)); err != nil || len(left) != 0 {
+		t.Errorf("left: %v, %v, want nothing", left, err)
+	}
+}

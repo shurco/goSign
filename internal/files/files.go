@@ -9,6 +9,8 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 	"uuid"
 
@@ -189,6 +191,21 @@ func (s *Store) Open(ctx context.Context, orgID, id string) ([]byte, File, error
 		return nil, File{}, fmt.Errorf("files: read %s: %w", f.ID, ErrCorrupted)
 	}
 	return data, f, nil
+}
+
+// Temp opens a new file on the local disk for what is too large for the memory. remove closes and deletes it.
+func (s *Store) Temp() (file *os.File, remove func(), err error) {
+	dir := filepath.Join(s.dir, tempDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, nil, err
+	}
+	if file, err = os.CreateTemp(dir, "pictures-*"); err != nil {
+		return nil, nil, err
+	}
+	// The name goes at once, so that the bytes go with the process, however it ends. Windows does not allow that
+	// for an open file.
+	_ = os.Remove(file.Name())
+	return file, func() { _, _ = file.Close(), os.Remove(file.Name()) }, nil
 }
 
 // Delete deletes a file of the organization, and the preview and the thumbnail of a page with it.

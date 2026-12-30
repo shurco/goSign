@@ -587,7 +587,7 @@
       "pdf_signed": "Diese Datei ist bereits signiert. Beim Aufteilen in Seiten ginge die Signatur verloren.",
       "pdf_xfa": "Diese Datei enthält ein XFA-Formular, das goSign nicht lesen kann. Drucken Sie sie in eine neue PDF-Datei und laden Sie diese hoch.",
       "pdf_damaged": "Diese Datei ist beschädigt, zu komplex oder braucht zu lange zum Lesen.",
-      "pdf_too_large": "Diese Datei ist zu groß. Eine Datei darf höchstens 50 MB haben, die Seiten einer Vorlage zusammen 40 MB und die Seitenbilder einer Datei zusammen 256 MB.",
+      "pdf_too_large": "Diese Datei ist zu groß. Eine Datei darf höchstens 50 MB haben, die Seiten einer Vorlage zusammen 40 MB und die Seitenbilder einer Datei zusammen 1 GB.",
       "pdf_too_many_pages": "Eine Vorlage kann höchstens 500 Seiten haben.",
       "pdf_value_without_appearance": "Das Formularfeld „{field}“ hat einen Wert, den die Datei nicht anzeigt. Speichern Sie die Datei in einem PDF-Programm neu und laden Sie sie hoch.",
       "pdf_active_content": "Die Seiten dieser Datei enthalten Skripte, Aktionen oder angehängte Dateien. Drucken Sie sie in eine neue PDF-Datei und laden Sie diese hoch.",

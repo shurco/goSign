@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image/jpeg"
 	"math"
 	"slices"
 	"strings"
@@ -105,8 +106,7 @@ func TestImport_Sizes(t *testing.T) {
 	}
 }
 
-// The pictures of a file wait in memory, so a large page has no large picture, and all pictures of a
-// file have a limit together.
+// A large page has no large picture, and all pictures of a file have a limit together.
 func TestImport_PictureLimits(t *testing.T) {
 	b := newBench(t)
 
@@ -119,6 +119,21 @@ func TestImport_PictureLimits(t *testing.T) {
 			if err != nil || max(picture.Width, picture.Height) > pictureSide {
 				t.Errorf("page %d, %s = %g x %g, %v, want at most %d a side", n+1, kind, picture.Width, picture.Height, err, pictureSide)
 			}
+		}
+	}
+
+	for _, page := range b.pages(template.ID) {
+		child, err := queries.NewFileQueries(b.pool).Child(t.Context(), org, page.ID, files.KindPreview)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored, _, err := b.importer.store.Open(t.Context(), org, child.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Every page got its own picture back from the disk.
+		if size, err := jpeg.DecodeConfig(bytes.NewReader(stored)); err != nil || float64(size.Width) != child.Width || float64(size.Height) != child.Height {
+			t.Errorf("picture = %+v, %v, want %g x %g", size, err, child.Width, child.Height)
 		}
 	}
 
@@ -158,7 +173,32 @@ func TestImport_AppendAtOnce(t *testing.T) {
 	}
 }
 
-// The pages and pictures of an import are in memory until its commit, so it keeps its turn until then.
+// An import that ends in its transaction leaves no rows, no files and no pictures that waited.
+func TestImport_Cancelled(t *testing.T) {
+	b := newBench(t)
+	template := b.create(testpdf.Build(letter))
+	templates, rows, onDisk := b.stored()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	blocked, release := b.hold(template.ID)
+	result := make(chan error, 1)
+	go func() {
+		_, err := b.importer.Import(ctx, org, template.ID, upload(testpdf.Build(letter, letter)), true)
+		result <- err
+	}()
+	blocked(1)
+	cancel()
+	if err := <-result; !errors.Is(err, context.Canceled) {
+		t.Errorf("error = %v, want %v", err, context.Canceled)
+	}
+	release()
+	if gotTemplates, gotRows, gotOnDisk := b.stored(); gotTemplates != templates || gotRows != rows || gotOnDisk != onDisk {
+		t.Errorf("stored = %d templates, %d rows, %d files, want %d, %d, %d", gotTemplates, gotRows, gotOnDisk, templates, rows, onDisk)
+	}
+}
+
+// The file and the pages of an import are in memory until its commit, so it keeps its turn until then.
 func TestImport_KeepsItsTurn(t *testing.T) {
 	b := newBench(t)
 	template := b.create(testpdf.Build(letter))

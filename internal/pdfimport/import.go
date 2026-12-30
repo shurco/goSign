@@ -39,9 +39,9 @@ type Importer struct {
 	store     *files.Store
 	engine    *engine.Engine
 	// picturesLimit is maxPicturesSize, tests lower it.
-	picturesLimit int
-	// slot lets one import run at a time, from its work on the file to its commit. The pages and
-	// pictures of a file wait in memory, and the engine alone lets the work of several files mix. The public
+	picturesLimit int64
+	// slot lets one import run at a time, from its work on the file to its commit. The file and
+	// its pages wait in memory, and the engine alone lets the work of several files mix. The public
 	// check of files takes it too.
 	slot chan struct{}
 	// line has the uploads that wait for the slot.
@@ -81,20 +81,10 @@ type Upload func() ([]byte, error)
 // Create stores t as a new template of the organization with the pages of the file. t has the name and
 // the settings. It returns the warnings about the file. An error leaves no template.
 func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, file Upload) (warnings []string, err error) {
-	done, err := i.turn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer done()
-	d, err := i.read(ctx, file)
-	if err != nil {
-		return nil, err
-	}
-	err = i.write(ctx, orgID, d, func(tx pgx.Tx, added []models.Schema) error {
+	return i.run(ctx, orgID, file, func(tx pgx.Tx, _ document, added []models.Schema) error {
 		t.Schema = added
 		return i.templates.InsertTemplate(ctx, orgID, tx, t)
 	})
-	return d.warnings, err
 }
 
 // Import sets the pages of a template of the organization, or with add puts them behind its pages.
@@ -104,16 +94,7 @@ func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Up
 	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
 		return nil, err
 	}
-	done, err := i.turn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer done()
-	d, err := i.read(ctx, file)
-	if err != nil {
-		return nil, err
-	}
-	err = i.write(ctx, orgID, d, func(tx pgx.Tx, added []models.Schema) error {
+	return i.run(ctx, orgID, file, func(tx pgx.Tx, d document, added []models.Schema) error {
 		// The row is locked, so of two people who add pages at the same time neither loses any.
 		schema, err := i.templates.LockTemplateSchema(ctx, orgID, tx, templateID)
 		if err != nil {
@@ -127,7 +108,28 @@ func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Up
 		}
 		return i.templates.UpdateTemplateSchema(ctx, orgID, tx, templateID, added)
 	})
-	return d.warnings, err
+}
+
+// saveRow saves the template with the new pages.
+type saveRow func(tx pgx.Tx, d document, added []models.Schema) error
+
+// run does the whole import when its turn comes.
+func (i *Importer) run(ctx context.Context, orgID string, file Upload, row saveRow) (warnings []string, err error) {
+	done, err := i.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	disk, remove, err := i.store.Temp()
+	if err != nil {
+		return nil, fmt.Errorf("pdfimport: a file for the pictures: %w", err)
+	}
+	defer remove()
+	d, err := i.read(ctx, file, &album{file: disk, left: i.picturesLimit})
+	if err != nil {
+		return nil, err
+	}
+	return d.warnings, i.write(ctx, orgID, d, row)
 }
 
 // fits refuses pages that would make the template too long or too large.
@@ -155,7 +157,7 @@ func fits(ctx context.Context, tx pgx.Tx, orgID string, schema []models.Schema, 
 
 // write stores the files of the document and then calls row, which saves the template with the new
 // pages, all in one transaction. An error leaves no rows and no files.
-func (i *Importer) write(ctx context.Context, orgID string, d document, row func(tx pgx.Tx, added []models.Schema) error) error {
+func (i *Importer) write(ctx context.Context, orgID string, d document, row saveRow) error {
 	var stored []files.File
 	committing := false
 	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
@@ -178,13 +180,17 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, row func
 				return err
 			}
 			for kind, pic := range map[string]picture{files.KindPreview: p.preview, files.KindThumb: p.thumb} {
-				if _, err := put(files.In{Kind: kind, ParentID: id, MIME: jpegMIME, Data: pic.data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
+				data, err := d.pictures.read(pic)
+				if err != nil {
+					return err
+				}
+				if _, err := put(files.In{Kind: kind, ParentID: id, MIME: jpegMIME, Data: data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
 					return err
 				}
 			}
 			added[n] = models.Schema{AttachmentID: id, Name: fmt.Sprintf("page_%d", n+1)}
 		}
-		if err := row(tx, added); err != nil {
+		if err := row(tx, d, added); err != nil {
 			return err
 		}
 		committing = true
