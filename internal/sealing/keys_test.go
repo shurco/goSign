@@ -1,6 +1,7 @@
 package sealing
 
 import (
+	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"software.sslmate.com/src/go-pkcs12"
 
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/pdf/sign"
@@ -170,8 +173,11 @@ func TestKeys_ActivateOld(t *testing.T) {
 			t.Errorf("%s: ours = %t, %v, want true for old and active keys", key.Fingerprint, ours, err)
 		}
 	}
-	if ours, err := k.IssuedHere(t.Context(), strings.Repeat("0", 64)); err != nil || ours {
-		t.Errorf("unknown certificate: ours = %t, %v", ours, err)
+	loaded := k.imported(t, pkcs12.Modern2023, testutil.NewCert("Acme", testutil.ECKey(elliptic.P256()), nil, nil))
+	for name, fingerprint := range map[string]string{"loaded": loaded.Fingerprint, "unknown": strings.Repeat("0", 64)} {
+		if ours, err := k.IssuedHere(t.Context(), fingerprint); err != nil || ours {
+			t.Errorf("%s certificate: ours = %t, %v, want false", name, ours, err)
+		}
 	}
 }
 

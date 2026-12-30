@@ -228,6 +228,28 @@ func TestVerifyAPI_OwnDocument(t *testing.T) {
 	}
 }
 
+// Who has loaded a key also has it at home. So only the hash of a file can prove that this server has sealed it.
+func TestVerifyAPI_LoadedKey(t *testing.T) {
+	o, p, _ := signedOffice(t)
+	key := keyOf(t, o.send(t, o.owner, http.MethodPost, signingKeys+"/import", keyForm(t, standCert(), "")), http.StatusCreated)
+	o.runJobs(t)
+	got := o.send(t, o.owner, http.MethodGet, "/v1/documents/"+p.ID+"/file", "")
+
+	for name, c := range map[string]struct {
+		file []byte
+		ours bool
+	}{
+		"sealed here":    {[]byte(got.body), true},
+		"signed at home": {sealWith(t, contractPDF(), standCert()), false},
+	} {
+		report := answerData[checkedFile](t, o.checkFile(t, c.file))
+		if report.Status != verify.StatusUntrusted || len(report.Signatures) != 1 || report.Signatures[0].Fingerprint != key.Fingerprint ||
+			report.Signatures[0].IssuedHere != c.ours || (report.Document != nil) != c.ours {
+			t.Errorf("%s: %+v, document %+v, want untrusted and issued here = %t", name, report.Report, report.Document, c.ours)
+		}
+	}
+}
+
 func TestVerifyAPI_PublicNoNames(t *testing.T) {
 	o, p, file := sealedPaper(t)
 	want := []string{"completed_at", "fingerprint", "id", "sha256", "status"}

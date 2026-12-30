@@ -215,10 +215,10 @@ func (k *Keys) Certificate(ctx context.Context, orgID, id string) ([]byte, error
 	return text, nil
 }
 
-// IssuedHere tells whether a certificate with this fingerprint seals or has sealed the documents of
-// any organization of this server.
+// IssuedHere tells whether this server has made the certificate with this fingerprint. The private key of such
+// a certificate never leaves the server, that of a loaded one can be anywhere.
 func (k *Keys) IssuedHere(ctx context.Context, fingerprint string) (bool, error) {
-	return k.queries().HasFingerprint(ctx, fingerprint)
+	return k.queries().HasGenerated(ctx, fingerprint)
 }
 
 func (k *Keys) queries() *queries.SigningKeyQueries { return queries.NewSigningKeyQueries(k.pool) }

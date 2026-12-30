@@ -41,7 +41,7 @@ var noOrganization = map[string][]string{
 	"makes the organization":                           {"OrganizationQueries.CreateOrganization"},
 	"the hash of the key gives the organization":       {"APIKeyRepository.GetByKeyHash"},
 	"the signature of the address is the proof":        {"FileQueries.PublicPicture"},
-	"a certificate of any organization of this server": {"SigningKeyQueries.HasFingerprint"},
+	"a certificate of any organization of this server": {"SigningKeyQueries.HasGenerated"},
 	"the id of the document is on its paper":           {"DocumentQueries.FinishedFile"},
 	"who has the finished file reads more in it":       {"DocumentQueries.BySHA256"},
 	"the token of the invitation gives the organization": {
