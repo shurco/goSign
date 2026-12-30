@@ -1,4 +1,5 @@
-// Package jobs is the queue for work that must survive a restart: emails, webhooks and SMS.
+// Package jobs is the queue for work that must survive a restart: emails, webhooks, SMS, the expiry of
+// documents and their finished PDFs.
 //
 // Enqueue writes a job to the database, in the transaction of the caller if there is one.
 // The worker process runs it with the handler registered for its kind.
