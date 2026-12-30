@@ -121,23 +121,29 @@ func layered(properties string, more ...string) []byte {
 
 func TestInspect_HiddenLayers(t *testing.T) {
 	const groups = "<< /OCGs [4 0 R] /D "
+	member := func(dictionary string, more ...string) []byte {
+		return testpdf.File{
+			Catalog: "/OCProperties " + groups + "<< >> >>",
+			Objects: append([]string{"<< /Type /OCG /Name (Note) >>", dictionary}, more...),
+			Pages:   []testpdf.Page{{W: 612, H: 792, Extra: "/Resources << /Properties << /L 5 0 R >> >>"}},
+		}.Build()
+	}
 	for name, tc := range map[string]struct {
 		data []byte
 		want bool
 	}{
-		"off":                   {layered(groups + "<< /OFF [4 0 R] >> >>"), true},
-		"off, all by reference": {layered("5 0 R", groups+"6 0 R >>", "<< /OFF 7 0 R >>", "[4 0 R]"), true},
-		"all off at first":      {layered(groups + "<< /BaseState /OFF >> >>"), true},
-		"shown while a layer is off": {testpdf.File{
-			Catalog: "/OCProperties " + groups + "<< >> >>",
-			Objects: []string{"<< /Type /OCG /Name (Note) >>", "<< /Type /OCMD /OCGs [4 0 R] /P /AllOff >>"},
-			Pages:   []testpdf.Page{{W: 612, H: 792, Extra: "/Resources << /Properties << /L 5 0 R >> >>"}},
-		}.Build(), true},
-		"on":                           {layered(groups + "<< /ON [4 0 R] /Order [4 0 R] >> >>"), false},
-		"none is off":                  {layered(groups + "<< /OFF [] >> >>"), false},
-		"none is off, by reference":    {layered(groups+"<< /OFF 5 0 R >> >>", "[]"), false},
-		"off in another configuration": {layered(groups + "<< >> /Configs [<< /OFF [4 0 R] >>] >>"), false},
-		"no layers":                    {letters("ONE"), false},
+		"off":                                    {layered(groups + "<< /OFF [4 0 R] >> >>"), true},
+		"off, all by reference":                  {layered("5 0 R", groups+"6 0 R >>", "<< /OFF 7 0 R >>", "[4 0 R]"), true},
+		"all off at first":                       {layered(groups + "<< /BaseState /OFF >> >>"), true},
+		"shown while a layer is off":             {member("<< /Type /OCMD /OCGs [4 0 R] /P /AllOff >>"), true},
+		"shown while a layer is off, references": {member("<< /Type 6 0 R /OCGs [4 0 R] /P 7 0 R >>", "/OCMD", "/AllOff"), true},
+		"shown while a layer is on":              {member("<< /Type /OCMD /OCGs [4 0 R] /P /AnyOn >>"), false},
+		"on":                                     {layered(groups + "<< /ON [4 0 R] /Order [4 0 R] >> >>"), false},
+		"none is off":                            {layered(groups + "<< /OFF [] >> >>"), false},
+		"none is off, by reference":              {layered(groups+"<< /OFF 5 0 R >> >>", "[]"), false},
+		"all off at first, by reference":         {layered(groups+"<< /BaseState 5 0 R >> >>", "/OFF"), true},
+		"off in another configuration":           {layered(groups + "<< >> /Configs [<< /OFF [4 0 R] >>] >>"), false},
+		"no layers":                              {letters("ONE"), false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			info, err := page.Inspect(t.Context(), testpdf.Engine(t), tc.data)
