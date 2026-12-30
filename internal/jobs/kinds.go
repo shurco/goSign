@@ -17,7 +17,12 @@ const (
 	KindWebhookDeliver = "webhook.deliver"
 	KindDocumentExpire = "document.expire"
 	KindSigningNotify  = "signing.notify"
+	KindDocumentSeal   = "document.seal"
 )
+
+// slowKinds wait for the receivers of webhooks, which can take their time with every answer, or work on
+// large files.
+var slowKinds = []string{KindWebhookDeliver, KindDocumentSeal}
 
 // oncePerMinute is for an email that a person asks for: a double click is one request, but who asks
 // again after a minute has got nothing and wants another email. That one replaces a job that still
@@ -98,6 +103,12 @@ func (p WebhookDelivery) DedupKey() string { return p.EventID + ":" + p.WebhookI
 // DocumentExpire closes a document when its deadline comes. It has no DedupKey: a deadline that moves
 // needs a second job.
 type DocumentExpire struct {
+	DocumentID string `json:"document_id"`
+}
+
+// DocumentSeal makes the finished file of a completed document. It has no DedupKey: who asks again after
+// the last attempt has failed needs a new job, and a second job finds the file and ends.
+type DocumentSeal struct {
 	DocumentID string `json:"document_id"`
 }
 

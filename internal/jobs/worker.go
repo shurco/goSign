@@ -23,12 +23,11 @@ import (
 
 const (
 	concurrency = 4
-	// maxDeliveries is how many of them may wait for the receivers of webhooks, which can take their
-	// time with every answer. The others stay free for the emails.
+	// maxSlow is how many of them may run slowKinds. The others stay free for the emails.
 	//
-	// ponytail: one limit for all webhooks, so many events for a dead receiver still delay the
-	// webhooks of others. A limit for each webhook if that happens.
-	maxDeliveries  = 2
+	// ponytail: one limit for all, so many events for a dead receiver still delay the webhooks of
+	// others and the finished files. A limit for each webhook if that happens.
+	maxSlow        = 2
 	pollInterval   = time.Second
 	handlerTimeout = 2 * time.Minute
 	// lease is how long a job belongs to the worker that took it. Then the worker counts as dead.
@@ -105,13 +104,13 @@ func (w *worker) run(ctx context.Context) error {
 	work, abort := context.WithCancel(context.WithoutCancel(ctx))
 	defer abort()
 
-	noDeliveries := *w
-	noDeliveries.kinds = slices.DeleteFunc(slices.Clone(w.kinds), func(kind string) bool { return kind == KindWebhookDeliver })
+	onlyFast := *w
+	onlyFast.kinds = slices.DeleteFunc(slices.Clone(w.kinds), func(kind string) bool { return slices.Contains(slowKinds, kind) })
 	var wg sync.WaitGroup
 	for i := range concurrency {
 		runner := w
-		if i >= maxDeliveries {
-			runner = &noDeliveries
+		if i >= maxSlow {
+			runner = &onlyFast
 		}
 		wg.Go(func() { runner.runJobs(ctx, work) })
 	}

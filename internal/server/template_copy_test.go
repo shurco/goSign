@@ -21,6 +21,16 @@ func useFixtureFiles(t *testing.T) {
 	testutil.UseFixtureFiles(t, appdir.DataDir())
 }
 
+// assertFinishedFiles checks how many documents have a file of their own.
+func (a accessApp) assertFinishedFiles(t *testing.T, want int) {
+	t.Helper()
+
+	var count int
+	if err := a.pool.QueryRow(t.Context(), `SELECT count(*) FROM file WHERE kind = 'signed'`).Scan(&count); err != nil || count != want {
+		t.Errorf("%d finished files, %v, want %d", count, err, want)
+	}
+}
+
 // fileCount is the number of stored files.
 func (a accessApp) fileCount(t *testing.T) (count int) {
 	t.Helper()

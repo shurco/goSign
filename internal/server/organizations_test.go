@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -241,13 +240,7 @@ func TestUpdateOrganization(t *testing.T) {
 func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	testutil.UseRedis(t)
 	useFixtureFiles(t)
-	d := testDeps(t)
-	files, err := assets.EnsureOnDisk(t.TempDir())
-	if err != nil {
-		t.Fatalf("assets: %v", err)
-	}
-	d.assetsDir = files.Dir
-	app := accessApp{App: newApp(d), pool: d.pool}
+	app := newAccessApp(t)
 
 	org, live := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)
 	receiver := useReceiver(t)
@@ -284,6 +277,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		app.assert(t, auth{}, http.MethodGet, "/v1/public/sign/"+signer.Slug, "", http.StatusOK, "")
 	}
 	app.signAll(t, doc)
+	app.runJobs(t)
 	if got := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+doc.Links[0].Slug+"/document", ""); got.status != http.StatusOK || !strings.HasPrefix(got.body, "%PDF") {
 		t.Errorf("finished PDF: %d %.200s", got.status, got.body)
 	}

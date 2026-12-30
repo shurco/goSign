@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/models"
@@ -26,7 +27,7 @@ var brokenSettings = map[string]struct{ broken, repaired string }{
 		ELSE '{"twilio_auth_token":"not-encrypted"}'::jsonb END WHERE key IN ('smtp', 'sms')`, `SELECT 1`},
 }
 
-// Nothing queues these messages later, and a signature does not depend on the mail settings.
+// Nothing queues these messages later, and neither a signature nor the file depends on the mail settings.
 func TestComplete_SettingsBroken(t *testing.T) {
 	for name, state := range brokenSettings {
 		t.Run(name, func(t *testing.T) {
@@ -36,11 +37,12 @@ func TestComplete_SettingsBroken(t *testing.T) {
 			mail, sms := app.useMail(t), app.useSMS(t)
 			app.exec(t, state.broken)
 			app.signAll(t, doc)
+			app.runJobs(t) // makes the file, or waits until the settings of the storage can be read
 
 			app.exec(t, state.repaired)
 			mail.Up(t)
 			app.saveSMS(t)
-			app.assertRecipients(t, name, mail.Run(t), "0@example.com", "1@example.com", "2@example.com")
+			app.assertRecipients(t, name, mail.RunIn(t, time.Minute), "0@example.com", "1@example.com", "2@example.com")
 			if len(sms.texts) != 1 {
 				t.Errorf("%d SMS, want one", len(sms.texts))
 			}

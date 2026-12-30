@@ -3,6 +3,7 @@ package picture
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"image"
 	"math"
@@ -14,11 +15,30 @@ import (
 // every page where it stands: without a limit the finished file could be too large to be finished.
 const maxDPI = 150
 
+// Cache keeps the pictures that were made smaller. A signature with 16 million pixels takes more than a tenth of a
+// second, and it can stand on hundreds of pages. A nil Cache keeps nothing.
+type Cache map[resized][]byte
+
+type resized struct {
+	picture [sha256.Size]byte
+	format  string
+	w, h    int
+}
+
+func (c Cache) resize(data []byte, format string, w, h int) ([]byte, error) {
+	key := resized{sha256.Sum256(data), format, w, h}
+	if known, found := c[key]; found {
+		return known, nil
+	}
+	small, err := resize(data, format, w, h)
+	if c != nil && err == nil {
+		c[key] = small
+	}
+	return small, err
+}
+
 // Draw puts a picture in the middle of a rectangle, as large as its proportions allow.
-//
-// ponytail: a large picture is made smaller again for each of its places. If a document with one on hundreds of pages
-// takes too long, keep the result by the hash of the picture and the size.
-func Draw(pdf *gopdf.GoPdf, data []byte, x, y, w, h float64) error {
+func Draw(pdf *gopdf.GoPdf, data []byte, x, y, w, h float64, cache Cache) error {
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return fmt.Errorf("read the picture: %w", err)
@@ -30,7 +50,7 @@ func Draw(pdf *gopdf.GoPdf, data []byte, x, y, w, h float64) error {
 
 	width, height := min(config.Width, pixels(size.W)), min(config.Height, pixels(size.H))
 	if width*height < config.Width*config.Height {
-		small, err := resize(data, format, width, height)
+		small, err := cache.resize(data, format, width, height)
 		if err != nil {
 			return fmt.Errorf("make the picture smaller: %w", err)
 		}
@@ -42,7 +62,7 @@ func Draw(pdf *gopdf.GoPdf, data []byte, x, y, w, h float64) error {
 		return nil
 	}
 	// gopdf reads fewer kinds than a browser, for example no PNG with 16 bits or with interlacing.
-	plain, err := resize(data, "png", width, height)
+	plain, err := cache.resize(data, "png", width, height)
 	if err != nil {
 		return fmt.Errorf("convert the picture: %w", err)
 	}

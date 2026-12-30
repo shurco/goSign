@@ -64,10 +64,11 @@ func TestComplete_MailsAndSMS(t *testing.T) {
 	if won := atOnce(2, func(i int) int { return app.sign(t, doc.Links[i+1].Slug, "complete").status }); won != 2 {
 		t.Fatalf("%d of 2 signatures", won)
 	}
+	app.exec(t, `UPDATE organization SET archived_at = now()`)
+	app.runJobs(t) // makes the file, and then the messages can go
 	if jobs := app.data(t, "")["job"]; strings.Contains(jobs, "/s/") || strings.Contains(jobs, doc.Links[0].Slug) || strings.Contains(jobs, "+1555") {
 		t.Errorf("jobs = %s, want no link and no phone number", jobs)
 	}
-	app.exec(t, `UPDATE organization SET archived_at = now()`)
 
 	mails := mail.Run(t)
 	app.assertRecipients(t, "completed", mails, "0@example.com", "1@example.com", "2@example.com")
@@ -102,6 +103,7 @@ func TestComplete_SameTransaction(t *testing.T) {
 
 	app.exec(t, `ALTER TABLE job DROP CONSTRAINT refuse`)
 	app.signAll(t, doc)
+	app.runJobs(t)
 	app.assertRecipients(t, "completed", mail.Run(t), "0@example.com", "1@example.com", "2@example.com")
 }
 
@@ -120,7 +122,8 @@ func TestSMSJob_Refused(t *testing.T) {
 			sms := app.useSMS(t)
 			sms.answer = tt.answer
 			app.signAll(t, app.newContacts(t))
-			app.runJobs(t)
+			app.runJobs(t) // the file
+			app.runJobs(t) // the SMS
 			app.assertJob(t, tt.name, tt.want)
 			if strings.Contains(log.String(), "secret") {
 				t.Errorf("log = %s, want it without the words of Twilio", log)

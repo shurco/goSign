@@ -102,7 +102,8 @@ type signedData struct {
 	Consent      acceptedConsent `json:"consent"`
 }
 
-// reasonData is the data of signer.declined, document.declined and document.voided.
+// reasonData is the data of signer.declined, document.declined, document.voided and
+// document.seal_failed.
 type reasonData struct {
 	Reason string `json:"reason"`
 }
@@ -134,12 +135,14 @@ func hashEvent(prev, body []byte) []byte {
 	return h.Sum(nil)
 }
 
+// oneMoment lets all queries see the same moment, else a signature that comes meanwhile looks like a break.
+var oneMoment = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+
 // VerifyChain checks the journal of a document, and the form, the answers and the states against
 // it. A broken chain is a report and not an error.
 func (s *Service) VerifyChain(ctx context.Context, orgID, docID string) (ChainReport, error) {
 	var c chain
-	// All queries see the same moment, else a signature that comes meanwhile looks like a break.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
+	err := pgx.BeginTxFunc(ctx, s.pool, oneMoment, func(tx pgx.Tx) (err error) {
 		c, err = loadChain(ctx, tx, orgID, docID)
 		return err
 	})

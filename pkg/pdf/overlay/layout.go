@@ -18,7 +18,8 @@ const (
 	tolerance   = 0.01 // points: the sizes of a page in the database and in the file may differ a little
 )
 
-var errNoRoom = errors.New("the answer has no room in its place")
+// ErrNoRoom means that a place is too small for its answer. Fit finds it before somebody signs.
+var ErrNoRoom = errors.New("the answer has no room in its place")
 
 // rect is a part of a page in points, from its top left corner.
 type rect struct{ x, y, w, h float64 }
@@ -51,7 +52,7 @@ func (p pen) layOut(text string, look docform.Look, in rect) (block, error) {
 			return block{lines, size}, nil
 		}
 	}
-	return block{}, errNoRoom
+	return block{}, ErrNoRoom
 }
 
 func sizeOf(look docform.Look) float64 {
@@ -77,7 +78,7 @@ func (p pen) hasRoom(field docform.Field, place docform.Place, value any, in rec
 // checkCells: the form limits the answer to the cells of the first place, another one may have less.
 func checkCells(text string, place docform.Place, in rect) error {
 	if utf8.RuneCountInString(text) > place.Cells || in.w <= 0 || in.h <= 0 {
-		return errNoRoom
+		return ErrNoRoom
 	}
 	return nil
 }

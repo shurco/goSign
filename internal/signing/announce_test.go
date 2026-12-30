@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/testutil"
 )
 
 func TestWebhook_Events(t *testing.T) {
@@ -48,6 +49,34 @@ func TestWebhook_Ends(t *testing.T) {
 	d.wantWebhooks(declined.ID, "document.created:1 document.sent:2 signer.declined:4 document.declined:5")
 	d.wantWebhooks(voided.ID, "document.created:1 document.voided:2")
 	d.wantWebhooks(expired.ID, "document.created:1 document.sent:2 document.expired:4")
+}
+
+func TestSeal_WebhookSealed(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.signed()
+	d.seal(doc.ID)
+
+	d.wantWebhooks(doc.ID, "document.created:1 document.sent:2 signer.opened:4 signer.signed:5 document.completed:6 document.sealed:7")
+	var event jobs.WebhookEvent
+	ok(t, json.Unmarshal([]byte(d.text(`SELECT payload::text FROM job WHERE kind = $1 AND payload->>'type' = 'document.sealed'`, jobs.KindWebhookEvent)), &event))
+	if len(event.Data) != 2 || event.Data["document_id"] != doc.ID || event.Data["status"] != DocumentCompleted {
+		t.Errorf("data = %v, want the id and the state only", event.Data)
+	}
+}
+
+// Who gets the email wants to download the file.
+func TestSeal_MailsAfterFile(t *testing.T) {
+	d := newDesk(t, "ann")
+	post := d.usePost()
+	in := d.input("ann")
+	in.Signers[0].Email = "ann@example.com"
+	doc := d.send(d.create(in).ID)
+	ok(t, d.complete(doc, "ann", "Ann"))
+	post.want(0)
+	ok(t, d.service.SealFailed(t.Context(), doc.ID, "failed"))
+	post.want(0)
+	d.seal(doc.ID)
+	post.want(0, "ann@example.com"+finished, testutil.User1.Email+finished)
 }
 
 // The jobs are in the transaction of the change: both are stored or none.
@@ -94,7 +123,7 @@ func TestWebhook_SameTx(t *testing.T) {
 // An SMS has a job of its own, so that a failure repeats no email.
 func TestMessages_SMS(t *testing.T) {
 	doc := &Document{ID: "doc", Signers: []Signer{{ID: "ann", Email: "ann@example.com", Phone: "+15550101"}, {ID: "bob"}}}
-	event := news{Event: Event{Type: EventDocumentCompleted}}
+	event := news{Event: Event{Type: EventDocumentSealed}}
 
 	messages, silent := doc.messages(event, channels{mail: true, sms: true})
 	if len(messages) != 2 || silent != 0 ||

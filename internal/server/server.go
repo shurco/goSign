@@ -7,12 +7,10 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
@@ -43,14 +41,6 @@ func Run() error {
 	// directories create
 	if err := createDirs(); err != nil {
 		log.Err(err).Send()
-		return err
-	}
-
-	// Ensure embedded assets are available on disk (fonts/images for certificate rendering).
-	assetsDir := filepath.Join(appdir.DataDir(), "assets")
-	assetPaths, err := assets.EnsureOnDisk(assetsDir)
-	if err != nil {
-		log.Err(err).Msg("Failed to extract embedded assets")
 		return err
 	}
 
@@ -102,7 +92,7 @@ func Run() error {
 	defer func() { _ = pdfEngine.Close() }()
 
 	app := newApp(deps{
-		cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir, engine: pdfEngine,
+		cfg: cfg, pool: pool, worker: workerClient, engine: pdfEngine,
 		files: files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now),
 	})
 
@@ -139,17 +129,10 @@ func Run() error {
 }
 
 func createDirs() error {
-	dirs := []string{
-		appdir.LcSigned(),
-		appdir.LcTmp(),
+	if err := os.MkdirAll(appdir.LcTmp(), 0755); err != nil {
+		return fmt.Errorf("failed to create directory %s: %w", appdir.LcTmp(), err)
 	}
-
-	for _, dir := range dirs {
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return fmt.Errorf("failed to create directory %s: %w", dir, err)
-		}
-	}
-	// Files of people: only the server reads them.
+	// Files of people: only the server and the worker read them.
 	if err := os.MkdirAll(appdir.LcFiles(), 0700); err != nil {
 		return fmt.Errorf("failed to create directory %s: %w", appdir.LcFiles(), err)
 	}

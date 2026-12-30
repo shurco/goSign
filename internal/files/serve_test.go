@@ -11,7 +11,7 @@ import (
 )
 
 func TestServe_Headers(t *testing.T) {
-	const name = `Договор "A".pdf`
+	const name = `Договор "A" 1.pdf`
 	for mimeType, download := range map[string]bool{
 		"image/png":       false,
 		"image/jpeg":      false,

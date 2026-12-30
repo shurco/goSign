@@ -1,0 +1,128 @@
+package signing
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+var (
+	// ErrHasFile means that there is nothing left to seal.
+	ErrHasFile = webutil.NewError(fiber.StatusConflict, webutil.CodeCompleted, "The document already has its file")
+	// ErrJournalBroken means that somebody has changed the document or its journal past the application.
+	ErrJournalBroken = errors.New("signing: the journal of the document is broken")
+
+	errNotCompleted = webutil.NewError(fiber.StatusConflict, webutil.CodeFileNotReady, "The document is not completed yet: the file comes after the last signature")
+	errFileInWork   = webutil.NewError(fiber.StatusConflict, webutil.CodeFileNotReady, "The file is being prepared. Try again in a moment")
+)
+
+// Sealed is what the journal keeps about the finished file. Both hashes are in hex.
+type Sealed struct {
+	SHA256      string `json:"sha256"`
+	Fingerprint string `json:"fingerprint"` // of the certificate
+	Level       string `json:"level"`
+}
+
+// Publish stores the file with put and makes it the file of the document, in one transaction.
+// published is false if the document has one already: then nothing is stored.
+func (s *Service) Publish(ctx context.Context, docID string, f Sealed, put func(ctx context.Context, q queries.Querier) (fileID string, err error)) (published bool, err error) {
+	err = s.change(ctx, func(tx pgx.Tx) (*Document, error) {
+		fileID, err := put(ctx, tx) // takes its time, so the document is locked after it
+		if err != nil {
+			return nil, err
+		}
+		doc, err := lockForJob(ctx, tx, docID)
+		if err != nil {
+			return nil, err
+		}
+		if err := checkState(doc.Status, DocumentCompleted); err != nil {
+			return doc, err
+		}
+		first, err := markSealed(ctx, tx, doc.ID, fileID)
+		if err != nil {
+			return doc, err
+		}
+		if !first {
+			return doc, ErrHasFile
+		}
+		return doc, doc.record(ctx, tx, s.systemEntry(EventDocumentSealed, f))
+	})
+	if errors.Is(err, ErrHasFile) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// SealFailed keeps that nobody tries to make the file any more. The reason is a code without details. If
+// the document has got its file meanwhile, nothing happens.
+func (s *Service) SealFailed(ctx context.Context, docID, reason string) error {
+	return s.change(ctx, func(tx pgx.Tx) (*Document, error) {
+		doc, err := lockForJob(ctx, tx, docID)
+		if err != nil || doc.FileID != "" {
+			return doc, err
+		}
+		if err := checkState(doc.Status, DocumentCompleted); err != nil {
+			return doc, err
+		}
+		return doc, doc.record(ctx, tx, s.systemEntry(EventDocumentSealFailed, reasonData{Reason: reason}))
+	})
+}
+
+func (s *Service) systemEntry(event string, data any) entry {
+	return entry{Type: event, At: s.opts.Now(), Actor: actor{Kind: actorSystem}, Data: data}
+}
+
+// Reseal lets the worker try again. Two requests make two jobs, and the second one finds the file.
+func (s *Service) Reseal(ctx context.Context, p authz.Principal, docID string) error {
+	doc, err := loadDocument(ctx, s.pool, p.OrgID, docID)
+	if err != nil {
+		return err
+	}
+	if doc.FileID != "" {
+		return ErrHasFile
+	}
+	if doc.Status != DocumentCompleted {
+		return errNotCompleted
+	}
+	return enqueueSeal(ctx, s.pool, doc.ID)
+}
+
+func enqueueSeal(ctx context.Context, q queries.Querier, docID string) error {
+	return jobs.Enqueue(ctx, q, jobs.KindDocumentSeal, jobs.DocumentSeal{DocumentID: docID}, time.Time{})
+}
+
+// Finished is the finished file of a document for a download. Who may have it was checked before.
+type Finished struct{ orgID, fileID, status, title string }
+
+// Finished is what a download needs, also if there is no file yet.
+func (d *Document) Finished() Finished {
+	return Finished{orgID: d.OrganizationID, fileID: d.FileID, status: d.Status, title: d.Title}
+}
+
+// Serve answers with the file, or with a 409 until it is there.
+func (f Finished) Serve(c fiber.Ctx, store *files.Store) error {
+	if f.fileID == "" && f.status == DocumentCompleted {
+		return errFileInWork
+	}
+	if f.fileID == "" {
+		return errNotCompleted
+	}
+	data, file, err := store.Open(c.Context(), f.orgID, f.fileID)
+	if err != nil {
+		return err
+	}
+	// A slash in the name of a file would be a folder.
+	name := strings.NewReplacer("/", "_", `\`, "_").Replace(cmp.Or(f.title, "document"))
+	return files.Serve(c, data, file, name+".pdf")
+}

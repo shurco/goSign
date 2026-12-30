@@ -1,9 +1,7 @@
 package overlay
 
 import (
-	"encoding/base64"
 	"fmt"
-	"strings"
 
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/pkg/pdf/font"
@@ -111,8 +109,7 @@ func (p pen) drawPicture(value any, number string, in rect) error {
 	if url == "" {
 		return nil
 	}
-	_, encoded, _ := strings.Cut(url, ";base64,")
-	data, err := base64.StdEncoding.DecodeString(encoded)
+	data, err := docform.DecodeImage(url)
 	if err != nil {
 		return fmt.Errorf("read the picture: %w", err)
 	}
@@ -123,7 +120,7 @@ func (p pen) drawPicture(value any, number string, in rect) error {
 		}
 		in.h -= line
 	}
-	return picture.Draw(p.GoPdf, data, in.x, in.y, in.w, in.h)
+	return picture.Draw(p.GoPdf, data, in.x, in.y, in.w, in.h, p.pictures)
 }
 
 // drawNumber writes the number at the bottom of the place and returns the height of its line.

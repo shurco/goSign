@@ -133,7 +133,7 @@ func (s *sheet) writeSigner(signer Signer) error {
 	top := s.y
 	const x = margin + left + gap
 	if len(signer.Signature) > 0 {
-		if err := picture.Draw(s.GoPdf, signer.Signature, x, top, pictureWidth, pictureHeight); err != nil {
+		if err := picture.Draw(s.GoPdf, signer.Signature, x, top, pictureWidth, pictureHeight, nil); err != nil {
 			return err
 		}
 	}
@@ -176,7 +176,7 @@ func (s *sheet) writeEvents(in Input) error {
 	s.header = &header
 	defer func() { s.header = nil }()
 	for _, e := range in.Events {
-		r, err := line(font.Regular, strconv.Itoa(e.Seq), timeText(e.At), eventText(e.Type), e.Who, e.IP)
+		r, err := line(font.Regular, strconv.Itoa(e.Seq), timeText(e.At), eventText(e.Type), orUnknown(e.Who), e.IP)
 		if err != nil {
 			return err
 		}
@@ -209,7 +209,7 @@ func (s *sheet) writeCompleted(in Input) error {
 	if err := s.writeHeading(textCompleted); err != nil {
 		return err
 	}
-	if err := picture.Draw(s.GoPdf, code, margin+left+gap, s.y, qrWidth, qrWidth); err != nil {
+	if err := picture.Draw(s.GoPdf, code, margin+left+gap, s.y, qrWidth, qrWidth, nil); err != nil {
 		return err
 	}
 	return s.writeRows(rows)

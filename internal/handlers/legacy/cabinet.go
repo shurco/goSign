@@ -10,9 +10,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -21,11 +21,11 @@ import (
 type SigningLinkHandler struct {
 	service   *signing.Service
 	documents *queries.DocumentQueries
-	files     *services.CompletedDocumentBuilder
+	files     *files.Store
 }
 
 // NewSigningLinkHandler creates the handler.
-func NewSigningLinkHandler(service *signing.Service, documents *queries.DocumentQueries, files *services.CompletedDocumentBuilder) *SigningLinkHandler {
+func NewSigningLinkHandler(service *signing.Service, documents *queries.DocumentQueries, files *files.Store) *SigningLinkHandler {
 	return &SigningLinkHandler{service: service, documents: documents, files: files}
 }
 
@@ -157,7 +157,7 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 
 // DownloadCompletedDocument returns the finished PDF.
 // @Summary Download the finished document
-// @Description Returns the finished PDF of a document of the organization. 409 file_not_ready until everybody has signed.
+// @Description Returns the finished PDF of a document of the organization. 409 file_not_ready until everybody has signed and the worker has made the file.
 // @Tags signing-links
 // @Produce application/pdf
 // @Param submission_id path string true "ID of the document"
@@ -170,11 +170,7 @@ func (h *SigningLinkHandler) DownloadCompletedDocument(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	path, err := h.files.EnsureCompletedPDF(c.Context(), document.ID)
-	if err != nil {
-		return err
-	}
-	return c.Download(path)
+	return document.Finished().Serve(c, h.files)
 }
 
 func (h *SigningLinkHandler) document(c fiber.Ctx) (*signing.Document, error) {

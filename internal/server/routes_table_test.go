@@ -91,6 +91,7 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/documents/{draft}/send", authz.DocumentWrite, ""},
 	{http.MethodPost, "/v1/documents/{document}/void", authz.DocumentWrite, `{"reason":"New"}`},
 	{http.MethodPost, "/v1/documents/{document}/remind", authz.DocumentWrite, `{"signer_ids":["{signer}"]}`},
+	{http.MethodPost, "/v1/documents/{document}/seal", authz.DocumentWrite, ""},
 	{http.MethodGet, "/v1/documents/{document}/file", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/documents/{document}/events", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/documents/{document}/signers", authz.DocumentRead, ""},
@@ -147,7 +148,8 @@ var privateRoutes = []route{
 // every check of the request, so the request is a valid one.
 var refusedByEnvironment = map[string]string{
 	"GET /v1/documents/{document}/file":             "file_not_ready",                 // TestDocuments_File has a finished one
-	"GET /v1/signing-links/{document}/document":     "file_not_ready",                 // the same builder
+	"POST /v1/documents/{document}/seal":            "file_not_ready",                 // TestSeal_OneFile has a completed one
+	"GET /v1/signing-links/{document}/document":     "file_not_ready",                 // the same file
 	"POST /v1/server/settings/email/test":           "Failed to send test email",      // no mail server
 	"POST /v1/server/settings/sms/test":             "SMS provider is not configured", // no account
 	"POST /v1/server/settings/geolocation/download": "Worker is not available",

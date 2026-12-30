@@ -26,6 +26,7 @@ type Document struct {
 	ExpiresAt      *time.Time
 	SentAt         *time.Time
 	FinishedAt     *time.Time
+	FileID         string // the finished file, empty until it is sealed
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Signers        []Signer // in the order of signing
@@ -105,21 +106,27 @@ func lockDocument(ctx context.Context, tx pgx.Tx, orgID, docID string) (*Documen
 
 // lockForJob is lockDocument for a job, whose payload names no organization.
 func lockForJob(ctx context.Context, tx pgx.Tx, docID string) (*Document, error) {
+	return readForJob(ctx, tx, docID, "FOR UPDATE")
+}
+
+func readForJob(ctx context.Context, tx pgx.Tx, docID, locking string) (*Document, error) {
 	var orgID string
 	if err := tx.QueryRow(ctx, `SELECT organization_id::text FROM document WHERE id = $1`, docID).Scan(&orgID); err != nil {
 		return nil, notFound(err)
 	}
-	return lockDocument(ctx, tx, orgID, docID)
+	return readDocument(ctx, tx, orgID, docID, locking)
 }
 
 func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking string) (*Document, error) {
 	var d Document
 	err := q.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, coalesce(template_id::text, ''), coalesce(created_by::text, ''),
-			title, message, locale, status, snapshot, expires_at, sent_at, finished_at, created_at, updated_at
+			title, message, locale, status, snapshot, expires_at, sent_at, finished_at, coalesce(file_id::text, ''),
+			created_at, updated_at
 		FROM document WHERE id = $1 AND organization_id = $2
 	`+locking, docID, orgID).Scan(&d.ID, &d.OrganizationID, &d.TemplateID, &d.CreatedBy,
-		&d.Title, &d.Message, &d.Locale, &d.Status, &d.Form, &d.ExpiresAt, &d.SentAt, &d.FinishedAt, &d.CreatedAt, &d.UpdatedAt)
+		&d.Title, &d.Message, &d.Locale, &d.Status, &d.Form, &d.ExpiresAt, &d.SentAt, &d.FinishedAt, &d.FileID,
+		&d.CreatedAt, &d.UpdatedAt)
 	if err != nil {
 		return nil, notFound(err)
 	}

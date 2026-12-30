@@ -9,8 +9,8 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -19,11 +19,11 @@ import (
 type DocumentHandler struct {
 	service   *signing.Service
 	documents *queries.DocumentQueries
-	files     *services.CompletedDocumentBuilder
+	files     *files.Store
 }
 
 // NewDocumentHandler creates the handler.
-func NewDocumentHandler(service *signing.Service, documents *queries.DocumentQueries, files *services.CompletedDocumentBuilder) *DocumentHandler {
+func NewDocumentHandler(service *signing.Service, documents *queries.DocumentQueries, files *files.Store) *DocumentHandler {
 	return &DocumentHandler{service: service, documents: documents, files: files}
 }
 
@@ -37,6 +37,7 @@ func (h *DocumentHandler) RegisterRoutes(router fiber.Router) {
 	router.Post("/:id/send", write, h.Send)
 	router.Post("/:id/void", write, h.Void)
 	router.Post("/:id/remind", write, h.Remind)
+	router.Post("/:id/seal", write, h.Seal)
 	router.Get("/:id/file", read, h.File)
 	router.Get("/:id/events", read, h.Events)
 	router.Get("/:id/signers", read, h.Signers)
@@ -51,6 +52,7 @@ type documentAnswer struct {
 	Message    string         `json:"message"`
 	Locale     string         `json:"locale"`
 	Status     string         `json:"status"`
+	Sealed     bool           `json:"sealed"` // the finished file is there
 	TemplateID *string        `json:"template_id"`
 	Form       *docform.Form  `json:"form"` // null for a draft with a template: it is copied when the draft is sent
 	ExpiresAt  *time.Time     `json:"expires_at"`
@@ -80,7 +82,7 @@ type signerAnswer struct {
 
 func newDocumentAnswer(d *signing.Document) documentAnswer {
 	answer := documentAnswer{
-		ID: d.ID, Title: d.Title, Message: d.Message, Locale: d.Locale, Status: d.Status, Form: d.Form,
+		ID: d.ID, Title: d.Title, Message: d.Message, Locale: d.Locale, Status: d.Status, Sealed: d.FileID != "", Form: d.Form,
 		ExpiresAt: d.ExpiresAt, SentAt: d.SentAt, FinishedAt: d.FinishedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 		Signers: make([]signerAnswer, len(d.Signers)),
 	}
@@ -180,7 +182,7 @@ func (h *DocumentHandler) Get(c fiber.Ctx) error {
 
 // File returns the finished PDF
 // @Summary Download the finished document
-// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed.
+// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file.
 // @Tags documents
 // @Produce application/pdf
 // @Param id path string true "Document ID"
@@ -193,11 +195,7 @@ func (h *DocumentHandler) File(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	path, err := h.files.EnsureCompletedPDF(c.Context(), document.ID)
-	if err != nil {
-		return err
-	}
-	return c.Download(path)
+	return document.Finished().Serve(c, h.files)
 }
 
 // Events returns the journal
