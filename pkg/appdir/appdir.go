@@ -11,7 +11,7 @@ var (
 	dataDir string
 )
 
-// Init sets the data directory for lc_files, lc_signed, etc.
+// Init sets the data directory for lc_files, lc_tmp, etc.
 // Priority: GOSIGN_DATA_DIR env → dev fallback (cmd/server → repo bin/) → executable directory.
 func Init() {
 	mu.Lock()
@@ -50,7 +50,7 @@ func resolveDataDir(dir string) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(execPath), dir))
 }
 
-// DataDir returns the directory where app data (lc_files, lc_signed, etc.) should live.
+// DataDir returns the directory where app data (lc_files, lc_tmp, etc.) should live.
 // Defaults to the executable's directory after Init(); returns "." if Init was not called or failed.
 func DataDir() string {
 	mu.RLock()
@@ -64,16 +64,6 @@ func DataDir() string {
 // LcFiles returns path to the files of the local storage (e.g. {DataDir}/lc_files).
 func LcFiles() string {
 	return filepath.Join(DataDir(), "lc_files")
-}
-
-// LcSigned returns path to signed documents directory (e.g. {DataDir}/lc_signed).
-func LcSigned() string {
-	return filepath.Join(DataDir(), "lc_signed")
-}
-
-// LcPages returns path to pages cache directory (e.g. {DataDir}/lc_pages).
-func LcPages() string {
-	return filepath.Join(DataDir(), "lc_pages")
 }
 
 // LcTmp returns path to temporary files directory (e.g. {DataDir}/lc_tmp).

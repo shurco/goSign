@@ -51,7 +51,7 @@ copy_fixture_files() {
 
 remove_dev_data_dirs() {
   for base in "${DATA_DIRS[@]}"; do
-    rm -rf "${base}/lc_files" "${base}/lc_signed" "${base}/lc_tmp"
+    rm -rf "${base}/lc_files" "${base}/lc_tmp"
   done
 }
 
