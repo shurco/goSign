@@ -142,12 +142,15 @@ func (d *Document) Finished() Finished {
 	return Finished{orgID: d.OrganizationID, fileID: d.FileID, status: d.Status, title: d.Title, failed: d.sealFailed}
 }
 
-// Tests replace both.
+// Tests replace them.
 var (
 	// downloads has the finished files that are read and checked now. Each has up to 50 MB.
 	downloads = make(chan struct{}, 4)
 	// downloadWait is far longer than that takes, so that only a flood of requests is refused.
 	downloadWait = 10 * time.Second
+	// readLimit ends the read from a storage that has stopped, and gives its place back. The way to the client
+	// is not in it: the bytes go out after Serve.
+	readLimit = time.Minute
 )
 
 // Serve answers with the file, or with a 409 until it is there.
@@ -168,7 +171,9 @@ func (f Finished) Serve(c fiber.Ctx, store *files.Store) error {
 		c.Set(fiber.HeaderRetryAfter, "60")
 		return errManyDownloads
 	}
-	data, file, err := store.Open(c.Context(), f.orgID, f.fileID)
+	ctx, cancel := context.WithTimeout(c.Context(), readLimit)
+	defer cancel()
+	data, file, err := store.Open(ctx, f.orgID, f.fileID)
 	if err != nil {
 		return err
 	}
