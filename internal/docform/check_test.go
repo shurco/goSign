@@ -126,6 +126,34 @@ func TestCheck_Content(t *testing.T) {
 	}, problemsOf(form, nil))
 }
 
+// An answer that leaves no trace in the document must not be possible.
+func TestCheck_UnplacedOption(t *testing.T) {
+	field := func(id, kind string, options ...string) Field {
+		f := placed(id, "r1", kind)
+		f.Options = []Option{{ID: "a", Label: "A"}, {ID: "b", Label: "B"}, {ID: "c", Label: "C"}}
+		f.Places = nil
+		for _, option := range options {
+			f.Places = append(f.Places, Place{PageID: "p1", W: 0.1, H: 0.1, OptionID: option})
+		}
+		return f
+	}
+	elsewhere := field("elsewhere", TypeRadio, "a", "b", "c")
+	elsewhere.Places[2].PageID = "removed"
+
+	form := testForm(
+		field("all", TypeRadio, "a", "b", "c"), field("one text", TypeSelect, "a", ""), field("text", TypeMultiple, ""),
+		field("radio", TypeRadio, "a", "b"), field("select", TypeSelect, "c"), field("multiple", TypeMultiple, "a", "b", "b"), elsewhere,
+		placed("other role", "r2", TypeText),
+	)
+	require.Equal(t, []found{
+		{ProblemUnplaced, "radio", ""},
+		{ProblemUnplaced, "select", ""},
+		{ProblemUnplaced, "select", ""},
+		{ProblemUnplaced, "multiple", ""},
+		{ProblemUnplaced, "elsewhere", ""},
+	}, problemsOf(form, nil))
+}
+
 func TestCheck_Ids(t *testing.T) {
 	form := testForm(
 		placed("", "r1", TypeText), placed("", "r1", TypeText),

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,8 +15,12 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/overlay"
 )
 
-// widestDate is the longest date in every format with the name of the month.
-const widestDate = "2026-09-30"
+const (
+	// widestDate is the longest date in every format with the name of the month.
+	widestDate = "2026-09-30"
+	// maxTrial is more characters than a place has room for. A form can ask for any number of them.
+	maxTrial = 10_000
+)
 
 // pageFiles are the ids of the files of the pages, in the order of the pages.
 func pageFiles(form docform.Form) []string {
@@ -80,8 +85,8 @@ func checkFixedTexts(form docform.Form, sizes map[string]engine.Size) []docform.
 	return problems
 }
 
-// fixedTexts are the texts that the field can print and that the signer does not write: a value or an option of the
-// author, a date. The shortest answer of the other fields is one character.
+// fixedTexts are the texts that the signer cannot make shorter: a value or an option of the author, a date, and the
+// shortest answer that the field accepts.
 func fixedTexts(field docform.Field) []any {
 	switch {
 	case field.ReadOnly && field.Default != docform.SigningDate:
@@ -96,6 +101,33 @@ func fixedTexts(field docform.Field) []any {
 			labels[i] = option.Label
 		}
 		return labels
+	case docform.TypeNumber:
+		return []any{shortestNumber(field.Check)}
+	case docform.TypeCells: // each cell of the first place gets a character, see checkCells of docform
+		if len(field.Places) > 0 {
+			return []any{zeros(float64(field.Places[0].Cells))}
+		}
+	case docform.TypeText:
+		if field.Check.Min != nil {
+			return []any{zeros(*field.Check.Min)}
+		}
 	}
 	return []any{"0"}
+}
+
+// zeros is an answer with this number of characters, one at least.
+func zeros(count float64) string {
+	return strings.Repeat("0", int(max(1, min(count, maxTrial))))
+}
+
+// shortestNumber is the accepted number that is next to 0.
+func shortestNumber(check docform.Check) float64 {
+	number := 0.0
+	if check.Min != nil {
+		number = max(number, *check.Min)
+	}
+	if check.Max != nil {
+		number = min(number, *check.Max)
+	}
+	return number
 }
