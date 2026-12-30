@@ -16,6 +16,7 @@ type comparison struct {
 	data         []byte
 	end          int // of the signed bytes
 	signed, now  *pdf.Reader
+	behind       []uint32            // objects that the library does not find by itself
 	noSignatures bool                // the certification allows no other signature
 	written      map[uint32]bool     // the objects of the updates
 	fields       map[pdf.Ptr]pdf.Ptr // that got a signature, with this signature
@@ -26,6 +27,15 @@ type comparison struct {
 // unchanged tells whether the file after the signed bytes still says what was signed, and which
 // signatures drew on its pages after that.
 func (s *source) unchanged(end int, now *pdf.Reader, e *engine.Engine) ([]drawnField, error) {
+	file, err := s.checkWhole()
+	if err != nil {
+		return nil, err
+	}
+	// Some programs begin to read a linearized file at the table behind its first object, and take the first
+	// page from the entry /O and others from a list of hints. They do so while it is as long as it says.
+	if file.length >= end {
+		return nil, errDoubt
+	}
 	if end == len(s.data) {
 		return nil, nil
 	}
@@ -39,7 +49,7 @@ func (s *source) unchanged(end int, now *pdf.Reader, e *engine.Engine) ([]drawnF
 	}
 	c := comparison{
 		data: s.data, end: end, signed: signed, now: now, written: written,
-		noSignatures: certifiedFinal(signed), fields: map[pdf.Ptr]pdf.Ptr{}, seen: map[[2]pdf.Ptr]bool{},
+		behind: file.behind, noSignatures: certifiedFinal(signed), fields: map[pdf.Ptr]pdf.Ptr{}, seen: map[[2]pdf.Ptr]bool{},
 	}
 	if err := c.run(); err != nil {
 		return nil, err
@@ -55,28 +65,18 @@ func (s *source) unchanged(end int, now *pdf.Reader, e *engine.Engine) ([]drawnF
 	return after, s.looksSame(e, end, before, after)
 }
 
-// certifiedFinal tells whether the certification of the file allows no other signature. A level that
-// the standard does not know allows nothing either (ISO 32000-1, table 254).
-func certifiedFinal(signed *pdf.Reader) bool {
-	certification := signed.Trailer().Key("Root").Key("Perms").Key("DocMDP")
-	if certification.IsNull() {
-		return false
-	}
-	references := certification.Key("Reference")
-	for i := range references.Len() {
-		if reference := references.Index(i); reference.Key("TransformMethod").Name() == "DocMDP" {
-			level := reference.Key("TransformParams").Key("P")
-			return !level.IsNull() && level.Int64() != 2 && level.Int64() != 3
-		}
-	}
-	return true
-}
-
 func (c *comparison) run() error {
 	old, now := c.signed.Trailer().Key("Root"), c.now.Trailer().Key("Root")
 	c.seen[[2]pdf.Ptr{old.GetPtr(), now.GetPtr()}] = true
 	if err := c.catalog(old, now); err != nil {
 		return err
+	}
+	for _, number := range c.behind {
+		old, _ := c.signed.GetObject(number) // an error means that the library does not find it
+		now, _ := c.now.GetObject(number)
+		if err := c.pair(old, now); err != nil {
+			return err
+		}
 	}
 	// Objects wait in a list, so that a chain of a thousand bookmarks is not a depth of a thousand.
 	for compared := 0; len(c.waiting) > 0; compared++ {
@@ -153,7 +153,10 @@ func leadsNowhere(dictionary pdf.Value, key string) bool {
 
 // grown compares an array of objects in two dictionaries. In the new one there may be more objects, if they are allowed.
 func (c *comparison) grown(oldParent, nowParent pdf.Value, key string, allowed func(pdf.Value) bool) error {
-	if leadsNowhere(oldParent, key) || leadsNowhere(nowParent, key) {
+	if lost := leadsNowhere(oldParent, key); lost || leadsNowhere(nowParent, key) {
+		if lost && leadsNowhere(nowParent, key) {
+			return nil // like in pair
+		}
 		return errDoubt
 	}
 	old, now := oldParent.Key(key), nowParent.Key(key)
@@ -210,11 +213,19 @@ func (c *comparison) dictionary(old, now pdf.Value, depth int, except ...string)
 // child compares two values inside of two others. A value of the library knows only the object where
 // it was found: if that is another one, it is an object of its own, which waits for its turn.
 func (c *comparison) child(oldParent, nowParent, old, now pdf.Value, depth int) error {
-	if old.Err() != nil || now.Err() != nil || isLost(old) || isLost(now) || len(c.seen) > maxObjects {
+	if !isLost(old) && !isLost(now) && (old.GetPtr() == oldParent.GetPtr() || now.GetPtr() == nowParent.GetPtr()) {
+		return c.same(old, now, depth+1)
+	}
+	return c.pair(old, now)
+}
+
+// pair compares two objects later.
+func (c *comparison) pair(old, now pdf.Value) error {
+	if old.Err() != nil || now.Err() != nil || isLost(old) != isLost(now) || len(c.seen) > maxObjects {
 		return errDoubt
 	}
-	if old.GetPtr() == oldParent.GetPtr() || now.GetPtr() == nowParent.GetPtr() {
-		return c.same(old, now, depth+1)
+	if isLost(old) {
+		return nil // no update wrote the reference, because all of theirs lead to something
 	}
 	pair := [2]pdf.Ptr{old.GetPtr(), now.GetPtr()}
 	if !c.seen[pair] {

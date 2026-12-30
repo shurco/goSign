@@ -71,3 +71,20 @@ func (c *comparison) drawn(reader *pdf.Reader) ([]drawnField, error) {
 	}
 	return found, nil
 }
+
+// certifiedFinal tells whether the certification of the file allows no other signature. A level that
+// the standard does not know allows nothing either (ISO 32000-1, table 254).
+func certifiedFinal(signed *pdf.Reader) bool {
+	certification := signed.Trailer().Key("Root").Key("Perms").Key("DocMDP")
+	if certification.IsNull() {
+		return false
+	}
+	references := certification.Key("Reference")
+	for i := range references.Len() {
+		if reference := references.Index(i); reference.Key("TransformMethod").Name() == "DocMDP" {
+			level := reference.Key("TransformParams").Key("P")
+			return !level.IsNull() && level.Int64() != 2 && level.Int64() != 3
+		}
+	}
+	return true
+}

@@ -24,6 +24,7 @@ type weigher struct {
 	data []byte
 	pos  int
 	left int // what may still be used
+	most int // the highest number in a table
 
 	head     int   // the first dictionary, or -1
 	contents []int // where streams can begin
@@ -118,6 +119,7 @@ func (w *weigher) table() bool {
 		if err != nil || err2 != nil || first > maxReferences || count > maxReferences-max(first, 0) {
 			return false
 		}
+		w.most = max(w.most, first+count)
 		for range 3 * max(count, 0) {
 			w.space()
 			w.anyToken()

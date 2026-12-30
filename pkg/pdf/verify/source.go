@@ -24,18 +24,31 @@ type source struct {
 	ctx      context.Context
 	data     []byte
 	refused  bool
+	left     int                 // of maxParsed
+	readers  map[int]*pdf.Reader // of the revisions, by their end
 	packed   map[int]int         // the weight of the objects in a stream, by the place of its dictionary
 	unpacked int                 // bytes of all these streams
 	looks    map[int]engine.Look // of the pages as they are now
+	whole    *whole
+	unsound  error // why there is no whole
 }
 
 func newSource(ctx context.Context, data []byte) *source {
-	return &source{ctx: ctx, data: data, packed: map[int]int{}, looks: map[int]engine.Look{}}
+	return &source{ctx: ctx, data: data, left: maxParsed,
+		readers: map[int]*pdf.Reader{}, packed: map[int]int{}, looks: map[int]engine.Look{}}
 }
 
-// open reads the first bytes of the file as a file of their own: the revision that ends there.
+// open reads the first bytes of the file as a file of their own: the revision that ends there. It does so
+// once, because every reader keeps the objects that it has read.
 func (s *source) open(end int) (*pdf.Reader, error) {
-	return pdf.NewReader(s.meter(end), int64(end))
+	if reader := s.readers[end]; reader != nil {
+		return reader, nil
+	}
+	reader, err := pdf.NewReader(s.meter(end), int64(end))
+	if err == nil {
+		s.readers[end] = reader
+	}
+	return reader, err
 }
 
 // signatures are the signatures in the fields of a form.
@@ -82,8 +95,7 @@ func isSignature(v pdf.Value) bool {
 }
 
 // lost are the signatures that the form of the file no longer has: a later revision removed them, or
-// they are only in the permissions of the catalog. Without them such a file would look unsigned. They
-// are checked here, one by one, so that their revisions do not stay in memory.
+// they are only in the permissions of the catalog. Without them such a file would look unsigned.
 func (s *source) lost(current *pdf.Reader, present []pdf.Value, check func(pdf.Value) Signature) ([]Signature, error) {
 	known := map[string]bool{}
 	for _, signature := range present {

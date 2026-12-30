@@ -35,10 +35,9 @@ func (s *source) checkUpdates(end int) (map[uint32]bool, error) {
 			return nil, errDoubt
 		}
 		u := update{start: start, end: start + length + len(endOfFile), before: before}
-		if u.reader, err = s.open(u.end); err != nil {
-			return nil, errDoubt
+		if u.revision, err = s.revision(u.end); err != nil {
+			return nil, err
 		}
-		u.scanner = scanner{data: s.data[:u.end]}
 		if err := u.check(); err != nil {
 			return nil, err
 		}
@@ -52,34 +51,31 @@ func (s *source) checkUpdates(end int) (map[uint32]bool, error) {
 
 // update is one incremental update: objects, their cross-reference table, a trailer.
 type update struct {
-	scanner
-	start, end     int
-	before, reader *pdf.Reader // of the file up to start and up to end
-	table          table
+	revision
+	start, end int
+	before     *pdf.Reader // of the file up to start
 }
 
 func (u *update) check() error {
 	place := u.reader.XrefInformation.StartPos
-	size, before := u.reader.Trailer().Key("Size").Int64(), u.before.Trailer().Key("Size").Int64()
-	if place < int64(u.start) || place >= int64(u.end) || size < before || size <= 0 || size > maxReferences {
+	if place < int64(u.start) || place >= int64(u.end) || int64(u.size) < u.before.Trailer().Key("Size").Int64() {
 		return errDoubt
 	}
-	u.size = int(size)
-
-	read := u.readTable
-	if u.reader.XrefInformation.Type == "stream" {
-		read = u.readStream
-	}
-	u.pos = int(place)
-	u.space() // some programs point at the line before
-	first := u.pos
-	if err := read(); err != nil {
+	if err := u.readTable(int(place)); err != nil {
 		return err
+	}
+	// pdfsign copies the entry about a second table. A new one is a doubt.
+	if int64(u.table.second) != u.before.Trailer().Key("XRefStm").Int64() {
+		return errDoubt
+	}
+	// A table that is a stream has a number of its own, so that no older reference leads to it.
+	if !u.isNewest() || int64(u.table.previous) != u.before.XrefInformation.StartPos || u.table.id != 0 && !u.isNew(u.table.id) {
+		return errDoubt
 	}
 	if err := u.checkEnd(place); err != nil {
 		return err
 	}
-	if err := u.checkObjects(first); err != nil {
+	if err := u.checkObjects(); err != nil {
 		return err
 	}
 	return u.checkReferences()
@@ -101,14 +97,12 @@ func (u *update) checkReferences() error {
 	return nil
 }
 
-var tableEnd = regexp.MustCompile(`^startxref[\x00\s]+(\d+)[\x00\s]+%%EOF$`)
+var tableEnd = regexp.MustCompile(`^startxref[\x00\s]+(\d+)[\x00\s]+%%EOF`)
 
-func (u *update) checkEnd(table int64) error {
-	if err := u.filler(); err != nil {
-		return err
-	}
+func (u *update) checkEnd(place int64) error {
+	u.space()
 	found, err := u.match(tableEnd)
-	if err != nil || string(found[0]) != strconv.FormatInt(table, 10) {
+	if err != nil || u.pos != u.end || string(found[0]) != strconv.FormatInt(place, 10) {
 		return errDoubt
 	}
 	return nil
@@ -116,12 +110,14 @@ func (u *update) checkEnd(table int64) error {
 
 // checkObjects tells whether the listed objects are all that lies between the start of the update and
 // its table.
-func (u *update) checkObjects(table int) error {
+func (u *update) checkObjects() error {
 	numbers := map[uint32]bool{}
 	streams := map[uint32][]listedObject{}
 	var written []listedObject
 	for _, object := range u.table.listed {
-		if numbers[object.number] {
+		// A freed object is gone only for some programs. A reference with another generation leads
+		// somewhere in one program only.
+		if numbers[object.number] || object.free || object.generation != 0 {
 			return errDoubt
 		}
 		numbers[object.number] = true
@@ -130,7 +126,7 @@ func (u *update) checkObjects(table int) error {
 		}
 		if object.stream > 0 {
 			streams[object.stream] = append(streams[object.stream], object)
-		} else if object.number != u.table.id || !u.isAt(object, table) {
+		} else if object.number != u.table.id || !u.isAt(object, u.table.start) {
 			written = append(written, object)
 		}
 	}
@@ -138,10 +134,7 @@ func (u *update) checkObjects(table int) error {
 
 	u.pos = u.start
 	for _, object := range written {
-		if err := u.filler(); err != nil {
-			return err
-		}
-		if !u.isAt(object, u.pos) {
+		if u.space(); !u.isAt(object, u.pos) {
 			return errDoubt // in the signed bytes, inside of another object, or behind something that is not listed
 		}
 		found, err := u.object()
@@ -155,7 +148,7 @@ func (u *update) checkObjects(table int) error {
 			delete(streams, object.number)
 		}
 	}
-	if err := u.filler(); err != nil || u.pos != table || len(streams) > 0 {
+	if u.space(); u.pos != u.table.start || len(streams) > 0 {
 		return errDoubt
 	}
 	return nil
@@ -166,90 +159,20 @@ func (u *update) isAt(object listedObject, place int) bool {
 	if object.offset < u.start || object.offset > place {
 		return false
 	}
-	s := scanner{data: u.data, pos: object.offset}
-	s.space()
-	return s.pos == place
+	return u.startNear(object.offset) == place
 }
 
-var (
-	streamStart = regexp.MustCompile(`^stream\r?\n`)
-	streamEnd   = regexp.MustCompile(`^(?:\r\n|\n|\r)?endstream`) // where other programs look for it
-)
-
-// writtenObject is an object as it lies in the file.
-type writtenObject struct {
-	number  uint32
-	entries map[string]node // of its dictionary
-	content int             // where its stream begins, or 0
-}
-
-// object reads an object and skips its stream.
-func (u *update) object() (writtenObject, error) {
-	number, err := u.header()
-	if err != nil {
-		return writtenObject{}, err
-	}
-	value, err := u.value()
-	if err != nil {
-		return writtenObject{}, err
-	}
-	found := writtenObject{number: number, entries: value.entries}
-	u.space()
-	if _, err := u.match(streamStart); err == nil {
-		length, ok := u.integer(value.entries["Length"])
-		if !ok {
-			// A number of its own, for a program that did not know the length when it began.
-			object, err := u.reader.GetObject(number)
-			if err != nil || object.Kind() != pdf.Stream || object.Key("Length").Kind() != pdf.Integer {
-				return writtenObject{}, errDoubt
-			}
-			length = int(object.Key("Length").Int64())
-		}
-		if length < 0 || length > u.end-u.pos {
-			return writtenObject{}, errDoubt
-		}
-		found.content = u.pos
-		u.pos += length
-		if _, err := u.match(streamEnd); err != nil {
-			return writtenObject{}, err
-		}
-	}
-	return found, u.word("endobj")
-}
-
-func (u *update) isObjectStream(object writtenObject) bool {
-	kind, err := (&scanner{data: u.data, pos: object.entries["Type"].start}).name()
-	return object.content > 0 && err == nil && kind == "ObjStm"
-}
-
-// checkMembers reads the objects in an object stream like those outside of it. The stream holds what the
-// table says and nothing else: some programs look in it for more.
+// checkMembers tells whether an object stream holds what the table says and nothing else: some programs
+// look in it for more.
 func (u *update) checkMembers(stream writtenObject, listed []listedObject) error {
-	content, err := u.unpackStrictly(stream.entries, stream.content, objectStreamKeys)
-	if err != nil {
-		return err
-	}
-	members, err := u.packedObjects(stream.entries, content)
+	members, err := u.packed(stream)
 	if err != nil || len(members) == 0 || len(members) != len(listed) || !u.isNew(stream.number) {
 		return errDoubt
 	}
 	for _, object := range listed { // checkObjects has seen that no number is there twice
-		if object.index < 0 || object.index >= len(members) || members[object.index].number != object.number {
+		if !object.isIn(members) {
 			return errDoubt
 		}
 	}
-	s := scanner{data: content, pos: members[0].start, size: u.size}
-	for _, member := range members {
-		if s.space(); s.pos != member.start {
-			return errDoubt
-		}
-		if _, err := s.value(); err != nil {
-			return err
-		}
-	}
-	if s.space(); s.pos != len(content) {
-		return errDoubt
-	}
-	u.references = append(u.references, s.references...)
 	return nil
 }
