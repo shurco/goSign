@@ -215,6 +215,21 @@ Signing, the web app and the rest of the API work without it. The queue sends a 
 
 For more messages at a time, start more replicas with `docker compose up -d --scale worker=3`.
 
+### Limits for PDF files
+
+goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read the disk of the server. One file may have:
+
+| Limit | Value |
+| --- | --- |
+| Size | 50 MB |
+| Pages | 500 |
+| Longest side of a page | 14,400 points (200 inches) |
+| Picture of a page | 40 million pixels, a larger page gets a lower resolution |
+| Processing time | 60 seconds, without the wait for the file before it |
+| Memory | 512 MB for each process |
+
+Files that are encrypted or have restrictions are refused, also when they open without a password. The server and the worker process one file at a time each. The limits are in the code and have no setting.
+
 ## Upgrading
 
 The commands below assume the names from `.env.example`: project `gosign`, database and user `goSign`. Each block prints `done` at the end. If you do not see it, the block stopped at an error: solve that before you go on to the next block.
