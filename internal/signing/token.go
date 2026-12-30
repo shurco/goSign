@@ -1,0 +1,88 @@
+package signing
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"slices"
+	"strconv"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/secrets"
+)
+
+// signerToken is the secret part of the link of a signer. It is calculated from the key of the
+// server and not stored, so the link can be shown again. A new version makes the old link dead.
+func signerToken(signerID string, version int) string {
+	return base64.RawURLEncoding.EncodeToString(secrets.MAC("signer-token", []byte(signerID+":"+strconv.Itoa(version))))
+}
+
+// hashToken is what the database has to find a signer by the token.
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+// Link gives the address where a signer of a sent document signs. It is the one from the email. The
+// journal keeps that the sender had it, and could open the document in place of the signer.
+func (s *Service) Link(ctx context.Context, p authz.Principal, signerID string, m Meta) (string, error) {
+	var token string
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		doc, signer, err := lockSigner(ctx, tx, p.OrgID, signerID)
+		if err != nil {
+			return err
+		}
+		if err := checkState(doc.Status, afterSend...); err != nil {
+			return err
+		}
+		if token, err = currentToken(ctx, tx, signer); err != nil {
+			return err
+		}
+		who, err := loadActor(ctx, tx, p)
+		if err != nil {
+			return err
+		}
+		_, err = appendEvent(ctx, tx, doc.OrganizationID, doc.ID, entry{
+			Type: EventSignerLinkIssued, SignerID: signer.ID, At: s.opts.Now(), Actor: who, Meta: m,
+		})
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return s.opts.AppURL + "/s/" + token, nil
+}
+
+// currentToken is the token that opens the document now. After a change of the key of the server
+// the old one cannot be calculated again. It works until this function is called and makes a new one.
+func currentToken(ctx context.Context, tx pgx.Tx, signer *Signer) (string, error) {
+	token := signerToken(signer.ID, signer.tokenVersion)
+	if bytes.Equal(hashToken(token), signer.tokenHash) {
+		return token, nil
+	}
+	return setToken(ctx, tx, signer.ID, signer.tokenVersion+1)
+}
+
+// lockSigner locks the document of a signer and returns both.
+func lockSigner(ctx context.Context, tx pgx.Tx, orgID, signerID string) (*Document, *Signer, error) {
+	var docID string
+	err := tx.QueryRow(ctx, `
+		SELECT s.id::text, d.id::text FROM signer s JOIN document d ON d.id = s.document_id
+		WHERE s.id = $1 AND d.organization_id = $2
+	`, signerID, orgID).Scan(&signerID, &docID)
+	if err != nil {
+		return nil, nil, notFound(err)
+	}
+	doc, err := lockDocument(ctx, tx, orgID, docID)
+	if err != nil {
+		return nil, nil, err
+	}
+	i := slices.IndexFunc(doc.Signers, func(signer Signer) bool { return signer.ID == signerID })
+	if i < 0 { // the draft was changed while this transaction was waiting
+		return nil, nil, errNotFound
+	}
+	return doc, &doc.Signers[i], nil
+}

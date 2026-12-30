@@ -35,10 +35,11 @@ func Response(c fiber.Ctx, status int, message string, data any) error {
 	return c.Status(status).JSON(data)
 }
 
-// codedError is a *fiber.Error with its own code.
+// codedError is a *fiber.Error with its own code and, if the client needs them, details.
 type codedError struct {
 	fiberErr *fiber.Error
 	code     string
+	data     any
 }
 
 func (e *codedError) Error() string { return e.fiberErr.Message }
@@ -48,14 +49,19 @@ func (e *codedError) Unwrap() error { return e.fiberErr }
 
 // NewError is an error that ErrorHandler answers with the given status, code and message.
 func NewError(status int, code, message string) error {
-	return &codedError{fiberErr: fiber.NewError(status, message), code: code}
+	return NewErrorData(status, code, message, nil)
+}
+
+// NewErrorData is NewError with the data of the answer.
+func NewErrorData(status int, code, message string, data any) error {
+	return &codedError{fiberErr: fiber.NewError(status, message), code: code, data: data}
 }
 
 // ErrorHandler renders an error returned by a handler as HTTPResponse.
 // A *fiber.Error keeps its status and message; any other error is logged and hidden.
 func ErrorHandler(c fiber.Ctx, err error) error {
 	if coded, ok := errors.AsType[*codedError](err); ok {
-		return c.Status(coded.fiberErr.Code).JSON(HTTPResponse{Message: coded.fiberErr.Message, Code: coded.code})
+		return c.Status(coded.fiberErr.Code).JSON(HTTPResponse{Message: coded.fiberErr.Message, Code: coded.code, Data: coded.data})
 	}
 	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
 		return Response(c, fiberErr.Code, fiberErr.Message, nil)
