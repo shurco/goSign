@@ -1,0 +1,150 @@
+// Package pdfimport makes the pages of a template from an uploaded PDF file: it checks the file,
+// cleans it, cuts it into pages, draws their pictures and stores everything.
+package pdfimport
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/pdf/engine"
+)
+
+const (
+	pdfMIME  = "application/pdf"
+	jpegMIME = "image/jpeg"
+)
+
+// Importer imports PDF files into templates.
+type Importer struct {
+	pool      *pgxpool.Pool
+	templates *queries.TemplateQueries
+	store     *files.Store
+	engine    *engine.Engine
+}
+
+// New creates an importer.
+func New(pool *pgxpool.Pool, store *files.Store, e *engine.Engine) *Importer {
+	return &Importer{pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e}
+}
+
+// Create stores t as a new template of the organization with the pages of the file. t has the name and
+// the settings. It returns the warnings about the file. An error leaves no template.
+func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, data []byte) (warnings []string, err error) {
+	d, err := i.read(ctx, data)
+	if err != nil {
+		return nil, err
+	}
+	err = i.write(ctx, orgID, d, func(tx pgx.Tx, added []models.Schema) error {
+		t.Schema = added
+		return i.templates.InsertTemplate(ctx, orgID, tx, t)
+	})
+	return d.warnings, err
+}
+
+// Import sets the pages of a template of the organization, or with add puts them behind its pages.
+// pgx.ErrNoRows if the organization has no such template. An error changes nothing.
+func (i *Importer) Import(ctx context.Context, orgID, templateID string, data []byte, add bool) (warnings []string, err error) {
+	// A foreign template answers before the work on the file.
+	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
+		return nil, err
+	}
+	d, err := i.read(ctx, data)
+	if err != nil {
+		return nil, err
+	}
+	err = i.write(ctx, orgID, d, func(tx pgx.Tx, added []models.Schema) error {
+		// The row is locked, so of two people who add pages at the same time neither loses any.
+		schema, err := i.templates.LockTemplateSchema(ctx, orgID, tx, templateID)
+		if err != nil {
+			return err
+		}
+		if add {
+			if err := fits(ctx, tx, orgID, schema, d); err != nil {
+				return err
+			}
+			added = append(schema, added...)
+		}
+		return i.templates.UpdateTemplateSchema(ctx, orgID, tx, templateID, added)
+	})
+	return d.warnings, err
+}
+
+// fits refuses pages that would make the template too long or too large.
+func fits(ctx context.Context, tx pgx.Tx, orgID string, schema []models.Schema, d document) error {
+	if len(schema)+len(d.pages) > files.MaxPages {
+		return errTooManyPages
+	}
+	ids := make([]string, len(schema))
+	for n, p := range schema {
+		ids[n] = p.AttachmentID
+	}
+	kept, err := queries.NewFileQueries(tx).Pages(ctx, orgID, ids)
+	if err != nil {
+		return err
+	}
+	size := d.size
+	for _, id := range ids {
+		size += kept[id].Size // a page that is there twice is twice in the finished file
+	}
+	if size > files.MaxPagesSize {
+		return errTooLarge
+	}
+	return nil
+}
+
+// write stores the files of the document and then calls row, which saves the template with the new
+// pages, all in one transaction. An error leaves no rows and no files.
+func (i *Importer) write(ctx context.Context, orgID string, d document, row func(tx pgx.Tx, added []models.Schema) error) error {
+	var stored []files.File
+	committing := false
+	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
+		put := func(in files.In) (string, error) {
+			in.OrgID = orgID
+			f, err := i.store.Put(ctx, tx, in)
+			if err != nil {
+				return "", err
+			}
+			stored = append(stored, f)
+			return f.ID, nil
+		}
+		if _, err := put(files.In{Kind: files.KindSource, MIME: pdfMIME, Data: d.source}); err != nil {
+			return err
+		}
+		added := make([]models.Schema, len(d.pages))
+		for n, p := range d.pages {
+			id, err := put(files.In{Kind: files.KindPage, MIME: pdfMIME, Data: p.pdf, Width: p.size.W, Height: p.size.H})
+			if err != nil {
+				return err
+			}
+			for kind, pic := range map[string]picture{files.KindPreview: p.preview, files.KindThumb: p.thumb} {
+				if _, err := put(files.In{Kind: kind, ParentID: id, MIME: jpegMIME, Data: pic.data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
+					return err
+				}
+			}
+			added[n] = models.Schema{AttachmentID: id, Name: fmt.Sprintf("page_%d", n+1)}
+		}
+		if err := row(tx, added); err != nil {
+			return err
+		}
+		committing = true
+		return nil
+	})
+	if err == nil {
+		return nil
+	}
+	// Without an answer to the commit the rows may be there, and then the files must stay.
+	if _, refused := errors.AsType[*pgconn.PgError](err); !committing || refused {
+		for _, f := range stored {
+			err = errors.Join(err, i.store.Discard(ctx, f))
+		}
+	}
+	return err
+}

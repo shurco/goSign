@@ -2,12 +2,15 @@ package signing
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -178,10 +181,10 @@ func TestSend_LateMeanwhile(t *testing.T) {
 	in.ExpiresAt = &deadline
 	doc := d.create(in)
 
-	hash := d.service.opts.PageHash
-	d.service.opts.PageHash = func(ctx context.Context, fileID string) ([]byte, error) {
+	pages := d.service.opts.Pages
+	d.service.opts.Pages = func(ctx context.Context, orgID string, ids []string) (map[string]queries.File, error) {
 		d.now = deadline
-		return hash(ctx, fileID)
+		return pages(ctx, orgID, ids)
 	}
 	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
 	if fields[""] != msgLate {
@@ -231,15 +234,13 @@ func TestSend_OwnForm(t *testing.T) {
 	in.Form = d.ownForm("../../secret")
 	broken := d.create(in)
 
-	attach := func(organization string) {
-		t.Helper()
-		d.exec(`UPDATE template SET organization_id = $2 WHERE id = $1`, d.template, organization)
-	}
-	d.exec(`WITH blob AS (INSERT INTO storage_blob (filename, byte_size) VALUES ('0.jpg', 1) RETURNING id)
-		INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
-		SELECT $1::uuid, id, 'Template', $2::uuid, 'documents', 'disk' FROM blob`, d.page, d.template)
-
-	attach(user2.OrgID)
+	// The pages of the table, as the server reads them.
+	d.service.opts.Pages = queries.NewFileQueries(d.pool).Pages
+	hash := sha256.Sum256([]byte("the first page"))
+	d.exec(`
+		INSERT INTO file (id, organization_id, kind, backend, storage_key, sha256, size, mime)
+		VALUES ($1, $2, 'page', 'local', 'the-page', $3, 14, 'application/pdf')
+	`, d.page, user2.OrgID, hash[:])
 	for _, id := range []string{doc.ID, broken.ID} {
 		fields := wantRefusal(t, d.service.Send(t.Context(), user1, id, Meta{}), 422, webutil.CodeFieldsInvalid)
 		if !strings.Contains(fields[""], "page 1") {
@@ -247,15 +248,26 @@ func TestSend_OwnForm(t *testing.T) {
 		}
 	}
 
-	attach(user1.OrgID)
+	d.exec(`UPDATE file SET organization_id = $2 WHERE id = $1`, d.page, user1.OrgID)
 	sent := d.send(doc.ID)
 	if sent.Form.Pages[0].SHA256 != hexSum("the first page") {
 		t.Errorf("hash of the page = %q, want the one of the file", sent.Form.Pages[0].SHA256)
 	}
 	d.wantIntact(doc.ID)
+}
 
-	d.exec(`DELETE FROM storage_attachment`) // the preview has failed, and the page is only in the template
-	d.send(d.create(CreateInput{Form: d.ownForm(d.page), Signers: d.input("ann").Signers}).ID)
+// R6: the finished file has to stay small enough to be verified.
+func TestSend_PagesTooLarge(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.create(d.input("ann"))
+	d.service.opts.Pages = func(context.Context, string, []string) (map[string]queries.File, error) {
+		return map[string]queries.File{d.page: {Size: files.MaxPagesSize + 1}}, nil
+	}
+
+	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
+	if !strings.Contains(fields[""], "40 MB") {
+		t.Errorf("fields = %q, want the size", fields)
+	}
 }
 
 // The form is read before the document is locked. A change in between must not be lost.
@@ -263,18 +275,18 @@ func TestSend_ChangedMeanwhile(t *testing.T) {
 	d := newDesk(t, "ann")
 	doc := d.create(d.input("ann"))
 
-	hash := d.service.opts.PageHash
-	d.service.opts.PageHash = func(ctx context.Context, fileID string) ([]byte, error) {
+	pages := d.service.opts.Pages
+	d.service.opts.Pages = func(ctx context.Context, orgID string, ids []string) (map[string]queries.File, error) {
 		in := d.input("ann")
 		in.Title = "Changed"
 		if _, err := d.service.UpdateDraft(ctx, user1, d.load(doc.ID), in); err != nil {
 			t.Error(err)
 		}
-		return hash(ctx, fileID)
+		return pages(ctx, orgID, ids)
 	}
 	wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 409, webutil.CodeDraftChanged)
 
-	d.service.opts.PageHash = hash
+	d.service.opts.Pages = pages
 	if sent := d.send(doc.ID); sent.Form.Title != "Changed" {
 		t.Errorf("title = %q, want the new one", sent.Form.Title)
 	}

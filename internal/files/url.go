@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/secrets"
 )
 
@@ -15,6 +16,16 @@ import (
 func (s *Store) URL(pageID, variant string) string {
 	exp := strconv.FormatInt(s.now().Add(2*time.Hour-time.Nanosecond).Truncate(time.Hour).Unix(), 10)
 	return "/v1/files/" + pageID + "?variant=" + variant + "&exp=" + exp + "&sig=" + sign(pageID, variant, exp)
+}
+
+// Address fills the addresses of the pictures of the pages in documents.
+func (s *Store) Address(documents []models.Document) {
+	for _, document := range documents {
+		for i := range document.PreviewImages {
+			picture := &document.PreviewImages[i]
+			picture.URL, picture.ThumbURL = s.URL(picture.ID, KindPreview), s.URL(picture.ID, KindThumb)
+		}
+	}
 }
 
 // Signed checks the signature of an address of URL and tells how long the address still holds.

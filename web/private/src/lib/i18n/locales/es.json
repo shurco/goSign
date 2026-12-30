@@ -581,7 +581,22 @@
     "removeFile": "Eliminar archivo",
     "selectedFile": "Archivo seleccionado",
     "uploadFromFile": "Subir desde archivo",
-    "uploadFromFileHint": "Se admiten archivos PDF. Si no se selecciona ningún archivo, se creará una plantilla vacía."
+    "uploadFromFileHint": "Se admiten archivos PDF. Si no se selecciona ningún archivo, se creará una plantilla vacía.",
+    "pdfErrors": {
+      "pdf_encrypted": "Este archivo tiene contraseña o restricciones. goSign no quita la protección de un archivo.",
+      "pdf_signed": "Este archivo ya está firmado. Al dividirlo en páginas se destruiría la firma.",
+      "pdf_xfa": "Este archivo tiene un formulario XFA que goSign no puede leer. Imprímalo en un PDF nuevo y suba ese.",
+      "pdf_damaged": "El archivo está dañado, es demasiado complejo o tarda demasiado en leerse.",
+      "pdf_too_large": "El archivo es demasiado grande. Un archivo puede tener 50 MB como máximo, y las páginas de una plantilla 40 MB en total.",
+      "pdf_too_many_pages": "Una plantilla puede tener 500 páginas como máximo.",
+      "pdf_value_without_appearance": "El campo de formulario «{field}» tiene un valor que el archivo no muestra. Vuelva a guardar el archivo en un programa de PDF y súbalo.",
+      "pdf_active_content": "Las páginas de este archivo tienen scripts, acciones o archivos adjuntos. Imprímalo en un PDF nuevo y suba ese.",
+      "pdf_hidden_layers": "Este archivo tiene capas ocultas que pasarían a verse. Elimínelas o imprima el archivo en un PDF nuevo."
+    },
+    "pdfWarnings": {
+      "links_removed": "Se han eliminado los enlaces del archivo. En las páginas no se puede hacer clic en ellos.",
+      "fonts_not_embedded": "Algunas fuentes no están en el archivo. Compruebe que no falten letras en las páginas."
+    }
   },
   "organizations": {
     "title": "Organizaciones",

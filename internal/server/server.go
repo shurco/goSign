@@ -20,6 +20,7 @@ import (
 	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils"
@@ -92,8 +93,16 @@ func Run() error {
 		defer func() { _ = workerConn.Close() }()
 	}
 
+	// Compiling PDFium takes a second or more: once, at the start.
+	pdfEngine, err := engine.New(context.Background(), engine.Defaults)
+	if err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	defer func() { _ = pdfEngine.Close() }()
+
 	app := newApp(deps{
-		cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir,
+		cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir, engine: pdfEngine,
 		files: files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now),
 	})
 

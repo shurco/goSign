@@ -15,6 +15,7 @@ import (
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
 	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
 const testAppURL = mailbox.AppURL
@@ -39,7 +40,7 @@ func testDeps(t *testing.T) deps {
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
 	store := files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now)
-	return deps{cfg: cfg, pool: pool, files: store, assetsDir: t.TempDir()}
+	return deps{cfg: cfg, pool: pool, files: store, engine: testpdf.Engine(t), assetsDir: t.TempDir()}
 }
 
 // The app of the server answers without a listening port, a worker or SMTP.

@@ -34,9 +34,6 @@ func (d *desk) sentTogether(roles ...string) *Document {
 func (d *desk) sentForm(form *docform.Form, roles ...string) *Document {
 	d.t.Helper()
 
-	d.exec(`WITH blob AS (INSERT INTO storage_blob (filename, byte_size) VALUES ('0.jpg', 1) RETURNING id)
-		INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
-		SELECT $1::uuid, id, 'Template', $2::uuid, 'documents', 'disk' FROM blob`, d.page, d.template)
 	return d.send(d.create(CreateInput{Form: form, Signers: d.input(roles...).Signers}).ID)
 }
 

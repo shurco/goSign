@@ -45,7 +45,7 @@ type Config struct {
 // Defaults are the limits of the server and of the worker. The README lists them.
 var Defaults = Config{
 	MaxBytes:  50 << 20,
-	MaxPages:  500,
+	MaxPages:  600, // a template has 500 at most, the finished file also has the pages of signatures
 	MaxSidePt: 14_400,
 	MaxPixels: 40_000_000,
 	Timeout:   60 * time.Second,

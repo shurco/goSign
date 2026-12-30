@@ -2,9 +2,13 @@ package queries
 
 import (
 	"context"
+	"slices"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/models"
 )
 
 // File is a row of the table file. The bytes are in the storage that Backend names, see internal/files.
@@ -50,11 +54,12 @@ func (q *FileQueries) File(ctx context.Context, orgID, id string) (File, error) 
 	return scanFile(q.q.QueryRow(ctx, `SELECT `+fileColumns+` FROM file WHERE organization_id = $1 AND id = $2`, orgID, id))
 }
 
-// Pages returns those of the ids that are pages of the organization, by their id.
+// Pages returns those of the ids that are pages of the organization, by their id. An id can come from
+// a client: one that is not a UUID in its usual form names no page.
 func (q *FileQueries) Pages(ctx context.Context, orgID string, ids []string) (map[string]File, error) {
 	rows, err := q.q.Query(ctx, `
 		SELECT `+fileColumns+` FROM file WHERE organization_id = $1 AND id = ANY($2) AND kind = 'page'
-	`, orgID, ids)
+	`, orgID, onlyUUIDs(ids))
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +72,53 @@ func (q *FileQueries) Pages(ctx context.Context, orgID string, ids []string) (ma
 		pages[f.ID] = f
 	}
 	return pages, nil
+}
+
+// onlyUUIDs returns the ids that are UUIDs in their usual form: any other text fails a query.
+func onlyUUIDs(ids []string) []string {
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+		parsed, err := uuid.Parse(id)
+		return err != nil || parsed.String() != id
+	})
+}
+
+// PageDocuments returns the pages of the organization among ids as the documents of a template, in
+// the order of ids and each once. The addresses of the pictures are empty: files.Store.Address fills them.
+func (q *FileQueries) PageDocuments(ctx context.Context, orgID string, ids []string) ([]models.Document, error) {
+	rows, err := q.q.Query(ctx, `
+		SELECT p.id, p.created_at, v.width, v.height
+		FROM file p JOIN file v ON v.parent_id = p.id AND v.kind = 'preview'
+		WHERE p.organization_id = $1 AND p.id = ANY($2) AND p.kind = 'page'
+	`, orgID, onlyUUIDs(ids))
+	if err != nil {
+		return nil, err
+	}
+	found := map[string]models.Document{}
+	var (
+		id            string
+		created       time.Time
+		width, height float64
+	)
+	_, err = pgx.ForEachRow(rows, []any{&id, &created, &width, &height}, func() error {
+		found[id] = models.Document{
+			ID: id, CreatedAt: created, Metadata: models.DocMetadata{Pdf: models.Pdf{NumberOfPages: 1}},
+			// The name of the picture is the number of the page in its document, which the web app reads.
+			PreviewImages: []models.PreviewImages{{ID: id, FileName: "0.jpg", Metadata: models.ImgMetadata{Width: int(width), Height: int(height)}}},
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	documents := make([]models.Document, 0, len(found))
+	for _, id := range ids {
+		if document, ok := found[id]; ok {
+			documents = append(documents, document)
+			delete(found, id)
+		}
+	}
+	return documents, nil
 }
 
 // childOf picks the newest file of the kind that belongs to the file $1.

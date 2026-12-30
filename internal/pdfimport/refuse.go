@@ -1,0 +1,66 @@
+package pdfimport
+
+import (
+	"errors"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/gosign/pkg/pdf/page"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+// The refusals of a file. A message never has the name or the content of the file.
+var (
+	errEncrypted     = refusal(webutil.CodePDFEncrypted, "The file has a password or restrictions. goSign does not remove the protection of a file.")
+	errSigned        = refusal(webutil.CodePDFSigned, "The file is already signed. Splitting it into pages would destroy the signature.")
+	errXFA           = refusal(webutil.CodePDFXFA, "The file has an XFA form, which cannot be read")
+	errDamaged       = refusal(webutil.CodePDFDamaged, "The file is damaged or too complex to read")
+	errTimeout       = refusal(webutil.CodePDFDamaged, "The file takes too long to read")
+	errTooLarge      = refusal(webutil.CodePDFTooLarge, "The file is too large: a file has at most 50 MB, the pages of a template 40 MB together")
+	errTooManyPages  = refusal(webutil.CodePDFTooManyPages, "A template has at most 500 pages")
+	errActiveContent = refusal(webutil.CodePDFActiveContent, "The pages of the file have scripts, actions or attached files")
+	errHiddenLayers  = refusal(webutil.CodePDFHiddenLayers, "The file has hidden layers, which would become visible")
+)
+
+func refusal(code, message string) error {
+	return webutil.NewError(fiber.StatusUnprocessableEntity, code, message)
+}
+
+// check refuses a file that cannot become a template.
+func check(info page.Info) error {
+	switch {
+	case info.Encrypted:
+		return errEncrypted
+	case info.Signed:
+		return errSigned
+	case info.XFA:
+		return errXFA
+	case info.HiddenLayers:
+		return errHiddenLayers
+	case info.LostValue != "":
+		return webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodePDFValueWithoutAppearance,
+			"A field of the form has a value that the file does not show", map[string]any{"field": info.LostValue})
+	case len(info.Pages) > files.MaxPages:
+		return errTooManyPages
+	}
+	return nil
+}
+
+// refused is the answer for an error of the engine. Other errors stay as they are.
+func refused(err error) error {
+	for cause, answer := range map[error]error{
+		engine.ErrEncrypted:     errEncrypted,
+		engine.ErrDamaged:       errDamaged,
+		engine.ErrTimeout:       errTimeout,
+		engine.ErrTooLarge:      errTooLarge,
+		engine.ErrTooManyPages:  errTooManyPages,
+		engine.ErrActiveContent: errActiveContent,
+	} {
+		if errors.Is(err, cause) {
+			return answer
+		}
+	}
+	return err
+}

@@ -1,11 +1,9 @@
 package server
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -29,23 +27,6 @@ func useDataDir(t *testing.T) {
 
 	t.Setenv("GOSIGN_DATA_DIR", t.TempDir())
 	appdir.Init()
-}
-
-// pdfFile is a PDF in base64.
-func pdfFile(t *testing.T) string {
-	t.Helper()
-
-	file, err := os.ReadFile("../../fixtures/testfiles/testfile12.pdf")
-	if err != nil {
-		t.Fatalf("read pdf: %v", err)
-	}
-	return base64.StdEncoding.EncodeToString(file)
-}
-
-// pdfBody is a request that adds the pages of a PDF to a template.
-func pdfBody(t *testing.T) string {
-	t.Helper()
-	return `{"type":"pdf","append":true,"file_base64":"` + pdfFile(t) + `"}`
 }
 
 func (a accessApp) newTemplate(t *testing.T, sender auth) string {
@@ -94,8 +75,7 @@ func (a accessApp) templateData(t *testing.T) string {
 			(SELECT string_agg(t::text, E'\n' ORDER BY id) FROM template t),
 			(SELECT string_agg(f::text, E'\n' ORDER BY id) FROM template_folder f),
 			(SELECT string_agg(f::text, E'\n' ORDER BY id) FROM template_favorite f),
-			(SELECT string_agg(s::text, E'\n' ORDER BY id) FROM storage_attachment s),
-			(SELECT string_agg(b::text, E'\n' ORDER BY id) FROM storage_blob b))
+			(SELECT string_agg(s::text, E'\n' ORDER BY id) FROM file s))
 	`).Scan(&data)
 	if err != nil {
 		t.Fatalf("read templates: %v", err)
@@ -240,36 +220,31 @@ func schemaBody(ids ...string) string {
 	return string(body)
 }
 
-// The finished PDF is made of the pages in the schema, so a foreign page there is a leak.
+// The finished PDF is made of the pages in the schema, so a page of another organization there is a
+// leak. A page of the own organization may be in any of its templates.
 func TestUpdateTemplate_ForeignAttachment(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	id := app.newTemplate(t, user)
 	path := "/v1/templates/" + id
 
-	// One page is only in the schema: it was saved without a picture. The other one is only in the
-	// storage: the editor has removed it, and "undo" puts it back.
-	inSchema, stored := uuid.NewString(), uuid.NewString()
-	app.exec(t, `UPDATE template SET schema = jsonb_build_array(jsonb_build_object('attachment_id', $2::text, 'name', 'page_1')) WHERE id = $1`, id, inSchema)
-	app.exec(t, `
-		INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
-		SELECT $1, blob_id, 'Template', $2, 'documents', 'disk' FROM storage_attachment WHERE id = $3
-	`, stored, id, fixtureAttachment)
+	own, other := app.addPage(t, testutil.User1.OrganizationID), app.addPage(t, testutil.User1.OrganizationID)
+	foreign := app.addPage(t, testutil.User2.OrganizationID)
+	app.assert(t, user, http.MethodPut, path, schemaBody(own), http.StatusOK, "")
 
 	for name, ids := range map[string][]string{
-		"foreign": {fixtureAttachment}, "own and foreign": {inSchema, fixtureAttachment}, "unknown": {uuid.NewString()}, "empty": {""},
+		"foreign": {foreign}, "own and foreign": {own, foreign}, "unknown": {uuid.NewString()}, "empty": {""},
 	} {
 		if got := app.send(t, user, http.MethodPut, path, schemaBody(ids...)); got.status != http.StatusBadRequest || got.Code != "validation_failed" {
 			t.Errorf("%s: %d %s, want 400", name, got.status, got.body)
 		}
 	}
-	if got := app.template(t, user, id); got.Name != "Mine" || len(got.Schema) != 1 || got.Schema[0].AttachmentID != inSchema {
-		t.Errorf("a refused request changed the template: %s, %+v", got.Name, got.Schema)
+	if got := app.template(t, user, id); len(got.Schema) != 1 || got.Schema[0].AttachmentID != own {
+		t.Errorf("a refused request changed the template: %+v", got.Schema)
 	}
 
-	app.assert(t, user, http.MethodPut, path, schemaBody(stored, inSchema), http.StatusOK, "")
-	app.assert(t, user, http.MethodPut, path, schemaBody(inSchema), http.StatusOK, "")
-	app.assert(t, user, http.MethodPut, path, schemaBody(stored), http.StatusOK, "")
+	app.assert(t, user, http.MethodPut, path, schemaBody(other, own), http.StatusOK, "")
+	app.assert(t, user, http.MethodPut, path, schemaBody(other), http.StatusOK, "")
 	app.assert(t, user, http.MethodPut, path, `{"schema":null}`, http.StatusOK, "")
 	if got := app.template(t, user, id); got.Name != "Saved" || len(got.Schema) != 0 {
 		t.Errorf("template = %s, %+v, want it saved without pages", got.Name, got.Schema)
@@ -304,7 +279,7 @@ func TestAttachFile_SaveSchema(t *testing.T) {
 	ids := make([]string, len(template.Schema))
 	for i, page := range template.Schema {
 		ids[i] = page.AttachmentID
-		if _, err := os.Stat(appdir.LcPages() + "/" + page.AttachmentID + "/0.pdf"); err != nil {
+		if _, _, err := app.fileStore(0).Open(t.Context(), org, page.AttachmentID); err != nil {
 			t.Errorf("page %d: %v", i, err)
 		}
 	}

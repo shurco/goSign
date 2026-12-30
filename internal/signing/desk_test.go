@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -53,13 +52,16 @@ func newDesk(t *testing.T, roles ...string) *desk {
 	d.service = New(pool, Options{
 		AppURL: "https://app.example.com",
 		Now:    func() time.Time { return d.now },
-		PageHash: func(_ context.Context, fileID string) ([]byte, error) {
-			file, found := d.files[fileID]
-			if !found {
-				return nil, &fs.PathError{Op: "open", Path: fileID, Err: fs.ErrNotExist}
+		// The pages of the organization of User1.
+		Pages: func(_ context.Context, orgID string, ids []string) (map[string]queries.File, error) {
+			pages := map[string]queries.File{}
+			for _, id := range ids {
+				if file, found := d.files[id]; found && orgID == user1.OrgID {
+					sum := sha256.Sum256([]byte(file))
+					pages[id] = queries.File{ID: id, SHA256: sum[:], Size: int64(len(file))}
+				}
 			}
-			sum := sha256.Sum256([]byte(file))
-			return sum[:], nil
+			return pages, nil
 		},
 	})
 

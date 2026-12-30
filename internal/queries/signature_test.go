@@ -49,7 +49,6 @@ var noOrganization = map[string][]string{
 	"the job of an invitation has only its id": {
 		"OrganizationQueries.RenewInvitationToken", "OrganizationQueries.UndoInvitationToken",
 	},
-	"a blob belongs to a template only after CreateStorageAttachment": {"TemplateQueries.CreateStorageBlob"},
 }
 
 // Every method that reads or changes the data of an organization takes orgID right after ctx.

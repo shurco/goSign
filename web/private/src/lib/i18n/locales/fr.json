@@ -581,7 +581,22 @@
     "removeFile": "Supprimer le fichier",
     "selectedFile": "Fichier sélectionné",
     "uploadFromFile": "Téléverser depuis un fichier",
-    "uploadFromFileHint": "Les fichiers PDF sont pris en charge. Si aucun fichier n'est sélectionné, un modèle vide sera créé."
+    "uploadFromFileHint": "Les fichiers PDF sont pris en charge. Si aucun fichier n'est sélectionné, un modèle vide sera créé.",
+    "pdfErrors": {
+      "pdf_encrypted": "Ce fichier a un mot de passe ou des restrictions. goSign ne retire pas la protection d’un fichier.",
+      "pdf_signed": "Ce fichier est déjà signé. Le découper en pages détruirait la signature.",
+      "pdf_xfa": "Ce fichier contient un formulaire XFA que goSign ne peut pas lire. Imprimez-le dans un nouveau PDF et importez celui-ci.",
+      "pdf_damaged": "Le fichier est endommagé, trop complexe ou trop long à lire.",
+      "pdf_too_large": "Le fichier est trop volumineux. Un fichier peut peser 50 Mo au plus, les pages d’un modèle 40 Mo au total.",
+      "pdf_too_many_pages": "Un modèle peut avoir 500 pages au plus.",
+      "pdf_value_without_appearance": "Le champ de formulaire « {field} » a une valeur que le fichier n’affiche pas. Enregistrez à nouveau le fichier avec un logiciel PDF, puis importez-le.",
+      "pdf_active_content": "Les pages de ce fichier contiennent des scripts, des actions ou des pièces jointes. Imprimez-le dans un nouveau PDF et importez celui-ci.",
+      "pdf_hidden_layers": "Ce fichier a des calques masqués qui deviendraient visibles. Supprimez-les ou imprimez le fichier dans un nouveau PDF."
+    },
+    "pdfWarnings": {
+      "links_removed": "Les liens du fichier ont été supprimés. Ils ne sont pas cliquables dans les pages.",
+      "fonts_not_embedded": "Certaines polices ne sont pas dans le fichier. Vérifiez qu’aucune lettre ne manque sur les pages."
+    }
   },
   "organizations": {
     "title": "Organisations",

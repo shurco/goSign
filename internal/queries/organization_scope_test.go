@@ -139,22 +139,21 @@ func TestTemplateQueries_ForeignOrg(t *testing.T) {
 	if err := q.CreateTemplateFolder(t.Context(), owner, folder); err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
-	template, blob := newTemplate(t, q, owner, ""), uuid.NewString()
-	if err := q.CreateStorageBlob(t.Context(), blob, "0.jpg", "image/jpeg", 1, nil); err != nil {
-		t.Fatalf("create blob: %v", err)
-	}
+	template := newTemplate(t, q, owner, "")
 
 	calls := map[string]func(orgID string) error{
 		"Template": func(orgID string) error { _, err := q.Template(t.Context(), orgID, template); return err },
 		"UpdateTemplatePatch": func(orgID string) error {
 			return q.UpdateTemplatePatch(t.Context(), orgID, template, TemplateUpdatePatch{Name: new("Renamed")})
 		},
+		"LockTemplateSchema": func(orgID string) error {
+			_, err := q.LockTemplateSchema(t.Context(), orgID, pool, template)
+			return err
+		},
 		"UpdateTemplateSchema": func(orgID string) error {
-			return q.UpdateTemplateSchema(t.Context(), orgID, template, []models.Schema{{AttachmentID: uuid.NewString()}})
+			return q.UpdateTemplateSchema(t.Context(), orgID, pool, template, []models.Schema{{AttachmentID: uuid.NewString()}})
 		},
-		"CreateStorageAttachment": func(orgID string) error {
-			return q.CreateStorageAttachment(t.Context(), orgID, uuid.NewString(), blob, template)
-		},
+		"CopyTemplate":           func(orgID string) error { _, err := q.CopyTemplate(t.Context(), orgID, template, "Copy"); return err },
 		"AddTemplateFavorite":    func(orgID string) error { return q.AddTemplateFavorite(t.Context(), orgID, template, user) },
 		"RemoveTemplateFavorite": func(orgID string) error { return q.RemoveTemplateFavorite(t.Context(), orgID, template, user) },
 		"MoveTemplateToFolder":   func(orgID string) error { return q.MoveTemplateToFolder(t.Context(), orgID, template, folder.ID) },

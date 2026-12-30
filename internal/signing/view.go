@@ -15,10 +15,12 @@ import (
 //   - in their turn: everything.
 type View struct {
 	DocumentID string
-	Status     string // of the document. It is expired from the deadline on, also before that is stored
-	Title      string
-	Sender     string // the name of the organization
-	Signer     Signer
+	// OrganizationID owns the pages of the form. It is filled with the form and is not for the signer.
+	OrganizationID string
+	Status         string // of the document. It is expired from the deadline on, also before that is stored
+	Title          string
+	Sender         string // the name of the organization
+	Signer         Signer
 
 	Message   string
 	Locale    string
@@ -58,6 +60,7 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 	}
 
 	view.Signer = *signer
+	view.OrganizationID = doc.OrganizationID
 	view.Message, view.Locale, view.ExpiresAt = doc.Message, doc.Locale, doc.ExpiresAt
 	view.Form, view.Consent = doc.Form, &consents[0]
 	if view.Answers, err = loadOthers(ctx, s.pool, doc.ID, signer.ID); err != nil {
