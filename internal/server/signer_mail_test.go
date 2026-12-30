@@ -61,5 +61,5 @@ func TestSignerMail_Refused(t *testing.T) {
 	check("nobody gets an email", http.StatusUnprocessableEntity, "fields_invalid", http.StatusConflict, "signer_no_email")
 	app.exec(t, `DELETE FROM setting WHERE key = 'smtp'`)
 	app.assert(t, user, http.MethodPatch, "/v1/documents/"+draft.ID, `{"signers":[`+mailSigner("first")+`]}`, http.StatusOK, "")
-	check("no mail server", http.StatusServiceUnavailable, "email_not_configured", http.StatusServiceUnavailable, "email_not_configured")
+	check("no mail server", http.StatusServiceUnavailable, "email_not_configured", http.StatusConflict, "signer_no_email")
 }

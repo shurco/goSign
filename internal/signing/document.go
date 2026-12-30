@@ -57,6 +57,9 @@ type Signer struct {
 	valuesHash   []byte // of the signed answers
 }
 
+// getsEmails tells whether we email the link to the signer.
+func (s Signer) getsEmails() bool { return s.Delivery == deliveryEmail && s.Email != "" }
+
 // currentGroup is the position whose turn it is: the smallest one where somebody has not signed.
 // It is 0 if everybody has.
 func (d *Document) currentGroup() int {
@@ -69,10 +72,11 @@ func (d *Document) currentGroup() int {
 	return group
 }
 
+// late tells whether the deadline has passed, in any state.
+func (d *Document) late(now time.Time) bool { return d.ExpiresAt != nil && !now.Before(*d.ExpiresAt) }
+
 // overdue tells whether the deadline has passed and nobody has stored it yet.
-func (d *Document) overdue(now time.Time) bool {
-	return d.Status == DocumentSent && d.ExpiresAt != nil && !now.Before(*d.ExpiresAt)
-}
+func (d *Document) overdue(now time.Time) bool { return d.Status == DocumentSent && d.late(now) }
 
 // signer finds a signer by the id, nil if the document has no such signer.
 func (d *Document) signer(id string) *Signer {

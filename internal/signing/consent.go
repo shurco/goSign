@@ -36,7 +36,10 @@ type ConsentTexts struct {
 }
 
 // Consent says which text the signer saw when they agreed.
-type Consent struct{ Version, Locale string }
+type Consent struct {
+	Version string `json:"version"`
+	Locale  string `json:"locale"`
+}
 
 // acceptedConsent is what the document keeps of a consent. The hash of the text is in hex.
 type acceptedConsent struct {

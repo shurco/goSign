@@ -130,6 +130,32 @@ func TestNotify_Identified(t *testing.T) {
 	d.wantIntact(doc.ID)
 }
 
+// The sender knew the address and not the name. The link is in the mailbox already.
+func TestNotify_IdentifiedByName(t *testing.T) {
+	d := newDesk(t, "ann")
+	post := d.usePost()
+	in := d.mailInput("ann")
+	in.Signers[0].Name = ""
+	doc := d.send(d.create(in).ID)
+	if text := post.one("ann@example.com" + invited).Text; !strings.Contains(text, "Hello,") {
+		t.Errorf("email = %s, want a greeting without a name", text)
+	}
+
+	ok(t, d.service.Identify(t.Context(), d.token(doc, "ann"), "Ann", "ann@example.com", Meta{}))
+	post.want(0)
+	d.wantIntact(doc.ID)
+}
+
+// The first invitation still waits for the mail server when the sender corrects the address.
+func TestNotify_OutdatedInvitation(t *testing.T) {
+	d := newDesk(t, "ann")
+	post := d.usePost()
+	doc := d.send(d.create(d.mailInput("ann")).ID)
+	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, "Ann", "new@example.com", Meta{}))
+	post.want(0, "new@example.com"+invited)
+	d.wantIntact(doc.ID)
+}
+
 func TestNotify_Completed(t *testing.T) {
 	d := newDesk(t, "ann", "bob", "eve")
 	post := d.usePost()

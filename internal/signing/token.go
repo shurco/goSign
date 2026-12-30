@@ -36,8 +36,8 @@ func (s *Service) Link(ctx context.Context, p authz.Principal, signerID string, 
 		if err != nil {
 			return err
 		}
-		if err := checkState(doc.Status, afterSend...); err != nil {
-			return err
+		if doc.SentAt == nil { // also a draft that was withdrawn: its link would open nothing
+			return documentErrors[doc.Status]
 		}
 		if token, err = currentToken(ctx, tx, signer); err != nil {
 			return err

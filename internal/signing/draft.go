@@ -24,12 +24,12 @@ var errTemplateNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNot
 // SignerInput is a signer of a draft. The Position is 1, 2, 3 for signers one after another and
 // 1, 1, 1 for signers at the same time. Without positions they sign in the order of the list.
 type SignerInput struct {
-	RoleID   string `validate:"required"`
-	Name     string
-	Email    string `validate:"omitempty,email"`
-	Phone    string
-	Delivery string `validate:"oneof=email link"`
-	Position int
+	RoleID   string `json:"role_id" validate:"required"`
+	Name     string `json:"name"`
+	Email    string `json:"email" validate:"omitempty,email"`
+	Phone    string `json:"phone"`
+	Delivery string `json:"delivery" validate:"oneof=email link"`
+	Position int    `json:"position"`
 }
 
 // CreateInput is a whole draft. It has a TemplateID or a Form, and not both.
@@ -50,8 +50,15 @@ type CreateInput struct {
 func (s *Service) Create(ctx context.Context, p authz.Principal, in CreateInput, m Meta) (*Document, error) {
 	if in.ID == "" {
 		in.ID = uuid.NewV4().String()
-	} else if existing, err := loadDocument(ctx, s.pool, p.OrgID, in.ID); !errors.Is(err, errNotFound) {
-		return existing, err
+	} else {
+		id, err := uuid.Parse(in.ID)
+		if err != nil {
+			return nil, fiber.NewError(fiber.StatusBadRequest, "The id is not a UUID")
+		}
+		in.ID = id.String()
+		if existing, err := loadDocument(ctx, s.pool, p.OrgID, in.ID); !errors.Is(err, errNotFound) {
+			return existing, err
+		}
 	}
 
 	draft, form, err := s.newDraft(ctx, p.OrgID, in)
@@ -111,13 +118,11 @@ func (s *Service) addDraft(ctx context.Context, tx pgx.Tx, p authz.Principal, dr
 	return true, err
 }
 
-// UpdateDraft replaces everything in a draft, the signers too: they get new ids. It ignores in.ID
-// and in.Send. The journal says nothing about it, because nobody has seen the draft yet.
-func (s *Service) UpdateDraft(ctx context.Context, p authz.Principal, docID string, in CreateInput) (*Document, error) {
-	before, err := loadDocument(ctx, s.pool, p.OrgID, docID)
-	if err != nil {
-		return nil, err
-	}
+// UpdateDraft replaces everything in a draft, the signers too: they get new ids. Before is the draft
+// that the input was made from: if somebody has changed it since then, that change is not lost, and the
+// error is errDraftChanged. It ignores in.ID and in.Send. The journal says nothing about it, because
+// nobody has seen the draft yet.
+func (s *Service) UpdateDraft(ctx context.Context, p authz.Principal, before *Document, in CreateInput) (*Document, error) {
 	if err := checkState(before.Status, DocumentDraft); err != nil { // else a sent one can say that its template is gone
 		return nil, err
 	}
@@ -128,12 +133,15 @@ func (s *Service) UpdateDraft(ctx context.Context, p authz.Principal, docID stri
 
 	var updated *Document
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		stored, err := lockDocument(ctx, tx, p.OrgID, docID)
+		stored, err := lockDocument(ctx, tx, p.OrgID, before.ID)
 		if err != nil {
 			return err
 		}
 		if err := checkState(stored.Status, DocumentDraft); err != nil {
 			return err
+		}
+		if !stored.UpdatedAt.Equal(before.UpdatedAt) {
+			return errDraftChanged
 		}
 		draft.ID = stored.ID
 		if err := updateDraft(ctx, tx, draft); err != nil {

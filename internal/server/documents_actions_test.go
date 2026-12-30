@@ -99,12 +99,25 @@ func TestDocuments_Create(t *testing.T) {
 		t.Errorf("send:true = %+v", atOnce)
 	}
 
+	// The answer to the first request was lost.
+	const chosen = "0b3f1d1e-5c52-4c5e-9d5e-0a4f3b0c1d2e"
+	body := `{"id":"` + chosen + `","template_id":"` + o.template + `","signers":[` + linkSigner("ann", "") + `,` + linkSigner("bob", "") + `]}`
+	for range 2 {
+		if got := paperFrom(t, o.send(t, o.owner, http.MethodPost, "/v1/documents", body), http.StatusCreated); got.ID != chosen {
+			t.Errorf("document = %+v, want the id of the client", got)
+		}
+	}
+	if list := o.papers(t, o.owner, "").ids(); len(list) != 3 {
+		t.Errorf("documents = %v, want one for the repeated request", list)
+	}
+
 	before := o.data(t, "")
 	for name, r := range map[string]struct {
 		body   string
 		status int
 		code   string
 	}{
+		"id is no UUID":       {`{"id":"1","template_id":"` + o.template + `"}`, http.StatusBadRequest, "validation_failed"},
 		"nobody signs as bob": {`{"template_id":"` + o.template + `","send":true,"signers":[` + linkSigner("ann", "") + `]}`, http.StatusUnprocessableEntity, "fields_invalid"},
 		"no mail server":      {`{"template_id":"` + o.template + `","send":true,"signers":[` + mailSigner("ann") + `,` + mailSigner("bob") + `]}`, http.StatusServiceUnavailable, "email_not_configured"},
 		"no template":         {`{"title":"New"}`, http.StatusBadRequest, "validation_failed"},

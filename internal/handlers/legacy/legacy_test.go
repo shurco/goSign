@@ -1,6 +1,7 @@
 package legacy
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,7 +22,8 @@ func TestLegacy_NoSQL(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, word := range []string{"pgx", "database/sql"} {
+		source = bytes.ReplaceAll(source, []byte("fiber.Query("), nil) // of the address, not of the database
+		for _, word := range []string{"pgx", "database/sql", ".Query(", ".QueryRow(", ".Exec("} {
 			if strings.Contains(string(source), word) {
 				t.Errorf("%s has %s", file, word)
 			}

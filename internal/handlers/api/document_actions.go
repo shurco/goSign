@@ -14,38 +14,26 @@ import (
 
 // documentRequest is a whole draft. signing checks it.
 type documentRequest struct {
-	TemplateID string          `json:"template_id"`
-	Form       *docform.Form   `json:"form"` // instead of a template
-	Title      string          `json:"title"`
-	Message    string          `json:"message"`
-	Locale     string          `json:"locale"`
-	ExpiresAt  *time.Time      `json:"expires_at"`
-	Signers    []signerRequest `json:"signers"`
+	TemplateID string                `json:"template_id"`
+	Form       *docform.Form         `json:"form"` // instead of a template
+	Title      string                `json:"title"`
+	Message    string                `json:"message"`
+	Locale     string                `json:"locale"`
+	ExpiresAt  *time.Time            `json:"expires_at"`
+	Signers    []signing.SignerInput `json:"signers"`
 }
 
 type createDocumentRequest struct {
 	documentRequest
-	Send bool `json:"send"`
-}
-
-// signerRequest has the fields of signing.SignerInput.
-type signerRequest struct {
-	RoleID   string `json:"role_id"`
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Phone    string `json:"phone"`
-	Delivery string `json:"delivery"` // email or link
-	Position int    `json:"position"`
+	ID   string `json:"id"` // a UUID that the client has made, for a request that can be repeated
+	Send bool   `json:"send"`
 }
 
 func (r documentRequest) input() signing.CreateInput {
-	in := signing.CreateInput{
+	return signing.CreateInput{
 		TemplateID: r.TemplateID, Form: r.Form, Title: r.Title, Message: r.Message, Locale: r.Locale, ExpiresAt: r.ExpiresAt,
+		Signers: r.Signers,
 	}
-	for _, signer := range r.Signers {
-		in.Signers = append(in.Signers, signing.SignerInput(signer))
-	}
-	return in
 }
 
 // patchOf puts the body of a request over a draft. What the body does not name stays, null clears it,
@@ -56,7 +44,7 @@ func patchOf(draft *signing.Document, body []byte) (signing.CreateInput, error) 
 		TemplateID: draft.TemplateID, Title: draft.Title, Message: draft.Message, Locale: draft.Locale, ExpiresAt: draft.ExpiresAt,
 	}
 	for _, s := range draft.Signers {
-		request.Signers = append(request.Signers, signerRequest{
+		request.Signers = append(request.Signers, signing.SignerInput{
 			RoleID: s.RoleID, Name: s.Name, Email: s.Email, Phone: s.Phone, Delivery: s.Delivery, Position: s.Position,
 		})
 	}
@@ -85,7 +73,7 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 
 // Create makes a document
 // @Summary Create a document
-// @Description Makes a draft from a template or from a form. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list.
+// @Description Makes a draft from a template or from a form. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
 // @Tags documents
 // @Accept json
 // @Produce json
@@ -102,7 +90,7 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 		return err
 	}
 	in := request.input()
-	in.Send = request.Send
+	in.ID, in.Send = request.ID, request.Send
 	document, err := h.service.Create(c.Context(), authz.From(c), in, signing.MetaOf(c))
 	if err != nil {
 		return err
@@ -121,7 +109,7 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 // @Success 200 {object} documentAnswer
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any
+// @Failure 409 {object} map[string]any "already_sent, or draft_changed: somebody has changed the draft at the same moment"
 // @Router /v1/documents/{id} [patch]
 func (h *DocumentHandler) Update(c fiber.Ctx) error {
 	draft, err := h.document(c)
@@ -132,7 +120,7 @@ func (h *DocumentHandler) Update(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	updated, err := h.service.UpdateDraft(c.Context(), authz.From(c), draft.ID, in)
+	updated, err := h.service.UpdateDraft(c.Context(), authz.From(c), draft, in)
 	if err != nil {
 		return err
 	}
@@ -201,7 +189,7 @@ type remindRequest struct {
 
 // Remind asks signers again
 // @Summary Remind signers
-// @Description Emails the link again. Without signer_ids everybody whose turn it is gets it. If one of the signers cannot be reminded now, nobody is. The next reminder is possible after 5 minutes.
+// @Description Emails the link again. Without signer_ids everybody gets it whose turn it is and who gets emails. If one of the signers cannot be reminded now, nobody is. The next reminder is possible after 5 minutes.
 // @Tags documents
 // @Accept json
 // @Produce json
@@ -236,7 +224,7 @@ type updateSignerRequest struct {
 
 // UpdateSigner changes the name and the address of a signer
 // @Summary Correct a signer
-// @Description Changes the name and the email address of a signer of a document that was sent. The old link stops working and the signer gets a new invitation. The signers of a draft change with the draft.
+// @Description Changes the name and the email address of a signer of a document that was sent. The old link stops working. A signer with the delivery email gets a new invitation when it is their turn. With the delivery link the sender has to ask for the new link and pass it on. The signers of a draft change with the draft.
 // @Tags documents
 // @Accept json
 // @Produce json

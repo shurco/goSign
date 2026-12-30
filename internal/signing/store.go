@@ -2,143 +2,32 @@ package signing
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
 )
-
-// entry is what a change tells the journal.
-type entry struct {
-	Type     string
-	SignerID string    // empty if the event is not about a signer
-	At       time.Time // the same as in the columns of the change
-	Actor    actor
-	Meta     Meta
-	Data     any // sentData, signedData or what else is worth keeping. Never a token
-}
-
-// appendEvent adds an event to the journal of a document and returns it as it is stored. The
-// transaction must hold the lock on the row of the document: two events at the same time would
-// want the same number.
-func appendEvent(ctx context.Context, tx pgx.Tx, orgID, docID string, e entry) (Event, error) {
-	fail := func(err error) (Event, error) {
-		return Event{}, fmt.Errorf("signing: write %s to the journal: %w", e.Type, err)
-	}
-
-	// The ids come back from the database: the body gets them in the form in which it is checked.
-	event := Event{Type: e.Type, At: e.At.UTC().Truncate(time.Microsecond)} // as much as the column keeps
-	err := tx.QueryRow(ctx, `
-		SELECT d.id::text, coalesce(s.id::text, ''), coalesce(last.seq, 0) + 1, coalesce(last.hash, $4)
-		FROM document d
-		LEFT JOIN signer s ON s.document_id = d.id AND s.id = NULLIF($3, '')::uuid
-		LEFT JOIN LATERAL (SELECT seq, hash FROM document_event WHERE document_id = d.id ORDER BY seq DESC LIMIT 1) last ON true
-		WHERE d.id = $1 AND d.organization_id = $2
-	`, docID, orgID, e.SignerID, make([]byte, sha256.Size)).Scan(&event.DocumentID, &event.SignerID, &event.Seq, &event.PrevHash)
-	if err != nil {
-		return fail(err)
-	}
-	if event.SignerID == "" && e.SignerID != "" {
-		return fail(errors.New("the document has no such signer"))
-	}
-
-	data, err := json.Marshal(e.Data)
-	if err != nil {
-		return fail(err)
-	}
-	meta := e.Meta.clean()
-	event.Body, err = json.Marshal(body{
-		Version: bodyVersion, DocumentID: event.DocumentID, Seq: event.Seq, Type: event.Type, At: event.At,
-		Actor: e.Actor, SignerID: event.SignerID, IP: meta.IP, UserAgent: meta.UserAgent, Data: data,
-	})
-	if err != nil {
-		return fail(err)
-	}
-	event.Hash = hashEvent(event.PrevHash, event.Body)
-
-	_, err = tx.Exec(ctx, `
-		INSERT INTO document_event (document_id, organization_id, seq, type, signer_id, at, body, prev_hash, hash)
-		VALUES ($1, $2, $3, $4, NULLIF($5, '')::uuid, $6, $7, $8, $9)
-	`, event.DocumentID, orgID, event.Seq, event.Type, event.SignerID, event.At, event.Body, event.PrevHash, event.Hash)
-	if err != nil {
-		return fail(err)
-	}
-	return event, nil
-}
-
-// loadChain reads the journal of a document and what it is checked against. The database
-// calculates the hashes of the form and of the answers, which can have megabytes of images.
-// The error is pgx.ErrNoRows if the organization has no such document.
-func loadChain(ctx context.Context, tx pgx.Tx, orgID, docID string) (chain, error) {
-	c := chain{signers: map[string]chainSigner{}}
-	err := tx.QueryRow(ctx, `
-		SELECT id::text, status, snapshot_sha256, sha256(convert_to(snapshot::text, 'UTF8'))
-		FROM document WHERE id = $1 AND organization_id = $2
-	`, docID, orgID).Scan(&c.docID, &c.status, &c.snapshot.stored, &c.snapshot.actual)
-	if err != nil {
-		return chain{}, err
-	}
-
-	rows, err := tx.Query(ctx, `
-		SELECT id::text, status, role_id, position, values_sha256, sha256(convert_to("values"::text, 'UTF8')) FROM signer WHERE document_id = $1
-	`, docID)
-	if err != nil {
-		return chain{}, err
-	}
-	var id string
-	var s chainSigner
-	_, err = pgx.ForEachRow(rows, []any{&id, &s.status, &s.roleID, &s.position, &s.values.stored, &s.values.actual}, func() error {
-		c.signers[id] = s
-		return nil
-	})
-	if err != nil {
-		return chain{}, err
-	}
-
-	rows, err = tx.Query(ctx, `
-		SELECT seq, type, coalesce(signer_id::text, ''), at, body::text, prev_hash, hash, organization_id = $2
-		FROM document_event WHERE document_id = $1 ORDER BY seq
-	`, docID, orgID)
-	if err != nil {
-		return chain{}, err
-	}
-	c.events, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (chainEvent, error) {
-		e := chainEvent{Event: Event{DocumentID: c.docID}}
-		var text string
-		err := row.Scan(&e.Seq, &e.Type, &e.SignerID, &e.At, &text, &e.PrevHash, &e.Hash, &e.sameOrg)
-		e.Body = json.RawMessage(text)
-		return e, err
-	})
-	return c, err
-}
-
-// loadActor is who sends the request. An API key has no name.
-func loadActor(ctx context.Context, tx pgx.Tx, p authz.Principal) (actor, error) {
-	who := actor{Kind: string(p.Kind), ID: p.UserID}
-	if p.UserID == "" {
-		return who, nil
-	}
-	err := tx.QueryRow(ctx, `SELECT concat_ws(' ', first_name, last_name), email FROM "user" WHERE id = $1`, p.UserID).Scan(&who.Name, &who.Email)
-	return who, err
-}
 
 func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, err error) {
 	err = tx.QueryRow(ctx, `SELECT timezone FROM organization WHERE id = $1`, orgID).Scan(&zone)
 	return zone, err
 }
 
-// ownsPage tells whether the file is a page of a template of the organization.
+// ownsPage tells whether the file is a page of a template of the organization. A page without a
+// preview has no attachment, only its place in the template, which nobody can fill with a foreign file.
 func ownsPage(ctx context.Context, q queries.Querier, orgID, fileID string) (own bool, err error) {
 	err = q.QueryRow(ctx, `
-		SELECT true FROM storage_attachment a JOIN template t ON t.id = a.record_id
-		WHERE a.id = $1 AND a.record_type = 'Template' AND t.organization_id = $2
+		SELECT EXISTS (
+			SELECT 1 FROM storage_attachment a JOIN template t ON t.id = a.record_id
+			WHERE a.id = $1::uuid AND a.record_type = 'Template' AND t.organization_id = $2
+		) OR EXISTS (
+			SELECT 1 FROM template
+			WHERE organization_id = $2 AND schema @> jsonb_build_array(jsonb_build_object('attachment_id', $1::uuid::text))
+		)
 	`, fileID, orgID).Scan(&own)
 	if errors.Is(notFound(err), errNotFound) {
 		return false, nil
@@ -156,7 +45,7 @@ func insertDocument(ctx context.Context, tx pgx.Tx, d *Document, at time.Time) (
 		FROM organization WHERE id = $2 AND archived_at IS NULL
 		ON CONFLICT (id) DO NOTHING
 	`, d.ID, d.OrganizationID, d.TemplateID, d.CreatedBy, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, at)
-	return tag.RowsAffected() == 1, notFound(err) // an id that is no UUID
+	return tag.RowsAffected() == 1, err
 }
 
 // updateDraft replaces the draft and deletes its signers.
@@ -239,8 +128,11 @@ func markFinished(ctx context.Context, tx pgx.Tx, docID, status string, at time.
 	return err
 }
 
+// saveContact stores what the signer has typed. Who gives an address of their own gets emails from then on.
 func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
-	_, err := tx.Exec(ctx, `UPDATE signer SET name = $2, email = $3 WHERE id = $1`, signerID, c.Name, c.Email)
+	_, err := tx.Exec(ctx, `
+		UPDATE signer SET name = $2, email = $3, delivery = CASE WHEN email = $3 THEN delivery ELSE 'email' END WHERE id = $1
+	`, signerID, c.Name, c.Email)
 	return err
 }
 
@@ -258,35 +150,41 @@ func saveDraft(ctx context.Context, tx pgx.Tx, signerID string, values map[strin
 	return err
 }
 
-// askedAfter tells whether the signer was invited or reminded after this time.
+// askedAfter tells whether the signer was invited or reminded after this time. A signer who types an
+// address is invited too, and only signer.changed says so.
 func askedAfter(ctx context.Context, tx pgx.Tx, signerID, docID string, at time.Time) (asked bool, err error) {
 	err = tx.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM document_event
-			WHERE document_id = $1 AND signer_id = $2 AND type IN ('signer.invited', 'signer.reminded') AND at > $3)
+			WHERE document_id = $1 AND signer_id = $2 AND type IN ('signer.invited', 'signer.changed', 'signer.reminded') AND at > $3)
 	`, docID, signerID, at).Scan(&asked)
 	return asked, err
 }
 
-// loadAnswers reads the answers of the other signers who have signed, all in one map, and what the
-// signer has stored: a draft or the signed answers.
-func loadAnswers(ctx context.Context, q queries.Querier, docID, signerID string) (others, own map[string]any, err error) {
-	rows, err := q.Query(ctx, `
-		SELECT id = $2, "values" FROM signer WHERE document_id = $1 AND (id = $2 OR status = 'signed')
-	`, docID, signerID)
+// isOutdated tells whether another invitation has gone out after the event that asked for this message.
+func isOutdated(ctx context.Context, tx pgx.Tx, p jobs.SigningNotify) (outdated bool, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM document_event
+			WHERE document_id = $1 AND signer_id = $2 AND type IN ('signer.invited', 'signer.changed') AND seq > $3)
+	`, p.DocumentID, p.SignerID, p.Event).Scan(&outdated)
+	return outdated, err
+}
+
+// loadOthers reads the answers of the other signers who have signed, all in one map.
+func loadOthers(ctx context.Context, q queries.Querier, docID, signerID string) (map[string]any, error) {
+	rows, err := q.Query(ctx, `SELECT "values" FROM signer WHERE document_id = $1 AND id <> $2 AND status = 'signed'`, docID, signerID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	stored, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
-		Own    bool
-		Values map[string]any
-	}])
-	others = map[string]any{}
-	for _, row := range stored {
-		if row.Own {
-			own = row.Values
-		} else {
-			maps.Copy(others, row.Values)
-		}
+	stored, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+	others := map[string]any{}
+	for _, values := range stored {
+		maps.Copy(others, values)
 	}
-	return others, own, err
+	return others, err
+}
+
+// loadDraft reads what the signer has saved so far, nil if there is nothing.
+func loadDraft(ctx context.Context, q queries.Querier, signerID string) (draft map[string]any, err error) {
+	err = q.QueryRow(ctx, `SELECT "values" FROM signer WHERE id = $1`, signerID).Scan(&draft)
+	return draft, err
 }

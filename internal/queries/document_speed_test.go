@@ -22,8 +22,9 @@ func TestDocuments_Speed(t *testing.T) {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO document (organization_id, title, locale, status, snapshot, snapshot_sha256, created_at)
-			SELECT $1, 'Document ' || i, 'en', (ARRAY['draft', 'sent', 'sent', 'completed', 'voided'])[i % 5 + 1], '{}', '\x00', now() - i * interval '1 minute'
+		{`INSERT INTO document (organization_id, title, locale, status, snapshot, snapshot_sha256, created_at, sent_at)
+			SELECT $1, 'Document ' || i, 'en', (ARRAY['draft', 'sent', 'sent', 'completed', 'voided'])[i % 5 + 1], '{}', '\x00', now() - i * interval '1 minute',
+				CASE WHEN i % 5 > 0 THEN now() - i * interval '1 minute' END
 			FROM generate_series(1, 50000) i`, []any{org}},
 		{`INSERT INTO signer (document_id, role_id, position, name, email, status, delivery)
 			SELECT id, i, i, 'Signer ' || i, CASE WHEN i = 1 AND random() < 0.01 THEN $1 ELSE i || '@example.com' END,

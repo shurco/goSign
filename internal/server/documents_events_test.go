@@ -80,7 +80,12 @@ func TestStats_Shape(t *testing.T) {
 	o.exec(t, `UPDATE template SET archived_at = now() WHERE id = $1`, o.newTemplate(t, o.owner))
 	send := func() paper { return o.newPaper(t, o.owner, o.template, true, ann, bob) }
 
-	o.newPaper(t, o.owner, o.template, false, ann, bob) // a draft does not count
+	for _, path := range []string{"", "/void"} { // a draft does not count, also not a withdrawn one
+		draft := o.newPaper(t, o.owner, o.template, false, ann, bob)
+		if path != "" {
+			o.assert(t, o.owner, http.MethodPost, "/v1/documents/"+draft.ID+path, "", http.StatusOK, "")
+		}
+	}
 	send()
 	inProgress := send()
 	o.signPaper(t, o.token(t, o.owner, inProgress, 0), "ann")

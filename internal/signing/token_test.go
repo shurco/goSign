@@ -121,6 +121,26 @@ func TestLink_Refused(t *testing.T) {
 	}
 }
 
+// A withdrawn draft has nothing to show. A sent document still says what has become of it.
+func TestLink_Closed(t *testing.T) {
+	d := newDesk(t, "ann")
+	draft, sent := d.create(d.input("ann")), d.sent("ann")
+	for _, doc := range []*Document{draft, sent} {
+		ok(t, d.service.Void(t.Context(), user1, doc.ID, "a mistake", Meta{}))
+	}
+
+	_, err := d.service.Link(t.Context(), user1, draft.Signers[0].ID, Meta{})
+	wantRefusal(t, err, 410, webutil.CodeVoided)
+	d.wantEvents(draft.ID, "document.created document.voided")
+	if got := d.text(`SELECT count(token_hash)::text FROM signer WHERE document_id = $1`, draft.ID); got != "0" {
+		t.Error("a signer of a withdrawn draft has got a token")
+	}
+	if view := d.view(d.link(sent.Signers[0].ID)); view.Status != DocumentVoided {
+		t.Errorf("view = %+v, want that it was withdrawn", view)
+	}
+	d.wantIntact(sent.ID)
+}
+
 // The request finds the signer by the old link and then waits, while the sender changes the link.
 func TestToken_ReplacedWhileWaiting(t *testing.T) {
 	d := newDesk(t, "ann")

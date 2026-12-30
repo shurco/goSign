@@ -9,6 +9,12 @@
 //
 // The end of a journal can be cut without a trace if the events there changed no state, as
 // signer.notified or signer.link_issued.
+//
+// VerifyChain compares the form, the signers with their roles and order, the answers, the consents and
+// the states. It does not compare the other columns: title, message and deadline of the document, and
+// name, address, IP address, place and times of a signer. The columns are the last state for lists and
+// emails. Evidence is what the events say, except for the message, the deadline and the place, which
+// no event has.
 package signing
 
 import (
@@ -59,8 +65,8 @@ const (
 	EventSignerDeclined    = "signer.declined"
 )
 
-// webhookEvents are the events above.
-var webhookEvents = []string{
+// WebhookEvents are the events above.
+var WebhookEvents = []string{
 	EventDocumentCreated, EventDocumentSent, EventDocumentCompleted, EventDocumentDeclined, EventDocumentExpired,
 	EventDocumentVoided, EventSignerOpened, EventSignerSigned, EventSignerDeclined,
 }
@@ -130,7 +136,8 @@ func cleanReason(text string) (string, error) {
 	return text, nil
 }
 
-// notFound turns the errors for a missing row, and for an id that is not a UUID, into a 404.
+// notFound turns the errors for a missing row, and for an id that is not a UUID, into a 404. It is only
+// for a query that looks for ids: PostgreSQL has the same code for broken JSON and other values.
 func notFound(err error) error {
 	pgErr, ok := errors.AsType[*pgconn.PgError](err)
 	if errors.Is(err, pgx.ErrNoRows) || ok && pgErr.Code == "22P02" {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -156,6 +157,39 @@ func TestSend_Problems(t *testing.T) {
 	}
 }
 
+func TestSend_NamesTheRole(t *testing.T) {
+	d := newDesk(t, "ann")
+	d.exec(`UPDATE template SET submitters = '[{"id":"ann","name":"Tenant"}]' WHERE id = $1`, d.template)
+	in := d.mailInput("ann")
+	in.Signers[0].Name, in.Signers[0].Email = "", ""
+	doc := d.create(in)
+
+	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
+	if !strings.Contains(fields[""], `"Tenant" has no email address`) {
+		t.Errorf("fields = %q, want the name of the role", fields)
+	}
+}
+
+// The files are read after the first look at the deadline.
+func TestSend_LateMeanwhile(t *testing.T) {
+	d := newDesk(t, "ann")
+	deadline := d.now.Add(time.Second)
+	in := d.input("ann")
+	in.ExpiresAt = &deadline
+	doc := d.create(in)
+
+	hash := d.service.opts.PageHash
+	d.service.opts.PageHash = func(ctx context.Context, fileID string) ([]byte, error) {
+		d.now = deadline
+		return hash(ctx, fileID)
+	}
+	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
+	if fields[""] != msgLate {
+		t.Errorf("fields = %q, want the deadline", fields)
+	}
+	d.wantStatus(doc.ID, DocumentDraft)
+}
+
 func TestSend_NoSigners(t *testing.T) {
 	d := newDesk(t)
 	doc := d.create(d.input())
@@ -219,6 +253,9 @@ func TestSend_OwnForm(t *testing.T) {
 		t.Errorf("hash of the page = %q, want the one of the file", sent.Form.Pages[0].SHA256)
 	}
 	d.wantIntact(doc.ID)
+
+	d.exec(`DELETE FROM storage_attachment`) // the preview has failed, and the page is only in the template
+	d.send(d.create(CreateInput{Form: d.ownForm(d.page), Signers: d.input("ann").Signers}).ID)
 }
 
 // The form is read before the document is locked. A change in between must not be lost.
@@ -230,7 +267,7 @@ func TestSend_ChangedMeanwhile(t *testing.T) {
 	d.service.opts.PageHash = func(ctx context.Context, fileID string) ([]byte, error) {
 		in := d.input("ann")
 		in.Title = "Changed"
-		if _, err := d.service.UpdateDraft(ctx, user1, doc.ID, in); err != nil {
+		if _, err := d.service.UpdateDraft(ctx, user1, d.load(doc.ID), in); err != nil {
 			t.Error(err)
 		}
 		return hash(ctx, fileID)
@@ -240,24 +277,5 @@ func TestSend_ChangedMeanwhile(t *testing.T) {
 	d.service.opts.PageHash = hash
 	if sent := d.send(doc.ID); sent.Form.Title != "Changed" {
 		t.Errorf("title = %q, want the new one", sent.Form.Title)
-	}
-}
-
-func TestCheckState(t *testing.T) {
-	for status, want := range map[string]struct {
-		status int
-		code   string
-	}{
-		DocumentDraft:     {409, webutil.CodeNotSent},
-		DocumentSent:      {409, webutil.CodeAlreadySent},
-		DocumentCompleted: {409, webutil.CodeCompleted},
-		DocumentDeclined:  {409, webutil.CodeDeclined},
-		DocumentExpired:   {410, webutil.CodeExpired},
-		DocumentVoided:    {410, webutil.CodeVoided},
-	} {
-		wantRefusal(t, checkState(status), want.status, want.code)
-		if err := checkState(status, status); err != nil {
-			t.Errorf("%s: %v, want no error", status, err)
-		}
 	}
 }
