@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/handlers/requires"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -56,7 +56,7 @@ func (s *Service) Void(ctx context.Context, p authz.Principal, docID, reason str
 // Remind asks signers again to sign, with the same link. Without ids it asks everybody whose turn
 // it is. If one of them cannot be asked now, nobody is.
 func (s *Service) Remind(ctx context.Context, p authz.Principal, docID string, signerIDs []string, m Meta) error {
-	if err := requires.Email(ctx); err != nil {
+	if err := mail.Require(ctx); err != nil {
 		return err
 	}
 	return s.change(ctx, func(tx pgx.Tx) (*Document, error) {
