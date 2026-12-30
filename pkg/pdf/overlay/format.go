@@ -16,11 +16,7 @@ import (
 const defaultDateFormat = "DD/MM/YYYY"
 
 func isPicture(field docform.Field) bool {
-	switch field.Type {
-	case docform.TypeSignature, docform.TypeInitials, docform.TypeStamp, docform.TypeImage:
-		return true
-	}
-	return false
+	return field.IsSignature() || field.Type == docform.TypeImage
 }
 
 // isMark reports whether the place gets a mark and not a text.
