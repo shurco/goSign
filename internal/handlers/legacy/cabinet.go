@@ -157,7 +157,7 @@ func (h *SigningLinkHandler) Get(c fiber.Ctx) error {
 
 // DownloadCompletedDocument returns the finished PDF.
 // @Summary Download the finished document
-// @Description Returns the finished PDF of a document of the organization. 409 file_not_ready until everybody has signed and the worker has made the file.
+// @Description Returns the finished PDF of a document of the organization. 409 file_not_ready until everybody has signed and the worker has made the file, seal_failed if the worker has given up.
 // @Tags signing-links
 // @Produce application/pdf
 // @Param submission_id path string true "ID of the document"

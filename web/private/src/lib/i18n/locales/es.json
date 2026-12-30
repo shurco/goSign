@@ -303,6 +303,7 @@
       "missingSubmissionId": "Falta el id del envío",
       "failedToLoad": "No se pudieron cargar los detalles del envío",
       "notCompletedYet": "El documento aún no está firmado.",
+      "sealFailed": "No se pudo crear el PDF de este documento. Vuelva a iniciar el proceso con la API: POST /v1/documents/:id/seal",
       "failedToLoadDocument": "No se pudo cargar el documento firmado."
     }
   },

@@ -1,13 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { apiPost, ApiError } from "@/services/api";
-import { alertUploadWarnings, pdfForm, uploadErrorText } from "@/utils/file";
+import { t } from "@/i18n/index.svelte";
+import { alertUploadWarnings, openCompletedDocument, pdfForm, uploadErrorText } from "@/utils/file";
 
 const sent: RequestInit[] = [];
+let answer = () => new Response("{}");
 
 vi.mock("@/utils/auth", () => ({
   fetchWithAuth: async (_url: string, options: RequestInit) => {
     sent.push(options);
-    return new Response("{}");
+    return answer();
   }
 }));
 
@@ -15,6 +17,7 @@ const file = () => new File(["%PDF"], "a.pdf", { type: "application/pdf" });
 
 beforeEach(() => {
   sent.length = 0;
+  answer = () => new Response("{}");
 });
 
 it("sends the file and the fields as a form that the browser names", async () => {
@@ -51,5 +54,19 @@ it("warns only if there is something to warn about", () => {
 
   expect(alerted).toHaveBeenCalledOnce();
   expect(alerted.mock.calls[0][0].split("\n")).toHaveLength(2);
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ["file_not_ready", "notCompletedYet"],
+  ["seal_failed", "sealFailed"]
+])("says why there is no finished file: %s", async (code, key) => {
+  const alerted = vi.fn();
+  vi.stubGlobal("alert", alerted);
+  answer = () => new Response(JSON.stringify({ code }), { status: 409 });
+
+  await openCompletedDocument("7c1e");
+
+  expect(alerted).toHaveBeenCalledExactlyOnceWith(t(`submissionStatus.errors.${key}`));
   vi.unstubAllGlobals();
 });

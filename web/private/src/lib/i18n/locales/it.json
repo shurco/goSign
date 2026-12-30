@@ -303,6 +303,7 @@
       "missingSubmissionId": "ID invio mancante",
       "failedToLoad": "Impossibile caricare i dettagli dell'invio",
       "notCompletedYet": "Il documento non è ancora firmato.",
+      "sealFailed": "Non è stato possibile creare il PDF di questo documento. Riavvia la creazione tramite l’API: POST /v1/documents/:id/seal",
       "failedToLoadDocument": "Impossibile caricare il documento firmato."
     }
   },

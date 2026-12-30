@@ -182,7 +182,7 @@ func (h *DocumentHandler) Get(c fiber.Ctx) error {
 
 // File returns the finished PDF
 // @Summary Download the finished document
-// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file.
+// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file, seal_failed if the worker has given up.
 // @Tags documents
 // @Produce application/pdf
 // @Param id path string true "Document ID"

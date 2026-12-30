@@ -25,6 +25,7 @@ var (
 
 	errNotCompleted = webutil.NewError(fiber.StatusConflict, webutil.CodeFileNotReady, "The document is not completed yet: the file comes after the last signature")
 	errFileInWork   = webutil.NewError(fiber.StatusConflict, webutil.CodeFileNotReady, "The file is being prepared. Try again in a moment")
+	errSealFailed   = webutil.NewError(fiber.StatusConflict, webutil.CodeSealFailed, "The file could not be made. The sender finds the reason in the journal and starts the work again with POST /v1/documents/:id/seal")
 
 	errManyDownloads = webutil.NewError(fiber.StatusTooManyRequests, webutil.CodeRateLimited, "The server is busy with other downloads. Try again in a minute")
 )
@@ -105,19 +106,25 @@ func (s *Service) systemEntry(event string, data any) entry {
 	return entry{Type: event, At: s.opts.Now(), Actor: actor{Kind: actorSystem}, Data: data}
 }
 
-// Reseal lets the worker try again. Two requests make two jobs, and the second one finds the file.
+// Reseal lets the worker try again. While it still tries, there is nothing to do: the worker makes one file at a
+// time for all organizations, and many jobs for one document would let the others wait.
 func (s *Service) Reseal(ctx context.Context, p authz.Principal, docID string) error {
-	doc, err := loadDocument(ctx, s.pool, p.OrgID, docID)
-	if err != nil {
-		return err
-	}
-	if doc.FileID != "" {
-		return ErrHasFile
-	}
-	if doc.Status != DocumentCompleted {
-		return errNotCompleted
-	}
-	return enqueueSeal(ctx, s.pool, doc.ID)
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		doc, err := lockDocument(ctx, tx, p.OrgID, docID) // of two requests the second one sees the job of the first
+		if err != nil {
+			return err
+		}
+		if doc.FileID != "" {
+			return ErrHasFile
+		}
+		if doc.Status != DocumentCompleted {
+			return errNotCompleted
+		}
+		if open, err := isSealing(ctx, tx, doc.ID); err != nil || open {
+			return err
+		}
+		return enqueueSeal(ctx, tx, doc.ID)
+	})
 }
 
 func enqueueSeal(ctx context.Context, q queries.Querier, docID string) error {
@@ -125,11 +132,14 @@ func enqueueSeal(ctx context.Context, q queries.Querier, docID string) error {
 }
 
 // Finished is the finished file of a document for a download. Who may have it was checked before.
-type Finished struct{ orgID, fileID, status, title string }
+type Finished struct {
+	orgID, fileID, status, title string
+	failed                       bool // nobody tries to make it any more
+}
 
 // Finished is what a download needs, also if there is no file yet.
 func (d *Document) Finished() Finished {
-	return Finished{orgID: d.OrganizationID, fileID: d.FileID, status: d.Status, title: d.Title}
+	return Finished{orgID: d.OrganizationID, fileID: d.FileID, status: d.Status, title: d.Title, failed: d.sealFailed}
 }
 
 // Tests replace both.
@@ -142,6 +152,9 @@ var (
 
 // Serve answers with the file, or with a 409 until it is there.
 func (f Finished) Serve(c fiber.Ctx, store *files.Store) error {
+	if f.failed {
+		return errSealFailed
+	}
 	if f.fileID == "" && f.status == DocumentCompleted {
 		return errFileInWork
 	}

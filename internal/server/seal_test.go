@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
 	"github.com/shurco/gosign/pkg/appdir"
@@ -69,6 +70,10 @@ func TestSeal_OneFile(t *testing.T) {
 	o, p, ann := signedOffice(t)
 	path := "/v1/documents/" + p.ID
 	assertAnswer(t, "again", o.send(t, o.owner, http.MethodPost, path+"/seal", ""), http.StatusAccepted, "")
+	// The request makes no second job while the first one waits.
+	if err := jobs.Enqueue(t.Context(), o.pool, jobs.KindDocumentSeal, jobs.DocumentSeal{DocumentID: p.ID}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
 	if o.paper(t, o.owner, p.ID).Sealed {
 		t.Error("the document is sealed before the worker has run")
 	}
@@ -146,6 +151,17 @@ func TestFile_NotReady(t *testing.T) {
 			t.Errorf("%s: %s, want that the file will come", path, got.body)
 		}
 	}
+
+	// The worker has given up: nobody should wait for the file.
+	o.exec(t, `UPDATE job SET status = 'dead', run_at = now() - interval '1 minute' WHERE kind = $1`, jobs.KindDocumentSeal)
+	if err := signing.New(o.pool, signing.Options{}).MarkLostFiles(t.Context(), "failed"); err != nil {
+		t.Fatal(err)
+	}
+	for path, sender := range routes {
+		assertAnswer(t, path, o.send(t, sender, http.MethodGet, path, ""), http.StatusConflict, "seal_failed")
+	}
+	o.assert(t, o.owner, http.MethodPost, "/v1/documents/"+p.ID+"/seal", "", http.StatusAccepted, "")
+	assertAnswer(t, "asked again", o.send(t, o.viewer, http.MethodGet, "/v1/documents/"+p.ID+"/file", ""), http.StatusConflict, "file_not_ready")
 
 	o.exec(t, `UPDATE document SET title = 'Sale 1/2' WHERE id = $1`, p.ID)
 	o.runJobs(t)
