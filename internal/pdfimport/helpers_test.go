@@ -1,6 +1,7 @@
 package pdfimport
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"net/http"
@@ -118,4 +119,43 @@ func answerOf(t *testing.T, err error) (int, string, map[string]any) {
 		t.Fatalf("decode: %v", err)
 	}
 	return resp.StatusCode, body.Code, body.Data
+}
+
+// hold locks the row of the template, so that an import stops in its write. blocked waits until that
+// many statements wait for a lock, and release ends the lock of the test.
+func (b bench) hold(templateID string) (blocked func(statements int), release func()) {
+	b.t.Helper()
+
+	tx, err := b.pool.Begin(b.t.Context())
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	if _, err := tx.Exec(b.t.Context(), `SELECT 1 FROM template WHERE id = $1 FOR UPDATE`, templateID); err != nil {
+		b.t.Fatal(err)
+	}
+	blocked = func(statements int) {
+		b.t.Helper()
+
+		found := 0
+		for deadline := time.Now().Add(time.Minute); found < statements && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			err := b.pool.QueryRow(b.t.Context(), `
+				SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+			`).Scan(&found)
+			if err != nil {
+				b.t.Fatal(err)
+			}
+		}
+		if found < statements {
+			b.t.Errorf("%d statements wait for the lock, want %d", found, statements)
+		}
+	}
+	release = func() {
+		b.t.Helper()
+
+		if err := tx.Commit(b.t.Context()); err != nil {
+			b.t.Fatal(err)
+		}
+	}
+	return blocked, release
 }

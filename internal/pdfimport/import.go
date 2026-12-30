@@ -30,16 +30,34 @@ type Importer struct {
 	engine    *engine.Engine
 	// picturesLimit is maxPicturesSize, tests lower it.
 	picturesLimit int
+	// slot lets one import run at a time, from its work on the file to its commit. The pages and
+	// pictures of a file wait in memory, and the engine alone lets the work of several files mix.
+	slot chan struct{}
 }
 
 // New creates an importer.
 func New(pool *pgxpool.Pool, store *files.Store, e *engine.Engine) *Importer {
-	return &Importer{pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e, picturesLimit: maxPicturesSize}
+	return &Importer{pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e, picturesLimit: maxPicturesSize, slot: make(chan struct{}, 1)}
+}
+
+// turn waits until no other import runs. The caller calls done when its import has ended.
+func (i *Importer) turn(ctx context.Context) (done func(), err error) {
+	select {
+	case i.slot <- struct{}{}:
+		return func() { <-i.slot }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // Create stores t as a new template of the organization with the pages of the file. t has the name and
 // the settings. It returns the warnings about the file. An error leaves no template.
 func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, data []byte) (warnings []string, err error) {
+	done, err := i.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	d, err := i.read(ctx, data)
 	if err != nil {
 		return nil, err
@@ -58,6 +76,11 @@ func (i *Importer) Import(ctx context.Context, orgID, templateID string, data []
 	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
 		return nil, err
 	}
+	done, err := i.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	d, err := i.read(ctx, data)
 	if err != nil {
 		return nil, err

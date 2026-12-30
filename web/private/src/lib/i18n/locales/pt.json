@@ -587,7 +587,7 @@
       "pdf_signed": "Este arquivo já está assinado. Dividi-lo em páginas destruiria a assinatura.",
       "pdf_xfa": "Este arquivo tem um formulário XFA que o goSign não consegue ler. Imprima-o em um novo PDF e envie esse.",
       "pdf_damaged": "O arquivo está danificado, é complexo demais ou demora demais para ser lido.",
-      "pdf_too_large": "O arquivo é grande demais. Um arquivo pode ter no máximo 50 MB, e as páginas de um modelo 40 MB no total.",
+      "pdf_too_large": "O arquivo é grande demais. Um arquivo pode ter no máximo 50 MB, as páginas de um modelo 40 MB no total e as imagens das páginas de um arquivo 256 MB no total.",
       "pdf_too_many_pages": "Um modelo pode ter no máximo 500 páginas.",
       "pdf_value_without_appearance": "O campo de formulário \"{field}\" tem um valor que o arquivo não mostra. Salve o arquivo novamente em um programa de PDF e envie-o.",
       "pdf_active_content": "As páginas deste arquivo têm scripts, ações ou arquivos anexados. Imprima-o em um novo PDF e envie esse.",

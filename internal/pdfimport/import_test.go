@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/jackc/pgx/v5"
 
@@ -131,46 +131,90 @@ func TestImport_PictureLimits(t *testing.T) {
 	}
 }
 
-// Two people add pages at the same time, and both keep theirs.
+// Two people add pages at the same time through two servers, and both keep theirs.
 func TestImport_AppendAtOnce(t *testing.T) {
 	b := newBench(t)
 	template := b.create(testpdf.Build(letter))
+	second := *b.importer
+	second.slot = make(chan struct{}, 1) // one server alone would not let both in
 
 	// The lock holds both until they have done the work on their files.
-	tx, err := b.pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM template WHERE id = $1 FOR UPDATE`, template.ID); err != nil {
-		t.Fatal(err)
-	}
-
+	blocked, release := b.hold(template.ID)
 	var wg sync.WaitGroup
-	for range 2 {
+	for _, importer := range []*Importer{b.importer, &second} {
 		wg.Go(func() {
-			if _, err := b.importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), true); err != nil {
+			if _, err := importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), true); err != nil {
 				t.Error(err)
 			}
 		})
 	}
-	deadline := time.Now().Add(time.Minute)
-	for waiting := 0; waiting < 2 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		err := b.pool.QueryRow(t.Context(), `
-			SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
-		`).Scan(&waiting)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := tx.Commit(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	blocked(2)
+	release()
 	wg.Wait()
 
 	if got := b.template(template.ID).Schema; len(got) != 3 || got[0] != template.Schema[0] {
 		t.Errorf("schema = %+v, want the first page and two more", got)
 	}
+}
+
+// The pages and pictures of an import are in memory until its commit, so it keeps its turn until then.
+func TestImport_KeepsItsTurn(t *testing.T) {
+	b := newBench(t)
+	template := b.create(testpdf.Build(letter))
+
+	blocked, release := b.hold(template.ID)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if _, err := b.importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), true); err != nil {
+			t.Error(err)
+		}
+	})
+	blocked(1) // in its transaction, after all work on the file
+	if len(b.importer.slot) != 1 {
+		t.Error("the import has given up its turn before its commit")
+	}
+	release()
+	wg.Wait()
+
+	if len(b.importer.slot) != 0 {
+		t.Error("the import has ended and keeps its turn")
+	}
+}
+
+// While an import runs, the next one does not start its work, and it gives up when its context ends.
+func TestImport_WaitsForItsTurn(t *testing.T) {
+	b := newBench(t)
+	file := testpdf.Build(letter)
+
+	// In a bubble of synctest, Wait returns when the goroutine can go on no more, without a sleep.
+	synctest.Test(t, func(t *testing.T) {
+		importer := *b.importer
+		importer.slot = make(chan struct{}, 1) // of the bubble
+		done, err := importer.turn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer done()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+
+		result := make(chan error, 1)
+		go func() {
+			_, err := importer.Create(ctx, org, newTemplate(), file)
+			result <- err
+		}()
+		synctest.Wait()
+		select {
+		case err := <-result:
+			t.Fatalf("create = %v while another import runs, want it to wait", err)
+		default:
+		}
+
+		cancel()
+		if err := <-result; !errors.Is(err, context.Canceled) {
+			t.Errorf("create = %v, want %v", err, context.Canceled)
+		}
+	})
 }
 
 func TestImport_TemplateLimit(t *testing.T) {
