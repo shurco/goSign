@@ -118,6 +118,9 @@ func (d *Doc) New() (*Doc, error) {
 
 // Save returns the file. All files that one Do saves have MaxBytes together: with one file for each page,
 // a picture that all pages share is copied into every file, so a small upload could grow without end.
+//
+// A file with active content is an error. AddPage leaves the actions of a page behind, but copies its pictures and
+// forms with everything that they refer to.
 func (d *Doc) Save() ([]byte, error) {
 	out := limitedBuffer{left: d.limits.MaxBytes - d.saved}
 	_, err := d.pdfium.FPDF_SaveAsCopy(&requests.FPDF_SaveAsCopy{
@@ -132,6 +135,14 @@ func (d *Doc) Save() ([]byte, error) {
 		return nil, damaged("save", err)
 	}
 	d.saved += int64(out.Len())
+
+	found, err := readContent(bytes.NewReader(out.Bytes()))
+	if err != nil {
+		return nil, damaged("check the saved file", err)
+	}
+	if found.isActive() {
+		return nil, ErrActiveContent
+	}
 	return out.Bytes(), nil
 }
 

@@ -3,6 +3,7 @@ package engine_test
 import (
 	"errors"
 	"math/rand/v2"
+	"runtime"
 	"testing"
 
 	"github.com/shurco/gosign/pkg/pdf/engine"
@@ -20,6 +21,29 @@ func TestDoc_JPEG_LowersDPI(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The picture takes 150 MB in the memory of PDFium. In the Go heap it would wait there for the garbage collector,
+// together with the smaller copies that the memory grew from: that killed a process with 1 GB.
+func TestDoc_JPEG_OutsideOfTheHeap(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("the memory of PDFium is in the heap here")
+	}
+	e := testEngine(t)
+	data := testpdf.Build(testpdf.Page{W: 14_400, H: 14_400})
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	err := e.Do(t.Context(), data, func(d *engine.Doc) error {
+		_, _, _, err := d.JPEG(0, 150)
+		return err
+	})
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := (after.TotalAlloc - before.TotalAlloc) >> 20; got > 50 {
+		t.Errorf("%d MB went through the Go heap, want less than 50", got)
 	}
 }
 

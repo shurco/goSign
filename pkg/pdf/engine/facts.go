@@ -9,6 +9,8 @@ import (
 type Facts struct {
 	Signed, XFA, HasForm, HasLinks bool
 
+	HiddenLayers bool // a layer is off: PDFium would show it in the new file
+
 	LostValue  string // name of the first field that has a value and no appearance, empty if there is none
 	LooseFonts bool   // text in a font that is not in the file and not one of the 14 standard ones
 }
@@ -32,6 +34,10 @@ func (d *Doc) Facts() (Facts, error) {
 
 	if err := d.annotationFacts(&facts); err != nil {
 		return Facts{}, err
+	}
+
+	if facts.HiddenLayers, err = d.hiddenLayers(); err != nil {
+		return Facts{}, damaged("read the layers", err)
 	}
 
 	flat, err := d.Flatten() // the text of the fields counts too
