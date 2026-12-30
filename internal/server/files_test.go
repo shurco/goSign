@@ -55,6 +55,7 @@ func TestFiles_ForeignOrg(t *testing.T) {
 		app.assert(t, as(t, testutil.User2, ""), http.MethodGet, path+"?variant="+variant, "", http.StatusNotFound, "not_found")
 		app.assert(t, auth{}, http.MethodGet, path+"?variant="+variant, "", http.StatusUnauthorized, "unauthorized")
 	}
+	app.assert(t, as(t, testutil.User1, ""), http.MethodGet, "/v1/files/no-id?variant=preview", "", http.StatusNotFound, "not_found")
 	for _, query := range []string{"", "?variant=page", "?variant=source", "?variant=other"} {
 		app.assert(t, as(t, testutil.User1, ""), http.MethodGet, path+query, "", http.StatusNotFound, "not_found")
 	}
@@ -91,6 +92,7 @@ func TestFiles_SignedURL(t *testing.T) {
 		"later end":       change(address.Path, "exp", address.Query().Get("exp")+"0"),
 		"expired":         app.fileStore(-3*time.Hour).URL(page, files.KindPreview),
 		"not a picture":   app.fileStore(0).URL(page, files.KindPage),
+		"no id":           app.fileStore(0).URL("no-id", files.KindPreview),
 	} {
 		for who, sender := range map[string]auth{"nobody": {}, "the owner": as(t, testutil.User1, "")} {
 			if got := app.send(t, sender, http.MethodGet, path, ""); got.status != http.StatusNotFound || got.Code != "not_found" {
