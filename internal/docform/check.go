@@ -1,0 +1,138 @@
+package docform
+
+import (
+	"cmp"
+	"fmt"
+	"regexp"
+	"slices"
+)
+
+// Codes of problems.
+const (
+	ProblemUnknownType   = "unknown_type"
+	ProblemUnknownRole   = "unknown_role"
+	ProblemRoleNoFields  = "role_without_fields"
+	ProblemNoPlace       = "field_without_place"
+	ProblemUnknownField  = "unknown_field"
+	ProblemCycle         = "rule_cycle"
+	ProblemPattern       = "invalid_pattern"
+	ProblemAnsweredLater = "answered_later"
+)
+
+// Problem is one reason why the form cannot be sent. It has the id of a field or of a role.
+type Problem struct {
+	Code    string `json:"code"`
+	FieldID string `json:"field_id,omitempty"`
+	RoleID  string `json:"role_id,omitempty"`
+	Message string `json:"message"`
+}
+
+var types = []string{
+	TypeText, TypeNumber, TypeSignature, TypeInitials, TypeDate, TypeImage, TypeFile,
+	TypeCheckbox, TypeRadio, TypeSelect, TypeMultiple, TypeCells, TypeStamp, TypePhone,
+}
+
+// Check returns everything that keeps the form from being sent. Positions is the signing
+// order by role id: 1, 2, 3 one after another, 1, 1, 1 at the same time. Without it the
+// order of the answers is not checked.
+func (f Form) Check(positions map[string]int) []Problem {
+	var problems []Problem
+	for _, role := range f.Roles {
+		if !slices.ContainsFunc(f.Fields, func(field Field) bool { return field.RoleID == role.ID }) {
+			problems = append(problems, Problem{
+				Code: ProblemRoleNoFields, RoleID: role.ID,
+				Message: fmt.Sprintf("Signer %q has no fields", cmp.Or(role.Name, role.ID)),
+			})
+		}
+	}
+
+	fields := make(map[string]Field, len(f.Fields))
+	for _, field := range f.Fields {
+		fields[field.ID] = field
+	}
+	for _, field := range f.Fields {
+		problems = append(problems, f.checkField(field)...)
+		problems = append(problems, checkRules(field, fields, positions)...)
+	}
+	return problems
+}
+
+func (f Form) checkField(field Field) []Problem {
+	var problems []Problem
+	if !slices.Contains(types, field.Type) {
+		problems = append(problems, field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
+	}
+	if !slices.ContainsFunc(f.Roles, func(role Role) bool { return role.ID == field.RoleID }) {
+		problems = append(problems, field.problem(ProblemUnknownRole, "belongs to no signer"))
+	}
+	// The editor adds a file field without a place: the file is not printed on a page.
+	if field.Type != TypeFile && !slices.ContainsFunc(field.Places, f.hasPage) {
+		problems = append(problems, field.problem(ProblemNoPlace, "has no place on a page"))
+	}
+	if _, err := regexp.Compile(field.Check.Pattern); err != nil {
+		problems = append(problems, field.problem(ProblemPattern, "has a pattern the server cannot use: %v", err))
+	}
+	return problems
+}
+
+func (f Form) hasPage(place Place) bool {
+	return slices.ContainsFunc(f.Pages, func(page Page) bool { return page.ID == place.PageID })
+}
+
+func checkRules(field Field, fields map[string]Field, positions map[string]int) []Problem {
+	var problems []Problem
+	for _, id := range field.dependsOn() {
+		source, ok := fields[id]
+		if !ok {
+			problems = append(problems, field.problem(ProblemUnknownField, "has a rule about a missing field %q", id))
+			continue
+		}
+		if positions == nil || source.RoleID == field.RoleID {
+			continue
+		}
+		if position, ok := positions[source.RoleID]; !ok || position >= positions[field.RoleID] {
+			problems = append(problems, field.problem(ProblemAnsweredLater,
+				"has a rule about %q, which is not answered before it", source.title()))
+		}
+	}
+	if reaches(fields, field, field.ID, map[string]bool{}) {
+		problems = append(problems, field.problem(ProblemCycle, "depends on itself through its rules"))
+	}
+	return problems
+}
+
+// dependsOn returns the ids of the fields in the rules, each once.
+func (f Field) dependsOn() []string {
+	var ids []string
+	for _, rule := range f.Rules {
+		for _, condition := range rule.When {
+			if !slices.Contains(ids, condition.FieldID) {
+				ids = append(ids, condition.FieldID)
+			}
+		}
+	}
+	return ids
+}
+
+// reaches reports whether the rules lead from the field to the target.
+func reaches(fields map[string]Field, from Field, target string, seen map[string]bool) bool {
+	for _, id := range from.dependsOn() {
+		if id == target {
+			return true
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if reaches(fields, fields[id], target, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+func (f Field) title() string { return cmp.Or(f.Name, f.ID) }
+
+func (f Field) problem(code, format string, args ...any) Problem {
+	return Problem{Code: code, FieldID: f.ID, Message: fmt.Sprintf("Field %q ", f.title()) + fmt.Sprintf(format, args...)}
+}

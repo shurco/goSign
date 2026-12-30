@@ -1,0 +1,106 @@
+package docform
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+var testPages = []Page{{ID: "p1", FileID: "p1"}}
+
+// placed is a field that has no problems of its own.
+func placed(id, roleID, kind string, rules ...Rule) Field {
+	return Field{ID: id, Name: "Name of " + id, RoleID: roleID, Type: kind, Places: []Place{{PageID: "p1", W: 0.1, H: 0.1}}, Rules: rules}
+}
+
+func showIf(fieldIDs ...string) Rule {
+	rule := Rule{Action: ActionShow, Match: MatchAll}
+	for _, id := range fieldIDs {
+		rule.When = append(rule.When, Condition{FieldID: id, Op: OpEquals, Value: "yes"})
+	}
+	return rule
+}
+
+func testForm(fields ...Field) Form {
+	return Form{Version: Version, Roles: []Role{{ID: "r1", Name: "First"}, {ID: "r2", Name: "Second"}}, Pages: testPages, Fields: fields}
+}
+
+// found is a problem without its text.
+type found struct{ code, field, role string }
+
+func problemsOf(form Form, positions map[string]int) []found {
+	var list []found
+	for _, p := range form.Check(positions) {
+		list = append(list, found{p.Code, p.FieldID, p.RoleID})
+	}
+	return list
+}
+
+func TestCheck_UnknownType(t *testing.T) {
+	problems := testForm(placed("pay", "r1", "payment"), placed("s", "r2", TypeSignature)).Check(nil)
+
+	require.Len(t, problems, 1)
+	require.Equal(t, ProblemUnknownType, problems[0].Code)
+	require.Equal(t, "pay", problems[0].FieldID)
+	require.Contains(t, problems[0].Message, "Name of pay")
+	require.Contains(t, problems[0].Message, "payment")
+}
+
+func TestCheck_LookaheadPattern(t *testing.T) {
+	password := placed("a", "r1", TypeText)
+	password.Check = Check{Kind: CheckPattern, Pattern: `^(?=.*\d).+$`}
+	problems := testForm(password, placed("s", "r2", TypeSignature)).Check(nil)
+
+	require.Len(t, problems, 1)
+	require.Equal(t, ProblemPattern, problems[0].Code)
+	require.Equal(t, "a", problems[0].FieldID)
+	require.Contains(t, problems[0].Message, "Name of a")
+}
+
+func TestCheck_AllProblemsAtOnce(t *testing.T) {
+	noPlace := placed("no-place", "r1", TypeText)
+	noPlace.Places = nil
+	lostPage := placed("lost-page", "r1", TypeText)
+	lostPage.Places[0].PageID = "removed"
+	file := placed("file", "r1", TypeFile)
+	file.Places = nil // not a problem: the editor adds it without a place
+
+	form := testForm(
+		noPlace, lostPage, file,
+		placed("stranger", "r9", TypeText),
+		placed("lost-rule", "r1", TypeText, showIf("", "removed", "removed")),
+		placed("self", "r1", TypeText, showIf("self")),
+		placed("x", "r1", TypeText, showIf("y")),
+		placed("y", "r1", TypeText, showIf("z")),
+		placed("z", "r1", TypeText, showIf("x")),
+		placed("to-cycle", "r1", TypeText, showIf("x")), // leads to a cycle, is not in it
+	)
+
+	require.Equal(t, []found{
+		{ProblemRoleNoFields, "", "r2"},
+		{ProblemNoPlace, "no-place", ""},
+		{ProblemNoPlace, "lost-page", ""},
+		{ProblemUnknownRole, "stranger", ""},
+		{ProblemUnknownField, "lost-rule", ""},
+		{ProblemUnknownField, "lost-rule", ""},
+		{ProblemCycle, "self", ""},
+		{ProblemCycle, "x", ""},
+		{ProblemCycle, "y", ""},
+		{ProblemCycle, "z", ""},
+	}, problemsOf(form, nil))
+}
+
+func TestCheck_SigningOrder(t *testing.T) {
+	form := testForm(
+		placed("a", "r1", TypeText),
+		placed("own", "r2", TypeText, showIf("b")),
+		placed("b", "r2", TypeText, showIf("a")),
+	)
+	late := []found{{ProblemAnsweredLater, "b", ""}}
+
+	require.Empty(t, problemsOf(form, map[string]int{"r1": 1, "r2": 2}))
+	require.Equal(t, late, problemsOf(form, map[string]int{"r1": 1, "r2": 1}), "at the same time")
+	require.Equal(t, late, problemsOf(form, map[string]int{"r1": 2, "r2": 1}), "later")
+	require.Equal(t, late, problemsOf(form, map[string]int{"r2": 1}), "a role without a position")
+	require.Empty(t, problemsOf(form, nil), "no order, no check of it")
+}

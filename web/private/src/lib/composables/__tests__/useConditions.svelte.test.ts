@@ -1,6 +1,43 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useConditions } from "@/composables/useConditions.svelte";
-import type { ConditionOperator, Field, FieldCondition, FieldConditionGroup } from "@/models/template";
+import type { ConditionAction, ConditionOperator, Field, FieldCondition, FieldConditionGroup } from "@/models/template";
+import conditionCases from "../../../../../../fixtures/conditions.json";
+
+interface SharedCase {
+  name: string;
+  required: boolean;
+  rules: {
+    action: ConditionAction;
+    match: "all" | "any";
+    when: { field_id: string; op: ConditionOperator; value: unknown }[];
+  }[];
+  values: Record<string, unknown>;
+  state: { visible: boolean; required: boolean; disabled: boolean };
+}
+
+// The server runs the same file in internal/docform/rules_test.go.
+describe("useConditions - cases shared with the server", () => {
+  it.each(conditionCases as SharedCase[])("$name", ({ required, rules, values, state }) => {
+    const field: Field = {
+      id: "target",
+      type: "text",
+      name: "Target",
+      submitter_id: "",
+      required,
+      condition_groups: rules.map(({ action, match, when }) => ({
+        action,
+        logic: match === "all" ? "AND" : "OR",
+        conditions: when.map(({ field_id, op, value }) => ({ field_id, operator: op, value }))
+      }))
+    };
+
+    const { getFieldState } = useConditions(
+      () => [field],
+      () => values
+    );
+    expect(getFieldState(field)).toEqual(state);
+  });
+});
 
 describe("useConditions - Condition Evaluation Logic", () => {
   let fields = $state<Field[]>([]);
