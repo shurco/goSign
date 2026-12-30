@@ -7,7 +7,7 @@ dependencies that are downloaded at build time are not listed here.
 ## Liberation Sans
 
 Files: `LiberationSans-Regular.ttf` and `LiberationSans-Bold.ttf` in
-`internal/assets/fonts/` and `exp/pdf-cert/fonts/`, unmodified.
+`internal/assets/fonts/`, unmodified.
 
 - Version: 2.1.5, https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5
 - Archive: https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz
