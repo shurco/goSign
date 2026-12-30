@@ -56,14 +56,15 @@ func (r *revision) object() (writtenObject, error) {
 			return writtenObject{}, err
 		}
 		_ = r.word("endobj") // Quartz of macOS forgets it. What comes next is checked in any case.
-		return found, nil
+		return found, r.checkContent(found)
 	}
 	return found, r.word("endobj")
 }
 
-func (r *revision) isObjectStream(object writtenObject) bool {
-	kind, err := (&scanner{data: r.data, pos: object.entries["Type"].start}).name()
-	return object.content > 0 && err == nil && kind == "ObjStm"
+// isStream tells whether an object is a stream of this type.
+func (r *revision) isStream(object writtenObject, kind string) bool {
+	found, err := (&scanner{data: r.data, pos: object.entries["Type"].start}).name()
+	return object.content > 0 && err == nil && found == kind
 }
 
 // startNear is where an object or a table begins if a table names this place. Some programs name the end

@@ -12,6 +12,7 @@ import (
 
 const (
 	maxObjects    = 200_000   // objects that are compared, and nodes of a tree
+	maxEntries    = 500_000   // of all tables together
 	maxReferences = 1_000_000 // highest number of an object: the library makes 32 bytes for each
 	maxSignatures = 50        // each one hashes the file again
 	maxRevisions  = 100
@@ -28,6 +29,7 @@ type source struct {
 	readers  map[int]*pdf.Reader // of the revisions, by their end
 	packed   map[int]int         // the weight of the objects in a stream, by the place of its dictionary
 	unpacked int                 // bytes of all these streams
+	inflated int64               // bytes of all streams, which nothing keeps
 	looks    map[int]engine.Look // of the pages as they are now
 	whole    *whole
 	unsound  error // why there is no whole
@@ -185,28 +187,4 @@ func (s *source) hasBrokenSignature(reader *pdf.Reader) bool {
 		}
 	}
 	return filledRange.Match(s.data)
-}
-
-// pages are the pages in the tree of the catalog, in the order of the file.
-func pages(reader *pdf.Reader) ([]pdf.Value, error) {
-	var found []pdf.Value
-	seen := map[pdf.Ptr]bool{}
-	stack := []pdf.Value{reader.Trailer().Key("Root").Key("Pages")}
-	for len(stack) > 0 {
-		page := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		kids := page.Key("Kids")
-		if page.Kind() != pdf.Dict || seen[page.GetPtr()] || len(seen)+len(stack)+kids.Len() > maxObjects {
-			return nil, errDoubt
-		}
-		seen[page.GetPtr()] = true
-		if kids.IsNull() {
-			found = append(found, page)
-			continue
-		}
-		for i := kids.Len() - 1; i >= 0; i-- {
-			stack = append(stack, kids.Index(i))
-		}
-	}
-	return found, nil
 }

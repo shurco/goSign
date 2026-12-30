@@ -8,8 +8,11 @@ import (
 	"strconv"
 )
 
-// maxDepth is how deep arrays and dictionaries may lie in each other.
-const maxDepth = 100
+const (
+	maxDepth = 63        // of arrays and dictionaries in each other: PDFium gives up behind it and goes on in the middle
+	maxWord  = 255       // of a name or a number: PDFium forgets the rest
+	maxNodes = 1_000_000 // of one value
+)
 
 // errDoubt is every reason not to trust a change of a file: a difference, and also what this package
 // does not understand. It never leaves the package, the report says only that a check failed.
@@ -42,8 +45,7 @@ func isDelimiter(c byte) bool { return bytes.IndexByte([]byte("()<>[]{}/%"), c) 
 
 func (s *scanner) rest() []byte { return s.data[s.pos:] }
 
-// space skips spaces and comments. It stops at a comment that looks like an object, where nothing else
-// goes on either: a program that repairs files could take it for one.
+// space skips spaces and comments. It stops at the end of a revision, which is not a comment.
 func (s *scanner) space() {
 	for ; s.pos < len(s.data); s.pos++ {
 		if isSpace(s.data[s.pos]) {
@@ -56,7 +58,7 @@ func (s *scanner) space() {
 		if end := bytes.IndexAny(line, "\r\n"); end >= 0 {
 			line = line[:end]
 		}
-		if anyObjectStart.Match(line) || bytes.Contains(line, []byte("%%EOF")) {
+		if bytes.Contains(line, endOfFile) {
 			return
 		}
 		s.pos += len(line) - 1
@@ -98,7 +100,7 @@ func (s *scanner) header() (uint32, error) {
 // objectNumber takes the two numbers before obj and R.
 func (s *scanner) objectNumber(found [][]byte) (uint32, error) {
 	number, err := strconv.ParseUint(string(found[0]), 10, 32) // what is over 32 bits wraps in the library
-	if err != nil || s.size > 0 && (number == 0 || number >= uint64(s.size) || string(found[1]) != "0") {
+	if err != nil || len(found[0]) > maxWord || s.size > 0 && (number == 0 || number >= uint64(s.size) || string(found[1]) != "0") {
 		return 0, errDoubt
 	}
 	return uint32(number), nil
@@ -118,7 +120,10 @@ func (s *scanner) value() (node, error) {
 func (s *scanner) nested(depth int) (node, error) {
 	s.space()
 	s.nodes++
-	if depth > maxDepth || s.nodes > maxObjects || s.pos == len(s.data) {
+	if s.nodes > maxNodes {
+		return node{}, ErrTooLarge
+	}
+	if depth > maxDepth || s.pos == len(s.data) {
 		return node{}, errDoubt
 	}
 	found := node{start: s.pos}
@@ -158,7 +163,7 @@ func (s *scanner) plain() error {
 		return err
 	}
 	// Programs keep a number in 32 bits, and each has its own way with what does not fit.
-	if number, _ := strconv.ParseFloat(string(found[0]), 64); math.Abs(number) > math.MaxInt32 {
+	if number, _ := strconv.ParseFloat(string(found[0]), 64); number < math.MinInt32 || number > math.MaxInt32 || len(found[0]) > maxWord {
 		return errDoubt
 	}
 	return nil
@@ -207,27 +212,35 @@ func (s *scanner) array(depth int) ([]node, error) {
 	}
 }
 
-// name returns the name without its slash and with #20 as the character.
+// name returns the name without its slash and with #20 as the character. PDFium takes the bytes 80 and FF
+// for spaces, and for others a name ends at the character 0.
 func (s *scanner) name() (string, error) {
 	if s.pos == len(s.data) || s.data[s.pos] != '/' {
 		return "", errDoubt
 	}
 	s.pos++
+	start := s.pos
 	var name []byte
 	for ; s.pos < len(s.data) && !isSpace(s.data[s.pos]) && !isDelimiter(s.data[s.pos]); s.pos++ {
 		c := s.data[s.pos]
+		if c == 0x80 || c == 0xFF {
+			return "", errDoubt
+		}
 		if c == '#' {
 			if s.pos+2 >= len(s.data) {
 				return "", errDoubt
 			}
 			code, err := strconv.ParseUint(string(s.data[s.pos+1:s.pos+3]), 16, 8)
-			if err != nil {
+			if err != nil || code == 0 {
 				return "", errDoubt
 			}
 			c = byte(code)
 			s.pos += 2
 		}
 		name = append(name, c)
+	}
+	if s.pos-start > maxWord {
+		return "", errDoubt
 	}
 	return string(name), nil
 }

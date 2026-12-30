@@ -141,7 +141,7 @@ func (u *update) checkObjects() error {
 		if err != nil || found.number != object.number {
 			return errDoubt
 		}
-		if u.isObjectStream(found) {
+		if u.isStream(found, "ObjStm") {
 			if err := u.checkMembers(found, streams[object.number]); err != nil {
 				return err
 			}

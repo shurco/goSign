@@ -89,7 +89,7 @@ func linearized(length int, content string) (*draft, int) {
 // file will have: programs believe a linearized file only if it knows its own length.
 func Ambiguous(length int) map[string][]byte {
 	truth, forged := Stream("", Line(72, 700, "Contract")), Stream("", Line(72, 700, "Forged contract"))
-	files := map[string][]byte{}
+	files := ambiguousParts(forged)
 	null := map[int]string{draftSpare: "null"}
 	add := func(name string, d *draft) { files[name] = d.out }
 
@@ -177,6 +177,14 @@ func Sound() map[string][]byte {
 
 	// Microsoft Office: the second table lists all objects again, and those of the structure in a stream.
 	files["office"] = office()
+
+	// PDFium writes the smallest number for a box without borders. Acrobat ends packed data without a last block.
+	d = newDraft().contract(map[int]string{
+		draftSpare:   "[-2147483648 2147483647 null]",
+		draftContent: Stream("/Filter /FlateDecode", flushed(Line(72, 700, "Contract"))),
+	})
+	d.finish(d.objects, "")
+	files["numbers"] = d.out
 
 	// Quartz of macOS forgets the end of an object, Cairo writes comments.
 	d = newDraft().contract(map[int]string{draftSpare: "null", draftPage: "% 1\n" + draftedPage("4 0 R")})

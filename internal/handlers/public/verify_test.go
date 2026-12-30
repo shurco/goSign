@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -88,6 +89,17 @@ func TestVerifyPDF_PlaceIsFreed(t *testing.T) {
 	}
 	if taken := len(h.places); taken != 0 {
 		t.Errorf("%d places are still taken", taken)
+	}
+}
+
+// Only one file at a time comes into memory, the next one waits for its turn.
+func TestVerifyPDF_Turn(t *testing.T) {
+	h := noDatabase(t)
+	h.turn <- struct{}{}
+	h.timeLimit = time.Millisecond
+
+	if status, code, _ := sendPDF(t, h, 1); status != http.StatusTooManyRequests || code != webutil.CodeRateLimited {
+		t.Errorf("another file is in memory: %d %s, want 429", status, code)
 	}
 }
 

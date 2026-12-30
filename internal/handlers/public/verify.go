@@ -22,8 +22,8 @@ import (
 const (
 	// revocationTimeout is for one request to an authority. Its address is in the certificate of the file.
 	revocationTimeout = 10 * time.Second
-	// verifyPlaces is how many files are in memory at the same time, those that wait for their check too.
-	// Nobody has to sign in to send one.
+	// verifyPlaces is how many files the server takes at the same time. Nobody has to sign in to send one. Only
+	// the one whose turn it is comes into memory whole, the others wait on the disk or are small.
 	verifyPlaces = 4
 	// verifyTimeLimit is for one file, with the wait for the checks before it.
 	verifyTimeLimit = 2 * time.Minute
@@ -35,7 +35,8 @@ type VerifyHandler struct {
 	trust     *queries.TrustQueries
 	keys      *sealing.Keys
 	engine    *engine.Engine
-	places    chan struct{} // taken by the files that are in memory
+	places    chan struct{} // taken by the files that are here
+	turn      chan struct{} // taken by the one that is in memory
 	timeLimit time.Duration
 }
 
@@ -43,7 +44,7 @@ type VerifyHandler struct {
 func NewVerifyHandler(documents *queries.DocumentQueries, trust *queries.TrustQueries, keys *sealing.Keys, e *engine.Engine) *VerifyHandler {
 	return &VerifyHandler{
 		documents: documents, trust: trust, keys: keys, engine: e,
-		places: make(chan struct{}, verifyPlaces), timeLimit: verifyTimeLimit,
+		places: make(chan struct{}, verifyPlaces), turn: make(chan struct{}, 1), timeLimit: verifyTimeLimit,
 	}
 }
 
@@ -75,11 +76,19 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	if header.Size > engine.Defaults.MaxBytes {
 		return tooLarge()
 	}
-	// Without a wait: a file that waits would be in memory too. A large one stays on the disk until here.
 	select {
 	case h.places <- struct{}{}:
 		defer func() { <-h.places }()
 	default:
+		return busy(c)
+	}
+	// The context of Fiber never ends, so the wait needs a limit of its own.
+	ctx, cancel := context.WithTimeout(c.Context(), h.timeLimit)
+	defer cancel()
+	select {
+	case h.turn <- struct{}{}:
+		defer func() { <-h.turn }()
+	case <-ctx.Done():
 		return busy(c)
 	}
 	file, err := header.Open()
@@ -87,14 +96,10 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 		return err
 	}
 	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(file)
-	if err != nil {
+	data := make([]byte, header.Size) // io.ReadAll would take twice as much
+	if _, err := io.ReadFull(file, data); err != nil {
 		return err
 	}
-
-	// The context of Fiber never ends, so the wait for a check needs a limit of its own.
-	ctx, cancel := context.WithTimeout(c.Context(), h.timeLimit)
-	defer cancel()
 	report, err := h.check(ctx, data)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
