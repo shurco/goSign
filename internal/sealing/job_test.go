@@ -17,6 +17,7 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/overlay"
 	"github.com/shurco/gosign/pkg/pdf/sign"
+	"github.com/shurco/gosign/pkg/pdf/verify"
 )
 
 const lastAttempt = 7
@@ -191,6 +192,7 @@ func TestExplain(t *testing.T) {
 	}{
 		{signing.ErrJournalBroken, "journal_broken", true}, {errPageChanged, "page_changed", true}, {ErrKeyExpired, "signing_key_expired", true},
 		{engine.ErrTooLarge, "too_large", true}, {engine.ErrTooManyPages, "too_large", true}, {overlay.ErrNoRoom, "failed", true},
+		{verify.ErrTooLarge, "too_large", true},
 		{sign.ErrTSA, "timestamp_failed", false}, {engine.ErrTimeout, "failed", false}, {context.DeadlineExceeded, "failed", false},
 	} {
 		if reason, permanent := explain(fmt.Errorf("a step: %w", tc.err)); reason != tc.reason || permanent != tc.permanent {

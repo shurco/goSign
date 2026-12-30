@@ -10,6 +10,7 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/overlay"
 	"github.com/shurco/gosign/pkg/pdf/sign"
+	"github.com/shurco/gosign/pkg/pdf/verify"
 )
 
 // reasonFailed is for every error that is not in failures. The log and the job have the details.
@@ -28,6 +29,7 @@ var failures = []struct {
 	{sign.ErrTSA, "timestamp_failed", false},
 	{engine.ErrTooLarge, "too_large", true},
 	{engine.ErrTooManyPages, "too_large", true},
+	{verify.ErrTooLarge, "too_large", true},
 	{overlay.ErrNoRoom, reasonFailed, true},
 }
 

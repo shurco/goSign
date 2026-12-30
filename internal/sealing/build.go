@@ -177,11 +177,24 @@ func (b *Sealer) publish(ctx context.Context, doc *signing.Document, data []byte
 	if published || stored.ID == "" {
 		return err
 	}
-	// The answer to the commit can be lost. Then the row is there, and the bytes belong to it.
+	return errors.Join(err, b.discardUnused(ctx, doc.ID, stored))
+}
+
+// discardUnused deletes the bytes of a file, but only if its row is not there. The answer to the commit can be
+// lost, and the commit itself can still run after the time of the job is over. It holds the lock on the document,
+// so the row is looked for after that lock was free.
+func (b *Sealer) discardUnused(ctx context.Context, docID string, stored files.File) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanUpTimeout)
 	defer cancel()
-	if _, missing := queries.NewFileQueries(b.pool).File(ctx, doc.OrganizationID, stored.ID); errors.Is(missing, pgx.ErrNoRows) {
-		err = errors.Join(err, b.store.Discard(ctx, stored))
+	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM document WHERE id = $1 FOR UPDATE`, docID); err != nil {
+			return err
+		}
+		_, err := queries.NewFileQueries(tx).File(ctx, stored.OrgID, stored.ID)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return b.store.Discard(ctx, stored)
 	}
-	return err
+	return err // without an answer the bytes stay
 }

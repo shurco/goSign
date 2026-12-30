@@ -129,6 +129,38 @@ func TestSeal_Late(t *testing.T) {
 	w.wantStored(1, 2)
 }
 
+// The time of the job can end while the database still commits. Then the file is not thrown away.
+func TestSeal_CommitStillRuns(t *testing.T) {
+	for name, commits := range map[string]bool{"commits": true, "rolls back": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorkshop(t)
+			doc := w.contract()
+			tx, err := w.pool.Begin(t.Context())
+			w.ok(err)
+			defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+			_, err = tx.Exec(t.Context(), `SELECT 1 FROM document WHERE id = $1 FOR UPDATE`, doc.id)
+			w.ok(err)
+			stored, err := w.store.Put(t.Context(), tx, files.In{OrgID: owner.OrgID, Kind: files.KindSigned, MIME: "application/pdf", Data: []byte("%PDF")})
+			w.ok(err)
+
+			result := make(chan error, 1)
+			go func() { result <- w.sealer.discardUnused(t.Context(), doc.id, stored) }()
+			w.waitForLock()
+			if commits {
+				w.ok(tx.Commit(t.Context()))
+			} else {
+				w.ok(tx.Rollback(t.Context()))
+			}
+			w.ok(<-result)
+			if commits {
+				w.wantStored(1, 2)
+			} else {
+				w.wantStored(0, 1)
+			}
+		})
+	}
+}
+
 func TestSeal_TimeService(t *testing.T) {
 	w := newWorkshop(t)
 	doc := w.contract()
