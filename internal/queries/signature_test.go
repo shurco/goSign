@@ -13,7 +13,7 @@ import (
 // noOrganization are the methods that need no organization, by the reason.
 var noOrganization = map[string][]string{
 	"settings of the whole server": {
-		"SettingQueries.GetGlobalSetting", "SettingQueries.GetAllGlobalSettings", "SettingQueries.PatchGlobalSetting",
+		"SettingQueries.GetGlobalSetting", "SettingQueries.GetGlobalSettingFrom", "SettingQueries.GetAllGlobalSettings", "SettingQueries.PatchGlobalSetting",
 		"SettingQueries.PatchGlobalSettingIf", "SettingQueries.DeleteGeolocationLicenseKey",
 	},
 	"trust lists of the whole server": {

@@ -2,6 +2,7 @@ package files
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"errors"
 	"io/fs"
@@ -40,7 +41,7 @@ func saveSettings(t *testing.T, pool *pgxpool.Pool, patch map[string]any) {
 }
 
 // useS3 makes an S3 server with a bucket the storage of new files.
-func useS3(t *testing.T, pool *pgxpool.Pool) {
+func useS3(t *testing.T, pool *pgxpool.Pool) *s3mem.Backend {
 	t.Helper()
 
 	bucket := s3mem.New()
@@ -53,6 +54,7 @@ func useS3(t *testing.T, pool *pgxpool.Pool) {
 		"provider": "s3", "bucket": "acme", "region": "us-east-1", "endpoint": server.URL,
 		"access_key_id": "key", "secret_access_key": "secret",
 	})
+	return bucket
 }
 
 func page(data string) In {
@@ -82,7 +84,7 @@ func assertContent(t *testing.T, s *Store, f File, want string) {
 func stored(t *testing.T, s *Store, f File) error {
 	t.Helper()
 
-	_, storage, err := s.backend(t.Context(), f.Backend)
+	_, storage, err := s.backend(t.Context(), s.pool, f.Backend)
 	if err != nil {
 		t.Fatalf("storage %s: %v", f.Backend, err)
 	}
@@ -309,5 +311,68 @@ func TestStore_RollbackLeavesNothing(t *testing.T) {
 
 	if found := filesBelow(t, dir); len(found) != 0 {
 		t.Errorf("files = %v, want none", found)
+	}
+}
+
+// A caller that holds a transaction holds a connection of the pool. Put must not wait for another
+// one: with as many such callers as the pool has connections, all of them would wait for ever. A
+// pool with one connection shows it.
+func TestStore_PutInTransaction(t *testing.T) {
+	for _, provider := range []string{"local", "s3"} {
+		t.Run(provider, func(t *testing.T) {
+			_, pool, dir := newStore(t)
+			// stored are the files that the storage holds.
+			stored := func() int { return len(filesBelow(t, dir)) }
+			if provider == "s3" {
+				bucket := useS3(t, pool)
+				stored = func() int {
+					list, err := bucket.ListBucket("acme", nil, gofakes3.ListBucketPage{})
+					if err != nil {
+						t.Fatalf("list the bucket: %v", err)
+					}
+					return len(list.Contents)
+				}
+			}
+			config := pool.Config()
+			config.MaxConns, config.MinConns = 1, 0
+			one, err := pgxpool.NewWithConfig(t.Context(), config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(one.Close)
+			s := New(one, queries.NewSettingQueries(one), dir, time.Now)
+
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second) // ends a wait that has no other end
+			defer cancel()
+			tx, err := one.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tx.Rollback(context.Background()) }()
+
+			f, err := s.Put(ctx, tx, page("content"))
+			if err != nil {
+				t.Fatalf("put: %v", err)
+			}
+			// The database refuses the row, and the transaction cannot be used after that.
+			orphan := page("content")
+			orphan.Kind, orphan.ParentID = KindThumb, "00000000-0000-4000-8000-000000000000"
+			if _, err := s.Put(ctx, tx, orphan); err == nil {
+				t.Error("a picture of a missing page was stored")
+			}
+			if n := stored(); n != 1 {
+				t.Errorf("%d files after the refused row, want the first one only", n)
+			}
+
+			if err := tx.Rollback(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Discard(ctx, f); err != nil {
+				t.Fatalf("discard: %v", err)
+			}
+			if n := stored(); n != 0 {
+				t.Errorf("%d files after the rollback, want none", n)
+			}
+		})
 	}
 }
