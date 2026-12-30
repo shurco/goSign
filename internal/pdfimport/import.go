@@ -28,11 +28,13 @@ type Importer struct {
 	templates *queries.TemplateQueries
 	store     *files.Store
 	engine    *engine.Engine
+	// picturesLimit is maxPicturesSize, tests lower it.
+	picturesLimit int
 }
 
 // New creates an importer.
 func New(pool *pgxpool.Pool, store *files.Store, e *engine.Engine) *Importer {
-	return &Importer{pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e}
+	return &Importer{pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e, picturesLimit: maxPicturesSize}
 }
 
 // Create stores t as a new template of the organization with the pages of the file. t has the name and

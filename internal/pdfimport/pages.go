@@ -12,8 +12,12 @@ import (
 )
 
 const (
-	previewDPI = 150
-	thumbWidth = 200 // pixels, about
+	previewDPI  = 150
+	thumbWidth  = 200  // pixels, about
+	pictureSide = 2500 // pixels of the longest side of a picture at most: a large page gets a lower dpi
+	// The pictures of a file wait in memory for the transaction. This is 500 KB for each of 500 pages:
+	// enough for text and scans, but noise can take megabytes a page.
+	maxPicturesSize = 256 << 20
 )
 
 // document is an uploaded file that passed the checks.
@@ -64,23 +68,15 @@ func (i *Importer) split(ctx context.Context, data []byte) (document, error) {
 		return document{}, err
 	}
 
-	d := document{source: data, pages: make([]picturedPage, len(singles))}
+	d := document{source: data}
 	for _, single := range singles {
 		d.size += int64(len(single))
 	}
 	if d.size > files.MaxPagesSize {
 		return document{}, errTooLarge
 	}
-	for n, single := range singles {
-		p := picturedPage{pdf: single, size: info.Pages[n]}
-		if p.preview, err = i.draw(ctx, single, previewDPI); err != nil {
-			return document{}, fmt.Errorf("draw page %d: %w", n+1, err)
-		}
-		thumbDPI := max(1, int(math.Round(thumbWidth*72/p.size.W)))
-		if p.thumb, err = i.draw(ctx, single, thumbDPI); err != nil {
-			return document{}, fmt.Errorf("draw page %d: %w", n+1, err)
-		}
-		d.pages[n] = p
+	if d.pages, err = i.drawPages(ctx, singles, info.Pages); err != nil {
+		return document{}, err
 	}
 
 	if info.HasLinks {
@@ -90,6 +86,29 @@ func (i *Importer) split(ctx context.Context, data []byte) (document, error) {
 		d.warnings = append(d.warnings, "fonts_not_embedded")
 	}
 	return d, nil
+}
+
+// drawPages draws the preview and the thumbnail of every page.
+func (i *Importer) drawPages(ctx context.Context, singles [][]byte, sizes []engine.Size) ([]picturedPage, error) {
+	pages := make([]picturedPage, len(singles))
+	total := 0
+	for n, single := range singles {
+		p := picturedPage{pdf: single, size: sizes[n]}
+		most := int(pictureSide * 72 / max(p.size.W, p.size.H)) // dpi
+		var err error
+		if p.preview, err = i.draw(ctx, single, min(previewDPI, most)); err != nil {
+			return nil, fmt.Errorf("draw page %d: %w", n+1, err)
+		}
+		thumbDPI := max(1, min(int(math.Round(thumbWidth*72/p.size.W)), most)) // a narrow page is high
+		if p.thumb, err = i.draw(ctx, single, thumbDPI); err != nil {
+			return nil, fmt.Errorf("draw page %d: %w", n+1, err)
+		}
+		if total += len(p.preview.data) + len(p.thumb.data); total > i.picturesLimit {
+			return nil, errTooLarge
+		}
+		pages[n] = p
+	}
+	return pages, nil
 }
 
 func (i *Importer) draw(ctx context.Context, single []byte, dpi int) (picture, error) {
