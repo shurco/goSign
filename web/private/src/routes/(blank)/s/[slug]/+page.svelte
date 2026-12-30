@@ -6,11 +6,12 @@
   import FieldFormDrawer from "@/components/signing/FieldFormDrawer.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import Button from "@/components/ui/Button.svelte";
+  import Checkbox from "@/components/ui/Checkbox.svelte";
   import Modal from "@/components/ui/Modal.svelte";
   // Public signer-facing endpoints do not require authentication.
   import { useConditions } from "@/composables/useConditions.svelte";
   import type { Field } from "@/models/template";
-  import { t, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
+  import { t, te, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import { fieldIcons, fieldNames, subNames } from "@/components/field/constants";
   import { formatDateByPattern } from "@/utils/time";
   import { dedupeFields } from "@/utils/template-fields";
@@ -83,11 +84,19 @@
     }[];
   }
 
+  interface Refusal {
+    code?: string;
+    message: string;
+    data?: { title?: string; sender?: string; fields?: Record<string, string> };
+  }
+
   const slug = $derived(page.params.slug as string);
 
   let isLoading = $state(true);
   let isSubmitting = $state(false);
   let error = $state("");
+  let errorAbout = $state(""); // the title and the sender of a document that the signer cannot see yet
+  let submitError = $state(""); // is shown above the button and keeps the form
   const SIGNING_LOCALE_STORAGE_KEY = "signing_locale";
   let previousLocale = $state<string | null>(null);
   let signingLocale = $state(getLocale() as string);
@@ -99,9 +108,12 @@
   let submitter = $state<Submitter | null>(null);
   let submissionStatus = $state<string>("");
   let completedDocumentUrl = $state<string>("");
+  let earlierAnswers = $state<Record<string, unknown>>({}); // of those who have signed, only for conditions
+  let consent = $state<{ version: string; texts: Record<string, string> } | null>(null);
+  let agreed = $state(false);
   let formData = $state<Record<string, any>>({});
   let fieldErrors = $state<Record<string, string>>({});
-  let currentFieldIndex = $state(0);
+  let serverErrors = $state<Record<string, string>>({}); // by field, until the answer changes
   /** Single expanded form block (only this field shows input). Null = all collapsed. */
   let expandedFieldId = $state<string | null>(null);
   /** Signature IDs for fields with "with_signature_id" (generated when value is set). */
@@ -120,6 +132,9 @@
   function setDrawerValue(v: string | boolean | string[] | undefined): void {
     if (expandedFieldId) {
       formData[expandedFieldId] = v;
+      delete fieldErrors[expandedFieldId];
+      delete serverErrors[expandedFieldId];
+      submitError = "";
     }
   }
 
@@ -134,10 +149,20 @@
   });
 
   // Use conditions composable
-  const { fieldStates } = useConditions(
+  const conditions = useConditions(
     () => template?.fields || [],
-    () => formData
+    () => ({ ...earlierAnswers, ...formData })
   );
+  const fieldStates = $derived(conditions.fieldStates);
+
+  /** The server asks for no answer to a disabled field. */
+  function isRequired(field: Field): boolean {
+    const state = fieldStates[field.id];
+    return state ? state.required && !state.disabled : !!field.required;
+  }
+
+  /** The language of the consent that is on the page. */
+  const consentLocale = $derived(consent && signingLocale in consent.texts ? signingLocale : "en");
 
   // Filter visible fields based on conditions.
   // Readonly fields are excluded from fillable steps (DocuSeal behavior): their
@@ -152,6 +177,9 @@
     });
   });
 
+  /** The place of the open field. -1 if none is open or an answer has just hidden it. */
+  const currentFieldIndex = $derived(visibleFields.findIndex((f) => f.id === expandedFieldId));
+
   const filledFieldIds = $derived.by(() => {
     void formData;
     void fieldStates;
@@ -165,44 +193,22 @@
     return visibleFields.find((f) => f.id === expandedFieldId) ?? null;
   });
 
-  const completedFieldsCount = $derived.by(() => {
-    return visibleFields.filter((field) => {
-      const value = formData[field.id];
-      const required = fieldStates[field.id]?.required || field.required;
-      if (!required) {
-        return true;
+  /** The errors that count now. One outlives the change that disables its field or lets it stay empty. */
+  const currentErrors = $derived.by(() => {
+    const errors: Record<string, string> = {};
+    for (const field of visibleFields) {
+      const text = serverErrors[field.id] ?? fieldErrors[field.id];
+      const mayBeEmpty = isEmpty(formData[field.id]) && !isRequired(field);
+      if (text && !mayBeEmpty && !fieldStates[field.id]?.disabled) {
+        errors[field.id] = text;
       }
-
-      // Special handling for image/file types
-      if (field.type === "image" || field.type === "file") {
-        // For image, value is base64 string (starts with "data:"); for file, filename string
-        return typeof value === "string" && value.trim() !== "";
-      }
-      // Signature, initials, stamp: value must be a non-empty data URL image
-      if (field.type === "signature" || field.type === "initials" || field.type === "stamp") {
-        return typeof value === "string" && value.trim() !== "" && value.startsWith("data:");
-      }
-
-      // Special handling for cells type - check if all cells are filled
-      if (field.type === "cells") {
-        const cellCount = getCellCount(field);
-        return typeof value === "string" && value.length === cellCount;
-      }
-
-      if (typeof value === "string") {
-        return value.trim() !== "";
-      }
-      if (Array.isArray(value)) {
-        return value.length > 0;
-      }
-      if (typeof value === "boolean") {
-        return value === true;
-      }
-      return value !== undefined && value !== null;
-    }).length;
+    }
+    return errors;
   });
 
-  const isFormValid = $derived(completedFieldsCount === visibleFields.length && Object.keys(fieldErrors).length === 0);
+  const isFormValid = $derived(
+    filledFieldIds.length === visibleFields.length && Object.keys(currentErrors).length === 0
+  );
 
   // Sort documents by schema order (same as editor)
   const sortedDocuments = $derived.by(() => {
@@ -342,6 +348,7 @@
 
   function applySigningLocale(next: Locale): void {
     signingLocale = next;
+    agreed = false; // to a text in another language
     setLocale(next);
     document.documentElement.setAttribute("lang", next);
     localStorage.setItem(SIGNING_LOCALE_STORAGE_KEY, next);
@@ -373,7 +380,6 @@
       const firstUnfilled = visibleFields.find((f) => !isFieldFilled(f));
       if (firstUnfilled) {
         expandedFieldId = firstUnfilled.id;
-        currentFieldIndex = visibleFields.findIndex((f) => f.id === firstUnfilled.id);
         scrollToFieldOnDocument(firstUnfilled.id);
       }
     }
@@ -400,10 +406,10 @@
     return `${now.getFullYear()}-${month}-${day}`;
   }
 
-  /** Resolve template default (supports DocuSeal {{date}} placeholder). */
+  /** Resolve template default (supports DocuSeal {{date}} placeholder). An option can have spaces around it. */
   function resolveDefaultString(def: unknown): string {
-    const s = String(def ?? "").trim();
-    return s === "{{date}}" ? todayISO() : s;
+    const s = String(def ?? "");
+    return s.trim() === "{{date}}" ? todayISO() : s;
   }
 
   function initializeFormData(): void {
@@ -436,6 +442,7 @@
 
     formData = next;
     fieldErrors = {};
+    serverErrors = {};
   }
 
   function getFieldLabel(field: Field): string {
@@ -530,10 +537,13 @@
     return `${partyName} ${typeName} ${fieldNumber}`;
   }
 
+  function isEmpty(value: unknown): boolean {
+    return value === undefined || value === null || value === false || String(value).trim() === "";
+  }
+
   function isFieldFilled(field: Field): boolean {
     const value = formData[field.id];
-    const required = fieldStates[field.id]?.required ?? field.required;
-    if (!required) {
+    if (!isRequired(field)) {
       return true;
     }
     if (field.type === "image" || field.type === "file") {
@@ -667,13 +677,41 @@
     return Number.isFinite(n) ? n : fallbackIndex;
   }
 
+  /** Reads why the server refuses a request. A proxy may answer with something else than JSON. */
+  async function readRefusal(response: Response, fallback: string): Promise<Refusal> {
+    const body = await response.json().catch(() => ({}));
+    const key = `signing.errors.${body.code}`;
+    const text = te(key) ? t(key) : response.status < 500 && body.message;
+    return { code: body.code, data: body.data, message: rateLimitText(response) ?? (text || fallback) };
+  }
+
+  /** Sends an action of the signer and loads the page again. A refusal that the page has to show comes back. */
+  async function act(action: string, body: object, fallback: string): Promise<Refusal | null> {
+    const response = await fetch(apiUrl(`/public/sign/${slug}/${action}`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) {
+      const refusal = await readRefusal(response, fallback);
+      // Else the page is out of date, and the new one says what has happened meanwhile.
+      if (![409, 410].includes(response.status) && refusal.code !== "name_required") {
+        return refusal;
+      }
+    }
+    await loadSubmission();
+    return null;
+  }
+
   async function loadSubmission(): Promise<void> {
     try {
       isLoading = true;
       const response = await fetch(apiUrl(`/public/sign/${slug}`));
 
       if (!response.ok) {
-        throw new Error(rateLimitText(response) ?? t("signing.submissionNotFound"));
+        const refusal = await readRefusal(response, t("signing.errors.not_found"));
+        errorAbout = refusal.data?.title ? `${refusal.data.title} (${refusal.data.sender})` : "";
+        throw new Error(refusal.message);
       }
 
       const data = await response.json();
@@ -684,6 +722,8 @@
       submitter = payload.submitter;
       submissionStatus = String(payload.submission_status || "");
       completedDocumentUrl = String(payload.completed_document_url || "");
+      earlierAnswers = payload.answers ?? {};
+      consent = payload.consent ?? null;
       normalizeTemplateForSigning(template);
 
       // Mark as opened
@@ -699,7 +739,7 @@
       // Restore saved draft from localStorage (only when not completed/declined)
       const status = submitter?.status;
       if (status !== "completed" && status !== "declined") {
-        const draft = loadDraftFromStorage(slug);
+        const draft = loadDraftFromStorage(slug) ?? payload.draft;
         if (draft) {
           const allowedIds = new Set(myFields.map((f) => f.id));
           Object.keys(draft).forEach((id) => {
@@ -729,8 +769,10 @@
     if (!template || !submitter) {
       return [];
     }
-    return myFields.filter((field) =>
-      field.areas?.some((area: any) => area?.attachment_id === docId && area?.page === pageNumber)
+    return myFields.filter(
+      (field) =>
+        fieldStates[field.id]?.visible !== false &&
+        field.areas?.some((area: any) => area?.attachment_id === docId && area?.page === pageNumber)
     );
   }
 
@@ -772,10 +814,6 @@
       return;
     }
     expandedFieldId = fieldId;
-    const idx = visibleFields.findIndex((f) => f.id === fieldId);
-    if (idx >= 0) {
-      currentFieldIndex = idx;
-    }
     clearAllFieldHighlights();
     const docEl = document.querySelector(`[data-field-id="${fieldId}"].doc-field-overlay`);
 
@@ -786,9 +824,10 @@
     highlightTimeout = setTimeout(clearAllFieldHighlights, 2000);
   }
 
+  /** With no field open it starts at the end, as the next one starts at the beginning. */
   function getPrevUnfilledIndex(): number {
     const fields = visibleFields;
-    for (let i = currentFieldIndex - 1; i >= 0; i--) {
+    for (let i = (currentFieldIndex < 0 ? fields.length : currentFieldIndex) - 1; i >= 0; i--) {
       if (!isFieldFilled(fields[i])) {
         return i;
       }
@@ -811,7 +850,6 @@
     if (idx < 0) {
       return;
     }
-    currentFieldIndex = idx;
     const field = visibleFields[idx];
     if (field) {
       scrollToField(field.id);
@@ -823,7 +861,6 @@
     if (idx < 0) {
       return;
     }
-    currentFieldIndex = idx;
     const field = visibleFields[idx];
     if (field) {
       scrollToField(field.id);
@@ -872,15 +909,14 @@
   }
 
   function validateField(field: Field): void {
-    // Readonly fields carry template defaults and are not user-editable
-    if ((field as any).readonly) {
+    // Readonly fields carry template defaults and are not user-editable, the server ignores disabled ones
+    if ((field as any).readonly || fieldStates[field.id]?.disabled) {
       return;
     }
 
     const value = formData[field.id];
 
-    const required = fieldStates[field.id]?.required || field.required;
-    if (required) {
+    if (isRequired(field)) {
       if (!value || (typeof value === "string" && value.trim() === "")) {
         fieldErrors[field.id] = t("signing.required");
         return;
@@ -942,19 +978,42 @@
     fieldErrors = rest;
   }
 
+  /** Puts the texts of the server beside their fields, and the others above the button. */
+  function showRefusal(refusal: Refusal): void {
+    const faults = { ...refusal.data?.fields };
+    for (const field of visibleFields) {
+      if (faults[field.id]) {
+        serverErrors[field.id] = faults[field.id];
+      }
+      if (currentErrors[field.id]) {
+        delete faults[field.id]; // the field shows it
+      }
+    }
+    submitError = [refusal.message, ...Object.values(faults)].join(" ");
+    const first = visibleFields.find((field) => currentErrors[field.id]);
+    if (first) {
+      scrollToField(first.id);
+    }
+  }
+
   async function handleSubmit(): Promise<void> {
     if (!submitter || isSubmitting) {
       return;
     }
 
     // Validate all fields
-    myFields.forEach((field) => validateField(field));
+    visibleFields.forEach((field) => validateField(field));
 
     if (!isFormValid) {
       return;
     }
+    if (consent && !agreed) {
+      submitError = t("signing.errors.consent_required");
+      return;
+    }
 
     isSubmitting = true;
+    submitError = "";
 
     try {
       const payload: Record<string, unknown> = { ...formData };
@@ -969,23 +1028,11 @@
           }
         }
       });
-      const response = await fetch(apiUrl(`/public/sign/${slug}/complete`), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          fields: payload
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error(rateLimitText(response) ?? t("signing.submitFailed"));
+      const answer = { fields: payload, consent: { version: consent?.version, locale: consentLocale } };
+      const refusal = await act("complete", answer, t("signing.submitFailed"));
+      if (refusal) {
+        showRefusal(refusal);
       }
-
-      clearDraftStorage(slug);
-      // Reload to show completed state
-      await loadSubmission();
     } catch (err) {
       error = (err as Error).message;
     } finally {
@@ -1006,20 +1053,10 @@
     isSubmitting = true;
 
     try {
-      const response = await fetch(apiUrl(`/public/sign/${slug}/decline`), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: declineReason.trim() || undefined })
-      });
-
-      if (!response.ok) {
-        throw new Error(rateLimitText(response) ?? t("signing.declineFailed"));
-      }
-
-      clearDraftStorage(slug);
+      const refusal = await act("decline", { reason: declineReason.trim() || undefined }, t("signing.declineFailed"));
+      error = refusal?.message ?? error;
       declineModalOpen = false;
       declineReason = "";
-      await loadSubmission();
     } catch (err) {
       error = (err as Error).message;
     } finally {
@@ -1114,59 +1151,17 @@
     error = "";
 
     try {
-      const response = await fetch(apiUrl(`/public/sign/${slug}/update`), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          name: submitterInfo.name.trim(),
-          email: submitterInfo.email.trim()
-        })
-      });
-
-      // Check content type before parsing
-      const contentType = response.headers.get("content-type");
-      let data: any = {};
-
-      if (contentType && contentType.includes("application/json")) {
-        try {
-          data = await response.json();
-        } catch {
-          // If JSON parsing fails, read as text
-          const text = await response.text();
-          error = text || t("signing.updateFailed");
-          return;
-        }
-      } else {
-        // If not JSON, read as text
-        const text = await response.text();
-        error = text || t("signing.updateFailed");
-        return;
-      }
-
-      if (response.status === 429) {
-        error = rateLimitText(response) ?? "";
-        return;
-      }
-
-      if (!response.ok) {
-        // Try to extract validation errors
-        const errorMsg = data.message || data.error || t("signing.updateFailed");
-
-        // Check if it's an email validation error
-        if (errorMsg.toLowerCase().includes("email") && errorMsg.toLowerCase().includes("valid")) {
+      const contact = { name: submitterInfo.name.trim(), email: submitterInfo.email.trim() };
+      const refusal = await act("update", contact, t("signing.updateFailed"));
+      if (refusal?.code === "validation_failed") {
+        if (/email/i.test(refusal.message)) {
           submitterInfoErrors.email = t("signing.invalidEmail");
-        } else if (errorMsg.toLowerCase().includes("name") || errorMsg.toLowerCase().includes("required")) {
-          submitterInfoErrors.name = t("signing.required");
         } else {
-          error = errorMsg;
+          submitterInfoErrors.name = refusal.message;
         }
-        return;
+      } else if (refusal) {
+        error = refusal.message;
       }
-
-      // Reload to show signing form
-      await loadSubmission();
     } catch (err) {
       error = (err as Error).message || t("signing.updateFailed");
     } finally {
@@ -1186,7 +1181,12 @@
     <div class="container mx-auto px-4 py-8">
       <div class="alert alert-error">
         <SvgIcon name="error-circle" class="h-6 w-6 shrink-0" />
-        <span>{error}</span>
+        <div>
+          {#if errorAbout}
+            <p class="font-semibold">{errorAbout}</p>
+          {/if}
+          <p>{error}</p>
+        </div>
       </div>
     </div>
   {:else if submitter?.status === "completed"}
@@ -1250,7 +1250,7 @@
               <div class="form-control">
                 <label class="label" for="submitter-name">
                   <span class="label-text font-semibold">
-                    {t("auth.firstName")}
+                    {t("signing.fullName")}
                     <span class="text-error">*</span>
                   </span>
                 </label>
@@ -1259,10 +1259,10 @@
                   bind:value={submitterInfo.name}
                   type="text"
                   class="input input-bordered {submitterInfoErrors.name ? 'input-error' : ''}"
-                  placeholder={t("auth.firstName")}
+                  placeholder={t("signing.fullName")}
                   onblur={validateSubmitterInfo}
                   oninput={() => {
-                    submitterInfoErrors.name = "";
+                    delete submitterInfoErrors.name;
                   }}
                 />
                 {#if submitterInfoErrors.name}
@@ -1287,7 +1287,7 @@
                   placeholder={t("auth.email")}
                   onblur={validateSubmitterInfo}
                   oninput={() => {
-                    submitterInfoErrors.email = "";
+                    delete submitterInfoErrors.email;
                   }}
                 />
                 {#if submitterInfoErrors.email}
@@ -1442,7 +1442,7 @@
           allFields={visibleFields}
           {filledFieldIds}
           {fieldStates}
-          {fieldErrors}
+          fieldErrors={currentErrors}
           {signatureIds}
           {getFieldLabel}
           {getCellCount}
@@ -1462,7 +1462,17 @@
           onBlur={validateField}
           onReset={handleReset}
           onSubmit={handleSubmit}
-        />
+        >
+          {#if submitError}
+            <p class="px-3 pt-2 text-sm text-error" role="alert">{submitError}</p>
+          {/if}
+          {#if isFormValid && consent}
+            <label class="flex cursor-pointer items-start gap-2 px-3 pt-2 text-xs">
+              <Checkbox bind:checked={agreed} class="ui-checkbox ui-checkbox-md mt-0.5 shrink-0" />
+              <span lang={consentLocale}>{consent.texts[consentLocale]}</span>
+            </label>
+          {/if}
+        </FieldFormDrawer>
       </div>
 
       <!-- Decline modal -->

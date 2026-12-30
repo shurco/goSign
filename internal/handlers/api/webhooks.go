@@ -4,11 +4,14 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"fmt"
+	"slices"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -51,9 +54,14 @@ type webhookRequest struct {
 	Enabled *bool    `json:"enabled"`
 }
 
-// checkURL refuses an address that the server must not call.
-func (h *WebhookHandler) checkURL(c fiber.Ctx, address string) error {
-	if err := netguard.CheckURL(c.Context(), address, h.policy); err != nil {
+// check refuses an event that is never sent, and an address that the server must not call.
+func (h *WebhookHandler) check(c fiber.Ctx, req webhookRequest) error {
+	for _, event := range req.Events {
+		if event != "*" && !slices.Contains(signing.WebhookEvents, event) {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("There is no event %q", event))
+		}
+	}
+	if err := netguard.CheckURL(c.Context(), req.URL, h.policy); err != nil {
 		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeWebhookURLForbidden, err.Error())
 	}
 	return nil
@@ -108,7 +116,7 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 
 // Create creates a new webhook
 // @Summary Create webhook
-// @Description Creates a webhook of the current organization. Only this answer has the secret, which is made if the request has none. 400 webhook_url_forbidden if the address leads into the internal network
+// @Description Creates a webhook of the current organization. Only this answer has the secret, which is made if the request has none. 400 for an event that does not exist, 400 webhook_url_forbidden if the address leads into the internal network
 // @Tags webhooks
 // @Accept json
 // @Produce json
@@ -123,7 +131,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
-	if err := h.checkURL(c, req.URL); err != nil {
+	if err := h.check(c, req); err != nil {
 		return err
 	}
 
@@ -142,7 +150,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 
 // Update updates an existing webhook
 // @Summary Update webhook
-// @Description Updates a webhook by ID. The answer has no secret, and an empty one in the request keeps the stored one. 400 webhook_url_forbidden if the address leads into the internal network
+// @Description Updates a webhook by ID. The answer has no secret, and an empty one in the request keeps the stored one. 400 for an event that does not exist, 400 webhook_url_forbidden if the address leads into the internal network
 // @Tags webhooks
 // @Accept json
 // @Produce json
@@ -159,7 +167,7 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
-	if err := h.checkURL(c, req.URL); err != nil {
+	if err := h.check(c, req); err != nil {
 		return err
 	}
 

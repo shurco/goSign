@@ -8,12 +8,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
 func TestStatsHandler_Get(t *testing.T) {
 	pool := testutil.NewTestDB(t)
-	h := NewStatsHandler(pool)
+	h := NewStatsHandler(&queries.DocumentQueries{Pool: pool})
 
 	tests := []struct {
 		name       string

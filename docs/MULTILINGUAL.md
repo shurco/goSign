@@ -44,7 +44,7 @@ Includes all UI languages plus:
 ### Field-Level Translations
 - Each field can have translations for different locales
 - Template-level default locale
-- Submission-level locale override
+- Language of a document, for its emails
 
 ## Usage
 
@@ -90,7 +90,7 @@ const field: Field = {
 
 ## Emails
 
-The 9 emails exist in the 7 UI languages. `internal/mail/templates/<name>.html` has the markup of an email, and `internal/mail/templates/locales/<language>.json` all texts of a language. A text goes to the place with its key, for example `[[greeting]]`. `base.html` is the frame around all the others. The four emails that let people in share `sign_in.html`: there `[[.intro]]` is `verify_email.intro` in one email and `org_invite.intro` in another.
+The 11 emails exist in the 7 UI languages. `internal/mail/templates/<name>.html` has the markup of an email, and `internal/mail/templates/locales/<language>.json` all texts of a language. A text goes to the place with its key, for example `[[greeting]]`. `base.html` is the frame around all the others. The four emails that let people in share `sign_in.html`: there `[[.intro]]` is `verify_email.intro` in one email and `org_invite.intro` in another.
 
 To add a language to the emails, copy `en.json` to a file with the code of the language and translate the texts. Keep the keys, the variables like `{{.RecipientName}}` and the tags. A missing or an unknown key stops the server at the start, and `go test ./internal/mail` compares the variables and tags with English.
 
@@ -99,11 +99,13 @@ To add a language to the emails, copy `en.json` to a file with the code of the l
 | `base` | Frame of every email | Yes |
 | `invitation` | A signer gets a document | Yes |
 | `reminder` | A signer has not signed yet | Yes |
-| `completed` | Everybody has signed | Yes |
+| `completed` | Everybody has signed. The signers and the author get it | Yes |
+| `declined` | A signer has declined. Only the author gets it | Yes |
+| `expired` | The deadline has passed. Only the author gets it | Yes |
 | `verify_email`, `password_reset`, `change_email`, `org_invite` | A person signs up, forgets the password, changes the address or is invited to an organization | No, and they always have the built-in frame and the name goSign |
 | `email_changed` | The address was changed. The notice goes to the old one, without a link | No, like the four above |
 
-goSign does not send `reminder` yet. The test email of the settings and the SMS about a finished document are always in English.
+The test email of the settings and the SMS about a finished document are always in English.
 
 ### Which text is sent
 
@@ -112,7 +114,7 @@ goSign does not send `reminder` yet. The test email of the settings and the SMS 
 3. The text of the organization in its own language, if goSign has no emails in the language of the recipient.
 4. The built-in English text.
 
-If the language of the recipient is not known, the language of the organization takes its place. For a signer it is known only if `POST /v1/signing-links` had `locale`. The web app does not send it, and `POST /v1/submissions/bulk` does not take it. `en-US` counts as `en`. The frame has the language of the text.
+If the language of the recipient is not known, the language of the organization takes its place. Emails about a document have the language of the document: `locale` in `POST /v1/documents` or `POST /v1/signing-links`, or else the language of the organization. The web app does not send `locale`. `en-US` counts as `en`. The frame has the language of the text.
 
 ### Writing a template
 
@@ -128,7 +130,7 @@ The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The f
 {{end}}
 ```
 
-- Variables: `.RecipientName`, `.DocumentName`, `.SigningLink`, `.ExpiresAt`, `.SenderName`, `.CustomMessage`. A variable without a value is an empty text. In `completed`, `.SigningLink` opens the page where the signer downloads the document.
+- Variables: `.RecipientName`, `.DocumentName`, `.SigningLink`, `.ExpiresAt`, `.SenderName`, `.CustomMessage`, `.SignerName`, `.Reason`. A variable without a value is an empty text. In `completed`, `.SigningLink` opens the page where the signer downloads the document. The emails to the author have no link. `.SignerName` and `.Reason` have a value only in `declined`.
 - Brand of the organization: `.Branding.CompanyName`, `.Branding.PrimaryColor`, `.Branding.LogoURL`, `.Branding.CustomCSS`, `.Branding.EmailFooterText`, `.Branding.TermsURL`, `.Branding.PrivacyURL`.
 - Conditions: `{{if}}`, `{{else if}}` and `{{else}}` with `and`, `or`, `not`, `eq` and `ne`. Loops, own variables and other functions are refused.
 - A template and the finished email can have up to 256 KB each, a subject 255 characters.

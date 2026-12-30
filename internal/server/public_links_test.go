@@ -29,17 +29,14 @@ func appWithFiles(t *testing.T) accessApp {
 	return accessApp{App: newApp(d), pool: d.pool}
 }
 
-// assertQR looks for a QR code with the page of a signer in a PDF. It is of any signer: they are
-// created at the same time, so they have no order.
-func assertQR(t *testing.T, name string, pdf answer, doc document) {
+// assertQR looks for the QR code in the PDF of a document. It leads to the page that checks the
+// document, and never to a signer: anybody can read the paper.
+func assertQR(t *testing.T, name string, pdf answer, documentID string) {
 	t.Helper()
 
-	hasQR := false
-	for _, signer := range doc.Links {
-		hasQR = hasQR || strings.Contains(pdf.body, qrPixels(t, testAppURL+"/s/"+signer.Slug))
-	}
-	if pdf.status != http.StatusOK || !strings.HasPrefix(pdf.body, "%PDF") || !hasQR {
-		t.Errorf("%s: %d %.10q, want a PDF with a QR code of %s/s/<slug>", name, pdf.status, pdf.body, testAppURL)
+	address := testAppURL + "/verify?document=" + documentID
+	if pdf.status != http.StatusOK || !strings.HasPrefix(pdf.body, "%PDF") || !strings.Contains(pdf.body, qrPixels(t, address)) {
+		t.Errorf("%s: %d %.10q, want a PDF with a QR code of %s", name, pdf.status, pdf.body, address)
 	}
 }
 
@@ -66,7 +63,7 @@ func qrPixels(t *testing.T, address string) string {
 func TestPublicLinks(t *testing.T) {
 	app := appWithFiles(t)
 	mail := app.useMail(t)
-	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
+	doc := app.newDocument(t, app.asKey(t, testutil.AdminUser.OrganizationID), fixtureTemplate, 3) // the author would get an email too
 	slug := doc.Links[0].Slug
 	page := testAppURL + "/s/" + slug
 
@@ -74,15 +71,11 @@ func TestPublicLinks(t *testing.T) {
 	if m := mail.One(t, "signer@example.com"); m.Subject != invitationSubject || m.Link(t, "/s/") != slug {
 		t.Errorf("email of update: %q %q, want %s", m.Subject, m.Text, page)
 	}
-	for _, signer := range doc.Links {
-		app.sign(t, signer.Slug, "complete")
-	}
+	app.signAll(t, doc)
 	if m := mail.One(t, "signer@example.com"); m.Link(t, "/s/") != slug {
 		t.Errorf("email of the finished document: %q, want %s", m.Text, page)
 	}
-	for _, file := range []string{"document", "certificate"} {
-		assertQR(t, file, app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug+"/"+file, ""), doc)
-	}
+	assertQR(t, "signer", app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug+"/document", ""), doc.ID)
 }
 
 // The link in an invitation has the address from GOSIGN_APP_URL, whatever a request says, and the
@@ -94,39 +87,20 @@ func TestMailSend_HostHeaderIgnored(t *testing.T) {
 	app.assert(t, admin, http.MethodPut, "/v1/settings/email/templates/invitation?locale=en",
 		`{"content":"{{define \"content\"}}{{.DocumentName}} of {{.SenderName}} for {{.RecipientName}}: {{.SigningLink}} !{{end}}"}`, http.StatusOK, "")
 	app.exec(t, `UPDATE organization SET name = 'Acme' WHERE id = $1`, testutil.AdminUser.OrganizationID)
-	app.exec(t, `UPDATE template SET name = 'Lease' WHERE id = $1`, fixtureTemplate)
-	doc := app.newDocument(t, admin, fixtureTemplate, 3)
-	app.exec(t, `UPDATE submitter SET name = 'Ann', email = 'ann@example.com' WHERE id = $1`, doc.Links[1].ID)
+	template := app.newContract(t, admin, "ann")
+	app.exec(t, `UPDATE template SET name = 'Lease' WHERE id = $1`, template)
 
-	got := app.send(t, admin, http.MethodPost, "/v1/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`,
+	got := app.send(t, admin, http.MethodPost, "/v1/documents", `{"template_id":"`+template+`","send":true,"signers":[`+mailSigner("ann")+`]}`,
 		"Host", "evil.test", "X-Forwarded-Host", "evil.test", "X-Forwarded-Proto", "http", "Origin", "http://evil.test")
+	token := app.token(t, admin, paperFrom(t, got, http.StatusCreated), 0)
 	server.Run(t)
 	mails := server.Mails()
-	if got.status != http.StatusOK || len(mails) != 1 {
-		t.Fatalf("resend: %d %s, %d emails, want one", got.status, got.body, len(mails))
+	if len(mails) != 1 {
+		t.Fatalf("%d emails, want one", len(mails))
 	}
 	text := strings.ReplaceAll(mails[0].Data, "=\n", "") // the end of a line that was too long
-	if want := "Lease of Acme for Ann: " + testAppURL + "/s/" + doc.Links[1].Slug + " !"; mails[0].To != "ann@example.com" || !strings.Contains(text, want) || strings.Contains(text, "evil.test") {
+	if want := "Lease of Acme for Signer ann: " + testAppURL + "/s/" + token + " !"; mails[0].To != "ann@example.com" || !strings.Contains(text, want) || strings.Contains(text, "evil.test") {
 		t.Errorf("email to %s: %s, want %q", mails[0].To, text, want)
-	}
-}
-
-// Older versions stored the address of a request with the document. Anybody could choose it.
-func TestPublicLinks_StoredAddress(t *testing.T) {
-	app := appWithFiles(t)
-	admin := as(t, testutil.AdminUser, "")
-	for name, file := range map[string]struct {
-		sender auth
-		path   func(doc document) string
-	}{
-		"member":      {admin, func(doc document) string { return "/v1/signing-links/" + doc.ID + "/document" }},
-		"signer":      {auth{}, func(doc document) string { return "/v1/public/sign/" + doc.Links[0].Slug + "/document" }},
-		"certificate": {auth{}, func(doc document) string { return "/v1/public/sign/" + doc.Links[0].Slug + "/certificate" }},
-	} {
-		doc := app.newDocument(t, admin, fixtureTemplate, 3)
-		app.exec(t, `UPDATE submitter SET status = 'completed', completed_at = now() WHERE submission_id = $1`, doc.ID)
-		app.exec(t, `UPDATE submission SET preferences = '{"public_base_url": "http://evil.test"}' WHERE id = $1`, doc.ID)
-		assertQR(t, name, app.send(t, file.sender, http.MethodGet, file.path(doc), ""), doc)
 	}
 }
 
@@ -135,7 +109,7 @@ func TestPublicLinks_OnePDF(t *testing.T) {
 	app := appWithFiles(t)
 	admin := as(t, testutil.AdminUser, "")
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)
-	app.exec(t, `UPDATE submitter SET status = 'completed', completed_at = now() WHERE submission_id = $1`, doc.ID)
+	app.signAll(t, doc)
 	first := app.send(t, admin, http.MethodGet, "/v1/signing-links/"+doc.ID+"/document", "")
 	app.exec(t, `UPDATE template SET name = 'Changed after signing'`)
 

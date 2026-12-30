@@ -17,7 +17,7 @@ const nameBase = "base"
 
 // editable are the emails that an organization can write itself. The others are about signing
 // in: with another text such an email could deceive its reader.
-var editable = []string{nameBase, "invitation", "reminder", "completed"}
+var editable = []string{nameBase, "invitation", "reminder", "completed", "declined", "expired"}
 
 // signIn are the emails that let people in. They share the markup of sign_in.html, where a key
 // like [[.intro]] stands for the text of the email, for example verify_email.intro.

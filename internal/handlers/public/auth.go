@@ -6,7 +6,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	goredis "github.com/redis/go-redis/v9"
 
-	"github.com/shurco/gosign/internal/handlers/requires"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -52,7 +52,7 @@ func SignUp(c fiber.Ctx) error {
 		request.InvitationToken = ""
 	}
 	if hasUsers && !invited {
-		if err := requires.Email(ctx); err != nil {
+		if err := mail.Require(ctx); err != nil {
 			return err
 		}
 	}

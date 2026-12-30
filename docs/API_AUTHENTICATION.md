@@ -274,12 +274,12 @@ Authorization: Bearer <jwt_token>
 | Links for a change of the email address | user, and also the new address | 5 in an hour |
 | `POST /v1/members/invitations` | organization | 50 in an hour |
 | `POST /v1/invitations/preview` | client | 60 a minute |
-| `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
+| `/v1/sign/*`, `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
 | `POST /v1/verify/pdf` | client | 10 a minute |
 | Everything that needs a sign-in or an API key | user, or organization of the key | 100 a minute |
 | Changes and test sends under `/v1/settings` and `/v1/server/settings` | user, or organization of the key | 10 a minute |
 
-The last two rows count every group of routes apart: `/v1/templates` has its own 100 requests, `/v1/submissions` too. The same holds for `/v1/settings` and `/v1/server/settings`.
+The last two rows count every group of routes apart: `/v1/templates` has its own 100 requests, `/v1/documents` too. The same holds for `/v1/settings` and `/v1/server/settings`.
 
 A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client. With `compose.yaml`, visitors who come to nginx directly over IPv6 can all have the address `10.21.0.1`: they share the limits of one client, and ten wrong passwords of one of them block that account for the others for 15 minutes.
 
@@ -378,8 +378,8 @@ type Principal struct {
 
 | Right | Viewer | Member | Administrator | Owner | API key |
 | --- | --- | --- | --- | --- | --- |
-| Read templates, submissions, events, counters, the organization and its members | yes | yes | yes | yes | yes |
-| Create, change and delete templates and folders. Create, send and expire submissions | no | yes | yes | yes | yes |
+| Read templates, documents, events, counters, the organization and its members | yes | yes | yes | yes | yes |
+| Create, change and delete templates and folders. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
 | Webhooks, branding, email templates | no | no | yes | yes | yes |
 | Change the organization | no | no | yes | yes | no |
@@ -480,8 +480,19 @@ This needs no login, because the link may be opened in another browser. All sess
 | `invalid_2fa_code` | Sign-in, 2FA |
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
-| `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a submission to its signers |
-| `document_closed` | `send` and `resend`: the submission is completed, declined, expired or cancelled, or the signer has completed |
+| `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
+| `file_not_ready` | Finished PDF: somebody still has to sign, or the document was declined, expired or voided |
+| `fields_invalid` | Sending: the form or the signers are not complete. Signing: answers are missing or wrong. `data.fields` has a text by the id of each field |
+| `consent_required` | Signing without consent to a known version of the text |
+| `name_required` | Signing without a name. The signer gives it with `POST /v1/sign/:token/identify` |
+| `not_your_turn` | Other people sign the document first |
+| `already_signed` | The signer has signed. The same answers a second time are a success |
+| `already_identified` | The sender has given the name and the email address of the signer |
+| `not_sent`, `already_sent` | The document is still a draft, or no longer one |
+| `completed`, `declined`, `expired`, `voided` | The document has ended this way |
+| `too_soon` | Reminder: the signer was invited or reminded less than 5 minutes ago |
+| `signer_no_email` | Reminder: the signer has no email address, or gets the link from the sender |
+| `draft_changed` | Sending or changing a draft: somebody else has changed it at the same moment |
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 | `invitation_email_mismatch` | The invitation is for another address |
@@ -502,6 +513,37 @@ This needs no login, because the link may be opened in another browser. All sess
 | `rate_limited` | Any route, status 429: too many requests. The header `Retry-After` has the seconds to wait |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
+
+## Journal of a Document
+
+`GET /v1/documents/:id/events` returns every step of a document in `items`: what happened, when (in UTC), who did it and from which IP address. Rows are only added. The database refuses to change or delete one.
+
+Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and consents, and the state of the document. The result is in `chain`:
+
+```json
+{"ok": false, "events": 7, "head": "", "broken_at": 6, "reason": "hash"}
+```
+
+`broken_at` is the number of the event that does not fit, and `reason` says why. For the two states `broken_at` is the last event. A chain without a break has `"ok": true` and the last hash in `head`.
+
+| `reason` | Meaning |
+| --- | --- |
+| `sequence`, `prev_hash` | An event is missing or does not follow the one before it |
+| `hash`, `columns` | The event was changed |
+| `transition` | The event cannot happen at this point |
+| `snapshot` | The form is not the one that was sent |
+| `signers` | The signers, their roles or their order are not the ones the document was sent to |
+| `values` | The answers are not the ones that were signed |
+| `consent` | The consent is not the one that was given |
+| `document_status`, `signer_status` | The state does not follow from the events |
+
+This finds a change that somebody made in the database past goSign. It does not find everything:
+
+- Whoever controls the server can calculate the whole chain again after a change.
+- The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
+- The name, email address, IP address and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
+- The message, the deadline and the place of a signer are in no event, so a change of them stays unknown.
+- The page of signatures in the PDF is printed from the tables, so it can show a changed title, name, address, place or time.
 
 ## Email Verification
 

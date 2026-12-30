@@ -5,12 +5,16 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
+
+var errNotConfigured = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, "Email is not configured. Contact the administrator.")
 
 // Vars is what an email is about.
 type Vars struct {
@@ -31,6 +35,20 @@ func Ready(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	return err == nil && server.Validate() == nil && config.Data().AppURL != "", err
+}
+
+// Require gives the answer to a request that needs an email while the server cannot send one: 503.
+// The administrator can correct that, also a password that cannot be read. If nobody knows because
+// the database does not answer, the error becomes a 500.
+func Require(ctx context.Context) error {
+	ready, err := Ready(ctx)
+	if err != nil && !errors.Is(err, queries.ErrSecretUnreadable) {
+		return err
+	}
+	if !ready {
+		return errNotConfigured
+	}
+	return nil
 }
 
 // Send writes one of Names in the language of the recipient and sends it. An empty locale is the

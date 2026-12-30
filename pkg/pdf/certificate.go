@@ -32,7 +32,7 @@ type SignatureCertificateSigner struct {
 type SignatureCertificateInput struct {
 	// DocumentName is shown in the certificate header.
 	DocumentName string
-	// Reference is typically the submission id.
+	// Reference is typically the id of the document.
 	Reference string
 	// CompletedAt is the "document completed" timestamp (usually max(completed_at) among signers).
 	CompletedAt *time.Time

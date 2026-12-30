@@ -8,8 +8,8 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -51,7 +51,7 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 	if !canGiveRole(principal, req.Role) {
 		return fiber.NewError(fiber.StatusForbidden, "Insufficient permissions to invite with this role")
 	}
-	if err := requires.Email(c.Context()); err != nil {
+	if err := mail.Require(c.Context()); err != nil {
 		return err
 	}
 

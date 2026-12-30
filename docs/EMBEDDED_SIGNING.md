@@ -26,7 +26,7 @@ GoSign supports embedding the document signing interface into your application v
     <script>
         // Initialize embedded signing
         const signer = new GoSignEmbed({
-            slug: 'abc123xyz', // Signer slug
+            slug: 'abc123xyz', // Token of the signing link
             container: '#signing-container',
             width: '100%',
             height: '800px',
@@ -155,7 +155,7 @@ onUnmounted(() => {
 
 | Option | Type | Required | Default | Description |
 |--------|------|----------|---------|-------------|
-| `slug` | string | Yes | - | Signer slug from URL `/s/:slug` |
+| `slug` | string | Yes | - | Token of the signing link: the last part of `/s/<token>` |
 | `container` | string\|Element | No | document.body | CSS selector or DOM element |
 | `width` | string | No | '100%' | Iframe width |
 | `height` | string | No | '600px' | Iframe height |
@@ -191,6 +191,8 @@ signer.resize('100%', '1000px');
 ```
 
 ## Events
+
+At the moment only `ready` arrives. The signing page sends none of the other events, so their callbacks never run. To learn what a signer has done, use a [webhook](../README.md#webhooks).
 
 ### ready
 Called when iframe is fully loaded and ready to work.
@@ -340,7 +342,7 @@ A: Yes, you can style the container via CSS. For deep customization, use the API
 A: Yes, iframe is fully responsive and supports touch events.
 
 **Q: Is authentication required?**
-A: No, embedded signing uses public slugs. Each slug is unique per signer; the document can be signed only once, after which the link shows the completed result.
+A: No. The token in the link is the proof, so whoever has it can sign. Every signer has another one. After the signature, or once the document is closed, `/embed/<token>` answers 410.
 
 **Q: Can progress be tracked?**
 A: Yes, use the `onFieldFilled` event to track each field being filled.

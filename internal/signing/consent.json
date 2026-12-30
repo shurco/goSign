@@ -1,0 +1,14 @@
+[
+  {
+    "version": "draft-1",
+    "texts": {
+      "de": "Ich habe dieses Dokument gelesen und möchte es elektronisch unterschreiben. Meine Angaben sind richtig. Mir ist bewusst, dass meine elektronische Unterschrift mich genauso binden kann wie eine handschriftliche.",
+      "en": "I have read this document and want to sign it electronically. My answers are correct. I understand that my electronic signature can bind me in the same way as a handwritten one.",
+      "es": "He leído este documento y quiero firmarlo electrónicamente. Mis respuestas son correctas. Entiendo que mi firma electrónica puede obligarme igual que una firma manuscrita.",
+      "fr": "J'ai lu ce document et je souhaite le signer électroniquement. Mes réponses sont exactes. Je comprends que ma signature électronique peut m'engager comme une signature manuscrite.",
+      "it": "Ho letto questo documento e voglio firmarlo elettronicamente. Le mie risposte sono corrette. So che la mia firma elettronica può vincolarmi come una firma autografa.",
+      "pt": "Li este documento e quero assiná-lo eletronicamente. As minhas respostas estão corretas. Compreendo que a minha assinatura eletrónica pode vincular-me tal como uma assinatura manuscrita.",
+      "ru": "Я прочитал(а) этот документ и хочу подписать его электронно. Мои ответы верны. Я понимаю, что моя электронная подпись может обязывать меня так же, как собственноручная."
+    }
+  }
+]

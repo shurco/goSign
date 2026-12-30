@@ -56,7 +56,7 @@ func (a accessApp) listJobs(t *testing.T, query string) jobList {
 func TestServerJobs_AdminOnly(t *testing.T) {
 	app := newAccessApp(t)
 	org := app.organization(t, models.OrganizationRoleAdmin)
-	retry := jobsPath + "/" + app.addJob(t, "mail.send", "dead") + "/retry"
+	retry := jobsPath + "/" + app.addJob(t, "signing.notify", "dead") + "/retry"
 	before := app.data(t, "")["job"]
 
 	for name, sender := range map[string]auth{"owner": as(t, testutil.User1, org), "key": app.asKey(t, org)} {
@@ -74,10 +74,10 @@ func TestServerJobs_AdminOnly(t *testing.T) {
 
 func TestServerJobs_NoPayload(t *testing.T) {
 	app := newAccessApp(t)
-	dead := []string{app.addJob(t, "mail.send", "dead"), app.addJob(t, "webhook.deliver", "dead"), app.addJob(t, "sms.send", "dead")}
+	dead := []string{app.addJob(t, "signing.notify", "dead"), app.addJob(t, "webhook.deliver", "dead"), app.addJob(t, "org.invite", "dead")}
 	overdue := app.addJob(t, "kind.of.another.version", "queued")
 	for _, status := range []string{"done", "running"} {
-		app.addJob(t, "mail.send", status)
+		app.addJob(t, "signing.notify", status)
 	}
 
 	list := app.listJobs(t, "")
@@ -117,7 +117,7 @@ func TestJobRetry_OnlyDead(t *testing.T) {
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 	for _, status := range []string{"queued", "running", "done"} {
-		app.addJob(t, "mail.send", status)
+		app.addJob(t, "signing.notify", status)
 	}
 	before := app.data(t, "")["job"]
 	for _, job := range app.jobIDs(t) {

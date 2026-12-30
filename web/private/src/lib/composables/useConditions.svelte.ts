@@ -12,9 +12,20 @@ export interface FieldState {
  * `$state` (Svelte 5 equivalent of the previous Ref-based composable).
  */
 export function useConditions(fields: () => Field[], formData: () => Record<string, any>) {
+  // The value that rules see. The server drops the value of a hidden or disabled field, so it
+  // is no answer here either (internal/docform/rules.go, shared cases in fixtures/conditions.json).
+  function answerOf(fieldId: string, states: Record<string, FieldState>): any {
+    const state = states[fieldId];
+    if (state && (!state.visible || state.disabled)) {
+      return undefined;
+    }
+    const value = formData()[fieldId];
+    return typeof value === "string" && value.trim() === "" ? "" : value;
+  }
+
   // Evaluate single condition
-  function evaluateCondition(condition: FieldCondition): boolean {
-    const fieldValue = formData()[condition.field_id];
+  function evaluateCondition(condition: FieldCondition, states = fieldStates): boolean {
+    const fieldValue = answerOf(condition.field_id, states);
 
     // Handle undefined/null values
     if (fieldValue === undefined || fieldValue === null) {
@@ -67,16 +78,16 @@ export function useConditions(fields: () => Field[], formData: () => Record<stri
   }
 
   // Evaluate condition group (with AND/OR logic)
-  function evaluateGroup(group: FieldConditionGroup): boolean {
+  function evaluateGroup(group: FieldConditionGroup, states = fieldStates): boolean {
     if (group.logic === "AND") {
-      return group.conditions.every((cond) => evaluateCondition(cond));
+      return group.conditions.every((cond) => evaluateCondition(cond, states));
     } else {
-      return group.conditions.some((cond) => evaluateCondition(cond));
+      return group.conditions.some((cond) => evaluateCondition(cond, states));
     }
   }
 
   // Calculate field state based on all conditions
-  function getFieldState(field: Field): FieldState {
+  function getFieldState(field: Field, states = fieldStates): FieldState {
     const state: FieldState = {
       visible: true,
       required: field.required || false,
@@ -89,7 +100,7 @@ export function useConditions(fields: () => Field[], formData: () => Record<stri
 
     // Evaluate all condition groups
     for (const group of field.condition_groups) {
-      const conditionMet = evaluateGroup(group);
+      const conditionMet = evaluateGroup(group, states);
 
       if (conditionMet) {
         switch (group.action) {
@@ -118,11 +129,27 @@ export function useConditions(fields: () => Field[], formData: () => Record<stri
   }
 
   // Derived map of field states (recomputed when fields/formData change)
-  const fieldStates = $derived.by(() => {
+  const fieldStates: Record<string, FieldState> = $derived.by(() => {
     const states: Record<string, FieldState> = {};
-    for (const field of fields()) {
-      states[field.id] = getFieldState(field);
+    const byId: Record<string, Field> = Object.fromEntries(fields().map((field) => [field.id, field]));
+
+    // The states of the fields in the rules come first
+    function visit(field: Field): void {
+      if (states[field.id]) {
+        return;
+      }
+      // Ends a cycle, which the server does not let through
+      states[field.id] = { visible: true, required: field.required || false, disabled: false };
+      for (const condition of (field.condition_groups ?? []).flatMap((group) => group.conditions)) {
+        const source = byId[condition.field_id];
+        if (source) {
+          visit(source);
+        }
+      }
+      states[field.id] = getFieldState(field, states);
     }
+
+    fields().forEach(visit);
     return states;
   });
 

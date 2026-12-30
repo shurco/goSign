@@ -14,6 +14,7 @@ import (
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/worker/handlers"
 )
@@ -98,8 +99,8 @@ func (r *hookReceiver) one(t *testing.T) delivery {
 func (a accessApp) addWebhook(t *testing.T, orgID, url string, events ...string) string {
 	t.Helper()
 
-	if events == nil {
-		events = []string{"*"}
+	if events == nil { // one of the events of finishDocument
+		events = []string{signing.EventDocumentCompleted}
 	}
 	hook := &models.Webhook{URL: url, Events: events, Secret: hookSecret, Enabled: true}
 	if err := queries.NewWebhookQueries(a.pool).CreateWebhook(t.Context(), orgID, hook); err != nil {
@@ -119,15 +120,13 @@ func (a accessApp) runWebhooks(t *testing.T, delay time.Duration) {
 	}
 }
 
-// finishDocument makes a submission of User1 with one signer, who signs it, and returns its id.
+// finishDocument makes a document of User1 with one signer, who signs it, and returns its id.
 func (a accessApp) finishDocument(t *testing.T) string {
 	t.Helper()
 
 	user := as(t, testutil.User1, "")
 	doc := a.newDocument(t, user, a.newSignable(t, user), 1)
-	if got := a.sign(t, doc.Links[0].Slug, "complete"); got.status != http.StatusOK {
-		t.Fatalf("complete: %d %s", got.status, got.body)
-	}
+	a.signAll(t, doc)
 	return doc.ID
 }
 

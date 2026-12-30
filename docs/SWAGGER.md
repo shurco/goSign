@@ -90,8 +90,8 @@ func Handler(c fiber.Ctx) error {
 ### POST Request with Body
 
 ```go
-// @Param body body CreateSubmissionRequest true "Submission data"
-// @Success 201 {object} models.Submission
+// @Param body body createDocumentRequest true "Document"
+// @Success 201 {object} documentAnswer
 ```
 
 ### File Upload
@@ -114,7 +114,7 @@ func Handler(c fiber.Ctx) error {
 1. **Always specify response type**: `{object} ModelName` or `{array} ModelName`
 2. **Use enums** for limited value sets
 3. **Document all error codes**: 400, 401, 404, 500
-4. **Group endpoints** by tags (Submissions, Templates, etc.)
+4. **Group endpoints** by tags (documents, templates, etc.)
 5. **Keep `@Router` paths in sync** with `RegisterRoutes` registrations
 6. **Use consistent naming** across endpoints
 

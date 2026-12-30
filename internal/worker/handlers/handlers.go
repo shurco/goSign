@@ -1,5 +1,4 @@
-// Package handlers runs the jobs of the queue that write to people and to other servers: emails, SMS
-// and webhooks.
+// Package handlers runs the jobs of the queue: emails, SMS, webhooks and the deadlines of documents.
 //
 // Between the request and the job the world goes on. Every handler reads the current state first,
 // and a message that nobody needs any more ends the job without an error.
@@ -26,9 +25,9 @@ func Register() {
 	jobs.Register(jobs.KindChangeEmail, handle(changeEmail))
 	jobs.Register(jobs.KindEmailChanged, handle(emailChanged))
 	jobs.Register(jobs.KindInvite, handle(invite))
-	jobs.Register(jobs.KindMail, handle(signerMail))
-	jobs.Register(jobs.KindSMS, handle(signerSMS))
 	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
+	jobs.Register(jobs.KindDocumentExpire, handle(documentExpire))
+	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))
 	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhookTimeout)
 	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers)))
 }

@@ -159,6 +159,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 				WHEN jsonb_typeof("template"."submitters") = 'array' THEN jsonb_array_length("template"."submitters")
 				ELSE 0
 			END as submitter_count,
+			(SELECT count(*)::int FROM document WHERE document.template_id = "template"."id") as usage_count,
 			` + favoriteCheckSQL + `
 		FROM "template"
 		` + whereClause + `
@@ -193,6 +194,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 			&template.CreatedAt,
 			&template.UpdatedAt,
 			&template.SubmitterCount,
+			&template.UsageCount,
 			&isUserFavorite,
 		)
 		if err != nil {

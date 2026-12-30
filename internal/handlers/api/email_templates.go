@@ -107,7 +107,7 @@ func (h *EmailTemplateHandler) respond(c fiber.Ctx, name, locale, message string
 // @Description Returns the text that the organization sends in the language: its own one or the built-in one
 // @Tags email-templates
 // @Produce json
-// @Param name path string true "Email: base, invitation, reminder, completed, verify_email, password_reset, change_email, org_invite or email_changed"
+// @Param name path string true "Email: base, invitation, reminder, completed, declined, expired, verify_email, password_reset, change_email, org_invite or email_changed"
 // @Param locale query string true "Language: en, ru, es, fr, de, it or pt"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
@@ -125,11 +125,11 @@ func (h *EmailTemplateHandler) GetEmailTemplate(c fiber.Ctx) error {
 
 // SaveEmailTemplate replaces an email of the organization in one language
 // @Summary Replace email template
-// @Description Replaces the text of base, invitation, reminder or completed for the organization. An empty subject keeps the built-in one.
+// @Description Replaces the text of base, invitation, reminder, completed, declined or expired for the organization. An empty subject keeps the built-in one.
 // @Tags email-templates
 // @Accept json
 // @Produce json
-// @Param name path string true "Email: base, invitation, reminder or completed"
+// @Param name path string true "Email: base, invitation, reminder, completed, declined or expired"
 // @Param locale query string true "Language: en, ru, es, fr, de, it or pt"
 // @Param body body models.EmailTemplateRequest true "Email template data"
 // @Success 200 {object} map[string]any
@@ -163,7 +163,7 @@ func (h *EmailTemplateHandler) SaveEmailTemplate(c fiber.Ctx) error {
 // @Description Deletes the text of the organization and returns the built-in one, which is sent from now on
 // @Tags email-templates
 // @Produce json
-// @Param name path string true "Email: base, invitation, reminder or completed"
+// @Param name path string true "Email: base, invitation, reminder, completed, declined or expired"
 // @Param locale query string true "Language: en, ru, es, fr, de, it or pt"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
