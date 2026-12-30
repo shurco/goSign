@@ -70,9 +70,16 @@ func TestDoc_Save(t *testing.T) {
 
 // The files of one Do share the limit: many small ones are as large as one that is too large.
 func TestDoc_Save_Limit(t *testing.T) {
-	noise := make([]byte, 20<<20) // PDFium compresses the content, so it has to be random
+	c := engine.Defaults
+	c.MaxBytes = 5 << 20 // with the limit of the server the three files take many seconds
+	e, err := engine.New(t.Context(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.Close() })
+	noise := make([]byte, 2<<20) // PDFium compresses the content, so it has to be random
 	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
-	err := testEngine(t).Do(t.Context(), testpdf.Build(letter(string(noise))), func(d *engine.Doc) error {
+	err = e.Do(t.Context(), testpdf.Build(letter(string(noise))), func(d *engine.Doc) error {
 		for i := range 2 {
 			if _, err := d.Save(); err != nil {
 				t.Fatalf("file %d: %v", i, err)
