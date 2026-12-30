@@ -40,7 +40,6 @@ var noOrganization = map[string][]string{
 	},
 	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
 	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
-	"the methods of its repository take it":      {"SubmissionRepository.InTx"},
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",

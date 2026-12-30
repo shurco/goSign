@@ -1,26 +1,20 @@
 package server
 
 import (
-	"context"
-	"time"
-
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/handlers/api"
 	"github.com/shurco/gosign/internal/handlers/legacy"
 	public "github.com/shurco/gosign/internal/handlers/public"
-	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/routes"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
 	"github.com/shurco/gosign/internal/services"
-	"github.com/shurco/gosign/internal/services/submission"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
@@ -37,16 +31,6 @@ type deps struct {
 	assetsDir string                       // fonts and images for certificate rendering
 }
 
-// inviteSigner is the submission.InvitationSender of the server.
-func inviteSigner(ctx context.Context, tx pgx.Tx, orgID, submitterID string) error {
-	return jobs.Enqueue(ctx, tx, jobs.KindMail, jobs.Mail{OrgID: orgID, Template: "invitation", SignerID: submitterID}, time.Time{})
-}
-
-// publishEvent is the submission.EventPublisher of the server.
-func publishEvent(ctx context.Context, tx pgx.Tx, orgID, eventType string, data map[string]any) error {
-	return jobs.EnqueueWebhookEvent(ctx, tx, orgID, eventType, data)
-}
-
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
 func newApp(d deps) *fiber.App {
 	queries.New(d.pool)
@@ -57,11 +41,6 @@ func newApp(d deps) *fiber.App {
 	userQueries := queries.NewUserQueries(d.pool)
 	brandQueries := queries.NewBrandQueries(d.pool)
 	settingQueries := queries.NewSettingQueries(d.pool)
-
-	// Initialize submission repository and service
-	submissionRepo := queries.NewSubmissionRepository(d.pool)
-
-	submissionService := submission.NewService(submissionRepo, inviteSigner, publishEvent)
 
 	// web init
 	trustedProxies := make([]string, len(d.cfg.TrustedProxies))
@@ -112,8 +91,6 @@ func newApp(d deps) *fiber.App {
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
 		Documents:      api.NewDocumentHandler(signingService, documentQueries, completedDoc),
-		Submissions:    api.NewSubmissionHandler(submissionRepo, submissionService),
-		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
 		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),

@@ -102,19 +102,6 @@ func TestNoIdempotencyReplay(t *testing.T) {
 
 const fixtureTemplate = "00c95859-98ef-42cd-a801-2023b75a9431" // of the administrator, with three signers
 
-func TestSubmissionsBulk_OwnTemplate(t *testing.T) {
-	app := newAccessApp(t)
-
-	got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/submissions/bulk", `{"template_id":"`+fixtureTemplate+`","submitters":[{"name":"A"},{"name":"B"}]}`)
-	if got.status != http.StatusOK || !strings.Contains(got.body, `"total_created":2`) {
-		t.Errorf("bulk: %d %s, want two documents", got.status, got.body)
-	}
-	var own int
-	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM submission WHERE organization_id = $1`, testutil.AdminUser.OrganizationID).Scan(&own); err != nil || own != 2 {
-		t.Errorf("documents in the organization = %d, %v, want 2", own, err)
-	}
-}
-
 func TestAPIKey_CreatesSigningLink(t *testing.T) {
 	useFixturePages(t)
 	app := newAccessApp(t)
@@ -162,7 +149,7 @@ func TestBrokenText_Refused(t *testing.T) {
 	for _, r := range []struct{ method, path, body string }{
 		{http.MethodPost, "/v1/templates", `{"name":"a\u0000"}`},
 		{http.MethodPut, "/v1/templates/" + fixtureTemplate, `{"name":"a\u0000"}`},
-		{http.MethodPost, "/v1/submissions/bulk", `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"a\u0000"}]}`},
+		{http.MethodPost, "/v1/documents", `{"template_id":"` + fixtureTemplate + `","signers":[{"name":"a\u0000"}]}`},
 		{http.MethodPost, "/v1/auth/signin", `{"email":"a\u0000@example.com","password":"x"}`},
 		{http.MethodGet, "/v1/templates?query=a%00", ""},
 		{http.MethodGet, "/v1/settings/email/templates?locale=%00", ""},

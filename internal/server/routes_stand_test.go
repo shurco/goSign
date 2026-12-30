@@ -60,10 +60,6 @@ INSERT INTO template_favorite (template_id, user_id) SELECT '{template}', user_i
 INSERT INTO storage_blob (id, filename, byte_size) VALUES ('{blob}', '{mark}.jpg', 1);
 INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
 VALUES ('{page}', '{blob}', 'Template', '{template}', 'documents', 'disk');
-INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
-VALUES ('{document}', '{template}', '{owner}', '{document}', 'api', '0', '{"signing_mode":"parallel"}', '{organization}');
-INSERT INTO submitter (id, submission_id, name, email, slug) VALUES ('{signer}', '{document}', 'Signer {mark}', 'signer-{mark}@example.com', '{signer}');
-INSERT INTO event (type, actor_id, resource_type, resource_id) VALUES ('submission.created', '{owner}', 'submission', '{document}');
 INSERT INTO document (id, organization_id, created_by, title, locale, status, snapshot, snapshot_sha256, sent_at)
 VALUES ('{document}', '{organization}', '{owner}', 'Document {mark}', 'en', 'sent', '{"version":1}', '\x00', now());
 INSERT INTO signer (id, document_id, role_id, position, name, email, status, delivery)

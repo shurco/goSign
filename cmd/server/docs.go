@@ -32,11 +32,11 @@ package main
 // @tag.name Auth
 // @tag.description Authentication and authorization
 
-// @tag.name Submissions
-// @tag.description Submission management (documents for signing)
+// @tag.name Documents
+// @tag.description Documents for signing and their signers
 
-// @tag.name Submitters
-// @tag.description Submitter management (document signers)
+// @tag.name Sign
+// @tag.description What a signer does with the link, without an account
 
 // @tag.name Templates
 // @tag.description Document template management

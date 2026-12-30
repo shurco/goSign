@@ -1,9 +1,7 @@
 package server
 
 import (
-	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 
@@ -43,8 +41,6 @@ func TestDocuments_ViewerGetsNoSigningLinks(t *testing.T) {
 	org := app.organization(t, models.OrganizationRoleViewer)
 	owner := as(t, testutil.User1, org)
 	doc := app.newDocument(t, owner, app.newSignable(t, owner), 1)
-	old := app.oldDocument(t, models.SigningModeParallel)
-	app.exec(t, `UPDATE submission SET organization_id = $1`, org)
 
 	routes := []struct {
 		path, slug string
@@ -52,8 +48,7 @@ func TestDocuments_ViewerGetsNoSigningLinks(t *testing.T) {
 	}{
 		{"/v1/signing-links", doc.Links[0].Slug, true},
 		{"/v1/signing-links/" + doc.ID, doc.Links[0].Slug, true},
-		{"/v1/submitters/" + old.Links[0].ID, old.Links[0].Slug, true},
-		{"/v1/submissions/" + old.ID, old.Links[0].Slug, false},
+		{"/v1/documents/" + doc.ID, doc.Links[0].Slug, false},
 		{"/v1/events", doc.Links[0].Slug, false},
 		{"/v1/stats", doc.Links[0].Slug, false},
 	}
@@ -91,53 +86,6 @@ func TestDocuments_KeyGetsFinishedPDF(t *testing.T) {
 	app.assert(t, app.asKey(t, testutil.User1.OrganizationID), http.MethodGet, path, "", http.StatusNotFound, "not_found")
 }
 
-// Only the signer signs or declines, through the public link.
-func TestSubmitters_OthersCannotSign(t *testing.T) {
-	app := newAccessApp(t)
-	admin := as(t, testutil.AdminUser, "")
-	doc := app.oldDocument(t, models.SigningModeParallel)
-
-	senders := map[string]auth{"member": admin, "key": app.asKey(t, testutil.AdminUser.OrganizationID)}
-	before := app.documentData(t)
-	for name, sender := range senders {
-		for _, action := range []string{"complete", "decline"} {
-			body := `{"submitter_id":"` + doc.Links[0].ID + `","reason":"no","fields":{"a":"b"}}`
-			if got := app.send(t, sender, http.MethodPost, "/v1/submitters/"+action, body); got.status != http.StatusNotFound || got.Code != "not_found" {
-				t.Errorf("%s: %s: %d %s, want 404", name, action, got.status, got.body)
-			}
-		}
-	}
-	if app.documentData(t) != before {
-		t.Error("the signer was changed")
-	}
-}
-
-func TestDocuments_ActionsStoreEvents(t *testing.T) {
-	app := newAccessApp(t)
-	mail := app.useMail(t)
-	admin := as(t, testutil.AdminUser, "")
-	doc := app.oldDocument(t, models.SigningModeSequential)
-
-	app.assert(t, admin, http.MethodPost, "/v1/submissions/send", sendBody(doc), http.StatusOK, "")
-	app.assert(t, admin, http.MethodPost, "/v1/submitters/resend", resendBody(doc.Links[1]), http.StatusOK, "")
-	mail.Run(t)
-	app.assert(t, admin, http.MethodPost, "/v1/submissions/expire", sendBody(doc), http.StatusOK, "")
-	for _, status := range []string{"completed", "declined"} {
-		app.exec(t, `UPDATE submitter SET status = $2 WHERE id = $1`, doc.Links[1].ID, status)
-		app.assert(t, admin, http.MethodPost, "/v1/submitters/resend", resendBody(doc.Links[1]), http.StatusConflict, "document_closed")
-	}
-
-	want := []string{
-		"submission.expired submission " + doc.ID,
-		"submitter.sent submitter " + doc.Links[0].ID, // the first signer: the order is sequential
-		"submitter.sent submitter " + doc.Links[1].ID,
-	}
-	slices.Sort(want)
-	if got := app.events(t); !slices.Equal(got, want) {
-		t.Errorf("events = %q, want %q", got, want)
-	}
-}
-
 // A signer types the email of a user. The document stays without an author and in its organization.
 func TestPublicSign_DoesNotReassignOwner(t *testing.T) {
 	app := newAccessApp(t)
@@ -165,7 +113,7 @@ func TestPublicSign_DoesNotReassignOwner(t *testing.T) {
 	}
 }
 
-func TestBulkCreate_ForeignTemplate(t *testing.T) {
+func TestCreateDocument_RefusedTemplate(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	archived := app.newSignable(t, user)
@@ -176,37 +124,11 @@ func TestBulkCreate_ForeignTemplate(t *testing.T) {
 		for object, template := range map[string]string{
 			"foreign": fixtureTemplate, "archived": archived, "missing": uuid.NewString(), "not an id": "abc",
 		} {
-			body := `{"template_id":"` + template + `","submitters":[{"name":"A"},{"name":"B"}]}`
-			if got := app.send(t, sender, http.MethodPost, "/v1/submissions/bulk", body); got.status != http.StatusNotFound || got.Code != "not_found" {
-				t.Errorf("%s, %s: %d %s, want 404", name, object, got.status, got.body)
-			}
+			body := `{"template_id":"` + template + `","send":true,"signers":[` + linkSigner("first", "") + `]}`
+			assertAnswer(t, name+", "+object, app.send(t, sender, http.MethodPost, "/v1/documents", body), http.StatusNotFound, "not_found")
 		}
 	}
 	if app.documentData(t) != before {
 		t.Error("a refused request left rows")
-	}
-}
-
-func TestBulkCreate_KeepsAuthor(t *testing.T) {
-	for name, author := range map[string]string{"user": testutil.AdminUser.ID, "key": ""} {
-		t.Run(name, func(t *testing.T) {
-			app := newAccessApp(t)
-			sender := as(t, testutil.AdminUser, "")
-			if author == "" {
-				sender = app.asKey(t, testutil.AdminUser.OrganizationID)
-			}
-			body := fmt.Sprintf(`{"template_id":%q,"submitters":[{"name":"A"},{"name":"B"}]}`, fixtureTemplate)
-			app.assert(t, sender, http.MethodPost, "/v1/submissions/bulk", body, http.StatusOK, "")
-
-			var documents int
-			err := app.pool.QueryRow(t.Context(), `
-				SELECT count(*) FROM submission d
-				JOIN event e ON e.resource_id = d.id AND e.type = 'submission.created' AND e.actor_id IS NOT DISTINCT FROM d.created_by_user_id
-				WHERE COALESCE(d.created_by_user_id::text, '') = $1 AND d.organization_id = $2
-			`, author, testutil.AdminUser.OrganizationID).Scan(&documents)
-			if err != nil || documents != 2 {
-				t.Errorf("documents with the author and the event = %d, %v, want 2", documents, err)
-			}
-		})
 	}
 }

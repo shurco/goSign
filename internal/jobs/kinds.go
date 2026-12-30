@@ -1,11 +1,8 @@
 package jobs
 
 import (
-	"context"
-	"strconv"
 	"strings"
 	"time"
-	"uuid"
 )
 
 // The kinds of jobs and what is in their payloads. A payload names people and documents by id: the
@@ -16,8 +13,6 @@ const (
 	KindChangeEmail    = "auth.change_email"
 	KindEmailChanged   = "auth.email_changed"
 	KindInvite         = "org.invite"
-	KindMail           = "mail.send"
-	KindSMS            = "sms.send"
 	KindWebhookEvent   = "webhook.event"
 	KindWebhookDeliver = "webhook.deliver"
 	KindDocumentExpire = "document.expire"
@@ -79,33 +74,6 @@ type Invite struct {
 
 func (p Invite) DedupKey() string { return p.InvitationID }
 
-// Mail sends an email about a document to a signer. Template is one of mail.Names.
-type Mail struct {
-	oncePerMinute
-	OrgID    string `json:"org_id"`
-	Template string `json:"template"`
-	SignerID string `json:"signer_id"`
-	// NewAddressAt is set when the signer has just entered another address: that email is no
-	// repetition of the one before.
-	NewAddressAt time.Time `json:"new_address_at,omitzero"`
-}
-
-func (p Mail) DedupKey() string {
-	key := p.Template + ":" + p.SignerID
-	if !p.NewAddressAt.IsZero() {
-		key += ":" + strconv.FormatInt(p.NewAddressAt.UnixMicro(), 10)
-	}
-	return key
-}
-
-// SMS tells a signer that the document is finished, which happens once.
-type SMS struct {
-	OrgID    string `json:"org_id"`
-	SignerID string `json:"signer_id"`
-}
-
-func (p SMS) DedupKey() string { return p.SignerID }
-
 // WebhookEvent tells the webhooks of the organization what happened. Its job makes one
 // WebhookDelivery for each of them, so that a broken receiver neither delays nor repeats the others.
 type WebhookEvent struct {
@@ -114,13 +82,6 @@ type WebhookEvent struct {
 	Type       string         `json:"type"`
 	OccurredAt time.Time      `json:"occurred_at"`
 	Data       map[string]any `json:"data"` // goes to the receivers as it is
-}
-
-// EnqueueWebhookEvent adds an event that happens now. Call it in the transaction of the change.
-func EnqueueWebhookEvent(ctx context.Context, q Querier, orgID, eventType string, data map[string]any) error {
-	return Enqueue(ctx, q, KindWebhookEvent, WebhookEvent{
-		EventID: uuid.NewV4().String(), OrgID: orgID, Type: eventType, OccurredAt: time.Now(), Data: data,
-	}, time.Time{})
 }
 
 // WebhookDelivery sends an event to one webhook. Body is a string because the database changes the

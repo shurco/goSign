@@ -4,9 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
-
-	"github.com/shurco/gosign/internal/models"
 )
 
 func TestFillFields(t *testing.T) {
@@ -121,98 +118,6 @@ func TestMergeSignatures(t *testing.T) {
 				t.Errorf("MergeSignatures() result validation failed")
 			}
 		})
-	}
-}
-
-func TestAppendAuditTrail(t *testing.T) {
-	minimalPDF := buildTestPDF(t, 1, "")
-
-	tests := []struct {
-		name        string
-		basePDF     []byte
-		auditTrail  []byte
-		wantErr     bool
-		checkResult func([]byte) bool
-	}{
-		{
-			name:       "merge two valid PDFs",
-			basePDF:    minimalPDF,
-			auditTrail: minimalPDF,
-			wantErr:    false,
-			checkResult: func(result []byte) bool {
-				return len(result) > len(minimalPDF)
-			},
-		},
-		{
-			name:       "empty base PDF returns error",
-			basePDF:    []byte{},
-			auditTrail: minimalPDF,
-			wantErr:    true,
-		},
-		{
-			name:       "empty audit trail returns error",
-			basePDF:    minimalPDF,
-			auditTrail: []byte{},
-			wantErr:    true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result, err := AppendAuditTrail(tt.basePDF, tt.auditTrail)
-			if !assertErrorWants(t, err, tt.wantErr) {
-				return
-			}
-			if !tt.wantErr && tt.checkResult != nil && !tt.checkResult(result) {
-				t.Errorf("AppendAuditTrail() result validation failed")
-			}
-		})
-	}
-}
-
-func TestGenerateAuditTrail(t *testing.T) {
-	ts := time.Date(2024, 6, 1, 12, 0, 0, 0, time.UTC)
-	done := ts.Add(time.Hour)
-	sub := &models.Submission{ID: "sub-1", CreatedAt: ts}
-	signers := []*models.Submitter{
-		{Name: "Alice", Email: "a@example.com", CompletedAt: &done},
-	}
-	events := []*models.Event{
-		{Type: models.EventSubmissionCreated, CreatedAt: ts},
-	}
-
-	out, err := GenerateAuditTrail(GenerateAuditTrailInput{
-		Submission: sub,
-		Submitters: signers,
-		Events:     events,
-	})
-	if err != nil {
-		t.Fatalf("GenerateAuditTrail: %v", err)
-	}
-	assertPDFHeader(t, out)
-	if n := pageCountFromBytes(t, out); n < 1 {
-		t.Fatalf("expected ≥1 page, got %d", n)
-	}
-}
-
-func TestAssembleDocument(t *testing.T) {
-	base := buildTestPDF(t, 1, "")
-	pngHeader := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
-	ts := time.Date(2024, 1, 2, 15, 4, 5, 0, time.UTC)
-
-	out, err := AssembleDocument(base, []SignatureInfo{
-		{Page: 1, X: 10, Y: 10, Width: 20, Height: 20, ImageData: pngHeader},
-	}, GenerateAuditTrailInput{
-		Submission: &models.Submission{ID: "s1", CreatedAt: ts},
-		Submitters: []*models.Submitter{{Name: "Bob", Email: "b@example.com"}},
-		Events:     nil,
-	})
-	if err != nil {
-		t.Fatalf("AssembleDocument: %v", err)
-	}
-	assertPDFHeader(t, out)
-	if n := pageCountFromBytes(t, out); n < 2 {
-		t.Fatalf("expected at least base + audit pages, got %d", n)
 	}
 }
 

@@ -26,7 +26,7 @@ func TestRequests_Validated(t *testing.T) {
 		{http.MethodPost, "/v1/templates/folders", `{"name":""}`},
 		{http.MethodPost, "/v1/templates/from-file", `{"name":"New","type":"exe","file_base64":"AA=="}`},
 		{http.MethodPost, "/v1/templates/favorites", `{}`},
-		{http.MethodPost, "/v1/submissions/send", `{}`},
+		{http.MethodPost, "/v1/documents", `{}`},
 		{http.MethodPost, acceptPath, `{}`},
 	} {
 		app.assert(t, admin, r.method, r.path, r.body, http.StatusBadRequest, "validation_failed")

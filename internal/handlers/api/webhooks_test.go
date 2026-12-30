@@ -107,7 +107,7 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 			name:       "Create returns 201",
 			method:     http.MethodPost,
 			path:       "/settings/webhooks/",
-			body:       []byte(`{"url":"https://x","events":["submission.created"],"secret":"s"}`),
+			body:       []byte(`{"url":"https://x","events":["document.created"],"secret":"s"}`),
 			wantStatus: http.StatusCreated,
 			check: func(t *testing.T, body map[string]any) {
 				data := body["data"].(map[string]any)
@@ -186,7 +186,7 @@ func TestWebhookHandler_OrganizationIsolation(t *testing.T) {
 	// Webhook belongs to User1's organization.
 	owned := &models.Webhook{
 		URL:     "https://x",
-		Events:  []string{"submission.created"},
+		Events:  []string{"document.created"},
 		Enabled: true,
 	}
 	if err := store.CreateWebhook(t.Context(), testutil.User1.OrganizationID, owned); err != nil {

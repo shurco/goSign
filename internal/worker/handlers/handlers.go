@@ -25,8 +25,6 @@ func Register() {
 	jobs.Register(jobs.KindChangeEmail, handle(changeEmail))
 	jobs.Register(jobs.KindEmailChanged, handle(emailChanged))
 	jobs.Register(jobs.KindInvite, handle(invite))
-	jobs.Register(jobs.KindMail, handle(signerMail))
-	jobs.Register(jobs.KindSMS, handle(signerSMS))
 	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
 	jobs.Register(jobs.KindDocumentExpire, handle(documentExpire))
 	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))

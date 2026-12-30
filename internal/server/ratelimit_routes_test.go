@@ -36,7 +36,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"write:/server/settings:" + user, 10, []string{"PUT /v1/server/settings/smtp"}},
 	}
 	for _, prefix := range []string{
-		"/invitations/accept", "/documents", "/submissions", "/signing-links", "/submitters", "/templates", "/organizations", "/members",
+		"/invitations/accept", "/documents", "/signing-links", "/templates", "/organizations", "/members",
 		"/server/settings", "/server/jobs", "/settings", "/stats", "/events", "/users",
 	} {
 		limits = append(limits, struct {

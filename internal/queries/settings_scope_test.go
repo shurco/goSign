@@ -71,7 +71,7 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 			return len(l), err
 		},
 		"EnabledWebhooksForEvent": func(orgID string) (int, error) {
-			l, err := webhooks.EnabledWebhooksForEvent(t.Context(), orgID, "submission.completed")
+			l, err := webhooks.EnabledWebhooksForEvent(t.Context(), orgID, "document.completed")
 			return len(l), err
 		},
 		"List": func(orgID string) (int, error) { l, err := keys.List(t.Context(), orgID); return len(l), err },

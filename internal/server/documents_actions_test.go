@@ -114,6 +114,10 @@ func TestDocuments_Create(t *testing.T) {
 			t.Errorf("%s: %d %s, want %d %s", name, got.status, got.body, r.status, r.code)
 		}
 	}
+	rows := o.send(t, o.owner, http.MethodPost, "/v1/documents", `{"template_id":"`+o.template+`","signers":[`+linkSigner("ann", "")+`,`+linkSigner("bob", "b")+`]}`)
+	if rows.status != http.StatusBadRequest || !strings.Contains(rows.body, "Signers[1].Email must be a valid email") {
+		t.Errorf("wrong address: %d %s, want the row of the signer", rows.status, rows.body)
+	}
 	o.assertUnchanged(t, "refused documents", "", before)
 }
 
