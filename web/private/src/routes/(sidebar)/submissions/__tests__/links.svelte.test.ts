@@ -1,5 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/services/api";
 import Submissions from "../+page.svelte";
 
 // jsdom has no Web Animations API, which the modal transition uses
@@ -9,11 +10,13 @@ let signings: object[];
 let templates: object[] = [];
 let createdLinks: object[];
 let sent: { submitters: object[] }; // the last request that creates a submission
+let refusal: Error | undefined; // what the server says to it
 let reload: Promise<void> | undefined; // holds the list back after a submission was created
 
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/submissions") } }));
 vi.mock("$app/navigation", () => ({ goto: () => {} }));
-vi.mock("@/services/api", () => ({
+vi.mock("@/services/api", async (original) => ({
+  ...(await original<typeof import("@/services/api")>()),
   apiGet: async (path: string) => {
     if (path === "/signing-links") {
       await reload;
@@ -26,6 +29,9 @@ vi.mock("@/services/api", () => ({
   },
   apiPost: async (_path: string, body: typeof sent) => {
     sent = body;
+    if (refusal) {
+      throw refusal;
+    }
     return { data: { links: createdLinks } };
   }
 }));
@@ -59,6 +65,8 @@ async function open(links: object): Promise<HTMLButtonElement | null> {
 afterEach(() => {
   unmount(page);
   reload = undefined;
+  refusal = undefined;
+  vi.unstubAllGlobals();
 });
 
 it("shows the button with links", async () => {
@@ -92,19 +100,25 @@ it("offers the last changed template first", async () => {
   expect(options).toEqual(["Select a template", "Changed", "New", "Oldest"]);
 });
 
-it("shows the new links as the server gives them", async () => {
+const click = async (text: string): Promise<void> => {
+  [...document.querySelectorAll("button")].findLast((b) => b.textContent?.trim() === text)!.click();
+  await settle();
+};
+
+/** Opens the page and chooses the template of a new submission. */
+async function chooseTemplate(): Promise<void> {
   templates = [{ id: "t1", name: "Lease", updated_at: "2026-12-24T10:00:00Z" }];
-  createdLinks = [{ submitter_id: "s1", slug: "abc", direct_url: "https://app.example.com/s/abc" }];
-  const click = async (text: string) => {
-    [...document.querySelectorAll("button")].findLast((b) => b.textContent?.trim() === text)!.click();
-    await settle();
-  };
   await open({ submitters: [] });
   await click("New Submission");
   const template = document.querySelector("select")!;
   template.value = "t1";
   template.dispatchEvent(new Event("change", { bubbles: true }));
   await settle();
+}
+
+it("shows the new links as the server gives them", async () => {
+  createdLinks = [{ submitter_id: "s1", slug: "abc", direct_url: "https://app.example.com/s/abc" }];
+  await chooseTemplate();
   expect(document.body.textContent).toContain("First Party");
   reload = new Promise(() => {});
   await click("Save");
@@ -112,4 +126,14 @@ it("shows the new links as the server gives them", async () => {
   expect(document.querySelector<HTMLInputElement>("input[readonly]")?.value).toBe("https://app.example.com/s/abc");
   // The name of the role is not the name of a person.
   expect(sent.submitters).toEqual([{ name: "", email: "", phone: "" }]);
+});
+
+it("says why the server refuses a new submission", async () => {
+  const alert = vi.fn();
+  vi.stubGlobal("alert", alert);
+  refusal = new ApiError(422, "The form has faults", "form_invalid", { fields: { f1: "Sum has no options" } });
+  await chooseTemplate();
+  await click("Save");
+
+  expect(alert.mock.calls[0][0]).toContain("The form has faults\nSum has no options");
 });

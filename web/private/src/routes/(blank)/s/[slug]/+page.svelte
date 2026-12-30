@@ -113,6 +113,7 @@
   let agreed = $state(false);
   let formData = $state<Record<string, any>>({});
   let fieldErrors = $state<Record<string, string>>({});
+  let serverErrors = $state<Record<string, string>>({}); // by field, until the answer changes
   /** Single expanded form block (only this field shows input). Null = all collapsed. */
   let expandedFieldId = $state<string | null>(null);
   /** Signature IDs for fields with "with_signature_id" (generated when value is set). */
@@ -132,6 +133,7 @@
     if (expandedFieldId) {
       formData[expandedFieldId] = v;
       delete fieldErrors[expandedFieldId];
+      delete serverErrors[expandedFieldId];
       submitError = "";
     }
   }
@@ -191,48 +193,22 @@
     return visibleFields.find((f) => f.id === expandedFieldId) ?? null;
   });
 
-  const completedFieldsCount = $derived.by(() => {
-    return visibleFields.filter((field) => {
-      const value = formData[field.id];
-      if (!isRequired(field)) {
-        return true;
+  /** The errors that count now. One outlives the change that disables its field or lets it stay empty. */
+  const currentErrors = $derived.by(() => {
+    const errors: Record<string, string> = {};
+    for (const field of visibleFields) {
+      const text = serverErrors[field.id] ?? fieldErrors[field.id];
+      const mayBeEmpty = isEmpty(formData[field.id]) && !isRequired(field);
+      if (text && !mayBeEmpty && !fieldStates[field.id]?.disabled) {
+        errors[field.id] = text;
       }
-
-      // Special handling for image/file types
-      if (field.type === "image" || field.type === "file") {
-        // For image, value is base64 string (starts with "data:"); for file, filename string
-        return typeof value === "string" && value.trim() !== "";
-      }
-      // Signature, initials, stamp: value must be a non-empty data URL image
-      if (field.type === "signature" || field.type === "initials" || field.type === "stamp") {
-        return typeof value === "string" && value.trim() !== "" && value.startsWith("data:");
-      }
-
-      // Special handling for cells type - check if all cells are filled
-      if (field.type === "cells") {
-        const cellCount = getCellCount(field);
-        return typeof value === "string" && value.length === cellCount;
-      }
-
-      if (typeof value === "string") {
-        return value.trim() !== "";
-      }
-      if (Array.isArray(value)) {
-        return value.length > 0;
-      }
-      if (typeof value === "boolean") {
-        return value === true;
-      }
-      return value !== undefined && value !== null;
-    }).length;
+    }
+    return errors;
   });
 
-  /** An error outlives the change that hides or disables its field, and the signer cannot correct it there. */
-  function hasError(field: Field): boolean {
-    return !!fieldErrors[field.id] && !fieldStates[field.id]?.disabled;
-  }
-
-  const isFormValid = $derived(completedFieldsCount === visibleFields.length && !visibleFields.some(hasError));
+  const isFormValid = $derived(
+    filledFieldIds.length === visibleFields.length && Object.keys(currentErrors).length === 0
+  );
 
   // Sort documents by schema order (same as editor)
   const sortedDocuments = $derived.by(() => {
@@ -430,10 +406,10 @@
     return `${now.getFullYear()}-${month}-${day}`;
   }
 
-  /** Resolve template default (supports DocuSeal {{date}} placeholder). */
+  /** Resolve template default (supports DocuSeal {{date}} placeholder). An option can have spaces around it. */
   function resolveDefaultString(def: unknown): string {
-    const s = String(def ?? "").trim();
-    return s === "{{date}}" ? todayISO() : s;
+    const s = String(def ?? "");
+    return s.trim() === "{{date}}" ? todayISO() : s;
   }
 
   function initializeFormData(): void {
@@ -466,6 +442,7 @@
 
     formData = next;
     fieldErrors = {};
+    serverErrors = {};
   }
 
   function getFieldLabel(field: Field): string {
@@ -558,6 +535,10 @@
     const fieldNumber = sameTypeAndPartyFields.length + 1;
 
     return `${partyName} ${typeName} ${fieldNumber}`;
+  }
+
+  function isEmpty(value: unknown): boolean {
+    return value === undefined || value === null || value === false || String(value).trim() === "";
   }
 
   function isFieldFilled(field: Field): boolean {
@@ -843,9 +824,10 @@
     highlightTimeout = setTimeout(clearAllFieldHighlights, 2000);
   }
 
+  /** With no field open it starts at the end, as the next one starts at the beginning. */
   function getPrevUnfilledIndex(): number {
     const fields = visibleFields;
-    for (let i = currentFieldIndex - 1; i >= 0; i--) {
+    for (let i = (currentFieldIndex < 0 ? fields.length : currentFieldIndex) - 1; i >= 0; i--) {
       if (!isFieldFilled(fields[i])) {
         return i;
       }
@@ -1001,12 +983,14 @@
     const faults = { ...refusal.data?.fields };
     for (const field of visibleFields) {
       if (faults[field.id]) {
-        fieldErrors[field.id] = faults[field.id];
-        delete faults[field.id];
+        serverErrors[field.id] = faults[field.id];
+      }
+      if (currentErrors[field.id]) {
+        delete faults[field.id]; // the field shows it
       }
     }
     submitError = [refusal.message, ...Object.values(faults)].join(" ");
-    const first = visibleFields.find(hasError);
+    const first = visibleFields.find((field) => currentErrors[field.id]);
     if (first) {
       scrollToField(first.id);
     }
@@ -1458,7 +1442,7 @@
           allFields={visibleFields}
           {filledFieldIds}
           {fieldStates}
-          {fieldErrors}
+          fieldErrors={currentErrors}
           {signatureIds}
           {getFieldLabel}
           {getCellCount}

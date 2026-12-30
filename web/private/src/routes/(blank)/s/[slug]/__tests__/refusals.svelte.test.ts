@@ -152,6 +152,16 @@ it("shows the faults of the fields and keeps the form", async () => {
   expect(page.alert()).toContain("Unknown field");
   await vi.waitFor(() => expect(page.text()).toContain("Too short"));
   expect(document.querySelector('[aria-label="Note"]')).not.toBeNull();
+
+  // Only another answer can correct what the server refused.
+  const input = document.querySelector<HTMLInputElement>(".field-form-drawer input")!;
+  input.dispatchEvent(new FocusEvent("blur"));
+  flushSync();
+  expect(page.text()).toContain("Too short");
+  input.value = "hello world";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+  expect(page.text()).not.toContain("Too short");
 });
 
 it("uses the answers of earlier signers in conditions only", async () => {
