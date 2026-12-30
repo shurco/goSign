@@ -59,8 +59,8 @@ server {
 
     # No X-Frame-Options here: /embed/{slug} pages must be frameable
     # by customer sites (slug acts as the access token).
+    # No Referrer-Policy either: the backend sends no-referrer, and a second one would win.
     add_header X-Content-Type-Options "nosniff"                         always;
-    add_header Referrer-Policy        "strict-origin-when-cross-origin" always;
 
     location / { proxy_pass http://gosign_backend; }
 }

@@ -290,7 +290,15 @@ docker compose down -v
 docker compose up -d
 ```
 
-If the message names `webhook`, there are no documents in the way, only webhooks that wait for events with the old names `submission.*` and `submitter.*`. Nothing sends these any more. Delete the webhooks, start again and create them with the [new events](#webhooks):
+If the message names `webhook`, there are no documents in the way, only webhooks that wait for events with the old names `submission.*` and `submitter.*`. Nothing sends these any more. Write down where they lead:
+
+```bash
+docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
+SELECT organization_id, url, events FROM webhook WHERE events::text LIKE '%"submission.%' OR events::text LIKE '%"submitter.%';
+SQL
+```
+
+Then delete them, start again and create them with the [new events](#webhooks). The other webhooks stay:
 
 ```bash
 docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
@@ -380,7 +388,7 @@ These answers changed:
 | `GET /v1/public/sign/:slug` of a finished or declined document | Only the names, the status, the dates and the address of the finished document |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
-An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object.
+An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object. Only `POST /v1/documents` can be repeated, with an `id` that you choose.
 
 ### Back to the version before
 
@@ -675,15 +683,15 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
-| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once |
-| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft |
+| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment |
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
-| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is |
+| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
 | GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed |
 | GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
 | GET | `/v1/documents/:id/signers` | Signers and their states |
-| PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working |
+| PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working. A signer with `"delivery": "link"` gets no email with the new one: fetch it with `/link` and pass it on |
 | POST | `/v1/documents/:id/signers/:signer_id/link` | Get the link of a signer. The journal keeps who asked for it |
 
 ### Signing links
@@ -697,14 +705,14 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 
 ### Signer, no account needed
 
-The token is the last part of the link of a signer of `/v1/documents`. An unknown one gives the same `404` everywhere. In place of an answer a signer can get `409` (`not_your_turn`, `already_signed`, `completed`, `declined`) or `410` (`expired`, `voided`).
+The token is the last part of the link of a signer of `/v1/documents`. An unknown one gives the same `404` everywhere. In place of an answer a signer can get `409` (`not_your_turn`, `already_signed`, `completed`, `declined`) or `410` (`expired`, `voided`). A request over 6 MB gets `413`.
 
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/v1/sign/:token` | The document as this signer sees it. Before their turn only the title and the sender, after the end also their name and the date. Changes nothing |
 | POST | `/v1/sign/:token/open` | Mark the document as opened |
 | PUT | `/v1/sign/:token/draft` | Save the answers so far, `{"values": {"<field id>": ...}}` |
-| POST | `/v1/sign/:token/identify` | Set `name` and `email` if the sender did not know both. Emails the link if email is configured |
+| POST | `/v1/sign/:token/identify` | Set `name` and `email` if the sender did not know both. A new address gets the link if email is configured |
 | POST | `/v1/sign/:token/complete` | Sign with `values` and `consent`, the `version` and `locale` of the text that the signer saw. `422` names the wrong fields in `data.fields` |
 | POST | `/v1/sign/:token/decline` | Decline to sign, `reason` is optional. Closes the document for everybody |
 | GET | `/v1/sign/:token/file` | Finished PDF, or `409` until everybody has signed |
@@ -715,7 +723,7 @@ The links of `/v1/signing-links` use these:
 | --- | --- | --- |
 | GET | `/v1/public/sign/:slug` | Document, signer data and the text of the consent. Of a finished or declined one only the names, the status, the dates and the address of the finished document. 409 `not_your_turn` while others have to sign first, 410 `expired` or `voided` |
 | POST | `/v1/public/sign/:slug/open` | Mark the document as opened. 409 or 410 if the signer cannot sign it now |
-| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. Sends an email with the signing link if email is configured. |
+| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. A new address gets the signing link if email is configured |
 | POST | `/v1/public/sign/:slug/complete` | Sign: `fields` with the answers and `consent` with the `version` and `locale` of the text that the signer agreed to |
 | POST | `/v1/public/sign/:slug/decline` | Decline to sign |
 | GET | `/v1/public/sign/:slug/document` | Finished document |

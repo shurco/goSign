@@ -192,6 +192,8 @@ signer.resize('100%', '1000px');
 
 ## Events
 
+At the moment only `ready` arrives. The signing page sends none of the other events, so their callbacks never run. To learn what a signer has done, use a [webhook](../README.md#webhooks).
+
 ### ready
 Called when iframe is fully loaded and ready to work.
 
