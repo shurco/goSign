@@ -81,6 +81,24 @@ func TestNormalize_Sizes(t *testing.T) {
 	}
 }
 
+// A page without a MediaBox is of letter size and its CropBox can only cut it. PDFium copies such a page with the
+// CropBox as the MediaBox: the new page got the size of the CropBox, also one that is over the limit.
+// The words are compared with those of a page that names the letter size: poppler ignores a CropBox that is larger
+// than the page.
+func TestNormalize_NoMediaBox(t *testing.T) {
+	letter := shape(testpdf.Page{W: 612, H: 792, Crop: [4]float64{10, 20, 2000, 20_000}, Rotate: 90})
+	clean := normalize(t, bytes.Replace(letter, []byte("/MediaBox"), []byte("/NoBox___"), 1))
+	info, err := page.Inspect(t.Context(), testpdf.Engine(t), clean)
+	if want := (engine.Size{W: 772, H: 602}); err != nil || len(info.Pages) != 1 || info.Pages[0] != want {
+		t.Fatalf("pages = %v, %v, want one of %v", info.Pages, err, want)
+	}
+	want := testpdf.Words(t, normalize(t, letter))
+	if len(want) != 1 {
+		t.Fatalf("the page with a MediaBox has the words %+v, want one", want)
+	}
+	assertWords(t, testpdf.Words(t, clean), want)
+}
+
 func TestNormalize_KeepsFormValues(t *testing.T) {
 	data := testpdf.Form(testpdf.Field{Entries: "/FT /Tx /T (name) /V (JOHNVALUE)", Appearance: "BT /F1 12 Tf 2 5 Td (JOHNVALUE) Tj ET"}).Build()
 	clean := normalize(t, data)
