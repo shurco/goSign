@@ -805,7 +805,6 @@ web/private/             web app
 migrations/              SQL migrations (goose)
 fixtures/                test data
 docker/                  Dockerfiles and nginx configuration
-exp/                     certificate experiments, not part of the product
 scripts/                 development scripts
 ```
 
