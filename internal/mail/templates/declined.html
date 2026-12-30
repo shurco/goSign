@@ -1,0 +1,17 @@
+Subject: [[declined.subject]]
+
+{{define "content"}}
+<p>[[greeting]]</p>
+
+<p>[[declined.intro]]</p>
+
+{{if .SignerName}}
+<p>[[declined.signer]]</p>
+{{end}}
+
+{{if .Reason}}
+<p>[[declined.reason]]</p>
+{{end}}
+
+<p>[[document_closed]]</p>
+{{end}}

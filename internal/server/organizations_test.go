@@ -287,17 +287,15 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 
 	for _, signer := range doc.Links {
 		app.assert(t, auth{}, http.MethodGet, "/v1/public/sign/"+signer.Slug, "", http.StatusOK, "")
-		if got := app.sign(t, signer.Slug, "complete"); got.status != http.StatusOK {
-			t.Fatalf("sign: %d %s", got.status, got.body)
-		}
 	}
+	app.signAll(t, doc)
 	if got := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+doc.Links[0].Slug+"/document", ""); got.status != http.StatusOK || !strings.HasPrefix(got.body, "%PDF") {
 		t.Errorf("finished PDF: %d %.200s", got.status, got.body)
 	}
 
 	// The same event in an organization that is not archived shows that the webhooks work.
 	user := as(t, testutil.User2, live)
-	app.sign(t, app.newDocument(t, user, app.newSignable(t, user), 1).Links[0].Slug, "complete")
+	app.signAll(t, app.newDocument(t, user, app.newSignable(t, user), 1))
 	app.runWebhooks(t, 0)
 	receiver.assertPaths(t, "completed", "/"+live)
 }

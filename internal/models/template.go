@@ -36,7 +36,9 @@ type Template struct {
 	Author         *Author     `json:"author,omitempty"`
 	Submitters     []Submitter `json:"submitters"`
 	// SubmitterCount is only in the list of templates, which has no Submitters.
-	SubmitterCount int                    `json:"submitter_count,omitempty"`
+	SubmitterCount int `json:"submitter_count,omitempty"`
+	// UsageCount is how many documents were made from the template. It is only in the list too.
+	UsageCount     *int                   `json:"usage_count,omitempty"`
 	Fields         []Field                `json:"fields"`
 	Schema         []Schema               `json:"schema"`
 	Documents      []Document             `json:"documents"`
@@ -62,13 +64,6 @@ type Author struct {
 
 // SubmitterStatus represents signer status
 type SubmitterStatus string
-
-const (
-	SubmitterStatusPending   SubmitterStatus = "pending"
-	SubmitterStatusOpened    SubmitterStatus = "opened"
-	SubmitterStatusCompleted SubmitterStatus = "completed"
-	SubmitterStatusDeclined  SubmitterStatus = "declined"
-)
 
 // Submitter represents document signer
 type Submitter struct {

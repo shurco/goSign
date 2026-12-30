@@ -30,25 +30,12 @@ var brokenSettings = map[string]struct{ broken, repaired string }{
 func TestComplete_SettingsBroken(t *testing.T) {
 	for name, state := range brokenSettings {
 		t.Run(name, func(t *testing.T) {
+			useFixturePages(t)
 			app := newAccessApp(t)
+			doc := app.newContacts(t)
 			mail, sms := app.useMail(t), app.useSMS(t)
-			doc := app.newMailedDocument(t, models.SigningModeParallel)
-			app.exec(t, `UPDATE submitter SET phone = '+15550101' WHERE id = $1`, doc.Links[0].ID)
 			app.exec(t, state.broken)
-
-			log := testutil.CaptureLog(t)
-			for _, signer := range doc.Links {
-				if strings.Contains(log.String(), "queued anyway") {
-					t.Errorf("the log warns before the last signature: %s", log)
-				}
-				if got := app.sign(t, signer.Slug, "complete"); got.status != http.StatusOK {
-					t.Fatalf("complete: %d %s", got.status, got.body)
-				}
-			}
-
-			if got := strings.Count(log.String(), "queued anyway"); got != 1 {
-				t.Errorf("%d warnings, want one: %s", got, log)
-			}
+			app.signAll(t, doc)
 
 			app.exec(t, state.repaired)
 			mail.Up(t)
@@ -64,6 +51,7 @@ func TestComplete_SettingsBroken(t *testing.T) {
 func TestUpdateSigner_SettingsBroken(t *testing.T) {
 	for name, state := range brokenSettings {
 		t.Run(name, func(t *testing.T) {
+			useFixturePages(t)
 			app := newAccessApp(t)
 			mail := app.useMail(t)
 			doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
@@ -78,46 +66,15 @@ func TestUpdateSigner_SettingsBroken(t *testing.T) {
 	}
 }
 
-// Without a mail server and Twilio a finished document tells nobody. The log says so once.
-func TestComplete_LogsSkippedSigners(t *testing.T) {
-	app := newAccessApp(t)
-	log := testutil.CaptureLog(t)
-	doc := app.newMailedDocument(t, models.SigningModeParallel)
-	app.exec(t, `UPDATE submitter SET phone = '+15550101' WHERE id = $1`, doc.Links[0].ID)
-	for i, signer := range doc.Links {
-		if log.Len() != 0 {
-			t.Errorf("log before signature %d = %s", i, log)
-		}
-		app.sign(t, signer.Slug, "complete")
-	}
-
-	line := log.String()
-	if strings.Count(line, "\n") != 1 || !strings.Contains(line, doc.ID) || !strings.Contains(line, `"signers":3`) {
-		t.Errorf("log = %s, want one line with the document and three signers", line)
-	}
-	if strings.Contains(line, "@") || strings.Contains(line, "+1555") || strings.Contains(line, doc.Links[0].Slug) {
-		t.Errorf("log = %s, want no address and no link", line)
-	}
-
-	// Who has given no address expects no message.
-	log.Reset()
-	silent := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
-	app.exec(t, `UPDATE submitter SET email = NULL, phone = NULL WHERE submission_id = $1`, silent.ID)
-	for _, signer := range silent.Links {
-		app.sign(t, signer.Slug, "complete")
-	}
-	if log.Len() != 0 {
-		t.Errorf("log = %s, want nothing", log)
-	}
-}
-
 // "Not configured" sends the person to the administrator, who would find nothing wrong.
 func TestMailRequests_SettingsBroken(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	app.useMail(t)
 	admin := as(t, testutil.AdminUser, "")
-	doc := app.newMailedDocument(t, models.SigningModeParallel)
+	template := app.newContract(t, admin, "ann")
+	draft := app.newPaper(t, admin, template, false, mailSigner("ann"))
+	sent := app.newPaper(t, admin, template, true, mailSigner("ann"))
 	org := app.organization(t, models.OrganizationRoleMember)
 	requests := []struct {
 		sender     auth
@@ -126,9 +83,9 @@ func TestMailRequests_SettingsBroken(t *testing.T) {
 		{auth{}, "/v1/auth/signup", `{"email":"new@example.com","password":"SecureP@ss1","first_name":"A","last_name":"B"}`},
 		{auth{}, forgotPath, forgotBody(testutil.User1.Email)},
 		{as(t, testutil.User1, org), invitePath, inviteBody("a@example.com", "member")},
-		{admin, "/v1/submissions/send", sendBody(doc)},
-		{admin, "/v1/submitters/resend", resendBody(doc.Links[0])},
-		{admin, "/v1/submissions/bulk", `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A","email":"a@example.com"}]}`},
+		{admin, "/v1/documents", `{"template_id":"` + template + `","send":true,"signers":[` + mailSigner("ann") + `]}`},
+		{admin, "/v1/documents/" + draft.ID + "/send", ""},
+		{admin, "/v1/documents/" + sent.ID + "/remind", ""},
 	}
 	before := app.data(t, "")
 	for _, step := range []struct {
@@ -166,19 +123,11 @@ func TestMailReady_UnreadableSecret(t *testing.T) {
 func TestUpdateSigner_NewAddressWithinAMinute(t *testing.T) {
 	app := newAccessApp(t)
 	mail := app.useMail(t)
-	admin := as(t, testutil.AdminUser, "")
-	doc := app.newMailedDocument(t, models.SigningModeSequential)
-	app.assert(t, admin, http.MethodPost, "/v1/submissions/send", sendBody(doc), http.StatusOK, "")
-	mail.One(t, "0@example.com")
-	update := func(email string) {
-		t.Helper()
-		app.exec(t, `UPDATE submitter SET name = NULL WHERE id = $1`, doc.Links[0].ID)
-		app.assert(t, auth{}, http.MethodPost, "/v1/public/sign/"+doc.Links[0].Slug+"/update", `{"name":"Ann","email":"`+email+`"}`, http.StatusOK, "")
-	}
+	key := app.asKey(t, testutil.User1.OrganizationID)
+	doc := app.newLinks(t, key, app.newSignable(t, key), "", `{"email":"wrong@example.com"}`) // without a name both can be changed
+	mail.One(t, "wrong@example.com")
 
-	update("0@example.com")
-	app.assertRecipients(t, "the same address", mail.Run(t))
-	update("right@example.com")
+	app.assert(t, auth{}, http.MethodPost, "/v1/public/sign/"+doc.Links[0].Slug+"/update", `{"name":"Ann","email":"right@example.com"}`, http.StatusOK, "")
 	mail.One(t, "right@example.com")
 	if jobs := app.data(t, "")["job"]; strings.Contains(jobs, "@") {
 		t.Errorf("jobs = %s, want no address", jobs)

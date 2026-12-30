@@ -210,6 +210,8 @@ func TestStorageCheck_SavedSecretSameEndpoint(t *testing.T) {
 	if b.calls != calls || other.calls != 0 {
 		t.Error("a refused check called a storage")
 	}
+	form.Endpoint, form.KeyID, form.Secret = other.URL, "", "hidden-new" // saving takes the saved access key here
+	app.assertStorage(t, "new secret for another address", http.MethodPost, storageTest, form, "")
 	if app.settingsData(t) != before {
 		t.Error("a check changed the settings")
 	}

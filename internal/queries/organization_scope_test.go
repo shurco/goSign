@@ -139,20 +139,13 @@ func TestTemplateQueries_ForeignOrg(t *testing.T) {
 	if err := q.CreateTemplateFolder(t.Context(), owner, folder); err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
-	template, document, blob := newTemplate(t, q, owner, ""), uuid.NewString(), uuid.NewString()
-	err := NewSubmissionRepository(pool).CreateSubmission(t.Context(), owner, &models.Submission{
-		ID: document, TemplateID: template, CreatedAt: time.Now(), UpdatedAt: time.Now(),
-	})
-	if err != nil {
-		t.Fatalf("create document: %v", err)
-	}
+	template, blob := newTemplate(t, q, owner, ""), uuid.NewString()
 	if err := q.CreateStorageBlob(t.Context(), blob, "0.jpg", "image/jpeg", 1, nil); err != nil {
 		t.Fatalf("create blob: %v", err)
 	}
 
 	calls := map[string]func(orgID string) error{
-		"Template":              func(orgID string) error { _, err := q.Template(t.Context(), orgID, template); return err },
-		"TemplateForSubmission": func(orgID string) error { _, err := q.TemplateForSubmission(t.Context(), orgID, document); return err },
+		"Template": func(orgID string) error { _, err := q.Template(t.Context(), orgID, template); return err },
 		"UpdateTemplatePatch": func(orgID string) error {
 			return q.UpdateTemplatePatch(t.Context(), orgID, template, TemplateUpdatePatch{Name: new("Renamed")})
 		},
@@ -203,52 +196,6 @@ func TestTemplateQueries_EmptyOrganization(t *testing.T) {
 	folder := &models.TemplateFolder{ID: uuid.NewString(), Name: "Lost"}
 	if err := q.CreateTemplateFolder(t.Context(), "", folder); err == nil {
 		t.Error("a folder was created without an organization")
-	}
-}
-
-func TestCreateSubmission_Organization(t *testing.T) {
-	pool := testutil.NewTestDB(t)
-	acme := newOrganization(t, pool, testutil.User1.ID)
-	template := newTemplate(t, &TemplateQueries{Pool: pool}, acme, "")
-	archived := newTemplate(t, &TemplateQueries{Pool: pool}, acme, "")
-	if _, err := pool.Exec(t.Context(), `UPDATE template SET archived_at = now() WHERE id = $1`, archived); err != nil {
-		t.Fatalf("archive template: %v", err)
-	}
-	repo := NewSubmissionRepository(pool)
-
-	for _, tt := range []struct {
-		name, template, orgID, author string
-		want                          bool
-	}{
-		{"own template", template, acme, testutil.User1.ID, true},
-		{"no author", template, acme, "", true},
-		{"foreign template", template, testutil.User2.OrganizationID, testutil.User2.ID, false},
-		{"the author does not choose the organization", template, testutil.User2.OrganizationID, testutil.User1.ID, false},
-		{"unknown template", uuid.NewString(), acme, testutil.User1.ID, false},
-		{"archived template", archived, acme, testutil.User1.ID, false},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			id := uuid.NewString()
-			err := repo.CreateSubmission(t.Context(), tt.orgID, &models.Submission{
-				ID: id, TemplateID: tt.template, CreatedByID: tt.author, CreatedAt: time.Now(), UpdatedAt: time.Now(),
-			})
-			if !tt.want {
-				if !errors.Is(err, pgx.ErrNoRows) {
-					t.Errorf("create submission: %v, want pgx.ErrNoRows", err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("create submission: %v", err)
-			}
-			got, err := repo.GetSubmission(t.Context(), tt.orgID, id)
-			if err != nil {
-				t.Fatalf("get submission: %v", err)
-			}
-			if got.OrganizationID != tt.orgID || got.CreatedByID != tt.author {
-				t.Errorf("organization = %s, author = %q, want %s, %q", got.OrganizationID, got.CreatedByID, tt.orgID, tt.author)
-			}
-		})
 	}
 }
 

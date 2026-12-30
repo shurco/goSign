@@ -1,0 +1,147 @@
+// Package signing is the only code that changes a document: it creates and sends it, lets
+// people sign it and ends it. Every step is written to the journal of the document.
+//
+// The journal is a chain: each event has a hash over its text and over the hash of the event
+// before it, and VerifyChain compares the chain with the document. Until a document is completed
+// this finds a change made in the database past the application, but not one by the owner of the
+// server, who can calculate the whole chain again. The hash printed on the page of signatures and
+// the seal of the file will fix it from that moment on.
+//
+// The end of a journal can be cut without a trace if the events there changed no state, as
+// signer.notified or signer.link_issued.
+//
+// VerifyChain compares the form, the signers with their roles and order, the answers, the consents and
+// the states. It does not compare the other columns: title, message and deadline of the document, and
+// name, address, IP address, place and times of a signer. The columns are the last state for lists and
+// emails. Evidence is what the events say, except for the message, the deadline and the place, which
+// no event has.
+package signing
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+// States of a document.
+const (
+	DocumentDraft     = "draft"
+	DocumentSent      = "sent"
+	DocumentCompleted = "completed"
+	DocumentDeclined  = "declined"
+	DocumentExpired   = "expired"
+	DocumentVoided    = "voided"
+)
+
+// States of a signer. They stay as they are when the document is closed.
+const (
+	SignerWaiting  = "waiting"
+	SignerInvited  = "invited"
+	SignerOpened   = "opened"
+	SignerSigned   = "signed"
+	SignerDeclined = "declined"
+)
+
+// Events that also go to webhooks.
+const (
+	EventDocumentCreated   = "document.created"
+	EventDocumentSent      = "document.sent"
+	EventDocumentCompleted = "document.completed"
+	EventDocumentDeclined  = "document.declined"
+	EventDocumentExpired   = "document.expired"
+	EventDocumentVoided    = "document.voided"
+	EventSignerOpened      = "signer.opened"
+	EventSignerSigned      = "signer.signed"
+	EventSignerDeclined    = "signer.declined"
+)
+
+// WebhookEvents are the events above.
+var WebhookEvents = []string{
+	EventDocumentCreated, EventDocumentSent, EventDocumentCompleted, EventDocumentDeclined, EventDocumentExpired,
+	EventDocumentVoided, EventSignerOpened, EventSignerSigned, EventSignerDeclined,
+}
+
+// Events that stay in the journal.
+const (
+	EventSignerInvited    = "signer.invited"  // the turn of the signer has come, or another person has got the place
+	EventSignerNotified   = "signer.notified" // the mail server took the email
+	EventSignerReminded   = "signer.reminded"
+	EventSignerChanged    = "signer.changed"
+	EventSignerLinkIssued = "signer.link_issued"
+)
+
+var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Document not found")
+
+// Options are what the service needs from the program around it.
+type Options struct {
+	AppURL string           // where every link leads, never the address of a request
+	Now    func() time.Time // time.Now if nil
+	// PageHash gives the SHA-256 of the file of a page, for Create and Send. The error is
+	// fs.ErrNotExist if there is no such file, also for an id that cannot be the id of a file.
+	PageHash func(ctx context.Context, fileID string) ([]byte, error)
+}
+
+// Service changes documents.
+type Service struct {
+	pool *pgxpool.Pool
+	opts Options
+}
+
+// New creates the service.
+func New(pool *pgxpool.Pool, o Options) *Service {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	return &Service{pool: pool, opts: o}
+}
+
+// Meta is where a request came from.
+type Meta struct{ IP, UserAgent, Location string }
+
+// MetaOf is where this request came from.
+func MetaOf(c fiber.Ctx) Meta { return Meta{IP: c.IP(), UserAgent: c.Get(fiber.HeaderUserAgent)} }
+
+// maxMeta is the longest text of Meta in bytes.
+const maxMeta = 512
+
+// clean makes the texts fit for the database: a client can send any bytes in a header, and
+// PostgreSQL refuses some of them.
+func (m Meta) clean() Meta {
+	for _, text := range []*string{&m.IP, &m.UserAgent, &m.Location} {
+		valid := strings.ToValidUTF8(strings.ReplaceAll(*text, "\x00", ""), "")
+		*text = strings.ToValidUTF8(valid[:min(len(valid), maxMeta)], "")
+	}
+	return m
+}
+
+// maxReason is the longest reason of a refusal in characters: it stays in the journal for good.
+const maxReason = 1000
+
+// cleanReason checks why somebody declines or withdraws a document.
+func cleanReason(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if utf8.RuneCountInString(text) > maxReason || strings.ContainsRune(text, 0) {
+		return "", fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("The reason is longer than %d characters or has a character that cannot be stored", maxReason))
+	}
+	return text, nil
+}
+
+// notFound turns the errors for a missing row, and for an id that is not a UUID, into a 404. It is only
+// for a query that looks for ids: PostgreSQL has the same code for broken JSON and other values.
+func notFound(err error) error {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	if errors.Is(err, pgx.ErrNoRows) || ok && pgErr.Code == "22P02" {
+		return errNotFound
+	}
+	return err
+}

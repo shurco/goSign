@@ -80,16 +80,22 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/templates/favorites/{template}", authz.ProfileManage, ""},
 
 	// Documents and signers.
+	{http.MethodGet, "/v1/documents", authz.DocumentRead, ""},
+	{http.MethodPost, "/v1/documents", authz.DocumentWrite, `{"template_id":"{template}","signers":[{"role_id":"first","name":"New","delivery":"link"}]}`},
+	{http.MethodGet, "/v1/documents/{document}", authz.DocumentRead, ""},
+	{http.MethodPatch, "/v1/documents/{draft}", authz.DocumentWrite, `{"title":"New"}`},
+	{http.MethodPost, "/v1/documents/{draft}/send", authz.DocumentWrite, ""},
+	{http.MethodPost, "/v1/documents/{document}/void", authz.DocumentWrite, `{"reason":"New"}`},
+	{http.MethodPost, "/v1/documents/{document}/remind", authz.DocumentWrite, `{"signer_ids":["{signer}"]}`},
+	{http.MethodGet, "/v1/documents/{document}/file", authz.DocumentRead, ""},
+	{http.MethodGet, "/v1/documents/{document}/events", authz.DocumentRead, ""},
+	{http.MethodGet, "/v1/documents/{document}/signers", authz.DocumentRead, ""},
+	{http.MethodPatch, "/v1/documents/{document}/signers/{signer}", authz.DocumentWrite, `{"name":"New","email":"new@example.com"}`},
+	{http.MethodPost, "/v1/documents/{document}/signers/{signer}/link", authz.DocumentWrite, ""},
 	{http.MethodGet, "/v1/signing-links", authz.DocumentRead, ""},
 	{http.MethodPost, "/v1/signing-links", authz.DocumentWrite, `{"template_id":"{template}","submitters":[{"name":"New"}]}`},
 	{http.MethodGet, "/v1/signing-links/{document}", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/signing-links/{document}/document", authz.DocumentRead, ""},
-	{http.MethodGet, "/v1/submissions/{document}", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/submissions/send", authz.DocumentWrite, `{"submission_id":"{document}"}`},
-	{http.MethodPost, "/v1/submissions/bulk", authz.DocumentWrite, `{"template_id":"{template}","signing_mode":"parallel","submitters":[{"name":"New"}]}`},
-	{http.MethodPost, "/v1/submissions/expire", authz.DocumentWrite, `{"submission_id":"{document}"}`},
-	{http.MethodGet, "/v1/submitters/{signer}", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/submitters/resend", authz.DocumentWrite, `{"submitter_id":"{signer}"}`},
 	{http.MethodGet, "/v1/stats", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/events", authz.DocumentRead, ""},
 
@@ -129,7 +135,8 @@ var privateRoutes = []route{
 // refusedByEnvironment is the answer of a route that the tests cannot serve: it comes after
 // every check of the request, so the request is a valid one.
 var refusedByEnvironment = map[string]string{
-	"GET /v1/signing-links/{document}/document":     "Submission not completed yet",   // TestDocuments_KeyGetsFinishedPDF has a finished one
+	"GET /v1/documents/{document}/file":             "file_not_ready",                 // TestDocuments_File has a finished one
+	"GET /v1/signing-links/{document}/document":     "file_not_ready",                 // the same builder
 	"POST /v1/server/settings/email/test":           "Failed to send test email",      // no mail server
 	"POST /v1/server/settings/sms/test":             "SMS provider is not configured", // no account
 	"POST /v1/server/settings/geolocation/download": "Worker is not available",
@@ -156,15 +163,21 @@ var publicRoutes = map[string]string{
 	"POST /v1/invitations/preview": "the token from the email is the proof, the person may have no account",
 	"POST /v1/verify/pdf":          "checks the file of the sender and reads nothing of ours",
 
-	"GET /v1/public/sign/{slug}":             "a signer has no account, the slug is the proof",
-	"POST /v1/public/sign/{slug}/open":       "a signer has no account, the slug is the proof",
-	"POST /v1/public/sign/{slug}/update":     "a signer has no account, the slug is the proof",
-	"POST /v1/public/sign/{slug}/complete":   "a signer has no account, the slug is the proof",
-	"POST /v1/public/sign/{slug}/decline":    "a signer has no account, the slug is the proof",
-	"GET /v1/public/sign/{slug}/document":    "a signer has no account, the slug is the proof",
-	"GET /v1/public/sign/{slug}/certificate": "a signer has no account, the slug is the proof",
-	"GET /embed/{slug}":                      "the signing page inside a customer's site",
-	"GET /embed/{slug}/config":               "the signing page inside a customer's site",
+	"GET /v1/public/sign/{token}":           "a signer has no account, the token is the proof",
+	"POST /v1/public/sign/{token}/open":     "a signer has no account, the token is the proof",
+	"POST /v1/public/sign/{token}/update":   "a signer has no account, the token is the proof",
+	"POST /v1/public/sign/{token}/complete": "a signer has no account, the token is the proof",
+	"POST /v1/public/sign/{token}/decline":  "a signer has no account, the token is the proof",
+	"GET /v1/public/sign/{token}/document":  "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}":                  "a signer has no account, the token is the proof",
+	"PUT /v1/sign/{token}/draft":            "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/identify":        "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/open":            "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/complete":        "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/decline":         "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}/file":             "a signer has no account, the token is the proof",
+	"GET /embed/{slug}":                     "the signing page inside a customer's site",
+	"GET /embed/{slug}/config":              "the signing page inside a customer's site",
 
 	"USE /drive/pages":   "open for now: who knows the id of a page can read it",
 	"USE /drive/signed":  "open for now: who knows the name of a file can read it",

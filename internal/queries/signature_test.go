@@ -40,8 +40,6 @@ var noOrganization = map[string][]string{
 	},
 	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
 	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
-	"a signer has only the slug of the link":     {"SubmissionRepository.GetSubmitterBySlug"},
-	"the methods of its repository take it":      {"SubmissionRepository.InTx"},
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",

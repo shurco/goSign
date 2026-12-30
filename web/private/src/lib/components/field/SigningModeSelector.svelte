@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { SigningMode } from "@/models";
   import ButtonGroup from "@/components/ui/ButtonGroup.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import { t } from "@/i18n/index.svelte";
+
+  type SigningMode = "sequential" | "parallel";
 
   interface SigningModeOption {
     value: SigningMode;

@@ -1,0 +1,279 @@
+package api
+
+import (
+	"encoding/json/v2"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+// documentRequest is a whole draft. signing checks it.
+type documentRequest struct {
+	TemplateID string                `json:"template_id"`
+	Form       *docform.Form         `json:"form"` // instead of a template
+	Title      string                `json:"title"`
+	Message    string                `json:"message"`
+	Locale     string                `json:"locale"`
+	ExpiresAt  *time.Time            `json:"expires_at"`
+	Signers    []signing.SignerInput `json:"signers"`
+}
+
+type createDocumentRequest struct {
+	documentRequest
+	ID   string `json:"id"` // a UUID that the client has made, for a request that can be repeated
+	Send bool   `json:"send"`
+}
+
+func (r documentRequest) input() signing.CreateInput {
+	return signing.CreateInput{
+		TemplateID: r.TemplateID, Form: r.Form, Title: r.Title, Message: r.Message, Locale: r.Locale, ExpiresAt: r.ExpiresAt,
+		Signers: r.Signers,
+	}
+}
+
+// patchOf puts the body of a request over a draft. What the body does not name stays, null clears it,
+// and a list of signers replaces the old one.
+func patchOf(draft *signing.Document, body []byte) (signing.CreateInput, error) {
+	// The own form is not here, or a new one would be mixed with it.
+	request := documentRequest{
+		TemplateID: draft.TemplateID, Title: draft.Title, Message: draft.Message, Locale: draft.Locale, ExpiresAt: draft.ExpiresAt,
+	}
+	for _, s := range draft.Signers {
+		request.Signers = append(request.Signers, signing.SignerInput{
+			RoleID: s.RoleID, Name: s.Name, Email: s.Email, Phone: s.Phone, Delivery: s.Delivery, Position: s.Position,
+		})
+	}
+	// Version 2, because version 1 ignores null for a text and mixes new signers with the old ones.
+	if err := json.Unmarshal(body, &request); err != nil {
+		return signing.CreateInput{}, fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+
+	switch {
+	case request.Form != nil && request.TemplateID == draft.TemplateID:
+		request.TemplateID = "" // the form takes the place of the template
+	case request.Form == nil && request.TemplateID == "":
+		request.Form = draft.Form
+	}
+	return request.input(), nil
+}
+
+// answer returns the document as it is after a change.
+func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
+	document, err := h.service.Document(c.Context(), authz.From(c).OrgID, id)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "document", newDocumentAnswer(document))
+}
+
+// Create makes a document
+// @Summary Create a document
+// @Description Makes a draft from a template or from a form. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
+// @Tags documents
+// @Accept json
+// @Produce json
+// @Param body body createDocumentRequest true "Document"
+// @Success 201 {object} documentAnswer
+// @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any "The organization has no such template"
+// @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key"
+// @Failure 503 {object} map[string]any "Email is not configured"
+// @Router /v1/documents [post]
+func (h *DocumentHandler) Create(c fiber.Ctx) error {
+	var request createDocumentRequest
+	if err := webutil.BindJSON(c, &request); err != nil {
+		return err
+	}
+	in := request.input()
+	in.ID, in.Send = request.ID, request.Send
+	document, err := h.service.Create(c.Context(), authz.From(c), in, signing.MetaOf(c))
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusCreated, "document", newDocumentAnswer(document))
+}
+
+// Update changes a draft
+// @Summary Change a draft
+// @Description What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent cannot be changed.
+// @Tags documents
+// @Accept json
+// @Produce json
+// @Param id path string true "Document ID"
+// @Param body body documentRequest true "What to change"
+// @Success 200 {object} documentAnswer
+// @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any "already_sent, or draft_changed: somebody has changed the draft at the same moment"
+// @Router /v1/documents/{id} [patch]
+func (h *DocumentHandler) Update(c fiber.Ctx) error {
+	draft, err := h.document(c)
+	if err != nil {
+		return err
+	}
+	in, err := patchOf(draft, c.Body())
+	if err != nil {
+		return err
+	}
+	updated, err := h.service.UpdateDraft(c.Context(), authz.From(c), draft, in)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "document", newDocumentAnswer(updated))
+}
+
+// Send sends a draft
+// @Summary Send a draft
+// @Description Copies the form, so that later changes of the template do not matter, and invites the first signers.
+// @Tags documents
+// @Produce json
+// @Param id path string true "Document ID"
+// @Success 200 {object} documentAnswer
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
+// @Failure 422 {object} map[string]any "fields_invalid: what is missing"
+// @Failure 503 {object} map[string]any "Email is not configured"
+// @Router /v1/documents/{id}/send [post]
+func (h *DocumentHandler) Send(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	if err := h.service.Send(c.Context(), authz.From(c), id, signing.MetaOf(c)); err != nil {
+		return err
+	}
+	return h.answer(c, id)
+}
+
+type voidRequest struct {
+	Reason string `json:"reason"`
+}
+
+// Void withdraws a document
+// @Summary Withdraw a document
+// @Description Nobody can sign it any more. A document that was sent needs a reason, a draft does not.
+// @Tags documents
+// @Accept json
+// @Produce json
+// @Param id path string true "Document ID"
+// @Param body body voidRequest false "Reason, at most 1000 characters"
+// @Success 200 {object} documentAnswer
+// @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
+// @Failure 410 {object} map[string]any
+// @Router /v1/documents/{id}/void [post]
+func (h *DocumentHandler) Void(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	var request voidRequest
+	if err := webutil.BindOptionalJSON(c, &request); err != nil {
+		return err
+	}
+	if err := h.service.Void(c.Context(), authz.From(c), id, request.Reason, signing.MetaOf(c)); err != nil {
+		return err
+	}
+	return h.answer(c, id)
+}
+
+type remindRequest struct {
+	SignerIDs []string `json:"signer_ids"`
+}
+
+// Remind asks signers again
+// @Summary Remind signers
+// @Description Emails the link again. Without signer_ids everybody gets it whose turn it is and who gets emails. If one of the signers cannot be reminded now, nobody is. The next reminder is possible after 5 minutes.
+// @Tags documents
+// @Accept json
+// @Produce json
+// @Param id path string true "Document ID"
+// @Param body body remindRequest false "Signers"
+// @Success 200 {object} documentAnswer
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
+// @Failure 410 {object} map[string]any
+// @Failure 429 {object} map[string]any "too_soon"
+// @Failure 503 {object} map[string]any "Email is not configured"
+// @Router /v1/documents/{id}/remind [post]
+func (h *DocumentHandler) Remind(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	var request remindRequest
+	if err := webutil.BindOptionalJSON(c, &request); err != nil {
+		return err
+	}
+	if err := h.service.Remind(c.Context(), authz.From(c), id, request.SignerIDs, signing.MetaOf(c)); err != nil {
+		return err
+	}
+	return h.answer(c, id)
+}
+
+type updateSignerRequest struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// UpdateSigner changes the name and the address of a signer
+// @Summary Correct a signer
+// @Description Changes the name and the email address of a signer of a document that was sent. The old link stops working. A signer with the delivery email gets a new invitation when it is their turn. With the delivery link the sender has to ask for the new link and pass it on. The signers of a draft change with the draft.
+// @Tags documents
+// @Accept json
+// @Produce json
+// @Param id path string true "Document ID"
+// @Param signer_id path string true "Signer ID"
+// @Param body body updateSignerRequest true "Name and address, both are required"
+// @Success 200 {object} signerAnswer
+// @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any
+// @Failure 410 {object} map[string]any
+// @Router /v1/documents/{id}/signers/{signer_id} [patch]
+func (h *DocumentHandler) UpdateSigner(c fiber.Ctx) error {
+	signer, err := h.signer(c)
+	if err != nil {
+		return err
+	}
+	var request updateSignerRequest
+	if err := webutil.BindJSON(c, &request); err != nil {
+		return err
+	}
+	if err := h.service.UpdateSigner(c.Context(), authz.From(c), signer.ID, request.Name, request.Email, signing.MetaOf(c)); err != nil {
+		return err
+	}
+	if signer, err = h.signer(c); err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "signer", newSignerAnswer(signer))
+}
+
+// Link gives the link of a signer
+// @Summary Get the link of a signer
+// @Description Returns the address where the signer signs. Whoever has it can sign, so the journal keeps who asked for it.
+// @Tags documents
+// @Produce json
+// @Param id path string true "Document ID"
+// @Param signer_id path string true "Signer ID"
+// @Success 200 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any "The document is not sent yet"
+// @Router /v1/documents/{id}/signers/{signer_id}/link [post]
+func (h *DocumentHandler) Link(c fiber.Ctx) error {
+	signer, err := h.signer(c)
+	if err != nil {
+		return err
+	}
+	link, err := h.service.Link(c.Context(), authz.From(c), signer.ID, signing.MetaOf(c))
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "link", map[string]any{"link": link})
+}

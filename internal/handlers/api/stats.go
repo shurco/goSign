@@ -2,97 +2,34 @@ package api
 
 import (
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 // StatsHandler handles statistics requests
 type StatsHandler struct {
-	pool *pgxpool.Pool
+	documents *queries.DocumentQueries
 }
 
 // NewStatsHandler creates new stats handler
-func NewStatsHandler(pool *pgxpool.Pool) *StatsHandler {
-	return &StatsHandler{pool: pool}
+func NewStatsHandler(documents *queries.DocumentQueries) *StatsHandler {
+	return &StatsHandler{documents: documents}
 }
 
 // Get returns dashboard statistics
 // @Summary Get dashboard statistics
-// @Description Returns dashboard statistics of the organization (submission counts by status, templates, and submitters).
+// @Description Returns the numbers of the organization: documents by status, templates and signers. Drafts are not counted. total_submissions also has the documents that were declined, expired or voided.
 // @Tags stats
 // @Produce json
-// @Success 200 {object} map[string]any
+// @Success 200 {object} queries.DocumentStats
 // @Router /v1/stats [get]
 func (h *StatsHandler) Get(c fiber.Ctx) error {
-	if h.pool == nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Stats service not initialized", nil)
-	}
-
-	var (
-		totalSubmissions      int
-		pendingSubmissions    int
-		inProgressSubmissions int
-		completedSubmissions  int
-		totalTemplates        int
-		totalSubmitters       int
-	)
-
-	// KISS: derive submission status from submitter statuses.
-	// This keeps logic consistent with the /v1/signing-links list.
-	err := h.pool.QueryRow(c.Context(), `
-		WITH own_submissions AS (
-			SELECT id
-			FROM submission
-			WHERE organization_id = $1
-		),
-		per_submission AS (
-			SELECT
-				os.id AS submission_id,
-				CASE
-					WHEN bool_and(COALESCE(s.status, 'pending') = 'completed') THEN 'completed'
-					WHEN bool_or(COALESCE(s.status, 'pending') = 'declined') THEN 'declined'
-					WHEN bool_or(COALESCE(s.status, 'pending') = 'opened')
-						OR sum(CASE WHEN COALESCE(s.status, 'pending') = 'completed' THEN 1 ELSE 0 END) > 0
-						THEN 'in_progress'
-					ELSE 'pending'
-				END AS status
-			FROM own_submissions os
-			JOIN submitter s ON s.submission_id = os.id
-			GROUP BY os.id
-		)
-		SELECT
-			(SELECT count(*) FROM per_submission)::int AS total_submissions,
-			(SELECT count(*) FROM per_submission WHERE status = 'pending')::int AS pending_submissions,
-			(SELECT count(*) FROM per_submission WHERE status = 'in_progress')::int AS in_progress_submissions,
-			(SELECT count(*) FROM per_submission WHERE status = 'completed')::int AS completed_submissions,
-			(SELECT count(*) FROM template WHERE organization_id = $1 AND archived_at IS NULL)::int AS total_templates,
-			(SELECT count(*)
-			 FROM submitter s
-			 JOIN own_submissions os ON os.id = s.submission_id
-			)::int AS total_submitters
-	`, authz.From(c).OrgID).Scan(
-		&totalSubmissions,
-		&pendingSubmissions,
-		&inProgressSubmissions,
-		&completedSubmissions,
-		&totalTemplates,
-		&totalSubmitters,
-	)
+	stats, err := h.documents.Stats(c.Context(), authz.From(c).OrgID)
 	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to load stats", nil)
+		return err
 	}
-
-	stats := map[string]any{
-		"total_submissions":       totalSubmissions,
-		"pending_submissions":     pendingSubmissions,
-		"in_progress_submissions": inProgressSubmissions,
-		"completed_submissions":   completedSubmissions,
-		"total_templates":         totalTemplates,
-		"total_submitters":        totalSubmitters,
-	}
-
 	return webutil.Response(c, fiber.StatusOK, "Stats retrieved", stats)
 }
 

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -21,7 +21,7 @@ import (
 func TestWebhook_SurvivesRestart(t *testing.T) {
 	receiver, app := useReceiver(t), newAccessApp(t)
 	app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/a")
-	submission := app.finishDocument(t)
+	document := app.finishDocument(t)
 	receiver.assertPaths(t, "without a worker")
 
 	app.runWebhooks(t, 0)
@@ -34,8 +34,8 @@ func TestWebhook_SurvivesRestart(t *testing.T) {
 	if err := json.Unmarshal([]byte(first.Body), &body); err != nil {
 		t.Fatalf("body %s: %v", first.Body, err)
 	}
-	if body.Type != models.EventSubmissionCompleted || body.Data["submission_id"] != submission || body.Timestamp.IsZero() || body.ID == "" || body.ID != first.ID {
-		t.Errorf("delivery = %+v, want the event of %s with one id in the body and the header", first, submission)
+	if body.Type != signing.EventDocumentCompleted || body.Data["document_id"] != document || body.Timestamp.IsZero() || body.ID == "" || body.ID != first.ID {
+		t.Errorf("delivery = %+v, want the event of %s with one id in the body and the header", first, document)
 	}
 
 	app.exec(t, `UPDATE job SET status = 'running', locked_until = now() - interval '1 second', finished_at = NULL WHERE kind = 'webhook.deliver'`)
@@ -49,14 +49,14 @@ func TestWebhook_SurvivesRestart(t *testing.T) {
 func TestWebhook_SameTransaction(t *testing.T) {
 	app := newAccessApp(t)
 	app.useMail(t)
-	doc := app.newMailedDocument(t, models.SigningModeParallel)
-	for _, signer := range doc.Links[1:] {
-		app.sign(t, signer.Slug, "complete")
-	}
-	app.exec(t, `ALTER TABLE job ADD CONSTRAINT refuse CHECK (kind <> 'webhook.event')`)
+	user := as(t, testutil.User1, "")
+	template := app.newSignable(t, user)
+	draft := app.newPaper(t, user, template, false, mailSigner("first"))
+	doc := app.newDocument(t, user, template, 1)
+	app.exec(t, `ALTER TABLE job ADD CONSTRAINT refuse CHECK (kind <> 'webhook.event') NOT VALID`)
 	before := app.documentData(t)
 
-	if got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/submissions/send", sendBody(doc)); got.status != http.StatusInternalServerError {
+	if got := app.send(t, user, http.MethodPost, "/v1/documents/"+draft.ID+"/send", ""); got.status != http.StatusInternalServerError {
 		t.Errorf("send: %d %s, want 500", got.status, got.body)
 	}
 	if got := app.sign(t, doc.Links[0].Slug, "complete"); got.status != http.StatusInternalServerError {
@@ -72,14 +72,14 @@ func TestWebhook_SameTransaction(t *testing.T) {
 func TestWebhook_OneDeliveryPerHook(t *testing.T) {
 	receiver, app := useReceiver(t), newAccessApp(t)
 	org := testutil.User1.OrganizationID
-	app.addWebhook(t, org, receiver.URL+"/all")
-	app.addWebhook(t, org, receiver.URL+"/broken", "submission.created", models.EventSubmissionCompleted)
-	app.addWebhook(t, org, receiver.URL+"/other", "submission.created")
+	app.addWebhook(t, org, receiver.URL+"/all", "*")
+	app.addWebhook(t, org, receiver.URL+"/broken", signing.EventDocumentDeclined, signing.EventDocumentCompleted)
+	app.addWebhook(t, org, receiver.URL+"/other", signing.EventDocumentDeclined)
 	receiver.answer("/broken", http.StatusInternalServerError)
 	app.finishDocument(t)
 
 	app.runWebhooks(t, 0)
-	receiver.assertPaths(t, "first round", "/all", "/broken")
+	receiver.assertPaths(t, "first round", "/all", "/all", "/all", "/all", "/all", "/broken") // created, sent, opened, signed and completed
 	app.exec(t, `UPDATE job SET status = 'queued', attempts = 0, finished_at = NULL WHERE kind = 'webhook.event'`)
 	app.runWebhooks(t, 0)
 	receiver.assertPaths(t, "event again")
@@ -189,7 +189,7 @@ func TestWebhook_SecretNeverListed(t *testing.T) {
 
 	var secrets []string
 	for _, chosen := range []string{"", "", hookSecret} {
-		created := app.send(t, owner, http.MethodPost, path, `{"url":"https://hook.example","events":["submission.created"],"secret":"`+chosen+`"}`)
+		created := app.send(t, owner, http.MethodPost, path, `{"url":"https://hook.example","events":["document.created"],"secret":"`+chosen+`"}`)
 		var hook struct {
 			ID, Secret string
 			SecretSet  bool `json:"secret_set"`

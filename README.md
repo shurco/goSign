@@ -7,13 +7,13 @@ A self-hosted server for filling in and signing PDF documents through a link. Th
 goSign is under development. Read this before you put real documents into it:
 
 - The final PDF has no cryptographic signature. It contains the filled fields, pictures of the signatures and a page that lists the signers. PDF readers will not show it as signed.
-- Files need no sign-in. Whoever knows the address of a page picture, an uploaded image or a finished PDF under `/drive` can open it, and the address of a finished PDF contains the id of the submission.
+- Files need no sign-in. Whoever knows the address of a page picture, an uploaded image or a finished PDF under `/drive` can open it, and the address of a finished PDF contains the id of the document. The QR code in that PDF has the same id.
 
 Other limits you will meet:
 
-- goSign does not email the signing links that you create. You copy them and send them yourself. There are two exceptions. A signer who enters a missing name and email gets an email with the link. The API calls `send`, `bulk` and `resend` email the signers too.
-- The signing order is saved but not enforced.
-- An edit to a template also changes documents that were already sent for signing.
+- The web app creates documents and shows their links and states. Drafts, deadlines, reminders and withdrawing a document work only through the [API](#documents) so far.
+- The text that signers agree to before they sign is a draft. No lawyer has checked it.
+- Documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
 - Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
 - PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
 
@@ -21,13 +21,15 @@ The [roadmap](#roadmap) lists what is planned.
 
 ## What works
 
-- Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, submissions, API keys and webhooks belong to one organization, and other organizations get 404 for them.
+- Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, documents, API keys and webhooks belong to one organization, and other organizations get 404 for them.
 - Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
-- Signing links: one link per signer, with no account needed. Signers can fill in, sign or decline in any order.
-- Conditional fields: show, hide, require or disable a field depending on other fields. The rules run in the browser and the server does not check them. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
-- Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page of a signer, where the PDF can be downloaded without an account.
-- Dashboard with submission status and recent events.
-- Webhooks of an organization, signed with HMAC-SHA256: `submission.completed`, and `submission.created` for submissions sent with the API calls `send` and `bulk`. See [Webhooks](#webhooks).
+- Documents: a document keeps its own copy of the template from the moment it is sent. It can have a deadline, and the sender can withdraw it.
+- Signing links: one link per signer, with no account needed. Signers sign one after another or all at the same time, and the server enforces the order. If email is configured, each gets the link when it is their turn.
+- Journal: every step of a document is stored with its time, person and IP address. A chain of hashes shows changes that were made in the database, [with limits](docs/API_AUTHENTICATION.md#journal-of-a-document).
+- Conditional fields: show, hide, require or disable a field depending on other fields. The page of the signer applies the rules, and the server checks them again when somebody signs. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
+- Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page where a PDF is checked.
+- Dashboard with the states of the documents and recent events.
+- Webhooks of an organization, signed with HMAC-SHA256, for nine events of documents and signers. See [Webhooks](#webhooks).
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
@@ -114,7 +116,7 @@ An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port,
 
 With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
 
-The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the completion notice and their common frame at `/settings/email/templates`. The reminder is not sent yet. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
+The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the notices about a completed, declined or expired document and their common frame at `/settings/email/templates`. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
 
 **Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server.
 
@@ -122,11 +124,18 @@ An empty password field means the saved password, in a test and when you save. T
 
 ### Webhooks
 
-goSign sends two events, `submission.completed` and `submission.created`. The settings page offers more, but nothing sends those yet. An event is a `POST` with a JSON body:
+A webhook gets the events that you choose, or all of them with `*`:
+
+- `document.created`, `document.sent`, `document.completed`, `document.declined`, `document.expired`, `document.voided`
+- `signer.opened`, `signer.signed`, `signer.declined`
+
+An event is a `POST` with a JSON body:
 
 ```json
-{"id": "0197…", "type": "submission.completed", "timestamp": "2026-12-25T10:00:00Z", "data": {"submission_id": "…"}}
+{"id": "5f0c…:7", "type": "signer.signed", "timestamp": "2026-12-30T10:00:00Z", "data": {"document_id": "5f0c…", "signer_id": "91ab…", "status": "signed"}}
 ```
+
+`status` is the new state of the signer, or of the document in an event without `signer_id`. Names, addresses and answers are not in the body: read them with [`GET /v1/documents/:id`](#documents). `id` is the id of the document and the number of the event in its journal.
 
 `X-Webhook-Signature` is the HMAC-SHA256 of the body in hex, made with the secret of the webhook. If you create a webhook without a secret, goSign makes one and shows it once. Check the signature before you read the body. `X-Webhook-Delivery` has the same `id` as the body. An event can arrive twice, so remember the ids that you have processed.
 
@@ -144,9 +153,9 @@ A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWE
 - the secrets of the webhooks
 - the two-factor secrets of the users
 
-Passwords of users, API keys, and the tokens in the links for email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes.
+Passwords of users, API keys, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
 
-The rest is not encrypted: names, addresses, what signers filled in, the signing links and the waiting webhooks in the database, and the documents on the disk. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
+The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the documents on the disk. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
 
 goSign has no command that changes the key. With a new key you go through the steps for a lost one below.
 
@@ -172,6 +181,8 @@ SQL
 ```
 
 The answer is `UPDATE 1`, or `UPDATE 0` if no user has this address. The user then signs in with the password alone and can turn two-factor authentication on again.
+
+Signing links that were sent before still work with a new key. The next email to a signer, or `POST /v1/documents/:id/signers/:signer_id/link`, makes a new link, and the old one stops working.
 
 After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/admin/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret.
 
@@ -260,15 +271,51 @@ If you do not use our `compose.yaml` and nginx template, change your own setup t
 
 Only administrators can open the server settings now. An installation that already has users does not get an administrator automatically, so use [`make-admin`](#first-user-and-administrators).
 
+### Documents of earlier versions
+
+Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has documents or their history (the tables `submission` and `event`), the migration `20261230000002_drop_submission` stops and names the table and the number of rows:
+
+```text
+submission has 12 rows. Data of versions before 1.0 is not carried over. Nothing was deleted.
+To keep it, restore the backup and run the old version. To go on, start with an empty database.
+```
+
+This migration deletes nothing then, and the server does not start. The migrations before it have already run, so the old version may not work with this database either. You have two ways:
+
+- Keep the documents: [go back to the version before](#back-to-the-version-before) with the backup from the first block.
+- Start with an empty database. The commands delete everything in it, the users and the templates too, and all files. The first user who registers becomes the administrator again.
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+If the message names `webhook`, there are no documents in the way, only webhooks that wait for events with the old names `submission.*` and `submitter.*`. Nothing sends these any more. Write down where they lead:
+
+```bash
+docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
+SELECT organization_id, url, events FROM webhook WHERE events::text LIKE '%"submission.%' OR events::text LIKE '%"submitter.%';
+SQL
+```
+
+Then delete them, start again and create them with the [new events](#webhooks). The other webhooks stay:
+
+```bash
+docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
+DELETE FROM webhook WHERE events::text LIKE '%"submission.%' OR events::text LIKE '%"submitter.%';
+SQL
+docker compose up -d
+```
+
 ### Accounts became organizations
 
-This applies if your code is from before 25 December 2026. The migration turns every account into an organization and gives every user a personal one. Templates, submissions, webhooks, API keys and finished PDFs stay, and links that were sent to signers still work. The server and the worker must not run during the migration, so do not skip the first block above. It takes seconds in a usual installation, and took under half a minute with 500,000 submissions.
+This applies if your code is from before 25 December 2026. The migration turns every account into an organization and gives every user a personal one. Templates, webhooks and API keys stay. The server and the worker must not run during the migration, so do not skip the first block above. It takes seconds in a usual installation.
 
 After the start:
 
 - Everybody has to sign in again.
-- People who shared one account are in one organization now and see each other's submissions. Before, only the author saw them.
-- The webhooks of an organization get only the events of its own submissions.
+- People who shared one account are in one organization now and see each other's documents. Before, only the author saw them.
+- The webhooks of an organization get only the events of its own documents.
 - PostgreSQL logs a warning for memberships, invitations, favorites and MaxMind keys that the migration could not keep: `docker compose logs postgres | grep "tenant migration"`.
 
 The migration `20261225000005_mail_templates` removes the built-in email templates from the database, because their texts are part of the program now. Templates of organizations stay. If the table has a template that belongs to no organization and did not come with goSign, the migration stops, and the message tells how to find it.
@@ -306,10 +353,18 @@ Programs that use the API have to change these addresses. The old ones answer 40
 | `POST /v1/templates/clone` | `POST /v1/templates/:id/copy` |
 | `host`, `port`, `username` and `password` in `PUT /v1/server/settings/email` | `smtp_host`, `smtp_port`, `smtp_user` and `smtp_pass`. The old names have no effect |
 | `POST /v1/settings/email/templates`, `PUT` and `DELETE /v1/settings/email/templates/:id` | `PUT` and `DELETE /v1/settings/email/templates/:name?locale=` |
-| `GET /v1/submissions`, `GET /v1/submitters` | `GET /v1/signing-links` |
-| `POST /v1/submissions` | `POST /v1/signing-links` |
-| `PUT` and `DELETE /v1/submissions/:id`, `POST /v1/submitters`, `PUT` and `DELETE /v1/submitters/:id` | None |
+| `GET /v1/submissions`, `GET /v1/submissions/:id` | `GET /v1/documents`, `GET /v1/documents/:id` |
+| `POST /v1/submissions` | `POST /v1/documents` |
+| `PUT` and `DELETE /v1/submissions/:id` | `PATCH /v1/documents/:id` for a draft, `POST /v1/documents/:id/void` |
+| `POST /v1/submissions/send` | `POST /v1/documents/:id/send` |
+| `POST /v1/submissions/expire` | `POST /v1/documents/:id/void`, or `expires_at` in the draft |
+| `POST /v1/submissions/bulk` | None. Send `POST /v1/documents` for each person |
+| `GET /v1/submitters`, `GET /v1/submitters/:id` | `GET /v1/documents/:id/signers` |
+| `PUT /v1/submitters/:id` | `PATCH /v1/documents/:id/signers/:signer_id` |
+| `POST /v1/submitters/resend` | `POST /v1/documents/:id/remind` |
+| `POST` and `DELETE /v1/submitters` | None. The signers are part of the draft |
 | `POST /v1/submitters/complete`, `/decline` | None. Only the signer signs or declines, through the link |
+| `GET /v1/public/sign/:slug/certificate` | None. The finished document has this page |
 
 These answers changed:
 
@@ -319,21 +374,21 @@ These answers changed:
 | `GET /v1/users/me` | Has `user`, `organization` and `server_admin` instead of one flat object |
 | Organizations | Have no `owner_id`. The owners are the members with the role `owner` |
 | Invitations | Have no `token`. Only the email has it |
-| API keys, webhooks, `GET /v1/submissions/:id` | `account_id` is now `organization_id` |
+| API keys, webhooks | `account_id` is now `organization_id` |
 | `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
-| `DELETE /v1/templates/:id` | Works. Submissions that were made from the template still open |
-| Webhooks | Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx, 3xx and 410, see [Webhooks](#webhooks) |
-| `GET /v1/signing-links`, `/v1/signing-links/:id`, `/v1/submitters/:id` | A viewer gets no signing links and no `slug` |
+| `DELETE /v1/templates/:id` | Works. Documents that were made from the template still open |
+| Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx, 3xx and 410, see [Webhooks](#webhooks) |
+| `GET /v1/signing-links`, `/v1/signing-links/:id` | A viewer gets no signing links and no `slug` |
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
-| Signing, declining or `update` of a submission that is finished for this signer | 409 |
-| `POST /v1/submissions/bulk` | Emails everybody with an address, without `signing_mode`. A missing name or an address that is not valid gives 400 for the whole list, and the message names the row, counted from 0. `failed_rows` has the rows for which no submission was created |
-| `POST /v1/submissions/send`, `/v1/submissions/bulk` and `/v1/submitters/resend` | 503 while email is not configured. `send` and `resend` give 409 if nobody to be emailed has an address, and 409 `document_closed` if the submission is completed, declined, expired or cancelled, or if the signer of a `resend` has completed. A second email to the same signer goes out after a minute at the earliest |
-| `GET /v1/public/sign/:slug` of a finished or declined submission | Only the names, the status, the dates and the address of the finished document |
+| `POST /v1/signing-links` without `signing_mode` | The signers sign one after another, as before, but now the others wait: before their turn they get 409 `not_your_turn`. With `"signing_mode": "parallel"` everybody can sign at once |
+| `POST /v1/public/sign/:slug/complete` | Needs a name of the signer and `consent`. Without them 422 `name_required` or `consent_required` |
+| Signing, declining or `update` of a document that is finished for this signer | 409, or 410 if it has expired or was withdrawn. The same `complete` sent twice gives 200 |
+| `GET /v1/public/sign/:slug` of a finished or declined document | Only the names, the status, the dates and the address of the finished document |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
-An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object.
+An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object. Only `POST /v1/documents` can be repeated, with an `id` that you choose.
 
 ### Back to the version before
 
@@ -442,7 +497,7 @@ Images built before commit `ec28b1a` had no poppler, so templates created in the
 
 ### Finished PDFs
 
-goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` still say "Email verified" next to the signers, although nobody checked their addresses. The QR code in PDFs made before 25 December 2026 does not open anything.
+goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` say "Email verified" next to the signers, although nobody checked their addresses. The QR code in PDFs made before 30 December 2026 does not open anything.
 
 ## Development
 
@@ -496,6 +551,14 @@ This adds four users for local work. Never load it on a public server.
 | `user1@gosign.local` | `user123` | User |
 | `user2@gosign.local` | `user234` | User |
 | `company@gosign.local` | none, cannot sign in | Administrator |
+
+A migration stops if it would delete data of an earlier version, see [Documents of earlier versions](#documents-of-earlier-versions). Then create the database again. The first command deletes the whole local database and Redis:
+
+```bash
+docker compose -f compose.dev.yaml down -v
+docker compose -f compose.dev.yaml up -d
+./scripts/migration dev up
+```
 
 ### Checks
 
@@ -600,7 +663,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/templates` | List and search templates. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
+| GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
 | POST | `/v1/templates` | Create a template without pages |
 | POST | `/v1/templates/from-file` | Create a template from a PDF (base64 in JSON) |
 | POST | `/v1/templates/:id/from-file` | Add PDF pages to a template |
@@ -615,31 +678,55 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET, POST | `/v1/templates/folders` | List or create folders |
 | PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename a folder, or delete it and move its templates to the root |
 
+### Documents
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
+| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment |
+| POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
+| POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
+| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
+| GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed |
+| GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
+| GET | `/v1/documents/:id/signers` | Signers and their states |
+| PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working. A signer with `"delivery": "link"` gets no email with the new one: fetch it with `/link` and pass it on |
+| POST | `/v1/documents/:id/signers/:signer_id/link` | Get the link of a signer. The journal keeps who asked for it |
+
 ### Signing links
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/signing-links` | List the submissions of the organization with their links |
-| POST | `/v1/signing-links` | Create a submission and one link per signer |
+| GET | `/v1/signing-links` | List the documents of the organization that were sent, with their links |
+| POST | `/v1/signing-links` | Create a document, send it and get one link per signer. If email is configured, signers with an address get the link by email when it is their turn |
 | GET | `/v1/signing-links/:submission_id` | Status and event history |
 | GET | `/v1/signing-links/:submission_id/document` | Download the finished document |
-| GET | `/v1/submissions/:id` | One submission |
-| GET | `/v1/submitters/:id` | One signer |
-| POST | `/v1/submissions/expire` | Close a submission: nobody can sign it any more |
-| POST | `/v1/submissions/bulk` | Create a submission for each person of a list and email the link to everybody with an address |
-| POST | `/v1/submissions/send`, `/v1/submitters/resend` | Email the signers of a submission, or one signer |
 
 ### Signer, no account needed
 
+The token is the last part of the link of a signer of `/v1/documents`. An unknown one gives the same `404` everywhere. In place of an answer a signer can get `409` (`not_your_turn`, `already_signed`, `completed`, `declined`) or `410` (`expired`, `voided`). A request over 6 MB gets `413`.
+
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/public/sign/:slug` | Document and signer data. Of a finished or declined one only the names, the status, the dates and the address of the finished document |
-| POST | `/v1/public/sign/:slug/open` | Mark the document as opened. Changes nothing once it is finished, declined or expired |
-| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. Sends an email with the signing link if email is configured. |
-| POST | `/v1/public/sign/:slug/complete` | Submit the fields |
+| GET | `/v1/sign/:token` | The document as this signer sees it. Before their turn only the title and the sender, after the end also their name and the date. Changes nothing |
+| POST | `/v1/sign/:token/open` | Mark the document as opened |
+| PUT | `/v1/sign/:token/draft` | Save the answers so far, `{"values": {"<field id>": ...}}` |
+| POST | `/v1/sign/:token/identify` | Set `name` and `email` if the sender did not know both. A new address gets the link if email is configured |
+| POST | `/v1/sign/:token/complete` | Sign with `values` and `consent`, the `version` and `locale` of the text that the signer saw. `422` names the wrong fields in `data.fields` |
+| POST | `/v1/sign/:token/decline` | Decline to sign, `reason` is optional. Closes the document for everybody |
+| GET | `/v1/sign/:token/file` | Finished PDF, or `409` until everybody has signed |
+
+The links of `/v1/signing-links` use these:
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/v1/public/sign/:slug` | Document, signer data and the text of the consent. Of a finished or declined one only the names, the status, the dates and the address of the finished document. 409 `not_your_turn` while others have to sign first, 410 `expired` or `voided` |
+| POST | `/v1/public/sign/:slug/open` | Mark the document as opened. 409 or 410 if the signer cannot sign it now |
+| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. A new address gets the signing link if email is configured |
+| POST | `/v1/public/sign/:slug/complete` | Sign: `fields` with the answers and `consent` with the `version` and `locale` of the text that the signer agreed to |
 | POST | `/v1/public/sign/:slug/decline` | Decline to sign |
 | GET | `/v1/public/sign/:slug/document` | Finished document |
-| GET | `/v1/public/sign/:slug/certificate` | Page with the list of signers |
 
 ### Integrations and server
 
@@ -652,7 +739,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. The [emails to signers](docs/WHITE_LABEL.md) use some of them, the signing page does not |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
-| PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder` or `completed` in one language, or go back to the built-in one |
+| PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder`, `completed`, `declined` or `expired` in one language, or go back to the built-in one |
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
@@ -662,8 +749,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/server/settings/geolocation/download` | Update the GeoLite2 database now |
 | GET | `/v1/server/jobs?status=&limit=&offset=` | Emails, SMS and webhooks that failed for good (`dead`, the default) or that wait and nobody sends (`overdue`), with the reason. For server administrators only |
 | POST | `/v1/server/jobs/:id/retry` | Send a dead one again. `409` if it is not dead |
-| GET | `/v1/events` | Recent events |
-| GET | `/v1/stats` | Dashboard counters |
+| GET | `/v1/events` | Recent events, `limit` (10, at most 100) and `cursor` give the next part |
+| GET | `/v1/stats` | Dashboard counters, without drafts |
 | POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |
 | GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 
@@ -682,11 +769,13 @@ The server and the worker do not run migrations. They stop with an error if the 
 cmd/server, cmd/worker   entry points
 internal/
   authz/                 who sends a request, and the table of rights
-  handlers/              HTTP handlers: api (needs a login) and public
+  handlers/              HTTP handlers: api (needs a login), public, and legacy with the old addresses of documents
   routes/                route registration
+  docform/               the form of a document: fields, rules, checks of the answers
+  signing/               documents and their signers: who may do what, the journal, the links
   queries/               database queries
   mail/, sms/            SMTP with the texts of the emails, and Twilio
-  services/              signing, final document
+  services/              final document, copies of templates, API keys
   jobs/                  the job queue
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists
@@ -720,10 +809,8 @@ None of this works from end to end yet. Some items already have code or endpoint
 - [ ] Cryptographic signature in the final PDF: X.509 certificates, PKCS7/CMS, PAdES
 - [ ] PDF verification with a real check of the certificate chain
 - [ ] Issuing and revoking certificates (CRL)
-- [ ] Email invitations to signers, enforced signing order, reminders and expiry
-- [ ] A fixed copy of the template for every document sent
+- [ ] Drafts, deadlines, reminders and withdrawing a document in the web app
 - [ ] All PDF versions and page sizes
-- [ ] Creating, changing and deleting submissions through the API, and the list of signers
 - [ ] Bulk sending from CSV and XLSX
 - [ ] Two-factor authentication
 - [ ] Sign-in with Google and GitHub

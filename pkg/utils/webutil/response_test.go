@@ -73,6 +73,7 @@ func TestErrorHandler_Code(t *testing.T) {
 	}{
 		{"chosen code", NewError(http.StatusConflict, CodeEmailTaken, "taken"), 409, `{"success":false,"message":"taken","code":"email_taken"}`},
 		{"wrapped chosen code", fmt.Errorf("signup: %w", NewError(http.StatusConflict, CodeEmailTaken, "taken")), 409, `{"success":false,"message":"taken","code":"email_taken"}`},
+		{"chosen code with data", NewErrorData(http.StatusUnprocessableEntity, CodeFieldsInvalid, "bad", fiber.Map{"fields": fiber.Map{"a": "empty"}}), 422, `{"success":false,"message":"bad","code":"fields_invalid","data":{"fields":{"a":"empty"}}}`},
 		{"bad request", fiber.ErrBadRequest, 400, `{"success":false,"message":"Bad Request","code":"validation_failed"}`},
 		{"unauthorized", fiber.ErrUnauthorized, 401, `{"success":false,"message":"Unauthorized","code":"unauthorized"}`},
 		{"forbidden", fiber.ErrForbidden, 403, `{"success":false,"message":"Forbidden","code":"forbidden"}`},
