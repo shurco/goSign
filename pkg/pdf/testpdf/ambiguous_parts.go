@@ -29,6 +29,17 @@ func ambiguousParts(forged string) map[string][]byte {
 		// Contents with a part that is not a stream. Some programs then leave the page empty.
 		"no_stream": {draftSpare: "null", draftPage: draftedPage("[4 0 R 7 0 R]")},
 
+		// Some programs take the size of the page from the node above, others their own default.
+		"null_box": {
+			draftSpare: "null", 2: "<< /Type /Pages /Count 1 /MediaBox [0 0 612 792] /Kids [5 0 R]" + resources,
+			draftPage: strings.Replace(draftedPage("4 0 R"), "[0 0 612 792]", "null", 1),
+		},
+		// Text that is packed like a picture: some programs unpack it, others do not. The second one says that it is one.
+		"photo_of_text":      {draftSpare: "null", draftContent: Stream("/Filter /DCTDecode", "text")},
+		"picture_of_text":    {draftSpare: "null", draftContent: Stream("/Subtype /Image /Filter /DCTDecode", "text")},
+		"form_photo_of_text": {draftSpare: Stream("/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Filter /DCTDecode", "text")},
+		"form_as_picture":    {draftSpare: Stream("/Type /XObject /Subtype /Image /BBox [0 0 612 792] /Filter /DCTDecode", "text")},
+
 		// Two bytes that are spaces in PDFium only: there the page has two contents.
 		"space_80": {draftSpare: forged, draftPage: draftedPage("4 0 R /Contents\x80 7 0 R")},
 		"space_FF": {draftSpare: forged, draftPage: draftedPage("4 0 R /Contents\xFF 7 0 R")},
@@ -72,6 +83,11 @@ func ambiguousStreams() map[string]string {
 	row := fmt.Sprintf("/Columns %d >>", len(forged)-1)
 	padded := fmt.Sprintf("%-*s", len(forged)-1, truth)
 	return map[string]string{
+		// Samples of another size than a byte, which some programs read only in pictures.
+		"samples_of_16_bits": Stream("/Filter /FlateDecode /DecodeParms << /Predictor 12 /BitsPerComponent 16 /Columns 50 >>",
+			deflated(fmt.Sprintf("\x00%-100s", truth), "", 0, "")),
+		"samples_of_4_bits": Stream("/Filter /FlateDecode /DecodeParms << /Predictor 2 /BitsPerComponent 4 /Columns 200 >>",
+			deflated(fmt.Sprintf("%-100s", truth), "", 0, "")),
 		// The name that /DecodeParms has inside of a page.
 		"short_key":      Stream("/Filter /FlateDecode /DP << /Predictor 12 "+row, flushed("\x00"+padded)+lastBlock),
 		"unknown_filter": Stream("/Filter /Unknown", truth),

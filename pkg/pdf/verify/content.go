@@ -20,6 +20,17 @@ func (r *revision) checkContent(object writtenObject) error {
 	if err != nil {
 		return err
 	}
+	kind, _, err := r.values(object.entries, "Subtype")
+	if err != nil {
+		return err
+	}
+	// A picture has formats of its own. In what draws a page some programs also unpack a photo, or samples of
+	// another size than a byte, and others do not.
+	_, draws := object.entries["BBox"]
+	isPicture := slices.Equal(kind, []string{"/Image"}) && !draws
+	if !isPicture && slices.ContainsFunc(filters, func(f filter) bool { return f.name == "picture" || f.predictor > 1 && f.bits != 8 }) {
+		return errDoubt
+	}
 	data := r.data[object.content:object.end]
 	if len(filters) > 0 && filters[len(filters)-1].name == "picture" {
 		filters = filters[:len(filters)-1]
