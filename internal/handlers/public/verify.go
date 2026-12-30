@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/pkg/netguard"
@@ -38,6 +40,9 @@ type VerifyHandler struct {
 	places    chan struct{} // taken by the files that are here
 	turn      chan struct{} // taken by the one that is in memory, or by an import
 	timeLimit time.Duration
+
+	clients   map[string]struct{} // the networks that have a file here
+	clientsMu sync.Mutex
 }
 
 // NewVerifyHandler creates a handler of the verification. turn has room for one: whoever has it may have a large
@@ -46,7 +51,23 @@ func NewVerifyHandler(documents *queries.DocumentQueries, trust *queries.TrustQu
 	return &VerifyHandler{
 		documents: documents, trust: trust, keys: keys, engine: e,
 		places: make(chan struct{}, verifyPlaces), turn: turn, timeLimit: verifyTimeLimit,
+		clients: map[string]struct{}{},
 	}
+}
+
+// enter lets a client have one file here, so that nobody takes all places. false if it has one.
+func (h *VerifyHandler) enter(client string) (leave func(), ok bool) {
+	h.clientsMu.Lock()
+	defer h.clientsMu.Unlock()
+	if _, isHere := h.clients[client]; isHere {
+		return nil, false
+	}
+	h.clients[client] = struct{}{}
+	return func() {
+		h.clientsMu.Lock()
+		defer h.clientsMu.Unlock()
+		delete(h.clients, client)
+	}, true
 }
 
 // verifiedPDF is the answer about a file that somebody has sent.
@@ -67,7 +88,7 @@ type verifiedPDF struct {
 // @Failure 400 {object} map[string]any "there is no file"
 // @Failure 413 {object} map[string]any "pdf_too_large"
 // @Failure 422 {object} map[string]any "pdf_damaged"
-// @Failure 429 {object} map[string]any "rate_limited: too many requests, or the server is busy with other files"
+// @Failure 429 {object} map[string]any "rate_limited: too many requests, or the server is busy with another file of this client or with those of others"
 // @Router /v1/verify/pdf [post]
 func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	header, err := c.FormFile("document")
@@ -77,6 +98,11 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	if header.Size > engine.Defaults.MaxBytes {
 		return tooLarge()
 	}
+	leave, ok := h.enter(middleware.ClientNetwork(c))
+	if !ok {
+		return busy(c)
+	}
+	defer leave()
 	select {
 	case h.places <- struct{}{}:
 		defer func() { <-h.places }()
