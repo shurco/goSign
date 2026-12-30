@@ -14,8 +14,10 @@ import (
 )
 
 const (
-	maxKeyFile = 1 << 20
-	maxKeyName = 100
+	// The library copies both several times, and a file with huge keys takes long to check.
+	maxKeyFile     = 64 << 10
+	maxKeyPassword = 1024 // bytes
+	maxKeyName     = 100  // characters
 )
 
 // SigningKeyHandler handles the keys that seal the documents of an organization. No answer has a
@@ -75,8 +77,8 @@ func (h *SigningKeyHandler) Generate(c fiber.Ctx) error {
 // @Tags signing-keys
 // @Accept multipart/form-data
 // @Produce json
-// @Param file formData file true "PKCS#12 file, at most 1 MB"
-// @Param password formData string false "Password of the file"
+// @Param file formData file true "PKCS#12 file, at most 64 KB"
+// @Param password formData string false "Password of the file, at most 1024 bytes"
 // @Param name formData string false "Name for the list of keys"
 // @Success 201 {object} sealing.KeyInfo
 // @Failure 422 {object} map[string]any
@@ -87,7 +89,11 @@ func (h *SigningKeyHandler) Import(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Send the PKCS#12 file as the form field file")
 	}
 	if header.Size > maxKeyFile {
-		return webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodeKeyFileInvalid, "The file is too large: a key file has at most 1 MB")
+		return webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodeKeyFileInvalid, "The file is too large: a key file has at most 64 KB")
+	}
+	password := c.FormValue("password")
+	if len(password) > maxKeyPassword {
+		return fiber.NewError(fiber.StatusBadRequest, "The password must have at most 1024 bytes")
 	}
 	name := strings.TrimSpace(c.FormValue("name"))
 	if !utf8.ValidString(name) || strings.ContainsRune(name, 0) || utf8.RuneCountInString(name) > maxKeyName {
@@ -98,7 +104,7 @@ func (h *SigningKeyHandler) Import(c fiber.Ctx) error {
 		return err
 	}
 
-	key, err := h.keys.Import(c.Context(), authz.From(c), p12, c.FormValue("password"), name)
+	key, err := h.keys.Import(c.Context(), authz.From(c), p12, password, name)
 	if err != nil {
 		return err
 	}

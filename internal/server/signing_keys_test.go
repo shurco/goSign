@@ -167,7 +167,9 @@ func TestKeys_ImportForm(t *testing.T) {
 		code       string
 	}{
 		{"JSON", `{"password":"x"}`, http.StatusBadRequest, "validation_failed"},
-		{"too large", form(t, make([]byte, 1<<20+1), nil), http.StatusUnprocessableEntity, "key_file_invalid"},
+		{"too large", form(t, make([]byte, 64<<10+1), nil), http.StatusUnprocessableEntity, "key_file_invalid"},
+		{"long password", form(t, nil, map[string]string{"password": strings.Repeat("a", 1025)}), http.StatusBadRequest, "validation_failed"},
+		{"longest password", form(t, nil, map[string]string{"password": strings.Repeat("a", 1024)}), http.StatusUnprocessableEntity, "key_file_invalid"},
 		{"zero byte in the name", keyForm(t, standCert(), "a\x00"), http.StatusBadRequest, "validation_failed"},
 		{"broken name", keyForm(t, standCert(), "\xff"), http.StatusBadRequest, "validation_failed"},
 		{"long name", keyForm(t, standCert(), strings.Repeat("я", 101)), http.StatusBadRequest, "validation_failed"},
