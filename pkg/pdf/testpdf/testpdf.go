@@ -121,6 +121,11 @@ var start = sync.OnceValues(func() (*engine.Engine, error) {
 // Engine is one engine for the whole test binary: its start takes a second or more.
 func Engine(t testing.TB) *engine.Engine {
 	t.Helper()
+	return started(t, start)
+}
+
+func started(t testing.TB, start func() (*engine.Engine, error)) *engine.Engine {
+	t.Helper()
 	e, err := start()
 	if err != nil {
 		t.Fatalf("start the engine: %v", err)

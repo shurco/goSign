@@ -13,6 +13,13 @@ import (
 	"github.com/digitorus/pdf"
 )
 
+// changesPicture are the attacks of Attacks and PackedAttacks that change what PDFium draws. The others
+// change only the bytes: PDFium still shows the signed file, another program may not.
+var changesPicture = []string{
+	"page_replaced_after_approval", "page_replaced_after_certification", "reference_wraps", "shifted_byte_range",
+	"two_xref_tables", "predictor", "object_stream_rewritten",
+}
+
 // Attacks are forged copies of a signed file, by name. None of them may count as valid. The file needs a
 // table of objects that is no stream, and its first page needs one content stream and 612 points. For a certified file
 // the first name is page_replaced_after_certification, for any other page_replaced_after_approval.
