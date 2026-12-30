@@ -19,8 +19,15 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// revocationTimeout is for one request to an authority. Its address is in the certificate of the file.
-const revocationTimeout = 10 * time.Second
+const (
+	// revocationTimeout is for one request to an authority. Its address is in the certificate of the file.
+	revocationTimeout = 10 * time.Second
+	// verifyPlaces is how many files are in memory at the same time, those that wait for their check too.
+	// Nobody has to sign in to send one.
+	verifyPlaces = 4
+	// verifyTimeLimit is for one file, with the wait for the checks before it.
+	verifyTimeLimit = 2 * time.Minute
+)
 
 // VerifyHandler checks the signatures of files that visitors send, and tells them about documents.
 type VerifyHandler struct {
@@ -28,11 +35,16 @@ type VerifyHandler struct {
 	trust     *queries.TrustQueries
 	keys      *sealing.Keys
 	engine    *engine.Engine
+	places    chan struct{} // taken by the files that are in memory
+	timeLimit time.Duration
 }
 
 // NewVerifyHandler creates a handler of the verification.
 func NewVerifyHandler(documents *queries.DocumentQueries, trust *queries.TrustQueries, keys *sealing.Keys, e *engine.Engine) *VerifyHandler {
-	return &VerifyHandler{documents: documents, trust: trust, keys: keys, engine: e}
+	return &VerifyHandler{
+		documents: documents, trust: trust, keys: keys, engine: e,
+		places: make(chan struct{}, verifyPlaces), timeLimit: verifyTimeLimit,
+	}
 }
 
 // verifiedPDF is the answer about a file that somebody has sent.
@@ -53,11 +65,22 @@ type verifiedPDF struct {
 // @Failure 400 {object} map[string]any "there is no file"
 // @Failure 413 {object} map[string]any "pdf_too_large"
 // @Failure 422 {object} map[string]any "pdf_damaged"
+// @Failure 429 {object} map[string]any "rate_limited: too many requests, or the server is busy with other files"
 // @Router /v1/verify/pdf [post]
 func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	header, err := c.FormFile("document")
 	if err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "document is required", nil)
+	}
+	if header.Size > engine.Defaults.MaxBytes {
+		return tooLarge()
+	}
+	// Without a wait: a file that waits would be in memory too. A large one stays on the disk until here.
+	select {
+	case h.places <- struct{}{}:
+		defer func() { <-h.places }()
+	default:
+		return busy(c)
 	}
 	file, err := header.Open()
 	if err != nil {
@@ -69,10 +92,15 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 		return err
 	}
 
-	report, err := h.check(c.Context(), data)
+	// The context of Fiber never ends, so the wait for a check needs a limit of its own.
+	ctx, cancel := context.WithTimeout(c.Context(), h.timeLimit)
+	defer cancel()
+	report, err := h.check(ctx, data)
 	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return busy(c)
 	case errors.Is(err, verify.ErrTooLarge):
-		return webutil.NewError(fiber.StatusRequestEntityTooLarge, webutil.CodePDFTooLarge, "The file is too large or too complex to check")
+		return tooLarge()
 	case errors.Is(err, verify.ErrNotPDF):
 		return webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodePDFDamaged, "The file is not a PDF, is damaged or has a password")
 	case err != nil:
@@ -81,13 +109,23 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 
 	answer := verifiedPDF{Report: report}
 	hash := sha256.Sum256(data)
-	switch document, err := h.documents.BySHA256(c.Context(), hash[:]); {
+	switch document, err := h.documents.BySHA256(ctx, hash[:]); {
 	case err == nil:
 		answer.Document = &document
 	case !errors.Is(err, pgx.ErrNoRows):
 		return err
 	}
 	return webutil.Response(c, fiber.StatusOK, "Verify", answer)
+}
+
+func tooLarge() error {
+	return webutil.NewError(fiber.StatusRequestEntityTooLarge, webutil.CodePDFTooLarge, "The file is too large or too complex to check")
+}
+
+// busy is an answer like the one of the limit of requests, so that clients know it.
+func busy(c fiber.Ctx) error {
+	c.Set(fiber.HeaderRetryAfter, "60")
+	return webutil.NewError(fiber.StatusTooManyRequests, webutil.CodeRateLimited, "The server is busy with other files. Try again in a minute")
 }
 
 // check verifies the file against the trust lists and the keys of this server.

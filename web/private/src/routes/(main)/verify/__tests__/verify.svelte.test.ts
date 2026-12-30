@@ -137,6 +137,18 @@ describe("a file", () => {
   });
 });
 
+it("says when to try again if the server is busy", async () => {
+  answer = () =>
+    new Response(JSON.stringify({ message: "x", code: "rate_limited" }), {
+      status: 429,
+      headers: { "Retry-After": "60" }
+    });
+  await open();
+  await upload();
+
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(t("errors.rateLimited", { minutes: 1 }));
+});
+
 describe("the QR code of a document", () => {
   it("shows state, time and hash", async () => {
     answer = () => json({ data: { status: "completed", completed_at: "2026-12-30T10:00:00Z", sha256: "ab12" } });
