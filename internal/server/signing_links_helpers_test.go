@@ -8,10 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -122,43 +118,8 @@ func (a accessApp) documentData(t *testing.T) string {
 
 	var text strings.Builder
 	data := a.data(t, "")
-	for _, table := range []string{"document", "signer", "document_event", "submission", "submitter", "event"} {
+	for _, table := range []string{"document", "signer", "document_event"} {
 		text.WriteString(data[table] + "\n")
 	}
 	return text.String()
-}
-
-// oldDocument is a submission of the administrator with three signers, 0@example.com to 2@example.com.
-// Only the routes of /v1/submissions and /v1/submitters know it, and it goes with them.
-func (a accessApp) oldDocument(t *testing.T, mode models.SigningMode) document {
-	t.Helper()
-
-	doc := document{ID: uuid.NewString()}
-	a.exec(t, `
-		INSERT INTO submission (id, template_id, created_by_user_id, slug, source, submitters_order, preferences, organization_id)
-		VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0', jsonb_build_object('signing_mode', $4::text), $5)
-	`, doc.ID, fixtureTemplate, testutil.AdminUser.ID, mode, testutil.AdminUser.OrganizationID)
-	for i := range 3 {
-		signer := link{ID: uuid.NewString(), Slug: uuid.NewString()}
-		a.exec(t, `INSERT INTO submitter (id, submission_id, name, email, slug, metadata) VALUES ($1, $2, 'Ann', $3, $4, jsonb_build_object('order', $5::int))`,
-			signer.ID, doc.ID, fmt.Sprintf("%d@example.com", i), signer.Slug, i)
-		doc.Links = append(doc.Links, signer)
-	}
-	return doc
-}
-
-// events returns "type resource_type resource_id actor" of the stored events of submissions, sorted.
-func (a accessApp) events(t *testing.T) []string {
-	t.Helper()
-
-	rows, err := a.pool.Query(t.Context(), `SELECT concat_ws(' ', type, resource_type, resource_id, actor_id) FROM event`)
-	if err != nil {
-		t.Fatalf("read events: %v", err)
-	}
-	events, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		t.Fatalf("read events: %v", err)
-	}
-	slices.Sort(events)
-	return events
 }

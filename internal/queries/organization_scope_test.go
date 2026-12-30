@@ -199,52 +199,6 @@ func TestTemplateQueries_EmptyOrganization(t *testing.T) {
 	}
 }
 
-func TestCreateSubmission_Organization(t *testing.T) {
-	pool := testutil.NewTestDB(t)
-	acme := newOrganization(t, pool, testutil.User1.ID)
-	template := newTemplate(t, &TemplateQueries{Pool: pool}, acme, "")
-	archived := newTemplate(t, &TemplateQueries{Pool: pool}, acme, "")
-	if _, err := pool.Exec(t.Context(), `UPDATE template SET archived_at = now() WHERE id = $1`, archived); err != nil {
-		t.Fatalf("archive template: %v", err)
-	}
-	repo := NewSubmissionRepository(pool)
-
-	for _, tt := range []struct {
-		name, template, orgID, author string
-		want                          bool
-	}{
-		{"own template", template, acme, testutil.User1.ID, true},
-		{"no author", template, acme, "", true},
-		{"foreign template", template, testutil.User2.OrganizationID, testutil.User2.ID, false},
-		{"the author does not choose the organization", template, testutil.User2.OrganizationID, testutil.User1.ID, false},
-		{"unknown template", uuid.NewString(), acme, testutil.User1.ID, false},
-		{"archived template", archived, acme, testutil.User1.ID, false},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			id := uuid.NewString()
-			err := repo.CreateSubmission(t.Context(), tt.orgID, &models.Submission{
-				ID: id, TemplateID: tt.template, CreatedByID: tt.author, CreatedAt: time.Now(), UpdatedAt: time.Now(),
-			})
-			if !tt.want {
-				if !errors.Is(err, pgx.ErrNoRows) {
-					t.Errorf("create submission: %v, want pgx.ErrNoRows", err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("create submission: %v", err)
-			}
-			got, err := repo.GetSubmission(t.Context(), tt.orgID, id)
-			if err != nil {
-				t.Fatalf("get submission: %v", err)
-			}
-			if got.OrganizationID != tt.orgID || got.CreatedByID != tt.author {
-				t.Errorf("organization = %s, author = %q, want %s, %q", got.OrganizationID, got.CreatedByID, tt.orgID, tt.author)
-			}
-		})
-	}
-}
-
 func TestBrand(t *testing.T) {
 	q := NewBrandQueries(testutil.NewTestDB(t))
 	org := testutil.User1.OrganizationID

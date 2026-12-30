@@ -29,6 +29,16 @@ Conditional fields allow you to show, hide, require, or disable fields based on 
 - **AND** - All conditions in group must be true
 - **OR** - At least one condition in group must be true
 
+## How the rules are applied
+
+The page of the signer applies the rules while the signer types. The server applies the same rules again when the signer signs. If a required answer is missing, it refuses the signature with `fields_invalid`.
+
+- A hidden or disabled field counts as unanswered in the rules of other fields, even if somebody filled it in before. So `is_empty` is true for it.
+- A text that has only spaces counts as empty.
+- `equals` is strict: letter case counts, and the number `5` is not the text `"5"`.
+- A rule can use the answer of another signer only if that person signs earlier. Later signers see the answers of the ones before them.
+- A document whose rules use an unknown field or depend on each other in a circle cannot be sent.
+
 ## Examples
 
 ### Simple Show/Hide

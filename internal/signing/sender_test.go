@@ -76,6 +76,21 @@ func TestRemind(t *testing.T) {
 	d.wantIntact(doc.ID)
 }
 
+func TestRemind_SkipsWhoHasSigned(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	d.useMail(25)
+	in := d.mailInput("ann", "bob")
+	in.Signers[0].Position, in.Signers[1].Position = 1, 1
+	doc := d.send(d.create(in).ID)
+	ok(t, d.complete(doc, "ann", "Ann"))
+
+	d.now = d.now.Add(remindPause)
+	ok(t, d.service.Remind(t.Context(), user1, doc.ID, nil, Meta{}))
+	if got := d.text(`SELECT string_agg(signer_id::text, ' ') FROM document_event WHERE document_id = $1 AND type = 'signer.reminded'`, doc.ID); got != doc.Signers[1].ID {
+		t.Errorf("reminded = %q, want only bob, %s", got, doc.Signers[1].ID)
+	}
+}
+
 func TestRemind_TooSoon(t *testing.T) {
 	d := newDesk(t, "ann", "bob")
 	d.useMail(25)

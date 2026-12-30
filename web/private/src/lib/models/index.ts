@@ -194,71 +194,6 @@ export interface OAuthCallback {
 }
 
 //////////
-// source: event.go
-
-/**
- * Event represents universal event logging
- */
-export interface Event {
-  id: string;
-  type: string; // submission.created, submitter.completed, etc.
-  actor_id?: string;
-  resource_type: string; // submission, submitter, template, etc.
-  resource_id: string;
-  metadata: { [key: string]: any };
-  ip?: string;
-  created_at: any /* time.Time */;
-}
-/**
- * EventType constants for event types
- */
-export const EventSubmissionCreated = "submission.created";
-/**
- * EventType constants for event types
- */
-export const EventSubmissionSent = "submission.sent";
-/**
- * EventType constants for event types
- */
-export const EventSubmissionCompleted = "submission.completed";
-/**
- * EventType constants for event types
- */
-export const EventSubmissionExpired = "submission.expired";
-/**
- * EventType constants for event types
- */
-export const EventSubmissionCancelled = "submission.cancelled";
-/**
- * EventType constants for event types
- */
-export const EventSubmitterSent = "submitter.sent";
-/**
- * EventType constants for event types
- */
-export const EventSubmitterOpened = "submitter.opened";
-/**
- * EventType constants for event types
- */
-export const EventSubmitterCompleted = "submitter.completed";
-/**
- * EventType constants for event types
- */
-export const EventSubmitterDeclined = "submitter.declined";
-/**
- * EventType constants for event types
- */
-export const EventTemplateCreated = "template.created";
-/**
- * EventType constants for event types
- */
-export const EventTemplateUpdated = "template.updated";
-/**
- * EventType constants for event types
- */
-export const EventTemplateDeleted = "template.deleted";
-
-//////////
 // source: sign.go
 
 /**
@@ -268,42 +203,6 @@ export interface Sign {
   error?: string;
   file_name?: string;
   file_name_signed?: string;
-}
-
-//////////
-// source: submission.go
-
-/**
- * SigningMode represents signing mode
- */
-export type SigningMode = string;
-export const SigningModeSequential: SigningMode = "sequential";
-export const SigningModeParallel: SigningMode = "parallel";
-/**
- * SubmissionStatus represents submission status
- */
-export type SubmissionStatus = string;
-export const SubmissionStatusDraft: SubmissionStatus = "draft";
-export const SubmissionStatusPending: SubmissionStatus = "pending";
-export const SubmissionStatusInProgress: SubmissionStatus = "in_progress";
-export const SubmissionStatusCompleted: SubmissionStatus = "completed";
-export const SubmissionStatusExpired: SubmissionStatus = "expired";
-export const SubmissionStatusCancelled: SubmissionStatus = "cancelled";
-/**
- * Submission represents a document for signing
- */
-export interface Submission {
-  id: string;
-  template_id: string;
-  organization_id?: string;
-  created_by_id?: string;
-  status: SubmissionStatus;
-  signing_mode: SigningMode;
-  expired_at?: any /* time.Time */;
-  completed_at?: any /* time.Time */;
-  metadata?: { [key: string]: any };
-  created_at: any /* time.Time */;
-  updated_at: any /* time.Time */;
 }
 
 //////////
@@ -360,10 +259,6 @@ export interface Author {
  * SubmitterStatus represents signer status
  */
 export type SubmitterStatus = string;
-export const SubmitterStatusPending: SubmitterStatus = "pending";
-export const SubmitterStatusOpened: SubmitterStatus = "opened";
-export const SubmitterStatusCompleted: SubmitterStatus = "completed";
-export const SubmitterStatusDeclined: SubmitterStatus = "declined";
 /**
  * Submitter represents document signer
  */
@@ -670,7 +565,7 @@ export interface Webhook {
   id: string;
   organization_id: string;
   url: string;
-  events: string[]; // ["submission.created", "submission.completed", etc.]
+  events: string[]; // ["document.created", "document.completed", etc.]
   secret_set: boolean;
   enabled: boolean;
   last_triggered_at?: any /* time.Time */;

@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/signintech/gopdf"
-
-	"github.com/shurco/gosign/internal/models"
 )
 
 // FillFieldsInput input data for filling fields
@@ -169,112 +167,6 @@ func MergeSignatures(input MergeSignaturesInput) ([]byte, error) {
 	}
 
 	return buf.Bytes(), nil
-}
-
-// GenerateAuditTrailInput input data for generating audit trail
-type GenerateAuditTrailInput struct {
-	Submission *models.Submission
-	Submitters []*models.Submitter
-	Events     []*models.Event
-}
-
-// GenerateAuditTrail generates audit trail page using gopdf
-func GenerateAuditTrail(input GenerateAuditTrailInput) ([]byte, error) {
-	pdf := gopdf.GoPdf{}
-	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	if err := addStandardFonts(&pdf); err != nil {
-		return nil, err
-	}
-
-	pdf.AddPage()
-	yPos := 50.0
-	const lineHeight = 12.0
-
-	_ = pdf.SetFont(sansBoldFont, "", 16)
-	pdf.SetXY(50, yPos)
-	pdf.Cell(nil, "Audit Trail")
-	yPos += lineHeight * 2
-
-	_ = pdf.SetFont(sansFont, "", 10)
-	pdf.SetXY(50, yPos)
-	pdf.Cell(nil, fmt.Sprintf("Submission ID: %s", input.Submission.ID))
-	yPos += lineHeight
-
-	pdf.SetXY(50, yPos)
-	pdf.Cell(nil, fmt.Sprintf("Created: %s", input.Submission.CreatedAt.Format("2006-01-02 15:04:05")))
-	yPos += lineHeight * 2
-
-	_ = pdf.SetFont(sansBoldFont, "", 10)
-	pdf.SetXY(50, yPos)
-	pdf.Cell(nil, "Signers:")
-	yPos += lineHeight
-
-	_ = pdf.SetFont(sansFont, "", 10)
-	for _, submitter := range input.Submitters {
-		pdf.SetXY(60, yPos)
-		pdf.Cell(nil, fmt.Sprintf("- %s (%s)", submitter.Name, submitter.Email))
-		yPos += lineHeight
-
-		if submitter.CompletedAt != nil {
-			_ = pdf.SetFont(sansFont, "", 9)
-			pdf.SetXY(60, yPos)
-			pdf.Cell(nil, fmt.Sprintf("  Signed at: %s", submitter.CompletedAt.Format("2006-01-02 15:04:05")))
-			yPos += lineHeight
-			_ = pdf.SetFont(sansFont, "", 10)
-		}
-	}
-
-	if len(input.Events) > 0 {
-		yPos += lineHeight
-		_ = pdf.SetFont(sansBoldFont, "", 10)
-		pdf.SetXY(50, yPos)
-		pdf.Cell(nil, "Timeline:")
-		yPos += lineHeight
-
-		_ = pdf.SetFont(sansFont, "", 9)
-		for _, event := range input.Events {
-			pdf.SetXY(60, yPos)
-			pdf.Cell(nil, fmt.Sprintf("%s - %s", event.CreatedAt.Format("2006-01-02 15:04:05"), event.Type))
-			yPos += lineHeight
-		}
-	}
-
-	var buf bytes.Buffer
-	if _, err := pdf.WriteTo(&buf); err != nil {
-		return nil, fmt.Errorf("failed to write PDF: %w", err)
-	}
-	return buf.Bytes(), nil
-}
-
-// AppendAuditTrail appends audit trail page to PDF using gopdf
-func AppendAuditTrail(basePDF []byte, auditTrailPDF []byte) ([]byte, error) {
-	return AppendPDF(basePDF, auditTrailPDF)
-}
-
-// AssembleDocument assembles final document with all signatures and audit trail
-func AssembleDocument(basePDF []byte, signatures []SignatureInfo, auditInput GenerateAuditTrailInput) ([]byte, error) {
-	// 1. Merge signatures
-	pdfWithSignatures, err := MergeSignatures(MergeSignaturesInput{
-		BasePDF:    basePDF,
-		Signatures: signatures,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to merge signatures: %w", err)
-	}
-
-	// 2. Generate audit trail
-	auditTrail, err := GenerateAuditTrail(auditInput)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate audit trail: %w", err)
-	}
-
-	// 3. Append audit trail to document
-	finalPDF, err := AppendAuditTrail(pdfWithSignatures, auditTrail)
-	if err != nil {
-		return nil, fmt.Errorf("failed to append audit trail: %w", err)
-	}
-
-	return finalPDF, nil
 }
 
 // tempPDFFile writes data to a unique file under os.TempDir(); cleanup removes the file (no-op on write error).

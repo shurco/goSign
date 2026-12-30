@@ -72,7 +72,9 @@ func TestMailRequests_SettingsBroken(t *testing.T) {
 	app := newAccessApp(t)
 	app.useMail(t)
 	admin := as(t, testutil.AdminUser, "")
-	doc := app.oldDocument(t, models.SigningModeParallel)
+	template := app.newContract(t, admin, "ann")
+	draft := app.newPaper(t, admin, template, false, mailSigner("ann"))
+	sent := app.newPaper(t, admin, template, true, mailSigner("ann"))
 	org := app.organization(t, models.OrganizationRoleMember)
 	requests := []struct {
 		sender     auth
@@ -81,9 +83,9 @@ func TestMailRequests_SettingsBroken(t *testing.T) {
 		{auth{}, "/v1/auth/signup", `{"email":"new@example.com","password":"SecureP@ss1","first_name":"A","last_name":"B"}`},
 		{auth{}, forgotPath, forgotBody(testutil.User1.Email)},
 		{as(t, testutil.User1, org), invitePath, inviteBody("a@example.com", "member")},
-		{admin, "/v1/submissions/send", sendBody(doc)},
-		{admin, "/v1/submitters/resend", resendBody(doc.Links[0])},
-		{admin, "/v1/submissions/bulk", `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A","email":"a@example.com"}]}`},
+		{admin, "/v1/documents", `{"template_id":"` + template + `","send":true,"signers":[` + mailSigner("ann") + `]}`},
+		{admin, "/v1/documents/" + draft.ID + "/send", ""},
+		{admin, "/v1/documents/" + sent.ID + "/remind", ""},
 	}
 	before := app.data(t, "")
 	for _, step := range []struct {

@@ -96,12 +96,6 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/signing-links", authz.DocumentWrite, `{"template_id":"{template}","submitters":[{"name":"New"}]}`},
 	{http.MethodGet, "/v1/signing-links/{document}", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/signing-links/{document}/document", authz.DocumentRead, ""},
-	{http.MethodGet, "/v1/submissions/{document}", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/submissions/send", authz.DocumentWrite, `{"submission_id":"{document}"}`},
-	{http.MethodPost, "/v1/submissions/bulk", authz.DocumentWrite, `{"template_id":"{template}","signing_mode":"parallel","submitters":[{"name":"New"}]}`},
-	{http.MethodPost, "/v1/submissions/expire", authz.DocumentWrite, `{"submission_id":"{document}"}`},
-	{http.MethodGet, "/v1/submitters/{signer}", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/submitters/resend", authz.DocumentWrite, `{"submitter_id":"{signer}"}`},
 	{http.MethodGet, "/v1/stats", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/events", authz.DocumentRead, ""},
 

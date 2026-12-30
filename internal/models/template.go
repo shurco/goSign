@@ -65,13 +65,6 @@ type Author struct {
 // SubmitterStatus represents signer status
 type SubmitterStatus string
 
-const (
-	SubmitterStatusPending   SubmitterStatus = "pending"
-	SubmitterStatusOpened    SubmitterStatus = "opened"
-	SubmitterStatusCompleted SubmitterStatus = "completed"
-	SubmitterStatusDeclined  SubmitterStatus = "declined"
-)
-
 // Submitter represents document signer
 type Submitter struct {
 	ID           string          `json:"id"`

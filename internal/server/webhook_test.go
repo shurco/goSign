@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -50,13 +49,14 @@ func TestWebhook_SurvivesRestart(t *testing.T) {
 func TestWebhook_SameTransaction(t *testing.T) {
 	app := newAccessApp(t)
 	app.useMail(t)
-	old := app.oldDocument(t, models.SigningModeParallel)
 	user := as(t, testutil.User1, "")
-	doc := app.newDocument(t, user, app.newSignable(t, user), 1)
+	template := app.newSignable(t, user)
+	draft := app.newPaper(t, user, template, false, mailSigner("first"))
+	doc := app.newDocument(t, user, template, 1)
 	app.exec(t, `ALTER TABLE job ADD CONSTRAINT refuse CHECK (kind <> 'webhook.event') NOT VALID`)
 	before := app.documentData(t)
 
-	if got := app.send(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/submissions/send", sendBody(old)); got.status != http.StatusInternalServerError {
+	if got := app.send(t, user, http.MethodPost, "/v1/documents/"+draft.ID+"/send", ""); got.status != http.StatusInternalServerError {
 		t.Errorf("send: %d %s, want 500", got.status, got.body)
 	}
 	if got := app.sign(t, doc.Links[0].Slug, "complete"); got.status != http.StatusInternalServerError {

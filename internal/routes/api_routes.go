@@ -15,8 +15,6 @@ import (
 // APIHandlers contains all API handlers
 type APIHandlers struct {
 	Documents      *api.DocumentHandler
-	Submissions    *api.SubmissionHandler
-	Submitters     *api.SubmitterHandler
 	SigningLinks   *legacy.SigningLinkHandler
 	Templates      *api.TemplateHandler
 	Webhooks       *api.WebhookHandler
@@ -135,11 +133,6 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Documents.RegisterRoutes(protected("/documents"))
 	}
 
-	// Submissions API
-	if handlers.Submissions != nil {
-		handlers.Submissions.RegisterRoutes(protected("/submissions"))
-	}
-
 	// The old addresses of /documents (protected)
 	if handlers.SigningLinks != nil {
 		signingLinks := protected("/signing-links")
@@ -148,11 +141,6 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		signingLinks.Get("/:submission_id/document", read, handlers.SigningLinks.DownloadCompletedDocument)
 		signingLinks.Get("/:submission_id", read, handlers.SigningLinks.Get)
 		signingLinks.Post("/", authz.Require(authz.DocumentWrite), handlers.SigningLinks.Create)
-	}
-
-	// Submitters API
-	if handlers.Submitters != nil {
-		handlers.Submitters.RegisterRoutes(protected("/submitters"))
 	}
 
 	// Templates API

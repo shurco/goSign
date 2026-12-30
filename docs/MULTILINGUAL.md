@@ -44,7 +44,7 @@ Includes all UI languages plus:
 ### Field-Level Translations
 - Each field can have translations for different locales
 - Template-level default locale
-- Submission-level locale override
+- Language of a document, for its emails
 
 ## Usage
 
@@ -114,7 +114,7 @@ The test email of the settings and the SMS about a finished document are always 
 3. The text of the organization in its own language, if goSign has no emails in the language of the recipient.
 4. The built-in English text.
 
-If the language of the recipient is not known, the language of the organization takes its place. For a signer it is known only if `POST /v1/signing-links` had `locale`. The web app does not send it, and `POST /v1/submissions/bulk` does not take it. `en-US` counts as `en`. The frame has the language of the text.
+If the language of the recipient is not known, the language of the organization takes its place. Emails about a document have the language of the document: `locale` in `POST /v1/documents` or `POST /v1/signing-links`, or else the language of the organization. The web app does not send `locale`. `en-US` counts as `en`. The frame has the language of the text.
 
 ### Writing a template
 

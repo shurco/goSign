@@ -11,7 +11,6 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"github.com/shurco/gosign/internal/assets"
-	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -88,18 +87,19 @@ func TestMailSend_HostHeaderIgnored(t *testing.T) {
 	app.assert(t, admin, http.MethodPut, "/v1/settings/email/templates/invitation?locale=en",
 		`{"content":"{{define \"content\"}}{{.DocumentName}} of {{.SenderName}} for {{.RecipientName}}: {{.SigningLink}} !{{end}}"}`, http.StatusOK, "")
 	app.exec(t, `UPDATE organization SET name = 'Acme' WHERE id = $1`, testutil.AdminUser.OrganizationID)
-	app.exec(t, `UPDATE template SET name = 'Lease' WHERE id = $1`, fixtureTemplate)
-	doc := app.oldDocument(t, models.SigningModeParallel)
+	template := app.newContract(t, admin, "ann")
+	app.exec(t, `UPDATE template SET name = 'Lease' WHERE id = $1`, template)
 
-	got := app.send(t, admin, http.MethodPost, "/v1/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`,
+	got := app.send(t, admin, http.MethodPost, "/v1/documents", `{"template_id":"`+template+`","send":true,"signers":[`+mailSigner("ann")+`]}`,
 		"Host", "evil.test", "X-Forwarded-Host", "evil.test", "X-Forwarded-Proto", "http", "Origin", "http://evil.test")
+	token := app.token(t, admin, paperFrom(t, got, http.StatusCreated), 0)
 	server.Run(t)
 	mails := server.Mails()
-	if got.status != http.StatusOK || len(mails) != 1 {
-		t.Fatalf("resend: %d %s, %d emails, want one", got.status, got.body, len(mails))
+	if len(mails) != 1 {
+		t.Fatalf("%d emails, want one", len(mails))
 	}
 	text := strings.ReplaceAll(mails[0].Data, "=\n", "") // the end of a line that was too long
-	if want := "Lease of Acme for Ann: " + testAppURL + "/s/" + doc.Links[1].Slug + " !"; mails[0].To != "1@example.com" || !strings.Contains(text, want) || strings.Contains(text, "evil.test") {
+	if want := "Lease of Acme for Signer ann: " + testAppURL + "/s/" + token + " !"; mails[0].To != "ann@example.com" || !strings.Contains(text, want) || strings.Contains(text, "evil.test") {
 		t.Errorf("email to %s: %s, want %q", mails[0].To, text, want)
 	}
 }

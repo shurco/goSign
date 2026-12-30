@@ -88,7 +88,7 @@ func TestSign_UnknownToken(t *testing.T) {
 		}
 	}
 	for _, r := range signRoutes {
-		for _, token := range []string{"x", strings.Repeat("A", 43), strings.Repeat("A", 2000), replaced, replaced + "A"} {
+		for _, token := range []string{"x", strings.Repeat("A", 43), strings.Repeat("A", 2000), replaced, replaced + "A", p.ID, p.Signers[0].ID} {
 			check(token, r, r.body)
 		}
 		if r.body == "" {
