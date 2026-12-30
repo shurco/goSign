@@ -228,7 +228,7 @@ goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read
 | Processing time | 60 seconds, without the wait for the file before it |
 | Memory of PDFium | 512 MB |
 
-goSign refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, or has a form value that the page does not show. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The limits are in the code and have no setting.
+goSign refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, or has a form value that the page does not show. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each, and another upload waits for its turn. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The limits are in the code and have no setting.
 
 ## Upgrading
 
