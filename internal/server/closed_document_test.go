@@ -23,7 +23,7 @@ func TestClosedDocument_Refused(t *testing.T) {
 			app := newAccessApp(t)
 			app.useMail(t)
 			admin := as(t, testutil.AdminUser, "")
-			doc := app.newMailedDocument(t, models.SigningModeParallel)
+			doc := app.oldDocument(t, models.SigningModeParallel)
 			app.exec(t, statement, doc.ID)
 
 			before := app.data(t, "")
@@ -39,7 +39,7 @@ func TestClosedDocument_ExpiresMeanwhile(t *testing.T) {
 	app := newAccessApp(t)
 	app.useMail(t)
 	admin := as(t, testutil.AdminUser, "")
-	doc := app.newMailedDocument(t, models.SigningModeParallel)
+	doc := app.oldDocument(t, models.SigningModeParallel)
 	release := app.holdUntilWaiting(t, `UPDATE submission SET archived_at = now(), preferences = preferences || '{"state":"expired"}' WHERE id = $1`, doc.ID)
 
 	var wg sync.WaitGroup
@@ -63,7 +63,7 @@ func TestSend_SkipsWhoHasSigned(t *testing.T) {
 		models.SigningModeParallel:   {"1@example.com", "2@example.com"},
 		models.SigningModeSequential: {"1@example.com"},
 	} {
-		doc := app.newMailedDocument(t, mode)
+		doc := app.oldDocument(t, mode)
 		app.exec(t, `UPDATE submitter SET status = 'completed' WHERE id = $1`, doc.Links[0].ID)
 		app.assert(t, admin, http.MethodPost, "/v1/submitters/resend", resendBody(doc.Links[0]), http.StatusConflict, "document_closed")
 		app.assert(t, admin, http.MethodPost, "/v1/submissions/send", sendBody(doc), http.StatusOK, "")

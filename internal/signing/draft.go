@@ -226,6 +226,11 @@ func newSigners(inputs []SignerInput) ([]Signer, error) {
 	return signers, nil
 }
 
+// TemplateForm is the form that a document from the template would have now.
+func (s *Service) TemplateForm(ctx context.Context, orgID, templateID string) (docform.Form, error) {
+	return s.formOf(ctx, &Document{OrganizationID: orgID, TemplateID: templateID})
+}
+
 // formOf gives the form of a draft as it is now: its own or the one of its template. It uses a
 // connection of the pool, so a transaction must not be open.
 func (s *Service) formOf(ctx context.Context, draft *Document) (docform.Form, error) {

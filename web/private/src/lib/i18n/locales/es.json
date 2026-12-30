@@ -186,7 +186,14 @@
     "fillAllCells": "Rellene todas las celdas con un solo carácter en cada una",
     "invalidFormat": "Formato no válido",
     "setToday": "Hoy",
-    "submissionNotFound": "Envío no encontrado",
+    "errors": {
+      "not_found": "Envío no encontrado",
+      "not_your_turn": "Todavía no es su turno: otras personas firman primero este documento. Abra el enlace más tarde.",
+      "expired": "El plazo de este documento ha vencido. Pida uno nuevo al remitente.",
+      "voided": "El remitente ha retirado este documento.",
+      "consent_required": "Acepte firmar el documento electrónicamente.",
+      "fields_invalid": "Faltan algunas respuestas o son incorrectas."
+    },
     "submitFailed": "No se pudo enviar",
     "declineFailed": "No se pudo rechazar",
     "links": "Enlaces de firma",

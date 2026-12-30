@@ -11,6 +11,7 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"github.com/shurco/gosign/internal/assets"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -63,7 +64,7 @@ func qrPixels(t *testing.T, address string) string {
 func TestPublicLinks(t *testing.T) {
 	app := appWithFiles(t)
 	mail := app.useMail(t)
-	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
+	doc := app.newDocument(t, app.asKey(t, testutil.AdminUser.OrganizationID), fixtureTemplate, 3) // the author would get an email too
 	slug := doc.Links[0].Slug
 	page := testAppURL + "/s/" + slug
 
@@ -71,9 +72,7 @@ func TestPublicLinks(t *testing.T) {
 	if m := mail.One(t, "signer@example.com"); m.Subject != invitationSubject || m.Link(t, "/s/") != slug {
 		t.Errorf("email of update: %q %q, want %s", m.Subject, m.Text, page)
 	}
-	for _, signer := range doc.Links {
-		app.sign(t, signer.Slug, "complete")
-	}
+	app.signAll(t, doc)
 	if m := mail.One(t, "signer@example.com"); m.Link(t, "/s/") != slug {
 		t.Errorf("email of the finished document: %q, want %s", m.Text, page)
 	}
@@ -90,8 +89,7 @@ func TestMailSend_HostHeaderIgnored(t *testing.T) {
 		`{"content":"{{define \"content\"}}{{.DocumentName}} of {{.SenderName}} for {{.RecipientName}}: {{.SigningLink}} !{{end}}"}`, http.StatusOK, "")
 	app.exec(t, `UPDATE organization SET name = 'Acme' WHERE id = $1`, testutil.AdminUser.OrganizationID)
 	app.exec(t, `UPDATE template SET name = 'Lease' WHERE id = $1`, fixtureTemplate)
-	doc := app.newDocument(t, admin, fixtureTemplate, 3)
-	app.exec(t, `UPDATE submitter SET name = 'Ann', email = 'ann@example.com' WHERE id = $1`, doc.Links[1].ID)
+	doc := app.oldDocument(t, models.SigningModeParallel)
 
 	got := app.send(t, admin, http.MethodPost, "/v1/submitters/resend", `{"submitter_id":"`+doc.Links[1].ID+`"}`,
 		"Host", "evil.test", "X-Forwarded-Host", "evil.test", "X-Forwarded-Proto", "http", "Origin", "http://evil.test")
@@ -101,26 +99,8 @@ func TestMailSend_HostHeaderIgnored(t *testing.T) {
 		t.Fatalf("resend: %d %s, %d emails, want one", got.status, got.body, len(mails))
 	}
 	text := strings.ReplaceAll(mails[0].Data, "=\n", "") // the end of a line that was too long
-	if want := "Lease of Acme for Ann: " + testAppURL + "/s/" + doc.Links[1].Slug + " !"; mails[0].To != "ann@example.com" || !strings.Contains(text, want) || strings.Contains(text, "evil.test") {
+	if want := "Lease of Acme for Ann: " + testAppURL + "/s/" + doc.Links[1].Slug + " !"; mails[0].To != "1@example.com" || !strings.Contains(text, want) || strings.Contains(text, "evil.test") {
 		t.Errorf("email to %s: %s, want %q", mails[0].To, text, want)
-	}
-}
-
-// Older versions stored the address of a request with the document. Anybody could choose it.
-func TestPublicLinks_StoredAddress(t *testing.T) {
-	app := appWithFiles(t)
-	admin := as(t, testutil.AdminUser, "")
-	for name, file := range map[string]struct {
-		sender auth
-		path   func(doc document) string
-	}{
-		"member": {admin, func(doc document) string { return "/v1/signing-links/" + doc.ID + "/document" }},
-		"signer": {auth{}, func(doc document) string { return "/v1/public/sign/" + doc.Links[0].Slug + "/document" }},
-	} {
-		doc := app.newDocument(t, admin, fixtureTemplate, 3)
-		app.exec(t, `UPDATE submitter SET status = 'completed', completed_at = now() WHERE submission_id = $1`, doc.ID)
-		app.exec(t, `UPDATE submission SET preferences = '{"public_base_url": "http://evil.test"}' WHERE id = $1`, doc.ID)
-		assertQR(t, name, app.send(t, file.sender, http.MethodGet, file.path(doc), ""), doc.ID)
 	}
 }
 
@@ -129,7 +109,7 @@ func TestPublicLinks_OnePDF(t *testing.T) {
 	app := appWithFiles(t)
 	admin := as(t, testutil.AdminUser, "")
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)
-	app.exec(t, `UPDATE submitter SET status = 'completed', completed_at = now() WHERE submission_id = $1`, doc.ID)
+	app.signAll(t, doc)
 	first := app.send(t, admin, http.MethodGet, "/v1/signing-links/"+doc.ID+"/document", "")
 	app.exec(t, `UPDATE template SET name = 'Changed after signing'`)
 

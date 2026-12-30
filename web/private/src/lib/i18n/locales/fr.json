@@ -186,7 +186,14 @@
     "fillAllCells": "Remplissez toutes les cellules avec un caractère dans chacune",
     "invalidFormat": "Format invalide",
     "setToday": "Aujourd'hui",
-    "submissionNotFound": "Soumission introuvable",
+    "errors": {
+      "not_found": "Soumission introuvable",
+      "not_your_turn": "Ce n'est pas encore votre tour : d'autres personnes signent d'abord ce document. Rouvrez le lien plus tard.",
+      "expired": "Le délai de signature de ce document est dépassé. Demandez-en un nouveau à l'expéditeur.",
+      "voided": "L'expéditeur a retiré ce document.",
+      "consent_required": "Acceptez de signer le document électroniquement.",
+      "fields_invalid": "Certaines réponses manquent ou sont incorrectes."
+    },
     "submitFailed": "Échec de l'envoi",
     "declineFailed": "Échec du refus",
     "copyAllLinks": "Copier tous les liens",

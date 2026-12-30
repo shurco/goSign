@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,112 +14,120 @@ import (
 	"github.com/shurco/gosign/internal/testutil"
 )
 
-const signBody = `{"name":"Signer","email":"signer@example.com","fields":{"a":"b"},"reason":"no"}`
-
-func (a accessApp) sign(t *testing.T, slug, action string) answer {
-	t.Helper()
-
-	return a.send(t, auth{}, http.MethodPost, "/v1/public/sign/"+slug+"/"+action, signBody)
-}
-
-// signerData is what a signer can change: the signers and their events.
-func (a accessApp) signerData(t *testing.T) string {
-	t.Helper()
-
-	var data string
-	err := a.pool.QueryRow(t.Context(), `
-		SELECT concat_ws(E'\n',
-			(SELECT string_agg(s::text, E'\n' ORDER BY id) FROM submitter s),
-			(SELECT string_agg(e::text, E'\n' ORDER BY id) FROM event e))
-	`).Scan(&data)
-	if err != nil {
-		t.Fatalf("read signers: %v", err)
-	}
-	return data
-}
-
-// The finished PDF has the slug of a signer in its QR code, so anybody who holds it could decline.
+// A reader of a finished document could decline it, if a signature were not the end.
 func TestPublicSign_DeclineAfterComplete(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
-	slug := app.newDocument(t, user, app.newSignable(t, user), 1).Links[0].Slug
-	if got := app.sign(t, slug, "complete"); got.status != http.StatusOK {
-		t.Fatalf("complete: %d %s", got.status, got.body)
-	}
-	before := app.signerData(t)
+	doc := app.newDocument(t, user, app.newSignable(t, user), 1)
+	app.signAll(t, doc)
+	before := app.documentData(t)
 
-	if got := app.sign(t, slug, "decline"); got.status != http.StatusConflict {
-		t.Errorf("decline: %d %s, want 409", got.status, got.body)
-	}
-	if app.signerData(t) != before {
+	assertAnswer(t, "decline", app.sign(t, doc.Links[0].Slug, "decline"), http.StatusConflict, "completed")
+	if app.documentData(t) != before {
 		t.Error("the signature was changed")
 	}
 }
 
 func TestPublicSign_Finished(t *testing.T) {
+	useFixturePages(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 
-	for name, finish := range map[string]func(t *testing.T, doc document){
-		"signer completed": func(t *testing.T, doc document) { app.sign(t, doc.Links[0].Slug, "complete") },
-		"signer declined":  func(t *testing.T, doc document) { app.sign(t, doc.Links[0].Slug, "decline") },
-		"another declined": func(t *testing.T, doc document) { app.sign(t, doc.Links[1].Slug, "decline") },
-		"document expired": func(t *testing.T, doc document) {
-			app.assert(t, admin, http.MethodPost, "/v1/submissions/expire", `{"submission_id":"`+doc.ID+`"}`, http.StatusOK, "")
-		},
+	for name, end := range map[string]struct {
+		finish func(t *testing.T, doc document)
+		status int
+	}{
+		"signer completed": {func(t *testing.T, doc document) { app.sign(t, doc.Links[0].Slug, "complete") }, http.StatusConflict},
+		"signer declined":  {func(t *testing.T, doc document) { app.sign(t, doc.Links[0].Slug, "decline") }, http.StatusConflict},
+		"another declined": {func(t *testing.T, doc document) { app.sign(t, doc.Links[1].Slug, "decline") }, http.StatusConflict},
+		"document voided": {func(t *testing.T, doc document) {
+			app.assert(t, admin, http.MethodPost, "/v1/documents/"+doc.ID+"/void", `{"reason":"mistake"}`, http.StatusOK, "")
+		}, http.StatusGone},
 	} {
 		t.Run(name, func(t *testing.T) {
 			doc := app.newDocument(t, admin, fixtureTemplate, 3)
-			finish(t, doc)
-			before := app.signerData(t)
-			for _, action := range []string{"complete", "decline", "update"} {
-				if got := app.sign(t, doc.Links[0].Slug, action); got.status != http.StatusConflict {
-					t.Errorf("%s: %d %s, want 409", action, got.status, got.body)
+			end.finish(t, doc)
+			before := app.documentData(t)
+			for _, action := range []string{"open", "decline", "update"} {
+				if got := app.sign(t, doc.Links[0].Slug, action); got.status != end.status {
+					t.Errorf("%s: %d %s, want %d", action, got.status, got.body, end.status)
 				}
 			}
-			if app.signerData(t) != before {
-				t.Error("a refused request changed a signer or an event")
+			// The same answers would be the repetition of a request whose answer was lost.
+			other := app.send(t, auth{}, http.MethodPost, "/v1/public/sign/"+doc.Links[0].Slug+"/complete", `{"fields":{"a":"b"}}`)
+			if other.status != end.status {
+				t.Errorf("complete: %d %s, want %d", other.status, other.body, end.status)
+			}
+			if app.documentData(t) != before {
+				t.Error("a refused request changed the document")
 			}
 		})
 	}
 }
 
-// The slug is printed on the finished document. Who holds the paper sees no more than the paper
-// shows, and leaves no trace in the history.
+// Who holds an old paper with the link sees no more than the paper shows, and leaves no trace in the
+// history.
 func TestPublicSign_FinishedPage(t *testing.T) {
+	useFixturePages(t)
 	app := newAccessApp(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
-	app.exec(t, `UPDATE submitter SET phone = '+15550100', email = 'signer@example.com'`)
+	app.exec(t, `UPDATE signer SET phone = '+15550100', email = 'signer@example.com'`)
 
 	for i, last := range []struct{ action, document string }{{"complete", "in_progress"}, {"decline", "declined"}, {"", "declined"}} {
 		slug := doc.Links[i].Slug
 		if last.action != "" {
 			app.sign(t, slug, last.action)
 		}
-		before := app.signerData(t)
-		if got := app.send(t, auth{}, http.MethodPost, "/v1/public/sign/"+slug+"/open", "", "X-Forwarded-For", "203.0.113.9"); got.status != http.StatusOK {
-			t.Errorf("signer %d: open: %d %s, want 200", i, got.status, got.body)
-		}
-		if app.signerData(t) != before {
+		before := app.documentData(t)
+		app.sign(t, slug, "open", "X-Forwarded-For", "203.0.113.9")
+		if app.documentData(t) != before {
 			t.Errorf("signer %d: open changed the signer or the history", i)
 		}
 
-		got := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug, "")
-		var page struct {
-			Template  map[string]any `json:"template"`
-			Submitter map[string]any `json:"submitter"`
-			Status    string         `json:"submission_status"`
-		}
-		if err := json.Unmarshal(got.Data, &page); err != nil || got.status != http.StatusOK {
-			t.Fatalf("signer %d: %d %s", i, got.status, got.body)
-		}
+		page := app.oldPage(t, slug)
 		if page.Template["name"] != "Example Template" || page.Submitter["name"] != "Signer" || page.Status != last.document {
-			t.Errorf("signer %d: %s, want the names and the status %s", i, got.body, last.document)
+			t.Errorf("signer %d: %+v, want the names and the status %s", i, page, last.document)
 		}
-		for _, secret := range []string{"+15550100", "signer@example.com", "attachment_id", "preview_images", `"areas"`, doc.ID} {
-			if strings.Contains(got.body, secret) {
+		body := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug, "").body
+		for _, secret := range []string{"+15550100", "signer@example.com", "attachment_id", "preview_images", `"areas"`, `"consent"`, doc.ID} {
+			if strings.Contains(body, secret) {
 				t.Errorf("signer %d: the page has %s", i, secret)
 			}
+		}
+	}
+}
+
+// The page tells a signer who comes too early or too late what has happened.
+func TestPublicSign_NotNow(t *testing.T) {
+	app := newAccessApp(t)
+	org := app.organization(t, "viewer")
+	owner := as(t, testutil.User1, org)
+	send := func() document {
+		t.Helper()
+		return app.newLinks(t, owner, app.newContract(t, owner, "first", "second"), "", `{"name":"Ann"}`, `{"name":"Bob"}`)
+	}
+
+	doc := send() // without a mode they sign one after another
+	early := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+doc.Links[1].Slug, "")
+	assertAnswer(t, "too early", early, http.StatusConflict, "not_your_turn")
+	if got := string(early.Data); got != `{"sender":"Acme","title":"Contract"}` {
+		t.Errorf("data = %s, want the title and the sender only", got)
+	}
+	assertAnswer(t, "signs too early", app.sign(t, doc.Links[1].Slug, "complete"), http.StatusConflict, "not_your_turn")
+
+	assertAnswer(t, "ann signs", app.sign(t, doc.Links[0].Slug, "complete"), http.StatusOK, "")
+	if page := app.oldPage(t, doc.Links[1].Slug); page.Answers["field-first"] != "b" || page.Status != "in_progress" || page.Consent.Texts["en"] == "" {
+		t.Errorf("page of bob = %+v, want the answer of ann and the consent", page)
+	}
+	noConsent := app.send(t, auth{}, http.MethodPost, "/v1/public/sign/"+doc.Links[1].Slug+"/complete", `{"fields":{"field-second":"b"}}`)
+	assertAnswer(t, "without consent", noConsent, http.StatusUnprocessableEntity, "consent_required")
+
+	app.exec(t, `UPDATE document SET expires_at = now() - interval '1 hour' WHERE id = $1`, doc.ID)
+	voided := send()
+	app.assert(t, owner, http.MethodPost, "/v1/documents/"+voided.ID+"/void", `{"reason":"mistake"}`, http.StatusOK, "")
+	for code, signers := range map[string][]link{"expired": doc.Links, "voided": voided.Links} {
+		for i, signer := range signers {
+			assertAnswer(t, code+" "+string(rune('0'+i)), app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+signer.Slug, ""), http.StatusGone, code)
 		}
 	}
 }
@@ -126,6 +135,7 @@ func TestPublicSign_FinishedPage(t *testing.T) {
 // Every action writes the address of the client into the history, and the header counts only from
 // a trusted proxy. app.Test sends from 0.0.0.0.
 func TestPublicSign_ForwardedFor(t *testing.T) {
+	useFixturePages(t)
 	d := testDeps(t)
 	admin := as(t, testutil.AdminUser, "")
 	proxy := []netip.Prefix{netip.MustParsePrefix("0.0.0.0/32")}
@@ -141,31 +151,32 @@ func TestPublicSign_ForwardedFor(t *testing.T) {
 	} {
 		d.cfg.TrustedProxies = tt.trusted
 		app := accessApp{App: newApp(d), pool: d.pool}
-		app.exec(t, `DELETE FROM event`)
 
-		body := `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
+		body := `{"template_id":"` + fixtureTemplate + `","signing_mode":"parallel","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
 		created := app.send(t, admin, http.MethodPost, "/v1/signing-links", body, "X-Forwarded-For", tt.header)
 		var doc document
 		if err := json.Unmarshal(created.Data, &doc); err != nil || created.status != http.StatusCreated {
 			t.Fatalf("%q: create: %d %s, want 201", tt.header, created.status, created.body)
 		}
 		for i, action := range []string{"open", "complete", "decline"} {
-			path := "/v1/public/sign/" + doc.Links[i].Slug + "/" + action
-			if got := app.send(t, auth{}, http.MethodPost, path, signBody, "X-Forwarded-For", tt.header); got.status != http.StatusOK {
+			if got := app.sign(t, doc.Links[i].Slug, action, "X-Forwarded-For", tt.header); got.status != http.StatusOK {
 				t.Errorf("%q: %s: %d %s, want 200", tt.header, action, got.status, got.body)
 			}
 		}
 
-		var events, right int
-		err := app.pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE ip = $1::inet) FROM event`, tt.want).Scan(&events, &right)
-		if err != nil || events != 4 || right != 4 {
-			t.Errorf("%q: %d of %d events have the address %s, %v, want 4 of 4", tt.header, right, events, tt.want, err)
+		rows := []string{}
+		err := app.pool.QueryRow(t.Context(), `SELECT array_agg(type || ' ' || (body->>'ip')) FROM document_event WHERE document_id = $1`, doc.ID).Scan(&rows)
+		for _, kind := range []string{"document.created", "signer.opened", "signer.signed", "signer.declined"} {
+			if err != nil || !slices.Contains(rows, kind+" "+tt.want) {
+				t.Errorf("%q: events = %q, %v, want %s with the address %s", tt.header, rows, err, kind, tt.want)
+			}
 		}
 	}
 }
 
 // The refusal must not stop the others.
 func TestPublicSign_OthersGoOn(t *testing.T) {
+	useFixturePages(t)
 	app := newAccessApp(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 
@@ -184,6 +195,7 @@ func TestPublicSign_OthersGoOn(t *testing.T) {
 }
 
 func TestPublicSign_CompleteAndDeclineAtOnce(t *testing.T) {
+	useFixturePages(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 
@@ -191,22 +203,23 @@ func TestPublicSign_CompleteAndDeclineAtOnce(t *testing.T) {
 		signer := app.newDocument(t, admin, fixtureTemplate, 3).Links[0]
 		var conflicts atomic.Int32
 		won := atOnce(6, func(i int) int {
-			action := []string{"complete", "decline"}[i%2]
-			got := app.sign(t, signer.Slug, action)
+			got := app.sign(t, signer.Slug, []string{"complete", "decline"}[i%2])
 			if got.status == http.StatusConflict {
 				conflicts.Add(1)
 			}
 			return got.status
 		})
 
+		var status string
 		var consistent bool
 		err := app.pool.QueryRow(t.Context(), `
-			SELECT count(*) = 1 AND bool_and(e.type = 'submitter.' || s.status) AND bool_and((s.completed_at IS NULL) <> (s.declined_at IS NULL))
-			FROM submitter s JOIN event e ON e.metadata_json->>'submitter_id' = s.id::text
-			WHERE s.id = $1
-		`, signer.ID).Scan(&consistent)
-		if won != 1 || conflicts.Load() != 5 || err != nil || !consistent {
-			t.Fatalf("winners = %d, refused = %d, one event of the final status = %t, %v", won, conflicts.Load(), consistent, err)
+			SELECT s.status, count(*) = 1 AND bool_and(e.type = 'signer.' || s.status) AND bool_and((s.signed_at IS NULL) <> (s.declined_at IS NULL))
+			FROM signer s JOIN document_event e ON e.signer_id = s.id AND e.type IN ('signer.signed', 'signer.declined')
+			WHERE s.id = $1 GROUP BY s.status
+		`, signer.ID).Scan(&status, &consistent)
+		want := map[string]int32{"declined": 1, "signed": 3}[status] // the same signature again is a success
+		if won != want || conflicts.Load() != 6-want || err != nil || !consistent {
+			t.Fatalf("%s: winners = %d, refused = %d, one event of the final status = %t, %v", status, won, conflicts.Load(), consistent, err)
 		}
 	}
 }

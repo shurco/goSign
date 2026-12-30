@@ -16,18 +16,6 @@ import (
 
 const invitationSubject = "You have been invited to sign a document"
 
-// newMailedDocument is a document of three signers with the addresses 0@example.com to 2@example.com.
-func (a accessApp) newMailedDocument(t *testing.T, mode models.SigningMode) document {
-	t.Helper()
-
-	doc := a.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
-	for i, signer := range doc.Links {
-		a.exec(t, `UPDATE submitter SET name = 'Ann', email = $2, metadata = metadata || jsonb_build_object('order', $3::int) WHERE id = $1`, signer.ID, fmt.Sprintf("%d@example.com", i), i)
-	}
-	a.exec(t, `UPDATE submission SET preferences = preferences || jsonb_build_object('signing_mode', $2::text) WHERE id = $1`, doc.ID, mode)
-	return doc
-}
-
 func sendBody(doc document) string { return fmt.Sprintf(`{"submission_id":%q}`, doc.ID) }
 func resendBody(l link) string     { return fmt.Sprintf(`{"submitter_id":%q}`, l.ID) }
 
@@ -53,7 +41,7 @@ func TestSignerMail_SendAndResend(t *testing.T) {
 	app := newAccessApp(t)
 	mail := app.useMail(t)
 	admin := as(t, testutil.AdminUser, "")
-	doc := app.newMailedDocument(t, models.SigningModeParallel)
+	doc := app.oldDocument(t, models.SigningModeParallel)
 	sent := func() int {
 		t.Helper()
 		return len(slices.DeleteFunc(app.events(t), func(e string) bool { return !strings.HasPrefix(e, "submitter.sent submitter ") }))
@@ -92,7 +80,7 @@ func TestSignerMail_SendAndResend(t *testing.T) {
 	}
 	app.assertRecipients(t, "resend", mail.Run(t), "1@example.com")
 
-	sequential := app.newMailedDocument(t, models.SigningModeSequential)
+	sequential := app.oldDocument(t, models.SigningModeSequential)
 	app.assert(t, admin, http.MethodPost, "/v1/submissions/send", sendBody(sequential), http.StatusOK, "")
 	app.assertRecipients(t, "one after another", mail.Run(t), "0@example.com")
 }
@@ -101,7 +89,7 @@ func TestSignerMail_SendAndResend(t *testing.T) {
 func TestSignerMail_MessageID(t *testing.T) {
 	app := newAccessApp(t)
 	mail := app.useMail(t)
-	doc := app.newMailedDocument(t, models.SigningModeSequential)
+	doc := app.oldDocument(t, models.SigningModeSequential)
 	app.assert(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/submissions/send", sendBody(doc), http.StatusOK, "")
 
 	first := mail.One(t, "0@example.com")
@@ -124,7 +112,7 @@ func TestSignerMail_SkipsFinished(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app := newAccessApp(t)
 			mail := app.useMail(t)
-			doc := app.newMailedDocument(t, models.SigningModeSequential)
+			doc := app.oldDocument(t, models.SigningModeSequential)
 			app.assert(t, as(t, testutil.AdminUser, ""), http.MethodPost, "/v1/submissions/send", sendBody(doc), http.StatusOK, "")
 			app.exec(t, change, doc.Links[0].ID)
 			events := app.events(t)
@@ -141,7 +129,7 @@ func TestSignerMail_SkipsFinished(t *testing.T) {
 func TestSignerMail_Refused(t *testing.T) {
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
-	doc := app.newMailedDocument(t, models.SigningModeSequential)
+	doc := app.oldDocument(t, models.SigningModeSequential)
 	requests := map[string]string{
 		"/v1/submissions/send": sendBody(doc), "/v1/submitters/resend": resendBody(doc.Links[0]),
 		"/v1/submissions/bulk": `{"template_id":"` + fixtureTemplate + `","signing_mode":"parallel","submitters":[{"name":"A"},{"name":"B","email":"b@example.com"}]}`,

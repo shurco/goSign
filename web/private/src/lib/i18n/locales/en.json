@@ -190,7 +190,14 @@
     "numberMax": "Value must be at most {max}",
     "invalidFormat": "Invalid format",
     "setToday": "Today",
-    "submissionNotFound": "Submission not found",
+    "errors": {
+      "not_found": "Submission not found",
+      "not_your_turn": "It is not your turn yet: other people sign this document first. Open the link again later.",
+      "expired": "The deadline of this document has passed. Ask the sender for a new one.",
+      "voided": "The sender has withdrawn this document.",
+      "consent_required": "Agree to sign the document electronically.",
+      "fields_invalid": "Some answers are missing or wrong."
+    },
     "submitFailed": "Failed to submit",
     "declineFailed": "Failed to decline",
     "links": "Signing links",
