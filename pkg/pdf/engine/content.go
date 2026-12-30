@@ -11,14 +11,19 @@ import (
 
 // Nothing of a file starts by itself or brings another file along. ISO 32000-1, 7.11, 8.10.4 and 12.6; 32000-2, 14.13.
 var (
-	activeKeys  = []string{"OpenAction", "AA", "JS", "JavaScript", "EmbeddedFiles", "EF", "AF", "Ref"}
+	activeKeys  = []string{"OpenAction", "JavaScript", "EmbeddedFiles"}
 	activeTypes = []string{
 		"JavaScript", "Launch", "GoToR", "GoToE", "URI", "SubmitForm", "ImportData", // values of /S
 		"Filespec", "F", "EmbeddedFile", // values of /Type
 	}
 
-	// The keys in these dictionaries are names that the author of the file chose. A font can have the name /AA.
-	nameLists = []string{"Font", "XObject", "ExtGState", "ColorSpace", "Pattern", "Shading", "Properties", "CharProcs"}
+	// nameableKeys are active too, but short enough to be the name of a font or a picture. The author of a file
+	// chooses the keys in the dictionaries under nameLists.
+	nameableKeys = []string{"AA", "AF", "EF", "JS", "Ref"}
+	nameLists    = []string{"Font", "XObject", "ExtGState", "ColorSpace", "Pattern", "Shading", "Properties", "CharProcs"}
+
+	// hiddenNames decide that a layer is off.
+	hiddenNames = []string{"OFF", "OCMD", "AllOff", "AnyOff"}
 
 	keptKeys = []string{"Length", "F", "Root", "OCProperties", "OCGs", "D", "OFF", "BaseState", "Type", "P", "VE"}
 )
@@ -26,11 +31,14 @@ var (
 // maxLayers is how many objects the search for hidden layers remembers.
 const maxLayers = 10_000
 
+// maxObjectNumber is more than a file of MaxBytes can have: PDFium numbers the objects of a new file from 1.
+const maxObjectNumber = 1 << 23
+
 // content is what the dictionaries of a file tell about it.
 type content struct {
-	active   bool
-	suspects []int        // objects that are active if they are no name list
-	lists    map[int]bool // the name lists that are objects of their own
+	active    bool
+	suspects  []int  // objects that are active, unless they are only used as a name list
+	elsewhere []bool // by number: objects that something else than a name list refers to
 
 	hidden bool
 	root   value
@@ -39,21 +47,27 @@ type content struct {
 
 // readContent reads a file that PDFium saved.
 func readContent(file io.Reader) (*content, error) {
-	c := &content{lists: map[int]bool{}, layers: map[int]value{}}
+	c := &content{layers: map[int]value{}}
 	return c, objectReader{in: bufio.NewReader(file), entry: c.entry, object: c.object}.read()
 }
 
 func (c *content) entry(d *value, key string, v value) {
 	list := slices.Contains(nameLists, key)
-	if list && v.kind == reference {
-		c.lists[v.number] = true
+	switch v.kind {
+	case reference:
+		if !list {
+			c.usedElsewhere(v.number)
+		}
+	case other, number:
+		d.plain = true
 	}
-	c.active = c.active || v.active && !list
+	d.suspect = d.suspect || slices.Contains(nameableKeys, key)
+
+	c.active = c.active || slices.Contains(activeKeys, key) ||
+		(key == "S" || key == "Type") && slices.Contains(activeTypes, v.name) ||
+		v.suspect && (!list || v.plain)
 	c.hidden = c.hidden || hiddenMembership(v)
 
-	if slices.Contains(activeKeys, key) || (key == "S" || key == "Type") && slices.Contains(activeTypes, v.name) {
-		d.active = true
-	}
 	if slices.Contains(keptKeys, key) {
 		if d.entries == nil {
 			d.entries = map[string]value{}
@@ -64,10 +78,13 @@ func (c *content) entry(d *value, key string, v value) {
 
 func (c *content) object(id int, v value, stream bool) {
 	switch {
-	case stream && (v.active || v.has("F")), v.kind == array && v.active: // /F: the data is in another file
+	case stream && (v.suspect || v.has("F")), v.suspect && v.plain: // /F: the data is in another file
 		c.active = true
-	case v.active:
+	case v.suspect:
 		c.suspects = append(c.suspects, id)
+	case v.kind == name: // rare enough to not look for who uses it
+		c.active = c.active || slices.Contains(activeTypes, v.name)
+		c.hidden = c.hidden || slices.Contains(hiddenNames, v.name)
 	}
 	c.hidden = c.hidden || hiddenMembership(v)
 	if id == 0 {
@@ -85,8 +102,19 @@ func (c *content) object(id int, v value, stream bool) {
 	}
 }
 
+func (c *content) usedElsewhere(id int) {
+	if id < 0 || id > maxObjectNumber {
+		c.active = true // not a file that PDFium numbered
+		return
+	}
+	if id >= len(c.elsewhere) {
+		c.elsewhere = append(c.elsewhere, make([]bool, id+1-len(c.elsewhere))...)
+	}
+	c.elsewhere[id] = true
+}
+
 func (c *content) isActive() bool {
-	return c.active || slices.ContainsFunc(c.suspects, func(id int) bool { return !c.lists[id] })
+	return c.active || slices.ContainsFunc(c.suspects, func(id int) bool { return id < len(c.elsewhere) && c.elsewhere[id] })
 }
 
 // hasHiddenLayer tells if a layer is off when the file is opened. ISO 32000-1, 8.11.4.

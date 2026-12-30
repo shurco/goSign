@@ -37,7 +37,8 @@ type value struct {
 	number  int              // the object, if the value is a reference
 	empty   bool             // an array without entries
 	entries map[string]value // of a dictionary: the keys in keptKeys
-	active  bool             // of a dictionary with an entry of activeKeys or activeTypes, or an array with such a one
+	suspect bool             // a dictionary with a key of nameableKeys
+	plain   bool             // a dictionary with a string, a number or the like as a value
 }
 
 func (v value) has(key string) bool {
@@ -48,7 +49,7 @@ func (v value) has(key string) bool {
 type objectReader struct {
 	in *bufio.Reader
 
-	// entry is called for every entry of a dictionary, object for every object and for the trailer, which is 0.
+	// entry is called for every entry of a dictionary or an array, which has no key, object for every object and for the trailer, which is 0.
 	entry  func(d *value, key string, v value)
 	object func(id int, v value, stream bool)
 }
@@ -189,7 +190,7 @@ func (r objectReader) array(depth int) (value, error) {
 		if err != nil {
 			return value{}, err
 		}
-		v.active = v.active || child.active
+		r.entry(&v, "", child)
 	}
 }
 
