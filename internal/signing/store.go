@@ -192,8 +192,11 @@ func markSent(ctx context.Context, tx pgx.Tx, docID string, snapshot, hash []byt
 	return err
 }
 
+// markInvited also clears what a person who had this place before has left.
 func markInvited(ctx context.Context, tx pgx.Tx, signerID string, at time.Time) error {
-	_, err := tx.Exec(ctx, `UPDATE signer SET status = 'invited', invited_at = $2 WHERE id = $1`, signerID, at)
+	_, err := tx.Exec(ctx, `
+		UPDATE signer SET status = 'invited', invited_at = $2, opened_at = NULL, ip = '', user_agent = '', location = '' WHERE id = $1
+	`, signerID, at)
 	return err
 }
 

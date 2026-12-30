@@ -88,14 +88,14 @@ func (d *Document) messages(n news, can channels) (messages []jobs.SigningNotify
 	}
 
 	switch n.Type {
-	case EventSignerInvited, EventSignerChanged:
-		signer := d.signer(n.SignerID)
-		byEmail := signer.Delivery == deliveryEmail // also if nothing can send it now: nobody asks later
-		if n.Type == EventSignerChanged && n.actorKind == actorSigner {
-			byEmail = byEmail || can.mail // who came by a link and has just typed an address
+	case EventSignerInvited:
+		if d.signer(n.SignerID).Delivery == deliveryEmail { // also if nothing can send it now: nobody asks later
+			add(templateInvitation, n.SignerID)
 		}
-		if byEmail && slices.Contains(inTurn, signer.Status) {
-			add(templateInvitation, signer.ID)
+	case EventSignerChanged:
+		// Who came by a link and has just typed an address. After a change by the sender comes signer.invited.
+		if n.actorKind == actorSigner && (can.mail || d.signer(n.SignerID).Delivery == deliveryEmail) {
+			add(templateInvitation, n.SignerID)
 		}
 	case EventSignerReminded:
 		add(templateReminder, n.SignerID)

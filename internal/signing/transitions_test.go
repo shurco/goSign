@@ -89,7 +89,7 @@ func TestTransitions_Table(t *testing.T) {
 			doc := inOrder()
 			return then(doc, d.service.Open(t.Context(), d.token(doc, "ann"), Meta{}))
 		}, [11]string{
-			sent, sent, "voided opened", "sent opened", "sent opened", "sent opened",
+			sent, sent, "voided opened", "sent opened", "sent opened", "sent invited",
 			"sent opened", "sent opened", "sent opened", "sent signed", "declined declined",
 		}},
 		{"the last one", "bob", func() *Document {

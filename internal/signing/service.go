@@ -67,7 +67,7 @@ var webhookEvents = []string{
 
 // Events that stay in the journal.
 const (
-	EventSignerInvited    = "signer.invited"  // the turn of the signer has come
+	EventSignerInvited    = "signer.invited"  // the turn of the signer has come, or another person has got the place
 	EventSignerNotified   = "signer.notified" // the mail server took the email
 	EventSignerReminded   = "signer.reminded"
 	EventSignerChanged    = "signer.changed"
