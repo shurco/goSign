@@ -23,6 +23,10 @@ const (
 	ProblemCycle         = "rule_cycle"
 	ProblemPattern       = "invalid_pattern"
 	ProblemAnsweredLater = "answered_later"
+	ProblemNoOptions     = "field_without_options"
+	ProblemNoCells       = "field_without_cells"
+	ProblemLimits        = "invalid_limits"
+	ProblemDefault       = "invalid_default"
 )
 
 // Problem is one reason why the form cannot be sent. It has the id of a field or of a role.
@@ -100,6 +104,32 @@ func (f Form) checkField(field Field) []Problem {
 	}
 	if _, err := regexp.Compile(field.Check.Pattern); err != nil {
 		problems = append(problems, field.problem(ProblemPattern, "has a pattern the server cannot use: %v", err))
+	}
+	return append(problems, field.checkContent()...)
+}
+
+// checkContent finds what would leave the signer without a right answer.
+func (f Field) checkContent() []Problem {
+	var problems []Problem
+	switch f.Type {
+	case TypeRadio, TypeSelect, TypeMultiple:
+		if len(f.Options) == 0 {
+			problems = append(problems, f.problem(ProblemNoOptions, "has nothing to choose from"))
+		}
+	case TypeCells:
+		if slices.ContainsFunc(f.Places, func(place Place) bool { return place.Cells < 1 }) {
+			problems = append(problems, f.problem(ProblemNoCells, "has no cells"))
+		}
+	}
+	if f.Check.Min != nil && f.Check.Max != nil && *f.Check.Min > *f.Check.Max {
+		problems = append(problems, f.problem(ProblemLimits, "has a minimum over its maximum"))
+	}
+	// Validate takes a value of the author as it is: the signer cannot correct it.
+	if f.ReadOnly && f.Default != SigningDate {
+		budget := int64(maxAllPixels)
+		if message := f.checkAnswer(f.Default, false, &budget); message != "" {
+			problems = append(problems, f.problem(ProblemDefault, "is read-only, and its value is wrong: %s", message))
+		}
 	}
 	return problems
 }
