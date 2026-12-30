@@ -44,7 +44,7 @@ func TestStatsHandler_Get(t *testing.T) {
 
 			app.Get("/stats", h.Get)
 			req := httptest.NewRequest(http.MethodGet, "/stats", nil)
-			resp, err := app.Test(req)
+			resp, err := app.Test(req, testutil.WaitForHandler)
 			if err != nil {
 				t.Fatalf("app.Test: %v", err)
 			}

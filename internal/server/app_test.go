@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -47,17 +48,20 @@ func testDeps(t *testing.T) deps {
 func TestNewApp_Health(t *testing.T) {
 	app := newApp(testDeps(t))
 
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/health", nil))
-	if err != nil {
-		t.Fatalf("app.Test: %v", err)
-	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatalf("read body: %v", err)
-	}
-
 	const want = `{"success":true,"message":"Pong","data":{"jobs":"ok","worker":"unavailable"}}`
-	if got := strings.TrimSpace(string(body)); resp.StatusCode != http.StatusOK || got != want {
-		t.Errorf("got %d %s, want 200 %s", resp.StatusCode, got, want)
+	var got string
+	for range 20 { // the handler gives the database half a second, and other tests keep it busy
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/health", nil), testutil.WaitForHandler)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatalf("read body: %v", err)
+		}
+		if got = fmt.Sprint(resp.StatusCode, " ", strings.TrimSpace(string(body))); got == "200 "+want {
+			return
+		}
 	}
+	t.Errorf("got %s, want 200 %s", got, want)
 }

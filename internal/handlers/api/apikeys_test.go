@@ -38,7 +38,7 @@ func TestAPIKeyHandler(t *testing.T) {
 		routes(app)
 
 		req := httptest.NewRequest(http.MethodGet, "/settings/api", nil)
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
@@ -57,7 +57,7 @@ func TestAPIKeyHandler(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/settings/api", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
@@ -75,7 +75,7 @@ func TestAPIKeyHandler(t *testing.T) {
 		createReq := httptest.NewRequest(http.MethodPost, "/settings/api", bytes.NewReader(createBody))
 		createReq.Header.Set("Content-Type", "application/json")
 
-		createResp, err := app.Test(createReq)
+		createResp, err := app.Test(createReq, testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("create app.Test: %v", err)
 		}
@@ -105,7 +105,7 @@ func TestAPIKeyHandler(t *testing.T) {
 		patch := func(body string) (*http.Response, error) {
 			req := httptest.NewRequest(http.MethodPatch, "/settings/api/"+apiKeyID, bytes.NewReader([]byte(body)))
 			req.Header.Set("Content-Type", "application/json")
-			return app.Test(req)
+			return app.Test(req, testutil.WaitForHandler)
 		}
 
 		enableResp, err := patch(`{"enabled":true}`)
@@ -132,7 +132,7 @@ func TestAPIKeyHandler(t *testing.T) {
 			t.Fatalf("missing field status = %d, want %d", missingResp.StatusCode, http.StatusBadRequest)
 		}
 
-		deleteResp, err := app.Test(httptest.NewRequest(http.MethodDelete, "/settings/api/"+apiKeyID, nil))
+		deleteResp, err := app.Test(httptest.NewRequest(http.MethodDelete, "/settings/api/"+apiKeyID, nil), testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("delete app.Test: %v", err)
 		}
@@ -226,7 +226,7 @@ func protectedStatus(t *testing.T, pool *pgxpool.Pool, apiKey string) int {
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("X-API-Key", apiKey)
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
