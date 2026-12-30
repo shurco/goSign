@@ -60,7 +60,8 @@ type Encoder struct {
 // use a high-entropy password (e.g. one generated with `openssl rand -hex 16`).
 // See https://neilmadden.blog/2023/01/09/on-pbkdf2-iterations/ for more detail.
 //
-// Panics if iterations is less than 1.
+// Panics if iterations is less than 1.  This package can't decode a file that takes
+// more than 10,000,000 rounds of key derivation; see [ErrTooManyIterations].
 func (enc Encoder) WithIterations(iterations int) *Encoder {
 	if iterations < 1 {
 		panic("pkcs12: number of iterations is less than 1")
@@ -320,7 +321,8 @@ func ToPEM(pfxData []byte, password string) ([]*pem.Block, error) {
 		return nil, ErrIncorrectPassword
 	}
 
-	bags, encodedPassword, err := getSafeContents(pfxData, encodedPassword, 2, 2)
+	budget := newDecodeBudget()
+	bags, encodedPassword, err := getSafeContents(pfxData, encodedPassword, 2, 2, budget)
 
 	if err != nil {
 		return nil, err
@@ -328,7 +330,7 @@ func ToPEM(pfxData []byte, password string) ([]*pem.Block, error) {
 
 	blocks := make([]*pem.Block, 0, len(bags))
 	for _, bag := range bags {
-		block, err := convertBag(&bag, encodedPassword)
+		block, err := convertBag(&bag, encodedPassword, budget)
 		if err != nil {
 			return nil, err
 		}
@@ -338,7 +340,7 @@ func ToPEM(pfxData []byte, password string) ([]*pem.Block, error) {
 	return blocks, nil
 }
 
-func convertBag(bag *safeBag, password []byte) (*pem.Block, error) {
+func convertBag(bag *safeBag, password []byte, budget *kdfBudget) (*pem.Block, error) {
 	block := &pem.Block{
 		Headers: make(map[string]string),
 	}
@@ -362,7 +364,7 @@ func convertBag(bag *safeBag, password []byte) (*pem.Block, error) {
 	case bag.Id.Equal(oidPKCS8ShroundedKeyBag):
 		block.Type = privateKeyType
 
-		key, err := decodePkcs8ShroudedKeyBag(bag.Value.Bytes, password)
+		key, err := decodePkcs8ShroudedKeyBag(bag.Value.Bytes, password, budget)
 		if err != nil {
 			return nil, err
 		}
@@ -443,7 +445,8 @@ func DecodeChain(pfxData []byte, password string) (privateKey interface{}, certi
 		return nil, nil, nil, err
 	}
 
-	bags, encodedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 2)
+	budget := newDecodeBudget()
+	bags, encodedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 2, budget)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -475,7 +478,7 @@ func DecodeChain(pfxData []byte, password string) (privateKey interface{}, certi
 				return nil, nil, nil, err
 			}
 
-			if privateKey, err = x509.ParsePKCS8PrivateKey(fixPKCS8PrivateKey(bag.Value.Bytes)); err != nil {
+			if privateKey, err = parsePKCS8PrivateKey(bag.Value.Bytes); err != nil {
 				return nil, nil, nil, err
 			}
 		case bag.Id.Equal(oidPKCS8ShroundedKeyBag):
@@ -484,7 +487,7 @@ func DecodeChain(pfxData []byte, password string) (privateKey interface{}, certi
 				return nil, nil, nil, err
 			}
 
-			if privateKey, err = decodePkcs8ShroudedKeyBag(bag.Value.Bytes, encodedPassword); err != nil {
+			if privateKey, err = decodePkcs8ShroudedKeyBag(bag.Value.Bytes, encodedPassword, budget); err != nil {
 				return nil, nil, nil, err
 			}
 		}
@@ -512,7 +515,8 @@ func DecodeTrustStore(pfxData []byte, password string) (certs []*x509.Certificat
 		return nil, err
 	}
 
-	bags, encodedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 1)
+	budget := newDecodeBudget()
+	bags, encodedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 1, budget)
 	if err != nil {
 		return nil, err
 	}
@@ -547,7 +551,7 @@ func DecodeTrustStore(pfxData []byte, password string) (certs []*x509.Certificat
 	return
 }
 
-func getSafeContents(p12Data, password []byte, expectedItemsMin int, expectedItemsMax int) (bags []safeBag, updatedPassword []byte, err error) {
+func getSafeContents(p12Data, password []byte, expectedItemsMin int, expectedItemsMax int, budget *kdfBudget) (bags []safeBag, updatedPassword []byte, err error) {
 	pfx := new(pfxPdu)
 	if err := unmarshal(p12Data, pfx); err != nil {
 		return nil, nil, errors.New("pkcs12: error reading P12 data: " + err.Error())
@@ -570,13 +574,13 @@ func getSafeContents(p12Data, password []byte, expectedItemsMin int, expectedIte
 		if !(len(password) == 2 && password[0] == 0 && password[1] == 0) {
 			return nil, nil, errors.New("pkcs12: no MAC in data")
 		}
-	} else if err := verifyMac(&pfx.MacData, pfx.AuthSafe.Content.Bytes, password); err != nil {
+	} else if err := verifyMac(&pfx.MacData, pfx.AuthSafe.Content.Bytes, password, budget); err != nil {
 		if err == ErrIncorrectPassword && len(password) == 2 && password[0] == 0 && password[1] == 0 {
 			// some implementations use an empty byte array
 			// for the empty string password try one more
 			// time with empty-empty password
 			password = nil
-			err = verifyMac(&pfx.MacData, pfx.AuthSafe.Content.Bytes, password)
+			err = verifyMac(&pfx.MacData, pfx.AuthSafe.Content.Bytes, password, budget)
 		}
 		if err != nil {
 			return nil, nil, err
@@ -611,7 +615,7 @@ func getSafeContents(p12Data, password []byte, expectedItemsMin int, expectedIte
 			if encryptedData.Version != 0 {
 				return nil, nil, NotImplementedError("only version 0 of EncryptedData is supported")
 			}
-			if data, err = pbDecrypt(encryptedData.EncryptedContentInfo, password); err != nil {
+			if data, err = pbDecrypt(encryptedData.EncryptedContentInfo, password, budget); err != nil {
 				return nil, nil, err
 			}
 		default:

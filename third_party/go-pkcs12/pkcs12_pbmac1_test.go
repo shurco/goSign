@@ -29,7 +29,7 @@ func TestDecodePKCS12DataOk(t *testing.T) {
 		t.Fatalf("Failed to encode password to BMP string: %v", err)
 	}
 
-	safeContents, updatedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 10)
+	safeContents, updatedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 10, nil)
 	if err != nil {
 		t.Fatalf("Failed to load PKCS#12 data with getSafeContents: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestDecodePKCS12DataSha256Sha512(t *testing.T) {
 		t.Fatalf("Failed to encode password to BMP string: %v", err)
 	}
 
-	safeContents, updatedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 10)
+	safeContents, updatedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 10, nil)
 	if err != nil {
 		t.Fatalf("Failed to load PKCS#12 data with getSafeContents: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestDecodePKCS12DataSha512Sha512(t *testing.T) {
 		t.Fatalf("Failed to encode password to BMP string: %v", err)
 	}
 
-	safeContents, updatedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 10)
+	safeContents, updatedPassword, err := getSafeContents(pfxData, encodedPassword, 1, 10, nil)
 	if err != nil {
 		t.Fatalf("Failed to load PKCS#12 data with getSafeContents: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestDecodePKCS12DataBadIterationCount(t *testing.T) {
 		t.Fatalf("Failed to encode password to BMP string: %v", err)
 	}
 
-	_, _, err = getSafeContents(pfxData, encodedPassword, 1, 10)
+	_, _, err = getSafeContents(pfxData, encodedPassword, 1, 10, nil)
 	if err == nil {
 		t.Fatal("Expected getSafeContents to fail with bad iteration count, but it succeeded")
 	}
@@ -134,7 +134,7 @@ func TestDecodePKCS12DataIncorrectSalt(t *testing.T) {
 		t.Fatalf("Failed to encode password to BMP string: %v", err)
 	}
 
-	_, _, err = getSafeContents(pfxData, encodedPassword, 1, 10)
+	_, _, err = getSafeContents(pfxData, encodedPassword, 1, 10, nil)
 	if err == nil {
 		t.Fatal("Expected getSafeContents to fail with incorrect salt, but it succeeded")
 	}
@@ -157,7 +157,7 @@ func TestDecodePKCS12DataMissingKeyLength(t *testing.T) {
 		t.Fatalf("Failed to encode password to BMP string: %v", err)
 	}
 
-	_, _, err = getSafeContents(pfxData, encodedPassword, 1, 10)
+	_, _, err = getSafeContents(pfxData, encodedPassword, 1, 10, nil)
 	if err == nil {
 		t.Fatal("Expected getSafeContents to fail with missing key length, but it succeeded")
 	}

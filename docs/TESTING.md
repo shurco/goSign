@@ -130,7 +130,7 @@ Covered security features:
 
 GitHub Actions workflows:
 
-- **test.yml** - golangci-lint + `go test -race ./...` (with the test database on 5453 and the test Redis on 6390), frontend `check`/`lint`/`test`, and `fuzz.yml` for 60 seconds
+- **test.yml** - golangci-lint + `go test -race ./...` with the tests of `third_party/go-pkcs12` (with the test database on 5453 and the test Redis on 6390), frontend `check`/`lint`/`test`, and `fuzz.yml` for 60 seconds
 - **analyze.yml** - CodeQL static analysis
 - **release.yml** - goreleaser builds on tags
 

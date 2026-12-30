@@ -27,6 +27,7 @@ const (
 // Reasons to refuse a file. The texts of the library can quote the file, so they are not here.
 var (
 	errKeyFile        = refusal(webutil.CodeKeyFileInvalid, "This is not a PKCS#12 file (.p12 or .pfx), or it is damaged")
+	errKeyRounds      = refusal(webutil.CodeKeyFileInvalid, "The password protection of the file takes more than 10 million iterations. Export the file again with fewer")
 	errKeyPassword    = refusal(webutil.CodeKeyPasswordWrong, "The password of the file is wrong")
 	errKeyMissing     = refusal(webutil.CodeKeyMissing, "The file has no private key for its certificate")
 	errCertExpired    = refusal(webutil.CodeCertExpired, "The certificate in the file has expired")
@@ -48,45 +49,24 @@ type keyFile struct {
 	chain  []*x509.Certificate // the issuer of cert first, without the root
 }
 
-const readTimeout = 10 * time.Second
+// maxReadersWait is the longest wait for a place among the readers.
+const maxReadersWait = 10 * time.Second
 
-// readers has a place for every file that is being read.
-//
-// ponytail: a file can ask for so many rounds of its password that reading it never ends, the library
-// has no limit for them, and Go cannot stop a goroutine. So such files take at most these two places
-// and two processors until the next start. A process of its own for every file would end them.
+// readers has a place for every file that is being read. Our copy of the library limits the work for
+// a file, but a crafted one still takes a processor for seconds, and everybody who signs up can send it.
 var readers = make(chan struct{}, 2)
 
-// readKeyFile reads a file of a user in a limited time.
+// readKeyFile reads a file of a user when there is a place for it.
 func readKeyFile(ctx context.Context, p12 []byte, password string) (keyFile, error) {
-	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	ctx, cancel := context.WithTimeout(ctx, maxReadersWait)
 	defer cancel()
 
 	select {
 	case readers <- struct{}{}:
+		defer func() { <-readers }()
+		return decodeKeyFile(p12, password)
 	case <-ctx.Done():
 		return keyFile{}, errReadersBusy
-	}
-
-	var (
-		file keyFile
-		err  = errKeyFile // if the library panics
-		done = make(chan struct{})
-	)
-	go func() {
-		defer func() {
-			_ = recover()
-			<-readers
-			close(done)
-		}()
-		file, err = decodeKeyFile(p12, password)
-	}()
-
-	select {
-	case <-done:
-		return file, err
-	case <-ctx.Done():
-		return keyFile{}, errKeyFile
 	}
 }
 
@@ -96,6 +76,10 @@ func decodeKeyFile(p12 []byte, password string) (keyFile, error) {
 	case err == nil:
 	case errors.Is(err, pkcs12.ErrIncorrectPassword), errors.Is(err, pkcs12.ErrDecryption):
 		return keyFile{}, errKeyPassword
+	case errors.Is(err, pkcs12.ErrTooManyIterations):
+		return keyFile{}, errKeyRounds
+	case errors.Is(err, pkcs12.ErrRSAKeyTooLarge):
+		return keyFile{}, errKeyWeak
 	case err.Error() == "pkcs12: private key missing": // the library has no value for it
 		return keyFile{}, errKeyMissing
 	default:
