@@ -26,7 +26,7 @@ docker image inspect "${image}" >/dev/null 2>&1 || docker build -t "${image}" "$
 docker create --name "${name}" -p 127.0.0.1::8080 "${image}" >/dev/null # fails if the name is taken
 created=1
 docker start "${name}" >/dev/null
-url="http://$(docker port "${name}" 8080/tcp | head -n 1)/services/rest/validation/v2/validateSignature"
+url="http://$(docker port "${name}" 8080/tcp | head -n 1)/services/rest/validation/validateSignature"
 
 echo "Waiting for DSS"
 code="000"
