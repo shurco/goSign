@@ -1,0 +1,53 @@
+name: "fuzz"
+
+# test.yml runs the fuzz tests for a short time, dss.yml at night for a long one.
+on:
+  workflow_call:
+    inputs:
+      time:
+        description: "How long each test runs, as for -fuzztime"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: ${{ matrix.test }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - test: FuzzInspect
+            package: ./pkg/pdf/page
+          - test: FuzzNormalize
+            package: ./pkg/pdf/page
+          - test: FuzzVerify
+            package: ./pkg/pdf/verify
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: 'go.mod'
+
+      # Without -race, with which PDFium in WebAssembly is very slow.
+      - name: Fuzz
+        env:
+          TARGET: ${{ matrix.test }}
+          PACKAGE: ${{ matrix.package }}
+          FUZZTIME: ${{ inputs.time }}
+        run: go test -run '^$' -fuzz "^${TARGET}\$" -fuzztime "${FUZZTIME}" "${PACKAGE}"
+
+      # The inputs that failed belong into testdata/fuzz of the repository.
+      - name: Keep the inputs that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.test }}
+          path: pkg/pdf/*/testdata/fuzz/
+          if-no-files-found: ignore

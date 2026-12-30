@@ -158,7 +158,8 @@ func TestSeal_BadOptions(t *testing.T) {
 	}
 }
 
-// Files for the DSS of the European Commission, which tells their PAdES level. It runs outside.
+// Files for the DSS of the European Commission, which tells their PAdES level. It runs outside, see
+// scripts/dss/run.sh.
 func TestSeal_FilesForDSS(t *testing.T) {
 	dir := os.Getenv("GOSIGN_DSS_DIR")
 	if dir == "" {
@@ -166,8 +167,15 @@ func TestSeal_FilesForDSS(t *testing.T) {
 	}
 	bT := options(testutil.RSAKey())
 	bT.TSA = &TSA{URL: testutil.NewTSA(t, nil)}
+	sealed := mustSeal(t, contract(), ecOptions())
+	// One letter of the signed bytes is another one: DSS has to refuse this file.
+	broken := bytes.Replace(sealed, []byte("(Contract)"), []byte("(Contrakt)"), 1)
+	if bytes.Equal(sealed, broken) {
+		t.Fatal("there is nothing to break")
+	}
 	for name, file := range map[string][]byte{
-		"b-b.pdf":      mustSeal(t, contract(), ecOptions()),
+		"broken.pdf":   broken,
+		"b-b.pdf":      sealed,
 		"letter.pdf":   mustSeal(t, contract(), options(testutil.RSAKey())),
 		"cyrillic.pdf": mustSeal(t, cyrillic(t), options(testutil.RSAKey())),
 		"b-t.pdf":      mustSeal(t, contract(), bT),

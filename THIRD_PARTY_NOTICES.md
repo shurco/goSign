@@ -44,6 +44,7 @@ Files derived from it or copied from it:
 
 - `pkg/pdf/sign/`
 - `fixtures/testfiles/testfile12.pdf`, `testfile14.pdf` and `testfile20.pdf`
+- `scripts/dss/Dockerfile`, after `testfiles/dss/Dockerfile.dss`
 
 ```text
 BSD 2-Clause License

@@ -110,7 +110,7 @@ func contract() []byte {
 }
 
 // seal certifies a file like the server does.
-func seal(t *testing.T, file []byte, cert *testutil.Cert) []byte {
+func seal(t testing.TB, file []byte, cert *testutil.Cert) []byte {
 	t.Helper()
 
 	sealed, err := sign.Seal(t.Context(), file, sign.Options{Signer: cert.Key, Cert: cert.Certificate, Name: "Seal", Reason: "Complete"})
@@ -121,7 +121,7 @@ func seal(t *testing.T, file []byte, cert *testutil.Cert) []byte {
 }
 
 // approve adds a signature that allows others after it. edit changes it.
-func approve(t *testing.T, file []byte, cert *testutil.Cert, edit func(*pdfsign.SignBuilder)) []byte {
+func approve(t testing.TB, file []byte, cert *testutil.Cert, edit func(*pdfsign.SignBuilder)) []byte {
 	t.Helper()
 
 	return write(t, file, func(doc *pdfsign.Document) {
@@ -140,7 +140,7 @@ func stamp(t *testing.T, file []byte, cert *testutil.Cert) []byte {
 	return write(t, file, func(doc *pdfsign.Document) { doc.Timestamp(url) })
 }
 
-func write(t *testing.T, file []byte, add func(*pdfsign.Document)) []byte {
+func write(t testing.TB, file []byte, add func(*pdfsign.Document)) []byte {
 	t.Helper()
 
 	doc, err := pdfsign.Open(bytes.NewReader(file), int64(len(file)))
