@@ -35,6 +35,12 @@ func (t *pageTree) add(node pdf.Value, depth int) (int, error) {
 	}
 	t.seen[node.GetPtr()] = true
 	kids, kind := node.Key("Kids"), node.Key("Type").Name()
+	// With null some programs take the value of the node above, others their own default.
+	for _, key := range []string{"MediaBox", "CropBox", "Rotate", "Resources"} {
+		if node.Key(key).IsNull() && slices.Contains(node.Keys(), key) {
+			return 0, errDoubt
+		}
+	}
 	if kind == "Page" && !slices.Contains(node.Keys(), "Kids") {
 		t.pages = append(t.pages, node)
 		return 1, checkContents(node.Key("Contents"))
@@ -60,7 +66,8 @@ func (t *pageTree) add(node pdf.Value, depth int) (int, error) {
 	return count, nil
 }
 
-// checkContents wants streams and nothing else: at another part Poppler leaves the whole page empty.
+// checkContents wants streams and nothing else: at another part Poppler leaves the whole page empty. A stream that
+// calls itself a picture would get around the rules for text in checkContent.
 func checkContents(contents pdf.Value) error {
 	parts := []pdf.Value{contents}
 	if contents.Kind() == pdf.Array {
@@ -70,7 +77,7 @@ func checkContents(contents pdf.Value) error {
 		}
 	}
 	for _, part := range parts {
-		if part.Kind() != pdf.Stream && !contents.IsNull() {
+		if part.Kind() != pdf.Stream && !contents.IsNull() || part.Key("Subtype").Name() == "Image" {
 			return errDoubt
 		}
 	}

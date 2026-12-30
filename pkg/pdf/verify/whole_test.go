@@ -17,7 +17,7 @@ import (
 func TestVerify_Ambiguous(t *testing.T) {
 	a := newAuthority(t)
 	signer, clock := a.issue("Alice", nil), a.issue("Clock", testutil.ForTimestamps)
-	const cases = 27
+	const cases = 34
 	if found := len(testpdf.Ambiguous(1)); found != cases {
 		t.Errorf("%d files, want %d", found, cases)
 	}

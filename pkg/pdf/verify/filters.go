@@ -9,6 +9,7 @@ import (
 type filter struct {
 	name      string
 	predictor int
+	bits      int // of a sample for the predictor
 	row       int // the bytes of a row for the predictor
 	early     int // 1 if the codes of LZW get longer one code too early, as they do by default
 }
@@ -78,7 +79,7 @@ func (r *revision) parameters(name, text string) (filter, error) {
 			return filter{}, errDoubt
 		}
 	}
-	found := filter{name: name, predictor: numbers["Predictor"], early: numbers["EarlyChange"]}
+	found := filter{name: name, predictor: numbers["Predictor"], bits: numbers["BitsPerComponent"], early: numbers["EarlyChange"]}
 	bits := numbers["Colors"] * numbers["BitsPerComponent"]
 	found.row = (bits*numbers["Columns"] + 7) / 8
 	if found.early > 1 || found.predictor > 15 || found.predictor > 2 && found.predictor < 10 || bits > 32*16 || found.row == 0 {

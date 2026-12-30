@@ -186,6 +186,15 @@ func Sound() map[string][]byte {
 	d.finish(d.objects, "")
 	files["numbers"] = d.out
 
+	// In pictures all programs know photos and samples of two bytes.
+	d = newDraft().contract(map[int]string{
+		draftMissing: Stream("/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode", "photo"),
+		draftSpare: Stream("/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 16"+
+			" /Filter /FlateDecode /DecodeParms << /Predictor 15 /BitsPerComponent 16 /Columns 1 >>", deflated("\x00\x7F\xFF", "", 0, "")),
+	})
+	d.finish(d.objects, "")
+	files["pictures"] = d.out
+
 	// Quartz of macOS forgets the end of an object, Cairo writes comments.
 	d = newDraft().contract(map[int]string{draftSpare: "null", draftPage: "% 1\n" + draftedPage("4 0 R")})
 	d.out = []byte(strings.Replace(string(d.out), "endstream\nendobj", "endstream       ", 1))
