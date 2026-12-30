@@ -13,7 +13,7 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
-// Run one of them: go test -run '^$' -fuzz '^FuzzInspect$' -fuzztime 60s ./pkg/pdf/page
+// Run one of them: go test -run '^$' -fuzz '^FuzzInspect$' -fuzztime 60s -fuzzminimizetime 10x ./pkg/pdf/page
 
 // addSeeds gives the files of testpdf and the attacks on signed ones.
 func addSeeds(f *testing.F) {
