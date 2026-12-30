@@ -76,7 +76,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 				}
 			}
 
-			// Storage settings (local path is fixed ./lc_uploads, not exposed)
+			// Storage settings (local path is fixed ./lc_files, not exposed)
 			if storageMap, ok := globalSettings["storage"]; ok {
 				safSettings["storage"] = map[string]any{
 					"provider": utils.GetStringFromMap(storageMap, "provider", ""),

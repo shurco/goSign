@@ -5,12 +5,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/shurco/gosign/internal/testutil"
 )
 
 const (
 	dropSubmission       = 20261230000002
 	beforeDropSubmission = 20261230000001
+	dropStorage          = 20261230000005
+	beforeDropStorage    = 20261230000004
 
 	emptyDatabase = "To keep it, restore the backup and run the old version. To go on, start with an empty database."
 )
@@ -38,6 +42,16 @@ var guards = []struct {
 		SELECT id, 'https://hook.example', 'secret', events::jsonb
 		FROM org, (VALUES ('["submission.completed"]'), ('["document.created", "submitter.opened"]'), ('["*"]'), ('["document.completed"]'), ('[]')) v (events)`, "webhook", 2,
 		`These webhooks wait for events that nothing sends any more. The README shows under "Documents of earlier versions" how to delete only them.`},
+	{"templates", dropStorage, beforeDropStorage, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
+		INSERT INTO template (slug, name, source, organization_id) SELECT 'lease', 'Lease', 'web', id FROM org`, "template", 1, emptyDatabase},
+	{"documents without templates", dropStorage, beforeDropStorage, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
+		INSERT INTO document (organization_id, title, locale) SELECT id, 'Lease', 'en' FROM org`, "document", 1, emptyDatabase},
+	{"stored pages", dropStorage, beforeDropStorage, `
+		WITH blob AS (INSERT INTO storage_blob (filename, byte_size) VALUES ('0.jpg', 1) RETURNING id)
+		INSERT INTO storage_attachment (blob_id, record_type, record_id, name, service_name)
+		SELECT id, 'Template', gen_random_uuid(), 'documents', 'disk' FROM blob`, "storage_attachment", 1, emptyDatabase},
 }
 
 // The migration stops, says why and leaves everything as it was. Without these rows it goes up, down
@@ -80,29 +94,36 @@ func TestMigrations_StopOnOldData(t *testing.T) {
 	}
 }
 
+// structure describes the tables with the names: columns, indexes, constraints and triggers.
+func structure(t *testing.T, pool *pgxpool.Pool, tables ...string) string {
+	t.Helper()
+
+	return text(t, pool, `
+		WITH old AS (SELECT oid, relname FROM pg_class WHERE relname = ANY($1) AND relnamespace = 'public'::regnamespace)
+		SELECT COALESCE(string_agg(line, E'\n' ORDER BY line), '') FROM (
+			SELECT concat_ws(' ', 'column', table_name, column_name, udt_name, character_maximum_length, is_nullable, column_default)
+			FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN (SELECT relname FROM old)
+			UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename IN (SELECT relname FROM old)
+			UNION ALL SELECT concat_ws(' ', 'constraint', relname, conname, pg_get_constraintdef(c.oid)) FROM pg_constraint c JOIN old ON old.oid = conrelid
+			UNION ALL SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN old ON old.oid = tgrelid WHERE NOT tgisinternal
+		) l (line)`, tables)
+}
+
 // Down builds the old tables as they were, because the migrations before this one change them on
 // their way back. What is not in these tables stays.
 func TestDropSubmission_RoundTrip(t *testing.T) {
 	const (
-		structure = `
-			WITH old AS (SELECT oid, relname FROM pg_class WHERE relname IN ('submission', 'submitter', 'event') AND relnamespace = 'public'::regnamespace)
-			SELECT COALESCE(string_agg(line, E'\n' ORDER BY line), '') FROM (
-				SELECT concat_ws(' ', 'column', table_name, column_name, udt_name, character_maximum_length, is_nullable, column_default)
-				FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN (SELECT relname FROM old)
-				UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename IN (SELECT relname FROM old)
-				UNION ALL SELECT concat_ws(' ', 'constraint', relname, conname, pg_get_constraintdef(c.oid)) FROM pg_constraint c JOIN old ON old.oid = conrelid
-				UNION ALL SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN old ON old.oid = tgrelid WHERE NOT tgisinternal
-			) l (line)`
 		kept = `SELECT concat_ws(' ', (SELECT count(*) FROM template), (SELECT count(*) FROM webhook), (SELECT count(*) FROM document))`
 	)
 	pool := testutil.NewTestDBAt(t, beforeDropSubmission)
+	old := []string{"submission", "submitter", "event"}
 	migrations := schemaMigrations(t, pool)
 	mustExec(t, pool, `
 		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id),
 			lease AS (INSERT INTO template (slug, name, source, organization_id) SELECT 'lease', 'Lease', 'web', id FROM org),
 			hook AS (INSERT INTO webhook (organization_id, url, secret, events) SELECT id, 'https://hook.example', 'secret', '["*", "document.created"]' FROM org)
 		INSERT INTO document (organization_id, title, locale) SELECT id, 'Lease', 'en' FROM org`)
-	want := text(t, pool, structure)
+	want := structure(t, pool, old...)
 	if n := strings.Count(want, "column "); n < 39 {
 		t.Fatalf("%d columns in %s, want 39", n, want)
 	}
@@ -111,7 +132,7 @@ func TestDropSubmission_RoundTrip(t *testing.T) {
 		if _, err := migrations.UpTo(t.Context(), dropSubmission); err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}
-		if got := text(t, pool, structure); got != "" {
+		if got := structure(t, pool, old...); got != "" {
 			t.Errorf("%s: structure = %s, want none", step, got)
 		}
 		if got := text(t, pool, kept); got != "1 1 1" {
@@ -120,7 +141,42 @@ func TestDropSubmission_RoundTrip(t *testing.T) {
 		if _, err := migrations.DownTo(t.Context(), beforeDropSubmission); err != nil {
 			t.Fatalf("down: %v", err)
 		}
-		if got := text(t, pool, structure); got != want {
+		if got := structure(t, pool, old...); got != want {
+			t.Errorf("down: structure = %s, want %s", got, want)
+		}
+	}
+}
+
+// Down of the last old tables. The files of the new store stay.
+func TestDropStorage_RoundTrip(t *testing.T) {
+	const kept = `SELECT concat_ws(' ', (SELECT count(*) FROM webhook), (SELECT count(*) FROM file))`
+	pool := testutil.NewTestDBAt(t, beforeDropStorage)
+	old := []string{"storage_blob", "storage_attachment"}
+	migrations := schemaMigrations(t, pool)
+	mustExec(t, pool, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id),
+			hook AS (INSERT INTO webhook (organization_id, url, secret) SELECT id, 'https://hook.example', 'secret' FROM org)
+		INSERT INTO file (organization_id, kind, backend, storage_key, sha256, size, mime)
+		SELECT id, 'page', 'local', 'page', '', 0, 'application/pdf' FROM org`)
+	want := structure(t, pool, old...)
+	if n := strings.Count(want, "column "); n != 12 {
+		t.Fatalf("%d columns in %s, want 12", n, want)
+	}
+
+	for _, step := range []string{"up", "up again"} {
+		if _, err := migrations.UpTo(t.Context(), dropStorage); err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+		if got := structure(t, pool, old...); got != "" {
+			t.Errorf("%s: structure = %s, want none", step, got)
+		}
+		if got := text(t, pool, kept); got != "1 1" {
+			t.Errorf("%s: webhooks and files = %s, want one of each", step, got)
+		}
+		if _, err := migrations.DownTo(t.Context(), beforeDropStorage); err != nil {
+			t.Fatalf("down: %v", err)
+		}
+		if got := structure(t, pool, old...); got != want {
 			t.Errorf("down: structure = %s, want %s", got, want)
 		}
 	}

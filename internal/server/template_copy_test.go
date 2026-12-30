@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -14,14 +13,12 @@ import (
 	"github.com/shurco/gosign/pkg/appdir"
 )
 
-// useFixturePages gives a test its own folder with the pages of fixtureTemplate.
-func useFixturePages(t *testing.T) {
+// useFixtureFiles gives a test its own folder with the files of the pages of fixtureTemplate.
+func useFixtureFiles(t *testing.T) {
 	t.Helper()
 
 	useDataDir(t)
-	if err := os.CopyFS(appdir.LcPages(), os.DirFS("../../fixtures/pages")); err != nil {
-		t.Fatalf("copy pages: %v", err)
-	}
+	testutil.UseFixtureFiles(t, appdir.DataDir())
 }
 
 // fileCount is the number of stored files.
@@ -62,7 +59,7 @@ func (a accessApp) templateRow(t *testing.T, id string) string {
 
 // Both templates show the same pages, and a change of one schema does not change the other.
 func TestCloneTemplate_SharedPages(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 	// Everything that a template can have.
@@ -122,7 +119,7 @@ func TestCloneTemplate_DeletedMeanwhile(t *testing.T) {
 
 // Whatever comes first, there is a full copy or none.
 func TestCloneTemplate_AtOnceWithDelete(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 	files := app.fileCount(t)
@@ -185,7 +182,7 @@ func TestCloneTemplate_Refused(t *testing.T) {
 }
 
 func TestDeleteTemplate_DocumentStillOpens(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)

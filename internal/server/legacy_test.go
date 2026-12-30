@@ -67,7 +67,7 @@ func assertKeys(t *testing.T, name string, got []string) {
 }
 
 func TestLegacy_ResponseShape(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 	get := func(sender auth, path, message string) []string {
@@ -114,7 +114,7 @@ func TestLegacy_ResponseShape(t *testing.T) {
 
 // The states of the new documents in the words of the old pages.
 func TestLegacy_States(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 

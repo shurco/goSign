@@ -376,7 +376,6 @@ export interface Schema {
  */
 export interface Document {
   id: string;
-  filename?: string;
   metadata: DocMetadata;
   preview_images: PreviewImages[];
   created_at: any /* time.Time */;
@@ -385,9 +384,7 @@ export interface Document {
  * DocMetadata is ...
  */
 export interface DocMetadata {
-  analyzed?: boolean;
   pdf: Pdf;
-  sha256?: string;
 }
 /**
  * Pdf os ...
@@ -413,9 +410,6 @@ export interface Annotations {
  */
 export interface PreviewImages {
   id: string;
-  record_type?: string;
-  record_id?: string;
-  blob_id?: string;
   metadata: ImgMetadata;
   filename: string;
   /** Ready addresses of the preview and of the thumbnail. They hold for one to two hours. */
@@ -426,8 +420,6 @@ export interface PreviewImages {
  * ImgMetadata is ...
  */
 export interface ImgMetadata {
-  analyzed?: boolean;
-  identified?: boolean;
   width: number /* int */;
   height: number /* int */;
 }

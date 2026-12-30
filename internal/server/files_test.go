@@ -1,8 +1,11 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -128,5 +131,23 @@ func TestFiles_LogWithoutSignature(t *testing.T) {
 	}
 	if got := log.String(); !strings.Contains(got, "/v1/files/"+page) || strings.Contains(got, address.Query().Get("sig")) || strings.Contains(got, "sig=") {
 		t.Errorf("log = %s, want the path and no signature", got)
+	}
+}
+
+// Who knows the id of a page or of a document cannot read it, also if the file is still in an old
+// folder.
+func TestDrive_Gone(t *testing.T) {
+	app := newAccessApp(t)
+	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
+	for folder, name := range map[string]string{
+		"pages":   fixtureAttachment + "/0.jpg",
+		"signed":  "document_" + doc.ID + ".pdf",
+		"uploads": doc.ID + ".png",
+	} {
+		file := filepath.Join(appdir.DataDir(), "lc_"+folder, name)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o700), os.WriteFile(file, []byte("old"), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		app.assert(t, auth{}, http.MethodGet, "/drive/"+folder+"/"+name, "", http.StatusNotFound, "not_found")
 	}
 }

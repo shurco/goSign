@@ -131,10 +131,6 @@ func TestFiber_SecurityHeaders(t *testing.T) {
 		wantCOEP  string
 		wantFrame string
 	}{
-		{"/drive/pages/id/0.jpg", "cross-origin", "require-corp", "SAMEORIGIN"},
-		{"/drive/signed/doc.pdf", "cross-origin", "require-corp", "SAMEORIGIN"},
-		{"/drive", "cross-origin", "require-corp", "SAMEORIGIN"},
-		{"/drivex", "same-origin", "require-corp", "SAMEORIGIN"},
 		{"/v1/templates", "same-origin", "require-corp", "SAMEORIGIN"},
 		// Customer sites frame /embed, and it frames the signing page of the web app.
 		{"/embed/slug", "same-origin", "", ""},

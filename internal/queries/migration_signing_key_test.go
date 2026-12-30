@@ -33,7 +33,8 @@ func TestSigningKey_Migration(t *testing.T) {
 		want string
 	}{
 		{func() error { _, err := migrations.DownTo(t.Context(), beforeKeys); return err }, ""},
-		{func() error { _, err := migrations.Up(t.Context()); return err }, "signing_key"},
+		// A later migration refuses the template of the fixtures.
+		{func() error { _, err := migrations.UpTo(t.Context(), beforeDropStorage); return err }, "signing_key"},
 	} {
 		if err := step.run(); err != nil {
 			t.Fatalf("migrate: %v", err)

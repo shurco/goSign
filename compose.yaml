@@ -11,10 +11,7 @@ networks:
 volumes:
   postgres_data: {}
   redis_data: {}
-  gosign_lc_files: {}
-  gosign_lc_pages: {}
-  gosign_lc_signed: {}
-  gosign_lc_uploads: {}
+  gosign_files: {} # the files of organizations: the server writes them, the worker reads them
   gosign_lc_tmp: {}
   gosign_base: {}
   gosign_assets: {}
@@ -33,9 +30,6 @@ x-resources:
   small: &res-small
     limits:
       memory: 256M
-  medium: &res-medium
-    limits:
-      memory: 512M
   large: &res-large
     limits:
       memory: 1G
@@ -141,10 +135,7 @@ services:
       # The same for the server and the worker: internal networks where webhooks may go.
       GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     volumes:
-      - gosign_lc_files:/app/lc_files
-      - gosign_lc_pages:/app/lc_pages
-      - gosign_lc_signed:/app/lc_signed
-      - gosign_lc_uploads:/app/lc_uploads
+      - gosign_files:/app/lc_files
       - gosign_lc_tmp:/app/lc_tmp
       - gosign_base:/app/base
       - gosign_assets:/app/assets
@@ -155,7 +146,7 @@ services:
       retries: 3
       start_period: 15s
     deploy:
-      resources: *res-medium
+      resources: *res-large
     networks:
       - private
     logging: *default-logging
@@ -186,9 +177,10 @@ services:
     expose:
       - "8089"
     volumes:
+      - gosign_files:/app/lc_files
       - gosign_base:/app/base
     deploy:
-      resources: *res-small
+      resources: *res-large
     networks:
       - private
     logging: *default-logging

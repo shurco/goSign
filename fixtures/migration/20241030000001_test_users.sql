@@ -38,34 +38,29 @@ INSERT INTO "public"."template" ("id", "organization_id", "folder_id", "slug", "
 '[{"name":"First Party","id":"218c9a2e-be00-491d-bac6-056274eacc72"},{"name":"Second Party","id":"ed038c87-efac-44ac-983f-3472c3960026"},{"name":"Third Party","id":"46e3fc52-77bd-4794-92eb-7b515881a146"}]', 
 'native', NOW(), NOW());
 
--- Create storage blobs
-INSERT INTO "public"."storage_blob" ("id", "filename", "content_type", "metadata", "byte_size") VALUES 
-('7d4bf7f6-e7d1-4277-a609-1a3f0eeb2001', '0.jpg', 'image/jpeg', '{"analyzed":true,"identified":true,"width":1400,"height":1980}', 45269),
-('0f944506-9ae3-42e6-afdb-f34e297298fb', '0.jpg', 'image/jpeg', '{"width": 1400, "height": 1980, "analyzed": true, "identified": true}', 45269),
-('f23be699-8bef-414a-bc26-e9dba6e69433', '0.jpg', 'image/jpeg', '{"width": 1400, "height": 1980, "analyzed": true, "identified": true}', 45269);
-
--- Create storage attachments
-INSERT INTO "public"."storage_attachment" ("id", "blob_id", "name", "record_type", "record_id", "service_name", "created_at") VALUES 
-('5a18b85d-e581-462c-903d-8ed00432fd39', '7d4bf7f6-e7d1-4277-a609-1a3f0eeb2001', 'documents', 'Template', '00c95859-98ef-42cd-a801-2023b75a9431', 'disk', NOW()),
-('62ce3aa9-145e-4d56-a58e-b0b0e1afa589', '0f944506-9ae3-42e6-afdb-f34e297298fb', 'documents', 'Template', '00c95859-98ef-42cd-a801-2023b75a9431', 'disk', NOW()),
-('82255e6c-36f2-4518-b5e6-ed398180842f', 'f23be699-8bef-414a-bc26-e9dba6e69433', 'documents', 'Template', '00c95859-98ef-42cd-a801-2023b75a9431', 'disk', NOW());
+-- The pages of the template, each with its preview and its thumbnail. The bytes are in fixtures/files,
+-- in the layout of the file store.
+INSERT INTO "public"."file" ("id", "organization_id", "kind", "parent_id", "backend", "storage_key", "sha256", "size", "mime", "width", "height") VALUES 
+('5a18b85d-e581-462c-903d-8ed00432fd39', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'page', NULL, 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/5a/5a18b85d-e581-462c-903d-8ed00432fd39', '\xfafece7847b43e052507e53191ade7d992863e5a6f3483416017166b22a54638', 3699, 'application/pdf', 595, 842),
+('b1f0c7a2-4a3e-4c55-9d5b-6a0f3a1c2e11', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'preview', '5a18b85d-e581-462c-903d-8ed00432fd39', 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/b1/b1f0c7a2-4a3e-4c55-9d5b-6a0f3a1c2e11', '\x6b83d87c5b7a2b69792bfde788994d34b4644f38da22cc53d52979533ca7380f', 45269, 'image/jpeg', 1400, 1980),
+('c2a91d34-7b1f-4e8a-a6c3-9d2e4f5a6b12', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'thumb', '5a18b85d-e581-462c-903d-8ed00432fd39', 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/c2/c2a91d34-7b1f-4e8a-a6c3-9d2e4f5a6b12', '\xcb71ce8ce881b40e3ab94267567a74a7c77c6e5b4087491033c27758e8f493cb', 1887, 'image/jpeg', 149, 211),
+('62ce3aa9-145e-4d56-a58e-b0b0e1afa589', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'page', NULL, 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/62/62ce3aa9-145e-4d56-a58e-b0b0e1afa589', '\xa17e74108f10d78e557514c01b54cc0dca0dc9bfdbc5d194db538555e283e7e2', 3707, 'application/pdf', 595, 842),
+('d3b82e45-8c20-4f9b-b7d4-0e3f5a6b7c13', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'preview', '62ce3aa9-145e-4d56-a58e-b0b0e1afa589', 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/d3/d3b82e45-8c20-4f9b-b7d4-0e3f5a6b7c13', '\x47bd5f749ac9d7835f6d8d6f3421902248ed511aba1e2fdb63c533b0ceb0f818', 45269, 'image/jpeg', 1400, 1980),
+('e4c93f56-9d31-40ac-88e5-1f406b7c8d14', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'thumb', '62ce3aa9-145e-4d56-a58e-b0b0e1afa589', 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/e4/e4c93f56-9d31-40ac-88e5-1f406b7c8d14', '\x44a24495a78d6f82f6cf45f0bc13665ad58e7d83f2ff68d580dd4e1d78e31a0a', 1699, 'image/jpeg', 149, 211),
+('82255e6c-36f2-4518-b5e6-ed398180842f', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'page', NULL, 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/82/82255e6c-36f2-4518-b5e6-ed398180842f', '\x88d0e7cfd555144f83d80432ce1bc1375600f7e8118aa87497009b5ee06d3d37', 3705, 'application/pdf', 595, 842),
+('f5da4067-ae42-41bd-99f6-20517c8d9e15', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'preview', '82255e6c-36f2-4518-b5e6-ed398180842f', 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/f5/f5da4067-ae42-41bd-99f6-20517c8d9e15', '\xd617b330dae61a305a5cacd7c04a6ae9a0799824e35648d83cfd01d162234a26', 45269, 'image/jpeg', 1400, 1980),
+('06eb5178-bf53-42ce-aa07-31628d9eaf16', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', 'thumb', '82255e6c-36f2-4518-b5e6-ed398180842f', 'local', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31/06/06eb5178-bf53-42ce-aa07-31628d9eaf16', '\x726883bdd1875cc8ebd1513fb893d2a51a26439762b456365cdbcc9afcae8fa8', 1724, 'image/jpeg', 149, 211);
 
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
 
-DELETE FROM "public"."storage_attachment" WHERE id IN (
+DELETE FROM "public"."file" WHERE id IN (
   '5a18b85d-e581-462c-903d-8ed00432fd39',
   '62ce3aa9-145e-4d56-a58e-b0b0e1afa589',
   '82255e6c-36f2-4518-b5e6-ed398180842f'
-);
-
-DELETE FROM "public"."storage_blob" WHERE id IN (
-  '7d4bf7f6-e7d1-4277-a609-1a3f0eeb2001',
-  '0f944506-9ae3-42e6-afdb-f34e297298fb',
-  'f23be699-8bef-414a-bc26-e9dba6e69433'
-);
+); -- previews and thumbnails go with their page
 
 DELETE FROM "public"."template" WHERE id = '00c95859-98ef-42cd-a801-2023b75a9431';
 

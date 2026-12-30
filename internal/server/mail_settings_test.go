@@ -30,7 +30,7 @@ var brokenSettings = map[string]struct{ broken, repaired string }{
 func TestComplete_SettingsBroken(t *testing.T) {
 	for name, state := range brokenSettings {
 		t.Run(name, func(t *testing.T) {
-			useFixturePages(t)
+			useFixtureFiles(t)
 			app := newAccessApp(t)
 			doc := app.newContacts(t)
 			mail, sms := app.useMail(t), app.useSMS(t)
@@ -51,7 +51,7 @@ func TestComplete_SettingsBroken(t *testing.T) {
 func TestUpdateSigner_SettingsBroken(t *testing.T) {
 	for name, state := range brokenSettings {
 		t.Run(name, func(t *testing.T) {
-			useFixturePages(t)
+			useFixtureFiles(t)
 			app := newAccessApp(t)
 			mail := app.useMail(t)
 			doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)

@@ -362,7 +362,6 @@ type Schema struct {
 // Document is ...
 type Document struct {
 	ID            string          `json:"id"`
-	FileName      string          `json:"filename,omitempty"`
 	Metadata      DocMetadata     `json:"metadata"`
 	PreviewImages []PreviewImages `json:"preview_images"`
 	CreatedAt     time.Time       `json:"created_at"`
@@ -370,9 +369,7 @@ type Document struct {
 
 // DocMetadata is ...
 type DocMetadata struct {
-	Analyzed bool   `json:"analyzed,omitempty"`
-	Pdf      Pdf    `json:"pdf"`
-	Sha256   string `json:"sha256,omitempty"`
+	Pdf Pdf `json:"pdf"`
 }
 
 // Pdf os ...
@@ -424,22 +421,17 @@ func (a *Annotations) UnmarshalJSON(b []byte) error {
 
 // PreviewImages is ...
 type PreviewImages struct {
-	ID         string      `json:"id"`
-	RecordType string      `json:"record_type,omitempty"`
-	RecordID   string      `json:"record_id,omitempty"`
-	BlobID     string      `json:"blob_id,omitempty"`
-	Metadata   ImgMetadata `json:"metadata"`
-	FileName   string      `json:"filename"`
-	URL        string      `json:"url"`       // ready addresses of the preview and of the thumbnail,
-	ThumbURL   string      `json:"thumb_url"` // which hold for one to two hours
+	ID       string      `json:"id"`
+	Metadata ImgMetadata `json:"metadata"`
+	FileName string      `json:"filename"`
+	URL      string      `json:"url"`       // ready addresses of the preview and of the thumbnail,
+	ThumbURL string      `json:"thumb_url"` // which hold for one to two hours
 }
 
 // ImgMetadata is ...
 type ImgMetadata struct {
-	Analyzed   bool `json:"analyzed,omitempty"`
-	Identified bool `json:"identified,omitempty"`
-	Width      int  `json:"width"`
-	Height     int  `json:"height"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
 }
 
 // TemplateFavorite represents a user's favorite template
