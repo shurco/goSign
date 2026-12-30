@@ -48,6 +48,15 @@ func TestComplete_PageMissing(t *testing.T) {
 // The signer could not repair a text of the author.
 func TestSend_TooLongDefault(t *testing.T) {
 	long := strings.Repeat("a long text ", 100)
+	number := func(v float64) *float64 { return &v }
+	cells := func(second int) func(*docform.Field) {
+		return func(f *docform.Field) {
+			f.Type, f.Places[0].Cells = docform.TypeCells, 6
+			another := f.Places[0]
+			another.Cells = second
+			f.Places = append(f.Places, another)
+		}
+	}
 	for name, tc := range map[string]struct {
 		change  func(*docform.Field)
 		refused bool
@@ -64,8 +73,22 @@ func TestSend_TooLongDefault(t *testing.T) {
 		"date": {func(f *docform.Field) {
 			f.Type, f.Look.Format, f.Places[0].W, f.Places[0].H = docform.TypeDate, "MMMM D, YYYY", 0.05, 0.01
 		}, true},
-		"date of signing": {func(f *docform.Field) { f.Type, f.ReadOnly, f.Default = docform.TypeDate, true, docform.SigningDate }, false},
-		"no room at all":  {func(f *docform.Field) { f.Places[0].H = 0.001 }, true},
+		"date of signing":                 {func(f *docform.Field) { f.Type, f.ReadOnly, f.Default = docform.TypeDate, true, docform.SigningDate }, false},
+		"no room at all":                  {func(f *docform.Field) { f.Places[0].H = 0.001 }, true},
+		"fewer cells in the second place": {cells(4), true},
+		"more cells in the second place":  {cells(8), false},
+		"long minimum":                    {func(f *docform.Field) { f.Check.Min = number(1000) }, true},
+		"short minimum":                   {func(f *docform.Field) { f.Check.Min = number(10) }, false},
+		"endless minimum":                 {func(f *docform.Field) { f.Check.Min = number(1e300) }, true},
+		"format of a number": {func(f *docform.Field) {
+			f.Type, f.Look.Format, f.Places[0].W, f.Places[0].H = docform.TypeNumber, "usd", 0.025, 0.01 // room for a 0, not for $0.00
+		}, true},
+		"large number": {func(f *docform.Field) {
+			f.Type, f.Check.Min, f.Places[0].W, f.Places[0].H = docform.TypeNumber, number(1e9), 0.05, 0.01
+		}, true},
+		"negative numbers": {func(f *docform.Field) {
+			f.Type, f.Check.Min, f.Places[0].W, f.Places[0].H = docform.TypeNumber, number(-1e9), 0.05, 0.01
+		}, false},
 		"small signature": {func(f *docform.Field) { f.Type, f.Places[0].H = docform.TypeSignature, 0.001 }, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -84,5 +107,19 @@ func TestSend_TooLongDefault(t *testing.T) {
 			}
 			d.wantStatus(doc.ID, DocumentDraft)
 		})
+	}
+}
+
+// Nothing in the document would show that the signer has chosen the second option.
+func TestSend_UnplacedOption(t *testing.T) {
+	d := newDesk(t)
+	form := d.ownForm(d.page)
+	field := &form.Fields[0]
+	field.Type, field.Options, field.Places[0].OptionID = docform.TypeRadio, []docform.Option{{ID: "a", Label: "A"}, {ID: "b", Label: "Blue"}}, "a"
+	doc := d.create(CreateInput{Form: form, Signers: d.input("ann").Signers})
+
+	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
+	if !strings.Contains(fields["name"], `"Blue"`) {
+		t.Errorf("fields = %q, want the option without a place", fields)
 	}
 }

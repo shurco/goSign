@@ -24,6 +24,7 @@ const (
 	ProblemPattern       = "invalid_pattern"
 	ProblemAnsweredLater = "answered_later"
 	ProblemNoOptions     = "field_without_options"
+	ProblemUnplaced      = "option_without_place"
 	ProblemNoCells       = "field_without_cells"
 	ProblemLimits        = "invalid_limits"
 	ProblemDefault       = "invalid_default"
@@ -102,6 +103,9 @@ func (f Form) checkField(field Field) []Problem {
 	if field.Type != TypeFile && !slices.ContainsFunc(field.Places, f.hasPage) {
 		problems = append(problems, field.problem(ProblemNoPlace, "has no place on a page"))
 	}
+	for _, option := range f.unplacedOptions(field) {
+		problems = append(problems, field.problem(ProblemUnplaced, "has no place for the option %q", option.Label))
+	}
 	if _, err := regexp.Compile(field.Check.Pattern); err != nil {
 		problems = append(problems, field.problem(ProblemPattern, "has a pattern the server cannot use: %v", err))
 	}
@@ -136,6 +140,30 @@ func (f Field) checkContent() []Problem {
 
 func (f Form) hasPage(place Place) bool {
 	return slices.ContainsFunc(f.Pages, func(page Page) bool { return page.ID == place.PageID })
+}
+
+// unplacedOptions returns the options that would leave no trace in the document: the field prints only marks, and
+// none of them is for the option.
+func (f Form) unplacedOptions(field Field) []Option {
+	switch field.Type {
+	case TypeRadio, TypeSelect, TypeMultiple:
+	default:
+		return nil
+	}
+	marked := map[string]bool{}
+	for _, place := range field.Places {
+		if !f.hasPage(place) {
+			continue
+		}
+		if place.OptionID == "" {
+			return nil // the answer is printed here as a text
+		}
+		marked[place.OptionID] = true
+	}
+	if len(marked) == 0 {
+		return nil // no place at all is a problem of its own
+	}
+	return slices.DeleteFunc(slices.Clone(field.Options), func(option Option) bool { return marked[option.ID] })
 }
 
 // checkRuleWords finds words that mean nothing to States, which would ignore them.
