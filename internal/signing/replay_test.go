@@ -16,6 +16,10 @@ func TestState_Apply(t *testing.T) {
 			append(sent[:3:3], step{EventSignerDeclined, ann}, step{EventDocumentDeclined, ""}),
 			DocumentDeclined, SignerDeclined, SignerWaiting,
 		},
+		"completed": {
+			append(sent[:3:3], step{EventSignerSigned, ann}, step{EventSignerInvited, bob}, step{EventSignerSigned, bob}, step{EventDocumentCompleted, ""}),
+			DocumentCompleted, SignerSigned, SignerSigned,
+		},
 		"expired after opening": {
 			append(sent[:3:3], step{EventSignerOpened, ann}, step{EventDocumentExpired, ""}),
 			DocumentExpired, SignerOpened, SignerWaiting,
@@ -37,7 +41,9 @@ func TestState_Apply(t *testing.T) {
 		"stranger":                {steps: append(sent[:3:3], step{EventSignerOpened, "eve"})},
 		"no signer":               {steps: append(sent[:3:3], step{EventSignerOpened, ""})},
 		"signs after the end":     {steps: append(sent[:3:3], step{EventDocumentExpired, ""}, step{EventSignerSigned, ann})},
-		"completed after refusal": {steps: append(sent[:3:3], step{EventDocumentDeclined, ""}, step{EventDocumentCompleted, ""})},
+		"completed after the end": {steps: append(sent[:3:3], step{EventDocumentExpired, ""}, step{EventDocumentCompleted, ""})},
+		"completed, one unsigned": {steps: append(sent[:3:3], step{EventSignerSigned, ann}, step{EventDocumentCompleted, ""})},
+		"declined by nobody":      {steps: append(sent[:3:3], step{EventDocumentDeclined, ""})},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := state{signers: map[string]string{ann: SignerWaiting, bob: SignerWaiting}}

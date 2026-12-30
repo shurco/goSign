@@ -1,6 +1,9 @@
 package signing
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // effect is when an event can happen and what it changes.
 type effect struct {
@@ -53,6 +56,9 @@ func (s *state) apply(event, signerID string) bool {
 	if e.signerFrom != nil && !slices.Contains(e.signerFrom, s.signers[signerID]) {
 		return false
 	}
+	if !s.canEnd(event) {
+		return false
+	}
 	if e.to != "" {
 		s.document = e.to
 	}
@@ -60,4 +66,18 @@ func (s *state) apply(event, signerID string) bool {
 		s.signers[signerID] = e.signerTo
 	}
 	return true
+}
+
+// canEnd tells whether the signers have done what completes or declines the document. It is true
+// for every other event.
+func (s *state) canEnd(event string) bool {
+	signers := slices.Collect(maps.Values(s.signers))
+	switch event {
+	case EventDocumentCompleted:
+		return !slices.ContainsFunc(signers, func(status string) bool { return status != SignerSigned })
+	case EventDocumentDeclined:
+		return slices.Contains(signers, SignerDeclined)
+	default:
+		return true
+	}
 }

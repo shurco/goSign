@@ -83,14 +83,14 @@ func loadChain(ctx context.Context, tx pgx.Tx, orgID, docID string) (chain, erro
 	}
 
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, status, values_sha256, sha256(convert_to("values"::text, 'UTF8')) FROM signer WHERE document_id = $1
+		SELECT id::text, status, role_id, position, values_sha256, sha256(convert_to("values"::text, 'UTF8')) FROM signer WHERE document_id = $1
 	`, docID)
 	if err != nil {
 		return chain{}, err
 	}
 	var id string
 	var s chainSigner
-	_, err = pgx.ForEachRow(rows, []any{&id, &s.status, &s.values.stored, &s.values.actual}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &s.status, &s.roleID, &s.position, &s.values.stored, &s.values.actual}, func() error {
 		c.signers[id] = s
 		return nil
 	})

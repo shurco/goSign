@@ -95,7 +95,10 @@ func (p *paper) send() {
 	p.t.Helper()
 
 	p.exec(`UPDATE document SET status = 'sent', snapshot = $2::text::json, snapshot_sha256 = sha256(convert_to($2::text, 'UTF8')) WHERE id = $1`, p.id, formJSON)
-	p.add(EventDocumentSent, "", sentData{SnapshotSHA256: hexSum(formJSON)})
+	p.add(EventDocumentSent, "", sentData{SnapshotSHA256: hexSum(formJSON), Signers: []sentSigner{
+		{ID: p.signers[0], RoleID: "Ann", Position: 1, Name: "Ann"},
+		{ID: p.signers[1], RoleID: "Bob", Position: 2, Name: "Bob"},
+	}})
 	p.invite(0)
 }
 
