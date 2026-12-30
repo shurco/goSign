@@ -26,7 +26,9 @@ const template = () => ({
     { id: "f1", name: "Color", type: "select", submitter_id: "s1", options: [{ id: "o1", value: "Red" }] }
   ] as object[],
   schema: [{ attachment_id: "d1", name: "doc" }],
-  documents: [{ id: "d1", preview_images: [{ filename: "0.jpg", metadata: { width: 1, height: 1 } }] }]
+  documents: [
+    { id: "d1", preview_images: [{ filename: "0.jpg", metadata: { width: 1, height: 1 }, url: "/p", thumb_url: "/t" }] }
+  ]
 });
 
 let loaded: () => object = template;
