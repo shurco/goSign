@@ -19,7 +19,7 @@ func TestAppendEvent_Stored(t *testing.T) {
 	written, err := p.append(entry{
 		Type: EventSignerOpened, SignerID: p.signers[0], At: p.at,
 		Actor: actor{Kind: actorSigner, ID: p.signers[0], Name: "Ann", Email: "ann@example.com"},
-		Meta:  Meta{IP: "192.0.2.1", UserAgent: "Bro\x00wser\xff" + strings.Repeat("я", maxMeta)},
+		Meta:  Meta{IP: "192.0.2.1", Location: "Riga", UserAgent: "Bro\x00wser\xff" + strings.Repeat("я", maxMeta)},
 		Data:  map[string]string{"note": "<b>"},
 	})
 	if err != nil {
@@ -28,9 +28,9 @@ func TestAppendEvent_Stored(t *testing.T) {
 
 	// The time is in UTC and has the microseconds that the column can keep. The header has lost
 	// what PostgreSQL refuses, and its end: the limit is in the middle of a letter.
-	want := `{"v":1,"document_id":"` + p.id + `","seq":4,"type":"signer.opened","at":"2026-12-29T22:30:03.123456Z",` +
-		`"actor":{"kind":"signer","id":"` + p.signers[0] + `","name":"Ann","email":"ann@example.com"},"signer_id":"` + p.signers[0] + `",` +
-		`"ip":"192.0.2.1","ua":"Browser` + strings.Repeat("я", (maxMeta-len("Browser"))/2) + `","data":{"note":"\u003cb\u003e"}}`
+	want := `{"v":2,"document_id":"` + p.id + `","seq":4,"type":"signer.opened","at":"2026-12-29T22:30:03.123456Z",` +
+		`"actor":{"kind":"signer","id":"` + p.signers[0] + `","name":"Ann","email":"ann@example.com","key_id":""},"signer_id":"` + p.signers[0] + `",` +
+		`"ip":"192.0.2.1","location":"Riga","ua":"Browser` + strings.Repeat("я", (maxMeta-len("Browser"))/2) + `","data":{"note":"\u003cb\u003e"}}`
 	if got := p.text(`SELECT body::text FROM document_event WHERE document_id = $1 AND seq = 4`, p.id); got != want || string(written.Body) != want {
 		t.Errorf("body = %s\nreturned %s\nwant %s", got, written.Body, want)
 	}
@@ -49,6 +49,33 @@ func TestAppendEvent_Stored(t *testing.T) {
 	first := p.text(`SELECT encode(prev_hash, 'hex') FROM document_event WHERE document_id = $1 AND seq = 1`, p.id)
 	if first != strings.Repeat("0", 64) {
 		t.Errorf("prev_hash of the first event = %s, want zeros", first)
+	}
+}
+
+// The place and the API key are part of what is hashed: a change of them breaks the chain.
+func TestJournal_Version2(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc, err := d.service.Create(t.Context(), apiKey, d.input("ann"), Meta{})
+	ok(t, err)
+	ok(t, d.service.Send(t.Context(), apiKey, doc.ID, Meta{IP: "192.0.2.1"}))
+	ok(t, d.service.Complete(t.Context(), d.token(d.load(doc.ID), "ann"), CompleteInput{Values: map[string]any{"field-ann": "Ann"}, Consent: agreed}, Meta{Location: "Riga"}))
+	d.wantIntact(doc.ID)
+
+	const read = `
+		SELECT string_agg(concat_ws(' ', body->>'v', type, body->'actor'->>'kind', body->'actor'->>'key_id', body->>'location'), ', ' ORDER BY seq)
+		FROM document_event WHERE document_id = $1 AND type IN ('document.sent', 'signer.signed')`
+	if got, want := d.text(read, doc.ID), "2 document.sent api_key key-1 , 2 signer.signed signer  Riga"; got != want {
+		t.Errorf("events = %q, want %q", got, want)
+	}
+
+	d.exec(`ALTER TABLE document_event DISABLE TRIGGER USER`)
+	for _, change := range [][2]string{{"Riga", "Oslo"}, {"key-1", "key-2"}} {
+		d.exec(`UPDATE document_event SET body = replace(body::text, $2, $3)::json WHERE document_id = $1`, doc.ID, change[0], change[1])
+		report, err := d.service.VerifyChain(t.Context(), user1.OrgID, doc.ID)
+		if err != nil || report.OK || report.Reason != ReasonHash {
+			t.Errorf("after the change of %s: %+v, %v, want a break", change[0], report, err)
+		}
+		d.exec(`UPDATE document_event SET body = replace(body::text, $3, $2)::json WHERE document_id = $1`, doc.ID, change[0], change[1])
 	}
 }
 

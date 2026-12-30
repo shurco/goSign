@@ -49,20 +49,26 @@ func Words(t testing.TB, pdf []byte) []Word {
 	return words
 }
 
-// pdftotext comes with poppler. Without it the test is skipped, in CI it fails.
 func pdftotext(t testing.TB, pdf []byte, args ...string) string {
 	t.Helper()
-	path, err := exec.LookPath("pdftotext")
+	return poppler(t, "pdftotext", pdf, append(args, "-", "-")...)
+}
+
+// poppler runs one of its programs, which gets the file on its standard input. Without poppler the test is skipped,
+// in CI it fails.
+func poppler(t testing.TB, program string, pdf []byte, args ...string) string {
+	t.Helper()
+	path, err := exec.LookPath(program)
 	if err != nil && os.Getenv("CI") != "true" {
-		t.Skip("pdftotext not found")
+		t.Skip(program + " not found")
 	}
 	var problems strings.Builder
-	cmd := exec.CommandContext(t.Context(), path, append(args, "-", "-")...)
+	cmd := exec.CommandContext(t.Context(), path, args...)
 	cmd.Stdin = bytes.NewReader(pdf)
 	cmd.Stderr = &problems
 	text, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("pdftotext: %v %s", err, problems.String())
+		t.Fatalf("%s: %v %s", program, err, problems.String())
 	}
 	return string(text)
 }

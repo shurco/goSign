@@ -29,7 +29,7 @@ import (
 var (
 	user1  = authz.Principal{Kind: authz.KindUser, UserID: testutil.User1.ID, OrgID: testutil.User1.OrganizationID, Role: authz.RoleOwner}
 	user2  = authz.Principal{Kind: authz.KindUser, UserID: testutil.User2.ID, OrgID: testutil.User2.OrganizationID, Role: authz.RoleOwner}
-	apiKey = authz.Principal{Kind: authz.KindAPIKey, OrgID: testutil.User1.OrganizationID}
+	apiKey = authz.Principal{Kind: authz.KindAPIKey, OrgID: testutil.User1.OrganizationID, KeyID: "key-1"}
 )
 
 // desk is where User1 makes documents. The organization has a template with one page and a text

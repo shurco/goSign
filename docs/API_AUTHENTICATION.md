@@ -557,7 +557,7 @@ goSign replaces its own key after 10 years without asking. It does not do so for
 
 ## Journal of a Document
 
-`GET /v1/documents/:id/events` returns every step of a document in `items`: what happened, when (in UTC), who did it and from which IP address. Rows are only added. The database refuses to change or delete one.
+`GET /v1/documents/:id/events` returns every step of a document in `items`: what happened, when (in UTC), who did it and from which IP address. If a request came with an API key, `actor.key_id` has the id of the key, also after the key was deleted. Rows are only added. The database refuses to change or delete one.
 
 Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and consents, and the state of the document. The result is in `chain`:
 
@@ -582,8 +582,8 @@ This finds a change that somebody made in the database past goSign. It does not 
 
 - Whoever controls the server can calculate the whole chain again after a change.
 - The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
-- The name, email address, IP address and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
-- The message, the deadline and the place of a signer are in no event, so a change of them stays unknown.
+- The name, email address, IP address, place and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
+- The message and the deadline are in no event, so a change of them stays unknown.
 - The page of signatures in the PDF is printed from the tables, so it can show a changed title, name, address, place or time.
 
 ## Email Verification
