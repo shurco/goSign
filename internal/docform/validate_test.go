@@ -100,14 +100,16 @@ func TestValidate_ReadOnly(t *testing.T) {
 	date.ReadOnly, date.Default = true, SigningDate
 	empty := required(placed("empty", "r1", TypeText))
 	empty.ReadOnly = true
-	form := testForm(company, date, empty)
+	cells := placed("cells", "r1", TypeCells)
+	cells.ReadOnly, cells.Default, cells.Places[0].Cells = true, "A1", 3
+	form := testForm(company, date, empty, cells)
 
 	for zone, day := range map[string]string{
 		"": "2026-12-31", "Asia/Tokyo": "2027-01-01", "America/New_York": "2026-12-31", "No/Such": "2026-12-31",
 	} {
 		form.Timezone = zone
 		clean := accepted(t, form, answers{"company": "Other", "date": "2000-01-01", "empty": "x"}, nil)
-		require.Equal(t, answers{"company": "Acme", "date": day, "empty": ""}, clean, zone)
+		require.Equal(t, answers{"company": "Acme", "date": day, "empty": "", "cells": "A1"}, clean, zone)
 	}
 }
 

@@ -101,12 +101,18 @@ func TestCheck_Content(t *testing.T) {
 	}
 	good := readOnly("good", TypeSelect, "A")
 	good.Options = []Option{{ID: "o1", Label: "A"}}
+	cells := func(id, value string) Field {
+		field := readOnly(id, TypeCells, value)
+		field.Places[0].Cells = 3
+		return field
+	}
 
 	form := testForm(
 		placed("radio", "r1", TypeRadio), placed("select", "r1", TypeSelect), placed("multiple", "r1", TypeMultiple),
 		placed("cells", "r1", TypeCells), limits,
 		good, readOnly("date", TypeDate, SigningDate), readOnly("empty", TypeText, nil),
 		readOnly("letters", TypeNumber, "abc"), readOnly("other date", TypeDate, "31.12.2026"),
+		cells("fewer", "A1"), cells("full", "A12"), cells("more", "A123"),
 	)
 	require.Equal(t, []found{
 		{ProblemNoOptions, "radio", ""},
@@ -116,6 +122,7 @@ func TestCheck_Content(t *testing.T) {
 		{ProblemLimits, "limits", ""},
 		{ProblemDefault, "letters", ""},
 		{ProblemDefault, "other date", ""},
+		{ProblemDefault, "more", ""},
 	}, problemsOf(form, nil))
 }
 
