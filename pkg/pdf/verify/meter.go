@@ -143,7 +143,7 @@ func (s *source) weighPacked(syntax scanner, stream map[string]node, start int) 
 	}
 	if syntax.isTable(stream) {
 		most, ok := syntax.highestNumber(stream)
-		return weightOfPlace * most, ok
+		return weightOfPlace * most, ok && syntax.hasKnownKinds(stream, content)
 	}
 	objects, err := syntax.packedObjects(stream, content)
 	if err != nil {
@@ -169,6 +169,33 @@ func (s *source) weighPacked(syntax scanner, stream map[string]node, start int) 
 }
 
 func (s *scanner) isTable(stream map[string]node) bool { return s.text(stream["Type"]) == "/XRef" }
+
+// hasKnownKinds tells whether the library knows what every entry of a table is. It prints a line for each other
+// one, so a small file could fill the log of the server.
+func (s *scanner) hasKnownKinds(stream map[string]node, content []byte) bool {
+	widths, kind, total := stream["W"].items, 0, 0
+	if len(widths) < 3 {
+		return true // the library does not read such a table
+	}
+	for i, written := range widths {
+		width, ok := s.integer(written)
+		if !ok || width > 8 {
+			return false
+		}
+		if total += width; i == 0 {
+			kind = width
+		}
+	}
+	if kind == 0 {
+		return true // all are objects at an offset
+	}
+	for entry := range slices.Chunk(content, total) {
+		if len(entry) == total && (number(entry[:kind]) < 0 || number(entry[:kind]) > 2) {
+			return false
+		}
+	}
+	return true
+}
 
 // highestNumber is that of the objects in a table: the library makes room for all up to it.
 func (s *scanner) highestNumber(stream map[string]node) (int, bool) {
