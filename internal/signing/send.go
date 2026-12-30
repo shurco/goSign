@@ -16,8 +16,8 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -78,7 +78,7 @@ func (s *Service) prepare(ctx context.Context, draft *Document, form docform.For
 		return docform.Form{}, problemsError(problems)
 	}
 	if slices.ContainsFunc(draft.Signers, func(signer Signer) bool { return signer.Delivery == deliveryEmail }) {
-		if err := requires.Email(ctx); err != nil {
+		if err := mail.Require(ctx); err != nil {
 			return docform.Form{}, err
 		}
 	}

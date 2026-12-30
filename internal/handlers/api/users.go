@@ -10,8 +10,8 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/handlers/requires"
 	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -177,7 +177,7 @@ func (h *UserHandler) RequestEmailChange(c fiber.Ctx) error {
 		return err
 	}
 	ctx := c.Context()
-	if err := requires.Email(ctx); err != nil {
+	if err := mail.Require(ctx); err != nil {
 		return err
 	}
 
