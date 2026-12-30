@@ -274,7 +274,7 @@ Authorization: Bearer <jwt_token>
 | Links for a change of the email address | user, and also the new address | 5 in an hour |
 | `POST /v1/members/invitations` | organization | 50 in an hour |
 | `POST /v1/invitations/preview` | client | 60 a minute |
-| `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
+| `/v1/sign/*`, `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
 | `POST /v1/verify/pdf` | client | 10 a minute |
 | Everything that needs a sign-in or an API key | user, or organization of the key | 100 a minute |
 | Changes and test sends under `/v1/settings` and `/v1/server/settings` | user, or organization of the key | 10 a minute |
@@ -482,6 +482,14 @@ This needs no login, because the link may be opened in another browser. All sess
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a submission to its signers |
 | `file_not_ready` | Finished PDF: somebody still has to sign, or the document was declined, expired or voided |
+| `fields_invalid` | Sending: the form or the signers are not complete. Signing: answers are missing or wrong. `data.fields` has a text by the id of each field |
+| `consent_required` | Signing without consent to a known version of the text |
+| `not_your_turn` | Other people sign the document first |
+| `already_signed` | The signer has signed. The same answers a second time are a success |
+| `already_identified` | The sender has given the name and the email address of the signer |
+| `not_sent`, `already_sent` | The document is still a draft, or no longer one |
+| `completed`, `declined`, `expired`, `voided` | The document has ended this way |
+| `too_soon` | Reminder: the signer was invited or reminded less than 5 minutes ago |
 | `document_closed` | `send` and `resend`: the submission is completed, declined, expired or cancelled, or the signer has completed |
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |

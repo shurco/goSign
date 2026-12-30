@@ -175,6 +175,13 @@ var publicRoutes = map[string]string{
 	"POST /v1/public/sign/{slug}/complete": "a signer has no account, the slug is the proof",
 	"POST /v1/public/sign/{slug}/decline":  "a signer has no account, the slug is the proof",
 	"GET /v1/public/sign/{slug}/document":  "a signer has no account, the slug is the proof",
+	"GET /v1/sign/{token}":                 "a signer has no account, the token is the proof",
+	"PUT /v1/sign/{token}/draft":           "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/identify":       "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/open":           "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/complete":       "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/decline":        "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}/file":            "a signer has no account, the token is the proof",
 	"GET /embed/{slug}":                    "the signing page inside a customer's site",
 	"GET /embed/{slug}/config":             "the signing page inside a customer's site",
 

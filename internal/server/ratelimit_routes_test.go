@@ -26,7 +26,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"forgot:" + client, 30, []string{"POST /v1/auth/password/forgot"}},
 		{"oauth:" + client, 20, []string{"GET /v1/auth/oauth/google", "GET /v1/auth/oauth/github"}},
 		{"verify:" + client, 10, []string{"POST /v1/verify/pdf"}},
-		{"signer:" + client, 60, []string{"GET /v1/public/sign/x", "GET /embed/x"}},
+		{"signer:" + client, 60, []string{"GET /v1/public/sign/x", "GET /v1/sign/x", "GET /embed/x"}},
 		{"invitation:" + client, 60, []string{"POST /v1/invitations/preview"}},
 		{"own_secret:" + user, 10, []string{
 			"POST /v1/auth/2fa/enable", "POST /v1/auth/2fa/verify", "POST /v1/auth/2fa/disable",

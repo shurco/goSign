@@ -32,6 +32,7 @@ type APIHandlers struct {
 	Branding       *api.BrandingHandler
 	EmailTemplates *api.EmailTemplateHandler
 	PublicSigning  *public.PublicSigningHandler
+	Sign           *public.SignHandler
 	Embed          *public.EmbedHandler
 }
 
@@ -96,6 +97,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	if handlers.PublicSigning != nil {
 		publicAPI := v1.Group("/public", signerPages)
 		handlers.PublicSigning.RegisterRoutes(publicAPI)
+	}
+	if handlers.Sign != nil {
+		handlers.Sign.RegisterRoutes(v1.Group("/sign", public.KeepPrivate, signerPages))
 	}
 
 	// Embedded signing iframe (no authentication, root path:

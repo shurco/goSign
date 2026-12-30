@@ -16,15 +16,8 @@ import (
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/services"
-	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
-
-// GeoLocator resolves an IP address to a human-readable location.
-// Implemented by the worker gRPC adapter (internal/rpc/workerclient).
-type GeoLocator interface {
-	GetLocation(ip string) *geolocation.Location
-}
 
 // PublicSigningHandler exposes public (no-auth) endpoints for signing by slug.
 // This is used by the signer-facing UI at /s/:slug.
@@ -348,10 +341,6 @@ func (h *PublicSigningHandler) UpdateSubmitter(c fiber.Ctx) error {
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "updated", map[string]any{"slug": slug})
-}
-
-type declineRequest struct {
-	Reason string `json:"reason,omitempty"`
 }
 
 // Decline marks submitter declined.
