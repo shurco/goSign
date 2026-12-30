@@ -79,8 +79,11 @@ func checkAnswers(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer,
 		return nil, nil, err
 	}
 	clean, faults := docform.Validate(*doc.Form, signer.RoleID, values, others, at)
-	if len(faults) > 0 {
-		return nil, faults, nil
+	if len(faults) == 0 {
+		faults, err = checkRoom(ctx, tx, doc, clean)
+	}
+	if err != nil || len(faults) > 0 {
+		return nil, faults, err
 	}
 	answers, err = json.Marshal(clean) // sorts the keys, so the same answers have the same hash
 	return answers, nil, err

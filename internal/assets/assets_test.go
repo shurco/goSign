@@ -27,6 +27,8 @@ func TestEmbedded_NoArial(t *testing.T) {
 	for _, want := range []string{
 		"fonts/LiberationSans-Regular.ttf",
 		"fonts/LiberationSans-Bold.ttf",
+		"fonts/LiberationSans-Italic.ttf",
+		"fonts/LiberationSans-BoldItalic.ttf",
 		"fonts/LICENSE-LiberationSans.txt",
 	} {
 		if !slices.Contains(files, want) {

@@ -57,8 +57,8 @@ INSERT INTO template (id, slug, name, schema, fields, submitters, source, organi
 VALUES ('{template}', '{template}', 'Template {mark}', '[{"attachment_id":"{page}","name":"Page"}]', '[{"id":"name","type":"text","name":"Name",
 	"submitter_id":"{signer}","areas":[{"attachment_id":"{page}","w":0.1,"h":0.1}]}]', '[{"id":"{signer}","name":"First"}]', 'web', '{organization}');
 INSERT INTO template_favorite (template_id, user_id) SELECT '{template}', user_id FROM organization_member WHERE organization_id = '{organization}';
-INSERT INTO file (id, organization_id, kind, backend, storage_key, sha256, size, mime)
-VALUES ('{page}', '{organization}', 'page', 'local', '{organization}/page', '', 0, 'application/pdf');
+INSERT INTO file (id, organization_id, kind, backend, storage_key, sha256, size, mime, width, height)
+VALUES ('{page}', '{organization}', 'page', 'local', '{organization}/page', '', 0, 'application/pdf', 612, 792);
 INSERT INTO file (organization_id, kind, parent_id, backend, storage_key, sha256, size, mime)
 VALUES ('{organization}', 'thumb', '{page}', 'local', '{organization}/thumb', sha256('thumb {mark}'), octet_length('thumb {mark}'), 'image/png');
 INSERT INTO document (id, organization_id, created_by, title, locale, status, snapshot, snapshot_sha256, sent_at)
