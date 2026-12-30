@@ -1,5 +1,5 @@
 {
-  "greeting": "Ciao {{.RecipientName}},",
+  "greeting": "Ciao{{if .RecipientName}} {{.RecipientName}}{{end}},",
   "sign_document": "Firma documento",
   "expires": "Questo invito scade il {{.ExpiresAt}}",
   "document_closed": "Nessuno può più firmarlo. Per raccogliere le firme, invia un nuovo documento.",

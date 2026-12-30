@@ -1,5 +1,5 @@
 {
-  "greeting": "Здравствуйте, {{.RecipientName}},",
+  "greeting": "Здравствуйте{{if .RecipientName}}, {{.RecipientName}}{{end}},",
   "sign_document": "Подписать документ",
   "expires": "Это приглашение истекает {{.ExpiresAt}}",
   "document_closed": "Подписать его больше нельзя. Чтобы собрать подписи, отправьте новый документ.",
