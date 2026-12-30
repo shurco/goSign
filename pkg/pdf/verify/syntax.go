@@ -24,7 +24,7 @@ type node struct {
 
 // scanner reads PDF syntax from bytes. The parser of the library reads the values, this one is for
 // what the library does not tell: where a value is, and whether other programs could read it in
-// another way. It is stricter than the standard, for example it knows no comments inside an object.
+// another way. It is stricter than the standard.
 type scanner struct {
 	data []byte
 	pos  int
@@ -42,28 +42,24 @@ func isDelimiter(c byte) bool { return bytes.IndexByte([]byte("()<>[]{}/%"), c) 
 
 func (s *scanner) rest() []byte { return s.data[s.pos:] }
 
+// space skips spaces and comments. It stops at a comment that looks like an object, where nothing else
+// goes on either: a program that repairs files could take it for one.
 func (s *scanner) space() {
-	for s.pos < len(s.data) && isSpace(s.data[s.pos]) {
-		s.pos++
-	}
-}
-
-// filler skips spaces and comments between objects. A comment that looks like an object is a doubt: a
-// program that repairs files could take it for one.
-func (s *scanner) filler() error {
-	for {
-		s.space()
-		if s.pos == len(s.data) || s.data[s.pos] != '%' {
-			return nil
+	for ; s.pos < len(s.data); s.pos++ {
+		if isSpace(s.data[s.pos]) {
+			continue
+		}
+		if s.data[s.pos] != '%' {
+			return
 		}
 		line := s.rest()
 		if end := bytes.IndexAny(line, "\r\n"); end >= 0 {
 			line = line[:end]
 		}
-		if bytes.Contains(line, []byte("obj")) || bytes.Contains(line, []byte("%%EOF")) {
-			return errDoubt
+		if anyObjectStart.Match(line) || bytes.Contains(line, []byte("%%EOF")) {
+			return
 		}
-		s.pos += len(line)
+		s.pos += len(line) - 1
 	}
 }
 

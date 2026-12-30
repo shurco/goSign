@@ -6,10 +6,14 @@ import (
 	"strings"
 )
 
-// maxParsed is how much memory the objects of one revision may take in the library, as the weigher counts it.
-// ponytail: an estimate for one reader, and up to three live at the same time. Only a process of its own
-// with a memory limit would be a hard one.
-const maxParsed = 256 << 20
+// maxParsed is how much memory the objects of a file may take in the library, as the weigher counts it: of
+// all its revisions together, because each one has a reader of its own. It is also the limit for the bytes
+// of all streams that are unpacked.
+// ponytail: an estimate, only a process of its own with a memory limit would be a hard one.
+const maxParsed = 128 << 20
+
+// weightOfPlace is what the library makes for every number of an object, up to the highest one.
+const weightOfPlace = 64
 
 // meter is the file up to the end of one revision, for one reader of the library.
 //
@@ -20,7 +24,7 @@ const maxParsed = 256 << 20
 type meter struct {
 	*source
 	end   int
-	left  int           // of maxParsed
+	most  int           // the highest number of an object that is paid
 	next  int           // the end of the last read
 	until int           // the end of the object that was read last
 	heads map[int][]int // what can be the dictionary of a stream, by the place where its content begins
@@ -31,7 +35,7 @@ type meter struct {
 const maxHeads = 8
 
 func (s *source) meter(end int) *meter {
-	return &meter{source: s, end: end, left: maxParsed, heads: map[int][]int{}, paid: map[int]bool{}}
+	return &meter{source: s, end: end, heads: map[int][]int{}, paid: map[int]bool{}}
 }
 
 func (m *meter) ReadAt(p []byte, offset int64) (int, error) {
@@ -62,6 +66,9 @@ func (m *meter) pay(start int) bool {
 		return false
 	}
 	m.left, m.until = w.left, w.pos
+	if !m.payPlaces(w.most) {
+		return false
+	}
 	for _, content := range w.contents {
 		heads := m.heads[content]
 		if w.head < 0 || slices.Contains(heads, w.head) {
@@ -73,6 +80,13 @@ func (m *meter) pay(start int) bool {
 		m.heads[content] = append(heads, w.head)
 	}
 	return true
+}
+
+// payPlaces pays for the list of all objects up to this number.
+func (m *meter) payPlaces(most int) bool {
+	m.left -= weightOfPlace * max(most-m.most, 0)
+	m.most = max(most, m.most)
+	return m.left >= 0
 }
 
 // payPacked pays for all objects in a stream, when the library begins to unpack it. The library does
@@ -106,6 +120,9 @@ func (m *meter) payPacked(heads []int, start int) bool {
 		m.packed[head] = weight
 	}
 	m.paid[head] = true
+	if syntax.isTable(stream) {
+		return m.payPlaces(weight / weightOfPlace)
+	}
 	m.left -= weight
 	return m.left >= 0
 }
@@ -123,14 +140,15 @@ func (s *source) weighPacked(syntax scanner, stream map[string]node, start int) 
 	if err != nil || s.unpacked > maxParsed {
 		return 0, false
 	}
-	if kind == "/XRef" {
-		return 0, syntax.hasSmallTable(stream)
+	if syntax.isTable(stream) {
+		most, ok := syntax.highestNumber(stream)
+		return weightOfPlace * most, ok
 	}
 	objects, err := syntax.packedObjects(stream, content)
 	if err != nil {
 		return 0, false
 	}
-	left := maxParsed
+	left := s.left
 	members := scanner{data: content}
 	for _, object := range objects {
 		// No word ends an object here. A correct one ends for the library where it ends for the scanner,
@@ -146,22 +164,25 @@ func (s *source) weighPacked(syntax scanner, stream map[string]node, start int) 
 		}
 		left = w.left
 	}
-	return maxParsed - left, true
+	return s.left - left, true
 }
 
-// hasSmallTable looks at the numbers of the objects: the library makes room for all up to the highest.
-func (s *scanner) hasSmallTable(stream map[string]node) bool {
+func (s *scanner) isTable(stream map[string]node) bool { return s.text(stream["Type"]) == "/XRef" }
+
+// highestNumber is that of the objects in a table: the library makes room for all up to it.
+func (s *scanner) highestNumber(stream map[string]node) (int, bool) {
 	index := stream["Index"].items
 	if _, ok := stream["Index"]; !ok {
 		size, ok := s.integer(stream["Size"])
-		return ok && size <= maxReferences
+		return size, ok && size <= maxReferences
 	}
+	most := 0
 	for i := 0; i+1 < len(index); i += 2 {
 		first, ok := s.integer(index[i])
 		count, valid := s.integer(index[i+1])
-		if !ok || !valid || first+count > maxReferences {
-			return false
+		if most = max(most, first+count); !ok || !valid || most > maxReferences {
+			return 0, false
 		}
 	}
-	return true
+	return most, true
 }
