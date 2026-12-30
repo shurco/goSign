@@ -350,8 +350,6 @@
     "storageProvider": "Провайдер хранилища",
     "localFilesystem": "Локальная файловая система",
     "amazonS3": "Amazon S3",
-    "googleCloudStorage": "Google Cloud Storage",
-    "azureBlobStorage": "Azure Blob Storage",
     "s3Bucket": "S3 Bucket",
     "region": "Регион",
     "accessKeyId": "Access Key ID",

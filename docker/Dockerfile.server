@@ -35,7 +35,7 @@ COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans
 
 # Volume mount points must exist here: Docker copies their owner into a new
 # named volume, and a missing path becomes a root-owned volume.
-RUN mkdir lc_pages lc_signed lc_uploads lc_tmp base assets && \
+RUN mkdir lc_files lc_pages lc_signed lc_uploads lc_tmp base assets && \
     chown -R gosign:gosign /app
 
 USER gosign

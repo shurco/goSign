@@ -11,6 +11,7 @@ networks:
 volumes:
   postgres_data: {}
   redis_data: {}
+  gosign_lc_files: {}
   gosign_lc_pages: {}
   gosign_lc_signed: {}
   gosign_lc_uploads: {}
@@ -140,6 +141,7 @@ services:
       # The same for the server and the worker: internal networks where webhooks may go.
       GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     volumes:
+      - gosign_lc_files:/app/lc_files
       - gosign_lc_pages:/app/lc_pages
       - gosign_lc_signed:/app/lc_signed
       - gosign_lc_uploads:/app/lc_uploads

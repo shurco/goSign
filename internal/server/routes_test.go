@@ -36,6 +36,7 @@ var pathParameter = regexp.MustCompile(`:\w+|\{\w+\}`)
 
 // routeKey makes a registered path and a path of the table comparable.
 func routeKey(method, path string) string {
+	path, _, _ = strings.Cut(path, "?")
 	if path != "/" {
 		path = strings.TrimSuffix(path, "/")
 	}

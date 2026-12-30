@@ -1,9 +1,8 @@
-package storage
+package files
 
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 )
 
@@ -29,31 +28,30 @@ func TestCheckAddress(t *testing.T) {
 		if err := CheckAddress(tt.region, tt.endpoint); (err == nil) != tt.ok {
 			t.Errorf("%q, %q: %v, want ok = %t", tt.region, tt.endpoint, err, tt.ok)
 		}
-		if _, err := NewS3Storage(t.Context(), S3Config{Region: tt.region, Endpoint: tt.endpoint}); (err == nil) != tt.ok {
-			t.Errorf("NewS3Storage with %q, %q: %v, want ok = %t", tt.region, tt.endpoint, err, tt.ok)
+		if _, err := newS3(Config{Region: tt.region, Endpoint: tt.endpoint}); (err == nil) != tt.ok {
+			t.Errorf("newS3 with %q, %q: %v, want ok = %t", tt.region, tt.endpoint, err, tt.ok)
 		}
 	}
 }
 
 // lateStorage stores the file, but its answer comes after the person has stopped waiting.
 type lateStorage struct {
-	BlobStorage
 	giveUp    context.CancelFunc
 	uploadErr error
 	files     map[string]bool
 }
 
-func (s lateStorage) Upload(_ context.Context, key string, _ io.Reader, _ *BlobMetadata) error {
+func (s lateStorage) put(_ context.Context, key, _ string, _ []byte) error {
 	s.files[key] = true
 	s.giveUp()
 	return s.uploadErr
 }
 
-func (s lateStorage) Download(ctx context.Context, _ string) (io.ReadCloser, error) {
+func (s lateStorage) get(ctx context.Context, _ string, _ int64) ([]byte, error) {
 	return nil, ctx.Err()
 }
 
-func (s lateStorage) Delete(ctx context.Context, key string) error {
+func (s lateStorage) delete(ctx context.Context, key string) error {
 	if ctx.Err() == nil {
 		delete(s.files, key)
 	}
@@ -65,7 +63,7 @@ func TestCheck_DeletesAfterTimeout(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		late := lateStorage{giveUp: cancel, uploadErr: uploadErr, files: map[string]bool{}}
-		if _, err := Check(ctx, late); err == nil || len(late.files) != 0 {
+		if _, err := check(ctx, late); err == nil || len(late.files) != 0 {
 			t.Errorf("%s: %v, files = %v, want an error and nothing left", name, err, late.files)
 		}
 	}

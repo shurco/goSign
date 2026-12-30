@@ -6,12 +6,15 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/gosign/pkg/appdir"
 )
 
 const testAppURL = mailbox.AppURL
@@ -35,7 +38,8 @@ func testDeps(t *testing.T) deps {
 
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
-	return deps{cfg: cfg, pool: pool, assetsDir: t.TempDir()}
+	store := files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now)
+	return deps{cfg: cfg, pool: pool, files: store, assetsDir: t.TempDir()}
 }
 
 // The app of the server answers without a listening port, a worker or SMTP.

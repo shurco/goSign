@@ -697,6 +697,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 
 | Method | Path | Description |
 | --- | --- | --- |
+| GET | `/v1/files/:id?variant=preview` | A picture of a page, `preview` or `thumb`. It needs a sign-in in the organization of the page, or the `exp` and `sig` of a signed address |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
 | POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one |
 | GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment |
@@ -758,7 +759,7 @@ The links of `/v1/signing-links` use these:
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
-| PUT | `/v1/server/settings/storage` | Save storage settings. They have no effect: documents stay on the local disk |
+| PUT | `/v1/server/settings/storage` | Choose where new files of the file store go: `local` or `s3`. Nothing is moved, and files in S3 are read with the current settings, so copy the objects before you change the bucket. Documents are not in this store yet and stay on the local disk |
 | POST | `/v1/server/settings/email/test`, `/sms/test`, `/storage/test` | Try the settings |
 | DELETE | `/v1/server/settings/geolocation/maxmind-key` | Delete the MaxMind license key |
 | POST | `/v1/server/settings/geolocation/download` | Update the GeoLite2 database now |
