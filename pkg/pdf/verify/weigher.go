@@ -25,10 +25,14 @@ type weigher struct {
 	pos  int
 	left int // what may still be used
 	most int // the highest number in a table
+	gap  gap
 
 	head     int   // the first dictionary, or -1
 	contents []int // where streams can begin
 }
+
+// gap is the longest known run of spaces, without comments.
+type gap struct{ start, end int }
 
 // object weighs until a word that ends every object. It is false if there is not enough left.
 //
@@ -128,14 +132,24 @@ func (w *weigher) table() bool {
 }
 
 func (w *weigher) space() {
-	for w.pos < len(w.data) {
-		if w.data[w.pos] == '%' {
-			w.skipTo("\r\n")
-		} else if !isSpace(w.data[w.pos]) {
-			return
-		} else {
-			w.pos++
+	for w.blanks(); w.pos < len(w.data) && w.data[w.pos] == '%'; w.blanks() {
+		w.skipTo("\r\n")
+	}
+}
+
+// blanks skips spaces, and the known gap in one step. The library looks for the end of the file backwards, 64 KB
+// at a time: for each step this would go over all spaces at the end again, a minute for a file full of zeros.
+func (w *weigher) blanks() {
+	start := w.pos
+	for w.pos < len(w.data) && isSpace(w.data[w.pos]) {
+		if w.pos >= w.gap.start && w.pos < w.gap.end {
+			w.pos = w.gap.end
+			break
 		}
+		w.pos++
+	}
+	if w.pos-start > w.gap.end-w.gap.start {
+		w.gap = gap{start, w.pos}
 	}
 }
 
