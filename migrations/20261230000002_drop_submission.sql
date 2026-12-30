@@ -4,8 +4,8 @@
 -- +goose Up
 
 -- The guard: data of people is never deleted silently. A migration that drops a table or a column
--- with such data copies this block and has its own checks. A check is a table and a condition for
--- the rows that would be lost. The lock stays until the end of the transaction, so that no row comes
+-- with such data copies this block and has its own checks. A check is a table, a condition for the
+-- rows that would be lost, and what a person can do about them. The lock stays until the end of the transaction, so that no row comes
 -- after the count.
 -- +goose StatementBegin
 DO $$
@@ -14,17 +14,18 @@ DECLARE
   found bigint;
 BEGIN
   FOR guard IN SELECT * FROM (VALUES
-    ('submission', 'true'),
-    ('event', 'true'),
+    ('submission', 'true', 'To keep it, restore the backup and run the old version. To go on, start with an empty database.'),
+    ('event', 'true', 'To keep it, restore the backup and run the old version. To go on, start with an empty database.'),
     -- Events have new names, so a webhook that waits for an old one would never hear anything.
-    ('webhook', 'jsonb_path_exists(events, ''$[*] ? (@ starts with "submission." || @ starts with "submitter.")'')')
-  ) AS checks (name, condition)
+    ('webhook', 'jsonb_path_exists(events, ''$[*] ? (@ starts with "submission." || @ starts with "submitter.")'')',
+      'These webhooks wait for events that nothing sends any more. The README shows under "Documents of earlier versions" how to delete only them.')
+  ) AS checks (name, condition, advice)
   LOOP
     EXECUTE format('LOCK TABLE %I IN ACCESS EXCLUSIVE MODE', guard.name);
     EXECUTE format('SELECT count(*) FROM %I WHERE %s', guard.name, guard.condition) INTO found;
     IF found > 0 THEN
       RAISE EXCEPTION '% has % rows. Data of versions before 1.0 is not carried over. Nothing was deleted.
-To keep it, restore the backup and run the old version. To go on, start with an empty database.', guard.name, found;
+%', guard.name, found, guard.advice;
     END IF;
   END LOOP;
 END $$;

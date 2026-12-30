@@ -11,6 +11,8 @@ import (
 const (
 	dropSubmission       = 20261230000002
 	beforeDropSubmission = 20261230000001
+
+	emptyDatabase = "To keep it, restore the backup and run the old version. To go on, start with an empty database."
 )
 
 // A migration that drops data of people has a row here for each check of its guard. The statement
@@ -21,19 +23,21 @@ var guards = []struct {
 	insert            string
 	table             string
 	count             int // rows that the message names
+	advice            string
 }{
 	{"documents", dropSubmission, beforeDropSubmission, `
 		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id),
 			lease AS (INSERT INTO template (slug, name, source, organization_id) SELECT 'lease', 'Lease', 'web', id FROM org RETURNING id, organization_id)
 		INSERT INTO submission (template_id, organization_id, slug, source, submitters_order)
-		SELECT id, organization_id, number::text, 'api', '0' FROM lease, generate_series(1, 12) number`, "submission", 12},
+		SELECT id, organization_id, number::text, 'api', '0' FROM lease, generate_series(1, 12) number`, "submission", 12, emptyDatabase},
 	{"journal", dropSubmission, beforeDropSubmission, `
-		INSERT INTO event (type, resource_type, resource_id) VALUES ('submission.created', 'submission', gen_random_uuid())`, "event", 1},
+		INSERT INTO event (type, resource_type, resource_id) VALUES ('submission.created', 'submission', gen_random_uuid())`, "event", 1, emptyDatabase},
 	{"webhooks with old names", dropSubmission, beforeDropSubmission, `
 		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
 		INSERT INTO webhook (organization_id, url, secret, events)
 		SELECT id, 'https://hook.example', 'secret', events::jsonb
-		FROM org, (VALUES ('["submission.completed"]'), ('["document.created", "submitter.opened"]'), ('["*"]'), ('["document.completed"]'), ('[]')) v (events)`, "webhook", 2},
+		FROM org, (VALUES ('["submission.completed"]'), ('["document.created", "submitter.opened"]'), ('["*"]'), ('["document.completed"]'), ('[]')) v (events)`, "webhook", 2,
+		`These webhooks wait for events that nothing sends any more. The README shows under "Documents of earlier versions" how to delete only them.`},
 }
 
 // The migration stops, says why and leaves everything as it was. Without these rows it goes up, down
@@ -48,8 +52,7 @@ func TestMigrations_StopOnOldData(t *testing.T) {
 			before := text(t, pool, content)
 
 			_, err := migrations.UpTo(t.Context(), tt.migration)
-			want := fmt.Sprintf("%s has %d rows. Data of versions before 1.0 is not carried over. Nothing was deleted.\n"+
-				"To keep it, restore the backup and run the old version. To go on, start with an empty database.", tt.table, tt.count)
+			want := fmt.Sprintf("%s has %d rows. Data of versions before 1.0 is not carried over. Nothing was deleted.\n%s", tt.table, tt.count, tt.advice)
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("up with old data: %v, want %q", err, want)
 			}
