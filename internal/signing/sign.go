@@ -3,6 +3,7 @@ package signing
 import (
 	"context"
 	"strings"
+	"unicode"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -61,9 +62,9 @@ func open(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer, e entry
 // long as one of them is empty: a sender who does not know the person leaves the name of the role.
 func (s *Service) Identify(ctx context.Context, token, name, email string, m Meta) error {
 	return s.act(ctx, token, m, func(tx pgx.Tx, doc *Document, signer *Signer, e entry) error {
-		typed := contact{Name: strings.TrimSpace(name), Email: strings.TrimSpace(email)}
-		if err := webutil.ValidateStruct(typed); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		typed, err := newContact(name, email)
+		if err != nil {
+			return err
 		}
 		stored := contact{Name: signer.Name, Email: signer.Email}
 		if typed == stored { // the answer to the first request was lost
@@ -77,9 +78,21 @@ func (s *Service) Identify(ctx context.Context, token, name, email string, m Met
 			return err
 		}
 		e.Type, e.Data = EventSignerChanged, changedData{Old: stored, New: typed}
-		_, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e)
+		_, err = appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e)
 		return err
 	})
+}
+
+// newContact checks a name and an email address that somebody has typed.
+func newContact(name, email string) (contact, error) {
+	typed := contact{Name: strings.TrimSpace(name), Email: strings.TrimSpace(email)}
+	if err := webutil.ValidateStruct(typed); err != nil {
+		return contact{}, fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if strings.ContainsFunc(typed.Name, unicode.IsControl) {
+		return contact{}, fiber.NewError(fiber.StatusBadRequest, "The name has a character that cannot be stored")
+	}
+	return typed, nil
 }
 
 // SaveDraft keeps the answers so far as they are. It checks only their size, the journal says
@@ -90,5 +103,24 @@ func (s *Service) SaveDraft(ctx context.Context, token string, values map[string
 			return fieldsInvalid("The answers are too large", map[string]string{docform.AllFields: "The answers are larger than 5 MB"})
 		}
 		return saveDraft(ctx, tx, signer.ID, values)
+	})
+}
+
+// Decline refuses to sign. That closes the document for everybody.
+func (s *Service) Decline(ctx context.Context, token, reason string, m Meta) error {
+	return s.act(ctx, token, m, func(tx pgx.Tx, doc *Document, signer *Signer, e entry) error {
+		reason, err := cleanReason(reason)
+		if err != nil {
+			return err
+		}
+		if err := markDeclined(ctx, tx, reason, e); err != nil {
+			return err
+		}
+		signer.Status = SignerDeclined
+		e.Type, e.Data = EventSignerDeclined, reasonData{Reason: reason}
+		if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
+			return err
+		}
+		return finish(ctx, tx, doc, EventDocumentDeclined, e)
 	})
 }

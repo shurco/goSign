@@ -223,6 +223,14 @@ func markSigned(ctx context.Context, tx pgx.Tx, values, hash []byte, consent acc
 	return err
 }
 
+func markDeclined(ctx context.Context, tx pgx.Tx, reason string, e entry) error {
+	meta := e.Meta.clean()
+	_, err := tx.Exec(ctx, `
+		UPDATE signer SET status = 'declined', declined_at = $2, ip = $3, user_agent = $4, location = $5, decline_reason = $6 WHERE id = $1
+	`, e.SignerID, e.At, meta.IP, meta.UserAgent, meta.Location, reason)
+	return err
+}
+
 func markFinished(ctx context.Context, tx pgx.Tx, docID, status string, at time.Time) error {
 	_, err := tx.Exec(ctx, `UPDATE document SET status = $2, finished_at = $3 WHERE id = $1`, docID, status, at)
 	return err
@@ -236,6 +244,15 @@ func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact) err
 func saveDraft(ctx context.Context, tx pgx.Tx, signerID string, values map[string]any) error {
 	_, err := tx.Exec(ctx, `UPDATE signer SET "values" = $2 WHERE id = $1`, signerID, values)
 	return err
+}
+
+// askedAfter tells whether the signer was invited or reminded after this time.
+func askedAfter(ctx context.Context, tx pgx.Tx, signerID, docID string, at time.Time) (asked bool, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM document_event
+			WHERE document_id = $1 AND signer_id = $2 AND type IN ('signer.invited', 'signer.reminded') AND at > $3)
+	`, docID, signerID, at).Scan(&asked)
+	return asked, err
 }
 
 // loadAnswers reads the answers of the other signers who have signed, all in one map, and what the

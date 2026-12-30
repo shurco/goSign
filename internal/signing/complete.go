@@ -94,6 +94,7 @@ func sign(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer, answers
 		return err
 	}
 	if doc.currentGroup() == 0 {
+		e.Data = nil
 		return finish(ctx, tx, doc, EventDocumentCompleted, e)
 	}
 	return invite(ctx, tx, doc, e)

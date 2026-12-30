@@ -17,6 +17,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/handlers/requires"
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -184,6 +185,11 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, p authz.Principal, doc *D
 	}
 	if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
 		return err
+	}
+	if doc.ExpiresAt != nil {
+		if err := jobs.Enqueue(ctx, tx, jobs.KindDocumentExpire, jobs.DocumentExpire{DocumentID: doc.ID}, *doc.ExpiresAt); err != nil {
+			return err
+		}
 	}
 	return invite(ctx, tx, doc, e)
 }

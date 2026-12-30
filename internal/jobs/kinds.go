@@ -20,6 +20,7 @@ const (
 	KindSMS            = "sms.send"
 	KindWebhookEvent   = "webhook.event"
 	KindWebhookDeliver = "webhook.deliver"
+	KindDocumentExpire = "document.expire"
 )
 
 // oncePerMinute is for an email that a person asks for: a double click is one request, but who asks
@@ -131,3 +132,9 @@ type WebhookDelivery struct {
 }
 
 func (p WebhookDelivery) DedupKey() string { return p.EventID + ":" + p.WebhookID }
+
+// DocumentExpire closes a document when its deadline comes. It has no DedupKey: a deadline that moves
+// needs a second job.
+type DocumentExpire struct {
+	DocumentID string `json:"document_id"`
+}

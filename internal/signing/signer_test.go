@@ -40,15 +40,22 @@ func (d *desk) sentForm(form *docform.Form, roles ...string) *Document {
 	return d.send(d.create(CreateInput{Form: form, Signers: d.input(roles...).Signers}).ID)
 }
 
-// token is the one in the link of the signer.
-func (d *desk) token(doc *Document, role string) string {
+func (d *desk) signer(doc *Document, role string) Signer {
 	d.t.Helper()
 
 	i := slices.IndexFunc(doc.Signers, func(signer Signer) bool { return signer.RoleID == role })
 	if i < 0 {
 		d.t.Fatalf("no signer %q", role)
 	}
-	return signerToken(doc.Signers[i].ID, doc.Signers[i].tokenVersion)
+	return doc.Signers[i]
+}
+
+// token is the one in the link of the signer.
+func (d *desk) token(doc *Document, role string) string {
+	d.t.Helper()
+
+	signer := d.signer(doc, role)
+	return signerToken(signer.ID, signer.tokenVersion)
 }
 
 // complete signs with a name in the text field that the template has for the role.

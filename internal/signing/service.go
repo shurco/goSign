@@ -14,8 +14,10 @@ package signing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -105,6 +107,18 @@ func (m Meta) clean() Meta {
 		*text = strings.ToValidUTF8(valid[:min(len(valid), maxMeta)], "")
 	}
 	return m
+}
+
+// maxReason is the longest reason of a refusal in characters: it stays in the journal for good.
+const maxReason = 1000
+
+// cleanReason checks why somebody declines or withdraws a document.
+func cleanReason(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if utf8.RuneCountInString(text) > maxReason || strings.ContainsRune(text, 0) {
+		return "", fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("The reason is longer than %d characters or has a character that cannot be stored", maxReason))
+	}
+	return text, nil
 }
 
 // notFound turns the errors for a missing row, and for an id that is not a UUID, into a 404.

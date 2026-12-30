@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
@@ -80,6 +82,31 @@ func (d *desk) input(roles ...string) CreateInput {
 		in.Signers = append(in.Signers, SignerInput{RoleID: role, Name: "Signer " + role, Delivery: "link"})
 	}
 	return in
+}
+
+// mailInput is input for signers who get emails.
+func (d *desk) mailInput(roles ...string) CreateInput {
+	in := d.input(roles...)
+	for i := range in.Signers {
+		in.Signers[i].Delivery, in.Signers[i].Email = deliveryEmail, in.Signers[i].RoleID+"@example.com"
+	}
+	return in
+}
+
+// useMail saves the settings of a mail server on this machine.
+func (d *desk) useMail(port int) {
+	d.t.Helper()
+
+	_, err := queries.NewSettingQueries(d.pool).PatchGlobalSetting(d.t.Context(), "smtp", map[string]any{
+		"provider": "smtp", "smtp_host": "127.0.0.1", "smtp_port": strconv.Itoa(port),
+		"smtp_tls": "none", "smtp_auth": "none", "from_email": "from@example.com",
+	}, "email")
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	previous := config.Data().AppURL
+	config.Data().AppURL = "https://app.example.com"
+	d.t.Cleanup(func() { config.Data().AppURL = previous })
 }
 
 // ownForm is a form of a document without a template, with one signer "ann".

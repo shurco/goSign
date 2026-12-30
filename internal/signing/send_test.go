@@ -7,8 +7,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -99,16 +97,7 @@ func TestSend_MailNotReady(t *testing.T) {
 		t.Errorf("document = %+v, want the draft as it was", got)
 	}
 
-	_, err := queries.NewSettingQueries(d.pool).PatchGlobalSetting(t.Context(), "smtp", map[string]any{
-		"provider": "smtp", "smtp_host": "127.0.0.1", "smtp_port": "25",
-		"smtp_tls": "none", "smtp_auth": "none", "from_email": "from@example.com",
-	}, "email")
-	if err != nil {
-		t.Fatal(err)
-	}
-	previous := config.Data().AppURL
-	config.Data().AppURL = "https://app.example.com"
-	t.Cleanup(func() { config.Data().AppURL = previous })
+	d.useMail(25)
 	d.send(doc.ID)
 }
 

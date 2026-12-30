@@ -1,0 +1,171 @@
+package signing
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+func TestVoid(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	doc := d.sent("ann", "bob")
+	void := func(reason string) error {
+		return d.service.Void(t.Context(), user1, doc.ID, reason, Meta{IP: "192.0.2.1"})
+	}
+
+	wantRefusal(t, void(" "), 400, webutil.CodeValidationFailed)
+	wantRefusal(t, d.service.Void(t.Context(), user2, doc.ID, "reason", Meta{}), 404, webutil.CodeNotFound)
+	ok(t, void("wrong price"))
+	wantRefusal(t, void("again"), 410, webutil.CodeVoided)
+
+	if got := d.text(`SELECT concat_ws(' ', status, finished_at = $2) FROM document WHERE id = $1`, doc.ID, d.now); got != "voided t" {
+		t.Errorf("document = %q", got)
+	}
+	if got := d.text(`SELECT concat_ws(', ', body->'actor'->>'email', body->>'ip', body->'data'->>'reason') FROM document_event WHERE document_id = $1 AND type = 'document.voided'`, doc.ID); got != testutil.User1.Email+", 192.0.2.1, wrong price" {
+		t.Errorf("event = %q", got)
+	}
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited document.voided")
+	d.wantIntact(doc.ID)
+}
+
+func TestVoid_Draft(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.create(d.input("ann"))
+
+	ok(t, d.service.Void(t.Context(), apiKey, doc.ID, "", Meta{}))
+	d.wantStatus(doc.ID, DocumentVoided)
+	wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 410, webutil.CodeVoided)
+	d.wantIntact(doc.ID)
+}
+
+func TestVoid_Completed(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.sent("ann")
+	ok(t, d.complete(doc, "ann", "Ann"))
+
+	wantRefusal(t, d.service.Void(t.Context(), user1, doc.ID, "too late", Meta{}), 409, webutil.CodeCompleted)
+	d.wantStatus(doc.ID, DocumentCompleted)
+}
+
+func TestRemind(t *testing.T) {
+	d := newDesk(t, "ann", "bob", "eve")
+	d.useMail(25)
+	in := d.mailInput("ann", "bob", "eve")
+	for i, position := range []int{1, 1, 2} {
+		in.Signers[i].Position = position
+	}
+	doc := d.send(d.create(in).ID)
+	ann, bob := doc.Signers[0].ID, doc.Signers[1].ID
+	remind := func(ids ...string) { t.Helper(); ok(t, d.service.Remind(t.Context(), user1, doc.ID, ids, Meta{})) }
+
+	d.now = d.now.Add(remindPause)
+	remind(ann, ann)
+	d.now = d.now.Add(remindPause)
+	remind() // everybody whose turn it is
+	if got := d.text(`SELECT string_agg((signer_id = $2)::text || (signer_id = $3)::text, ' ' ORDER BY seq) FROM document_event WHERE document_id = $1 AND type = 'signer.reminded'`, doc.ID, ann, bob); got != "truefalse truefalse falsetrue" {
+		t.Errorf("reminded = %q, want ann, ann, bob", got)
+	}
+	if after := d.load(doc.ID); d.token(after, "ann") != d.token(doc, "ann") {
+		t.Error("the reminder has another link")
+	}
+	d.wantIntact(doc.ID)
+}
+
+func TestRemind_TooSoon(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	d.useMail(25)
+	in := d.mailInput("ann", "bob")
+	in.Signers[0].Position, in.Signers[1].Position = 1, 1
+	doc := d.send(d.create(in).ID)
+	ann, bob := doc.Signers[0].ID, doc.Signers[1].ID
+	remind := func(ids ...string) error { return d.service.Remind(t.Context(), user1, doc.ID, ids, Meta{}) }
+
+	d.now = d.now.Add(remindPause - time.Second) // after the invitation
+	wantRefusal(t, remind(ann), 429, webutil.CodeTooSoon)
+	d.now = d.now.Add(time.Second)
+	ok(t, remind(bob))
+	wantRefusal(t, remind(bob), 429, webutil.CodeTooSoon)
+	wantRefusal(t, remind(ann, bob), 429, webutil.CodeTooSoon) // all or nobody
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited signer.invited signer.reminded")
+	d.now = d.now.Add(remindPause)
+	ok(t, remind(ann, bob))
+}
+
+func TestRemind_Refused(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	doc := d.sent("ann", "bob") // both get a link from the sender
+	ann := doc.Signers[0].ID
+	d.now = d.now.Add(time.Hour)
+
+	wantRefusal(t, d.service.Remind(t.Context(), user1, doc.ID, []string{ann}, Meta{}), 503, webutil.CodeEmailNotConfigured)
+	d.useMail(25)
+	for _, ids := range [][]string{{ann}, nil} {
+		wantRefusal(t, d.service.Remind(t.Context(), user1, doc.ID, ids, Meta{}), 409, webutil.CodeSignerNoEmail)
+	}
+	other := d.sent("ann")
+	for _, id := range []string{other.Signers[0].ID, "no-uuid"} {
+		wantRefusal(t, d.service.Remind(t.Context(), user1, doc.ID, []string{id}, Meta{}), 404, webutil.CodeNotFound)
+	}
+	wantRefusal(t, d.service.Remind(t.Context(), user2, doc.ID, nil, Meta{}), 404, webutil.CodeNotFound)
+	d.wantEvents(doc.ID, "document.created document.sent signer.invited")
+}
+
+func TestUpdateSigner_OldLinkDead(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.sent("ann")
+	old := d.token(doc, "ann")
+	ok(t, d.service.Open(t.Context(), old, Meta{}))
+	ok(t, d.service.SaveDraft(t.Context(), old, map[string]any{"field-ann": "secret"}))
+
+	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, " Eve ", "eve@example.com", Meta{}))
+
+	_, err := d.service.View(t.Context(), old)
+	wantRefusal(t, err, 404, webutil.CodeNotFound)
+	wantRefusal(t, d.complete(doc, "ann", "Ann"), 404, webutil.CodeNotFound)
+
+	updated := d.load(doc.ID)
+	view := d.view(d.token(updated, "ann"))
+	if view.Signer.Name != "Eve" || view.Signer.Email != "eve@example.com" || view.Signer.Status != SignerOpened || len(view.Draft) != 0 {
+		t.Errorf("view = %+v, want Eve without the answers of before", view)
+	}
+	var data changedData
+	ok(t, json.Unmarshal([]byte(d.text(`SELECT body->>'data' FROM document_event WHERE document_id = $1 AND type = 'signer.changed'`, doc.ID)), &data))
+	if want := (changedData{Old: contact{Name: "Signer ann"}, New: contact{Name: "Eve", Email: "eve@example.com"}}); data != want {
+		t.Errorf("data = %+v, want %+v", data, want)
+	}
+	ok(t, d.complete(updated, "ann", "Eve"))
+	d.wantIntact(doc.ID)
+}
+
+func TestUpdateSigner_Waiting(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	doc := d.sent("ann", "bob")
+
+	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[1].ID, "Eve", "eve@example.com", Meta{}))
+	updated := d.load(doc.ID)
+	if bob := updated.Signers[1]; bob.Status != SignerWaiting || bob.Email != "eve@example.com" || bob.tokenVersion != 2 {
+		t.Errorf("signer = %+v, want one who waits, with a new link", bob)
+	}
+	ok(t, d.complete(updated, "ann", "Ann"))
+	ok(t, d.complete(updated, "bob", "Eve"))
+	d.wantIntact(doc.ID)
+}
+
+func TestUpdateSigner_Refused(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	doc := d.sent("ann", "bob")
+	ok(t, d.complete(doc, "ann", "Ann"))
+	ann, bob, before := doc.Signers[0].ID, doc.Signers[1].ID, d.rows(doc.ID)
+
+	wantRefusal(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", Meta{}), 409, webutil.CodeAlreadySigned)
+	wantRefusal(t, d.service.UpdateSigner(t.Context(), user2, bob, "Eve", "eve@example.com", Meta{}), 404, webutil.CodeNotFound)
+	for _, typed := range [][2]string{{"", "eve@example.com"}, {"Eve", ""}, {"Eve", "no address"}, {"E\x00ve", "eve@example.com"}} {
+		wantRefusal(t, d.service.UpdateSigner(t.Context(), user1, bob, typed[0], typed[1], Meta{}), 400, webutil.CodeValidationFailed)
+	}
+	if d.rows(doc.ID) != before {
+		t.Error("a refusal has changed something")
+	}
+}

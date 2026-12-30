@@ -31,6 +31,13 @@ var signerErrors = map[string]error{
 	SignerDeclined: documentErrors[DocumentDeclined],
 }
 
+// senderErrors are signerErrors for the sender, who wants to do something with the signer.
+var senderErrors = map[string]error{
+	SignerWaiting:  webutil.NewError(fiber.StatusConflict, webutil.CodeNotYourTurn, "It is not the turn of the signer yet"),
+	SignerSigned:   webutil.NewError(fiber.StatusConflict, webutil.CodeAlreadySigned, "The signer has already signed the document"),
+	SignerDeclined: documentErrors[DocumentDeclined],
+}
+
 // checkState gives an error if the state of the document is not one of the possible ones.
 func checkState(status string, possible ...string) error {
 	if slices.Contains(possible, status) {
@@ -39,15 +46,28 @@ func checkState(status string, possible ...string) error {
 	return documentErrors[status]
 }
 
-// checkTurn gives an error if the signer can do nothing with the document now.
-func (d *Document) checkTurn(signer *Signer, now time.Time) error {
+// checkOpen is checkState that also looks at the deadline.
+func (d *Document) checkOpen(now time.Time, possible ...string) error {
 	if d.overdue(now) {
 		return errExpired
 	}
-	if err := checkState(d.Status, DocumentSent); err != nil {
+	return checkState(d.Status, possible...)
+}
+
+// checkTurn gives an error if the signer can do nothing with the document now.
+func (d *Document) checkTurn(signer *Signer, now time.Time) error {
+	if err := d.checkOpen(now, DocumentSent); err != nil {
 		return err
 	}
 	return signerErrors[signer.Status]
+}
+
+// checkSigner gives an error if the state of the signer does not allow the event of the sender.
+func checkSigner(signer *Signer, event string) error {
+	if slices.Contains(effects[event].signerFrom, signer.Status) {
+		return nil
+	}
+	return senderErrors[signer.Status]
 }
 
 // change runs a change in a transaction. Do locks the document and returns it, also together with an
@@ -69,14 +89,14 @@ func (s *Service) change(ctx context.Context, do func(tx pgx.Tx) (*Document, err
 	return refusal
 }
 
-// finish closes a document with one of the events that end it. The entry has the time, the actor
-// and the meta of the change that closes it.
+// finish closes a document with one of the events that end it. The entry has everything but the type
+// of the event.
 func finish(ctx context.Context, tx pgx.Tx, doc *Document, event string, e entry) error {
 	doc.Status = effects[event].to
 	if err := markFinished(ctx, tx, doc.ID, doc.Status, e.At); err != nil {
 		return err
 	}
-	e.Type, e.SignerID, e.Data = event, "", nil
+	e.Type, e.SignerID = event, ""
 	_, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e)
 	return err
 }
