@@ -775,6 +775,8 @@
     "level": "Niveau",
     "timestamp": "Horodatage du document",
     "addedToPage": "Cette signature ajoute quelque chose à la page {page}. Les signataires précédents ne l’ont pas vu, et cela peut masquer ce qu’ils ont signé.",
+    "addedLater": "Une signature ultérieure ajoute quelque chose à une page. L’avertissement figure plus bas, avec cette signature.",
+    "otherPrograms": "Les logiciels PDF peuvent afficher différemment un fichier qui n’a pas été créé avec goSign, même si personne ne l’a modifié depuis sa signature.",
     "document": "Document de ce serveur",
     "documentMissing": "Ce serveur n’a pas ce document.",
     "completedAt": "Terminé",
