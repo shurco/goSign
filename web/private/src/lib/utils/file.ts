@@ -53,7 +53,8 @@ export async function openCompletedDocument(submissionId: string): Promise<void>
   try {
     const res = await fetchWithAuth(apiUrl(`/signing-links/${encodeURIComponent(id)}/document`), { method: "GET" });
     if (res.status === 409) {
-      alert(t("submissionStatus.errors.notCompletedYet"));
+      const { code } = await res.json().catch(() => ({}));
+      alert(t(`submissionStatus.errors.${code === "seal_failed" ? "sealFailed" : "notCompletedYet"}`));
       return;
     }
     if (res.status === 404) {

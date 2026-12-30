@@ -303,6 +303,7 @@
       "missingSubmissionId": "ID da submissão ausente",
       "failedToLoad": "Falha ao carregar detalhes da submissão",
       "notCompletedYet": "O documento ainda não foi assinado.",
+      "sealFailed": "Não foi possível criar o PDF deste documento. Inicie a criação de novo pela API: POST /v1/documents/:id/seal",
       "failedToLoadDocument": "Falha ao carregar o documento assinado."
     }
   },

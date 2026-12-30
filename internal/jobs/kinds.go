@@ -112,7 +112,7 @@ type DocumentExpire struct {
 }
 
 // DocumentSeal makes the finished file of a completed document. It has no DedupKey: who asks again after
-// the last attempt has failed needs a new job, and a second job finds the file and ends.
+// the last attempt has failed needs a new job.
 type DocumentSeal struct {
 	DocumentID string `json:"document_id"`
 }

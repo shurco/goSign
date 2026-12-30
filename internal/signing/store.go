@@ -115,6 +115,25 @@ func markSealed(ctx context.Context, tx pgx.Tx, docID, fileID string) (bool, err
 	return tag.RowsAffected() == 1, err
 }
 
+// isSealing tells whether a job that makes the finished file waits or runs.
+func isSealing(ctx context.Context, q queries.Querier, docID string) (open bool, err error) {
+	err = q.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM job WHERE kind = $1 AND payload->>'document_id' = $2 AND status IN ('queued', 'running'))
+	`, jobs.KindDocumentSeal, docID).Scan(&open)
+	return open, err
+}
+
+// hasGivenUp tells whether the journal says that there is no finished file, and nobody has asked again since.
+func hasGivenUp(ctx context.Context, q queries.Querier, docID string) (failed bool, err error) {
+	err = q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM document_event WHERE document_id = $1 AND type = $2)`,
+		docID, EventDocumentSealFailed).Scan(&failed)
+	if err != nil || !failed {
+		return false, err
+	}
+	open, err := isSealing(ctx, q, docID)
+	return !open, err
+}
+
 // lostFiles returns the completed documents without a file that have neither a job to make it nor an event
 // that says why there is none. An event counts if it is later than the last start of a job: somebody may
 // have asked again after it. With an id it looks only at this document.

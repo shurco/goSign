@@ -303,6 +303,7 @@
       "missingSubmissionId": "Fehlende Submission-ID",
       "failedToLoad": "Details konnten nicht geladen werden",
       "notCompletedYet": "Dokument ist noch nicht unterschrieben.",
+      "sealFailed": "Das PDF dieses Dokuments konnte nicht erstellt werden. Starten Sie die Erstellung über die API neu: POST /v1/documents/:id/seal",
       "failedToLoadDocument": "Unterschriebenes Dokument konnte nicht geladen werden."
     }
   },

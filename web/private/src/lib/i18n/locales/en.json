@@ -303,6 +303,7 @@
       "missingSubmissionId": "Missing submission id",
       "failedToLoad": "Failed to load submission details",
       "notCompletedYet": "Document is not signed yet.",
+      "sealFailed": "The PDF of this document could not be made. Start it again through the API: POST /v1/documents/:id/seal",
       "failedToLoadDocument": "Failed to load signed document."
     }
   },

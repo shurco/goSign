@@ -158,9 +158,19 @@ func TestSeal_Reseal(t *testing.T) {
 	wantRefusal(t, d.service.Reseal(t.Context(), user2, doc.ID), 404, webutil.CodeNotFound)
 
 	before := d.rows(doc.ID)
-	ok(t, d.service.Reseal(t.Context(), user1, doc.ID))
-	if got := d.sealJobs(); got != doc.ID+" "+doc.ID {
-		t.Errorf("jobs for %q, want a second one", got)
+	for _, status := range []string{"queued", "running"} {
+		d.exec(`UPDATE job SET status = $2 WHERE kind = $1`, jobs.KindDocumentSeal, status)
+		ok(t, d.service.Reseal(t.Context(), user1, doc.ID))
+		if got := d.sealJobs(); got != doc.ID {
+			t.Errorf("jobs for %q while one is %s, want no second one", got, status)
+		}
+	}
+	d.exec(`UPDATE job SET status = 'dead' WHERE kind = $1`, jobs.KindDocumentSeal)
+	for range 2 {
+		ok(t, d.service.Reseal(t.Context(), user1, doc.ID))
+		if got := d.sealJobs(); got != doc.ID+" "+doc.ID {
+			t.Errorf("jobs for %q after the first is dead, want one more", got)
+		}
 	}
 	if d.rows(doc.ID) != before {
 		t.Error("the request has changed the document")

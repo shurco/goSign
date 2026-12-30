@@ -484,6 +484,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
 | `file_not_ready` | Finished PDF: the worker is making it, somebody still has to sign, or the document was declined, expired or voided. The message tells which |
+| `seal_failed` | Finished PDF: the worker has given up. The journal has the [reason](#the-finished-pdf), and `POST /v1/documents/:id/seal` starts the work again |
 | `fields_invalid` | Sending: the form or the signers are not complete, or a text of the author has no room in its place. Signing: answers are missing, wrong or too long for their place in the document. `data.fields` has a text by the id of each field |
 | `consent_required` | Signing without consent to a known version of the text |
 | `name_required` | Signing without a name. The signer gives it with `POST /v1/sign/:token/identify` |
@@ -601,11 +602,11 @@ Two events follow `document.completed`:
 | `page_changed` | A page is not the one that was sent. The worker does not try again |
 | `journal_broken` | The journal does not fit the document. The worker does not try again |
 | `signing_key_expired` | The certificate that the organization has loaded has expired. The worker does not try again |
-| `too_large` | The PDF would have more than 50 MB or 600 pages. The worker does not try again |
+| `too_large` | The PDF would have more than 50 MB or 600 pages, or is too complex to be checked in a minute. The worker does not try again |
 | `timestamp_failed` | The time service did not answer, or answered wrong, in all attempts |
 | `failed` | Something else, also a worker that was stopped by force during its last attempt. The administrator of the server finds the error in `GET /v1/server/jobs` |
 
-`POST /v1/documents/:id/seal` starts the work again. It answers `202`, and `sealed` in `GET /v1/documents/:id` becomes `true` when the PDF is there.
+`POST /v1/documents/:id/seal` starts the work again. While the worker still tries, the request changes nothing. It answers `202` in both cases, and `sealed` in `GET /v1/documents/:id` becomes `true` when the PDF is there.
 
 ## Email Verification
 

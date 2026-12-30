@@ -195,7 +195,7 @@ func (h *SignHandler) Decline(c fiber.Ctx) error {
 
 // File returns the finished PDF
 // @Summary Download the finished document
-// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file, and for a document that was declined, expired or voided.
+// @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file, and for a document that was declined, expired or voided. 409 seal_failed if the worker has given up.
 // @Tags sign
 // @Produce application/pdf
 // @Param token path string true "Token of the link"

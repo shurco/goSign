@@ -31,7 +31,8 @@ type Document struct {
 	UpdatedAt      time.Time
 	Signers        []Signer // in the order of signing
 
-	news []news // the events that announce has to pass on
+	news       []news // the events that announce has to pass on
+	sealFailed bool   // nobody tries to make the finished file any more
 }
 
 // Signer is a person who signs. The token of the link is not here and never will be.
@@ -146,6 +147,11 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	})
 	if err != nil {
 		return nil, err
+	}
+	if d.Status == DocumentCompleted && d.FileID == "" {
+		if d.sealFailed, err = hasGivenUp(ctx, q, d.ID); err != nil {
+			return nil, err
+		}
 	}
 	return &d, nil
 }
