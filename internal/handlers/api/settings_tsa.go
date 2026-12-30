@@ -9,12 +9,11 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
-
-const tsaSetting = "tsa"
 
 var errTSAPassword = webutil.NewError(fiber.StatusBadRequest, webutil.CodeTSAPasswordRequired,
 	"Enter the password: the saved one is only for the saved address and user name")
@@ -34,7 +33,7 @@ type UpdateTSARequest struct {
 // @Success 200 {object} map[string]any
 // @Router /v1/server/settings/tsa [get]
 func (h *SettingsHandler) GetTSA(c fiber.Ctx) error {
-	saved, err := h.settingQueries.GetGlobalSetting(c.Context(), tsaSetting)
+	saved, err := h.settingQueries.GetGlobalSetting(c.Context(), sealing.TSASetting)
 	// Without a setting there is no service. A password that cannot be read has to be entered again.
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, queries.ErrSecretUnreadable) {
 		return queryFailure(c, err, "Settings not found", "Failed to load settings")
@@ -74,7 +73,7 @@ func (h *SettingsHandler) UpdateTSA(c fiber.Ctx) error {
 	if !keepsPassword {
 		patch["tsa_password"] = req.Password
 	}
-	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), tsaSetting, patch, tsaSetting, func(saved map[string]any, hasSecret bool) error {
+	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), sealing.TSASetting, patch, sealing.TSASetting, func(saved map[string]any, hasSecret bool) error {
 		same := req.URL == utils.GetStringFromMap(saved, "url", "") && req.Username == utils.GetStringFromMap(saved, "username", "")
 		if hasSecret && keepsPassword && !same {
 			return errTSAPassword
