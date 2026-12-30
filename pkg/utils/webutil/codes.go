@@ -42,6 +42,7 @@ const (
 	CodeAlreadySigned           = "already_signed"
 	CodeAlreadyIdentified       = "already_identified"
 	CodeConsentRequired         = "consent_required"
+	CodeNameRequired            = "name_required"
 	CodeTooSoon                 = "too_soon"
 	CodeSignerNoEmail           = "signer_no_email"
 	CodeFileNotReady            = "file_not_ready"

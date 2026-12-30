@@ -128,7 +128,7 @@ type signRequest struct {
 
 // Complete signs the document
 // @Summary Sign the document
-// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text.
+// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text, 422 name_required that the signer has no name yet.
 // @Tags sign
 // @Accept json
 // @Produce json

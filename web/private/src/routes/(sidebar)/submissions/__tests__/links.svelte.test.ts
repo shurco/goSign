@@ -8,6 +8,7 @@ Element.prototype.animate = () => ({ cancel: () => {} }) as unknown as Animation
 let signings: object[];
 let templates: object[] = [];
 let createdLinks: object[];
+let sent: { submitters: object[] }; // the last request that creates a submission
 let reload: Promise<void> | undefined; // holds the list back after a submission was created
 
 vi.mock("$app/state", () => ({ page: { params: {}, url: new URL("http://localhost/submissions") } }));
@@ -19,11 +20,14 @@ vi.mock("@/services/api", () => ({
       return { data: { items: signings } };
     }
     if (path === "/templates/t1") {
-      return { data: { submitters: [{ name: "Ann" }] } };
+      return { data: { submitters: [{ name: "First Party" }] } };
     }
     return { data: path === "/templates/folders" ? null : { items: templates, total: templates.length, limit: 100 } };
   },
-  apiPost: async () => ({ data: { links: createdLinks } })
+  apiPost: async (_path: string, body: typeof sent) => {
+    sent = body;
+    return { data: { links: createdLinks } };
+  }
 }));
 
 let page: Record<string, never>;
@@ -101,8 +105,11 @@ it("shows the new links as the server gives them", async () => {
   template.value = "t1";
   template.dispatchEvent(new Event("change", { bubbles: true }));
   await settle();
+  expect(document.body.textContent).toContain("First Party");
   reload = new Promise(() => {});
   await click("Save");
 
   expect(document.querySelector<HTMLInputElement>("input[readonly]")?.value).toBe("https://app.example.com/s/abc");
+  // The name of the role is not the name of a person.
+  expect(sent.submitters).toEqual([{ name: "", email: "", phone: "" }]);
 });

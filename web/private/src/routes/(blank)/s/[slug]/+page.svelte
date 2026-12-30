@@ -1250,7 +1250,7 @@
               <div class="form-control">
                 <label class="label" for="submitter-name">
                   <span class="label-text font-semibold">
-                    {t("auth.firstName")}
+                    {t("signing.fullName")}
                     <span class="text-error">*</span>
                   </span>
                 </label>
@@ -1259,10 +1259,10 @@
                   bind:value={submitterInfo.name}
                   type="text"
                   class="input input-bordered {submitterInfoErrors.name ? 'input-error' : ''}"
-                  placeholder={t("auth.firstName")}
+                  placeholder={t("signing.fullName")}
                   onblur={validateSubmitterInfo}
                   oninput={() => {
-                    submitterInfoErrors.name = "";
+                    delete submitterInfoErrors.name;
                   }}
                 />
                 {#if submitterInfoErrors.name}
@@ -1287,7 +1287,7 @@
                   placeholder={t("auth.email")}
                   onblur={validateSubmitterInfo}
                   oninput={() => {
-                    submitterInfoErrors.email = "";
+                    delete submitterInfoErrors.email;
                   }}
                 />
                 {#if submitterInfoErrors.email}

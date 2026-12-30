@@ -8,10 +8,14 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
+
+var errNameRequired = webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodeNameRequired, "Enter your name before you sign the document")
 
 // CompleteInput is what a signer sends to sign.
 type CompleteInput struct {
@@ -34,6 +38,9 @@ func (s *Service) Complete(ctx context.Context, token string, in CompleteInput, 
 		e := s.entryOf(signer, m)
 		if err := doc.checkTurn(signer, e.At); err != nil {
 			return doc, err
+		}
+		if signer.Name == "" { // the journal and the page of signatures would not say who has signed
+			return doc, errNameRequired
 		}
 		consent, err := in.Consent.accept(e.At)
 		if err != nil {

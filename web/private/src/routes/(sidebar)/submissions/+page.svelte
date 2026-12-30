@@ -54,6 +54,7 @@
   let showModal = $state(false);
 
   let expectedSubmittersCount = $state(0);
+  let templateRoles = $state<string[]>([]); // the server gives the first role to the first signer, and so on
   let createSubmitters = $state<Array<{ name: string; email: string; phone: string }>>([]);
   let createSigningMode = $state<"sequential" | "parallel">("parallel");
   let createdLinks = $state<CreatedLink[]>([]);
@@ -170,11 +171,8 @@
       const tpl = res.data;
       const count = Array.isArray(tpl?.submitters) ? tpl.submitters.length : 0;
       expectedSubmittersCount = count;
-      createSubmitters = Array.from({ length: count }).map((_, idx) => ({
-        name: tpl?.submitters?.[idx]?.name || "",
-        email: "",
-        phone: ""
-      }));
+      templateRoles = (tpl?.submitters ?? []).map((role: { name?: string }) => role.name || "");
+      createSubmitters = Array.from({ length: count }).map(() => ({ name: "", email: "", phone: "" }));
       createdLinks = [];
     } catch (e) {
       console.error("Failed to load template:", e);
@@ -255,8 +253,8 @@
       const data = await apiPost("/signing-links", {
         template_id: formData.template_id,
         signing_mode: createSigningMode,
-        submitters: createSubmitters.map((s, idx) => ({
-          name: s.name || `${t("signing.signer")} ${idx + 1}`,
+        submitters: createSubmitters.map((s) => ({
+          name: s.name.trim(), // nobody signs without a name: if it is empty, the signer enters it
           email: s.email || "",
           phone: s.phone || ""
         }))
@@ -495,6 +493,7 @@
                     <span class="text-sm font-medium text-[var(--color-base-content)]">
                       {idx + 1}. {t("signing.signer")}
                       {idx + 1}
+                      {#if templateRoles[idx]}({templateRoles[idx]}){/if}
                     </span>
                     {#if createSigningMode === "sequential" && createSubmitters.length > 1}
                       <SvgIcon

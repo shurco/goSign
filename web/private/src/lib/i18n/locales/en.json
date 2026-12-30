@@ -171,6 +171,7 @@
     "sign": "Sign",
     "enterYourInfo": "Enter Your Information",
     "enterYourInfoDescription": "Please provide your name and email to continue signing this document.",
+    "fullName": "Full name",
     "invalidEmail": "Invalid email address",
     "updateFailed": "Failed to update information",
     "drawSignature": "Draw your signature",
