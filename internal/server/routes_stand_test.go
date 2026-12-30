@@ -60,6 +60,10 @@ INSERT INTO template_favorite (template_id, user_id) SELECT '{template}', user_i
 INSERT INTO storage_blob (id, filename, byte_size) VALUES ('{blob}', '{mark}.jpg', 1);
 INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
 VALUES ('{page}', '{blob}', 'Template', '{template}', 'documents', 'disk');
+INSERT INTO file (id, organization_id, kind, backend, storage_key, sha256, size, mime)
+VALUES ('{page}', '{organization}', 'page', 'local', '{organization}/page', '', 0, 'application/pdf');
+INSERT INTO file (organization_id, kind, parent_id, backend, storage_key, sha256, size, mime)
+VALUES ('{organization}', 'thumb', '{page}', 'local', '{organization}/thumb', sha256('thumb {mark}'), octet_length('thumb {mark}'), 'image/png');
 INSERT INTO document (id, organization_id, created_by, title, locale, status, snapshot, snapshot_sha256, sent_at)
 VALUES ('{document}', '{organization}', '{owner}', 'Document {mark}', 'en', 'sent', '{"version":1}', '\x00', now());
 INSERT INTO signer (id, document_id, role_id, position, name, email, status, delivery)
@@ -78,9 +82,9 @@ INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{o
 INSERT INTO job (id, kind, payload, status, attempts, run_at, finished_at) VALUES ('{job}', 'test', '{"name":"{mark}"}', 'dead', 7, now(), now());
 `
 
-// newStand creates a stand. Call useDataDir before, because the draft has the file of a page. The
-// limits of requests count per user and per key, so a stand for every row of the table keeps the
-// tests under them.
+// newStand creates a stand. Call useDataDir before, because the draft has the file of a page and the
+// page a picture. The limits of requests count per user and per key, so a stand for every row of the
+// table keeps the tests under them.
 func (a accessApp) newStand(t *testing.T, redis *testutil.StubRedis, pdf string) stand {
 	t.Helper()
 
@@ -88,6 +92,10 @@ func (a accessApp) newStand(t *testing.T, redis *testutil.StubRedis, pdf string)
 	a.exec(t, s.fill(t, standSQL, ""))
 	page := filepath.Join(appdir.LcPages(), s.id("page"))
 	if err := errors.Join(os.MkdirAll(page, 0o755), os.WriteFile(filepath.Join(page, "0.pdf"), []byte("page"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	thumb := filepath.Join(appdir.LcFiles(), s.id("organization"), "thumb")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(thumb), 0o700), os.WriteFile(thumb, []byte("thumb "+s.mark), 0o600)); err != nil {
 		t.Fatal(err)
 	}
 	for _, user := range []string{"viewer", "member", "admin", "owner", "server"} {

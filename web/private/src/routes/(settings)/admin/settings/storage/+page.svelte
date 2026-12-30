@@ -95,8 +95,6 @@
       <Select bind:value={storageSettings.provider}>
         <option value="local">{t("settings.localFilesystem")}</option>
         <option value="s3">{t("settings.amazonS3")}</option>
-        <option value="gcs">{t("settings.googleCloudStorage")}</option>
-        <option value="azure">{t("settings.azureBlobStorage")}</option>
       </Select>
     </FormControl>
 
@@ -125,11 +123,9 @@
     {/if}
 
     <div class="flex justify-end gap-3 pt-4">
-      {#if storageSettings.provider === "local" || storageSettings.provider === "s3"}
-        <Button variant="ghost" disabled={testing} loading={testing} onclick={testStorage}>
-          {t("settings.storageTest")}
-        </Button>
-      {/if}
+      <Button variant="ghost" disabled={testing} loading={testing} onclick={testStorage}>
+        {t("settings.storageTest")}
+      </Button>
       <Button variant="primary" onclick={saveStorage}>{t("common.save")}</Button>
     </div>
   </div>

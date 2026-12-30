@@ -66,6 +66,11 @@ func LcUploads() string {
 	return filepath.Join(DataDir(), "lc_uploads")
 }
 
+// LcFiles returns path to the files of the local storage (e.g. {DataDir}/lc_files).
+func LcFiles() string {
+	return filepath.Join(DataDir(), "lc_files")
+}
+
 // LcSigned returns path to signed documents directory (e.g. {DataDir}/lc_signed).
 func LcSigned() string {
 	return filepath.Join(DataDir(), "lc_signed")

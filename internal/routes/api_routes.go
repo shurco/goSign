@@ -23,6 +23,7 @@ type APIHandlers struct {
 	APIKeys        *api.APIKeyHandler
 	Stats          *api.StatsHandler
 	Events         *api.EventHandler
+	Files          *api.FileHandler
 	Organizations  *api.OrganizationHandler
 	Members        *api.MemberHandler
 	Invitations    *api.InvitationHandler
@@ -126,6 +127,13 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	strict := func(prefix string) fiber.Router {
 		return v1.Group(prefix, middleware.Protected(), perPrincipal(prefix),
 			middleware.RateLimit("write:"+prefix, 10, time.Minute, middleware.WriterKey))
+	}
+
+	// Pictures of pages. A signed address needs no sign-in and has no limit of requests, so it comes
+	// before the group: a template with 300 pages would use up the limit of its user.
+	if handlers.Files != nil {
+		v1.Get("/files/:id", handlers.Files.Signed)
+		handlers.Files.RegisterRoutes(protected("/files"))
 	}
 
 	// Documents API

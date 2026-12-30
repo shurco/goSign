@@ -350,8 +350,6 @@
     "storageProvider": "Proveedor de almacenamiento",
     "localFilesystem": "Sistema de archivos local",
     "amazonS3": "Amazon S3",
-    "googleCloudStorage": "Google Cloud Storage",
-    "azureBlobStorage": "Azure Blob Storage",
     "s3Bucket": "Bucket S3",
     "region": "Región",
     "accessKeyId": "ID de clave de acceso",

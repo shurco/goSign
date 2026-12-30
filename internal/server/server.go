@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
 	"github.com/shurco/gosign/internal/secrets"
@@ -92,6 +94,7 @@ func Run() error {
 
 	app := newApp(deps{
 		cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir,
+		files: files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now),
 	})
 
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)
@@ -138,6 +141,10 @@ func createDirs() error {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return fmt.Errorf("failed to create directory %s: %w", dir, err)
 		}
+	}
+	// Files of people: only the server reads them.
+	if err := os.MkdirAll(appdir.LcFiles(), 0700); err != nil {
+		return fmt.Errorf("failed to create directory %s: %w", appdir.LcFiles(), err)
 	}
 
 	return nil

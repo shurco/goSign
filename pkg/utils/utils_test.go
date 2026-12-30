@@ -83,7 +83,7 @@ func TestExtName(t *testing.T) {
 	}
 }
 
-func TestIsFileAndIsDir(t *testing.T) {
+func TestIsDir(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "a.txt")
 	if err := os.WriteFile(file, []byte("hi"), 0o600); err != nil {
@@ -96,20 +96,14 @@ func TestIsFileAndIsDir(t *testing.T) {
 	if IsDir(file) {
 		t.Error("expected IsDir to return false for a file")
 	}
-	if !IsFile(file) {
-		t.Error("expected IsFile to return true for an existing file")
-	}
-	if IsFile(dir) {
-		t.Error("expected IsFile to return false for a directory")
-	}
-	if IsFile("") || IsDir("") {
+	if IsDir("") {
 		t.Error("empty path must return false")
 	}
 	long := make([]byte, 500)
 	for i := range long {
 		long[i] = 'a'
 	}
-	if IsFile(string(long)) || IsDir(string(long)) {
+	if IsDir(string(long)) {
 		t.Error("overly long paths must return false")
 	}
 }

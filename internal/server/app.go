@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/handlers/api"
 	"github.com/shurco/gosign/internal/handlers/legacy"
 	public "github.com/shurco/gosign/internal/handlers/public"
@@ -28,7 +29,8 @@ type deps struct {
 	cfg       *config.Config
 	pool      *pgxpool.Pool
 	worker    workerv1.WorkerServiceClient // nil disables worker-backed features
-	assetsDir string                       // fonts and images for certificate rendering
+	files     *files.Store
+	assetsDir string // fonts and images for certificate rendering
 }
 
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
@@ -99,6 +101,7 @@ func newApp(d deps) *fiber.App {
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		Stats:          api.NewStatsHandler(documentQueries),
 		Events:         api.NewEventHandler(documentQueries),
+		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool)),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
 		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),

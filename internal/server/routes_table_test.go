@@ -79,6 +79,9 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/templates/favorites", authz.ProfileManage, `{"template_id":"{template}"}`},
 	{http.MethodDelete, "/v1/templates/favorites/{template}", authz.ProfileManage, ""},
 
+	// Pictures of pages. An address with a signature needs no sign-in, see TestFiles_SignedURL.
+	{http.MethodGet, "/v1/files/{page}?variant=thumb", authz.TemplateRead, ""},
+
 	// Documents and signers.
 	{http.MethodGet, "/v1/documents", authz.DocumentRead, ""},
 	{http.MethodPost, "/v1/documents", authz.DocumentWrite, `{"template_id":"{template}","signers":[{"role_id":"first","name":"New","delivery":"link"}]}`},
