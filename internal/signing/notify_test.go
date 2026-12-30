@@ -183,6 +183,12 @@ func TestNotify_Declined(t *testing.T) {
 	email := post.one(testutil.User1.Email + refused)
 	d.wantText(email, "Contract", "Declined by: Signer ann", "Reason: wrong price")
 	d.wantIntact(doc.ID)
+
+	// The author has left the organization, and is still a user.
+	other := d.sent("ann")
+	d.exec(`DELETE FROM organization_member WHERE organization_id = $1 AND user_id = $2`, user1.OrgID, user1.UserID)
+	ok(t, d.decline(other, "ann"))
+	post.want(0)
 }
 
 // The language is the one of the document.

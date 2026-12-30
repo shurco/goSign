@@ -97,13 +97,15 @@ func (s *Service) signerLetter(ctx context.Context, tx pgx.Tx, doc *Document, p 
 }
 
 // authorLetter has no link to the document: the author opens it in the app. It is nil if nobody has
-// to be told: an API key has no email address, and an author who has signed too gets the email of a
-// signer.
+// to be told: an API key has no email address, who has left the organization must not hear about its
+// documents, and an author who has signed too gets the email of a signer.
 func authorLetter(ctx context.Context, tx pgx.Tx, doc *Document, template string) (*letter, error) {
 	var name, email string
 	err := tx.QueryRow(ctx, `
-		SELECT concat_ws(' ', first_name, last_name), email FROM "user" WHERE id = NULLIF($1, '')::uuid AND archived_at IS NULL
-	`, doc.CreatedBy).Scan(&name, &email)
+		SELECT concat_ws(' ', u.first_name, u.last_name), u.email
+		FROM "user" u JOIN organization_member m ON m.user_id = u.id AND m.organization_id = $2
+		WHERE u.id = NULLIF($1, '')::uuid AND u.archived_at IS NULL
+	`, doc.CreatedBy, doc.OrganizationID).Scan(&name, &email)
 	if err != nil {
 		return nil, notFound(err)
 	}
