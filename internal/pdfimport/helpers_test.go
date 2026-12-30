@@ -41,7 +41,7 @@ func newBench(t *testing.T) bench {
 
 	pool, dir := testutil.NewTestDB(t), t.TempDir()
 	store := files.New(pool, queries.NewSettingQueries(pool), dir, time.Now)
-	return bench{t, pool, dir, New(pool, store, testpdf.Engine(t)), &queries.TemplateQueries{Pool: pool}}
+	return bench{t, pool, dir, New(pool, store, testpdf.Engine(t), make(chan struct{}, 1)), &queries.TemplateQueries{Pool: pool}}
 }
 
 func newTemplate() *models.Template {

@@ -4,8 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"uuid"
+
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
@@ -164,6 +168,24 @@ func TestSeal_Reseal(t *testing.T) {
 
 	d.seal(doc.ID)
 	wantRefusal(t, d.service.Reseal(t.Context(), user1, doc.ID), 409, webutil.CodeCompleted)
+}
+
+// A flood of downloads does not fill the memory: the next one waits, and is refused before its file is read.
+func TestFinished_ManyDownloads(t *testing.T) {
+	places, wait := downloads, downloadWait
+	defer func() { downloads, downloadWait = places, wait }()
+	downloads, downloadWait = make(chan struct{}, 1), 0
+	downloads <- struct{}{}
+
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Get("/", func(c fiber.Ctx) error { return Finished{fileID: "1", status: DocumentCompleted}.Serve(c, nil) })
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after := response.Header.Get("Retry-After"); response.StatusCode != http.StatusTooManyRequests || after != "60" {
+		t.Errorf("answer = %d, Retry-After %q, want 429 and 60", response.StatusCode, after)
+	}
 }
 
 func TestReplay_SealedOnce(t *testing.T) {

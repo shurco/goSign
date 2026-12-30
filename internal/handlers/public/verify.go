@@ -36,15 +36,16 @@ type VerifyHandler struct {
 	keys      *sealing.Keys
 	engine    *engine.Engine
 	places    chan struct{} // taken by the files that are here
-	turn      chan struct{} // taken by the one that is in memory
+	turn      chan struct{} // taken by the one that is in memory, or by an import
 	timeLimit time.Duration
 }
 
-// NewVerifyHandler creates a handler of the verification.
-func NewVerifyHandler(documents *queries.DocumentQueries, trust *queries.TrustQueries, keys *sealing.Keys, e *engine.Engine) *VerifyHandler {
+// NewVerifyHandler creates a handler of the verification. turn has room for one: whoever has it may have a large
+// file in memory.
+func NewVerifyHandler(documents *queries.DocumentQueries, trust *queries.TrustQueries, keys *sealing.Keys, e *engine.Engine, turn chan struct{}) *VerifyHandler {
 	return &VerifyHandler{
 		documents: documents, trust: trust, keys: keys, engine: e,
-		places: make(chan struct{}, verifyPlaces), turn: make(chan struct{}, 1), timeLimit: verifyTimeLimit,
+		places: make(chan struct{}, verifyPlaces), turn: turn, timeLimit: verifyTimeLimit,
 	}
 }
 

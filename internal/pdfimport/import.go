@@ -41,21 +41,22 @@ type Importer struct {
 	// picturesLimit is maxPicturesSize, tests lower it.
 	picturesLimit int
 	// slot lets one import run at a time, from its work on the file to its commit. The pages and
-	// pictures of a file wait in memory, and the engine alone lets the work of several files mix.
+	// pictures of a file wait in memory, and the engine alone lets the work of several files mix. The public
+	// check of files takes it too.
 	slot chan struct{}
 	// line has the uploads that wait for the slot.
 	line chan struct{}
 }
 
-// New creates an importer.
-func New(pool *pgxpool.Pool, store *files.Store, e *engine.Engine) *Importer {
+// New creates an importer. slot has room for one: whoever is in it may have a large file in memory.
+func New(pool *pgxpool.Pool, store *files.Store, e *engine.Engine, slot chan struct{}) *Importer {
 	return &Importer{
 		pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e, picturesLimit: maxPicturesSize,
-		slot: make(chan struct{}, 1), line: make(chan struct{}, maxWaiting),
+		slot: slot, line: make(chan struct{}, maxWaiting),
 	}
 }
 
-// turn waits until no other import runs, or gives ErrBusy. The caller calls done when its import has ended.
+// turn waits until nobody else works on a large file, or gives ErrBusy. The caller calls done when its import has ended.
 func (i *Importer) turn(ctx context.Context) (done func(), err error) {
 	select {
 	case i.line <- struct{}{}:

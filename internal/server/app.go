@@ -81,12 +81,14 @@ func newApp(d deps) *fiber.App {
 
 	signHandler := public.NewSignHandler(signingService, d.files, geoLocator)
 	signingKeys := sealing.NewKeys(d.pool, nil)
+	// The server has memory for the work on one large file, whoever has sent it.
+	largeFile := make(chan struct{}, 1)
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
 		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files),
 		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, d.files),
-		Templates:      api.NewTemplateHandler(templateQueries, pdfimport.New(d.pool, d.files, d.engine), d.files),
+		Templates:      api.NewTemplateHandler(templateQueries, pdfimport.New(d.pool, d.files, d.engine, largeFile), d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
@@ -105,7 +107,7 @@ func newApp(d deps) *fiber.App {
 		PublicSigning:  legacy.NewSignHandler(signingService, signHandler, queries.NewFileQueries(d.pool), d.files),
 		Sign:           signHandler,
 		Embed:          public.NewEmbedHandler(signingService),
-		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine),
+		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile),
 	}
 
 	routes.APIRoutes(app, apiHandlers)

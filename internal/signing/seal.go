@@ -25,6 +25,8 @@ var (
 
 	errNotCompleted = webutil.NewError(fiber.StatusConflict, webutil.CodeFileNotReady, "The document is not completed yet: the file comes after the last signature")
 	errFileInWork   = webutil.NewError(fiber.StatusConflict, webutil.CodeFileNotReady, "The file is being prepared. Try again in a moment")
+
+	errManyDownloads = webutil.NewError(fiber.StatusTooManyRequests, webutil.CodeRateLimited, "The server is busy with other downloads. Try again in a minute")
 )
 
 // Sealed is what the journal keeps about the finished file. Both hashes are in hex.
@@ -130,6 +132,14 @@ func (d *Document) Finished() Finished {
 	return Finished{orgID: d.OrganizationID, fileID: d.FileID, status: d.Status, title: d.Title}
 }
 
+// Tests replace both.
+var (
+	// downloads has the finished files that are read and checked now. Each has up to 50 MB.
+	downloads = make(chan struct{}, 4)
+	// downloadWait is far longer than that takes, so that only a flood of requests is refused.
+	downloadWait = 10 * time.Second
+)
+
 // Serve answers with the file, or with a 409 until it is there.
 func (f Finished) Serve(c fiber.Ctx, store *files.Store) error {
 	if f.fileID == "" && f.status == DocumentCompleted {
@@ -138,11 +148,20 @@ func (f Finished) Serve(c fiber.Ctx, store *files.Store) error {
 	if f.fileID == "" {
 		return errNotCompleted
 	}
+	select {
+	case downloads <- struct{}{}:
+		defer func() { <-downloads }()
+	case <-time.After(downloadWait):
+		c.Set(fiber.HeaderRetryAfter, "60")
+		return errManyDownloads
+	}
 	data, file, err := store.Open(c.Context(), f.orgID, f.fileID)
 	if err != nil {
 		return err
 	}
 	// A slash in the name of a file would be a folder.
 	name := strings.NewReplacer("/", "_", `\`, "_").Replace(cmp.Or(f.title, "document"))
+	// A PDF is packed already, and packing it again would need its size in memory once more.
+	c.Append(fiber.HeaderCacheControl, "no-transform")
 	return files.Serve(c, data, file, name+".pdf")
 }
