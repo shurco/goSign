@@ -52,7 +52,7 @@ archives:
       - LICENSE
       - THIRD_PARTY_NOTICES.md
       - internal/assets/fonts/LICENSE-LiberationSans.txt
-      - licenses/**/*
+      - licenses
 
 checksum:
   name_template: 'checksums.txt'
