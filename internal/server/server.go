@@ -129,9 +129,6 @@ func Run() error {
 }
 
 func createDirs() error {
-	if err := os.MkdirAll(appdir.LcTmp(), 0755); err != nil {
-		return fmt.Errorf("failed to create directory %s: %w", appdir.LcTmp(), err)
-	}
 	// Files of people: only the server and the worker read them.
 	if err := os.MkdirAll(appdir.LcFiles(), 0700); err != nil {
 		return fmt.Errorf("failed to create directory %s: %w", appdir.LcFiles(), err)

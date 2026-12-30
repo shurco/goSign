@@ -80,6 +80,7 @@ func newApp(d deps) *fiber.App {
 	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: d.pool}
 
 	signHandler := public.NewSignHandler(signingService, d.files, geoLocator)
+	signingKeys := sealing.NewKeys(d.pool, nil)
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
@@ -90,7 +91,7 @@ func newApp(d deps) *fiber.App {
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
-		SigningKeys:    api.NewSigningKeyHandler(sealing.NewKeys(d.pool, nil)),
+		SigningKeys:    api.NewSigningKeyHandler(signingKeys),
 		Stats:          api.NewStatsHandler(documentQueries),
 		Events:         api.NewEventHandler(documentQueries),
 		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool)),
@@ -104,7 +105,7 @@ func newApp(d deps) *fiber.App {
 		PublicSigning:  legacy.NewSignHandler(signingService, signHandler, queries.NewFileQueries(d.pool), d.files),
 		Sign:           signHandler,
 		Embed:          public.NewEmbedHandler(signingService),
-		Verify:         public.NewVerifyHandler(&queries.TrustQueries{Pool: d.pool}, d.engine),
+		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine),
 	}
 
 	routes.APIRoutes(app, apiHandlers)

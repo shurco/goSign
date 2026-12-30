@@ -13,7 +13,7 @@ Other limits you will meet:
 - The web app creates documents and shows their links and states. Drafts, deadlines, reminders and withdrawing a document work only through the [API](#documents) so far.
 - The text that signers agree to before they sign is a draft. No lawyer has checked it.
 - Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
-- PDF verification works only through `POST /v1/verify/pdf`: the page of the web app does not understand the new answer yet. Until the worker has downloaded the Adobe trust lists, the best answer for a signed file is `untrusted`.
+- Until the worker has downloaded the Adobe trust lists, the best answer of the PDF verification for a signed file is `untrusted`.
 
 The [roadmap](#roadmap) lists what is planned.
 
@@ -248,7 +248,7 @@ cp .env ../gosign-backup/env
 docker compose exec -T postgres pg_dump -U goSign goSign > ../gosign-backup/gosign.sql
 grep -q 'PostgreSQL database dump complete' ../gosign-backup/gosign.sql
 docker compose run -T --rm --no-deps --user root --entrypoint sh gosign \
-  -c 'cd /app && tar -cz $(ls -d lc_* | grep -v lc_tmp)' > ../gosign-backup/files.tar.gz
+  -c 'cd /app && tar -cz lc_*' > ../gosign-backup/files.tar.gz
 tar -tzf ../gosign-backup/files.tar.gz > /dev/null
 echo done
 )
@@ -269,10 +269,10 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
-The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
+The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads`, `gosign_lc_tmp` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
 
 ```bash
-docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc_uploads gosign_gosign_assets
+docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc_uploads gosign_gosign_lc_tmp gosign_gosign_assets
 ```
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
@@ -513,7 +513,7 @@ Images built before commit `259da59` ran as root, so root owns the files in thei
 ```bash
 docker compose stop gosign worker
 docker compose run --rm --no-deps --user root --entrypoint chown gosign \
-  -R gosign:gosign /app/lc_tmp /app/base
+  -R gosign:gosign /app/base
 docker compose up -d
 docker compose restart nginx
 ```
@@ -776,7 +776,8 @@ The links of `/v1/signing-links` use these:
 | POST | `/v1/server/jobs/:id/retry` | Send a dead one again. `409` if it is not dead |
 | GET | `/v1/events` | Recent events, `limit` (10, at most 100) and `cursor` give the next part |
 | GET | `/v1/stats` | Dashboard counters, without drafts |
-| POST | `/v1/verify/pdf` | Check the signatures in a PDF: changes after signing, the certificates, their revocation |
+| POST | `/v1/verify/pdf` | Check the signatures in a PDF: changes after signing, the certificates, their revocation. For a finished file of this server the answer also names its document |
+| GET | `/v1/verify/documents/:id` | State of a document for the QR code on its paper: time of completion, SHA-256 of the finished file, fingerprint of the certificate. No sign-in, no names |
 | GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 
 To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).

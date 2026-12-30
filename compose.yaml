@@ -12,7 +12,6 @@ volumes:
   postgres_data: {}
   redis_data: {}
   gosign_files: {} # the files of organizations: the server and the worker write and read them
-  gosign_lc_tmp: {}
   gosign_base: {}
 
 x-logging: &default-logging
@@ -135,7 +134,6 @@ services:
       GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     volumes:
       - gosign_files:/app/lc_files
-      - gosign_lc_tmp:/app/lc_tmp
       - gosign_base:/app/base
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/health || exit 1"]

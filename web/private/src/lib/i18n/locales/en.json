@@ -759,5 +759,46 @@
     "loading": "Loading...",
     "organization": "Organization",
     "noOrganization": "No Organization"
+  },
+  "verify": {
+    "title": "Verify a signed PDF",
+    "click": "Click to upload",
+    "drop": "or drag and drop",
+    "checking": "Checking…",
+    "damaged": "This file is not a PDF, is damaged or has a password.",
+    "tooLarge": "This file is too large or too complex to check. The limit is 50 MB.",
+    "failed": "The check has failed. Try again.",
+    "issuedHere": "The file is unchanged and was signed by this server. The issuer of its certificate is not in the public lists.",
+    "issuer": "Issued by",
+    "trustedTime": "Time confirmed by a time service",
+    "claimedTime": "Time claimed by the signer",
+    "level": "Level",
+    "timestamp": "Time stamp of the document",
+    "addedToPage": "This signature adds something to page {page}. Earlier signers have not seen it, and it can cover what they signed.",
+    "document": "Document of this server",
+    "documentMissing": "This server has no such document.",
+    "completedAt": "Completed",
+    "sha256": "SHA-256 of the finished file",
+    "status": {
+      "unsigned": "No signature",
+      "unsignedHint": "Nobody has signed this file.",
+      "modified": "Modified",
+      "modifiedHint": "The file was changed after it was signed, or a signature does not match it. Do not rely on it.",
+      "revoked": "Certificate revoked",
+      "revokedHint": "The certificate of a signer was revoked, so the signature cannot be relied on.",
+      "untrusted": "Signer not trusted",
+      "untrustedHint": "The file is unchanged, but no trusted authority knows who signed it.",
+      "unconfirmed": "Not confirmed",
+      "unconfirmedHint": "The signer is trusted, but nobody could tell whether the certificate was revoked.",
+      "valid": "Valid",
+      "validHint": "The file is unchanged and every signer is trusted."
+    },
+    "state": {
+      "sent": "Sent for signing, not completed yet",
+      "completed": "Completed",
+      "declined": "A signer has declined",
+      "expired": "Expired",
+      "voided": "Withdrawn by the sender"
+    }
   }
 }

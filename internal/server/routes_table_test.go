@@ -174,7 +174,9 @@ var publicRoutes = map[string]string{
 	"GET /v1/auth/oauth/github/callback": "the way to sign in",
 
 	"POST /v1/invitations/preview": "the token from the email is the proof, the person may have no account",
-	"POST /v1/verify/pdf":          "checks the file of the sender and reads nothing of ours",
+	"POST /v1/verify/pdf":          "checks the file of the sender, and tells of ours only to who has the finished file",
+
+	"GET /v1/verify/documents/{document}": "the QR code on paper has no sign-in, the answer has no names",
 
 	"GET /v1/public/sign/{token}":           "a signer has no account, the token is the proof",
 	"POST /v1/public/sign/{token}/open":     "a signer has no account, the token is the proof",
