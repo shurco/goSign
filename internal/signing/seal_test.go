@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/gofiber/fiber/v3"
@@ -195,6 +196,57 @@ func TestFinished_ManyDownloads(t *testing.T) {
 	}
 	if after := response.Header.Get("Retry-After"); response.StatusCode != http.StatusTooManyRequests || after != "60" {
 		t.Errorf("answer = %d, Retry-After %q, want 429 and 60", response.StatusCode, after)
+	}
+}
+
+// A storage that stops, before its answer or in the middle of the file, gives the place of the download back.
+func TestFinished_StalledStorage(t *testing.T) {
+	places, limit := downloads, readLimit
+	defer func() { downloads, readLimit = places, limit }()
+	downloads, readLimit = make(chan struct{}, 1), time.Second
+
+	stall := make(chan int, 1) // after how many bytes the next answer stops
+	s3 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent := 0
+		select {
+		case sent = <-stall:
+		default: // the client tries again
+		}
+		if sent > 0 {
+			w.Header().Set("Last-Modified", time.Now().UTC().Format(http.TimeFormat))
+			w.Header().Set("Content-Length", "8")
+			_, _ = w.Write([]byte("finished")[:sent])
+			_ = http.NewResponseController(w).Flush()
+		}
+		if sent < 8 {
+			select {
+			case <-r.Context().Done():
+			case <-t.Context().Done(): // the end of a test that has failed
+			}
+		}
+	}))
+	t.Cleanup(s3.Close)
+
+	d := newDesk(t, "ann")
+	settings := queries.NewSettingQueries(d.pool)
+	_, err := settings.PatchGlobalSetting(t.Context(), "storage", map[string]any{"provider": "s3", "bucket": "acme", "endpoint": s3.URL}, "storage")
+	ok(t, err)
+	doc := d.signed()
+	d.seal(doc.ID)
+	d.exec(`UPDATE file SET backend = 's3' WHERE kind = 'signed'`)
+
+	store, finished := files.New(d.pool, settings, t.TempDir(), time.Now), d.load(doc.ID).Finished()
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Get("/", func(c fiber.Ctx) error { return finished.Serve(c, store) })
+	for _, step := range []struct{ sent, status int }{{0, 500}, {4, 500}, {8, 200}} {
+		stall <- step.sent
+		response, err := app.Test(httptest.NewRequest(http.MethodGet, "/", nil), fiber.TestConfig{Timeout: 20 * time.Second, FailOnTimeout: true})
+		if err != nil {
+			t.Fatalf("the storage stops after %d bytes: %v", step.sent, err)
+		}
+		if response.StatusCode != step.status || len(stall) != 0 {
+			t.Fatalf("the storage stops after %d bytes: answer = %d, want %d from the storage", step.sent, response.StatusCode, step.status)
+		}
 	}
 }
 
