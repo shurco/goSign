@@ -276,6 +276,7 @@ Authorization: Bearer <jwt_token>
 | `POST /v1/invitations/preview` | client | 60 a minute |
 | `/v1/sign/*`, `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
 | `POST /v1/verify/pdf` | client | 10 a minute |
+| `GET /v1/verify/documents/:id` | client | 60 a minute |
 | Everything that needs a sign-in or an API key | user, or organization of the key | 100 a minute |
 | Changes and test sends under `/v1/settings` and `/v1/server/settings` | user, or organization of the key | 10 a minute |
 

@@ -483,56 +483,6 @@ export interface ProfileOrganization {
 // source: verify.go
 
 /**
- * Verify is ...
- */
-export interface Verify {
-  verify: boolean;
-  error?: string;
-  document?: DocumentInfo;
-  signers: (Signer | undefined)[];
-}
-/**
- * DocumentInfo is ...
- */
-export interface DocumentInfo {
-  creator: string;
-  hash: string;
-}
-/**
- * Signer is ...
- */
-export interface Signer {
-  name: string;
-  reason: string;
-  valid_signature: boolean;
-  trusted_issuer: TrustedIssuer;
-  cert_subject?: CertSubject;
-  sig_format: string;
-  revoked_certificate: boolean;
-  time_stamp?: TimeStamp;
-}
-/**
- * TrustedIssuer is ...
- */
-export interface TrustedIssuer {
-  valid: boolean;
-  list: string;
-  name: string;
-}
-/**
- * TimeStamp is ...
- */
-export interface TimeStamp {
-  time: number /* int64 */;
-}
-/**
- * CertSubject is ...
- */
-export interface CertSubject {
-  organization: string;
-  common_name: string;
-}
-/**
  * TrustCert is a certificate that signatures may rely on.
  */
 export interface TrustCert {

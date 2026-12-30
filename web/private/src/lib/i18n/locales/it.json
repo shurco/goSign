@@ -759,5 +759,46 @@
     "loading": "Caricamento...",
     "organization": "Organizzazione",
     "noOrganization": "Nessuna organizzazione"
+  },
+  "verify": {
+    "title": "Verifica un PDF firmato",
+    "click": "Fai clic per caricare",
+    "drop": "o trascina il file",
+    "checking": "Verifica in corso…",
+    "damaged": "Questo file non è un PDF, è danneggiato o ha una password.",
+    "tooLarge": "Il file è troppo grande o complesso per essere verificato. Il limite è 50 MB.",
+    "failed": "La verifica non è riuscita. Riprova.",
+    "issuedHere": "Il file non è stato modificato ed è stato firmato da questo server. L’emittente del suo certificato non è negli elenchi pubblici.",
+    "issuer": "Rilasciato da",
+    "trustedTime": "Ora confermata da un servizio di marcatura temporale",
+    "claimedTime": "Ora dichiarata dal firmatario",
+    "level": "Livello",
+    "timestamp": "Marca temporale del documento",
+    "addedToPage": "Questa firma aggiunge qualcosa alla pagina {page}. I firmatari precedenti non l’hanno visto, e può coprire ciò che hanno firmato.",
+    "document": "Documento di questo server",
+    "documentMissing": "Questo server non ha questo documento.",
+    "completedAt": "Completato",
+    "sha256": "SHA-256 del file finale",
+    "status": {
+      "unsigned": "Nessuna firma",
+      "unsignedHint": "Nessuno ha firmato questo file.",
+      "modified": "Modificato",
+      "modifiedHint": "Il file è stato cambiato dopo la firma, oppure una firma non gli corrisponde. Non fare affidamento su di esso.",
+      "revoked": "Certificato revocato",
+      "revokedHint": "Il certificato di un firmatario è stato revocato, quindi la firma non è affidabile.",
+      "untrusted": "Firmatario non attendibile",
+      "untrustedHint": "Il file non è stato modificato, ma nessuna autorità attendibile sa chi lo ha firmato.",
+      "unconfirmed": "Non confermato",
+      "unconfirmedHint": "Il firmatario è attendibile, ma non è stato possibile sapere se il certificato è stato revocato.",
+      "valid": "Valido",
+      "validHint": "Il file non è stato modificato e tutti i firmatari sono attendibili."
+    },
+    "state": {
+      "sent": "Inviato per la firma, non ancora completato",
+      "completed": "Completato",
+      "declined": "Un firmatario ha rifiutato",
+      "expired": "Scaduto",
+      "voided": "Ritirato dal mittente"
+    }
   }
 }

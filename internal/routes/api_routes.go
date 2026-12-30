@@ -92,6 +92,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Public signing/verification (no authentication)
 	v1.Post("/verify/pdf", perClient("verify", 10, time.Minute), handlers.Verify.PDF)
+	v1.Get("/verify/documents/:id", perClient("verify_document", 60, time.Minute), handlers.Verify.Document)
 
 	// Public signer-facing API (no authentication)
 	signerPages := perClient("signer", 60, time.Minute)

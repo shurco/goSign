@@ -759,5 +759,46 @@
     "loading": "Lädt...",
     "organization": "Organisation",
     "noOrganization": "Keine Organisation"
+  },
+  "verify": {
+    "title": "Signiertes PDF prüfen",
+    "click": "Zum Hochladen klicken",
+    "drop": "oder Datei hierher ziehen",
+    "checking": "Wird geprüft…",
+    "damaged": "Diese Datei ist kein PDF, ist beschädigt oder hat ein Passwort.",
+    "tooLarge": "Diese Datei ist zu groß oder zu komplex, um sie zu prüfen. Die Grenze liegt bei 50 MB.",
+    "failed": "Die Prüfung ist fehlgeschlagen. Versuchen Sie es noch einmal.",
+    "issuedHere": "Die Datei ist unverändert und wurde von diesem Server signiert. Der Aussteller ihres Zertifikats steht nicht in den öffentlichen Listen.",
+    "issuer": "Ausgestellt von",
+    "trustedTime": "Von einem Zeitstempeldienst bestätigte Zeit",
+    "claimedTime": "Vom Unterzeichner angegebene Zeit",
+    "level": "Niveau",
+    "timestamp": "Zeitstempel des Dokuments",
+    "addedToPage": "Diese Signatur fügt auf Seite {page} etwas hinzu. Frühere Unterzeichner haben es nicht gesehen, und es kann verdecken, was sie unterschrieben haben.",
+    "document": "Dokument dieses Servers",
+    "documentMissing": "Dieser Server hat kein solches Dokument.",
+    "completedAt": "Abgeschlossen",
+    "sha256": "SHA-256 der fertigen Datei",
+    "status": {
+      "unsigned": "Keine Signatur",
+      "unsignedHint": "Niemand hat diese Datei signiert.",
+      "modified": "Verändert",
+      "modifiedHint": "Die Datei wurde nach dem Signieren geändert, oder eine Signatur passt nicht zu ihr. Verlassen Sie sich nicht darauf.",
+      "revoked": "Zertifikat widerrufen",
+      "revokedHint": "Das Zertifikat eines Unterzeichners wurde widerrufen, auf die Signatur ist daher kein Verlass.",
+      "untrusted": "Unterzeichner nicht vertrauenswürdig",
+      "untrustedHint": "Die Datei ist unverändert, aber keine vertrauenswürdige Stelle weiß, wer sie signiert hat.",
+      "unconfirmed": "Nicht bestätigt",
+      "unconfirmedHint": "Dem Unterzeichner wird vertraut, aber ob das Zertifikat widerrufen wurde, ließ sich nicht klären.",
+      "valid": "Gültig",
+      "validHint": "Die Datei ist unverändert und alle Unterzeichner sind vertrauenswürdig."
+    },
+    "state": {
+      "sent": "Zur Unterschrift gesendet, noch nicht abgeschlossen",
+      "completed": "Abgeschlossen",
+      "declined": "Ein Unterzeichner hat abgelehnt",
+      "expired": "Abgelaufen",
+      "voided": "Vom Absender zurückgezogen"
+    }
   }
 }

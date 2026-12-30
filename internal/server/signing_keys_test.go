@@ -30,8 +30,14 @@ var standCert = sync.OnceValue(func() *testutil.Cert {
 	return testutil.NewCert("Acme", testutil.ECKey(elliptic.P256()), nil, nil)
 })
 
-// form is the body of a form with a file, for accessApp.send.
+// form is the body of a form with a key file, for accessApp.send.
 func form(t *testing.T, file []byte, values map[string]string) string {
+	t.Helper()
+	return formWith(t, "file", "key.p12", file, values)
+}
+
+// formWith is the body of a form with a file in the field.
+func formWith(t *testing.T, field, filename string, file []byte, values map[string]string) string {
 	t.Helper()
 
 	var body bytes.Buffer
@@ -44,7 +50,7 @@ func form(t *testing.T, file []byte, values map[string]string) string {
 			t.Fatal(err)
 		}
 	}
-	part, err := w.CreateFormFile("file", "key.p12")
+	part, err := w.CreateFormFile(field, filename)
 	if err != nil {
 		t.Fatal(err)
 	}
