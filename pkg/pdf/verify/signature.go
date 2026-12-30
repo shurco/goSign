@@ -8,7 +8,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"encoding/hex"
-	"io"
 	"slices"
 
 	"github.com/digitorus/pdf"
@@ -30,10 +29,11 @@ func (s *source) signature(v pdf.Value, o Options) Signature {
 	if err != nil {
 		return result
 	}
+	// Without requests: the library makes them for untrusted certificates too, and none if the signature
+	// brings an answer of its own. Only the bytes that it covers: whether the later ones were allowed is
+	// the question of unchanged.
 	options := pdfsign.VerifyOptions{TrustedRoots: o.Roots, AtTime: o.Now, ValidateTimestampCertificates: true}
-	// Only the bytes that it covers: whether the later ones were allowed is the question of unchanged.
-	revision := io.NewSectionReader(s, 0, int64(end))
-	signer, err := pdfsign.VerifySignature(v, revision, int64(end), &options)
+	signer, err := pdfsign.VerifySignature(v, s.meter(end), int64(end), &options)
 	if err != nil || !signer.ValidSignature || len(signer.Certificates) == 0 {
 		return result
 	}
@@ -65,23 +65,13 @@ func (s *source) signature(v pdf.Value, o Options) Signature {
 		result.Level = "B-B"
 	}
 	result.Trust = CheckFailed
-	if !signer.TrustedIssuer || !mayDoThis || isWeak(message, signer, result.Level == levelTimestamp) {
+	chain := chainOf(signer, o, result.TimestampAt)
+	if len(chain) == 0 || !mayDoThis || isWeak(message, signer, result.Level == levelTimestamp) {
 		return result
 	}
 	result.Trust = CheckPassed
-
-	at := o.Now
-	if result.TimestampAt != nil {
-		at = *result.TimestampAt
-	}
-	chain := chainOf(signer, o.Roots, at)
-	if o.HTTP != nil && len(chain) > 1 {
-		// Only now: the certificate tells the addresses, and anybody can write a certificate.
-		if asked, err := s.askAuthorities(v, end, options, o.HTTP); err == nil {
-			signer = asked
-		}
-	}
-	result.Revocation = revocation(signer, chain, at)
+	// Only now: the certificate tells the addresses, and anybody can write a certificate.
+	result.Revocation = s.revocation(signer, chain, o, result.TimestampAt)
 	return result
 }
 

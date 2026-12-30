@@ -5,7 +5,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
-	"fmt"
 	"io"
 	"math/big"
 	"net/http"
@@ -187,28 +186,4 @@ func with(t *testing.T, file []byte, dictionary pdf.Value, entries string) []byt
 
 	text := strings.TrimSuffix(testpdf.Dictionary(dictionary), ">>") + entries + " >>"
 	return testpdf.Update(t, file, map[uint32]string{dictionary.GetPtr().GetID(): text}, "")
-}
-
-// withVisibleField adds a field that covers the first page. Its value is an object of the file, or with
-// 0 the one that the next signature will be.
-func withVisibleField(t *testing.T, file []byte, value uint32) []byte {
-	t.Helper()
-
-	root, page := rootOf(t, file), pageOf(t, file)
-	reader, err := pdf.NewReader(bytes.NewReader(file), int64(len(file)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	field := uint32(reader.Trailer().Key("Size").Int64())
-	if value == 0 {
-		value = field + 3 // pdfsign leaves one number out
-	}
-	old := root.Key("AcroForm").Key("Fields").Index(0).GetPtr().GetID()
-	return testpdf.Update(t, file, map[uint32]string{
-		field:     fmt.Sprintf("<< /Type /Annot /Subtype /Widget /FT /Sig /T (Cover) /F 4 /Rect [0 0 612 792] /AP << /N %d 0 R >> /V %d 0 R >>", field+1, value),
-		field + 1: testpdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 612 792]", "1 0 0 rg 0 0 612 792 re f"),
-		root.GetPtr().GetID(): strings.TrimSuffix(testpdf.Dictionary(root, "AcroForm"), ">>") +
-			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%d 0 R %d 0 R] >> >>", old, field),
-		page.GetPtr().GetID(): strings.TrimSuffix(testpdf.Dictionary(page), ">>") + fmt.Sprintf("/Annots [%d 0 R] >>", field),
-	}, "")
 }
