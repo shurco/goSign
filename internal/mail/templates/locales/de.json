@@ -1,5 +1,5 @@
 {
-  "greeting": "Hallo {{.RecipientName}},",
+  "greeting": "Hallo{{if .RecipientName}} {{.RecipientName}}{{end}},",
   "sign_document": "Dokument unterschreiben",
   "expires": "Diese Einladung läuft am {{.ExpiresAt}} ab",
   "document_closed": "Niemand kann es mehr unterschreiben. Um die Unterschriften einzuholen, senden Sie ein neues Dokument.",

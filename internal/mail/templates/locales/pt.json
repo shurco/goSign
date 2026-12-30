@@ -1,5 +1,5 @@
 {
-  "greeting": "Olá {{.RecipientName}},",
+  "greeting": "Olá{{if .RecipientName}} {{.RecipientName}}{{end}},",
   "sign_document": "Assinar documento",
   "expires": "Este convite expira em {{.ExpiresAt}}",
   "document_closed": "Ninguém mais pode assiná-lo. Para reunir as assinaturas, envie um novo documento.",
