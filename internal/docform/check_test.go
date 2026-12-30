@@ -90,6 +90,35 @@ func TestCheck_AllProblemsAtOnce(t *testing.T) {
 	}, problemsOf(form, nil))
 }
 
+func TestCheck_Content(t *testing.T) {
+	two, five := 2.0, 5.0
+	limits := placed("limits", "r1", TypeNumber)
+	limits.Check = Check{Min: &five, Max: &two}
+	readOnly := func(id, kind string, value any) Field {
+		field := placed(id, "r2", kind)
+		field.ReadOnly, field.Default = true, value
+		return field
+	}
+	good := readOnly("good", TypeSelect, "A")
+	good.Options = []Option{{ID: "o1", Label: "A"}}
+
+	form := testForm(
+		placed("radio", "r1", TypeRadio), placed("select", "r1", TypeSelect), placed("multiple", "r1", TypeMultiple),
+		placed("cells", "r1", TypeCells), limits,
+		good, readOnly("date", TypeDate, SigningDate), readOnly("empty", TypeText, nil),
+		readOnly("letters", TypeNumber, "abc"), readOnly("other date", TypeDate, "31.12.2026"),
+	)
+	require.Equal(t, []found{
+		{ProblemNoOptions, "radio", ""},
+		{ProblemNoOptions, "select", ""},
+		{ProblemNoOptions, "multiple", ""},
+		{ProblemNoCells, "cells", ""},
+		{ProblemLimits, "limits", ""},
+		{ProblemDefault, "letters", ""},
+		{ProblemDefault, "other date", ""},
+	}, problemsOf(form, nil))
+}
+
 func TestCheck_Ids(t *testing.T) {
 	form := testForm(
 		placed("", "r1", TypeText), placed("", "r1", TypeText),

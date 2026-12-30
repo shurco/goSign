@@ -7,9 +7,8 @@ import (
 	"math"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
-	"unicode/utf8"
+	"unicode/utf16"
 )
 
 const (
@@ -49,6 +48,7 @@ func Validate(f Form, roleID string, own, others map[string]any, now time.Time) 
 
 	answers := f.answers(roleID, own, others, now)
 	states := States(f, answers)
+	budget := int64(maxAllPixels)
 	for _, field := range f.Fields {
 		state := states[field.ID]
 		if field.RoleID != roleID || !state.Visible || state.Disabled {
@@ -56,7 +56,7 @@ func Validate(f Form, roleID string, own, others map[string]any, now time.Time) 
 		}
 		value := answers[field.ID]
 		if !field.ReadOnly { // the signer cannot correct a value of the author
-			if message := field.checkAnswer(value, state.Required); message != "" {
+			if message := field.checkAnswer(value, state.Required, &budget); message != "" {
 				errs[field.ID] = message
 				continue
 			}
@@ -70,8 +70,8 @@ func Validate(f Form, roleID string, own, others map[string]any, now time.Time) 
 	return clean, errs
 }
 
-// answers joins the answers that the rules see, in the form that is stored. The signer decides only about the fields
-// of their role that are not read-only.
+// answers joins the answers that the rules see, in the form that is stored. The signer decides only
+// about the fields of their role that are not read-only.
 func (f Form) answers(roleID string, own, others map[string]any, now time.Time) map[string]any {
 	answers := map[string]any{}
 	maps.Copy(answers, others)
@@ -116,15 +116,15 @@ func (f Field) noAnswer() any {
 // isAnswer reports whether the value fills a required field.
 func isAnswer(value any) bool {
 	text, isText := value.(string)
-	return value != nil && value != false && (!isText || strings.TrimSpace(text) != "") && !isEmptyList(value)
+	return value != nil && value != false && (!isText || trim(text) != "") && !isEmptyList(value)
 }
 
 func (f Field) isSignature() bool {
 	return f.Type == TypeSignature || f.Type == TypeInitials || f.Type == TypeStamp
 }
 
-// checkAnswer returns what is wrong with the answer, or "".
-func (f Field) checkAnswer(value any, required bool) string {
+// checkAnswer returns what is wrong with the answer, or "". The budget is the one of checkImage.
+func (f Field) checkAnswer(value any, required bool, budget *int64) string {
 	if !isAnswer(value) {
 		if required {
 			return msgRequired
@@ -165,7 +165,7 @@ func (f Field) checkAnswer(value any, required bool) string {
 			return "This option does not exist"
 		}
 	case TypeSignature, TypeInitials, TypeStamp, TypeImage:
-		return checkImage(text)
+		return checkImage(text, budget)
 	case TypeFile: // the name of the file
 	default:
 		return msgInvalid
@@ -190,8 +190,11 @@ func (f Field) checkNumber(value any) string {
 	return ""
 }
 
+// lengthOf is text.length of the browser, which counts the cells and limits the input.
+func lengthOf(text string) int { return len(utf16.Encode([]rune(text))) }
+
 func (f Field) checkText(text string) string {
-	length := float64(utf8.RuneCountInString(text))
+	length := float64(lengthOf(text))
 	switch {
 	case f.Check.Min != nil && length < *f.Check.Min:
 		return fmt.Sprintf("Enter at least %v characters", *f.Check.Min)
@@ -202,7 +205,7 @@ func (f Field) checkText(text string) string {
 }
 
 func (f Field) checkCells(text string) string {
-	if len(f.Places) == 0 || utf8.RuneCountInString(text) != f.Places[0].Cells {
+	if len(f.Places) == 0 || lengthOf(text) != f.Places[0].Cells {
 		return "Fill all cells with exactly one character each"
 	}
 	return f.checkPattern(text)

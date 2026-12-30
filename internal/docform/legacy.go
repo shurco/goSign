@@ -5,14 +5,13 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/shurco/gosign/internal/models"
 )
 
-// The old editor and the old signing page work with models.Template. This file translates
-// it both ways until they are gone.
+// The old editor and the old signing page work with models.Template. This file and legacy_to.go
+// translate it both ways until they are gone.
 
 const (
 	oldAnyMethod      = "any"
@@ -51,7 +50,8 @@ func FromTemplate(t *models.Template) Form {
 }
 
 // uniqueFields repairs templates with repeated ids as dedupeFields of the browser does:
-// one field per id at the place of the first, the variant with the most areas.
+// one field per id at the place of the first, the variant with the most areas. A field without an id
+// stays as it is.
 func uniqueFields(fields []models.Field) []models.Field {
 	var unique []models.Field
 	index := map[string]int{}
@@ -130,6 +130,11 @@ func fromDefault(kind string, value any) any {
 			labels[i] = textOf(item)
 		}
 		return labels
+	case TypeRadio, TypeSelect:
+		if label := textOf(value); strings.TrimSpace(label) != "" {
+			return label // with its spaces, as the option has it
+		}
+		return nil
 	}
 	if text := strings.TrimSpace(textOf(value)); text != "" {
 		return text
@@ -137,19 +142,21 @@ func fromDefault(kind string, value any) any {
 	return nil
 }
 
+// fromValidation takes Min and Max only for a number. The old editor keeps them when the field becomes
+// a text, and shows them nowhere.
 func fromValidation(kind string, old models.FieldValidation) Check {
-	check := Check{Min: old.Min, Max: old.Max, Pattern: old.Pattern, Message: old.Message}
+	check := Check{Pattern: old.Pattern, Message: old.Message}
+	if kind == TypeNumber {
+		check.Min, check.Max = old.Min, old.Max
+	}
 	if step := numberOf(old.Step); step > 0 && !math.IsInf(step, 0) { // "any" is not a step
 		check.Step = &step
 	}
-	limited := check.Min != nil || check.Max != nil
 	switch {
-	case kind == TypeNumber && (limited || check.Step != nil):
+	case kind == TypeNumber && (check.Min != nil || check.Max != nil || check.Step != nil):
 		check.Kind = CheckNumber
 	case check.Pattern != "":
 		check.Kind = CheckPattern
-	case limited:
-		check.Kind = CheckLength
 	}
 	return check
 }
@@ -161,7 +168,11 @@ func fromPreferences(field Field, old models.FieldPreferences) Look {
 	}
 	switch field.Type {
 	case TypeSignature, TypeInitials:
-		look.Format, look.Methods = "", slices.Clone(oldMethods[cmp.Or(old.Format, oldAnyMethod)])
+		methods, known := oldMethods[old.Format]
+		if !known { // none, or the format of the type that the field had before
+			methods = oldMethods[oldAnyMethod]
+		}
+		look.Format, look.Methods = "", slices.Clone(methods)
 	case TypeStamp:
 		look.Format, look.Methods = "", []string{MethodUpload}
 	case TypeDate:
@@ -205,96 +216,4 @@ func cellCount(area models.Areas) int {
 		return defaultCells
 	}
 	return int(max(1, math.Ceil(area.W / *area.CellW - 1.25)))
-}
-
-// ToTemplate gives the form to the old pages. It has no Documents: the previews of the
-// pages are not in the form.
-func ToTemplate(f Form) *models.Template {
-	template := &models.Template{
-		Name: f.Title, DefaultLocale: f.Locale,
-		Submitters: []models.Submitter{}, Fields: []models.Field{},
-		Schema: []models.Schema{}, Documents: []models.Document{},
-	}
-	for i, role := range f.Roles {
-		template.Submitters = append(template.Submitters, models.Submitter{ID: role.ID, Name: role.Name, Order: i})
-	}
-	files := map[string]string{}
-	for _, page := range f.Pages {
-		files[page.ID] = page.FileID
-		template.Schema = append(template.Schema, models.Schema{AttachmentID: page.FileID, Name: page.Name})
-	}
-	for _, field := range f.Fields {
-		template.Fields = append(template.Fields, toField(field, files))
-	}
-	return template
-}
-
-func toField(field Field, files map[string]string) models.Field {
-	old := models.Field{
-		ID: field.ID, Type: models.FieldType(field.Type), SubmitterID: field.RoleID,
-		Name:         field.Name,
-		Translations: field.Translations,
-		Title:        field.Hint.Title, Description: field.Hint.Text,
-		Required: field.Required, Readonly: field.ReadOnly,
-		DefaultValue: field.Default,
-		Validation: &models.FieldValidation{
-			Min: field.Check.Min, Max: field.Check.Max, Pattern: field.Check.Pattern, Message: field.Check.Message,
-		},
-		Preferences: &models.FieldPreferences{
-			Format: toFormat(field), FontSize: field.Look.Size, Color: field.Look.Color, FontType: field.Look.Style,
-			Align: field.Look.Align, WithSignatureID: field.Look.ShowID, WithLogo: field.Look.WithLogo, Reasons: field.Look.Reasons,
-		},
-	}
-	if field.Check.Step != nil {
-		old.Validation.Step = strconv.FormatFloat(*field.Check.Step, 'f', -1, 64)
-	}
-	for _, option := range field.Options {
-		old.Options = append(old.Options, models.FieldOption{ID: option.ID, Value: option.Label})
-	}
-	for _, rule := range field.Rules {
-		old.ConditionGroups = append(old.ConditionGroups, toGroup(rule))
-	}
-	for _, place := range field.Places {
-		old.Areas = append(old.Areas, toArea(place, files))
-	}
-	return old
-}
-
-func toFormat(field Field) string {
-	if field.Type == TypeStamp {
-		return ""
-	}
-	if field.Type != TypeSignature && field.Type != TypeInitials {
-		return field.Look.Format
-	}
-	for format, methods := range oldMethods {
-		if slices.Equal(methods, field.Look.Methods) {
-			return format
-		}
-	}
-	return oldAnyMethod // the old page has no other combinations
-}
-
-func toGroup(rule Rule) models.FieldConditionGroup {
-	group := models.FieldConditionGroup{Logic: models.LogicOR, Action: models.ConditionAction(rule.Action)}
-	if rule.Match == MatchAll {
-		group.Logic = models.LogicAND
-	}
-	for _, condition := range rule.When {
-		group.Conditions = append(group.Conditions, models.FieldCondition{
-			FieldID: condition.FieldID, Operator: models.ConditionOperator(condition.Op), Value: condition.Value,
-		})
-	}
-	return group
-}
-
-func toArea(place Place, files map[string]string) *models.Areas {
-	area := &models.Areas{AttachmentID: files[place.PageID], X: place.X, Y: place.Y, W: place.W, H: place.H}
-	if place.OptionID != "" {
-		area.OptionID = &place.OptionID
-	}
-	if place.Cells > 0 {
-		area.CellCount = &place.Cells
-	}
-	return area
 }

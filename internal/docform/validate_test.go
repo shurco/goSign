@@ -161,6 +161,7 @@ func TestValidate_Values(t *testing.T) {
 		"pattern does not fit": {pattern, "12a", false},
 		"phone":                {field(TypePhone, nil), "+49 30 1", true},
 		"cells":                {cells, "A1Ü", true},
+		"cells, two units":     {cells, "A😀", true}, // as the page counts them
 		"cells not full":       {cells, "A1", false},
 		"cells over":           {cells, "A123", false},
 		"date":                 {field(TypeDate, nil), "2028-02-29", true},
@@ -233,6 +234,22 @@ func TestValidate_Images(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Each picture is small enough, and all together keep the server busy.
+func TestValidate_AllPixels(t *testing.T) {
+	var file bytes.Buffer
+	require.NoError(t, png.Encode(&file, image.NewPaletted(image.Rect(0, 0, 4096, 4096), color.Palette{color.Black})))
+	var fields []Field
+	own := answers{}
+	for _, id := range []string{"1", "2", "3", "4", "5"} {
+		fields = append(fields, placed(id, "r1", TypeImage))
+		own[id] = dataURL("image/png", file.Bytes())
+	}
+
+	clean, errs := Validate(testForm(fields...), "r1", own, nil, signedAt)
+	require.Len(t, clean, 4)
+	require.Contains(t, errs, "5")
 }
 
 func TestValidate_SignatureID(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // The rules are evaluated as in the browser, see useConditions.svelte.ts: the values keep
@@ -55,7 +56,7 @@ func (e evaluation) answerOf(id string) any {
 	if state, ok := e.states[id]; ok && (!state.Visible || state.Disabled) {
 		return nil
 	}
-	if text, ok := e.values[id].(string); ok && strings.TrimSpace(text) == "" {
+	if text, ok := e.values[id].(string); ok && trim(text) == "" {
 		return ""
 	}
 	return e.values[id]
@@ -139,6 +140,11 @@ func isEmptyList(value any) bool {
 	return ok && len(list) == 0
 }
 
+// trim is trim() of JavaScript, which knows one more space than Go and one less.
+func trim(text string) string {
+	return strings.TrimFunc(text, func(r rune) bool { return r == '\ufeff' || r != '\u0085' && unicode.IsSpace(r) })
+}
+
 // textOf is String().
 func textOf(value any) string {
 	switch v := value.(type) {
@@ -163,7 +169,8 @@ func textOf(value any) string {
 var decimal = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$`)
 
 // numberOf is Number(): NaN for what is not a number.
-// ponytail: 0x10 and Infinity as text are NaN here, no input of the signing page gives them.
+// ponytail: 0x10 and Infinity as text are NaN here, no input of the signing page gives them. Read
+// them too when rules can compare what other inputs or clients send.
 func numberOf(value any) float64 {
 	switch v := value.(type) {
 	case nil:
@@ -176,7 +183,7 @@ func numberOf(value any) float64 {
 		}
 		return 0
 	case string, []any:
-		text := strings.TrimSpace(textOf(v))
+		text := trim(textOf(v))
 		if text == "" {
 			return 0
 		}

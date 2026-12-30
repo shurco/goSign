@@ -84,8 +84,8 @@ func TestFromTemplate_AllTypes(t *testing.T) {
 			`"name":"","required":true,"preferences":{},"validation":{"min":1},
 			 "areas":[{"x":0.1,"y":0.2,"w":0.3,"h":0.1,"attachment_id":"p1","page":0,"cell_w":0.05,"cell_count":8}]`,
 			Field{
-				Required: true, Check: Check{Kind: CheckLength, Min: &one},
-				Places: []Place{{PageID: "p1", X: 0.1, Y: 0.2, W: 0.3, H: 0.1, Cells: 8}},
+				Required: true, // the limit was one of a number
+				Places:   []Place{{PageID: "p1", X: 0.1, Y: 0.2, W: 0.3, H: 0.1, Cells: 8}},
 			},
 		},
 		TypeStamp: {
@@ -139,6 +139,26 @@ func TestFromTemplate_OldForms(t *testing.T) {
 	require.Equal(t, "B", form.Fields[1].Options[1].Label)
 	require.Equal(t, "^A", form.Fields[1].Check.Pattern)
 	require.Equal(t, "payment", form.Fields[2].Type, "Check has to see it")
+}
+
+// The old editor keeps the settings of the type that a field had before.
+func TestFromTemplate_StaleSettings(t *testing.T) {
+	form := FromTemplate(oldTemplate(t, `
+		{"id":"text","type":"text","submitter_id":"r1","validation":{"min":5,"max":9,"pattern":"^A"}},
+		{"id":"sign","type":"signature","submitter_id":"r1","preferences":{"format":"DD/MM/YYYY"}}`))
+
+	require.Equal(t, Check{Kind: CheckPattern, Pattern: "^A"}, form.Fields[0].Check)
+	require.Equal(t, []string{MethodDrawn, MethodTyped, MethodUpload}, form.Fields[1].Look.Methods)
+}
+
+// The answer is the label as the author has typed it, and so is the default.
+func TestFromTemplate_SpacesInLabels(t *testing.T) {
+	for _, kind := range []string{TypeRadio, TypeSelect} {
+		field := FromTemplate(oldTemplate(t, fmt.Sprintf(
+			`{"id":"f","type":%q,"submitter_id":"r1","default_value":"Yes ","options":[{"id":"o1","value":"Yes "}]}`, kind))).Fields[0]
+		require.Equal(t, "Yes ", field.Default)
+		require.Equal(t, "Yes ", field.Options[0].Label)
+	}
 }
 
 func TestFromTemplate_CellCount(t *testing.T) {
