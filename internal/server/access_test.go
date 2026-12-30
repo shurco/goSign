@@ -103,7 +103,7 @@ func TestNoIdempotencyReplay(t *testing.T) {
 const fixtureTemplate = "00c95859-98ef-42cd-a801-2023b75a9431" // of the administrator, with three signers
 
 func TestAPIKey_CreatesSigningLink(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	org := testutil.AdminUser.OrganizationID // owns the template of the fixtures
 	const body = `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
@@ -141,7 +141,7 @@ func TestAPIKey_CreatesSigningLink(t *testing.T) {
 
 // PostgreSQL stores neither a zero byte nor broken UTF-8, which must not end in an error of the server.
 func TestBrokenText_Refused(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	owner := as(t, testutil.AdminUser, "")
 	documents, templates := app.documentData(t), app.templateData(t)
@@ -179,7 +179,7 @@ func TestBrokenText_Refused(t *testing.T) {
 	for _, path := range []string{"/health", "/embed/" + doc.Links[0].Slug} {
 		app.assert(t, auth{}, http.MethodGet, path+"?name=%ff", "", http.StatusOK, "")
 	}
-	app.assert(t, auth{}, http.MethodGet, "/drive/pages/missing?name=%ff", "", http.StatusNotFound, "not_found")
+	app.assert(t, auth{}, http.MethodGet, "/missing?name=%ff", "", http.StatusNotFound, "not_found")
 
 	// The decoder replaces broken UTF-8, also half of a pair of surrogates.
 	for _, name := range []string{"a\xff", `a\ud800`} {

@@ -140,9 +140,7 @@ func Run() error {
 
 func createDirs() error {
 	dirs := []string{
-		appdir.LcPages(),
 		appdir.LcSigned(),
-		appdir.LcUploads(),
 		appdir.LcTmp(),
 	}
 

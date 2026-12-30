@@ -19,7 +19,7 @@ import (
 func appWithFiles(t *testing.T) accessApp {
 	t.Helper()
 
-	useFixturePages(t)
+	useFixtureFiles(t)
 	d := testDeps(t)
 	files, err := assets.EnsureOnDisk(t.TempDir())
 	if err != nil {

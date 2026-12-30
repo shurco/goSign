@@ -53,6 +53,7 @@ func TestDocuments_Migration(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	migrations := schemaMigrations(t, pool)
 	want := text(t, pool, structure)
+	mustExec(t, pool, `DELETE FROM file`) // those of the fixtures would stop Down before the documents
 
 	mustExec(t, pool, `INSERT INTO document (organization_id, title, locale) VALUES ($1, 'Contract', 'en')`, testutil.User1.OrganizationID)
 	if _, err := migrations.DownTo(t.Context(), beforeDocuments); err == nil || !strings.Contains(err.Error(), "1 row(s)") {

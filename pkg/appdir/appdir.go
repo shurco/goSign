@@ -11,7 +11,7 @@ var (
 	dataDir string
 )
 
-// Init sets the data directory for lc_pages, lc_signed, etc.
+// Init sets the data directory for lc_files, lc_signed, etc.
 // Priority: GOSIGN_DATA_DIR env → dev fallback (cmd/server → repo bin/) → executable directory.
 func Init() {
 	mu.Lock()
@@ -33,7 +33,7 @@ func Init() {
 	// IDE/debug runs from cmd/server but built binary stores data in repo bin/.
 	if filepath.Base(execDir) == "server" {
 		binDir := filepath.Clean(filepath.Join(execDir, "..", "..", "bin"))
-		if _, err := os.Stat(filepath.Join(binDir, "lc_pages")); err == nil {
+		if _, err := os.Stat(filepath.Join(binDir, "lc_files")); err == nil {
 			dataDir = binDir
 		}
 	}
@@ -50,7 +50,7 @@ func resolveDataDir(dir string) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(execPath), dir))
 }
 
-// DataDir returns the directory where app data (lc_uploads, lc_signed, etc.) should live.
+// DataDir returns the directory where app data (lc_files, lc_signed, etc.) should live.
 // Defaults to the executable's directory after Init(); returns "." if Init was not called or failed.
 func DataDir() string {
 	mu.RLock()
@@ -59,11 +59,6 @@ func DataDir() string {
 		return "."
 	}
 	return dataDir
-}
-
-// LcUploads returns path to local uploads directory (e.g. {DataDir}/lc_uploads).
-func LcUploads() string {
-	return filepath.Join(DataDir(), "lc_uploads")
 }
 
 // LcFiles returns path to the files of the local storage (e.g. {DataDir}/lc_files).

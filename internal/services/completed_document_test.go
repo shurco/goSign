@@ -51,7 +51,18 @@ func newFinishedDocument(t *testing.T) (builder *CompletedDocumentBuilder, docum
 	if err != nil {
 		t.Fatalf("assets: %v", err)
 	}
-	return &CompletedDocumentBuilder{Pool: pool, PagesDir: "../../fixtures/pages", SignedDir: t.TempDir(), AssetsDir: files.Dir}, document
+	pages := t.TempDir()
+	for _, item := range template.Schema {
+		id := item.AttachmentID
+		data, err := os.ReadFile(filepath.Join("../../fixtures/files", testutil.AdminUser.OrganizationID, id[:2], id))
+		if err == nil {
+			err = errors.Join(os.Mkdir(filepath.Join(pages, id), 0o700), os.WriteFile(filepath.Join(pages, id, "0.pdf"), data, 0o600))
+		}
+		if err != nil {
+			t.Fatalf("copy the page: %v", err)
+		}
+	}
+	return &CompletedDocumentBuilder{Pool: pool, PagesDir: pages, SignedDir: t.TempDir(), AssetsDir: files.Dir}, document
 }
 
 func assertPDF(t *testing.T, path string, err error) {

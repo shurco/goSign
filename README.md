@@ -7,14 +7,12 @@ A self-hosted server for filling in and signing PDF documents through a link. Th
 goSign is under development. Read this before you put real documents into it:
 
 - The final PDF has no cryptographic signature. It contains the filled fields, pictures of the signatures and a page that lists the signers. PDF readers will not show it as signed.
-- Files need no sign-in. Whoever knows the address of a page picture, an uploaded image or a finished PDF under `/drive` can open it, and the address of a finished PDF contains the id of the document. The QR code in that PDF has the same id.
 
 Other limits you will meet:
 
 - The web app creates documents and shows their links and states. Drafts, deadlines, reminders and withdrawing a document work only through the [API](#documents) so far.
 - The text that signers agree to before they sign is a draft. No lawyer has checked it.
-- Documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
-- Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
+- Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
 - PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
 
 The [roadmap](#roadmap) lists what is planned.
@@ -245,8 +243,8 @@ mkdir ../gosign-backup
 cp .env ../gosign-backup/env
 docker compose exec -T postgres pg_dump -U goSign goSign > ../gosign-backup/gosign.sql
 grep -q 'PostgreSQL database dump complete' ../gosign-backup/gosign.sql
-docker compose run -T --rm --no-deps --user root --entrypoint tar gosign \
-  -cz -C /app lc_pages lc_signed lc_uploads > ../gosign-backup/files.tar.gz
+docker compose run -T --rm --no-deps --user root --entrypoint sh gosign \
+  -c 'cd /app && tar -cz $(ls -d lc_* | grep -v lc_tmp)' > ../gosign-backup/files.tar.gz
 tar -tzf ../gosign-backup/files.tar.gz > /dev/null
 echo done
 )
@@ -267,6 +265,12 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
+The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed` and `gosign_lc_uploads` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
+
+```bash
+docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc_uploads
+```
+
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
 `GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). goSign does not use the [secrets](#secrets-in-the-database) that were stored without encryption. After the upgrade, enter those of the server again and create the [webhooks](#webhooks) again, or send their secrets with `PUT /v1/settings/webhooks/:id`. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
@@ -281,6 +285,8 @@ The worker is no longer optional, because it [sends all emails, SMS and webhooks
 
 If you do not use our `compose.yaml` and nginx template, change your own setup too:
 
+- Give the server and the worker the same files folder, `lc_files` next to the program. In containers that is one volume for both, writable for the user `gosign`.
+- Give each of them 1 GB of memory, see [Limits for PDF files](#limits-for-pdf-files).
 - Start the worker with the same `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_POSTGRES_URL`, `GOSIGN_APP_URL` and `GOSIGN_ALLOWED_PRIVATE_NETS` as the server.
 - Set `GOSIGN_TRUSTED_PROXIES` to the address of your proxy, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx). Otherwise every signer has the address of the proxy in the signing history, and all visitors share one [request limit](docs/API_AUTHENTICATION.md#rate-limiting).
 - Keep signing links out of the access log of your proxy: whoever reads one can open the document. `docker/nginx/default.conf.template` shows how with `map` and `log_format`.
@@ -289,17 +295,17 @@ Only administrators can open the server settings now. An installation that alrea
 
 ### Documents of earlier versions
 
-Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has documents or their history (the tables `submission` and `event`), the migration `20261230000002_drop_submission` stops and names the table and the number of rows:
+Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has templates, documents or their history, a migration stops and names the table and the number of rows. `20261230000002_drop_submission` checks the documents and their history (the tables `submission` and `event`). `20261230000005_drop_storage` checks templates, documents and stored files (`template`, `document` and `storage_attachment`), because their pages are in folders that goSign no longer reads. For example:
 
 ```text
 submission has 12 rows. Data of versions before 1.0 is not carried over. Nothing was deleted.
 To keep it, restore the backup and run the old version. To go on, start with an empty database.
 ```
 
-This migration deletes nothing then, and the server does not start. The migrations before it have already run, so the old version may not work with this database either. You have two ways:
+The migration that stops deletes nothing, and the server does not start. The migrations before it have already run, so the old version may not work with this database either. You have two ways:
 
-- Keep the documents: [go back to the version before](#back-to-the-version-before) with the backup from the first block.
-- Start with an empty database. The commands delete everything in it, the users and the templates too, and all files. The first user who registers becomes the administrator again.
+- Keep the data: [go back to the version before](#back-to-the-version-before) with the backup from the first block.
+- Start with an empty database. The commands delete everything in it, the users and the templates too, and the files. The first user who registers becomes the administrator again. The volumes of the old version that `compose.yaml` no longer names stay until you remove them, see [Upgrading](#upgrading).
 
 ```bash
 docker compose down -v
@@ -346,6 +352,7 @@ Programs that use the API have to change these addresses. The old ones answer 40
 
 | Old address | New address |
 | --- | --- |
+| `/drive/pages/...`, `/drive/signed/...`, `/drive/uploads/...` | Nothing. A template has the addresses of the pictures of its pages, and `GET /v1/documents/:id/file` gives the finished PDF |
 | `/v1/company` | `/v1/organizations` |
 | `/v1/company/:id` | `/v1/organizations/:id`, only for the current organization |
 | `POST /v1/company/:id/switch` | `POST /v1/organizations/:id/switch`, now for every member |
@@ -502,14 +509,10 @@ Images built before commit `259da59` ran as root, so root owns the files in thei
 ```bash
 docker compose stop gosign worker
 docker compose run --rm --no-deps --user root --entrypoint chown gosign \
-  -R gosign:gosign /app/lc_pages /app/lc_signed /app/lc_uploads /app/lc_tmp /app/base /app/assets
+  -R gosign:gosign /app/lc_tmp /app/base /app/assets
 docker compose up -d
 docker compose restart nginx
 ```
-
-### Templates without page images
-
-Images built before commit `ec28b1a` had no poppler, so templates created in them have no pictures of their pages. goSign makes the pictures only when a PDF is uploaded. Upload those PDFs again as new templates and place the fields again.
 
 ### Finished PDFs
 
@@ -551,7 +554,7 @@ bun install
 bun run dev                     # http://localhost:5173
 ```
 
-The dev server sends `/v1`, `/drive` and `/embed` to `http://localhost:8088`.
+The dev server sends `/v1` and `/embed` to `http://localhost:8088`.
 
 ### Test data
 
@@ -572,7 +575,7 @@ A migration stops if it would delete data of an earlier version, see [Documents 
 
 ```bash
 docker compose -f compose.dev.yaml down -v
-docker compose -f compose.dev.yaml up -d
+docker compose -f compose.dev.yaml up -d --wait
 ./scripts/migration dev up
 ```
 

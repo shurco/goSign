@@ -18,10 +18,6 @@ const config: AppConfig = {
       "/v1": {
         target: "http://localhost:8088/"
       },
-      // Uploaded/generated files served by the backend.
-      "/drive": {
-        target: "http://localhost:8088/"
-      },
       // Embedded signing iframe page (backend-rendered).
       "/embed": {
         target: "http://localhost:8088/"

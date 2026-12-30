@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +13,6 @@ import (
 	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
 )
 
 const (
@@ -242,10 +240,7 @@ func TestUpdateOrganization(t *testing.T) {
 // Everybody loses the access at the next request, but the signers can finish.
 func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	testutil.UseRedis(t)
-	useDataDir(t)
-	if err := os.CopyFS(appdir.LcPages(), os.DirFS("../../fixtures/pages")); err != nil {
-		t.Fatalf("copy pages: %v", err)
-	}
+	useFixtureFiles(t)
 	d := testDeps(t)
 	files, err := assets.EnsureOnDisk(t.TempDir())
 	if err != nil {

@@ -189,8 +189,4 @@ var publicRoutes = map[string]string{
 	"GET /v1/sign/{token}/file":             "a signer has no account, the token is the proof",
 	"GET /embed/{slug}":                     "the signing page inside a customer's site",
 	"GET /embed/{slug}/config":              "the signing page inside a customer's site",
-
-	"USE /drive/pages":   "open for now: who knows the id of a page can read it",
-	"USE /drive/signed":  "open for now: who knows the name of a file can read it",
-	"USE /drive/uploads": "open for now: who knows the name of a file can read it",
 }

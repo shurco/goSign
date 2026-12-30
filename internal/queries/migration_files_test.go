@@ -18,6 +18,7 @@ func TestFiles_Migration(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	migrations := schemaMigrations(t, pool)
 	want := text(t, pool, structure)
+	mustExec(t, pool, `DELETE FROM file`) // those of the fixtures
 
 	id := addDocument(t, pool, "sent")
 	mustExec(t, pool, `
@@ -41,7 +42,8 @@ func TestFiles_Migration(t *testing.T) {
 	if got := text(t, pool, structure); got != "" {
 		t.Errorf("structure after down = %q, want none", got)
 	}
-	if _, err := migrations.Up(t.Context()); err != nil {
+	// The next migration that drops a table refuses the template of the fixtures.
+	if _, err := migrations.UpTo(t.Context(), beforeDropStorage); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	if got := text(t, pool, structure); got != want {
