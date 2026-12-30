@@ -2,171 +2,143 @@ package sign
 
 import (
 	"bytes"
+	"crypto"
+	"crypto/elliptic"
+	"crypto/x509"
+	"encoding/hex"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
-	"time"
 
-	"github.com/digitorus/pdf"
+	"github.com/digitorus/pdfsign"
+	"github.com/digitorus/pkcs7"
+	"github.com/signintech/gopdf"
+
+	"github.com/shurco/gosign/internal/assets"
+	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
-func TestFindFirstPage(t *testing.T) {
-	input_file, reader := loadHelpersTestPDF(t)
-	if input_file == nil || reader == nil {
-		t.Errorf("Failed to load test PDF")
-		return
-	}
-
-	root := reader.Trailer().Key("Root")
-	root_keys := root.Keys()
-	found_pages := false
-	for _, key := range root_keys {
-		if key == "Pages" {
-			found_pages = true
-			break
-		}
-	}
-
-	if !found_pages {
-		input_file.Close()
-		t.Errorf("Could not find pages element")
-		return
-	}
-
-	first_page, err := findFirstPage(root.Key("Pages"))
-	if err != nil {
-		input_file.Close()
-		t.Errorf("Could not find first page")
-		return
-	}
-
-	first_page_ptr := first_page.GetPtr()
-	if first_page_ptr.GetGen() != 0 {
-		input_file.Close()
-		t.Errorf("First page gen mismatch")
-	}
-
-	if first_page_ptr.GetID() != 4 {
-		t.Errorf("First page ID mismatch")
-	}
-
-	input_file.Close()
+// contract is a file of one page in Letter.
+func contract() []byte {
+	return testpdf.Build(testpdf.Page{W: 612, H: 792, Content: testpdf.Line(72, 700, "Contract")})
 }
 
-func TestPDFString(t *testing.T) {
-	string_compare := map[string]string{
-		"Test":    "(Test)",
-		"((Test)": "(\\(\\(Test\\))",
-		"\\TEst":  "(\\\\TEst)",
-		"\rnew":   "(\\rnew)",
-	}
-
-	for text, expected := range string_compare {
-		if pdfString(text) != expected {
-			t.Errorf("Error while escaping %s. Expected %s, got %s.", text, expected, pdfString(text))
-		}
-	}
-}
-
-func TestPdfDateTime(t *testing.T) {
-	timezone, _ := time.LoadLocation("Europe/Tallinn")
-	timezone_1, _ := time.LoadLocation("Africa/Casablanca")
-	timezone_2, _ := time.LoadLocation("America/New_York")
-	timezone_3, _ := time.LoadLocation("Asia/Jerusalem")
-	timezone_4, _ := time.LoadLocation("Europe/Amsterdam")
-	timezone_5, _ := time.LoadLocation("Pacific/Honolulu")
-
-	now := time.Date(2017, 9, 23, 14, 39, 0, 0, timezone)
-
-	date_compare := map[time.Time]string{
-		now.In(timezone_1): "(D:20170923123900+01'00')",
-		now.In(timezone_2): "(D:20170923073900-04'00')",
-		now.In(timezone_3): "(D:20170923143900+03'00')",
-		now.In(timezone_4): "(D:20170923133900+02'00')",
-		now.In(timezone_5): "(D:20170923013900-10'00')",
-	}
-
-	for date, expected := range date_compare {
-		if pdfDateTime(date) != expected {
-			t.Errorf("Error while converting date %s to string. Expected %s, got %s.", date.String(), expected, pdfDateTime(date))
-		}
-	}
-}
-
-func TestLeftPad(t *testing.T) {
-	string_compare := map[string]string{
-		"123456789": "123456789",
-		"12345678":  "12345678",
-		"1234567":   "_1234567",
-		"123456":    "__123456",
-		"12345":     "___12345",
-		"1234":      "____1234",
-		"123":       "_____123",
-		"12":        "______12",
-		"1":         "_______1",
-		"":          "________",
-	}
-
-	for text, expected := range string_compare {
-		if leftPad(text, "_", 8-len(text)) != expected {
-			t.Errorf("Error while left padding %s. Expected %s, got %s.", text, expected, leftPad(text, "_", 8-len(text)))
-		}
-	}
-}
-
-func TestWritePartFromSourceFileToTargetFile(t *testing.T) {
-	input_file, err := os.Open(testPDFFixturePath(t, "testfile20.pdf"))
-	if err != nil {
-		t.Errorf("Failed to load test PDF")
-		return
-	}
-	defer input_file.Close()
-
-	write := func(offset, length int64) string {
-		var b bytes.Buffer
-		_ = writePartFromSourceFileToTargetFile(input_file, &b, offset, length)
-		return b.String()
-	}
-
-	if n := len(write(0, 0)); n != 0 {
-		t.Errorf("Expected 0 bytes for length=0, got %d", n)
-	}
-
-	if n := len(write(0, -20)); n != 0 {
-		t.Errorf("Expected 0 bytes for length=-20, got %d", n)
-	}
-
-	if got := write(0, 8); got != "%PDF-2.0" {
-		t.Errorf("Wrong content at offset 0 len 8: got %q, want %q", got, "%PDF-2.0")
-	}
-
-	if got := write(33, 8); got != "/Catalog" {
-		t.Errorf("Wrong content at offset 33 len 8: got %q, want %q", got, "/Catalog")
-	}
-
-	if n := len(write(0, 1200)); n != 1200 {
-		t.Errorf("Requested 1200 bytes but only got %d", n)
-	}
-}
-
-func loadHelpersTestPDF(t *testing.T) (*os.File, *pdf.Reader) {
+// cyrillic is a file of one page in A4 with an embedded font.
+func cyrillic(t *testing.T) []byte {
 	t.Helper()
-	input_file, err := os.Open(testPDFFixturePath(t, "testfile20.pdf"))
-	if err != nil {
-		return nil, nil
-	}
 
-	finfo, err := input_file.Stat()
+	font, err := assets.Embedded.ReadFile("fonts/LiberationSans-Regular.ttf")
 	if err != nil {
-		input_file.Close()
-		return nil, nil
+		t.Fatal(err)
 	}
-	size := finfo.Size()
+	pdf := gopdf.GoPdf{}
+	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
+	pdf.AddPage()
+	for _, err := range []error{pdf.AddTTFFontData("sans", font), pdf.SetFont("sans", "", 14), pdf.Cell(nil, "Договор № 1")} {
+		if err != nil {
+			t.Fatalf("make a PDF: %v", err)
+		}
+	}
+	return pdf.GetBytesPdf()
+}
 
-	rdr, err := pdf.NewReader(input_file, size)
+// options seal for "ООО Ромашка" with a self-signed certificate, as a new organization does.
+func options(key crypto.Signer) Options {
+	return Options{
+		Signer: key, Cert: testutil.NewCert("ООО Ромашка", key, nil, nil).Certificate,
+		Name: "ООО Ромашка", Reason: "The document is complete",
+	}
+}
+
+func ecOptions() Options { return options(testutil.ECKey(elliptic.P256())) }
+
+func mustSeal(t *testing.T, data []byte, o Options) []byte {
+	t.Helper()
+
+	sealed, err := Seal(t.Context(), data, o)
 	if err != nil {
-		input_file.Close()
-		return nil, nil
+		t.Fatalf("seal: %v", err)
 	}
+	return sealed
+}
 
-	return input_file, rdr
+// check returns what the library says about the only signature of a file. The signature is nil if the
+// file has none, has more than one or cannot be read.
+func check(file []byte) (signature *pdfsign.SignatureVerifyResult) {
+	defer func() {
+		if recover() != nil { // the parser stops this way at some damages
+			signature = nil
+		}
+	}()
+	doc, err := pdfsign.Open(bytes.NewReader(file), int64(len(file)))
+	if err != nil {
+		return nil
+	}
+	found := doc.Verify().TrustSelfSigned(true)
+	if found.Err() != nil || found.Count() != 1 {
+		return nil
+	}
+	return &found.Signatures()[0]
+}
+
+// isValid tells whether the file has a valid signature with this very certificate.
+func isValid(file []byte, cert *x509.Certificate) bool {
+	signature := check(file)
+	return signature != nil && signature.Valid && cert.Equal(signature.Certificate)
+}
+
+// contents returns the place of the signature in the file, in hex and with its padding, and the
+// signature itself.
+func contents(t *testing.T, file []byte) (start, end int, der []byte) {
+	t.Helper()
+
+	const key = "/Contents<"
+	start = bytes.LastIndex(file, []byte(key)) + len(key)
+	length := bytes.IndexByte(file[start:], '>')
+	if start < len(key) || length < 0 {
+		t.Fatal("the file has no signature")
+	}
+	padded, err := hex.DecodeString(string(file[start : start+length]))
+	if err != nil {
+		t.Fatalf("read the signature: %v", err)
+	}
+	// SEQUENCE with a length of two bytes: a signature has from 256 bytes to 64 KB.
+	if len(padded) < 4 || padded[0] != 0x30 || padded[1] != 0x82 {
+		t.Fatalf("the signature begins with % x", padded[:min(4, len(padded))])
+	}
+	return start, start + length, padded[:4+int(padded[2])<<8+int(padded[3])]
+}
+
+func signedData(t *testing.T, file []byte) *pkcs7.PKCS7 {
+	t.Helper()
+
+	_, _, der := contents(t, file)
+	parsed, err := pkcs7.Parse(der)
+	if err != nil {
+		t.Fatalf("read the signature: %v", err)
+	}
+	return parsed
+}
+
+// pdfsig is what the tool of poppler says about a file. Without it the test is skipped, in CI it fails.
+func pdfsig(t *testing.T, file []byte) string {
+	t.Helper()
+
+	tool, err := exec.LookPath("pdfsig")
+	if err != nil && os.Getenv("CI") != "true" {
+		t.Skip("pdfsig not found")
+	}
+	path := filepath.Join(t.TempDir(), "sealed.pdf")
+	if err := os.WriteFile(path, file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(t.Context(), tool, "-nocert", path) // who has issued the certificate is another question
+	command.Env = append(os.Environ(), "LC_ALL=C")
+	report, err := command.CombinedOutput() // "NSS_Init failed" in it is normal
+	if err != nil {
+		t.Fatalf("pdfsig: %v %s", err, report)
+	}
+	return string(report)
 }
