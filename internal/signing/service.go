@@ -1,0 +1,115 @@
+// Package signing is the only code that changes a document: it creates and sends it, lets
+// people sign it and ends it. Every step is written to the journal of the document.
+//
+// The journal is a chain: each event has a hash over its text and over the hash of the event
+// before it, and VerifyChain compares the chain with the document. Until a document is completed
+// this finds a change made in the database past the application, but not one by the owner of the
+// server, who can calculate the whole chain again. The hash printed on the page of signatures and
+// the seal of the file will fix it from that moment on.
+//
+// The end of a journal can be cut without a trace if the events there changed no state, as
+// signer.notified or signer.link_issued.
+package signing
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+// States of a document.
+const (
+	DocumentDraft     = "draft"
+	DocumentSent      = "sent"
+	DocumentCompleted = "completed"
+	DocumentDeclined  = "declined"
+	DocumentExpired   = "expired"
+	DocumentVoided    = "voided"
+)
+
+// States of a signer. They stay as they are when the document is closed.
+const (
+	SignerWaiting  = "waiting"
+	SignerInvited  = "invited"
+	SignerOpened   = "opened"
+	SignerSigned   = "signed"
+	SignerDeclined = "declined"
+)
+
+// Events that also go to webhooks.
+const (
+	EventDocumentCreated   = "document.created"
+	EventDocumentSent      = "document.sent"
+	EventDocumentCompleted = "document.completed"
+	EventDocumentDeclined  = "document.declined"
+	EventDocumentExpired   = "document.expired"
+	EventDocumentVoided    = "document.voided"
+	EventSignerOpened      = "signer.opened"
+	EventSignerSigned      = "signer.signed"
+	EventSignerDeclined    = "signer.declined"
+)
+
+// Events that stay in the journal.
+const (
+	EventSignerInvited    = "signer.invited"  // the turn of the signer has come
+	EventSignerNotified   = "signer.notified" // the mail server took the email
+	EventSignerReminded   = "signer.reminded"
+	EventSignerChanged    = "signer.changed"
+	EventSignerLinkIssued = "signer.link_issued"
+)
+
+var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Document not found")
+
+// Options are what the service needs from the program around it.
+type Options struct {
+	AppURL   string
+	Now      func() time.Time // time.Now if nil
+	PageHash func(ctx context.Context, fileID string) ([]byte, error)
+}
+
+// Service changes documents.
+type Service struct {
+	pool *pgxpool.Pool
+	opts Options
+}
+
+// New creates the service.
+func New(pool *pgxpool.Pool, o Options) *Service {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	return &Service{pool: pool, opts: o}
+}
+
+// Meta is where a request came from.
+type Meta struct{ IP, UserAgent, Location string }
+
+// maxMeta is the longest text of Meta in bytes.
+const maxMeta = 512
+
+// clean makes the texts fit for the database: a client can send any bytes in a header, and
+// PostgreSQL refuses some of them.
+func (m Meta) clean() Meta {
+	for _, text := range []*string{&m.IP, &m.UserAgent, &m.Location} {
+		valid := strings.ToValidUTF8(strings.ReplaceAll(*text, "\x00", ""), "")
+		*text = strings.ToValidUTF8(valid[:min(len(valid), maxMeta)], "")
+	}
+	return m
+}
+
+// notFound turns the errors for a missing row, and for an id that is not a UUID, into a 404.
+func notFound(err error) error {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	if errors.Is(err, pgx.ErrNoRows) || ok && pgErr.Code == "22P02" {
+		return errNotFound
+	}
+	return err
+}
