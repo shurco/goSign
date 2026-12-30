@@ -775,6 +775,8 @@
     "level": "Niveau",
     "timestamp": "Zeitstempel des Dokuments",
     "addedToPage": "Diese Signatur fügt auf Seite {page} etwas hinzu. Frühere Unterzeichner haben es nicht gesehen, und es kann verdecken, was sie unterschrieben haben.",
+    "addedLater": "Eine spätere Signatur fügt auf einer Seite etwas hinzu. Der Hinweis steht unten bei dieser Signatur.",
+    "otherPrograms": "PDF-Programme können eine Datei, die nicht mit goSign erstellt wurde, unterschiedlich anzeigen, auch wenn sie seit der Signatur niemand verändert hat.",
     "document": "Dokument dieses Servers",
     "documentMissing": "Dieser Server hat kein solches Dokument.",
     "completedAt": "Abgeschlossen",

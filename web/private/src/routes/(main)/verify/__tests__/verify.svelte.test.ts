@@ -46,8 +46,12 @@ async function upload(): Promise<void> {
   await settle();
 }
 
-async function check(status: FileStatus, signatures: FileSignature[] = []): Promise<void> {
-  answer = () => json({ data: { status, signatures, document: null } });
+async function check(
+  status: FileStatus,
+  signatures: FileSignature[] = [],
+  document: object | null = null
+): Promise<void> {
+  answer = () => json({ data: { status, signatures, document } });
   await open();
   await upload();
 }
@@ -76,6 +80,8 @@ it.each(Object.keys(SUPPORTED_LOCALES))("has the texts of every status in %s", (
     expect(verify.state[state], state).toBeTruthy();
   }
   expect(verify.addedToPage).toContain("{page}");
+  expect(verify.addedLater).toBeTruthy();
+  expect(verify.otherPrograms).toBeTruthy();
 });
 
 describe("a file", () => {
@@ -107,6 +113,29 @@ describe("a file", () => {
     await check("valid", [signature, { ...signature, added_to_page: 2 }]);
 
     expect(text().split(t("verify.addedToPage", { page: 2 }))).toHaveLength(2);
+    expect(text()).toContain(t("verify.addedLater"));
+    const box = document.querySelector('[role="status"]')!;
+    expect(box.className).toContain("yellow");
+    expect(box.className).not.toContain("green");
+  });
+
+  it("keeps the green box for a file without such a signature", async () => {
+    await check("valid", [signature]);
+
+    expect(document.querySelector('[role="status"]')!.className).toContain("green");
+    expect(text()).not.toContain(t("verify.addedLater"));
+  });
+
+  it.each([
+    ["valid", null, true],
+    ["untrusted", null, true],
+    ["untrusted", { status: "completed" }, false],
+    ["modified", null, false],
+    ["unsigned", null, false]
+  ] as const)("tells about other programs: %s, document %o, %s", async (status, own, told) => {
+    await check(status, [], own);
+
+    expect(text().includes(t("verify.otherPrograms"))).toBe(told);
   });
 
   it("explains the seal of this server", async () => {

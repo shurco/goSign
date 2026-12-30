@@ -15,6 +15,7 @@ Other limits you will meet:
 - Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
 - Until the worker has downloaded the Adobe trust lists, the best answer of the PDF verification for a signed file is `untrusted`.
 - The PDF verification trusts more than Adobe Acrobat: Adobe limits some certificate authorities to certain certificate policies, and goSign does not apply these limits. It also does not check whether the certificate of the time service of a signature was revoked.
+- The PDF verification compares what programs find in a file, and does not read the drawing commands of its pages. A PDF that goSign did not make can look different in two programs although its signature is good. The page with the result says so.
 
 The [roadmap](#roadmap) lists what is planned.
 

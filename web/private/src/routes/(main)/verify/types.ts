@@ -16,6 +16,7 @@ export interface FileSignature {
 export interface FileReport {
   status: FileStatus;
   signatures: FileSignature[];
+  document: VerifiedDocument | null; // whose finished file it is, if it is one of this server
 }
 
 export interface VerifiedDocument {

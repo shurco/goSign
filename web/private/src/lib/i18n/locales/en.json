@@ -775,6 +775,8 @@
     "level": "Level",
     "timestamp": "Time stamp of the document",
     "addedToPage": "This signature adds something to page {page}. Earlier signers have not seen it, and it can cover what they signed.",
+    "addedLater": "A later signature adds something to a page. The warning is below, with that signature.",
+    "otherPrograms": "PDF programs may show a file that was not made by goSign in different ways, even if nobody has changed it since it was signed.",
     "document": "Document of this server",
     "documentMissing": "This server has no such document.",
     "completedAt": "Completed",

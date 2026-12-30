@@ -19,11 +19,21 @@
       report.signatures.some((s) => s.issued_here) &&
       report.signatures.every((s) => s.trust === "passed" || s.issued_here)
   );
+  const addedLater = $derived(report.signatures.some((s) => s.added_to_page));
+  const color = $derived(colors[report.status === "valid" && addedLater ? "unconfirmed" : report.status]);
+  // The check knows the bytes. That all programs draw the same from them is only sure for our own files.
+  const mayDiffer = $derived(!report.document && report.status !== "unsigned" && report.status !== "modified");
 </script>
 
-<div role="status" class="rounded border-s-4 p-4 {colors[report.status]}">
+<div role="status" class="rounded border-s-4 p-4 {color}">
   <strong class="block font-medium">{t(`verify.status.${report.status}`)}</strong>
   <p class="mt-2 text-sm">{ownSeal ? t("verify.issuedHere") : t(`verify.status.${report.status}Hint`)}</p>
+  {#if addedLater}
+    <p class="mt-2 text-sm font-medium text-yellow-900">{t("verify.addedLater")}</p>
+  {/if}
+  {#if mayDiffer}
+    <p class="mt-2 text-sm text-gray-600">{t("verify.otherPrograms")}</p>
+  {/if}
 
   <ul class="divide-y divide-gray-300">
     {#each report.signatures as signature, index (index)}
