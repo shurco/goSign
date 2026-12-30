@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -74,17 +75,28 @@ func checkSigner(signer *Signer, event string) error {
 // error. If the deadline has passed, do returns errExpired before it writes anything. Then the
 // document becomes expired, that is stored, and the caller still gets the error.
 func (s *Service) change(ctx context.Context, do func(tx pgx.Tx) (*Document, error)) error {
+	can := readChannels(ctx) // before the transaction, which holds a connection already
 	var refusal error
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		doc, err := do(tx)
+	var doc *Document
+	var skipped int
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+		doc, err = do(tx)
 		if errors.Is(err, errExpired) && doc.Status == DocumentSent {
 			refusal = err
-			return finish(ctx, tx, doc, EventDocumentExpired, entry{At: s.opts.Now(), Actor: actor{Kind: actorSystem}})
+			err = finish(ctx, tx, doc, EventDocumentExpired, entry{At: s.opts.Now(), Actor: actor{Kind: actorSystem}})
 		}
+		if err != nil {
+			return err
+		}
+		skipped, err = announce(ctx, tx, doc, can)
 		return err
 	})
 	if err != nil {
 		return err
+	}
+	if skipped > 0 {
+		logging.Log.Warn().Str("document_id", doc.ID).Str("status", doc.Status).Int("people", skipped).
+			Msg("The document is closed, but people get no message: email or SMS is not configured")
 	}
 	return refusal
 }
@@ -97,8 +109,7 @@ func finish(ctx context.Context, tx pgx.Tx, doc *Document, event string, e entry
 		return err
 	}
 	e.Type, e.SignerID = event, ""
-	_, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e)
-	return err
+	return doc.record(ctx, tx, e)
 }
 
 // invite gives the turn to the signers of the current group who still wait. The entry has the
@@ -116,7 +127,7 @@ func invite(ctx context.Context, tx pgx.Tx, doc *Document, e entry) error {
 		}
 		signer.Status = SignerInvited
 		e.SignerID = signer.ID
-		if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
+		if err := doc.record(ctx, tx, e); err != nil {
 			return err
 		}
 	}

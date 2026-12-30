@@ -46,16 +46,18 @@ func (s *Service) Link(ctx context.Context, p authz.Principal, signerID string, 
 		if err != nil {
 			return err
 		}
-		_, err = appendEvent(ctx, tx, doc.OrganizationID, doc.ID, entry{
+		return doc.record(ctx, tx, entry{
 			Type: EventSignerLinkIssued, SignerID: signer.ID, At: s.opts.Now(), Actor: who, Meta: m,
 		})
-		return err
 	})
 	if err != nil {
 		return "", err
 	}
-	return s.opts.AppURL + "/s/" + token, nil
+	return s.link(token), nil
 }
+
+// link is the address where the signer with this token signs.
+func (s *Service) link(token string) string { return s.opts.AppURL + "/s/" + token }
 
 // currentToken is the token that opens the document now. After a change of the key of the server
 // the old one cannot be calculated again. It works until this function is called and makes a new one.
@@ -103,9 +105,9 @@ func lockSigner(ctx context.Context, tx pgx.Tx, orgID, signerID string) (*Docume
 	if err != nil {
 		return nil, nil, err
 	}
-	i := slices.IndexFunc(doc.Signers, func(signer Signer) bool { return signer.ID == signerID })
-	if i < 0 { // the draft was changed while this transaction was waiting
+	signer := doc.signer(signerID)
+	if signer == nil { // the draft was changed while this transaction was waiting
 		return nil, nil, errNotFound
 	}
-	return doc, &doc.Signers[i], nil
+	return doc, signer, nil
 }

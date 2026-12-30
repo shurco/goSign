@@ -20,6 +20,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -107,6 +108,18 @@ func (d *desk) useMail(port int) {
 	previous := config.Data().AppURL
 	config.Data().AppURL = "https://app.example.com"
 	d.t.Cleanup(func() { config.Data().AppURL = previous })
+}
+
+// onJob registers the handler of a kind of jobs. The app does it in internal/worker/handlers, which
+// this package cannot import.
+func onJob[P any](kind string, run func(ctx context.Context, jobID string, payload P) error) {
+	jobs.Register(kind, func(ctx context.Context, job jobs.Job) error {
+		var payload P
+		if err := json.Unmarshal(job.Payload, &payload); err != nil {
+			return err
+		}
+		return run(ctx, job.ID, payload)
+	})
 }
 
 // ownForm is a form of a document without a template, with one signer "ann".

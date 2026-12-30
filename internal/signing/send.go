@@ -183,7 +183,7 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, p authz.Principal, doc *D
 	if e.Actor, err = loadActor(ctx, tx, p); err != nil {
 		return err
 	}
-	if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
+	if err := doc.record(ctx, tx, e); err != nil {
 		return err
 	}
 	if doc.ExpiresAt != nil {
@@ -191,5 +191,9 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, p authz.Principal, doc *D
 			return err
 		}
 	}
-	return invite(ctx, tx, doc, e)
+	if err := invite(ctx, tx, doc, e); err != nil {
+		return err
+	}
+	_, err = announce(ctx, tx, doc, channels{})
+	return err
 }

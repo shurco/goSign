@@ -90,7 +90,7 @@ func sign(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer, answers
 	}
 	signer.Status = SignerSigned
 	e.Type, e.Data = EventSignerSigned, signedData{ValuesSHA256: hex.EncodeToString(hash[:]), Consent: consent}
-	if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
+	if err := doc.record(ctx, tx, e); err != nil {
 		return err
 	}
 	if doc.currentGroup() == 0 {

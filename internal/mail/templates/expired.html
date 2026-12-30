@@ -1,0 +1,13 @@
+Subject: [[expired.subject]]
+
+{{define "content"}}
+<p>[[greeting]]</p>
+
+<p>[[expired.intro]]</p>
+
+{{if .ExpiresAt}}
+<p>[[expired.deadline]]</p>
+{{end}}
+
+<p>[[document_closed]]</p>
+{{end}}

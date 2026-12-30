@@ -61,7 +61,9 @@
       base: t("settings.templateBase"),
       invitation: t("settings.templateInvitation"),
       reminder: t("settings.templateReminder"),
-      completed: t("settings.templateCompleted")
+      completed: t("settings.templateCompleted"),
+      declined: t("settings.templateDeclined"),
+      expired: t("settings.templateExpired")
     };
     return names[name] || name;
   }
@@ -267,6 +269,8 @@
             <li>{t("settings.variableExpiresAt")}</li>
             <li>{t("settings.variableSenderName")}</li>
             <li>{t("settings.variableCustomMessage")}</li>
+            <li>{t("settings.variableSignerName")}</li>
+            <li>{t("settings.variableReason")}</li>
           </ul>
         </div>
       {/snippet}

@@ -54,8 +54,7 @@ func open(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer, e entry
 	}
 	signer.Status = SignerOpened
 	e.Type = EventSignerOpened
-	_, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e)
-	return err
+	return doc.record(ctx, tx, e)
 }
 
 // Identify stores the name and the email address that the signer has typed. It replaces both as
@@ -78,8 +77,7 @@ func (s *Service) Identify(ctx context.Context, token, name, email string, m Met
 			return err
 		}
 		e.Type, e.Data = EventSignerChanged, changedData{Old: stored, New: typed}
-		_, err = appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e)
-		return err
+		return doc.record(ctx, tx, e)
 	})
 }
 
@@ -118,7 +116,7 @@ func (s *Service) Decline(ctx context.Context, token, reason string, m Meta) err
 		}
 		signer.Status = SignerDeclined
 		e.Type, e.Data = EventSignerDeclined, reasonData{Reason: reason}
-		if _, err := appendEvent(ctx, tx, doc.OrganizationID, doc.ID, e); err != nil {
+		if err := doc.record(ctx, tx, e); err != nil {
 			return err
 		}
 		return finish(ctx, tx, doc, EventDocumentDeclined, e)

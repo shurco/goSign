@@ -29,12 +29,15 @@
   const webhookModalTrigger = getContext<{ value: (() => void) | null }>("webhookModalTrigger");
 
   const availableEvents = [
-    "submission.created",
-    "submission.sent",
-    "submission.completed",
-    "submitter.opened",
-    "submitter.completed",
-    "submitter.declined"
+    "document.created",
+    "document.sent",
+    "document.completed",
+    "document.declined",
+    "document.expired",
+    "document.voided",
+    "signer.opened",
+    "signer.signed",
+    "signer.declined"
   ];
 
   const webhookColumns = $derived.by(() => [

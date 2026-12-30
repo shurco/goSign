@@ -21,6 +21,7 @@ const (
 	KindWebhookEvent   = "webhook.event"
 	KindWebhookDeliver = "webhook.deliver"
 	KindDocumentExpire = "document.expire"
+	KindSigningNotify  = "signing.notify"
 )
 
 // oncePerMinute is for an email that a person asks for: a double click is one request, but who asks
@@ -137,4 +138,12 @@ func (p WebhookDelivery) DedupKey() string { return p.EventID + ":" + p.WebhookI
 // needs a second job.
 type DocumentExpire struct {
 	DocumentID string `json:"document_id"`
+}
+
+// SigningNotify sends a message about a document to a signer, or to the author if SignerID is empty.
+// Template is one of mail.Names, or sms. The link is not here: it lets people in.
+type SigningNotify struct {
+	DocumentID string `json:"document_id"`
+	SignerID   string `json:"signer_id"`
+	Template   string `json:"template"`
 }
