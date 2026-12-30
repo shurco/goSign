@@ -30,6 +30,9 @@ const (
 var (
 	// ErrNotPDF means that there is no result: the file is something else, is damaged or has a password.
 	ErrNotPDF = errors.New("the file cannot be read as a PDF")
+	// ErrAmbiguous means that programs can show different things for the same bytes. Such a file is worth no
+	// signature: Document calls it modified.
+	ErrAmbiguous = errors.New("programs can read the PDF in different ways")
 	// ErrTooLarge means that there is no result, because the file goes over a limit.
 	ErrTooLarge = errors.New("the PDF is too large or too complex to check")
 
@@ -45,8 +48,9 @@ type Options struct {
 	Engine *engine.Engine                // reads and draws the file like the programs that show it
 }
 
-// slots are for the files that are read at the same time: the parser of the library runs without a sandbox.
-var slots = make(chan struct{}, 2)
+// slot is for one file at a time: the parser of the library runs without a sandbox, and beside the memory of
+// PDFium a server of 1 GB has room for one file.
+var slot = make(chan struct{}, 1)
 
 // Document checks all signatures of a file. An error is never a result, not even a bad one.
 func Document(ctx context.Context, data []byte, o Options) (*Report, error) {
@@ -62,32 +66,69 @@ func Document(ctx context.Context, data []byte, o Options) (*Report, error) {
 	if o.Roots == nil {
 		o.Roots = x509.NewCertPool()
 	}
+	var report *Report
+	err := read(ctx, data, func(file *source) (err error) {
+		report, err = file.report(o)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return report, nil
+}
+
+// Sound tells whether a signature over this file can be valid later. The error is ErrAmbiguous if not.
+func Sound(ctx context.Context, data []byte) error {
+	return read(ctx, data, func(file *source) error {
+		if _, err := file.checkWhole(); err != nil {
+			return err
+		}
+		reader, err := file.open(len(data))
+		if err != nil {
+			return err
+		}
+		_, err = pages(reader)
+		return err
+	})
+}
+
+// read lets work read the file when its turn comes, within the limits.
+func read(ctx context.Context, data []byte, work func(*source) error) error {
 	select {
-	case slots <- struct{}{}:
-		defer func() { <-slots }()
+	case slot <- struct{}{}:
+		defer func() { <-slot }()
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return ctx.Err()
 	}
 	limited, cancel := context.WithTimeout(ctx, timeLimit)
 	defer cancel()
 	file := newSource(limited, data)
-	report, err := file.report(o)
-	if file.refused && ctx.Err() == nil {
-		return nil, ErrTooLarge
+	err := file.attempt(work)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case file.refused, limited.Err() != nil: // what was read after that is not a result
+		return ErrTooLarge
+	case errors.Is(err, errDoubt):
+		return ErrAmbiguous
 	}
-	if limited.Err() != nil { // what was read after that is not a result
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+	return err
+}
+
+// attempt lets no panic out: the library has them for damaged files.
+func (s *source) attempt(work func(*source) error) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = ErrNotPDF
 		}
-		return nil, ErrTooLarge
-	}
-	return report, err
+	}()
+	return work(s)
 }
 
 // shownPages is the number of pages in PDFium, or -1 if it cannot open the file.
-func shownPages(ctx context.Context, data []byte, e *engine.Engine) (int, error) {
+func (s *source) shownPages(e *engine.Engine) (int, error) {
 	count := -1
-	err := e.Do(ctx, data, func(doc *engine.Doc) error {
+	err := s.show(e, func(doc *engine.Doc) error {
 		count = doc.Pages()
 		return nil
 	})
@@ -102,19 +143,13 @@ func shownPages(ctx context.Context, data []byte, e *engine.Engine) (int, error)
 	return count, err
 }
 
-// report must not let a panic out: the library has them for damaged files.
-func (s *source) report(o Options) (report *Report, err error) {
-	defer func() {
-		if recover() != nil {
-			report, err = nil, ErrNotPDF
-		}
-	}()
-
+func (s *source) report(o Options) (*Report, error) {
 	hash := sha256.Sum256(s.data)
-	report = &Report{Status: StatusUnsigned, SHA256: hex.EncodeToString(hash[:]), Signatures: []Signature{}}
+	report := &Report{Status: StatusUnsigned, SHA256: hex.EncodeToString(hash[:]), Signatures: []Signature{}}
 	reader, _ := s.open(len(s.data)) // without one the file can still have a signature in an earlier revision
 	var present []pdf.Value
 	if reader != nil {
+		var err error
 		if present, err = signatures(reader); err != nil {
 			return nil, err
 		}
@@ -122,7 +157,7 @@ func (s *source) report(o Options) (report *Report, err error) {
 	if s.refused { // before PDFium works on it for seconds
 		return nil, ErrTooLarge
 	}
-	shown, err := shownPages(s.ctx, s.data, o.Engine)
+	shown, err := s.shownPages(o.Engine)
 	if err != nil {
 		return nil, err
 	}

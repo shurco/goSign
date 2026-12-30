@@ -9,6 +9,7 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/page"
 	"github.com/shurco/gosign/pkg/pdf/preview"
+	"github.com/shurco/gosign/pkg/pdf/verify"
 )
 
 const (
@@ -61,6 +62,11 @@ func (i *Importer) split(ctx context.Context, data []byte) (document, error) {
 	// The source is stored as it is: what a later version reads from its forms and texts, it can read then.
 	normalized, err := page.Normalize(ctx, i.engine, data)
 	if err != nil {
+		return document{}, err
+	}
+	// Damaged pictures and texts stay as they are. The check of the finished file refuses some of them, and
+	// then the document gets no PDF after everybody has signed. So they are refused here.
+	if err := verify.Sound(ctx, normalized); err != nil {
 		return document{}, err
 	}
 	singles, err := page.Split(ctx, i.engine, normalized)

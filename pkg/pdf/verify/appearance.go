@@ -2,6 +2,7 @@ package verify
 
 import (
 	"errors"
+	"runtime/debug"
 	"slices"
 	"time"
 
@@ -20,7 +21,7 @@ const turn = 2 * time.Second
 // parser of its own, so a file that means two things ends here, also in a way that nobody has thought of.
 func (s *source) looksSame(e *engine.Engine, end int, before, after []drawnField) error {
 	for page, left := 0, true; left; {
-		err := e.Do(s.ctx, s.data, func(now *engine.Doc) error {
+		err := s.show(e, func(now *engine.Doc) error {
 			signed, err := now.Open(s.data[:end])
 			if err != nil {
 				return err
@@ -47,6 +48,12 @@ func (s *source) looksSame(e *engine.Engine, end int, before, after []drawnField
 		}
 	}
 	return nil
+}
+
+// show gives the file to PDFium. That needs most of the memory of a server, so what is no longer used goes first.
+func (s *source) show(e *engine.Engine, work func(*engine.Doc) error) error {
+	debug.FreeOSMemory()
+	return e.Do(s.ctx, s.data, work)
 }
 
 func (s *source) samePage(signed, now *engine.Doc, page int, after []drawnField) error {

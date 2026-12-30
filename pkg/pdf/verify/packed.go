@@ -35,8 +35,8 @@ func only(n node) node {
 }
 
 // unpack reads a stream of the file that holds objects or a table. It knows the one way of packing that
-// programs use for them, all others are an error. whole is false if the packed bytes are damaged: then
-// content is what the library sees before it stops.
+// programs use for them, all others are an error. If the packed bytes are damaged, content is what the library
+// sees before it stops. whole tells whether it has complete rows of the predictor.
 func (s *scanner) unpack(stream map[string]node, start int) (content []byte, whole bool, err error) {
 	filter, packed := stream["Filter"]
 	if !packed {
@@ -57,19 +57,16 @@ func (s *scanner) unpack(stream map[string]node, start int) (content []byte, who
 		}
 	}
 
-	reader, damage := zlib.NewReader(bytes.NewReader(s.data[start:]))
-	if damage == nil {
-		content, damage = io.ReadAll(io.LimitReader(reader, maxUnpacked+1))
+	if reader, err := zlib.NewReader(bytes.NewReader(s.data[start:])); err == nil {
+		content, _ = io.ReadAll(io.LimitReader(reader, maxUnpacked+1))
 	}
 	if len(content) > maxUnpacked {
 		return nil, false, ErrTooLarge
 	}
-	whole = damage == nil
-	if columns > 0 {
-		var allRows bool
-		content, allRows = unpredict(content, columns)
-		whole = whole && allRows
+	if columns == 0 {
+		return content, true, nil
 	}
+	content, whole = unpredict(content, columns)
 	return content, whole, nil
 }
 

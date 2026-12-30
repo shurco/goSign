@@ -110,6 +110,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      GOMEMLIMIT: 350MiB # without the 512 MB of PDFium, see resources below
       GOSIGN_HTTP_ADDR: "0.0.0.0:8088"
       # Worker gRPC endpoint (private network only, port is not published).
       # dns:/// + round robin spreads calls across worker replicas
@@ -161,6 +162,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      GOMEMLIMIT: 350MiB # like for the server
       GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
       # The same key for the server and the worker: it encrypts the secrets in the database.
       GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"

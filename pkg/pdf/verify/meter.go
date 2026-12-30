@@ -10,7 +10,7 @@ import (
 // all its revisions together, because each one has a reader of its own. It is also the limit for the bytes
 // of all streams that are unpacked.
 // ponytail: an estimate, only a process of its own with a memory limit would be a hard one.
-const maxParsed = 128 << 20
+const maxParsed = 256 << 20
 
 // weightOfPlace is what the library makes for every number of an object, up to the highest one.
 const weightOfPlace = 64

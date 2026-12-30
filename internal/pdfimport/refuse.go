@@ -8,6 +8,7 @@ import (
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/page"
+	"github.com/shurco/gosign/pkg/pdf/verify"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -48,7 +49,7 @@ func check(info page.Info) error {
 	return nil
 }
 
-// refused is the answer for an error of the engine. Other errors stay as they are.
+// refused is the answer for an error of the engine or of the check. Other errors stay as they are.
 func refused(err error) error {
 	for cause, answer := range map[error]error{
 		engine.ErrEncrypted:     errEncrypted,
@@ -57,6 +58,8 @@ func refused(err error) error {
 		engine.ErrTooLarge:      errTooLarge,
 		engine.ErrTooManyPages:  errTooManyPages,
 		engine.ErrActiveContent: errActiveContent,
+		verify.ErrAmbiguous:     errDamaged,
+		verify.ErrTooLarge:      errDamaged,
 	} {
 		if errors.Is(err, cause) {
 			return answer

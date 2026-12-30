@@ -1,7 +1,9 @@
 package verify
 
 import (
+	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +17,7 @@ import (
 func TestVerify_Ambiguous(t *testing.T) {
 	a := newAuthority(t)
 	signer, clock := a.issue("Alice", nil), a.issue("Clock", testutil.ForTimestamps)
-	const cases = 10
+	const cases = 27
 	if found := len(testpdf.Ambiguous(1)); found != cases {
 		t.Errorf("%d files, want %d", found, cases)
 	}
@@ -49,6 +51,29 @@ func TestVerify_Sound(t *testing.T) {
 			if report := mustCheck(t, signed, a.options(t)); report.Status != StatusValid {
 				t.Errorf("%s, %s: %+v, want valid", name, kind, report)
 			}
+		}
+	}
+}
+
+// What the import of a template accepts has to pass the check of the finished file too.
+func TestSound_Large(t *testing.T) {
+	file := testpdf.File{
+		Catalog: "/Outlines 4 0 R", Pages: []testpdf.Page{{W: 612, H: 792}},
+		Objects: slices.Concat([]string{"[" + strings.Repeat("0 ", 250_000) + "]"}, slices.Repeat([]string{"null"}, 210_000)),
+	}.Build()
+	if err := Sound(t.Context(), file); err != nil {
+		t.Errorf("many values and objects: %v, want nil", err)
+	}
+}
+
+// A signature writes a new end. These are ends that somebody signs with a program of his own.
+func TestSound_LastMark(t *testing.T) {
+	file := testpdf.Sound()["updates"]
+	for name, end := range map[string]string{
+		"a comment like the last mark": "%startxref 9\n", "a mark too far away": strings.Repeat(" ", markWindow),
+	} {
+		if err := Sound(t.Context(), append(bytes.Clone(file), end...)); !errors.Is(err, ErrAmbiguous) {
+			t.Errorf("%s: %v, want %v", name, err, ErrAmbiguous)
 		}
 	}
 }

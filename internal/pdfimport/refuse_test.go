@@ -24,16 +24,21 @@ func TestImport_Rejects(t *testing.T) {
 	templates, rows, onDisk := b.stored()
 
 	script := "<< /S /JavaScript /JS (app.alert\\(1\\)) >>"
+	damaged := testpdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter /ASCIIHexDecode", "30g30>")
 	form := testpdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /OpenAction 5 0 R", "0 0 5 5 re f")
 	for name, tc := range map[string]struct {
 		data []byte
 		code string
 	}{
-		"encrypted":  {onePage("", testpdf.File{Trailer: "/ID [<00> <00>] /Encrypt << /Filter /Adobe.PubSec /V 1 >>"}), "pdf_encrypted"},
-		"signed":     {signedFile(), "pdf_signed"},
-		"XFA":        {onePage("", testpdf.File{Catalog: "/AcroForm << /Fields [] /XFA 4 0 R >>", Objects: []string{testpdf.Stream("", "<xdp/>")}}), "pdf_xfa"},
-		"damaged":    {[]byte("no PDF"), "pdf_damaged"},
-		"empty":      {nil, "pdf_damaged"},
+		"encrypted": {onePage("", testpdf.File{Trailer: "/ID [<00> <00>] /Encrypt << /Filter /Adobe.PubSec /V 1 >>"}), "pdf_encrypted"},
+		"signed":    {signedFile(), "pdf_signed"},
+		"XFA":       {onePage("", testpdf.File{Catalog: "/AcroForm << /Fields [] /XFA 4 0 R >>", Objects: []string{testpdf.Stream("", "<xdp/>")}}), "pdf_xfa"},
+		"damaged":   {[]byte("no PDF"), "pdf_damaged"},
+		"empty":     {nil, "pdf_damaged"},
+		"damaged content": {testpdf.File{
+			Objects: []string{damaged},
+			Pages:   []testpdf.Page{{W: 612, H: 792, Extra: "/Resources << /XObject << /X 4 0 R >> >>", Content: "/X Do"}},
+		}.Build(), "pdf_damaged"},
 		"too large":  {make([]byte, engine.Defaults.MaxBytes+1), "pdf_too_large"},
 		"501 pages":  {testpdf.Build(slices.Repeat([]testpdf.Page{{W: 100, H: 100}}, 501)...), "pdf_too_many_pages"},
 		"lost value": {testpdf.Form(testpdf.Field{Entries: "/FT /Tx /T (name) /V (JOHN)"}).Build(), "pdf_value_without_appearance"},

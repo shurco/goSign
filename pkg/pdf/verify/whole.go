@@ -15,6 +15,9 @@ type whole struct {
 type walk struct {
 	*chain
 	whole
+	mark     int // the place of the last end mark
+	numbered int // objects, with the tables that are one
+	trailers int // of the other tables
 }
 
 // checkWhole tells whether every program finds the same objects in the file.
@@ -42,7 +45,7 @@ func (s *source) readWhole() (*whole, error) {
 	}
 	w := walk{chain: chain}
 	w.pos = 0
-	ended, tables, first := false, 0, true
+	ended, first, listed := false, true, len(w.tables)+len(w.objects)
 	for w.space(); w.pos < len(w.data); w.space() {
 		if err := s.ctx.Err(); err != nil {
 			return nil, err
@@ -52,10 +55,14 @@ func (s *source) readWhole() (*whole, error) {
 		switch {
 		case ended:
 			err = w.checkEnd()
+		case isTable && bytes.HasPrefix(w.rest(), []byte("xref")):
+			w.pos = end
+			w.trailers++
 		case isTable:
 			w.pos = end
-			tables++
+			w.numbered++
 		default:
+			w.numbered++
 			var object writtenObject
 			if object, err = w.nextObject(); err == nil && first {
 				first, err = false, w.readLength(object)
@@ -65,14 +72,15 @@ func (s *source) readWhole() (*whole, error) {
 			return nil, err
 		}
 	}
-	if !ended || tables < len(w.tables) || len(w.objects) > 0 || len(w.members) > 0 {
+	if !ended || w.trailers+w.numbered < listed || len(w.members) > 0 {
 		return nil, errDoubt
 	}
-	return &w.whole, nil
+	return &w.whole, w.checkSearch()
 }
 
 // checkEnd reads the end of a revision. The first one of a linearized file has 0 for its table.
 func (w *walk) checkEnd() error {
+	w.mark = w.pos
 	found, err := w.match(tableEnd)
 	if err != nil {
 		return err
@@ -112,14 +120,14 @@ func (w *walk) nextObject() (writtenObject, error) {
 	if written.number != object.number {
 		return writtenObject{}, errDoubt
 	}
+	if w.isStream(written, "XRef") {
+		return writtenObject{}, errDoubt // a table that no other one leads to
+	}
 	if w.current[object.number] != object {
 		return written, nil // nothing leads to it any more
 	}
-	if w.hidden[object.number] && !w.isObjectStream(written) {
+	if w.hidden[object.number] && !w.isStream(written, "ObjStm") {
 		return writtenObject{}, errDoubt
-	}
-	if _, elsewhere := written.entries["F"]; elsewhere && written.content > 0 {
-		return writtenObject{}, errDoubt // the data is in another file, which nobody signed
 	}
 	if members := w.members[object.number]; len(members) > 0 {
 		if err := w.checkMembers(written, members); err != nil {
@@ -139,7 +147,7 @@ func (w *walk) nextObject() (writtenObject, error) {
 
 // checkMembers wants the listed objects in the stream. It can have more, which had a newer version since.
 func (w *walk) checkMembers(stream writtenObject, listed []listedObject) error {
-	if !w.isObjectStream(stream) {
+	if !w.isStream(stream, "ObjStm") {
 		return errDoubt
 	}
 	members, err := w.packed(stream)

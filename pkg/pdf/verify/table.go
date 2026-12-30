@@ -93,6 +93,9 @@ func (r *revision) readEntries() error {
 			if entry[2][0] == 'f' {
 				kind = 0
 			}
+			if kind == 0 && first == 1 && i == 0 {
+				return errDoubt // some programs then count from 0, and all numbers in the section are other ones
+			}
 			offset, _ := strconv.Atoi(string(entry[0]))
 			generation, _ := strconv.Atoi(string(entry[1]))
 			if err := r.list(kind, first+i, offset, generation); err != nil {
@@ -142,7 +145,7 @@ var (
 	tableStreamKeys  = []string{"Type", "Size", "W", "Index", "Prev", "Root", "Info", "ID", "Length", "Filter", "DecodeParms"}
 )
 
-// unpackStrictly is unpack for an update: with a single way to write and to read the stream.
+// unpackStrictly is unpack with a single way to write the stream. checkContent has seen that nothing is damaged.
 func (r *revision) unpackStrictly(object writtenObject, keys []string) ([]byte, error) {
 	stream := object.entries
 	for key := range stream {
@@ -237,7 +240,7 @@ func number(bytes []byte) int {
 // list adds an entry. Kind 0 is a free object, 1 an object at an offset with a generation, 2 one in an
 // object stream with its place there.
 func (r *revision) list(kind, id, second, third int) error {
-	if r.entries++; r.entries > maxObjects {
+	if r.entries++; r.entries > maxEntries {
 		return ErrTooLarge
 	}
 	object := listedObject{number: uint32(id)}
