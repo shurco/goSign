@@ -113,7 +113,6 @@
   let agreed = $state(false);
   let formData = $state<Record<string, any>>({});
   let fieldErrors = $state<Record<string, string>>({});
-  let currentFieldIndex = $state(0);
   /** Single expanded form block (only this field shows input). Null = all collapsed. */
   let expandedFieldId = $state<string | null>(null);
   /** Signature IDs for fields with "with_signature_id" (generated when value is set). */
@@ -176,6 +175,9 @@
     });
   });
 
+  /** The place of the open field. -1 if none is open or an answer has just hidden it. */
+  const currentFieldIndex = $derived(visibleFields.findIndex((f) => f.id === expandedFieldId));
+
   const filledFieldIds = $derived.by(() => {
     void formData;
     void fieldStates;
@@ -225,7 +227,12 @@
     }).length;
   });
 
-  const isFormValid = $derived(completedFieldsCount === visibleFields.length && Object.keys(fieldErrors).length === 0);
+  /** An error outlives the change that hides or disables its field, and the signer cannot correct it there. */
+  function hasError(field: Field): boolean {
+    return !!fieldErrors[field.id] && !fieldStates[field.id]?.disabled;
+  }
+
+  const isFormValid = $derived(completedFieldsCount === visibleFields.length && !visibleFields.some(hasError));
 
   // Sort documents by schema order (same as editor)
   const sortedDocuments = $derived.by(() => {
@@ -397,7 +404,6 @@
       const firstUnfilled = visibleFields.find((f) => !isFieldFilled(f));
       if (firstUnfilled) {
         expandedFieldId = firstUnfilled.id;
-        currentFieldIndex = visibleFields.findIndex((f) => f.id === firstUnfilled.id);
         scrollToFieldOnDocument(firstUnfilled.id);
       }
     }
@@ -827,10 +833,6 @@
       return;
     }
     expandedFieldId = fieldId;
-    const idx = visibleFields.findIndex((f) => f.id === fieldId);
-    if (idx >= 0) {
-      currentFieldIndex = idx;
-    }
     clearAllFieldHighlights();
     const docEl = document.querySelector(`[data-field-id="${fieldId}"].doc-field-overlay`);
 
@@ -866,7 +868,6 @@
     if (idx < 0) {
       return;
     }
-    currentFieldIndex = idx;
     const field = visibleFields[idx];
     if (field) {
       scrollToField(field.id);
@@ -878,7 +879,6 @@
     if (idx < 0) {
       return;
     }
-    currentFieldIndex = idx;
     const field = visibleFields[idx];
     if (field) {
       scrollToField(field.id);
@@ -927,8 +927,8 @@
   }
 
   function validateField(field: Field): void {
-    // Readonly fields carry template defaults and are not user-editable
-    if ((field as any).readonly) {
+    // Readonly fields carry template defaults and are not user-editable, the server ignores disabled ones
+    if ((field as any).readonly || fieldStates[field.id]?.disabled) {
       return;
     }
 
@@ -1006,7 +1006,7 @@
       }
     }
     submitError = [refusal.message, ...Object.values(faults)].join(" ");
-    const first = visibleFields.find((field) => fieldErrors[field.id]);
+    const first = visibleFields.find(hasError);
     if (first) {
       scrollToField(first.id);
     }
