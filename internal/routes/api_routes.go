@@ -7,6 +7,7 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/handlers/api"
+	"github.com/shurco/gosign/internal/handlers/legacy"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/middleware"
 )
@@ -16,7 +17,7 @@ type APIHandlers struct {
 	Documents      *api.DocumentHandler
 	Submissions    *api.SubmissionHandler
 	Submitters     *api.SubmitterHandler
-	SigningLinks   *api.SigningLinkHandler
+	SigningLinks   *legacy.SigningLinkHandler
 	Templates      *api.TemplateHandler
 	Webhooks       *api.WebhookHandler
 	Settings       *api.SettingsHandler
@@ -31,7 +32,7 @@ type APIHandlers struct {
 	I18n           *api.I18nHandler
 	Branding       *api.BrandingHandler
 	EmailTemplates *api.EmailTemplateHandler
-	PublicSigning  *public.PublicSigningHandler
+	PublicSigning  *legacy.SignHandler
 	Sign           *public.SignHandler
 	Embed          *public.EmbedHandler
 }
@@ -95,7 +96,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Public signer-facing API (no authentication)
 	signerPages := perClient("signer", 60, time.Minute)
 	if handlers.PublicSigning != nil {
-		publicAPI := v1.Group("/public", signerPages)
+		publicAPI := v1.Group("/public", public.KeepPrivate, signerPages)
 		handlers.PublicSigning.RegisterRoutes(publicAPI)
 	}
 	if handlers.Sign != nil {
@@ -139,7 +140,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Submissions.RegisterRoutes(protected("/submissions"))
 	}
 
-	// Direct signing links (protected; creates submission without email sending)
+	// The old addresses of /documents (protected)
 	if handlers.SigningLinks != nil {
 		signingLinks := protected("/signing-links")
 		read := authz.Require(authz.DocumentRead)

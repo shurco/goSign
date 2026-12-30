@@ -139,20 +139,13 @@ func TestTemplateQueries_ForeignOrg(t *testing.T) {
 	if err := q.CreateTemplateFolder(t.Context(), owner, folder); err != nil {
 		t.Fatalf("create folder: %v", err)
 	}
-	template, document, blob := newTemplate(t, q, owner, ""), uuid.NewString(), uuid.NewString()
-	err := NewSubmissionRepository(pool).CreateSubmission(t.Context(), owner, &models.Submission{
-		ID: document, TemplateID: template, CreatedAt: time.Now(), UpdatedAt: time.Now(),
-	})
-	if err != nil {
-		t.Fatalf("create document: %v", err)
-	}
+	template, blob := newTemplate(t, q, owner, ""), uuid.NewString()
 	if err := q.CreateStorageBlob(t.Context(), blob, "0.jpg", "image/jpeg", 1, nil); err != nil {
 		t.Fatalf("create blob: %v", err)
 	}
 
 	calls := map[string]func(orgID string) error{
-		"Template":              func(orgID string) error { _, err := q.Template(t.Context(), orgID, template); return err },
-		"TemplateForSubmission": func(orgID string) error { _, err := q.TemplateForSubmission(t.Context(), orgID, document); return err },
+		"Template": func(orgID string) error { _, err := q.Template(t.Context(), orgID, template); return err },
 		"UpdateTemplatePatch": func(orgID string) error {
 			return q.UpdateTemplatePatch(t.Context(), orgID, template, TemplateUpdatePatch{Name: new("Renamed")})
 		},

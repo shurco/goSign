@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import { slide } from "svelte/transition";
   import { t } from "@/i18n/index.svelte";
   import FieldInput from "@/components/common/FieldInput.svelte";
@@ -35,6 +35,8 @@
     onBlur?: (field: Field) => void;
     onReset?: () => void;
     onSubmit?: () => void;
+    /** Stands above the buttons. */
+    children?: Snippet;
   }
 
   let {
@@ -63,7 +65,8 @@
     onFieldSelect,
     onBlur,
     onReset,
-    onSubmit
+    onSubmit,
+    children
   }: Props = $props();
 
   let drawerEl = $state<HTMLElement | null>(null);
@@ -175,6 +178,8 @@
             {/if}
           </div>
         {/if}
+
+        {@render children?.()}
 
         <!-- Action bar: compact, always visible -->
         <div

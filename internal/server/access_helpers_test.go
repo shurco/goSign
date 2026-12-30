@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -30,8 +31,13 @@ type accessApp struct {
 	pool *pgxpool.Pool
 }
 
+// newAccessApp keeps its files in a temporary folder, the one of useDataDir if the test has called it.
 func newAccessApp(t *testing.T) accessApp {
 	t.Helper()
+
+	if os.Getenv("GOSIGN_DATA_DIR") == "" {
+		useDataDir(t)
+	}
 
 	d := testDeps(t)
 	return accessApp{App: newApp(d), pool: d.pool}

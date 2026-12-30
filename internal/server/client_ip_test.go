@@ -56,6 +56,7 @@ func TestClientIP(t *testing.T) {
 		{"IPv4 in IPv6, two proxies", []string{nginx, outer}, []string{"6.6.6.6, 203.0.113.9, ::ffff:198.51.100.7"}, "203.0.113.9"},
 	}
 
+	useFixturePages(t)
 	d := testDeps(t)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -77,7 +78,7 @@ func TestClientIP(t *testing.T) {
 
 			var got string
 			err := app.pool.QueryRow(t.Context(), `
-				SELECT host(ip) FROM event WHERE type = 'submitter.opened' AND resource_id = $1
+				SELECT body->>'ip' FROM document_event WHERE type = 'signer.opened' AND document_id = $1
 			`, doc.ID).Scan(&got)
 			if err != nil || got != tt.want {
 				t.Errorf("address in the history = %q, %v, want %q", got, err, tt.want)

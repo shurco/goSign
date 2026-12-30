@@ -11,6 +11,7 @@ import (
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/handlers/api"
+	"github.com/shurco/gosign/internal/handlers/legacy"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/middleware"
@@ -106,12 +107,14 @@ func newApp(d deps) *fiber.App {
 	// Initialize email template queries
 	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: d.pool}
 
+	signHandler := public.NewSignHandler(signingService, completedDoc, geoLocator)
+
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
 		Documents:      api.NewDocumentHandler(signingService, documentQueries, completedDoc),
 		Submissions:    api.NewSubmissionHandler(submissionRepo, submissionService),
 		Submitters:     api.NewSubmitterHandler(submissionRepo, submissionService),
-		SigningLinks:   api.NewSigningLinkHandler(d.pool, templateQueries, completedDoc),
+		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, completedDoc),
 		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
@@ -126,8 +129,8 @@ func newApp(d deps) *fiber.App {
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  public.NewPublicSigningHandler(d.pool, templateQueries, completedDoc, geoLocator),
-		Sign:           public.NewSignHandler(signingService, completedDoc, geoLocator),
+		PublicSigning:  legacy.NewSignHandler(signingService, signHandler),
+		Sign:           signHandler,
 		Embed:          public.NewEmbedHandler(signingService),
 	}
 

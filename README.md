@@ -327,7 +327,7 @@ These answers changed:
 | `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
-| Signing, declining or `update` of a submission that is finished for this signer | 409 |
+| Signing, declining or `update` of a submission that is finished for this signer | 409. The same `complete` sent twice gives 200 |
 | `POST /v1/submissions/bulk` | Emails everybody with an address, without `signing_mode`. A missing name or an address that is not valid gives 400 for the whole list, and the message names the row, counted from 0. `failed_rows` has the rows for which no submission was created |
 | `POST /v1/submissions/send`, `/v1/submissions/bulk` and `/v1/submitters/resend` | 503 while email is not configured. `send` and `resend` give 409 if nobody to be emailed has an address, and 409 `document_closed` if the submission is completed, declined, expired or cancelled, or if the signer of a `resend` has completed. A second email to the same signer goes out after a minute at the earliest |
 | `GET /v1/public/sign/:slug` of a finished or declined submission | Only the names, the status, the dates and the address of the finished document |
@@ -636,7 +636,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/v1/signing-links` | List the submissions of the organization with their links |
-| POST | `/v1/signing-links` | Create a submission and one link per signer |
+| POST | `/v1/signing-links` | Create a submission and one link per signer. If email is configured, signers with an address get the link by email when it is their turn |
 | GET | `/v1/signing-links/:submission_id` | Status and event history |
 | GET | `/v1/signing-links/:submission_id/document` | Download the finished document |
 | GET | `/v1/submissions/:id` | One submission |
@@ -663,10 +663,10 @@ The links of `/v1/signing-links` use these:
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/public/sign/:slug` | Document and signer data. Of a finished or declined one only the names, the status, the dates and the address of the finished document |
-| POST | `/v1/public/sign/:slug/open` | Mark the document as opened. Changes nothing once it is finished, declined or expired |
+| GET | `/v1/public/sign/:slug` | Document, signer data and the text of the consent. Of a finished or declined one only the names, the status, the dates and the address of the finished document. 409 `not_your_turn` while others have to sign first, 410 `expired` or `voided` |
+| POST | `/v1/public/sign/:slug/open` | Mark the document as opened. 409 or 410 if the signer cannot sign it now |
 | POST | `/v1/public/sign/:slug/update` | Set a missing name and email. Sends an email with the signing link if email is configured. |
-| POST | `/v1/public/sign/:slug/complete` | Submit the fields |
+| POST | `/v1/public/sign/:slug/complete` | Sign: `fields` with the answers and `consent` with the `version` and `locale` of the text that the signer agreed to |
 | POST | `/v1/public/sign/:slug/decline` | Decline to sign |
 | GET | `/v1/public/sign/:slug/document` | Finished document |
 

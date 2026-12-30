@@ -186,7 +186,14 @@
     "fillAllCells": "Preencha todas as células com um caractere em cada uma",
     "invalidFormat": "Formato inválido",
     "setToday": "Hoje",
-    "submissionNotFound": "Envio não encontrado",
+    "errors": {
+      "not_found": "Envio não encontrado",
+      "not_your_turn": "Ainda não é a sua vez: outras pessoas assinam este documento primeiro. Abra o link mais tarde.",
+      "expired": "O prazo deste documento terminou. Peça um novo ao remetente.",
+      "voided": "O remetente retirou este documento.",
+      "consent_required": "Aceite assinar o documento eletronicamente.",
+      "fields_invalid": "Algumas respostas estão em falta ou incorretas."
+    },
     "submitFailed": "Falha ao enviar",
     "declineFailed": "Falha ao recusar",
     "copyAllLinks": "Copiar todos os links",

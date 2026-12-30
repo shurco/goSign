@@ -311,23 +311,6 @@ func TestAttachFile_SaveSchema(t *testing.T) {
 	app.assert(t, member, http.MethodPut, "/v1/templates/"+id, schemaBody(ids...), http.StatusOK, "")
 }
 
-// Old documents can belong to another organization than their template, which may be archived.
-func TestPublicSign_ForeignTemplate(t *testing.T) {
-	app := newAccessApp(t)
-	document, slug := uuid.NewString(), uuid.NewString()
-	app.exec(t, `
-		INSERT INTO submission (id, template_id, organization_id, slug, source, submitters_order)
-		VALUES ($1, $2, $3, gen_random_uuid(), 'api', '0')
-	`, document, fixtureTemplate, testutil.User1.OrganizationID)
-	app.exec(t, `INSERT INTO submitter (submission_id, name, slug) VALUES ($1, 'Signer', $2)`, document, slug)
-	app.exec(t, `UPDATE template SET archived_at = now() WHERE id = $1`, fixtureTemplate)
-
-	got := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug, "")
-	if got.status != http.StatusOK || !strings.Contains(got.body, "Example Template") || !strings.Contains(got.body, fixtureAttachment) {
-		t.Errorf("signer: %d %s, want the document", got.status, got.body)
-	}
-}
-
 func TestTemplates_Archived(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")

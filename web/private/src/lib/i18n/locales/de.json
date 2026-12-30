@@ -186,7 +186,14 @@
     "fillAllCells": "Füllen Sie alle Zellen mit jeweils einem Zeichen aus",
     "invalidFormat": "Ungültiges Format",
     "setToday": "Heute",
-    "submissionNotFound": "Einreichung nicht gefunden",
+    "errors": {
+      "not_found": "Einreichung nicht gefunden",
+      "not_your_turn": "Sie sind noch nicht an der Reihe: Zuerst unterschreiben andere dieses Dokument. Öffnen Sie den Link später noch einmal.",
+      "expired": "Die Frist für dieses Dokument ist abgelaufen. Bitten Sie den Absender um ein neues.",
+      "voided": "Der Absender hat dieses Dokument zurückgezogen.",
+      "consent_required": "Stimmen Sie zu, das Dokument elektronisch zu unterschreiben.",
+      "fields_invalid": "Einige Angaben fehlen oder sind falsch."
+    },
     "submitFailed": "Senden fehlgeschlagen",
     "declineFailed": "Ablehnen fehlgeschlagen",
     "links": "Unterschriftslinks",

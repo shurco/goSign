@@ -19,24 +19,6 @@ type TemplateQueries struct {
 // Template returns a template of the organization that is not archived.
 // Like every query here, it gives pgx.ErrNoRows if the organization has no such object.
 func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*models.Template, error) {
-	return q.loadTemplate(ctx, `
-		FROM "template"
-		WHERE "template"."id" = $1 AND "template"."organization_id" = $2 AND "template"."archived_at" IS NULL
-	`, id, orgID)
-}
-
-// TemplateForSubmission returns the template of a document of the organization. The template
-// itself may be archived or belong to another organization, as in documents from before the tenants.
-func (q *TemplateQueries) TemplateForSubmission(ctx context.Context, orgID, submissionID string) (*models.Template, error) {
-	return q.loadTemplate(ctx, `
-		FROM "submission"
-		JOIN "template" ON "template"."id" = "submission"."template_id"
-		WHERE "submission"."id" = $1 AND "submission"."organization_id" = $2
-	`, submissionID, orgID)
-}
-
-// loadTemplate reads the template that the FROM and WHERE parts of a query choose.
-func (q *TemplateQueries) loadTemplate(ctx context.Context, source string, args ...any) (*models.Template, error) {
 	template := &models.Template{}
 
 	// template info
@@ -52,9 +34,11 @@ func (q *TemplateQueries) loadTemplate(ctx context.Context, source string, args 
 			"template"."schema",
 			"template"."created_at",
 			"template"."updated_at"
-	` + source
+		FROM "template"
+		WHERE "template"."id" = $1 AND "template"."organization_id" = $2 AND "template"."archived_at" IS NULL
+	`
 	var folderID sql.NullString
-	err := q.QueryRow(ctx, query, args...).Scan(
+	err := q.QueryRow(ctx, query, id, orgID).Scan(
 		&template.ID,
 		&template.OrganizationID,
 		&template.Slug,

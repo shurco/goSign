@@ -54,7 +54,8 @@ SELECT '{organization}', email, encode(sha256(split_part(email, '@', 1)::bytea),
 FROM "user" WHERE email LIKE '%-{mark}@example.com';
 INSERT INTO template_folder (id, name, organization_id) VALUES ('{folder}', 'Folder {mark}', '{organization}');
 INSERT INTO template (id, slug, name, schema, fields, submitters, source, organization_id)
-VALUES ('{template}', '{template}', 'Template {mark}', '[]', '[]', '[{"id":"{signer}","name":"First"}]', 'web', '{organization}');
+VALUES ('{template}', '{template}', 'Template {mark}', '[{"attachment_id":"{page}","name":"Page"}]', '[{"id":"name","type":"text","name":"Name",
+	"submitter_id":"{signer}","areas":[{"attachment_id":"{page}","w":0.1,"h":0.1}]}]', '[{"id":"{signer}","name":"First"}]', 'web', '{organization}');
 INSERT INTO template_favorite (template_id, user_id) SELECT '{template}', user_id FROM organization_member WHERE organization_id = '{organization}';
 INSERT INTO storage_blob (id, filename, byte_size) VALUES ('{blob}', '{mark}.jpg', 1);
 INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
