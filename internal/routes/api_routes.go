@@ -21,6 +21,7 @@ type APIHandlers struct {
 	Settings       *api.SettingsHandler
 	Jobs           *api.JobHandler
 	APIKeys        *api.APIKeyHandler
+	SigningKeys    *api.SigningKeyHandler
 	Stats          *api.StatsHandler
 	Events         *api.EventHandler
 	Files          *api.FileHandler
@@ -180,6 +181,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	settings := strict("/settings")
 	if handlers.APIKeys != nil {
 		handlers.APIKeys.RegisterRoutes(settings.Group("/api"))
+	}
+	if handlers.SigningKeys != nil {
+		handlers.SigningKeys.RegisterRoutes(settings.Group("/signing-keys"))
 	}
 	if handlers.Webhooks != nil {
 		handlers.Webhooks.RegisterRoutes(settings.Group("/webhooks"))

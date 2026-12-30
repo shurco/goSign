@@ -38,9 +38,10 @@ var noOrganization = map[string][]string{
 	"finds the organization of a user": {
 		"UserQueries.ResolveSession",
 	},
-	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
-	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
-	"the signature of the address is the proof":  {"FileQueries.PublicPicture"},
+	"makes the organization":                           {"OrganizationQueries.CreateOrganization"},
+	"the hash of the key gives the organization":       {"APIKeyRepository.GetByKeyHash"},
+	"the signature of the address is the proof":        {"FileQueries.PublicPicture"},
+	"a certificate of any organization of this server": {"SigningKeyQueries.HasFingerprint"},
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",

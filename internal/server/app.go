@@ -15,6 +15,7 @@ import (
 	"github.com/shurco/gosign/internal/routes"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
+	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/appdir"
@@ -99,6 +100,7 @@ func newApp(d deps) *fiber.App {
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
+		SigningKeys:    api.NewSigningKeyHandler(sealing.NewKeys(d.pool, nil)),
 		Stats:          api.NewStatsHandler(documentQueries),
 		Events:         api.NewEventHandler(documentQueries),
 		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool)),

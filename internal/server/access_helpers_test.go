@@ -68,6 +68,14 @@ func (a accessApp) asKey(t *testing.T, orgID string) auth {
 	return auth{"X-API-Key", key}
 }
 
+// contentType knows the forms of keyForm. JSON never begins so.
+func contentType(body string) string {
+	if strings.HasPrefix(body, "--"+formBoundary) {
+		return "multipart/form-data; boundary=" + formBoundary
+	}
+	return "application/json"
+}
+
 type answer struct {
 	status int
 	header http.Header
@@ -81,7 +89,7 @@ func (a accessApp) send(t *testing.T, sender auth, method, path, body string, he
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.URL.Opaque, _, _ = strings.Cut(path, "?") // sends the bytes of the path as they are
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType(body))
 	if sender.name != "" {
 		req.Header.Set(sender.name, sender.value)
 	}

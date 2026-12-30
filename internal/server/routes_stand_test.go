@@ -30,7 +30,7 @@ type stand struct {
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "blob", "job", "draft",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "blob", "job", "draft", "signing",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
 }
 
@@ -76,6 +76,8 @@ INSERT INTO document_event (document_id, organization_id, seq, type, at, body, p
 SELECT id, organization_id, 1, 'document.created', now(), '{"actor":{"name":"Owner {mark}"}}', '\x00', '\x00'
 FROM document WHERE organization_id = '{organization}';
 INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'));
+INSERT INTO signing_key (id, organization_id, kind, name, cert_der, private_key, fingerprint, not_before, not_after, active)
+VALUES ('{signing}', '{organization}', 'imported', 'Key {mark}', '{certificate}', 'encrypted', '{mark}', now(), now() + interval '1 year', true);
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
@@ -134,6 +136,10 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return totpCode(t, standTOTP)
 		case "pdf":
 			return s.pdf
+		case "certificate": // as PostgreSQL reads bytes
+			return fmt.Sprintf(`\x%x`, standCert().Raw)
+		case "keyfile":
+			return keyForm(t, standCert(), "Key "+s.mark)
 		default:
 			if !slices.Contains(standObjects, name) {
 				t.Fatalf("%s is not an object of the stand", found)
