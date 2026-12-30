@@ -1,29 +1,33 @@
 // Small reusable file helpers (browser-side)
 
 import { t } from "@/i18n/index.svelte";
+import { ApiError } from "@/services/api";
 import { apiUrl } from "@/services/api-base";
 import { fetchWithAuth } from "@/utils/auth";
 
-/**
- * Convert a File into base64 payload (WITHOUT data URL prefix).
- * Example: "JVBERi0xLjcKJc..." for PDFs.
- */
-export async function fileToBase64Payload(file: File): Promise<string> {
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const result = reader.result as string;
-        const parts = result.split(",");
-        // readAsDataURL returns "data:<mime>;base64,<payload>"
-        resolve(parts.length > 1 ? parts[1] : "");
-      } catch (err) {
-        reject(err);
-      }
-    };
-    reader.onerror = () => reject(new Error("Failed to read file"));
-    reader.readAsDataURL(file);
-  });
+/** The body of an upload of a PDF file. */
+export function pdfForm(file: File, fields: Record<string, string>): FormData {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    form.append(name, value);
+  }
+  form.append("file", file);
+  return form;
+}
+
+/** Why the server has refused a PDF file, in the language of the user. */
+export function uploadErrorText(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.code?.startsWith("pdf_")) {
+    return t(`templates.pdfErrors.${error.code}`, { field: error.data?.field });
+  }
+  return (error as Error | undefined)?.message || fallback;
+}
+
+/** Tells what an imported file has lost or may show wrong. */
+export function alertUploadWarnings(warnings: string[] | undefined): void {
+  if (warnings?.length) {
+    alert(warnings.map((warning) => t(`templates.pdfWarnings.${warning}`)).join("\n"));
+  }
 }
 
 /**

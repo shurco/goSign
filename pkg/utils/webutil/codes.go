@@ -58,6 +58,17 @@ const (
 	CodeCertNotYetValid         = "certificate_not_yet_valid"
 	CodeCertNotForSigning       = "certificate_not_for_signing"
 	CodeRateLimited             = "rate_limited"
+
+	// Refusals of an uploaded PDF.
+	CodePDFEncrypted              = "pdf_encrypted"
+	CodePDFSigned                 = "pdf_signed"
+	CodePDFXFA                    = "pdf_xfa"
+	CodePDFDamaged                = "pdf_damaged"
+	CodePDFTooLarge               = "pdf_too_large"
+	CodePDFTooManyPages           = "pdf_too_many_pages"
+	CodePDFValueWithoutAppearance = "pdf_value_without_appearance" // data.field has the name of the field
+	CodePDFActiveContent          = "pdf_active_content"
+	CodePDFHiddenLayers           = "pdf_hidden_layers"
 )
 
 // statusCode is the code of an error answer for which no code was chosen.

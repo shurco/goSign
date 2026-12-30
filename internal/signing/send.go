@@ -6,9 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 	"strings"
 
@@ -17,6 +15,7 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -64,21 +63,14 @@ func (s *Service) Send(ctx context.Context, p authz.Principal, docID string, m M
 }
 
 // prepare does what must not happen in a transaction: it checks the draft, the settings of the
-// mail and the files. It returns the form with the hashes of its pages.
+// mail and the pages. It returns the form with the hashes of its pages.
 func (s *Service) prepare(ctx context.Context, draft *Document, form docform.Form) (docform.Form, error) {
 	problems := s.problems(draft, form)
-	form.Pages = slices.Clone(form.Pages)
-	for i := range form.Pages {
-		hash, err := s.pageHash(ctx, draft, form.Pages[i].FileID)
-		if errors.Is(err, fs.ErrNotExist) {
-			problems = append(problems, docform.Problem{Message: fmt.Sprintf("The file of page %d is missing", i+1)})
-			continue
-		}
-		if err != nil {
-			return docform.Form{}, fmt.Errorf("signing: hash page %d: %w", i+1, err)
-		}
-		form.Pages[i].SHA256 = hex.EncodeToString(hash)
+	pageProblems, err := s.hashPages(ctx, draft.OrganizationID, &form)
+	if err != nil {
+		return docform.Form{}, err
 	}
+	problems = append(problems, pageProblems...)
 	if len(problems) > 0 {
 		return docform.Form{}, problemsError(problems)
 	}
@@ -90,19 +82,38 @@ func (s *Service) prepare(ctx context.Context, draft *Document, form docform.For
 	return form, nil
 }
 
-// pageHash gives fs.ErrNotExist also for the page of another organization: a form without a
-// template comes from the client and can name any file.
-func (s *Service) pageHash(ctx context.Context, draft *Document, fileID string) ([]byte, error) {
-	if draft.Form != nil {
-		own, err := ownsPage(ctx, s.pool, draft.OrganizationID, fileID)
-		if err != nil {
-			return nil, err
-		}
-		if !own {
-			return nil, fs.ErrNotExist
-		}
+// hashPages puts into the form the hash of every page, which the store has calculated when it wrote
+// the file. A form without a template comes from the client and can name any file: only the pages of
+// the own organization are found.
+func (s *Service) hashPages(ctx context.Context, orgID string, form *docform.Form) ([]docform.Problem, error) {
+	form.Pages = slices.Clone(form.Pages)
+	ids := make([]string, len(form.Pages))
+	for i := range form.Pages {
+		ids[i] = form.Pages[i].FileID
 	}
-	return s.opts.PageHash(ctx, fileID)
+	pages, err := s.opts.Pages(ctx, orgID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("signing: read the pages: %w", err)
+	}
+
+	var problems []docform.Problem
+	var size int64
+	for i, id := range ids {
+		file, found := pages[id]
+		if !found {
+			problems = append(problems, docform.Problem{Message: fmt.Sprintf("The file of page %d is missing", i+1)})
+			continue
+		}
+		size += file.Size
+		form.Pages[i].SHA256 = hex.EncodeToString(file.SHA256)
+	}
+	if len(ids) > files.MaxPages {
+		problems = append(problems, docform.Problem{Message: fmt.Sprintf("The document has more than %d pages", files.MaxPages)})
+	}
+	if size > files.MaxPagesSize {
+		problems = append(problems, docform.Problem{Message: fmt.Sprintf("The pages of the document are larger than %d MB together", files.MaxPagesSize>>20)})
+	}
+	return problems, nil
 }
 
 // problems are the reasons why a draft cannot be sent. Those of the document have no field.

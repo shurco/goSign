@@ -376,7 +376,6 @@ export interface Schema {
  */
 export interface Document {
   id: string;
-  url: string;
   filename?: string;
   metadata: DocMetadata;
   preview_images: PreviewImages[];
@@ -419,6 +418,9 @@ export interface PreviewImages {
   blob_id?: string;
   metadata: ImgMetadata;
   filename: string;
+  /** Ready addresses of the preview and of the thumbnail. They hold for one to two hours. */
+  url: string;
+  thumb_url: string;
 }
 /**
  * ImgMetadata is ...

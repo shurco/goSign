@@ -61,7 +61,8 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}):
 
   const config: RequestInit = {
     headers: {
-      "Content-Type": "application/json",
+      // The browser names a form itself, with its boundary.
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...options.headers
     },
     credentials: "include",
@@ -88,10 +89,11 @@ export async function apiGet<T = any>(endpoint: string): Promise<ApiResponse<T>>
   return apiRequest(endpoint, { method: "GET" });
 }
 
+/** data is sent as JSON, a FormData as it is. */
 export async function apiPost<T = any>(endpoint: string, data?: any): Promise<ApiResponse<T>> {
   return apiRequest(endpoint, {
     method: "POST",
-    body: data ? JSON.stringify(data) : undefined
+    body: data instanceof FormData ? data : data ? JSON.stringify(data) : undefined
   });
 }
 

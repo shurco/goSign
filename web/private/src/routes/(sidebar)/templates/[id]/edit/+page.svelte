@@ -13,7 +13,7 @@
   import type { Template } from "@/models";
   import { ApiError, apiGet, apiPost, extractErrorMessage, rateLimitText } from "@/services/api";
   import { fetchWithAuth } from "@/utils/auth";
-  import { fileToBase64Payload } from "@/utils/file";
+  import { alertUploadWarnings, pdfForm, uploadErrorText } from "@/utils/file";
   import { dedupeFields, findField, removeDocument } from "@/utils/template-fields";
   import { v4 } from "uuid";
 
@@ -166,16 +166,7 @@
       // The reply replaces the template, so unsaved edits must reach the server first
       await flushSave({ keepalive: false });
 
-      const base64 = await fileToBase64Payload(file);
-      if (!base64) {
-        throw new Error("Failed to read file");
-      }
-
-      const res = await apiPost(`/templates/${templateId}/from-file`, {
-        type: "pdf",
-        file_base64: base64,
-        append
-      });
+      const res = await apiPost(`/templates/${templateId}/from-file`, pdfForm(file, { append: String(append) }));
 
       if (!res || !res.data) {
         throw new Error("Unexpected response");
@@ -188,6 +179,7 @@
       lastSaveError = null;
       undoStack = [JSON.stringify(template)];
       redoStack = [];
+      alertUploadWarnings(res.data.warnings);
     } catch (err: any) {
       console.error("Failed to upload/apply PDF:", err);
       throw err;
@@ -790,7 +782,7 @@
       await uploadAndApplyPdf(file, false);
       removeSelectedFile();
     } catch (err: any) {
-      uploadError = err?.message || t("templates.uploadError");
+      uploadError = uploadErrorText(err, t("templates.uploadError"));
     }
   };
 
@@ -820,7 +812,7 @@
       await uploadAndApplyPdf(file, false);
       removeSelectedFile();
     } catch (err: any) {
-      uploadError = err?.message || t("templates.uploadError");
+      uploadError = uploadErrorText(err, t("templates.uploadError"));
     }
   };
 
@@ -893,7 +885,7 @@
       showAddPagesModal = false;
       resetAddPagesSelection();
     } catch (err: any) {
-      addPagesError = err?.message || t("templates.uploadError");
+      addPagesError = uploadErrorText(err, t("templates.uploadError"));
     }
   };
 

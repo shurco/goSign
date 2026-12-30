@@ -12,7 +12,7 @@ import (
 )
 
 func TestTemplateHandler_Validation(t *testing.T) {
-	h := NewTemplateHandler(nil, nil)
+	h := NewTemplateHandler(nil, nil, nil)
 
 	tests := []struct {
 		name         string

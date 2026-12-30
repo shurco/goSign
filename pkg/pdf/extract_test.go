@@ -2,7 +2,6 @@ package pdf
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -46,62 +45,6 @@ func TestExtractPages(t *testing.T) {
 
 			if !tt.wantErr && result.PageCount != tt.wantPages {
 				t.Errorf("ExtractPages() got %d pages, want %d", result.PageCount, tt.wantPages)
-			}
-		})
-	}
-}
-
-func TestGeneratePreview(t *testing.T) {
-	tmpDir := os.TempDir()
-	previewDir := filepath.Join(tmpDir, "test_previews")
-	defer os.RemoveAll(previewDir)
-
-	sample := writeTempPDFPath(t, 1)
-
-	if err := os.MkdirAll(previewDir, 0755); err != nil {
-		t.Fatalf("Failed to create preview dir: %v", err)
-	}
-
-	tests := []struct {
-		name    string
-		input   GeneratePreviewInput
-		wantErr bool
-	}{
-		{
-			name: "generate preview for valid PDF",
-			input: GeneratePreviewInput{
-				PDFPath:   sample,
-				OutputDir: previewDir,
-			},
-			wantErr: false,
-		},
-		{
-			name: "non-existent PDF returns error",
-			input: GeneratePreviewInput{
-				PDFPath:   "testdata/nonexistent.pdf",
-				OutputDir: previewDir,
-			},
-			wantErr: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Skip if test file doesn't exist and test doesn't expect error
-			if _, err := os.Stat(tt.input.PDFPath); os.IsNotExist(err) && !tt.wantErr {
-				t.Skip("Test PDF file not found")
-			}
-
-			result, err := GeneratePreview(tt.input)
-			if !assertErrorWants(t, err, tt.wantErr) {
-				return
-			}
-
-			if !tt.wantErr && result != nil {
-				// Check that at least placeholders were created
-				if len(result.Images) == 0 {
-					t.Log("Warning: No preview images generated (may require external tools)")
-				}
 			}
 		})
 	}

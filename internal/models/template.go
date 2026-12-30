@@ -362,7 +362,6 @@ type Schema struct {
 // Document is ...
 type Document struct {
 	ID            string          `json:"id"`
-	URL           string          `json:"url"`
 	FileName      string          `json:"filename,omitempty"`
 	Metadata      DocMetadata     `json:"metadata"`
 	PreviewImages []PreviewImages `json:"preview_images"`
@@ -431,6 +430,8 @@ type PreviewImages struct {
 	BlobID     string      `json:"blob_id,omitempty"`
 	Metadata   ImgMetadata `json:"metadata"`
 	FileName   string      `json:"filename"`
+	URL        string      `json:"url"`       // ready addresses of the preview and of the thumbnail,
+	ThumbURL   string      `json:"thumb_url"` // which hold for one to two hours
 }
 
 // ImgMetadata is ...

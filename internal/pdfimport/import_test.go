@@ -1,0 +1,195 @@
+package pdfimport
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
+)
+
+// pages returns the rows of the pages of the template.
+func (b bench) pages(templateID string) []queries.File {
+	b.t.Helper()
+
+	var ids []string
+	for _, p := range b.template(templateID).Schema {
+		ids = append(ids, p.AttachmentID)
+	}
+	found, err := queries.NewFileQueries(b.pool).Pages(b.t.Context(), org, ids)
+	if err != nil {
+		b.t.Fatalf("pages: %v", err)
+	}
+	pages := make([]queries.File, len(ids))
+	for i, id := range ids {
+		pages[i] = found[id]
+	}
+	return pages
+}
+
+func TestImport_Atomic(t *testing.T) {
+	b := newBench(t)
+	// The store cannot add the row of a third page.
+	b.exec(`CREATE FUNCTION fail_third_page() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.kind = 'page' AND (SELECT count(*) FROM file WHERE organization_id = NEW.organization_id AND kind = 'page') = 2 THEN
+				RAISE EXCEPTION 'no third page';
+			END IF;
+			RETURN NEW;
+		END $$`)
+	b.exec(`CREATE TRIGGER fail_third_page BEFORE INSERT ON file FOR EACH ROW EXECUTE FUNCTION fail_third_page()`)
+	templates, rows, onDisk := b.stored()
+
+	_, err := b.importer.Create(t.Context(), org, newTemplate(), testpdf.Build(letter, letter, letter))
+	if err == nil || !strings.Contains(err.Error(), "no third page") {
+		t.Fatalf("error = %v, want the one of the third page", err)
+	}
+	if gotTemplates, gotRows, gotOnDisk := b.stored(); gotTemplates != templates || gotRows != rows || gotOnDisk != onDisk {
+		t.Errorf("stored = %d templates, %d rows, %d files, want %d, %d, %d", gotTemplates, gotRows, gotOnDisk, templates, rows, onDisk)
+	}
+}
+
+func TestImport_XrefStream(t *testing.T) {
+	b := newBench(t)
+	data := testpdf.File{XrefStream: true, Pages: []testpdf.Page{letter}}.Build()
+	if !bytes.HasPrefix(data, []byte("%PDF-1.5")) {
+		t.Fatalf("file = %.8q, want PDF 1.5", data)
+	}
+
+	template := b.create(data)
+
+	stored, _, err := b.importer.store.Open(t.Context(), org, template.Schema[0].AttachmentID)
+	if err != nil {
+		t.Fatalf("open the page: %v", err)
+	}
+	if text := testpdf.Text(t, stored); !strings.Contains(text, "PAGE") {
+		t.Errorf("text of the page = %q", text)
+	}
+}
+
+func TestImport_Sizes(t *testing.T) {
+	b := newBench(t)
+	landscape := testpdf.Page{W: 792, H: 612}
+
+	template := b.create(testpdf.Build(letter, landscape))
+
+	pages := b.pages(template.ID)
+	if len(pages) != 2 || len(template.Documents) != 2 {
+		t.Fatalf("pages = %d, documents = %d, want 2", len(pages), len(template.Documents))
+	}
+	for i, want := range []testpdf.Page{letter, landscape} {
+		if pages[i].Width != want.W || pages[i].Height != want.H || template.Schema[i].Name != fmt.Sprintf("page_%d", i+1) {
+			t.Errorf("page %d: %g x %g %q, want %g x %g", i+1, pages[i].Width, pages[i].Height, template.Schema[i].Name, want.W, want.H)
+		}
+		preview := template.Documents[i].PreviewImages[0].Metadata
+		if math.Abs(float64(preview.Width)-want.W*150/72) > 2 || math.Abs(float64(preview.Height)-want.H*150/72) > 2 {
+			t.Errorf("page %d: preview = %d x %d, want 150 dpi", i+1, preview.Width, preview.Height)
+		}
+		thumb, err := queries.NewFileQueries(b.pool).Child(t.Context(), org, pages[i].ID, files.KindThumb)
+		if err != nil || math.Abs(thumb.Width-200) > 10 || math.Abs(thumb.Width/thumb.Height-want.W/want.H) > 0.02 {
+			t.Errorf("page %d: thumbnail = %g x %g, %v, want about 200 pixels wide", i+1, thumb.Width, thumb.Height, err)
+		}
+	}
+}
+
+// Two people add pages at the same time, and both keep theirs.
+func TestImport_AppendAtOnce(t *testing.T) {
+	b := newBench(t)
+	template := b.create(testpdf.Build(letter))
+
+	// The lock holds both until they have done the work on their files.
+	tx, err := b.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM template WHERE id = $1 FOR UPDATE`, template.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() {
+			if _, err := b.importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), true); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	deadline := time.Now().Add(time.Minute)
+	for waiting := 0; waiting < 2 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		err := b.pool.QueryRow(t.Context(), `
+			SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+		`).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+
+	if got := b.template(template.ID).Schema; len(got) != 3 || got[0] != template.Schema[0] {
+		t.Errorf("schema = %+v, want the first page and two more", got)
+	}
+}
+
+func TestImport_TemplateLimit(t *testing.T) {
+	b := newBench(t)
+	template := b.create(testpdf.Build(letter))
+	more := func(add bool) error {
+		_, err := b.importer.Import(t.Context(), org, template.ID, testpdf.Build(letter), add)
+		return err
+	}
+	refused := func(name, code string) {
+		t.Helper()
+		_, rows, onDisk := b.stored()
+		if _, got, _ := answerOf(t, more(true)); got != code {
+			t.Errorf("%s: code = %q, want %s", name, got, code)
+		}
+		if _, gotRows, gotOnDisk := b.stored(); gotRows != rows || gotOnDisk != onDisk {
+			t.Errorf("%s: %d rows and %d files, want %d and %d", name, gotRows, gotOnDisk, rows, onDisk)
+		}
+	}
+
+	// The pages of the template are already as large as all may be together.
+	b.exec(`UPDATE file SET size = $2 WHERE id = $1`, template.Schema[0].AttachmentID, files.MaxPagesSize)
+	refused("size", "pdf_too_large")
+
+	full := slices.Repeat(template.Schema, files.MaxPages)
+	if err := b.templates.UpdateTemplateSchema(t.Context(), org, b.pool, template.ID, full); err != nil {
+		t.Fatal(err)
+	}
+	refused("pages", "pdf_too_many_pages")
+
+	// New pages in the place of the old ones count alone.
+	if err := more(false); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	if got := b.template(template.ID).Schema; len(got) != 1 {
+		t.Errorf("schema = %+v, want only the new page", got)
+	}
+}
+
+func TestImport_ForeignTemplate(t *testing.T) {
+	b := newBench(t)
+	template := b.create(testpdf.Build(letter))
+
+	// The file is not even read: a broken one gets the same answer.
+	_, err := b.importer.Import(t.Context(), testutil.User2.OrganizationID, template.ID, []byte("no PDF"), true)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("error = %v, want pgx.ErrNoRows", err)
+	}
+}

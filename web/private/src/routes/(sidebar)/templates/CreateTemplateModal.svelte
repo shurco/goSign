@@ -5,7 +5,7 @@
   import Select from "@/components/ui/Select.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
   import { apiPost } from "@/services/api";
-  import { fileToBase64Payload } from "@/utils/file";
+  import { alertUploadWarnings, pdfForm, uploadErrorText } from "@/utils/file";
   import type { Template } from "@/models";
 
   interface Props {
@@ -68,25 +68,23 @@
   };
 
   const handleCreateTemplate = async (formData: Record<string, unknown>): Promise<void> => {
-    const template = {
-      name: (formData.name as string)?.trim() || t("templates.newTemplate"),
-      category: (formData.category as string) || null
-    };
+    const name = (formData.name as string)?.trim() || t("templates.newTemplate");
+    const category = (formData.category as string) || "";
 
     try {
       const { data } = selectedFile
-        ? await apiPost<Template>("/templates/from-file", {
-            ...template,
-            type: "pdf",
-            file_base64: await fileToBase64Payload(selectedFile)
-          })
-        : await apiPost<Template>("/templates", template);
+        ? await apiPost<Template & { warnings?: string[] }>(
+            "/templates/from-file",
+            pdfForm(selectedFile, { name, category })
+          )
+        : await apiPost<Template & { warnings?: string[] }>("/templates", { name, category: category || null });
       removeSelectedFile();
       open = false;
+      alertUploadWarnings(data.warnings);
       onCreated(data);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Failed to create template:", error);
-      alert(error?.message || t("templates.createTemplateError"));
+      alert(uploadErrorText(error, t("templates.createTemplateError")));
     }
   };
 </script>

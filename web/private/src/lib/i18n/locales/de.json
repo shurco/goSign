@@ -581,7 +581,22 @@
     "removeFile": "Datei entfernen",
     "selectedFile": "Ausgewählte Datei",
     "uploadFromFile": "Aus Datei hochladen",
-    "uploadFromFileHint": "PDF-Dateien werden unterstützt. Wenn keine Datei ausgewählt ist, wird eine leere Vorlage erstellt."
+    "uploadFromFileHint": "PDF-Dateien werden unterstützt. Wenn keine Datei ausgewählt ist, wird eine leere Vorlage erstellt.",
+    "pdfErrors": {
+      "pdf_encrypted": "Diese Datei hat ein Passwort oder Einschränkungen. goSign entfernt den Schutz einer Datei nicht.",
+      "pdf_signed": "Diese Datei ist bereits signiert. Beim Aufteilen in Seiten ginge die Signatur verloren.",
+      "pdf_xfa": "Diese Datei enthält ein XFA-Formular, das goSign nicht lesen kann. Drucken Sie sie in eine neue PDF-Datei und laden Sie diese hoch.",
+      "pdf_damaged": "Diese Datei ist beschädigt, zu komplex oder braucht zu lange zum Lesen.",
+      "pdf_too_large": "Diese Datei ist zu groß. Eine Datei darf höchstens 50 MB haben, die Seiten einer Vorlage zusammen 40 MB.",
+      "pdf_too_many_pages": "Eine Vorlage kann höchstens 500 Seiten haben.",
+      "pdf_value_without_appearance": "Das Formularfeld „{field}“ hat einen Wert, den die Datei nicht anzeigt. Speichern Sie die Datei in einem PDF-Programm neu und laden Sie sie hoch.",
+      "pdf_active_content": "Die Seiten dieser Datei enthalten Skripte, Aktionen oder angehängte Dateien. Drucken Sie sie in eine neue PDF-Datei und laden Sie diese hoch.",
+      "pdf_hidden_layers": "Diese Datei hat ausgeblendete Ebenen, die sichtbar würden. Entfernen Sie sie oder drucken Sie die Datei in eine neue PDF-Datei."
+    },
+    "pdfWarnings": {
+      "links_removed": "Die Links in der Datei wurden entfernt. Auf den Seiten sind sie nicht anklickbar.",
+      "fonts_not_embedded": "Einige Schriften sind nicht in der Datei enthalten. Prüfen Sie, ob auf den Seiten Buchstaben fehlen."
+    }
   },
   "organizations": {
     "title": "Organisationen",

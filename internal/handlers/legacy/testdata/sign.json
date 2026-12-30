@@ -5,7 +5,7 @@
     "fields": [{"id": "", "submitter_id": "", "name": "", "type": "", "required": true, "areas": [{"attachment_id": "", "page": 0, "x": 0, "y": 0, "w": 0, "h": 0}]}],
     "schema": [{"attachment_id": "", "name": ""}],
     "documents": [{
-      "id": "", "url": "", "created_at": "", "metadata": {"pdf": {"number_of_pages": 1}},
+      "id": "", "created_at": "", "metadata": {"pdf": {"number_of_pages": 1}},
       "preview_images": [{"id": "", "filename": "", "metadata": {"width": 0, "height": 0}}]
     }]
   },

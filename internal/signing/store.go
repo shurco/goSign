@@ -2,7 +2,6 @@ package signing
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"time"
 
@@ -15,24 +14,6 @@ import (
 func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, err error) {
 	err = tx.QueryRow(ctx, `SELECT timezone FROM organization WHERE id = $1`, orgID).Scan(&zone)
 	return zone, err
-}
-
-// ownsPage tells whether the file is a page of a template of the organization. A page without a
-// preview has no attachment, only its place in the template, which nobody can fill with a foreign file.
-func ownsPage(ctx context.Context, q queries.Querier, orgID, fileID string) (own bool, err error) {
-	err = q.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM storage_attachment a JOIN template t ON t.id = a.record_id
-			WHERE a.id = $1::uuid AND a.record_type = 'Template' AND t.organization_id = $2
-		) OR EXISTS (
-			SELECT 1 FROM template
-			WHERE organization_id = $2 AND schema @> jsonb_build_array(jsonb_build_object('attachment_id', $1::uuid::text))
-		)
-	`, fileID, orgID).Scan(&own)
-	if errors.Is(notFound(err), errNotFound) {
-		return false, nil
-	}
-	return own, err
 }
 
 // insertDocument stores a draft without its signers. It gives false if the id is taken or the

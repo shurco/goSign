@@ -581,7 +581,22 @@
     "removeFile": "Rimuovi file",
     "selectedFile": "File selezionato",
     "uploadFromFile": "Carica da file",
-    "uploadFromFileHint": "Sono supportati file PDF. Se non viene selezionato alcun file, verrà creato un modello vuoto."
+    "uploadFromFileHint": "Sono supportati file PDF. Se non viene selezionato alcun file, verrà creato un modello vuoto.",
+    "pdfErrors": {
+      "pdf_encrypted": "Questo file ha una password o delle restrizioni. goSign non rimuove la protezione di un file.",
+      "pdf_signed": "Questo file è già firmato. Dividerlo in pagine distruggerebbe la firma.",
+      "pdf_xfa": "Questo file ha un modulo XFA che goSign non può leggere. Stampalo in un nuovo PDF e carica quello.",
+      "pdf_damaged": "Il file è danneggiato, troppo complesso o richiede troppo tempo per la lettura.",
+      "pdf_too_large": "Il file è troppo grande. Un file può avere al massimo 50 MB, le pagine di un modello 40 MB in totale.",
+      "pdf_too_many_pages": "Un modello può avere al massimo 500 pagine.",
+      "pdf_value_without_appearance": "Il campo del modulo «{field}» ha un valore che il file non mostra. Salva di nuovo il file con un programma PDF e caricalo.",
+      "pdf_active_content": "Le pagine di questo file contengono script, azioni o file allegati. Stampalo in un nuovo PDF e carica quello.",
+      "pdf_hidden_layers": "Questo file ha livelli nascosti che diventerebbero visibili. Rimuovili o stampa il file in un nuovo PDF."
+    },
+    "pdfWarnings": {
+      "links_removed": "I collegamenti del file sono stati rimossi. Nelle pagine non si possono cliccare.",
+      "fonts_not_embedded": "Alcuni font non sono nel file. Controlla che nelle pagine non manchino lettere."
+    }
   },
   "organizations": {
     "title": "Organizzazioni",

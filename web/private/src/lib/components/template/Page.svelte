@@ -163,7 +163,7 @@
   <img
     bind:this={imageEl}
     loading="lazy"
-    src={`${image.url}/${image.filename}`}
+    src={image.url}
     alt="Page {number + 1}"
     {width}
     {height}

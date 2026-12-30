@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 
 	"github.com/digitorus/pdf"
 )
@@ -43,53 +42,6 @@ func ExtractPages(input ExtractPagesInput) (*ExtractPagesResult, error) {
 	pageCount := pdfReader.NumPage()
 	return &ExtractPagesResult{
 		PageCount: pageCount,
-	}, nil
-}
-
-// GeneratePreviewInput input data for generating preview images
-type GeneratePreviewInput struct {
-	PDFPath   string
-	OutputDir string // directory to save preview images
-}
-
-// GeneratePreviewResult result of preview generation
-type GeneratePreviewResult struct {
-	Images []string // paths to generated images
-}
-
-// GeneratePreview generates preview images for each page of PDF
-func GeneratePreview(input GeneratePreviewInput) (*GeneratePreviewResult, error) {
-	// Get page count first
-	pagesResult, err := ExtractPages(ExtractPagesInput{PDFPath: input.PDFPath})
-	if err != nil {
-		return nil, fmt.Errorf("failed to extract pages: %w", err)
-	}
-
-	// Create output directory if not exists
-	if err := os.MkdirAll(input.OutputDir, 0755); err != nil {
-		return nil, fmt.Errorf("failed to create output directory: %w", err)
-	}
-
-	// Use ExtractImagesFile to get page images
-	// This extracts embedded images, but for full page rendering
-	// we need external tools like ghostscript or pdftoppm
-	// For now, create placeholder images
-	var images []string
-
-	for pageNum := 1; pageNum <= pagesResult.PageCount; pageNum++ {
-		// For basic implementation, we'll note that full rendering
-		// requires external tools (ghostscript, poppler-utils, etc.)
-		// Create placeholder that indicates page exists
-		outputFile := filepath.Join(input.OutputDir, fmt.Sprintf("%d.jpg", pageNum-1))
-		images = append(images, outputFile)
-	}
-
-	// Note: Full page rendering requires external tools (pdftoppm is used in templates.go)
-	// This function just returns placeholder paths
-	// Actual preview generation is handled by generatePagePreview in templates.go
-
-	return &GeneratePreviewResult{
-		Images: images,
 	}, nil
 }
 

@@ -4,6 +4,7 @@ package testpdf
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
 	"strings"
 	"sync"
@@ -27,6 +28,8 @@ type File struct {
 	Catalog string   // more entries of the catalog
 	Trailer string   // more entries of the trailer
 	Objects []string // the objects 4, 5 and so on; everything else can refer to them
+	// XrefStream writes a PDF 1.5 file, whose cross-reference table is a stream.
+	XrefStream bool
 }
 
 // firstObject is the number of the first entry of Objects.
@@ -37,7 +40,7 @@ func Build(pages ...Page) []byte {
 	return File{Pages: pages}.Build()
 }
 
-// Build writes a PDF 1.7 file with a correct cross-reference table.
+// Build writes a PDF 1.7 file, or 1.5 with XrefStream, with a correct cross-reference table.
 func (f File) Build() []byte {
 	objects := []string{
 		"<< /Type /Catalog /Pages 2 0 R " + f.Catalog + " >>",
@@ -63,16 +66,42 @@ func (f File) Build() []byte {
 	}
 	objects[1] = fmt.Sprintf("<< /Type /Pages /Count %d /Kids [%s] /Resources << /Font << /F1 3 0 R >> >> >>", len(f.Pages), kids.String())
 
-	var out, xref bytes.Buffer
-	out.WriteString("%PDF-1.7\n")
+	version := "1.7"
+	if f.XrefStream {
+		version = "1.5"
+	}
+	var out bytes.Buffer
+	out.WriteString("%PDF-" + version + "\n")
+	offsets := make([]int, len(objects))
 	for i, object := range objects {
-		fmt.Fprintf(&xref, "%010d 00000 n \n", out.Len())
+		offsets[i] = out.Len()
 		fmt.Fprintf(&out, "%d 0 obj\n%s\nendobj\n", i+1, object)
 	}
-	start := out.Len()
-	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R %s >>\nstartxref\n%d\n%%%%EOF\n",
-		len(objects)+1, xref.String(), len(objects)+1, f.Trailer, start)
+	f.writeXref(&out, offsets)
 	return out.Bytes()
+}
+
+// writeXref ends the file with the cross-reference table of the objects at the offsets.
+func (f File) writeXref(out *bytes.Buffer, offsets []int) {
+	start, size := out.Len(), len(offsets)+1
+	if !f.XrefStream {
+		fmt.Fprintf(out, "xref\n0 %d\n0000000000 65535 f \n", size)
+		for _, offset := range offsets {
+			fmt.Fprintf(out, "%010d 00000 n \n", offset)
+		}
+		fmt.Fprintf(out, "trailer\n<< /Size %d /Root 1 0 R %s >>\nstartxref\n%d\n%%%%EOF\n", size, f.Trailer, start)
+		return
+	}
+	// One entry is a type, an offset of 4 bytes and a generation of 2. The stream is an object too.
+	entry := func(kind byte, offset, generation int) []byte {
+		return binary.BigEndian.AppendUint16(binary.BigEndian.AppendUint32([]byte{kind}, uint32(offset)), uint16(generation))
+	}
+	entries := entry(0, 0, 65535)
+	for _, offset := range append(offsets, start) {
+		entries = append(entries, entry(1, offset, 0)...)
+	}
+	dictionary := fmt.Sprintf("/Type /XRef /Size %d /W [1 4 2] /Root 1 0 R %s", size+1, f.Trailer)
+	fmt.Fprintf(out, "%d 0 obj\n%s\nendobj\nstartxref\n%d\n%%%%EOF\n", size, Stream(dictionary, string(entries)), start)
 }
 
 // Stream is a stream object. entries go into its dictionary.

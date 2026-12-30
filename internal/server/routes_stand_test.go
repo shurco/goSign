@@ -25,7 +25,7 @@ import (
 // names and addresses have the mark, so an answer or a row of this organization is easy to find.
 type stand struct {
 	mark string
-	pdf  string // a request body needs a file
+	pdf  string // the content of a PDF: a request body needs a file
 }
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
@@ -134,8 +134,8 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return stored
 		case "code":
 			return totpCode(t, standTOTP)
-		case "pdf":
-			return s.pdf
+		case "pdfform": // both routes of an upload take it: the other fields are ignored
+			return form(t, []byte(s.pdf), map[string]string{"name": "New"})
 		case "certificate": // as PostgreSQL reads bytes
 			return fmt.Sprintf(`\x%x`, standCert().Raw)
 		case "keyfile":

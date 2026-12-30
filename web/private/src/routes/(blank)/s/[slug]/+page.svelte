@@ -66,10 +66,9 @@
     }>;
     documents: {
       id: string;
-      url?: string;
       preview_images: {
         id: string;
-        url?: string; // populated client-side as `${document.url}/${document.id}`
+        url: string;
         filename: string;
         metadata: {
           width: number;
@@ -323,7 +322,6 @@
         previewImagesIndex[i] || {
           metadata: lazyloadMetadata,
           id: Math.random().toString(),
-          url: doc.url ? `${doc.url}/${doc.id}` : undefined,
           filename: doc.preview_images[i]?.filename || `${i}`
         }
       );
@@ -643,13 +641,10 @@
       return;
     }
 
-    // Ensure preview images have a usable base URL (same convention as builder `Document.vue`).
+    // The API may live on another origin than the web app.
     for (const doc of tpl.documents || []) {
-      const base = fileUrl((doc.url || "/drive/pages").replace(/\/$/, ""));
-      const docBase = `${base}/${doc.id}`;
       for (const img of doc.preview_images || []) {
-        // In API, preview_images do not include url. We add it here.
-        (img as any).url ||= docBase;
+        img.url = fileUrl(img.url);
       }
     }
 
@@ -1377,7 +1372,7 @@
               <div class="relative mb-4">
                 <div class="relative">
                   <img
-                    src={`${page.url}/${page.filename}`}
+                    src={page.url}
                     alt={`Page ${pageIndex + 1}`}
                     width={page.metadata?.width}
                     height={page.metadata?.height}

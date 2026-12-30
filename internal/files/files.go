@@ -38,6 +38,13 @@ const (
 	providerS3    = "s3"
 )
 
+// The limits of a template. The finished file has the pages of signatures on top, so the engine takes
+// more pages than MaxPages, and it has to stay under the 50 MB that the verification accepts.
+const (
+	MaxPages     = 500
+	MaxPagesSize = 40 << 20 // of the files of all pages together
+)
+
 const deleteTimeout = 5 * time.Second
 
 // ErrCorrupted means that the storage gives other bytes than those that were stored.

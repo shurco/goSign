@@ -30,6 +30,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -86,9 +87,9 @@ var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "
 type Options struct {
 	AppURL string           // where every link leads, never the address of a request
 	Now    func() time.Time // time.Now if nil
-	// PageHash gives the SHA-256 of the file of a page, for Create and Send. The error is
-	// fs.ErrNotExist if there is no such file, also for an id that cannot be the id of a file.
-	PageHash func(ctx context.Context, fileID string) ([]byte, error)
+	// Pages returns those of the ids that are pages of the organization, with their hash and size, for
+	// Create and Send. The table file if nil.
+	Pages func(ctx context.Context, orgID string, ids []string) (map[string]queries.File, error)
 }
 
 // Service changes documents.
@@ -101,6 +102,9 @@ type Service struct {
 func New(pool *pgxpool.Pool, o Options) *Service {
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.Pages == nil {
+		o.Pages = queries.NewFileQueries(pool).Pages
 	}
 	return &Service{pool: pool, opts: o}
 }

@@ -222,13 +222,14 @@ goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read
 | Limit | Value |
 | --- | --- |
 | Size | 50 MB |
-| Pages | 500 |
+| Pages of a template | 500 |
+| Files of all pages of a template together | 40 MB |
 | Longest side of a page | 14,400 points (200 inches) |
 | Picture of a page | 40 million pixels, a larger page gets a lower resolution |
 | Processing time | 60 seconds, without the wait for the file before it |
 | Memory of PDFium | 512 MB |
 
-Files that are encrypted or have restrictions are refused, also when they open without a password. The server and the worker process one file at a time each. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The limits are in the code and have no setting.
+goSign refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, or has a form value that the page does not show. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The limits are in the code and have no setting.
 
 ## Upgrading
 
@@ -522,7 +523,7 @@ You need:
 - [Bun](https://bun.sh) 1.3
 - Docker, for PostgreSQL 18 and Redis 7
 - [goose](https://github.com/pressly/goose), for migrations. `./scripts/tools` installs it.
-- `pdftoppm` from poppler. Without it, templates have no page images. Install `poppler-utils` with apt or apk, or `poppler` with Homebrew.
+- `pdftotext` from poppler, for the tests that read the text of a PDF. Without it they are skipped. Install `poppler-utils` with apt or apk, or `poppler` with Homebrew.
 
 ### Backend
 
@@ -680,8 +681,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
 | POST | `/v1/templates` | Create a template without pages |
-| POST | `/v1/templates/from-file` | Create a template from a PDF (base64 in JSON) |
-| POST | `/v1/templates/:id/from-file` | Add PDF pages to a template |
+| POST | `/v1/templates/from-file` | Create a template from a PDF: a multipart form with `file` and `name` |
+| POST | `/v1/templates/:id/from-file` | Set the pages of a template from the PDF in the form field `file`, or add them with `append=true` |
 | GET | `/v1/templates/:id` | Get a template |
 | PUT | `/v1/templates/:id` | Update a template |
 | DELETE | `/v1/templates/:id` | Delete a template. Documents that were made from it still open |

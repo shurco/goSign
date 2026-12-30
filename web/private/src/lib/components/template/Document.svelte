@@ -51,7 +51,7 @@
       return {} as Record<number, PageImage>;
     }
     return document.preview_images.reduce<Record<number, PageImage>>((acc, e) => {
-      const entry = { ...e, url: fileUrl(`${document.url}/${document.id}`) };
+      const entry = { ...e, url: fileUrl(e.url) };
       acc[parseInt(e.filename, 10)] = entry;
       return acc;
     }, {});
@@ -67,7 +67,8 @@
         previewImagesIndex[i] || {
           metadata: lazyloadMetadata,
           id: Math.random().toString(),
-          url: fileUrl(`${document.url}/${document.id}`),
+          url: "",
+          thumb_url: "",
           filename: document.preview_images[i].filename
         }
       );
