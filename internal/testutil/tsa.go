@@ -19,9 +19,18 @@ import (
 func NewTSA(t testing.TB, edit func(*http.Request, *timestamp.Timestamp)) string {
 	t.Helper()
 
-	cert := NewCert("Time service", ECKey(elliptic.P256()), nil, func(c *x509.Certificate) {
-		c.UnknownExtKeyUsage, c.ExtKeyUsage = nil, []x509.ExtKeyUsage{x509.ExtKeyUsageTimeStamping}
-	})
+	return NewTSAWith(t, NewCert("Time service", ECKey(elliptic.P256()), nil, ForTimestamps), edit)
+}
+
+// ForTimestamps makes a certificate one of a time service, see NewCert.
+func ForTimestamps(c *x509.Certificate) {
+	c.UnknownExtKeyUsage, c.ExtKeyUsage = nil, []x509.ExtKeyUsage{x509.ExtKeyUsageTimeStamping}
+}
+
+// NewTSAWith is NewTSA with this certificate.
+func NewTSAWith(t testing.TB, cert *Cert, edit func(*http.Request, *timestamp.Timestamp)) string {
+	t.Helper()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {

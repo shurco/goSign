@@ -1,7 +1,5 @@
 package models
 
-import "time"
-
 // Verify is ...
 type Verify struct {
 	Verify   bool          `json:"verify"`
@@ -46,16 +44,8 @@ type CertSubject struct {
 	CommonName   string `json:"common_name"`
 }
 
-// TrustCerts is ...
-type TrustCerts struct {
-	Certs []TrustCert `json:"trust_cert"`
-}
-
-// TrustCert is ...
+// TrustCert is a certificate that signatures may rely on.
 type TrustCert struct {
-	List      string     `json:"list"`
-	Name      string     `json:"name"`
-	AKI       string     `json:"aki"`
-	SKI       string     `json:"ski"`
-	CreatedAt *time.Time `json:"created,omitempty"`
+	Name string `json:"name"`
+	DER  []byte `json:"-"`
 }

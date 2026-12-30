@@ -17,7 +17,7 @@ var noOrganization = map[string][]string{
 		"SettingQueries.PatchGlobalSettingIf", "SettingQueries.DeleteGeolocationLicenseKey",
 	},
 	"trust lists of the whole server": {
-		"TrustQueries.CheckAKI", "TrustQueries.AddAdobeTL", "TrustQueries.TimeUpdateAdobeTL", "TrustQueries.DeleteAdobeTL",
+		"TrustQueries.Roots", "TrustQueries.ReplaceList", "TrustQueries.TimeUpdateAdobeTL",
 	},
 	"jobs belong to the server and run for all organizations": {
 		"JobQueries.AddJob", "JobQueries.ClaimJob", "JobQueries.FinishJob", "JobQueries.RetryJob", "JobQueries.KillJob",

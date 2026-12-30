@@ -35,6 +35,7 @@ type APIHandlers struct {
 	PublicSigning  *legacy.SignHandler
 	Sign           *public.SignHandler
 	Embed          *public.EmbedHandler
+	Verify         *public.VerifyHandler
 }
 
 // APIRoutes configures all API routes.
@@ -90,8 +91,7 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	}
 
 	// Public signing/verification (no authentication)
-	verify := v1.Group("/verify")
-	verify.Post("/pdf", perClient("verify", 10, time.Minute), public.VerifyPDF)
+	v1.Post("/verify/pdf", perClient("verify", 10, time.Minute), handlers.Verify.PDF)
 
 	// Public signer-facing API (no authentication)
 	signerPages := perClient("signer", 60, time.Minute)

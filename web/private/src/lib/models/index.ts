@@ -533,20 +533,10 @@ export interface CertSubject {
   common_name: string;
 }
 /**
- * TrustList is ...
- */
-export interface TrustCerts {
-  trust_cert: TrustCert[];
-}
-/**
- * TrustCert is ...
+ * TrustCert is a certificate that signatures may rely on.
  */
 export interface TrustCert {
-  list: string;
   name: string;
-  aki: string;
-  ski: string;
-  created?: any /* time.Time */;
 }
 
 //////////

@@ -13,7 +13,7 @@ Other limits you will meet:
 - The web app creates documents and shows their links and states. Drafts, deadlines, reminders and withdrawing a document work only through the [API](#documents) so far.
 - The text that signers agree to before they sign is a draft. No lawyer has checked it.
 - Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
-- PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
+- PDF verification works only through `POST /v1/verify/pdf`: the page of the web app does not understand the new answer yet. Until the worker has downloaded the Adobe trust lists, the best answer for a signed file is `untrusted`.
 
 The [roadmap](#roadmap) lists what is planned.
 
@@ -772,7 +772,7 @@ The links of `/v1/signing-links` use these:
 | POST | `/v1/server/jobs/:id/retry` | Send a dead one again. `409` if it is not dead |
 | GET | `/v1/events` | Recent events, `limit` (10, at most 100) and `cursor` give the next part |
 | GET | `/v1/stats` | Dashboard counters, without drafts |
-| POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |
+| POST | `/v1/verify/pdf` | Check the signatures in a PDF: changes after signing, the certificates, their revocation |
 | GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 
 To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
@@ -827,7 +827,6 @@ These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md)
 None of this works from end to end yet. Some items already have code or endpoints.
 
 - [ ] Cryptographic signature in the final PDF: X.509 certificates, PKCS7/CMS, PAdES
-- [ ] PDF verification with a real check of the certificate chain
 - [ ] Issuing and revoking certificates (CRL)
 - [ ] Drafts, deadlines, reminders and withdrawing a document in the web app
 - [ ] All PDF versions and page sizes
