@@ -162,8 +162,8 @@ func checkStorage(ctx context.Context, config storage.Config) (warning string, e
 }
 
 // testStorageConfig is the config of the form. An empty key means the saved one, as when the
-// settings are saved. The saved secret belongs to the saved address and access key: with others in
-// the form it would be used where nobody has entered it.
+// settings are saved, also for another address. The saved secret belongs to the saved address and
+// access key: with others in the form it would be used where nobody has entered it.
 func (h *SettingsHandler) testStorageConfig(ctx context.Context, req TestStorageRequest) (storage.Config, error) {
 	endpoint, keyID, secret := storageAddress(req.Endpoint), strings.TrimSpace(req.AccessKeyID), req.SecretAccessKey
 	if secret == "" || keyID == "" {
@@ -172,10 +172,10 @@ func (h *SettingsHandler) testStorageConfig(ctx context.Context, req TestStorage
 			return storage.Config{}, err
 		}
 		saved := settings["storage"]
-		if sameStorage(saved, endpoint, keyID) {
-			keyID = utils.GetStringFromMap(saved, "access_key_id", "")
-			secret = cmp.Or(secret, utils.GetStringFromMap(saved, "secret_access_key", ""))
+		if secret == "" && sameStorage(saved, endpoint, keyID) {
+			secret = utils.GetStringFromMap(saved, "secret_access_key", "")
 		}
+		keyID = cmp.Or(keyID, utils.GetStringFromMap(saved, "access_key_id", ""))
 	}
 	return storage.Config{
 		Provider: req.Provider,

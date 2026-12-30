@@ -305,18 +305,19 @@ func (q *UserQueries) MarkEmailVerificationTokenAsUsed(ctx context.Context, toke
 	return nil
 }
 
-// UpdateLoginInfo updates user login information
-func (q *UserQueries) UpdateLoginInfo(ctx context.Context, userID, ipAddress string) error {
+// UpdateLoginInfo keeps when and from where the user has signed in. If the password was changed after
+// sessionVersion was read, the sign-in fails and its network must not count as one of the user.
+func (q *UserQueries) UpdateLoginInfo(ctx context.Context, userID string, sessionVersion int, ipAddress string) error {
 	_, err := q.pool.Exec(ctx, `
 		UPDATE "user"
 		SET last_sign_in_at = current_sign_in_at,
 		    last_sign_in_ip = current_sign_in_ip,
 		    current_sign_in_at = NOW(),
-		    current_sign_in_ip = $2::inet,
+		    current_sign_in_ip = $3::inet,
 		    sign_in_count = NOT sign_in_count,
 		    updated_at = NOW()
-		WHERE id = $1
-	`, userID, ipAddress)
+		WHERE id = $1 AND session_version = $2
+	`, userID, sessionVersion, ipAddress)
 	if err != nil {
 		return fmt.Errorf("failed to update login info: %w", err)
 	}

@@ -190,7 +190,7 @@ func GoogleCallback(c fiber.Ctx) error {
 	}
 
 	// Update login info
-	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, c.IP()); err != nil {
+	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, user.SessionVersion, c.IP()); err != nil {
 		log.Err(err).Msg("Failed to update login info")
 	}
 
@@ -343,7 +343,7 @@ func GitHubCallback(c fiber.Ctx) error {
 	}
 
 	// Update login info
-	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, c.IP()); err != nil {
+	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, user.SessionVersion, c.IP()); err != nil {
 		log.Err(err).Msg("Failed to update login info")
 	}
 

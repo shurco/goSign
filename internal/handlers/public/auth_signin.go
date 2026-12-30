@@ -90,7 +90,7 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 	}
 
 	// Update login info
-	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, c.IP()); err != nil {
+	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, user.SessionVersion, c.IP()); err != nil {
 		logging.Log.Err(err).Msg("Failed to update login info")
 	}
 
