@@ -737,7 +737,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
 | POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
 | GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed and the worker has made it |
-| POST | `/v1/documents/:id/seal` | Let the worker make the finished PDF again after `document.seal_failed` |
+| POST | `/v1/documents/:id/seal` | Let the worker make the finished PDF again after `document.seal_failed`, or end the pause before its next try |
 | GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
 | GET | `/v1/documents/:id/signers` | Signers and their states |
 | PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working. A signer with `"delivery": "link"` gets no email with the new one: fetch it with `/link` and pass it on |

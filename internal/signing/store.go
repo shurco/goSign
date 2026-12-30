@@ -123,6 +123,15 @@ func isSealing(ctx context.Context, q queries.Querier, docID string) (open bool,
 	return open, err
 }
 
+// hurrySeal ends the pause of the job that makes the finished file and gives it all attempts again, as if it were
+// new. It gives false if no job waits. A job that is due already keeps its turn.
+func hurrySeal(ctx context.Context, tx pgx.Tx, docID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `
+		UPDATE job SET run_at = least(run_at, $3), attempts = 0 WHERE kind = $1 AND payload->>'document_id' = $2 AND status = 'queued'
+	`, jobs.KindDocumentSeal, docID, time.Now())
+	return tag.RowsAffected() > 0, err
+}
+
 // hasGivenUp tells whether the journal says that there is no finished file, and nobody has asked again since.
 func hasGivenUp(ctx context.Context, q queries.Querier, docID string) (failed bool, err error) {
 	err = q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM document_event WHERE document_id = $1 AND type = $2)`,

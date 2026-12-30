@@ -606,7 +606,7 @@ Two events follow `document.completed`:
 | `timestamp_failed` | The time service did not answer, or answered wrong, in all attempts |
 | `failed` | Something else, also a worker that was stopped by force during its last attempt. The administrator of the server finds the error in `GET /v1/server/jobs` |
 
-`POST /v1/documents/:id/seal` starts the work again. While the worker still tries, the request changes nothing. It answers `202` in both cases, and `sealed` in `GET /v1/documents/:id` becomes `true` when the PDF is there.
+`POST /v1/documents/:id/seal` starts the work again. If the worker is waiting for its next try, it tries now and has all its attempts again. The request answers `202` in both cases, and `sealed` in `GET /v1/documents/:id` becomes `true` when the PDF is there.
 
 ## Email Verification
 

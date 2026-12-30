@@ -106,8 +106,9 @@ func (s *Service) systemEntry(event string, data any) entry {
 	return entry{Type: event, At: s.opts.Now(), Actor: actor{Kind: actorSystem}, Data: data}
 }
 
-// Reseal lets the worker try again. While it still tries, there is nothing to do: the worker makes one file at a
-// time for all organizations, and many jobs for one document would let the others wait.
+// Reseal lets the worker try again. A job that waits for its next try runs now, and one that runs goes on. There
+// is never a second one: the worker makes one file at a time for all organizations, and many jobs for one
+// document would let the others wait.
 func (s *Service) Reseal(ctx context.Context, p authz.Principal, docID string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		doc, err := lockDocument(ctx, tx, p.OrgID, docID) // of two requests the second one sees the job of the first
@@ -119,6 +120,9 @@ func (s *Service) Reseal(ctx context.Context, p authz.Principal, docID string) e
 		}
 		if doc.Status != DocumentCompleted {
 			return errNotCompleted
+		}
+		if hurried, err := hurrySeal(ctx, tx, doc.ID); err != nil || hurried {
+			return err
 		}
 		if open, err := isSealing(ctx, tx, doc.ID); err != nil || open {
 			return err

@@ -181,6 +181,24 @@ func TestSeal_Reseal(t *testing.T) {
 	wantRefusal(t, d.service.Reseal(t.Context(), user1, doc.ID), 409, webutil.CodeCompleted)
 }
 
+// Who asks again does not wait for the pause after a failure, and the worker has all its attempts again.
+func TestSeal_ResealNow(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.signed()
+	const job = `SELECT concat_ws(' ', status, attempts, date_trunc('hour', run_at - now() + interval '1 minute')) FROM job WHERE kind = $1`
+	for _, step := range []struct{ change, want string }{
+		{`status = 'queued', attempts = 6, run_at = now() + interval '24 hours'`, "queued 0 00:00:00"},
+		{`status = 'queued', attempts = 0, run_at = now() - interval '3 hours'`, "queued 0 -02:00:00"}, // it keeps its turn
+		{`status = 'running', attempts = 6, run_at = now() - interval '3 hours'`, "running 6 -02:00:00"},
+	} {
+		d.exec(`UPDATE job SET `+step.change+` WHERE kind = $1`, jobs.KindDocumentSeal)
+		ok(t, d.service.Reseal(t.Context(), user1, doc.ID))
+		if got := d.text(job, jobs.KindDocumentSeal); got != step.want {
+			t.Errorf("%s: job = %q, want %q", step.change, got, step.want)
+		}
+	}
+}
+
 // A flood of downloads does not fill the memory: the next one waits, and is refused before its file is read.
 func TestFinished_ManyDownloads(t *testing.T) {
 	places, wait := downloads, downloadWait

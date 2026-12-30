@@ -219,7 +219,7 @@ func (h *DocumentHandler) Remind(c fiber.Ctx) error {
 
 // Seal asks for the finished file again
 // @Summary Make the finished file again
-// @Description The worker makes the file after the last signature and tries it for more than a day. After that the journal has document.seal_failed with the reason, and this starts it again. While the worker still tries, this changes nothing. sealed of the document tells when the file is there.
+// @Description The worker makes the file after the last signature and tries it for more than a day. After that the journal has document.seal_failed with the reason, and this starts it again. If the worker waits for its next try, it tries now. sealed of the document tells when the file is there.
 // @Tags documents
 // @Produce json
 // @Param id path string true "Document ID"
