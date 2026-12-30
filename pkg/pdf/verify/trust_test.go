@@ -2,15 +2,20 @@ package verify
 
 import (
 	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
+	"errors"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/digitorus/pdfsign"
+	"github.com/digitorus/pdfsign/revocation"
+	"golang.org/x/crypto/ocsp"
 
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -105,6 +110,53 @@ func TestVerify_Revoked(t *testing.T) {
 		if report.Status != c.want || report.Signatures[0].Conclusion != c.conclusion || (report.Signatures[0].TimestampAt != nil) != (c.sign != nil) {
 			t.Errorf("%s: %+v, want %s and %s", name, report, c.want, c.conclusion)
 		}
+	}
+}
+
+// The signer can put into the signature what he likes: here an answer and a list from an authority of his own.
+func TestVerify_RevokedWithOwnAnswer(t *testing.T) {
+	a, own := newAuthority(t), newAuthority(t)
+	noList := func(c *x509.Certificate) { c.CRLDistributionPoints = nil }
+	noService := func(c *x509.Certificate) { c.OCSPServer = nil }
+	for name, issue := range map[string]func(*x509.Certificate){"both": nil, "only a service": noList, "only a list": noService} {
+		alice := a.issue("Alice", issue)
+		a.revoke(alice, time.Now().Add(-time.Hour))
+		file := approve(t, contract(), alice, func(b *pdfsign.SignBuilder) {
+			b.Format(pdfsign.DefaultFormat).CertificateChains([][]*x509.Certificate{{alice.Certificate, a.Certificate}})
+			b.RevocationFunction(func(cert, _ *x509.Certificate, brought *revocation.InfoArchival) error {
+				list, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
+					Number: big.NewInt(1), ThisUpdate: time.Now(), NextUpdate: time.Now().Add(time.Hour),
+					RevokedCertificateEntries: []x509.RevocationListEntry{{SerialNumber: big.NewInt(7), RevocationTime: time.Now()}},
+				}, own.Certificate, own.Key)
+				if err != nil {
+					return err
+				}
+				answer, err := ocsp.CreateResponse(own.Certificate, own.Certificate, ocsp.Response{
+					Status: ocsp.Good, SerialNumber: cert.SerialNumber, ThisUpdate: time.Now(), NextUpdate: time.Now().Add(time.Hour),
+				}, own.Key)
+				if err != nil {
+					return err
+				}
+				return errors.Join(brought.AddCRL(list), brought.AddOCSP(answer))
+			})
+		})
+		if report := mustCheck(t, file, a.options(t)); report.Status != StatusRevoked {
+			t.Errorf("%s: %+v, want revoked", name, report)
+		}
+	}
+}
+
+// Many roots for documents say what they are for, and web servers are not in it.
+func TestVerify_RootWithUsage(t *testing.T) {
+	root := testutil.NewCert("Root for mail", testutil.ECKey(elliptic.P256()), nil, func(c *x509.Certificate) {
+		c.IsCA, c.KeyUsage, c.UnknownExtKeyUsage = true, x509.KeyUsageCertSign, nil
+		c.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageEmailProtection}
+	})
+	o := newAuthority(t).options(t)
+	o.Roots.AddCert(root.Certificate)
+	report := mustCheck(t, seal(t, contract(), testutil.NewCert("Alice", testutil.ECKey(elliptic.P256()), root, nil)), o)
+	if report.Status != StatusUnconfirmed || report.Signatures[0].Trust != CheckPassed {
+		t.Errorf("%+v, want trusted, and unconfirmed without an address", report)
 	}
 }
 

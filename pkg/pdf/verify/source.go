@@ -3,44 +3,39 @@ package verify
 import (
 	"bytes"
 	"context"
-	"errors"
-	"io"
 	"regexp"
 
 	"github.com/digitorus/pdf"
+
+	"github.com/shurco/gosign/pkg/pdf/engine"
 )
 
 const (
 	maxObjects    = 200_000   // objects that are compared, and nodes of a tree
-	maxReferences = 1_000_000 // entries of a cross-reference table: the library makes 32 bytes of each
+	maxReferences = 1_000_000 // highest number of an object: the library makes 32 bytes for each
 	maxSignatures = 50        // each one hashes the file again
 	maxRevisions  = 100
 )
 
-// source is a file in memory. Reading it fails when the time is over: the library knows no context, and
-// a small file can unpack to many gigabytes. What it returns after that is not a result.
+// source is a file in memory. What the library reads from it goes through a meter. That stops when the
+// time is over, because the library knows no context, or when the file asks for too much. What the
+// library returns after that is not a result.
 type source struct {
-	ctx  context.Context
-	data []byte
+	ctx      context.Context
+	data     []byte
+	refused  bool
+	packed   map[int]int         // the weight of the objects in a stream, by the place of its dictionary
+	unpacked int                 // bytes of all these streams
+	looks    map[int]engine.Look // of the pages as they are now
 }
 
-func (s *source) ReadAt(p []byte, offset int64) (int, error) {
-	if err := s.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return bytes.NewReader(s.data).ReadAt(p, offset)
+func newSource(ctx context.Context, data []byte) *source {
+	return &source{ctx: ctx, data: data, packed: map[int]int{}, looks: map[int]engine.Look{}}
 }
 
 // open reads the first bytes of the file as a file of their own: the revision that ends there.
 func (s *source) open(end int) (*pdf.Reader, error) {
-	reader, err := pdf.NewReader(io.NewSectionReader(s, 0, int64(end)), int64(end))
-	if err != nil {
-		return nil, err
-	}
-	if len(reader.Xref()) > maxReferences {
-		return nil, ErrTooLarge
-	}
-	return reader, nil
+	return pdf.NewReader(s.meter(end), int64(end))
 }
 
 // signatures are the signatures in the fields of a form.
@@ -87,20 +82,25 @@ func isSignature(v pdf.Value) bool {
 }
 
 // lost are the signatures that the form of the file no longer has: a later revision removed them, or
-// they are only in the permissions of the catalog. Without them such a file would look unsigned.
-func (s *source) lost(current *pdf.Reader, present []pdf.Value) ([]pdf.Value, error) {
+// they are only in the permissions of the catalog. Without them such a file would look unsigned. They
+// are checked here, one by one, so that their revisions do not stay in memory.
+func (s *source) lost(current *pdf.Reader, present []pdf.Value, check func(pdf.Value) Signature) ([]Signature, error) {
 	known := map[string]bool{}
 	for _, signature := range present {
 		known[signature.Key("Contents").RawString()] = true
 	}
-	var found []pdf.Value
-	add := func(all []pdf.Value) {
-		for _, signature := range all {
-			if contents := signature.Key("Contents").RawString(); !known[contents] {
-				known[contents] = true
-				found = append(found, signature)
-			}
+	var found []Signature
+	add := func(signature pdf.Value) error {
+		contents := signature.Key("Contents").RawString()
+		if known[contents] {
+			return nil
 		}
+		if len(known) == maxSignatures {
+			return ErrTooLarge
+		}
+		known[contents] = true
+		found = append(found, check(signature))
+		return nil
 	}
 	certification := func(reader *pdf.Reader) []pdf.Value {
 		if v := reader.Trailer().Key("Root").Key("Perms").Key("DocMDP"); isSignature(v) {
@@ -110,7 +110,11 @@ func (s *source) lost(current *pdf.Reader, present []pdf.Value) ([]pdf.Value, er
 	}
 
 	if current != nil {
-		add(certification(current))
+		for _, signature := range certification(current) {
+			if err := add(signature); err != nil {
+				return nil, err
+			}
+		}
 	}
 	ends := s.signedRevisions()
 	if len(ends) > maxRevisions {
@@ -118,9 +122,6 @@ func (s *source) lost(current *pdf.Reader, present []pdf.Value) ([]pdf.Value, er
 	}
 	for _, end := range ends {
 		revision, err := s.open(end)
-		if errors.Is(err, ErrTooLarge) {
-			return nil, err
-		}
 		if err != nil {
 			continue // the first part of a linearized file, or a marker inside a stream
 		}
@@ -130,13 +131,13 @@ func (s *source) lost(current *pdf.Reader, present []pdf.Value) ([]pdf.Value, er
 		}
 		for _, signature := range append(old, certification(revision)...) {
 			// Without a range it signs nothing, for example a form that is prepared for signing.
-			if _, err := covered(s.data, signature); err == nil {
-				add([]pdf.Value{signature})
+			if _, err := covered(s.data, signature); err != nil {
+				continue
+			}
+			if err := add(signature); err != nil {
+				return nil, err
 			}
 		}
-	}
-	if len(present)+len(found) > maxSignatures {
-		return nil, ErrTooLarge
 	}
 	return found, nil
 }
@@ -174,26 +175,26 @@ func (s *source) hasBrokenSignature(reader *pdf.Reader) bool {
 	return filledRange.Match(s.data)
 }
 
-// pages counts the pages in the tree of the catalog.
-func pages(reader *pdf.Reader) (int, error) {
-	count := 0
+// pages are the pages in the tree of the catalog, in the order of the file.
+func pages(reader *pdf.Reader) ([]pdf.Value, error) {
+	var found []pdf.Value
 	seen := map[pdf.Ptr]bool{}
 	stack := []pdf.Value{reader.Trailer().Key("Root").Key("Pages")}
 	for len(stack) > 0 {
 		page := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if ptr := page.GetPtr(); page.Kind() != pdf.Dict || seen[ptr] || len(seen) > maxObjects {
-			return 0, errDoubt
+		kids := page.Key("Kids")
+		if page.Kind() != pdf.Dict || seen[page.GetPtr()] || len(seen)+len(stack)+kids.Len() > maxObjects {
+			return nil, errDoubt
 		}
 		seen[page.GetPtr()] = true
-		kids := page.Key("Kids")
 		if kids.IsNull() {
-			count++
+			found = append(found, page)
 			continue
 		}
-		for i := range kids.Len() {
+		for i := kids.Len() - 1; i >= 0; i-- {
 			stack = append(stack, kids.Index(i))
 		}
 	}
-	return count, nil
+	return found, nil
 }

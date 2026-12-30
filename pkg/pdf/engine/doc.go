@@ -164,13 +164,9 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 
 // JPEG draws a page. It lowers dpi until the picture fits into MaxPixels: a large drawing is a normal file.
 func (d *Doc) JPEG(page, dpi int) (img []byte, w, h int, err error) {
-	size, err := d.Size(page)
+	dpi, err = d.fittingDPI(page, dpi)
 	if err != nil {
 		return nil, 0, 0, err
-	}
-	pixels := func(side float64) int { return int(math.Ceil(side * float64(dpi) / 72)) }
-	for dpi > 1 && pixels(size.W)*pixels(size.H) > d.limits.MaxPixels {
-		dpi--
 	}
 
 	drawn, err := d.pdfium.RenderToFile(&requests.RenderToFile{
@@ -187,6 +183,19 @@ func (d *Doc) JPEG(page, dpi int) (img []byte, w, h int, err error) {
 		return nil, 0, 0, damaged("draw a page", err)
 	}
 	return *drawn.ImageBytes, drawn.Width, drawn.Height, nil
+}
+
+// fittingDPI lowers dpi until the picture of the page fits into MaxPixels.
+func (d *Doc) fittingDPI(page, dpi int) (int, error) {
+	size, err := d.Size(page)
+	if err != nil {
+		return 0, err
+	}
+	pixels := func(side float64) int { return int(math.Ceil(side * float64(dpi) / 72)) }
+	for dpi > 1 && pixels(size.W)*pixels(size.H) > d.limits.MaxPixels {
+		dpi--
+	}
+	return dpi, nil
 }
 
 func (d *Doc) page(index int) requests.Page {

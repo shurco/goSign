@@ -14,7 +14,7 @@ import (
 )
 
 // Attacks are forged copies of a signed file, by name. None of them may count as valid. The file needs a
-// table of objects that is no stream, and its first page needs one content stream. For a certified file
+// table of objects that is no stream, and its first page needs one content stream and 612 points. For a certified file
 // the first name is page_replaced_after_certification, for any other page_replaced_after_approval.
 //
 // The ideas are described at https://pdf-insecurity.org: incremental saving, signature wrapping and
@@ -31,7 +31,24 @@ func Attacks(t testing.TB, signed []byte) map[string][]byte {
 	if !f.reader.Trailer().Key("Root").Key("Perms").Key("DocMDP").IsNull() {
 		replaced = "page_replaced_after_certification"
 	}
+	catalog := f.reader.Trailer().Key("Root")
+	contents := fmt.Sprintf("/Contents %d 0 R", content)
+	root := fmt.Sprintf("/Root %d 0 R", f.root)
 	return map[string][]byte{
+		// A reference for programs with 64 bits, that others cut to 32: they find the old object, or none.
+		"reference_wraps": Update(t, signed, map[uint32]string{
+			page.GetPtr().GetID(): swap(t, Dictionary(page), contents, fmt.Sprintf("/Contents %d 0 R", 1<<32+int64(content))),
+		}, ""),
+		// The same for the width of the page.
+		"number_wraps": Update(t, signed, map[uint32]string{
+			page.GetPtr().GetID(): swap(t, Dictionary(page), "/MediaBox [0 0 612 ", "/MediaBox [0 0 18446744073709552228 "),
+		}, ""),
+		// The same for the catalog. A program that does not find it searches the file for objects, and there
+		// is a forged one inside of an allowed stream.
+		"root_wraps": []byte(swap(t, string(Update(t, signed, map[uint32]string{
+			f.root:         strings.TrimSuffix(Dictionary(catalog), ">>") + fmt.Sprintf("/DSS << /Certs [%d 0 R] >> >>", f.size),
+			uint32(f.size): Stream("", fmt.Sprintf("\n%d 0 obj\n%s\nendobj\n", content, forged)),
+		}, "")), root, fmt.Sprintf("/Root %d 0 R", 1<<32+int64(f.root)))),
 		// Incremental saving: the signed bytes stay, a new object takes the place of an old one.
 		replaced: Update(t, signed, map[uint32]string{content: forged}, ""),
 		// The same without a table, for programs that repair a damaged file.
@@ -45,8 +62,19 @@ func Attacks(t testing.TB, signed []byte) map[string][]byte {
 		// that skips free entries still sees the old file.
 		"hidden_content": f.free(content),
 		// The form and the permissions no longer have the signature, so the file looks unsigned.
-		"signature_removed": Update(t, signed, map[uint32]string{f.root: Dictionary(f.reader.Trailer().Key("Root"), "AcroForm", "Perms")}, ""),
+		"signature_removed": Update(t, signed, map[uint32]string{f.root: Dictionary(catalog, "AcroForm", "Perms")}, ""),
 	}
+}
+
+// swap changes the last place of a text.
+func swap(t testing.TB, text, old, changed string) string {
+	t.Helper()
+
+	place := strings.LastIndex(text, old)
+	if place < 0 {
+		t.Fatalf("there is no %s", old)
+	}
+	return text[:place] + changed + text[place+len(old):]
 }
 
 // Update appends an incremental update with these objects (ISO 32000-1, 7.5.6). trailer has more

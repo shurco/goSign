@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/digitorus/pdf"
+
+	"github.com/shurco/gosign/pkg/pdf/engine"
 )
 
 // comparison walks a file as it was signed and as it is now, both from the catalog. Allowed are only a
@@ -14,29 +16,43 @@ type comparison struct {
 	data         []byte
 	end          int // of the signed bytes
 	signed, now  *pdf.Reader
-	noSignatures bool             // the certification allows no other signature
-	fields       map[pdf.Ptr]bool // the new ones
+	noSignatures bool                // the certification allows no other signature
+	written      map[uint32]bool     // the objects of the updates
+	fields       map[pdf.Ptr]pdf.Ptr // that got a signature, with this signature
 	seen         map[[2]pdf.Ptr]bool
 	waiting      [][2]pdf.Value
 }
 
-// unchanged tells whether the file after the signed bytes still says what was signed.
-func (s *source) unchanged(end int, now *pdf.Reader) error {
+// unchanged tells whether the file after the signed bytes still says what was signed, and which
+// signatures drew on its pages after that.
+func (s *source) unchanged(end int, now *pdf.Reader, e *engine.Engine) ([]drawnField, error) {
 	if end == len(s.data) {
-		return nil
+		return nil, nil
 	}
-	if err := s.checkUpdates(end); err != nil {
-		return err
+	written, err := s.checkUpdates(end)
+	if err != nil {
+		return nil, err
 	}
 	signed, err := s.open(end)
 	if err != nil {
-		return errDoubt
+		return nil, errDoubt
 	}
 	c := comparison{
-		data: s.data, end: end, signed: signed, now: now,
-		noSignatures: certifiedFinal(signed), fields: map[pdf.Ptr]bool{}, seen: map[[2]pdf.Ptr]bool{},
+		data: s.data, end: end, signed: signed, now: now, written: written,
+		noSignatures: certifiedFinal(signed), fields: map[pdf.Ptr]pdf.Ptr{}, seen: map[[2]pdf.Ptr]bool{},
 	}
-	return c.run()
+	if err := c.run(); err != nil {
+		return nil, err
+	}
+	before, err := c.drawn(signed)
+	if err != nil {
+		return nil, err
+	}
+	after, err := c.drawn(now)
+	if err != nil {
+		return nil, err
+	}
+	return after, s.looksSame(e, end, before, after)
 }
 
 // certifiedFinal tells whether the certification of the file allows no other signature. A level that
@@ -82,8 +98,12 @@ func (c *comparison) object(old, now pdf.Value) error {
 		if err := c.dictionary(old, now, 0, "Annots"); err != nil {
 			return err
 		}
-		return c.grown(old.Key("Annots"), now.Key("Annots"), func(widget pdf.Value) bool { return c.fields[widget.GetPtr()] })
-	case old.Kind() == pdf.Dict && old.Key("FT").Name() == "Sig" && old.Key("V").IsNull() && c.isNewSignature(now):
+		return c.grown(old, now, "Annots", func(widget pdf.Value) bool {
+			_, added := c.fields[widget.GetPtr()]
+			return added
+		})
+	case old.Kind() == pdf.Dict && old.Key("FT").Name() == "Sig" && old.Key("V").IsNull() && !leadsNowhere(old, "V") && c.isNewSignature(now):
+		c.fields[now.GetPtr()] = now.Key("V").GetPtr()
 		return c.dictionary(old, now, 0, "V", "AP", "F", "M") // a field that waited for this signature
 	}
 	return c.same(old, now, 0)
@@ -98,51 +118,45 @@ func (c *comparison) catalog(old, now pdf.Value) error {
 		return errDoubt
 	}
 	oldForm, form := old.Key("AcroForm"), now.Key("AcroForm")
+	if leadsNowhere(old, "AcroForm") || leadsNowhere(now, "AcroForm") {
+		return errDoubt
+	}
 	if oldForm.IsNull() && form.IsNull() {
 		return nil
 	}
 	if err := c.dictionary(oldForm, form, 0, "Fields", "SigFlags"); err != nil {
 		return err
 	}
-	return c.grown(oldForm.Key("Fields"), form.Key("Fields"), func(field pdf.Value) bool {
-		// More than a signature needs is a doubt: an action, or widgets on other pages.
+	return c.grown(oldForm, form, "Fields", func(field pdf.Value) bool {
 		for _, key := range field.Keys() {
 			if !slices.Contains(newFieldKeys, key) {
 				return false
 			}
 		}
-		if field.Key("FT").Name() != "Sig" || !c.isNewSignature(field) {
+		// In the signed bytes it would be something that a signer did not see, and that nothing has read
+		// as strictly as the updates.
+		if field.Key("FT").Name() != "Sig" || !c.written[field.GetPtr().GetID()] || !c.isNewSignature(field) {
 			return false
 		}
-		c.fields[field.GetPtr()] = true
+		c.fields[field.GetPtr()] = field.Key("V").GetPtr()
 		return true
 	})
 }
 
-var newFieldKeys = []string{
-	"Type", "Subtype", "FT", "T", "TU", "V", "F", "Ff", "Rect", "P", "AP", "AS", "MK", "BS", "Border", "DA", "Q", "M", "NM", "Lock", "SV",
+// isLost tells whether a value is what the library gives for a reference to an object that it does not
+// find. Another program can find one, or the next update can bring it. The value null has a place.
+func isLost(v pdf.Value) bool { return v.IsNull() && v.GetPtr() == pdf.Ptr{} }
+
+func leadsNowhere(dictionary pdf.Value, key string) bool {
+	return slices.Contains(dictionary.Keys(), key) && isLost(dictionary.Key(key))
 }
 
-// isNewSignature tells whether a field has a signature that signs the field itself and everything
-// before it. An old one would lend its good name to a field that somebody added.
-func (c *comparison) isNewSignature(field pdf.Value) bool {
-	signature := field.Key("V")
-	if !isSignature(signature) {
-		return false
+// grown compares an array of objects in two dictionaries. In the new one there may be more objects, if they are allowed.
+func (c *comparison) grown(oldParent, nowParent pdf.Value, key string, allowed func(pdf.Value) bool) error {
+	if leadsNowhere(oldParent, key) || leadsNowhere(nowParent, key) {
+		return errDoubt
 	}
-	if end, err := covered(c.data, signature); err != nil || end <= c.end {
-		return false
-	}
-	if signature.Key("SubFilter").Name() != timestampFilter {
-		return !c.noSignatures
-	}
-	// A time stamp is not a person: anybody gets one from a trusted service, so it may show nothing.
-	box := field.Key("Rect")
-	return box.Len() == 4 && box.Index(0).Float64() == box.Index(2).Float64() && box.Index(1).Float64() == box.Index(3).Float64()
-}
-
-// grown compares arrays of objects. In the new one there may be more objects, if they are allowed.
-func (c *comparison) grown(old, now pdf.Value, allowed func(pdf.Value) bool) error {
+	old, now := oldParent.Key(key), nowParent.Key(key)
 	for _, array := range []pdf.Value{old, now} {
 		if array.Err() != nil || array.Kind() != pdf.Array && !array.IsNull() {
 			return errDoubt
@@ -196,7 +210,7 @@ func (c *comparison) dictionary(old, now pdf.Value, depth int, except ...string)
 // child compares two values inside of two others. A value of the library knows only the object where
 // it was found: if that is another one, it is an object of its own, which waits for its turn.
 func (c *comparison) child(oldParent, nowParent, old, now pdf.Value, depth int) error {
-	if old.Err() != nil || now.Err() != nil {
+	if old.Err() != nil || now.Err() != nil || isLost(old) || isLost(now) || len(c.seen) > maxObjects {
 		return errDoubt
 	}
 	if old.GetPtr() == oldParent.GetPtr() || now.GetPtr() == nowParent.GetPtr() {

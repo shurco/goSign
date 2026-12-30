@@ -1,6 +1,9 @@
 package verify
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Status is the answer for the whole file.
 type Status string
@@ -52,10 +55,27 @@ type Signature struct {
 	Fingerprint string     `json:"fingerprint"`  // SHA-256 of the certificate
 	SignedAt    *time.Time `json:"signed_at"`    // what the signer claims
 	TimestampAt *time.Time `json:"timestamp_at"` // what a trusted time service confirms
+
+	// AddedToPage is the page on which the signature shows something, if it came after another one. The
+	// signer before did not see that, and it can cover what he signed. 0 if there is nothing.
+	AddedToPage int `json:"added_to_page"`
 }
 
 // statuses are from the worst to the best. The worst signature decides for the file.
 var statuses = []Status{StatusModified, StatusRevoked, StatusUntrusted, StatusUnconfirmed, StatusValid}
+
+// setStatus takes the worst signature. A time stamp of the document can make the answer worse, but it
+// is not a signature: anybody gets one, so with nothing else nobody has signed the file.
+func (r *Report) setStatus() {
+	worst, signed := len(statuses), false
+	for i := range r.Signatures {
+		worst = min(worst, slices.Index(statuses, r.Signatures[i].status()))
+		signed = signed || r.Signatures[i].Level != levelTimestamp
+	}
+	if worst == 0 || signed {
+		r.Status = statuses[worst]
+	}
+}
 
 // status also sets the conclusion.
 func (s *Signature) status() Status {

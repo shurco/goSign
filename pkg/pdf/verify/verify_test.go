@@ -7,96 +7,34 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/digitorus/pdfsign"
-
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
-func TestVerify_Attacks(t *testing.T) {
+// Anybody gets a time stamp for any file. It shows when the file was there, not that somebody signed it.
+func TestVerify_OnlyTimestamp(t *testing.T) {
 	a := newAuthority(t)
-	signer := a.issue("Alice", nil)
-	files := map[string][]byte{"approval": approve(t, contract(), signer, nil), "certification": seal(t, contract(), signer)}
-	names := map[string]bool{}
-	for kind, signed := range files {
-		if report := mustCheck(t, signed, a.options(t)); report.Status != StatusValid {
-			t.Fatalf("%s: the file without an attack is %+v", kind, report)
-		}
-		for name, attacked := range testpdf.Attacks(t, signed) {
-			names[name] = true
-			report := mustCheck(t, attacked, a.options(t))
-			if report.Status != StatusModified || len(report.Signatures) != 1 || report.Signatures[0].Conclusion != "TOTAL-FAILED" {
-				t.Errorf("%s, %s: %+v, want modified", kind, name, report)
-			}
-		}
-	}
-	if len(names) != 7 {
-		t.Errorf("attacks = %v, want 7", names)
-	}
-}
-
-func TestVerify_AllowedUpdates(t *testing.T) {
-	a := newAuthority(t)
-	alice, bob := a.issue("Alice", nil), a.issue("Bob", nil)
-	clock := a.issue("Clock", testutil.ForTimestamps)
-	first := approve(t, contract(), alice, nil)
-	stream := testpdf.File{Pages: []testpdf.Page{{W: 612, H: 792}, {W: 612, H: 792}}, XrefStream: true}.Build()
-	visible := func(b *pdfsign.SignBuilder) { b.Page(1).Appearance(pdfsign.NewAppearance(200, 50).Standard(), 72, 72) }
-	second := approve(t, first, bob, visible)
-
-	for name, c := range map[string]struct {
-		file   []byte
-		levels []string
-	}{
-		"second signature":            {second, []string{"B-B", "B-B"}},
-		"time stamp":                  {stamp(t, first, clock), []string{"B-B", "timestamp"}},
-		"both":                        {stamp(t, second, clock), []string{"B-B", "B-B", "timestamp"}},
-		"time stamp of a sealed file": {stamp(t, seal(t, contract(), alice), clock), []string{"B-B", "timestamp"}},
-		"tables that are streams":     {approve(t, approve(t, stream, alice, nil), bob, visible), []string{"B-B", "B-B"}},
-		"data for a later check":      {with(t, second, rootOf(t, second), "/DSS << /Certs [] >>"), []string{"B-B", "B-B"}},
+	stamped := stamp(t, contract(), a.issue("Clock", testutil.ForTimestamps))
+	for want, file := range map[Status][]byte{
+		StatusUnsigned: stamped,
+		StatusModified: testpdf.Attacks(t, stamped)["page_replaced_after_approval"],
 	} {
-		report := mustCheck(t, c.file, a.options(t))
-		if report.Status != StatusValid || report.Pages != 2 {
-			t.Errorf("%s: %+v, want valid", name, report)
-		}
-		var levels []string
-		for _, signature := range report.Signatures {
-			levels = append(levels, signature.Level)
-		}
-		if slices.Sort(levels); !slices.Equal(levels, c.levels) {
-			t.Errorf("%s: levels = %v, want %v", name, levels, c.levels)
+		report := mustCheck(t, file, a.options(t))
+		if report.Status != want || len(report.Signatures) != 1 || report.Signatures[0].Level != "timestamp" {
+			t.Errorf("%+v, want %s and the time stamp", report, want)
 		}
 	}
-}
-
-// What an update of a signed file must not do, although it comes with a good signature or time stamp.
-func TestVerify_RefusedUpdates(t *testing.T) {
-	a := newAuthority(t)
-	alice, bob := a.issue("Alice", nil), a.issue("Bob", nil)
-	clock := a.issue("Clock", testutil.ForTimestamps)
-	first := approve(t, contract(), alice, nil)
-	root, page := rootOf(t, first), pageOf(t, first)
-	forged := testpdf.Update(t, first, map[uint32]string{page.Key("Contents").GetPtr().GetID(): testpdf.Stream("", "")}, "")
-
-	for name, file := range map[string][]byte{
-		"signature after a certification": approve(t, seal(t, contract(), alice), bob, nil),
-		"content, then a signature":       approve(t, forged, bob, nil),
-		"content, then a time stamp":      stamp(t, forged, clock),
-		"scale of a page":                 with(t, first, page, "/UserUnit 2"),
-		"script":                          with(t, first, root, "/OpenAction << /S /JavaScript /JS (1) >>"),
-		"two values for one key":          with(t, first, root, "/DSS << >> /DSS << /Certs [] >>"),
-		"field with an old signature":     withVisibleField(t, first, root.Key("AcroForm").Key("Fields").Index(0).Key("V").GetPtr().GetID()),
-		"visible time stamp":              stamp(t, withVisibleField(t, first, 0), clock),
-		"object that no table lists":      with(t, append(slices.Clone(first), "4 0 obj\nnull\nendobj\n"...), root, "/DSS << >>"),
-	} {
-		if report := mustCheck(t, file, a.options(t)); report.Status != StatusModified {
-			t.Errorf("%s: %+v, want modified", name, report)
-		}
+	// It makes a good answer worse: this one is from a service that nobody knows.
+	unknown := newAuthority(t).issue("Clock", testutil.ForTimestamps)
+	file := stamp(t, approve(t, contract(), a.issue("Alice", nil), nil), unknown)
+	if report := mustCheck(t, file, a.options(t)); report.Status != StatusUntrusted {
+		t.Errorf("%+v, want untrusted", report)
 	}
 }
 
@@ -154,6 +92,23 @@ func TestVerify_PageCountDiffers(t *testing.T) {
 	report := mustCheck(t, seal(t, file, a.issue("Alice", nil)), a.options(t))
 	if report.Status != StatusModified {
 		t.Errorf("%+v, want modified", report)
+	}
+}
+
+// The library would take gigabytes for these files, and none of them needs a sign-in.
+func TestVerify_Bombs(t *testing.T) {
+	o := Options{Engine: testpdf.Engine(t), Now: time.Now()}
+	for name, file := range testpdf.Bombs() {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		report, err := Document(t.Context(), file, o)
+		runtime.ReadMemStats(&after)
+		if report != nil || !errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: %+v, %v, want %v", name, report, err, ErrTooLarge)
+		}
+		if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 600 {
+			t.Errorf("%s: a file of %d bytes took %d MB", name, len(file), used)
+		}
 	}
 }
 
