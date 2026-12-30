@@ -117,6 +117,11 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	switch document, err := h.documents.BySHA256(ctx, hash[:]); {
 	case err == nil:
 		answer.Document = &document
+		// The hash proves where the seal is from, also if the key was a loaded one.
+		for i := range report.Signatures {
+			signature := &report.Signatures[i]
+			signature.IssuedHere = signature.IssuedHere || signature.Fingerprint == document.Fingerprint
+		}
 	case !errors.Is(err, pgx.ErrNoRows):
 		return err
 	}

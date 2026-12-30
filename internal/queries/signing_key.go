@@ -115,9 +115,10 @@ func (q *SigningKeyQueries) endActive(ctx context.Context, orgID string) error {
 	return err
 }
 
-// HasFingerprint tells whether any organization of this server has or had the certificate.
-func (q *SigningKeyQueries) HasFingerprint(ctx context.Context, fingerprint string) (bool, error) {
+// HasGenerated tells whether this server has made the certificate for any of its organizations. A loaded key
+// also exists outside, so a signature with it can come from anywhere.
+func (q *SigningKeyQueries) HasGenerated(ctx context.Context, fingerprint string) (bool, error) {
 	var found bool
-	err := q.q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM signing_key WHERE fingerprint = $1)`, fingerprint).Scan(&found)
+	err := q.q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM signing_key WHERE fingerprint = $1 AND kind = 'generated')`, fingerprint).Scan(&found)
 	return found, err
 }

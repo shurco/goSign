@@ -44,7 +44,7 @@ type Options struct {
 	Roots  *x509.CertPool // nil counts as empty, never as the roots of the system
 	HTTP   *http.Client   // nil: no request about revocation
 	Now    time.Time
-	Own    func(fingerprint string) bool // whether a certificate is from this server. nil: never
+	Own    func(fingerprint string) bool // whether nobody but this server has the key of the certificate. nil: never
 	Engine *engine.Engine                // reads and draws the file like the programs that show it
 }
 

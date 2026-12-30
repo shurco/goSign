@@ -49,7 +49,7 @@ type Signature struct {
 	Coverage    Check      `json:"coverage"`     // it covers the file, and later changes were allowed
 	Conclusion  string     `json:"conclusion"`   // of EN 319 102-1
 	Level       string     `json:"level"`        // B-B, B-T, timestamp for a time stamp of the document, or empty
-	IssuedHere  bool       `json:"issued_here"`  // made with a key of this server
+	IssuedHere  bool       `json:"issued_here"`  // made by this server: nobody else has the key, or the file is one of ours
 	Signer      string     `json:"signer"`       // from the certificate
 	Issuer      string     `json:"issuer"`       // from the certificate
 	Fingerprint string     `json:"fingerprint"`  // SHA-256 of the certificate
