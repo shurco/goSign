@@ -2,10 +2,14 @@ package signing
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 )
 
 // View is what a signer may see. How much is filled depends on the signer:
@@ -20,12 +24,16 @@ type View struct {
 	Status         string // of the document. It is expired from the deadline on, also before that is stored
 	Title          string
 	Sender         string // the name of the organization
+	SenderName     string // of the person who has sent the document, empty for an API key
 	Signer         Signer
 	Finished       Finished `json:"-"` // for the download
 
 	Message   string
 	Locale    string
 	ExpiresAt *time.Time
+	Timezone  string
+	Signers   []Signer               // all of them, in the order of signing
+	Pages     map[string]engine.Size // of the pages of the form, by their id
 	Form      *docform.Form
 	Answers   map[string]any // of all who have signed
 	Draft     map[string]any // of this signer
@@ -49,6 +57,12 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 		DocumentID: doc.ID, Status: doc.Status, Title: doc.Title, Sender: sender.Name,
 		Signer: Signer{Status: signer.Status}, Finished: doc.Finished(),
 	}
+	// From the journal, like everything that says who has done what.
+	err = s.pool.QueryRow(ctx, `SELECT body -> 'actor' ->> 'name' FROM document_event WHERE document_id = $1 AND type = $2`,
+		doc.ID, EventDocumentSent).Scan(&view.SenderName)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
 	if doc.overdue(now) {
 		view.Status = DocumentExpired
 	}
@@ -64,6 +78,12 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 	view.OrganizationID = doc.OrganizationID
 	view.Message, view.Locale, view.ExpiresAt = doc.Message, doc.Locale, doc.ExpiresAt
 	view.Form, view.Consent = doc.Form, &consents[0]
+	view.Timezone, view.Signers = doc.Form.Timezone, doc.Signers
+	pages, err := s.opts.Pages(ctx, doc.OrganizationID, pageFiles(*doc.Form))
+	if err != nil {
+		return nil, err
+	}
+	view.Pages = pageSizes(*doc.Form, pages)
 	if view.Answers, err = loadOthers(ctx, s.pool, doc.ID, signer.ID); err != nil {
 		return nil, err
 	}

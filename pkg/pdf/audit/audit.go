@@ -29,7 +29,11 @@ type Signer struct {
 	Consent                    string // how the person agreed, and the version of the text
 	Signature                  []byte // PNG or JPEG, empty if there is none
 	SignatureID                string
+	Files                      []File // that the person has attached
 }
+
+// File is an attached file. It is not inside the PDF, the hash tells it apart. The hash is in hex.
+type File struct{ Name, SHA256 string }
 
 // Event is one line of the journal. The hash is in hex.
 type Event struct {

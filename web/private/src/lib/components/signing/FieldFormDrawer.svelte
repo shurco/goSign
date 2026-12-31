@@ -33,6 +33,8 @@
     onNavigate?: (direction: "prev" | "next") => void;
     onFieldSelect?: (fieldId: string) => void;
     onBlur?: (field: Field) => void;
+    /** Sends the file of a file field, false if it is refused. */
+    onUpload?: (fieldId: string, file: File) => Promise<boolean>;
     onReset?: () => void;
     onSubmit?: () => void;
     /** Stands above the buttons. */
@@ -64,6 +66,7 @@
     onNavigate,
     onFieldSelect,
     onBlur,
+    onUpload,
     onReset,
     onSubmit,
     children
@@ -164,6 +167,7 @@
                         ? ((field.preferences as { format?: string } | undefined)?.format ?? "")
                         : ""}
                       defaultTypedText={field.type === "initials" ? initialsDefault : ""}
+                      upload={field.type === "file" && onUpload ? (file) => onUpload(field.id, file) : undefined}
                       onBlur={() => handleBlur(field)}
                     />
                     {#if hasWithSignatureId(field) && isFieldFilled(field) && signatureIds[field.id]}

@@ -139,10 +139,22 @@ func (p *auditPage) addSigners(sent sentData) error {
 		if role < 0 {
 			return fmt.Errorf("the form has no role %q", s.RoleID)
 		}
-		p.Signers[i] = audit.Signer{Name: s.Name, Email: s.Email, Role: p.form.Roles[role].Name, Signature: picture, SignatureID: number}
+		p.Signers[i] = audit.Signer{
+			Name: s.Name, Email: s.Email, Role: p.form.Roles[role].Name, Signature: picture, SignatureID: number, Files: p.files(s.RoleID),
+		}
 		p.signers[s.ID] = &p.Signers[i]
 	}
 	return nil
+}
+
+// files are those that the role has attached.
+func (p *auditPage) files(roleID string) (attached []audit.File) {
+	for _, field := range p.form.Fields {
+		if file, ok := docform.AttachmentOf(p.values[field.ID]); ok && field.RoleID == roleID && field.Type == docform.TypeFile {
+			attached = append(attached, audit.File{Name: file.Name, SHA256: file.SHA256})
+		}
+	}
+	return attached
 }
 
 // signature is the first one that the role has given, with its number. There may be none.

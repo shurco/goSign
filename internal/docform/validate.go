@@ -38,8 +38,10 @@ func TooLarge(values map[string]any) bool {
 // answers of the signers before them, now is the moment of signing.
 //
 // Clean has a value for every field of the role that the signer could see and use, an
-// empty one if there is no answer, and the numbers of their signatures. Everything else in
-// own is dropped. Clean may be stored only if errs is empty; its keys are field ids or AllFields.
+// empty one if there is no answer, and the numbers of their signatures with the way each was
+// put. Everything else in own is dropped. Of a file field only the shape of the answer is
+// checked: the caller knows which files the signer has attached. Clean may be stored only
+// if errs is empty; its keys are field ids or AllFields.
 func Validate(f Form, roleID string, own, others map[string]any, now time.Time) (clean map[string]any, errs map[string]string) {
 	clean, errs = map[string]any{}, map[string]string{}
 	if TooLarge(own) {
@@ -63,9 +65,15 @@ func Validate(f Form, roleID string, own, others map[string]any, now time.Time) 
 			}
 		}
 		clean[field.ID] = value
-		number, _ := own[field.ID+SignatureIDSuffix].(string)
-		if field.IsSignature() && isAnswer(value) && signatureID.MatchString(number) {
+		if !field.IsSignature() || !isAnswer(value) {
+			continue
+		}
+		if number, _ := own[field.ID+SignatureIDSuffix].(string); signatureID.MatchString(number) {
 			clean[field.ID+SignatureIDSuffix] = number
+		}
+		method, _ := own[field.ID+MethodSuffix].(string)
+		if slices.Contains([]string{MethodDrawn, MethodTyped, MethodUpload}, method) {
+			clean[field.ID+MethodSuffix] = method
 		}
 	}
 	return clean, errs
@@ -144,6 +152,11 @@ func (f Field) checkAnswer(value any, required bool, budget *int64) string {
 		return f.checkNumber(value)
 	case TypeMultiple:
 		return f.checkChoices(value)
+	case TypeFile:
+		if _, ok := AttachmentOf(value); !ok {
+			return msgInvalid
+		}
+		return ""
 	}
 
 	text, ok := value.(string)
@@ -168,7 +181,6 @@ func (f Field) checkAnswer(value any, required bool, budget *int64) string {
 		}
 	case TypeSignature, TypeInitials, TypeStamp, TypeImage:
 		return checkImage(text, budget)
-	case TypeFile: // the name of the file
 	default:
 		return msgInvalid
 	}

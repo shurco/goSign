@@ -3,6 +3,7 @@ package signing
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"strconv"
 	"strings"
@@ -103,6 +104,8 @@ func fixedTexts(field docform.Field) []any {
 		return labels
 	case docform.TypeNumber:
 		return []any{shortestNumber(field.Check)}
+	case docform.TypeFile: // the hash of a file is printed with its name, and it is never shorter
+		return []any{docform.Attachment{FileID: "0", Name: "0", SHA256: strings.Repeat("0", 2*sha256.Size)}.Answer()}
 	case docform.TypeCells: // each cell of the first place gets a character, see checkCells of docform
 		if len(field.Places) > 0 {
 			return []any{zeros(float64(field.Places[0].Cells))}

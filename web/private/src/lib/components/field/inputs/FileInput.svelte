@@ -6,10 +6,12 @@
     type?: "file" | "image";
     disabled?: boolean;
     error?: string;
+    /** Sends a chosen file to the server, false if it is refused. Without it the value is the name of the file. */
+    upload?: (file: File) => Promise<boolean>;
     onBlur?: () => void;
   }
 
-  let { value = $bindable(""), type = "file", disabled = false, error = "", onBlur }: Props = $props();
+  let { value = $bindable(""), type = "file", disabled = false, error = "", upload, onBlur }: Props = $props();
 
   let selectedFileName = $state("");
 
@@ -18,6 +20,8 @@
   $effect(() => {
     if (!value || value === "") {
       selectedFileName = "";
+    } else if (upload) {
+      selectedFileName = value; // the name of the file that the server has
     }
   });
 
@@ -34,6 +38,13 @@
         onBlur?.();
       };
       reader.readAsDataURL(file);
+    } else if (upload) {
+      void upload(file).then((sent) => {
+        if (!sent) {
+          selectedFileName = value;
+        }
+        onBlur?.();
+      });
     } else {
       value = file.name;
       onBlur?.();

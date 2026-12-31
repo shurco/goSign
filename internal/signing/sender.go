@@ -10,7 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/mail"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -134,7 +136,8 @@ func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID,
 	if err != nil {
 		return err
 	}
-	return s.change(ctx, func(tx pgx.Tx) (*Document, error) {
+	var gone []files.File // the person before has attached them
+	err = s.change(ctx, func(tx pgx.Tx) (*Document, error) {
 		doc, signer, err := lockSigner(ctx, tx, p.OrgID, signerID)
 		if err != nil {
 			return nil, err
@@ -153,6 +156,9 @@ func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID,
 		if err := replaceSigner(ctx, tx, signer.ID, typed); err != nil {
 			return doc, err
 		}
+		if gone, err = queries.NewFileQueries(tx).DeleteAttachments(ctx, doc.OrganizationID, signer.ID); err != nil {
+			return doc, err
+		}
 		if _, err := setToken(ctx, tx, signer.ID, signer.tokenVersion+1); err != nil {
 			return doc, err
 		}
@@ -166,4 +172,8 @@ func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID,
 		}
 		return doc, invite(ctx, tx, doc, e)
 	})
+	if err == nil {
+		s.discard(ctx, gone)
+	}
+	return err
 }

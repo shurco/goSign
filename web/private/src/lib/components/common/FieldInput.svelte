@@ -34,6 +34,8 @@
     dateFormat?: string;
     /** Prefill for typed signature/initials tab (DocuSeal-style auto initials from submitter name). */
     defaultTypedText?: string;
+    /** File field: sends the file, see FileInput. */
+    upload?: (file: File) => Promise<boolean>;
     onBlur?: () => void;
   }
 
@@ -57,13 +59,17 @@
     numberStep = undefined,
     dateFormat = "",
     defaultTypedText = "",
+    upload,
     onBlur
   }: Props = $props();
 
   // Writable derived: resets to the incoming prop, still locally assignable (Vue: ref + watch)
   let localValue = $derived(value);
 
-  const stringValue = $derived(typeof localValue === "string" ? localValue : "");
+  // The answer to a file field that was sent to the server is an object with the name of the file.
+  const stringValue = $derived(
+    typeof localValue === "string" ? localValue : ((localValue as { name?: string } | undefined)?.name ?? "")
+  );
 
   const selectModelValue = $derived.by(() => {
     if (type === "checkbox") {
@@ -141,6 +147,7 @@
     type={type as "file" | "image"}
     {disabled}
     {error}
+    {upload}
     onBlur={() => onBlur?.()}
   />
 {:else if isSignatureType || type === "stamp"}

@@ -147,6 +147,19 @@ func TestNotify_IdentifiedByName(t *testing.T) {
 	d.wantIntact(doc.ID)
 }
 
+// The signer types their name while the first invitation waits for the mail server: it still goes out.
+func TestNotify_IdentifiedByNameBeforeTheEmail(t *testing.T) {
+	d := newDesk(t, "ann")
+	post := d.usePost()
+	in := d.mailInput("ann")
+	in.Signers[0].Name = ""
+	doc := d.send(d.create(in).ID)
+
+	ok(t, d.service.Identify(t.Context(), d.token(doc, "ann"), "Ann", "ann@example.com", Meta{}))
+	post.want(0, "ann@example.com"+invited)
+	d.wantIntact(doc.ID)
+}
+
 // The first invitation still waits for the mail server when the sender corrects the address.
 func TestNotify_OutdatedInvitation(t *testing.T) {
 	d := newDesk(t, "ann")

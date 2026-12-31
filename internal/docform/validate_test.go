@@ -178,7 +178,9 @@ func TestValidate_Values(t *testing.T) {
 		"multiple":             {field(TypeMultiple, options), []any{"A", "B"}, true},
 		"multiple, no such":    {field(TypeMultiple, options), []any{"A", "C"}, false},
 		"multiple as text":     {field(TypeMultiple, options), "A", false},
-		"file name":            {field(TypeFile, nil), "scan.pdf", true},
+		"file":                 {field(TypeFile, nil), answers{"file_id": "f1", "name": "scan.pdf"}, true},
+		"file by name only":    {field(TypeFile, nil), "scan.pdf", false}, // the file itself was lost
+		"file without an id":   {field(TypeFile, nil), answers{"name": "scan.pdf"}, false},
 		"unknown type":         {field("payment", nil), "x", false},
 	} {
 		t.Run(name, func(t *testing.T) {

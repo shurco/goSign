@@ -54,7 +54,8 @@ type documentAnswer struct {
 	Status     string         `json:"status"`
 	Sealed     bool           `json:"sealed"` // the finished file is there
 	TemplateID *string        `json:"template_id"`
-	Form       *docform.Form  `json:"form"` // null for a draft with a template: it is copied when the draft is sent
+	Form       *docform.Form  `json:"form"`     // null for a draft with a template: it is copied when the draft is sent
+	Timezone   string         `json:"timezone"` // of the form that was sent, empty for most drafts
 	ExpiresAt  *time.Time     `json:"expires_at"`
 	SentAt     *time.Time     `json:"sent_at"`
 	FinishedAt *time.Time     `json:"finished_at"`
@@ -78,6 +79,11 @@ type signerAnswer struct {
 	SignedAt      *time.Time `json:"signed_at"`
 	DeclinedAt    *time.Time `json:"declined_at"`
 	DeclineReason string     `json:"decline_reason"`
+	IP            string     `json:"ip"` // of the last thing they did, with the place
+	Location      string     `json:"location"`
+	// Method and Files are what a signer has signed with. Only GET /v1/documents/:id has them.
+	Method string                 `json:"method,omitzero"` // drawn, typed or upload, if the signing page has said it
+	Files  []signing.AttachedFile `json:"files,omitzero"`
 }
 
 func newDocumentAnswer(d *signing.Document) documentAnswer {
@@ -89,6 +95,9 @@ func newDocumentAnswer(d *signing.Document) documentAnswer {
 	if d.TemplateID != "" {
 		answer.TemplateID = &d.TemplateID
 	}
+	if d.Form != nil {
+		answer.Timezone = d.Form.Timezone
+	}
 	for i, signer := range d.Signers {
 		answer.Signers[i] = newSignerAnswer(signer)
 	}
@@ -99,7 +108,7 @@ func newSignerAnswer(s signing.Signer) signerAnswer {
 	return signerAnswer{
 		ID: s.ID, RoleID: s.RoleID, Position: s.Position, Name: s.Name, Email: s.Email, Phone: s.Phone, Delivery: s.Delivery,
 		State: s.Status, InvitedAt: s.InvitedAt, OpenedAt: s.OpenedAt, SignedAt: s.SignedAt, DeclinedAt: s.DeclinedAt,
-		DeclineReason: s.DeclineReason,
+		DeclineReason: s.DeclineReason, IP: s.IP, Location: s.Location,
 	}
 }
 
@@ -165,7 +174,7 @@ func (h *DocumentHandler) List(c fiber.Ctx) error {
 
 // Get returns a document
 // @Summary Get a document
-// @Description Returns a document with its form and its signers, without links and answers.
+// @Description Returns a document with its form and its signers, without links and answers. A signer who has signed has the way of the signature in method, and the attached files in files.
 // @Tags documents
 // @Produce json
 // @Param id path string true "Document ID"
@@ -177,7 +186,16 @@ func (h *DocumentHandler) Get(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return webutil.Response(c, fiber.StatusOK, "document", newDocumentAnswer(document))
+	signed, err := h.service.SignedWith(c.Context(), document)
+	if err != nil {
+		return err
+	}
+	answer := newDocumentAnswer(document)
+	for i := range answer.Signers {
+		with := signed[answer.Signers[i].ID]
+		answer.Signers[i].Method, answer.Signers[i].Files = with.Method, with.Files
+	}
+	return webutil.Response(c, fiber.StatusOK, "document", answer)
 }
 
 // File returns the finished PDF

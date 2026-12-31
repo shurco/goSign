@@ -75,6 +75,10 @@ func plainText(value any) string {
 			}
 		}
 		return strings.Join(parts, ", ")
+	case map[string]any: // the answer to a file field
+		if file, ok := docform.AttachmentOf(v); ok {
+			return file.Name + "\nSHA-256: " + file.SHA256
+		}
 	}
 	return fmt.Sprint(value)
 }

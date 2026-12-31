@@ -6,27 +6,55 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 // signView is the document as the signer sees it. What signing.View leaves empty is not in the JSON.
 type signView struct {
-	State     string                `json:"state"` // of the document
-	Title     string                `json:"title"`
-	Sender    signSender            `json:"sender"`
-	Me        signMe                `json:"me"`
-	Message   string                `json:"message,omitzero"`
-	Locale    string                `json:"locale,omitzero"`
-	ExpiresAt *time.Time            `json:"expires_at,omitzero"`
-	Form      *docform.Form         `json:"form,omitzero"`
-	Answers   map[string]any        `json:"answers,omitzero"` // of the signers before
-	Draft     map[string]any        `json:"draft,omitzero"`
-	Consent   *signing.ConsentTexts `json:"consent,omitzero"`
+	State     string         `json:"state"` // of the document
+	Title     string         `json:"title"`
+	Sender    signSender     `json:"sender"`
+	Me        signMe         `json:"me"`
+	Message   string         `json:"message,omitzero"`
+	Locale    string         `json:"locale,omitzero"`
+	ExpiresAt *time.Time     `json:"expires_at,omitzero"`
+	Timezone  string         `json:"timezone,omitzero"`
+	Signers   []signStep     `json:"signers,omitzero"` // all of them, in the order of signing
+	Form      *docform.Form  `json:"form,omitzero"`
+	Answers   map[string]any `json:"answers,omitzero"` // of the signers before
+	Draft     map[string]any `json:"draft,omitzero"`
+	Pages     []signPicture  `json:"pages,omitzero"`
+	Consent   *signConsent   `json:"consent,omitzero"`
 }
 
 type signSender struct {
+	Name         string `json:"name"` // empty if an API key has sent the document
 	Organization string `json:"organization"`
+}
+
+// signStep is a signer as the others see them.
+type signStep struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+	Me    bool   `json:"me,omitzero"`
+}
+
+// signPicture is the picture of a page. Its address holds for one to two hours.
+type signPicture struct {
+	ID         string  `json:"id"`    // of the page in the form
+	Width      float64 `json:"width"` // of the page in points
+	Height     float64 `json:"height"`
+	PreviewURL string  `json:"preview_url"`
+}
+
+// signConsent is the text to agree to in the language of the document, and in all others for a signer who
+// reads the page in another one.
+type signConsent struct {
+	signing.ConsentTexts
+	Locale string `json:"locale"`
+	Text   string `json:"text"`
 }
 
 type signMe struct {
@@ -54,13 +82,32 @@ func (h *SignHandler) Get(c fiber.Ctx) error {
 		return err
 	}
 	me := view.Signer
-	return webutil.Response(c, fiber.StatusOK, "document", signView{
-		State: view.Status, Title: view.Title, Sender: signSender{Organization: view.Sender},
+	answer := signView{
+		State: view.Status, Title: view.Title, Sender: signSender{Name: view.SenderName, Organization: view.Sender},
 		Me: signMe{
 			State: me.Status, ID: me.ID, RoleID: me.RoleID, Name: me.Name, Email: me.Email,
 			SignedAt: me.SignedAt, DeclinedAt: me.DeclinedAt,
 		},
-		Message: view.Message, Locale: view.Locale, ExpiresAt: view.ExpiresAt,
-		Form: view.Form, Answers: view.Answers, Draft: view.Draft, Consent: view.Consent,
-	})
+		Message: view.Message, Locale: view.Locale, ExpiresAt: view.ExpiresAt, Timezone: view.Timezone,
+		Form: view.Form, Answers: view.Answers, Draft: view.Draft,
+	}
+	for _, signer := range view.Signers {
+		answer.Signers = append(answer.Signers, signStep{Name: signer.Name, State: signer.Status, Me: signer.ID == me.ID})
+	}
+	if view.Form != nil {
+		for _, page := range view.Form.Pages {
+			size := view.Pages[page.ID]
+			answer.Pages = append(answer.Pages, signPicture{
+				ID: page.ID, Width: size.W, Height: size.H, PreviewURL: h.files.URL(page.FileID, files.KindPreview),
+			})
+		}
+	}
+	if view.Consent != nil {
+		locale := view.Locale
+		if view.Consent.Texts[locale] == "" {
+			locale = "en"
+		}
+		answer.Consent = &signConsent{ConsentTexts: *view.Consent, Locale: locale, Text: view.Consent.Texts[locale]}
+	}
+	return webutil.Response(c, fiber.StatusOK, "document", answer)
 }
