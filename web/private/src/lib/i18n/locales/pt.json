@@ -884,14 +884,6 @@
     "textWhite": "O texto ficou branco: assim é legível nesta cor.",
     "textDark": "O texto ficou escuro: assim é legível nesta cor."
   },
-  "navigation": {
-    "submissions": "Documentos",
-    "templates": "Modelos",
-    "organizations": "Organizações",
-    "settings": "Configurações",
-    "exit": "Sair",
-    "user": "Usuário"
-  },
   "serverPrefs": {
     "smtp": {
       "server": "Servidor de correio",

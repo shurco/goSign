@@ -875,14 +875,6 @@
     "textWhite": "The text turned white: it reads on this colour.",
     "textDark": "The text stayed dark: it reads on this colour."
   },
-  "navigation": {
-    "submissions": "Documents",
-    "templates": "Templates",
-    "organizations": "Organizations",
-    "settings": "Settings",
-    "exit": "Exit",
-    "user": "User"
-  },
   "serverPrefs": {
     "smtp": {
       "server": "Mail server",

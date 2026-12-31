@@ -10,7 +10,7 @@ The goSign frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit
 
 ```
 web/private/src/lib/components/
-├── ui/                    # 18 primitive UI components
+├── ui/                    # 16 primitive UI components
 ├── common/                # 4 generic composite components
 ├── field/                 # Field-specific components
 ├── signing/               # Signing portal components
@@ -28,8 +28,6 @@ Located in `web/private/src/lib/components/ui/`.
 - **Checkbox** - Selection with consistent styling
 - **Radio** - Radio button with unified design
 - **Select** - Dropdown with options
-- **Switch** - Toggle for binary states
-- **FileInput** - File upload with drag-and-drop
 - **FileDropZone** - Reusable file drop zone for uploads
 - **FormControl** - Form field wrapper with label and validation
 
@@ -97,7 +95,7 @@ Universal modal for forms: built-in state management, validation, close on outsi
 
 Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes).
 
-- **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `userData`, `organization`, `isAdmin`, `loadUserData`.
+- **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `canCreate`, `loadUserData`, `keep`.
 - **useConditions** - Conditional field logic evaluation (show/hide/require/disable). Covered by unit tests.
 - **ui** - Shared UI actions (dropdowns, click-outside, etc.).
 

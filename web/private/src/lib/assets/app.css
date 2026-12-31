@@ -2,7 +2,6 @@
 @import "./styles/tokens.css";
 @import "./styles/typography.css";
 @import "./styles/base.css";
-@import "./styles/layout.css";
 @import "./main.css";
 @import "./dropdown.css";
 @import "./form.css";
@@ -62,10 +61,6 @@
    Page shell (twing-m): title and toolbars live in the content
    area on the gray canvas, not in a white top bar.
    ============================================================ */
-.page {
-  /* top 16px — matches .list-head so all page titles share one baseline */
-  padding: var(--space-16) var(--space-24) var(--space-20);
-}
 .page-header {
   display: flex;
   align-items: center;
@@ -98,26 +93,6 @@
   align-items: center;
   gap: var(--space-8);
 }
-/* Back button in detail page headers */
-.page-header .page-back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border: none;
-  border-radius: var(--radius-8);
-  background: transparent;
-  color: var(--base-txt-muted);
-  cursor: pointer;
-  transition: var(--transition-colors);
-}
-.page-header .page-back:hover {
-  background: var(--base-hlt-g-hover);
-  color: var(--base-txt-primary);
-}
-
 /* List pages: header in content, table edge-to-edge */
 .list-page {
   display: flex;
@@ -174,37 +149,6 @@
 /* ============================================================
    Native <select> — shared style (twing-m / pipeline-dropdown)
    ============================================================ */
-
-/* Toolbar: framed select 34px */
-.tb-select {
-  height: 34px;
-  min-width: 140px;
-  max-width: 240px;
-  padding: 0 28px 0 12px;
-  border: 1px solid var(--base-line-secondary);
-  border-radius: var(--radius-8);
-  font-size: var(--font-size-13);
-  font-weight: var(--font-weight-medium);
-  color: var(--base-txt-primary);
-  background-color: var(--base-cont-top);
-  background-image: var(--ui-select-chevron);
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-  background-size: 14px 14px;
-  appearance: none;
-  -webkit-appearance: none;
-  outline: none;
-  font-family: inherit;
-  cursor: pointer;
-  transition: var(--transition-colors);
-}
-.tb-select:hover {
-  background-color: var(--base-surf-page);
-}
-.tb-select:focus {
-  border-color: var(--base-hlt-invert);
-  box-shadow: 0 0 0 2px var(--base-hlt-easy);
-}
 
 /* Forms and modals: framed select 36px */
 .form-select,

@@ -884,14 +884,6 @@
     "textWhite": "Il testo è diventato bianco: così si legge su questo colore.",
     "textDark": "Il testo è rimasto scuro: così si legge su questo colore."
   },
-  "navigation": {
-    "submissions": "Documenti",
-    "templates": "Modelli",
-    "organizations": "Organizzazioni",
-    "settings": "Impostazioni",
-    "exit": "Esci",
-    "user": "Utente"
-  },
   "serverPrefs": {
     "smtp": {
       "server": "Server di posta",
