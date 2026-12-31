@@ -508,7 +508,8 @@
     "key_too_weak": "La clave no sirve. Use RSA de 2048 a 8192 bits o ECDSA P-256, P-384 o P-521.",
     "certificate_expired": "El certificado ha caducado.",
     "certificate_not_yet_valid": "El certificado aún no es válido.",
-    "certificate_not_for_signing": "El certificado no sirve para firmar documentos."
+    "certificate_not_for_signing": "El certificado no sirve para firmar documentos.",
+    "template_changed": "Otra persona ha cambiado la plantilla. Vuelva a cargar la página y repita su cambio."
   },
   "templates": {
     "title": "Plantillas",
@@ -1004,6 +1005,7 @@
     "duplicate": "Duplicar",
     "fieldsSelected": {
       "one": "{count} campo",
+      "many": "{count} de campos",
       "other": "{count} campos"
     },
     "removeTitle": "¿Eliminar el campo?",
@@ -1190,6 +1192,7 @@
     "resized": "Tamaño del campo cambiado",
     "selected": {
       "one": "{count} campo seleccionado",
+      "many": "{count} de campos seleccionados",
       "other": "{count} campos seleccionados"
     },
     "requiredAll": "Obligatorios",
