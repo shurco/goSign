@@ -1225,6 +1225,19 @@
         "many": "Remplissez les {count} cases",
         "other": "Remplissez les {count} cases"
       }
+    },
+    "signature": {
+      "way": "Comment signer",
+      "drawn": "Dessiner",
+      "typed": "Écrire",
+      "upload": "Importer",
+      "pad": "Zone de dessin au doigt, à la souris ou au stylet. Au clavier, choisissez d’écrire ou d’importer.",
+      "erase": "Effacer",
+      "restore": "Rétablir",
+      "name": "Votre nom",
+      "dot": "Un point ne suffit pas, signez",
+      "short": "La signature est courte. Vous pouvez signer à nouveau",
+      "useAnyway": "Utiliser cette signature"
     }
   }
 }

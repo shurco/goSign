@@ -1209,6 +1209,19 @@
         "one": "Füllen Sie {count} Feld aus",
         "other": "Füllen Sie alle {count} Felder aus"
       }
+    },
+    "signature": {
+      "way": "Art der Unterschrift",
+      "drawn": "Zeichnen",
+      "typed": "Tippen",
+      "upload": "Hochladen",
+      "pad": "Feld zum Zeichnen mit Finger, Maus oder Stift. Mit der Tastatur wählen Sie Tippen oder Hochladen.",
+      "erase": "Löschen",
+      "restore": "Wiederherstellen",
+      "name": "Ihr Name",
+      "dot": "Ein Punkt reicht nicht, bitte unterschreiben",
+      "short": "Die Unterschrift ist kurz. Sie können erneut unterschreiben",
+      "useAnyway": "Diese Unterschrift verwenden"
     }
   }
 }

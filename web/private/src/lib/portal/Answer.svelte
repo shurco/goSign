@@ -5,6 +5,7 @@
   import ChoiceAnswer from "./inputs/ChoiceAnswer.svelte";
   import FileAnswer from "./inputs/FileAnswer.svelte";
   import TextAnswer from "./inputs/TextAnswer.svelte";
+  import SignaturePad from "./SignaturePad.svelte";
   import type { PortalState } from "./state.svelte";
 
   interface Props {
@@ -31,6 +32,8 @@
     onfile={(file) => portal.uploads.send(field.id, file)}
     upload={portal.uploads.states[field.id]}
   />
+{:else if field.type === "signature" || field.type === "initials"}
+  <SignaturePad {field} signing={portal.signingOf(field)} {value} {onvalue} />
 {:else}
   <TextAnswer {field} {label} {value} {onvalue} />
 {/if}

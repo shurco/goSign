@@ -1225,6 +1225,19 @@
         "many": "Rellene las {count} casillas",
         "other": "Rellene las {count} casillas"
       }
+    },
+    "signature": {
+      "way": "Cómo firmar",
+      "drawn": "Dibujar",
+      "typed": "Escribir",
+      "upload": "Subir",
+      "pad": "Campo para dibujar con el dedo, el ratón o un lápiz. Con el teclado, elija escribir o subir.",
+      "erase": "Borrar",
+      "restore": "Recuperar",
+      "name": "Su nombre",
+      "dot": "Un punto no basta, firme",
+      "short": "La firma es corta. Puede firmar de nuevo",
+      "useAnyway": "Usar esta firma"
     }
   }
 }
