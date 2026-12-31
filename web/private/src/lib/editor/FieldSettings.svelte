@@ -68,7 +68,9 @@
       onblur={editor.seal}
       bind:value={() => field.name, (value) => patch(editor, field, { name: value }, "name")}
     />
-    {#if ["text", "number", "date", "cells"].includes(field.type)}
+    {#if screen.narrow}
+      <!-- A phone checks names, signers and order, the rest is set on a computer -->
+    {:else if ["text", "number", "date", "cells"].includes(field.type)}
       <TextSettings {editor} {field} />
     {:else if hasOptions(field.type) || field.type === "checkbox"}
       <ChoiceSettings {editor} {screen} {field} {ratio} />
@@ -78,7 +80,7 @@
       <OtherSettings {field} />
     {/if}
     <CommonSettings {editor} {screen} {field} />
-    <nav>
+    <nav hidden={screen.narrow}>
       {#each views as item (item)}
         <button type="button" onclick={() => (view = item)}>
           <span>{t(`layout.view.${item}`)}</span>

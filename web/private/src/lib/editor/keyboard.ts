@@ -90,7 +90,7 @@ function enter(context: Context, kind: "name" | "settings"): boolean {
   if (!field) {
     return false;
   }
-  if (kind === "settings" || !field.places.length) {
+  if (kind === "settings" || !field.places.length || screen.narrow) {
     screen.settings = editor.selection.length > 1 ? "" : field.id;
   } else {
     screen.nameFocus++;
@@ -107,6 +107,10 @@ function selectPage({ editor, screen }: Context): boolean {
 /** True if the key has done something, so the browser must not. */
 export function perform(context: Context, action: Action): boolean {
   const { editor, screen } = context;
+  // A narrow window places nothing
+  if (screen.narrow && ["arm", "move", "resize", "duplicate"].includes(action.kind)) {
+    return false;
+  }
   switch (action.kind) {
     case "arm":
       screen.armed = action.type;
@@ -178,6 +182,9 @@ export function onClipboard(context: Context, organization: string, event: Clipb
     return;
   }
   if (event.type === "paste") {
+    if (screen.narrow) {
+      return;
+    }
     const sources = readFields(organization, event.clipboardData.getData("text/plain"));
     const copies = copiesOf(editor.form, sources, { pageId: screen.currentPage, roleId: editor.roleId });
     editor.run(addFields(copies), { select: copies.map((field) => field.id) });

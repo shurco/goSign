@@ -1311,6 +1311,12 @@
       "openNew": "Abrir a versão nova",
       "keepMine": "Salvar a minha como cópia",
       "copyFailed": "A cópia não foi salva. Tente novamente."
-    }
+    },
+    "viewOnly": "Somente visualização, nada mudará",
+    "noPages": "Este modelo ainda não tem páginas.",
+    "whoFillsWhat": "Quem preenche o quê",
+    "phone": "É mais fácil posicionar campos no computador. Aqui você pode conferir o documento, os nomes e os signatários.",
+    "copyLink": "Copiar o link do editor",
+    "linkCopied": "Link copiado"
   }
 }

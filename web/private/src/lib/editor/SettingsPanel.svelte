@@ -88,6 +88,12 @@
     overflow-y: auto;
     padding: 4px 12px 14px;
   }
+  @media (max-width: 767.98px) {
+    .panel {
+      top: 0 !important;
+      max-height: 100% !important;
+    }
+  }
   @media (pointer: coarse) {
     button {
       width: 44px;

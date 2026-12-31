@@ -124,6 +124,14 @@
     cursor: nwse-resize;
     touch-action: none;
   }
+  @media (max-width: 767.98px) {
+    .handle {
+      display: none;
+    }
+    .selected {
+      touch-action: auto;
+    }
+  }
   /* A finger needs 44 px */
   @media (pointer: coarse) {
     .handle::after {

@@ -1299,6 +1299,12 @@
       "openNew": "Neue Version öffnen",
       "keepMine": "Meine als Kopie speichern",
       "copyFailed": "Die Kopie wurde nicht gespeichert. Versuchen Sie es erneut."
-    }
+    },
+    "viewOnly": "Nur Ansicht, nichts wird geändert",
+    "noPages": "Diese Vorlage hat noch keine Seiten.",
+    "whoFillsWhat": "Wer füllt was aus",
+    "phone": "Felder lassen sich besser am Computer platzieren. Hier können Sie Dokument, Namen und Unterzeichner prüfen.",
+    "copyLink": "Link zum Editor kopieren",
+    "linkCopied": "Link kopiert"
   }
 }

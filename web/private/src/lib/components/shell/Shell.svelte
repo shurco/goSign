@@ -95,6 +95,20 @@
     box-shadow: none;
   }
 
+  /* A printed page has all of its sheets, not one screen of them */
+  @media print {
+    .shell {
+      display: block;
+      height: auto;
+    }
+    main {
+      overflow: visible;
+    }
+    .skip {
+      display: none;
+    }
+  }
+
   .skip {
     position: absolute;
     z-index: 10;
