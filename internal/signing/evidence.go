@@ -157,16 +157,19 @@ func (p *auditPage) files(roleID string) (attached []audit.File) {
 	return attached
 }
 
-// signature is the first one that the role has given, with its number. There may be none.
+// signature is the picture that stands for the person on the page, with its number: a signature, else initials,
+// else a stamp, the first of its kind that the role has given. There may be none.
 func (p *auditPage) signature(roleID string) (picture []byte, number string, err error) {
-	for _, field := range p.form.Fields {
-		url, _ := p.values[field.ID].(string)
-		if field.RoleID != roleID || !field.IsSignature() || url == "" {
-			continue
+	for _, kind := range []string{docform.TypeSignature, docform.TypeInitials, docform.TypeStamp} {
+		for _, field := range p.form.Fields {
+			url, _ := p.values[field.ID].(string)
+			if field.RoleID != roleID || field.Type != kind || url == "" {
+				continue
+			}
+			number, _ = p.values[field.ID+docform.SignatureIDSuffix].(string)
+			picture, err = docform.DecodeImage(url)
+			return picture, number, err
 		}
-		number, _ = p.values[field.ID+docform.SignatureIDSuffix].(string)
-		picture, err = docform.DecodeImage(url)
-		return picture, number, err
 	}
 	return nil, "", nil
 }
