@@ -77,8 +77,16 @@ func hasRange(v pdf.Value) bool { return slices.Contains(v.Keys(), "ByteRange") 
 // cannotCheck tells whether nothing here can check the signature. It is not so if the signature shows
 // all the same that the file was changed.
 func (s *source) cannotCheck(v pdf.Value, m *cmsMessage) bool {
+	subFilter := v.Key("SubFilter").Name()
+	hash, supported := pkcs7.Algorithms(m.info.DigestAlgorithm, m.info.SignatureAlgorithm)
+	// known: the kind of the signature is one that is checked here.
+	known := supported && knownKeys(m) && slices.Contains(checkedFilters, subFilter)
+	if subFilter == rsaFilter { // the signature alone, its hash is inside of it
+		known = knownKey(m.cert)
+	}
+	// Without the range nobody can tell what was signed. A signature of a known kind has lost it: a change.
 	if !hasRange(v) {
-		return true
+		return !known
 	}
 	end, err := covered(s.data, v)
 	if err != nil {
@@ -86,12 +94,10 @@ func (s *source) cannotCheck(v pdf.Value, m *cmsMessage) bool {
 	}
 	parts := v.Key("ByteRange")
 	signed := [][]byte{s.data[:parts.Index(1).Int64()], s.data[parts.Index(2).Int64():end]} // no copy of the file
-	subFilter := v.Key("SubFilter").Name()
 	if subFilter == rsaFilter {
 		return rsaMayMatch(m, signed)
 	}
-	hash, supported := pkcs7.Algorithms(m.info.DigestAlgorithm, m.info.SignatureAlgorithm)
-	if supported && !m.info.byKeyID() && knownKeys(m) && slices.Contains(checkedFilters, subFilter) {
+	if known && !m.info.byKeyID() {
 		return false
 	}
 	return digestMayMatch(m, subFilter, hash, signed)
