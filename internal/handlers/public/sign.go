@@ -231,7 +231,7 @@ func (h *SignHandler) Read(c fiber.Ctx, body any) error {
 	return err
 }
 
-// bindSmall is BindJSON for a request of a signer. The size is the one after decompression.
+// bindSmall is BindJSON for a request of a signer, which has a lower limit than an upload.
 func bindSmall(c fiber.Ctx, body any) error {
 	if len(c.Body()) > maxSignBody {
 		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 6 MB")
