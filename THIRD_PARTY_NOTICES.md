@@ -79,7 +79,8 @@ The copy is in `third_party/pkcs7/`, without the `.github` directory. It differs
 original in five points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
 parameters, with the two calls in `verify.go`, and tells with `Algorithms` which ones it can
 check; `pss.go` checks RSASSA-PSS signatures; `brainpool.go` reads certificates with brainpool
-keys, for `pkcs7.go` and for others with `ParseCertificate`; `ber.go` exports `BER2DER`; and
+keys, for `pkcs7.go` and for others with `ParseCertificate`, and reads no more than 64
+certificates of a message, where the original reads any number; `ber.go` exports `BER2DER`; and
 `ber.go` reads no more than 32 levels of nesting, where the original reads 500.
 
 ## Tabler Icons

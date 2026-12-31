@@ -23,7 +23,6 @@ import (
 
 const (
 	maxCMS    = 4 << 20 // bytes of a signature that is read, by the library too
-	maxBag    = 64      // certificates of one signature
 	maxText   = 256     // characters of a name
 	maxSerial = 256     // bits of a serial number, RFC 5280 allows 160
 )
@@ -91,7 +90,8 @@ func readCertificate(der []byte) (*certificate, bool) {
 	return &c, err == nil
 }
 
-// readMessage reads a CMS signature, in DER or BER. It is false without a certificate of the first signer.
+// readMessage reads a CMS signature, in DER or BER. It is false without a certificate of the first signer,
+// and with more certificates than the library reads.
 func readMessage(contents []byte) (*cmsMessage, bool) {
 	der, err := pkcs7.BER2DER(contents)
 	if err != nil {
@@ -110,7 +110,10 @@ func readMessage(contents []byte) (*cmsMessage, bool) {
 		return nil, false
 	}
 	m.content = octets(data.Content.Content.Bytes)
-	for rest := data.Certificates.Bytes; len(rest) > 0 && len(m.certificates) < maxBag; {
+	for rest := data.Certificates.Bytes; len(rest) > 0; {
+		if len(m.certificates) == pkcs7.MaxCertificates {
+			return nil, false
+		}
 		var one asn1.RawValue
 		if rest, err = asn1.Unmarshal(rest, &one); err != nil {
 			break
