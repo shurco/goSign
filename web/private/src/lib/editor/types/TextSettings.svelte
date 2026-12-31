@@ -11,9 +11,20 @@
 
   let { editor, field }: { editor: Editor; field: FormField } = $props();
 
-  // The formats that the server knows, see pkg/pdf/overlay/format.go
+  // The formats that the server prints, see pkg/pdf/overlay/format.go. Names of months are English there.
   const NUMBER_FORMATS = ["", "comma", "dot", "space", "usd", "eur", "gbp", "percent"];
-  const DATE_FORMATS = ["DD.MM.YYYY", "DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "MMMM D, YYYY"];
+  const DATE_FORMATS = [
+    "DD.MM.YYYY",
+    "DD/MM/YYYY",
+    "DD-MM-YYYY",
+    "MM/DD/YYYY",
+    "YYYY-MM-DD",
+    "D MMM YYYY",
+    "D MMMM YYYY",
+    "MMM D, YYYY",
+    "MMMM D, YYYY",
+    "MMMM YYYY"
+  ];
 
   const signing = $derived(field.default === SIGNING_DATE);
   const value = $derived(signing ? "" : String(field.default ?? ""));
