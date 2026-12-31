@@ -62,7 +62,7 @@ func preview(t *testing.T, signers int) Input {
 			Signature: scribble(t, i), SignatureID: fmt.Sprintf("7F3A-%04d", i+1),
 		})
 	}
-	event("document.completed", "", "")
+	event("document.completed", in.Signers[signers-1].Name, in.Signers[signers-1].IP) // the last signature completes
 	in.Completed = Event{Seq: len(in.Events), Type: "document.completed", At: at, Hash: in.Completed.Hash}
 	return in
 }
