@@ -211,9 +211,8 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, row save
 					return err
 				}
 			}
-			added[n] = docform.Page{
-				ID: single.ID, FileID: single.ID, Name: fmt.Sprintf("page_%d", n+1), SHA256: hex.EncodeToString(single.SHA256),
-			}
+			// No name: the screens say "Page 1" in the language of the reader
+			added[n] = docform.Page{ID: single.ID, FileID: single.ID, SHA256: hex.EncodeToString(single.SHA256)}
 		}
 		if err := row(tx, d, added); err != nil {
 			return err
