@@ -173,12 +173,14 @@ func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact, can
 	return err
 }
 
-// replaceSigner stores another contact and deletes the answers. The phone number stays only if the
-// contact is the same.
-func replaceSigner(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
+// replaceSigner stores another contact and deletes the answers. Without a phone number the old one
+// stays only if the contact is the same.
+func replaceSigner(ctx context.Context, tx pgx.Tx, signerID string, c contact, phone string) error {
 	_, err := tx.Exec(ctx, `
-		UPDATE signer SET name = $2, email = $3, "values" = NULL, phone = CASE WHEN name = $2 AND email = $3 THEN phone ELSE '' END WHERE id = $1
-	`, signerID, c.Name, c.Email)
+		UPDATE signer SET name = $2, email = $3, "values" = NULL,
+			phone = CASE WHEN $4 <> '' THEN $4 WHEN name = $2 AND email = $3 THEN phone ELSE '' END
+		WHERE id = $1
+	`, signerID, c.Name, c.Email, phone)
 	return err
 }
 

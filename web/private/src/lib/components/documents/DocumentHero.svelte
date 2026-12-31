@@ -28,7 +28,7 @@
 <Band tone={mine ? "red" : "yellow"}>
   <div class="hero">
     <div class="about">
-      <h2 class={{ large: mine }}><a href="/submissions/{encodeURIComponent(doc.id)}/status">{doc.title}</a></h2>
+      <h2 class={{ large: mine }}><a href="/documents/{encodeURIComponent(doc.id)}">{doc.title}</a></h2>
       <p>{note}</p>
     </div>
     <div class={["actions", { sign: mine }]}>

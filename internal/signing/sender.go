@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -15,6 +17,9 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
+
+// maxPhone is the longest phone number in bytes that a correction takes.
+const maxPhone = 64
 
 // remindPause is how long the sender waits before a signer gets the next email.
 const remindPause = 5 * time.Minute
@@ -129,12 +134,16 @@ func (d *Document) toRemind(ids []string) ([]*Signer, error) {
 
 // UpdateSigner gives the place of a signer to another person, or corrects the address. The link of
 // before dies and the answers so far are deleted: they belong to whoever had that link. For the same
-// reason a signer whose turn it is starts again with a new invitation. The phone number goes too, else
-// the person before gets the SMS with the new link.
-func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID, name, email string, m Meta) error {
+// reason a signer whose turn it is starts again with a new invitation. The old phone number goes too, else
+// the person before gets the SMS with the new link: it stays only for the same name and address. The
+// journal does not keep numbers.
+func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID, name, email, phone string, m Meta) error {
 	typed, err := newContact(name, email)
 	if err != nil {
 		return err
+	}
+	if phone = strings.TrimSpace(phone); len(phone) > maxPhone || strings.ContainsFunc(phone, unicode.IsControl) {
+		return fiber.NewError(fiber.StatusBadRequest, "The phone number cannot be stored")
 	}
 	var gone []files.File // the person before has attached them
 	err = s.change(ctx, func(tx pgx.Tx) (*Document, error) {
@@ -153,7 +162,7 @@ func (s *Service) UpdateSigner(ctx context.Context, p authz.Principal, signerID,
 			return doc, err
 		}
 
-		if err := replaceSigner(ctx, tx, signer.ID, typed); err != nil {
+		if err := replaceSigner(ctx, tx, signer.ID, typed, phone); err != nil {
 			return doc, err
 		}
 		if gone, err = queries.NewFileQueries(tx).DeleteAttachments(ctx, doc.OrganizationID, signer.ID); err != nil {

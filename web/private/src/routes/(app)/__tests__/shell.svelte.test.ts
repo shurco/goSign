@@ -57,7 +57,7 @@ it("puts the link to the content first", async () => {
 
 it.each([
   ["/documents", "/documents"],
-  ["/submissions/s1/status", "/documents"],
+  ["/documents/s1", "/documents"],
   ["/templates/t1/edit", "/templates"],
   ["/settings/smtp", "/settings"],
   ["/organizations/o1", "/organizations"]
@@ -74,7 +74,7 @@ it("shows the organization", async () => {
   expect(bar().querySelector(".org")?.textContent?.trim()).toBe("Studio");
 });
 
-it.each(["/documents", "/submissions/s1/status"])("offers to send a document on %s", async (path) => {
+it.each(["/documents", "/documents/s1"])("offers to send a document on %s", async (path) => {
   await open(path);
 
   expect(action()?.getAttribute("href")).toBe("/submissions");

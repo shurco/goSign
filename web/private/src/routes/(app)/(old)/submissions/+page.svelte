@@ -318,7 +318,7 @@
     if (!id) {
       return;
     }
-    goto(`/submissions/${encodeURIComponent(id)}/status`);
+    goto(`/documents/${encodeURIComponent(id)}`);
   }
 </script>
 

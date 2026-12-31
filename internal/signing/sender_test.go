@@ -3,6 +3,7 @@ package signing
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,7 +112,7 @@ func TestRemind_TooSoon(t *testing.T) {
 	ok(t, remind(ann, bob))
 
 	d.now = d.now.Add(remindPause)
-	ok(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", Meta{})) // invites again
+	ok(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", "", Meta{})) // invites again
 	wantRefusal(t, remind(ann), 429, webutil.CodeTooSoon)
 	ok(t, remind(bob))
 	d.wantIntact(doc.ID)
@@ -169,7 +170,7 @@ func TestUpdateSigner_OldLinkDead(t *testing.T) {
 	ok(t, d.service.SaveDraft(t.Context(), old, map[string]any{"field-ann": "secret"}))
 
 	d.now = d.now.Add(time.Hour)
-	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, " Eve ", "eve@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, " Eve ", "eve@example.com", "", Meta{}))
 
 	_, err := d.service.View(t.Context(), old)
 	wantRefusal(t, err, 404, webutil.CodeNotFound)
@@ -209,7 +210,7 @@ func TestUpdateSigner_Phone(t *testing.T) {
 			{before.Name, before.Email, before.Phone}, // only a new link
 			{before.Name, "eve@example.com", ""},
 		} {
-			ok(t, d.service.UpdateSigner(t.Context(), user1, before.ID, change.name, change.email, Meta{}))
+			ok(t, d.service.UpdateSigner(t.Context(), user1, before.ID, change.name, change.email, "", Meta{}))
 			if got := d.load(doc.ID).Signers[i].Phone; got != change.phone {
 				t.Errorf("%s, %s: phone = %q, want %q", before.RoleID, change.email, got, change.phone)
 			}
@@ -227,11 +228,30 @@ func TestUpdateSigner_Phone(t *testing.T) {
 	d.wantIntact(doc.ID)
 }
 
+// The sender can give the number of the new person, and the journal does not keep it.
+func TestUpdateSigner_NewPhone(t *testing.T) {
+	d := newDesk(t, "ann")
+	doc := d.sent("ann")
+	ann := doc.Signers[0].ID
+
+	ok(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", " +15550999 ", Meta{}))
+	if got := d.load(doc.ID).Signers[0].Phone; got != "+15550999" {
+		t.Errorf("phone = %q, want +15550999", got)
+	}
+	for _, phone := range []string{"+1\x00", strings.Repeat("1", maxPhone+1)} {
+		wantRefusal(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", phone, Meta{}), 400, webutil.CodeValidationFailed)
+	}
+	if got := d.text(`SELECT count(*)::text FROM document_event WHERE document_id = $1 AND body::text LIKE '%+1555%'`, doc.ID); got != "0" {
+		t.Errorf("%s events have a phone number", got)
+	}
+	d.wantIntact(doc.ID)
+}
+
 func TestUpdateSigner_Waiting(t *testing.T) {
 	d := newDesk(t, "ann", "bob")
 	doc := d.sent("ann", "bob")
 
-	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[1].ID, "Eve", "eve@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[1].ID, "Eve", "eve@example.com", "", Meta{}))
 	updated := d.load(doc.ID)
 	if bob := updated.Signers[1]; bob.Status != SignerWaiting || bob.Email != "eve@example.com" || bob.tokenVersion != 2 {
 		t.Errorf("signer = %+v, want one who waits, with a new link", bob)
@@ -248,10 +268,10 @@ func TestUpdateSigner_Refused(t *testing.T) {
 	ok(t, d.complete(doc, "ann", "Ann"))
 	ann, bob, before := doc.Signers[0].ID, doc.Signers[1].ID, d.rows(doc.ID)
 
-	wantRefusal(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", Meta{}), 409, webutil.CodeAlreadySigned)
-	wantRefusal(t, d.service.UpdateSigner(t.Context(), user2, bob, "Eve", "eve@example.com", Meta{}), 404, webutil.CodeNotFound)
+	wantRefusal(t, d.service.UpdateSigner(t.Context(), user1, ann, "Eve", "eve@example.com", "", Meta{}), 409, webutil.CodeAlreadySigned)
+	wantRefusal(t, d.service.UpdateSigner(t.Context(), user2, bob, "Eve", "eve@example.com", "", Meta{}), 404, webutil.CodeNotFound)
 	for _, typed := range [][2]string{{"", "eve@example.com"}, {"Eve", ""}, {"Eve", "no address"}, {"E\x00ve", "eve@example.com"}} {
-		wantRefusal(t, d.service.UpdateSigner(t.Context(), user1, bob, typed[0], typed[1], Meta{}), 400, webutil.CodeValidationFailed)
+		wantRefusal(t, d.service.UpdateSigner(t.Context(), user1, bob, typed[0], typed[1], "", Meta{}), 400, webutil.CodeValidationFailed)
 	}
 	if d.rows(doc.ID) != before {
 		t.Error("a refusal has changed something")

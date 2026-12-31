@@ -14,7 +14,6 @@
     "reset": "Réinitialiser",
     "optional": "Optionnel",
     "download": "Télécharger",
-    "reasonLabel": "Raison :",
     "continue": "Continuer"
   },
   "ui": {
@@ -276,7 +275,7 @@
     "event": {
       "sent": "Envoyé",
       "invited": "Invité",
-      "notified": "E-mail remis",
+      "notified": "E-mail accepté par le serveur",
       "reminded": "Rappel envoyé",
       "opened": "Ouvert",
       "signed": "Signé",
@@ -440,34 +439,8 @@
     "emptyAllHint": "Importez un PDF, il deviendra votre premier modèle."
   },
   "submissionStatus": {
-    "createdAt": "Créé : {date}",
-    "progressCompleted": "{completed}/{total} signé",
-    "signerFallback": "Signataire",
-    "timeline": {
-      "title": "Chronologie",
-      "empty": "Aucune activité pour le moment.",
-      "events": {
-        "created": "Signature créée",
-        "opened": "Ouvert",
-        "completed": "Signé",
-        "declined": "Refusé"
-      }
-    },
     "signers": {
-      "title": "Signataires",
-      "empty": "Aucun signataire",
-      "openLink": "Ouvrir",
-      "columns": {
-        "signer": "Signataire",
-        "status": "Statut",
-        "opened": "Ouvert",
-        "completed": "Signé",
-        "declined": "Refusé"
-      }
-    },
-    "errors": {
-      "missingSubmissionId": "Identifiant du document manquant",
-      "failedToLoad": "Impossible de charger les détails du document"
+      "openLink": "Ouvrir"
     }
   },
   "settings": {
@@ -1078,5 +1051,93 @@
         "noneHint": "Le fichier n'indique pas d'heure"
       }
     }
+  },
+  "history": {
+    "title": "Ce qui s’est passé",
+    "signers": "Signataires",
+    "signer": "Signataire",
+    "progress": "Signatures : {done} sur {total}",
+    "state": {
+      "waiting": "Attend son tour",
+      "invited": "C’est son tour",
+      "opened": "A ouvert le document",
+      "signed": "Signé",
+      "declined": "Refusé",
+      "notSent": "Pas encore envoyé",
+      "unsigned": "Non signé"
+    },
+    "invitedAt": "Tour depuis : {time}",
+    "openedAt": "Ouvert : {time}",
+    "signedAt": "Signé : {time}",
+    "declinedAt": "Refusé : {time}",
+    "method": {
+      "drawn": "Dessinée",
+      "typed": "Saisie au clavier",
+      "upload": "Importée en image"
+    },
+    "files": "Fichiers joints",
+    "fixAddress": "Corriger l’adresse",
+    "fixWarning": "L’ancien lien ne fonctionnera plus et les réponses déjà saisies seront effacées.",
+    "name": "Nom",
+    "email": "E-mail",
+    "newPhone": "Nouveau numéro de téléphone",
+    "phoneHint": "Si le champ reste vide, l’ancien numéro est effacé quand le nom ou l’e-mail change.",
+    "save": "Enregistrer",
+    "contactRequired": "Saisissez le nom et l’e-mail.",
+    "contactSaved": "Modifié.",
+    "contactSavedLink": "Modifié. Transmettez le nouveau lien.",
+    "links": "Lien",
+    "linksTitle": "Liens de signature",
+    "linksWarning": "Toute personne qui a le lien peut signer.",
+    "copy": "Copier",
+    "copyAll": "Tout copier",
+    "open": "Ouvrir",
+    "close": "Fermer",
+    "copyByHand": "Copiez à la main",
+    "verify": "Vérifier",
+    "void": "Annuler",
+    "voidTitle": "Annuler le document ?",
+    "voidWarning": "C’est irréversible. Plus personne ne pourra signer le document.",
+    "reason": "Motif",
+    "reasonRequired": "Indiquez le motif.",
+    "voided": "Document annulé",
+    "download": "Télécharger le PDF",
+    "preparing": "Préparation du PDF",
+    "checkAgain": "Vérifier à nouveau",
+    "sealFailed": "Le PDF n’a pas pu être créé.",
+    "sealAgain": "Recréer",
+    "sealReason": {
+      "page_changed": "Une page du document a été modifiée.",
+      "journal_broken": "Le journal a été modifié.",
+      "signing_key_expired": "La clé de signature du serveur a expiré.",
+      "timestamp_failed": "Le service d’horodatage n’a pas répondu.",
+      "too_large": "Le document est trop volumineux.",
+      "failed": "L’administrateur trouvera la raison dans le journal du serveur."
+    },
+    "event": {
+      "created": "Document créé",
+      "sent": "Document envoyé",
+      "completed": "Tout le monde a signé",
+      "declined": "Document refusé",
+      "expired": "Le délai est dépassé",
+      "voided": "Document annulé",
+      "sealed": "PDF final créé",
+      "sealFailed": "Le PDF n’a pas pu être créé",
+      "signerOpened": "{name} : document ouvert",
+      "signerSigned": "{name} : signature apposée",
+      "signerDeclined": "{name} : refus",
+      "invited": "{name} : c’est son tour",
+      "notified": "{name} : e-mail accepté par le serveur de messagerie",
+      "reminded": "{name} : relance envoyée",
+      "changed": "{name} : coordonnées modifiées",
+      "linkIssued": "{name} : lien récupéré",
+      "unknown": "Événement : {type}"
+    },
+    "changedFrom": "Avant : {before}. Maintenant : {after}.",
+    "by": "Par : {name}",
+    "byApi": "Via l’API",
+    "chainOk": "Le journal est intact",
+    "chainBroken": "Journal modifié, événement {seq}",
+    "remindAfter": "Prochaine relance possible : {time}"
   }
 }

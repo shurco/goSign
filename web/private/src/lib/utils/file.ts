@@ -53,17 +53,17 @@ export function openBlobInNewTab(blob: Blob): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** A finished PDF, null if the server refuses: the bar tells why. Binary, so not the JSON helpers. */
-async function fetchPdf(path: string): Promise<Blob | null> {
+/** A file of the server, null if it refuses: the bar tells why. Binary, so not the JSON helpers. */
+async function fetchFile(path: string, type = "application/pdf"): Promise<Blob | null> {
   try {
     const res = await fetchWithAuth(apiUrl(path), { method: "GET" });
     if (!res.ok) {
       toastError(await apiError(res));
       return null;
     }
-    return new Blob([await res.arrayBuffer()], { type: "application/pdf" });
+    return new Blob([await res.arrayBuffer()], { type });
   } catch (e) {
-    console.error("Failed to load the document:", e);
+    console.error("Failed to load a file:", e);
     toastError(e);
     return null;
   }
@@ -75,21 +75,33 @@ export async function openCompletedDocument(submissionId: string): Promise<void>
   if (!id) {
     return;
   }
-  const pdf = await fetchPdf(`/signing-links/${encodeURIComponent(id)}/document`);
+  const pdf = await fetchFile(`/signing-links/${encodeURIComponent(id)}/document`);
   if (pdf) {
     openBlobInNewTab(pdf);
   }
 }
 
-/** Save the finished PDF of a document under its title. */
-export async function downloadDocument(id: string, title: string): Promise<void> {
-  const pdf = await fetchPdf(`/documents/${encodeURIComponent(id)}/file`);
-  if (!pdf) {
-    return;
-  }
+/** Saves a file under a name. */
+function save(blob: Blob, name: string): void {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(pdf);
-  link.download = `${title}.pdf`;
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+/** Save the finished PDF of a document under its title. */
+export async function downloadDocument(id: string, title: string): Promise<void> {
+  const pdf = await fetchFile(`/documents/${encodeURIComponent(id)}/file`);
+  if (pdf) {
+    save(pdf, `${title}.pdf`);
+  }
+}
+
+/** Save a file that a signer has attached. Never shown in the browser: anybody could have made it. */
+export async function downloadAttachment(fileId: string, name: string): Promise<void> {
+  const file = await fetchFile(`/files/${encodeURIComponent(fileId)}`, "application/octet-stream");
+  if (file) {
+    save(file, name);
+  }
 }

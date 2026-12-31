@@ -14,8 +14,7 @@
     "reset": "Сбросить",
     "optional": "Необязательно",
     "download": "Скачать",
-    "continue": "Продолжить",
-    "reasonLabel": "Причина:"
+    "continue": "Продолжить"
   },
   "ui": {
     "show": "Показать",
@@ -278,7 +277,7 @@
     "event": {
       "sent": "Отправлен",
       "invited": "Приглашение",
-      "notified": "Письмо доставлено",
+      "notified": "Письмо принято сервером",
       "reminded": "Напоминание отправлено",
       "opened": "Открыт",
       "signed": "Подписан",
@@ -447,34 +446,8 @@
     "emptyAllHint": "Загрузите PDF, и он станет первым шаблоном."
   },
   "submissionStatus": {
-    "createdAt": "Создано: {date}",
-    "progressCompleted": "{completed}/{total} подписано",
-    "signerFallback": "Подписант",
-    "timeline": {
-      "title": "Таймлайн",
-      "empty": "Пока нет активности.",
-      "events": {
-        "created": "Создано подписание",
-        "opened": "Открыто",
-        "completed": "Подписано",
-        "declined": "Отклонено"
-      }
-    },
     "signers": {
-      "title": "Подписанты",
-      "empty": "Нет подписантов",
-      "openLink": "Открыть",
-      "columns": {
-        "signer": "Подписант",
-        "status": "Статус",
-        "opened": "Открыто",
-        "completed": "Подписано",
-        "declined": "Отклонено"
-      }
-    },
-    "errors": {
-      "missingSubmissionId": "Отсутствует идентификатор документа",
-      "failedToLoad": "Не удалось загрузить сведения о документе"
+      "openLink": "Открыть"
     }
   },
   "settings": {
@@ -1090,5 +1063,93 @@
         "noneHint": "В файле время не указано"
       }
     }
+  },
+  "history": {
+    "title": "Что произошло",
+    "signers": "Подписанты",
+    "signer": "Подписант",
+    "progress": "Подписали {done} из {total}",
+    "state": {
+      "waiting": "Ждёт своей очереди",
+      "invited": "Сейчас ход этого подписанта",
+      "opened": "Документ открыт",
+      "signed": "Подпись есть",
+      "declined": "Отказ",
+      "notSent": "Ещё не отправлено",
+      "unsigned": "Не подписано"
+    },
+    "invitedAt": "Приглашение: {time}",
+    "openedAt": "Открыт: {time}",
+    "signedAt": "Подпись: {time}",
+    "declinedAt": "Отказ: {time}",
+    "method": {
+      "drawn": "Способ: рисунок",
+      "typed": "Способ: набрана",
+      "upload": "Способ: картинка"
+    },
+    "files": "Приложенные файлы",
+    "fixAddress": "Исправить адрес",
+    "fixWarning": "Старая ссылка перестанет работать, введённые ответы сотрутся.",
+    "name": "Имя",
+    "email": "Почта",
+    "newPhone": "Новый телефон",
+    "phoneHint": "Если оставить пустым, старый номер сотрётся, когда меняется имя или почта.",
+    "save": "Сохранить",
+    "contactRequired": "Впишите имя и почту.",
+    "contactSaved": "Изменено.",
+    "contactSavedLink": "Изменено. Передайте новую ссылку.",
+    "links": "Ссылка",
+    "linksTitle": "Ссылки для подписи",
+    "linksWarning": "Кто получил ссылку, тот может подписать.",
+    "copy": "Скопировать",
+    "copyAll": "Скопировать все",
+    "open": "Открыть",
+    "close": "Закрыть",
+    "copyByHand": "Скопируйте вручную",
+    "verify": "Проверить",
+    "void": "Отозвать",
+    "voidTitle": "Отозвать документ?",
+    "voidWarning": "Это нельзя отменить. Подписать документ больше никто не сможет.",
+    "reason": "Причина",
+    "reasonRequired": "Напишите причину.",
+    "voided": "Документ отозван",
+    "download": "Скачать PDF",
+    "preparing": "Готовим PDF",
+    "checkAgain": "Проверить ещё раз",
+    "sealFailed": "Собрать PDF не удалось.",
+    "sealAgain": "Собрать снова",
+    "sealReason": {
+      "page_changed": "Страницу документа изменили.",
+      "journal_broken": "Журнал изменён.",
+      "signing_key_expired": "Истёк срок ключа подписи сервера.",
+      "timestamp_failed": "Служба времени не ответила.",
+      "too_large": "Документ слишком большой.",
+      "failed": "Причину администратор найдёт в логе сервера."
+    },
+    "event": {
+      "created": "Документ создан",
+      "sent": "Документ отправлен",
+      "completed": "Все подписали",
+      "declined": "Документ отклонён",
+      "expired": "Срок истёк",
+      "voided": "Документ отозван",
+      "sealed": "Готовый PDF собран",
+      "sealFailed": "Собрать PDF не удалось",
+      "signerOpened": "{name}: документ открыт",
+      "signerSigned": "{name}: подпись поставлена",
+      "signerDeclined": "{name}: отказ",
+      "invited": "{name}: подошла очередь",
+      "notified": "{name}: письмо принято почтовым сервером",
+      "reminded": "{name}: отправлено напоминание",
+      "changed": "{name}: данные изменены",
+      "linkIssued": "{name}: выдана ссылка",
+      "unknown": "Событие: {type}"
+    },
+    "changedFrom": "Было: {before}. Стало: {after}.",
+    "by": "Кто: {name}",
+    "byApi": "Через API",
+    "chainOk": "Журнал цел",
+    "chainBroken": "Журнал изменён, событие {seq}",
+    "remindAfter": "Напомнить снова можно: {time}"
   }
 }

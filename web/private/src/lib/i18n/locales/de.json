@@ -14,7 +14,6 @@
     "reset": "Zurücksetzen",
     "optional": "Optional",
     "download": "Herunterladen",
-    "reasonLabel": "Grund:",
     "continue": "Weiter"
   },
   "ui": {
@@ -274,7 +273,7 @@
     "event": {
       "sent": "Gesendet",
       "invited": "Eingeladen",
-      "notified": "E-Mail zugestellt",
+      "notified": "E-Mail an den Server übergeben",
       "reminded": "Erinnerung gesendet",
       "opened": "Geöffnet",
       "signed": "Unterzeichnet",
@@ -433,34 +432,8 @@
     "emptyAllHint": "Laden Sie ein PDF hoch, daraus wird Ihre erste Vorlage."
   },
   "submissionStatus": {
-    "createdAt": "Erstellt: {date}",
-    "progressCompleted": "{completed}/{total} unterschrieben",
-    "signerFallback": "Unterzeichner",
-    "timeline": {
-      "title": "Zeitachse",
-      "empty": "Noch keine Aktivität.",
-      "events": {
-        "created": "Signaturvorgang erstellt",
-        "opened": "Geöffnet",
-        "completed": "Unterschrieben",
-        "declined": "Abgelehnt"
-      }
-    },
     "signers": {
-      "title": "Unterzeichner",
-      "empty": "Keine Unterzeichner",
-      "openLink": "Öffnen",
-      "columns": {
-        "signer": "Unterzeichner",
-        "status": "Status",
-        "opened": "Geöffnet",
-        "completed": "Unterschrieben",
-        "declined": "Abgelehnt"
-      }
-    },
-    "errors": {
-      "missingSubmissionId": "Fehlende Dokument-ID",
-      "failedToLoad": "Details des Dokuments konnten nicht geladen werden"
+      "openLink": "Öffnen"
     }
   },
   "settings": {
@@ -1066,5 +1039,93 @@
         "noneHint": "Die Datei nennt keine Zeit"
       }
     }
+  },
+  "history": {
+    "title": "Was passiert ist",
+    "signers": "Unterzeichner",
+    "signer": "Unterzeichner",
+    "progress": "{done} von {total} unterschrieben",
+    "state": {
+      "waiting": "Wartet, bis er an der Reihe ist",
+      "invited": "Jetzt an der Reihe",
+      "opened": "Dokument geöffnet",
+      "signed": "Unterschrieben",
+      "declined": "Abgelehnt",
+      "notSent": "Noch nicht gesendet",
+      "unsigned": "Nicht unterschrieben"
+    },
+    "invitedAt": "An der Reihe seit: {time}",
+    "openedAt": "Geöffnet: {time}",
+    "signedAt": "Unterschrieben: {time}",
+    "declinedAt": "Abgelehnt: {time}",
+    "method": {
+      "drawn": "Gezeichnet",
+      "typed": "Getippt",
+      "upload": "Als Bild hochgeladen"
+    },
+    "files": "Angehängte Dateien",
+    "fixAddress": "Adresse korrigieren",
+    "fixWarning": "Der alte Link funktioniert dann nicht mehr, und bereits eingegebene Antworten werden gelöscht.",
+    "name": "Name",
+    "email": "E-Mail",
+    "newPhone": "Neue Telefonnummer",
+    "phoneHint": "Bleibt das Feld leer, wird die alte Nummer gelöscht, sobald sich Name oder E-Mail ändern.",
+    "save": "Speichern",
+    "contactRequired": "Geben Sie Name und E-Mail ein.",
+    "contactSaved": "Geändert.",
+    "contactSavedLink": "Geändert. Geben Sie den neuen Link weiter.",
+    "links": "Link",
+    "linksTitle": "Links zum Unterschreiben",
+    "linksWarning": "Wer den Link hat, kann unterschreiben.",
+    "copy": "Kopieren",
+    "copyAll": "Alle kopieren",
+    "open": "Öffnen",
+    "close": "Schließen",
+    "copyByHand": "Manuell kopieren",
+    "verify": "Prüfen",
+    "void": "Widerrufen",
+    "voidTitle": "Dokument widerrufen?",
+    "voidWarning": "Das lässt sich nicht rückgängig machen. Niemand kann das Dokument mehr unterschreiben.",
+    "reason": "Grund",
+    "reasonRequired": "Nennen Sie den Grund.",
+    "voided": "Dokument widerrufen",
+    "download": "PDF herunterladen",
+    "preparing": "Das PDF wird erstellt",
+    "checkAgain": "Erneut prüfen",
+    "sealFailed": "Das PDF konnte nicht erstellt werden.",
+    "sealAgain": "Erneut erstellen",
+    "sealReason": {
+      "page_changed": "Eine Seite des Dokuments wurde verändert.",
+      "journal_broken": "Das Protokoll wurde verändert.",
+      "signing_key_expired": "Der Signaturschlüssel des Servers ist abgelaufen.",
+      "timestamp_failed": "Der Zeitstempeldienst hat nicht geantwortet.",
+      "too_large": "Das Dokument ist zu groß.",
+      "failed": "Den Grund findet der Administrator im Serverprotokoll."
+    },
+    "event": {
+      "created": "Dokument erstellt",
+      "sent": "Dokument gesendet",
+      "completed": "Alle haben unterschrieben",
+      "declined": "Dokument abgelehnt",
+      "expired": "Die Frist ist abgelaufen",
+      "voided": "Dokument widerrufen",
+      "sealed": "Fertiges PDF erstellt",
+      "sealFailed": "PDF konnte nicht erstellt werden",
+      "signerOpened": "{name}: Dokument geöffnet",
+      "signerSigned": "{name}: unterschrieben",
+      "signerDeclined": "{name}: abgelehnt",
+      "invited": "{name}: ist an der Reihe",
+      "notified": "{name}: E-Mail vom Mailserver angenommen",
+      "reminded": "{name}: Erinnerung gesendet",
+      "changed": "{name}: Daten geändert",
+      "linkIssued": "{name}: Link abgerufen",
+      "unknown": "Ereignis: {type}"
+    },
+    "changedFrom": "Vorher: {before}. Jetzt: {after}.",
+    "by": "Von: {name}",
+    "byApi": "Über die API",
+    "chainOk": "Protokoll unverändert",
+    "chainBroken": "Protokoll verändert, Ereignis {seq}",
+    "remindAfter": "Die nächste Erinnerung ist möglich: {time}"
   }
 }

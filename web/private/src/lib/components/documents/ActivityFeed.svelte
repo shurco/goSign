@@ -47,12 +47,7 @@
         <time datetime={item.created_at}>{time.format(new Date(item.created_at))}</time>
         <b>{what(item)}</b>
         <span class="doc">
-          <!-- A document that was only created can be a draft, the old status page does not know those -->
-          {#if item.type === "submission_created"}
-            {item.document_name}
-          {:else}
-            <a href="/submissions/{encodeURIComponent(documentId(item))}/status">{item.document_name}</a>
-          {/if}
+          <a href="/documents/{encodeURIComponent(documentId(item))}">{item.document_name}</a>
         </span>
         <span class="where">
           {where(item)}

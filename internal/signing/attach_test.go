@@ -221,7 +221,7 @@ func TestUpdateSigner_DeletesFiles(t *testing.T) {
 	f := newFiling(t)
 	f.attached("ann")
 
-	ok(t, f.service.UpdateSigner(t.Context(), user1, f.doc.Signers[0].ID, "Eve", "eve@example.com", Meta{}))
+	ok(t, f.service.UpdateSigner(t.Context(), user1, f.doc.Signers[0].ID, "Eve", "eve@example.com", "", Meta{}))
 
 	if got := f.text(`SELECT count(*)::text FROM file WHERE kind = 'attachment'`); got != "0" {
 		t.Errorf("%s files are left, want none", got)
