@@ -155,7 +155,7 @@ func verifySignatureAtTime(p7 *PKCS7, signer signerInfo, opts x509.VerifyOptions
 	if err != nil {
 		return err
 	}
-	return checkSignature(ee, sigalg, signedData, signer.EncryptedDigest)
+	return checkSignature(ee, sigalg, signer.DigestEncryptionAlgorithm, signedData, signer.EncryptedDigest)
 }
 
 func verifySignature(p7 *PKCS7, signer signerInfo, opts x509.VerifyOptions) (err error) {
@@ -211,7 +211,7 @@ func verifySignature(p7 *PKCS7, signer signerInfo, opts x509.VerifyOptions) (err
 	if err != nil {
 		return err
 	}
-	return checkSignature(ee, sigalg, signedData, signer.EncryptedDigest)
+	return checkSignature(ee, sigalg, signer.DigestEncryptionAlgorithm, signedData, signer.EncryptedDigest)
 }
 
 // GetOnlySigner returns an x509.Certificate for the first signer of the signed
@@ -333,6 +333,15 @@ func getSignatureAlgorithm(digestEncryption, digest pkix.AlgorithmIdentifier) (x
 			return -1, fmt.Errorf("pkcs7: unsupported digest %q for encryption algorithm %q",
 				digest.Algorithm.String(), digestEncryption.Algorithm.String())
 		}
+	case digestEncryption.Algorithm.Equal(OIDEncryptionAlgorithmRSAPSS):
+		hash, algorithm, _, err := readPSS(digestEncryption.Parameters)
+		if err != nil {
+			return -1, err
+		}
+		if of, err := getHashForOID(digest.Algorithm); err != nil || of != hash {
+			return -1, fmt.Errorf("pkcs7: RSASSA-PSS with %v and digest %q", hash, digest.Algorithm.String())
+		}
+		return algorithm, nil
 	case digestEncryption.Algorithm.Equal(OIDDigestAlgorithmDSA),
 		digestEncryption.Algorithm.Equal(OIDDigestAlgorithmDSASHA1):
 		return -1, errors.New("pkcs7: DSA signature verification is not supported")

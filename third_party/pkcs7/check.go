@@ -29,8 +29,12 @@ func Algorithms(digest, signature pkix.AlgorithmIdentifier) (crypto.Hash, bool) 
 	return hash, err == nil
 }
 
-// checkSignature is x509.Certificate.CheckSignature, which takes an RSA signature without the NULL too.
-func checkSignature(cert *x509.Certificate, algorithm x509.SignatureAlgorithm, signed, signature []byte) error {
+// checkSignature is x509.Certificate.CheckSignature, which takes an RSA signature without the NULL too, and
+// RSASSA-PSS with the salt of its parameters. identifier is the signature algorithm as it is written.
+func checkSignature(cert *x509.Certificate, algorithm x509.SignatureAlgorithm, identifier pkix.AlgorithmIdentifier, signed, signature []byte) error {
+	if identifier.Algorithm.Equal(OIDEncryptionAlgorithmRSAPSS) {
+		return checkPSS(cert, identifier.Parameters, signed, signature)
+	}
 	err := cert.CheckSignature(algorithm, signed, signature)
 	bare, known := bareDigestInfo[algorithm]
 	key, isRSA := cert.PublicKey.(*rsa.PublicKey)
