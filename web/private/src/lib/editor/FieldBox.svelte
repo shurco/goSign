@@ -141,12 +141,10 @@
     margin-left: -8px;
     cursor: ew-resize;
   }
+  /* A phone moves and resizes, its cells are counted on a computer */
   @media (max-width: 767.98px) {
-    .handle {
+    .divider {
       display: none;
-    }
-    .selected {
-      touch-action: auto;
     }
   }
   /* A finger needs 44 px */

@@ -82,7 +82,15 @@
   {onpointerup}
   onpointercancel={abort}
   onlostpointercapture={abort}
-  onclick={context.values.click}
+  onclick={(event) => {
+    const box = (event.target as Element).closest<HTMLElement>("[data-field]");
+    // A click without a press comes from a screen reader, on a phone it opens the field too
+    if (screen.narrow && !event.detail && box) {
+      context.editor.select([box.dataset.field!]);
+      screen.settings = box.dataset.field!;
+    }
+    context.values.click();
+  }}
   ondblclick={() => {
     context.values.cancel();
     if (onField) {
