@@ -3,7 +3,7 @@ import { createPlacing } from "./placing";
 import { startPress } from "./pointer";
 import { Screen } from "./screen.svelte";
 import { createEditor } from "./state.svelte";
-import { form } from "./testing";
+import { field, form } from "./testing";
 
 function setup() {
   const editor = createEditor(form());
@@ -18,7 +18,7 @@ function setup() {
     press.move({ ...event, clientY } as unknown as PointerEvent);
     press.end({ ...event, clientY } as unknown as PointerEvent);
   };
-  return { editor, screen, tap };
+  return { editor, screen, context, page, tap };
 }
 
 describe("a finger on a page", () => {
@@ -36,5 +36,23 @@ describe("a finger on a page", () => {
     expect(editor.form.fields).toEqual([]);
     tap();
     expect(editor.form.fields).toHaveLength(1);
+  });
+});
+
+describe("a movement that is interrupted", () => {
+  it("changes neither the form nor the history", () => {
+    const { editor, context, page } = setup();
+    editor.reset(form([field("a")]));
+    const box = document.createElement("div");
+    box.dataset.field = "a";
+    box.dataset.place = "0";
+    page.append(box);
+    const before = editor.form;
+    const down = { target: box, pointerType: "mouse", clientX: 100, clientY: 100, shiftKey: false };
+    const press = startPress(context, down as unknown as PointerEvent)!;
+    // The pointer is lost: there is a move and no end
+    press.move({ ...down, clientX: 300 } as unknown as PointerEvent);
+    expect(editor.form).toBe(before);
+    expect(editor.canUndo).toBe(false);
   });
 });
