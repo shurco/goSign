@@ -84,7 +84,7 @@ afterEach(() => {
 
 describe("a document that cannot be opened", () => {
   it.each([
-    [404, { code: "not_found", message: "x" }, "Submission not found"],
+    [404, { code: "not_found", message: "x" }, "Document not found"],
     [410, { code: "expired", message: "x" }, "The deadline of this document has passed"],
     [410, { code: "voided", message: "x" }, "The sender has withdrawn this document"],
     [403, { code: "some_new_code", message: "Words of the server" }, "Words of the server"]
@@ -102,7 +102,7 @@ describe("a document that cannot be opened", () => {
 
   it("does not show a page of a proxy", async () => {
     const page = open(() => new Response("<html>Bad gateway</html>", { status: 502 }));
-    await vi.waitFor(() => expect(page.text()).toContain("Submission not found"));
+    await vi.waitFor(() => expect(page.text()).toContain("Document not found"));
     expect(page.text()).not.toContain("Bad gateway");
   });
 });

@@ -62,6 +62,7 @@ type FeedEvent struct {
 	Type       string
 	At         time.Time // UTC
 	Title      string    // of the document
+	SignerName string    // of an event of a signer, can be empty
 	IP         string
 	Location   string // where a signer signed or declined
 	Reason     string // of a refusal
@@ -79,12 +80,12 @@ func (q *DocumentQueries) Feed(ctx context.Context, orgID string, types []string
 			ORDER BY at DESC, document_id, seq DESC
 			LIMIT $6
 		)
-		SELECT page.document_id::text, page.seq, page.type, page.at AT TIME ZONE 'UTC', d.title, coalesce(page.body->>'ip', ''),
+		SELECT page.document_id::text, page.seq, page.type, page.at AT TIME ZONE 'UTC', d.title, coalesce(s.name, ''), coalesce(page.body->>'ip', ''),
 			CASE WHEN page.at = greatest(s.opened_at, s.signed_at, s.declined_at) THEN s.location ELSE '' END,
 			coalesce(page.body->'data'->>'reason', '')
 		FROM page
 		JOIN document d ON d.id = page.document_id
-		LEFT JOIN signer s ON s.id = page.signer_id
+		LEFT JOIN signer s ON s.id = page.signer_id AND s.document_id = page.document_id
 		ORDER BY page.at DESC, page.document_id, page.seq DESC
 	`, orgID, types, after.At, after.ID, after.Seq, limit+1)
 	if err != nil {

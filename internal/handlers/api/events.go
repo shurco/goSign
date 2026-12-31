@@ -29,6 +29,7 @@ type EventItem struct {
 	Type         string `json:"type"`
 	Message      string `json:"message"`
 	DocumentName string `json:"document_name,omitempty"`
+	SignerName   string `json:"signer_name,omitempty"` // of an event of a signer
 	CreatedAt    string `json:"created_at"`
 	IP           string `json:"ip,omitempty"`
 	Location     string `json:"location,omitempty"`
@@ -72,7 +73,8 @@ func (h *EventHandler) List(c fiber.Ctx) error {
 		kind := feedTypes[event.Type]
 		items[i] = EventItem{
 			ID: fmt.Sprintf("%s:%d", event.DocumentID, event.Seq), Type: kind.name, Message: kind.message, DocumentName: event.Title,
-			CreatedAt: event.At.Format(time.RFC3339), IP: event.IP, Location: event.Location, Reason: event.Reason,
+			SignerName: event.SignerName,
+			CreatedAt:  event.At.Format(time.RFC3339), IP: event.IP, Location: event.Location, Reason: event.Reason,
 		}
 	}
 	return webutil.Response(c, fiber.StatusOK, "Events retrieved", map[string]any{

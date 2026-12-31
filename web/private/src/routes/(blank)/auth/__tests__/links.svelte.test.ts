@@ -95,8 +95,8 @@ describe.each([
 describe("new password", () => {
   it("sends the token of the link", async () => {
     await open(Reset, "#token=abc");
-    for (const id of ["password", "confirm-password"]) {
-      const input = document.querySelector<HTMLInputElement>(`#${id}`)!;
+    for (const name of ["password", "confirm-password"]) {
+      const input = document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
       input.value = "BrandNewP@ss1";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }
@@ -112,7 +112,24 @@ describe("new password", () => {
     await open(Reset, "");
 
     expect(alertText()).toContain("This link is not complete");
-    expect(document.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    expect(document.querySelector("form")).toBeNull();
+    expect(buttons()).toEqual(["Send a new link"]);
+  });
+
+  it("offers another link when this one does not work any more", async () => {
+    answer = () => new Response(JSON.stringify({ code: "token_invalid" }), { status: 400 });
+    await open(Reset, "#token=abc");
+    for (const name of ["password", "confirm-password"]) {
+      const input = document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      input.value = "BrandNewP@ss1";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settle();
+
+    expect(alertText()).toContain("This link does not work any more");
+    await click("Send a new link");
+    expect(goto).toHaveBeenCalledExactlyOnceWith("/auth/password/forgot");
   });
 });
 
@@ -126,7 +143,7 @@ describe("return from Google and GitHub", () => {
   });
 
   it.each([
-    ["the dashboard", false, "/dashboard"],
+    ["the documents", false, "/documents"],
     ["the open invitation", true, "/invite"]
   ])("stores the tokens and opens %s", async (_, invited, want) => {
     if (invited) {

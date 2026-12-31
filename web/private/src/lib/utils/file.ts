@@ -1,9 +1,21 @@
 // Small reusable file helpers (browser-side)
 
 import { t } from "@/i18n/index.svelte";
-import { ApiError } from "@/services/api";
+import { apiError, ApiError } from "@/services/api";
 import { apiUrl } from "@/services/api-base";
+import { toast, toastError } from "@/ui/toast.svelte";
 import { fetchWithAuth } from "@/utils/auth";
+
+/** The largest PDF file that the server takes, see pkg/pdf/engine. */
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
+
+/** Why a file is not sent to the server at all, null if it may be a PDF that the server takes. */
+export function pdfRefusal(file: File): string | null {
+  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+    return t("templates.invalidFileType");
+  }
+  return file.size > MAX_PDF_BYTES ? t("templates.pdfErrors.pdf_too_large") : null;
+}
 
 /** The body of an upload of a PDF file. */
 export function pdfForm(file: File, fields: Record<string, string>): FormData {
@@ -26,7 +38,7 @@ export function uploadErrorText(error: unknown, fallback: string): string {
 /** Tells what an imported file has lost or may show wrong. */
 export function alertUploadWarnings(warnings: string[] | undefined): void {
   if (warnings?.length) {
-    alert(warnings.map((warning) => t(`templates.pdfWarnings.${warning}`)).join("\n"));
+    toast(warnings.map((warning) => t(`templates.pdfWarnings.${warning}`)).join("\n"), { keep: true });
   }
 }
 
@@ -41,34 +53,43 @@ export function openBlobInNewTab(blob: Blob): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/**
- * Download the completed (signed) PDF of a submission and open it in a new tab.
- * Binary response, so it uses fetchWithAuth directly instead of the JSON api helpers.
- */
+/** A finished PDF, null if the server refuses: the bar tells why. Binary, so not the JSON helpers. */
+async function fetchPdf(path: string): Promise<Blob | null> {
+  try {
+    const res = await fetchWithAuth(apiUrl(path), { method: "GET" });
+    if (!res.ok) {
+      toastError(await apiError(res));
+      return null;
+    }
+    return new Blob([await res.arrayBuffer()], { type: "application/pdf" });
+  } catch (e) {
+    console.error("Failed to load the document:", e);
+    toastError(e);
+    return null;
+  }
+}
+
+/** Open the completed (signed) PDF of a submission in a new tab. */
 export async function openCompletedDocument(submissionId: string): Promise<void> {
   const id = String(submissionId || "");
   if (!id) {
     return;
   }
-  try {
-    const res = await fetchWithAuth(apiUrl(`/signing-links/${encodeURIComponent(id)}/document`), { method: "GET" });
-    if (res.status === 409) {
-      const { code } = await res.json().catch(() => ({}));
-      alert(t(`submissionStatus.errors.${code === "seal_failed" ? "sealFailed" : "notCompletedYet"}`));
-      return;
-    }
-    if (res.status === 404) {
-      alert(t("errors.notFound"));
-      return;
-    }
-    if (!res.ok) {
-      alert(t("submissionStatus.errors.failedToLoadDocument"));
-      return;
-    }
-    const buf = await res.arrayBuffer();
-    openBlobInNewTab(new Blob([buf], { type: "application/pdf" }));
-  } catch (e) {
-    console.error("Failed to open completed document:", e);
-    alert(t("submissionStatus.errors.failedToLoadDocument"));
+  const pdf = await fetchPdf(`/signing-links/${encodeURIComponent(id)}/document`);
+  if (pdf) {
+    openBlobInNewTab(pdf);
   }
+}
+
+/** Save the finished PDF of a document under its title. */
+export async function downloadDocument(id: string, title: string): Promise<void> {
+  const pdf = await fetchPdf(`/documents/${encodeURIComponent(id)}/file`);
+  if (!pdf) {
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(pdf);
+  link.download = `${title}.pdf`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }

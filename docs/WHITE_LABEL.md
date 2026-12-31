@@ -8,7 +8,8 @@
 
 Every organization has its own branding settings. They are stored in the column
 `settings` of the table `brand`. Owners and administrators change them in the web
-app at `/settings/branding`, and API keys through the API.
+app at `/settings/brand`. The settings menu does not list that page yet, so open
+the address directly. API keys change them through the API.
 
 ## Implementation Status
 

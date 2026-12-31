@@ -123,6 +123,7 @@ func TestEvents_Feed(t *testing.T) {
 			Type         string `json:"type"`
 			Message      string `json:"message"`
 			DocumentName string `json:"document_name"`
+			SignerName   string `json:"signer_name"`
 			CreatedAt    string `json:"created_at"`
 			IP           string `json:"ip"`
 			Location     string `json:"location"`
@@ -160,8 +161,11 @@ func TestEvents_Feed(t *testing.T) {
 	}
 	signed := read(o.viewer, "").Items[2]
 	if signed.Message != "Signer completed the document" || signed.DocumentName != "Contract" || !strings.HasSuffix(signed.CreatedAt, "Z") ||
-		signed.IP != "192.0.2.7" || signed.Location != "Paris, France" {
+		signed.IP != "192.0.2.7" || signed.Location != "Paris, France" || signed.SignerName != "Signer ann" {
 		t.Errorf("signature = %+v", signed)
+	}
+	if created := read(o.viewer, "").Items[0]; created.SignerName != "" {
+		t.Errorf("creation = %+v, want no signer", created)
 	}
 	if home := o.send(t, as(t, testutil.User2, ""), http.MethodGet, "/v1/events", ""); !strings.Contains(home.body, `"items":[]`) {
 		t.Errorf("events at home: %s, want none", home.body)

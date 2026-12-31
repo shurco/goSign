@@ -84,23 +84,3 @@
 .rounded-box {
   border-radius: var(--radius-16);
 }
-
-/* Focus handling: keyboard ring via token shadow */
-button:focus,
-input:focus,
-select:focus,
-textarea:focus,
-a:focus,
-[tabindex]:focus {
-  outline: none;
-}
-
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-a:focus-visible,
-[tabindex]:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}

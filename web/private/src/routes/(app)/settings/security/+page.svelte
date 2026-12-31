@@ -1,0 +1,111 @@
+<script lang="ts">
+  import { createForm, newPassword, required, sameAs } from "@/components/auth/form.svelte";
+  import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
+  import { t } from "@/i18n/index.svelte";
+  import { ApiError, apiPost } from "@/services/api";
+  import { errorText } from "@/services/api-errors";
+  import Button from "@/ui/Button.svelte";
+  import Field from "@/ui/Field.svelte";
+  import { toast } from "@/ui/toast.svelte";
+  import { keepOwnPair } from "@/utils/auth";
+
+  const form = createForm({
+    current_password: required("account.passwordRequired"),
+    new_password: newPassword,
+    repeat: sameAs("new_password")
+  });
+
+  let busy = $state(false);
+  let wrongPassword = $state("");
+  let problem = $state("");
+  /** Who has signed up with Google or GitHub has no password to change */
+  let noPassword = $state(false);
+
+  async function submit(event: SubmitEvent): Promise<void> {
+    if (!(await form.submit(event)) || busy) {
+      return;
+    }
+    busy = true;
+    wrongPassword = problem = "";
+    noPassword = false;
+    try {
+      const { current_password, new_password } = form.values;
+      const { data } = await apiPost("/users/me/password", { current_password, new_password });
+      keepOwnPair(data.access_token, data.refresh_token);
+      form.clear("current_password");
+      form.clear("new_password");
+      form.clear("repeat");
+      toast(t("prefs.passwordChanged"));
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : undefined;
+      if (code === "current_password_invalid") {
+        wrongPassword = errorText(error);
+      } else {
+        problem = errorText(error);
+        noPassword = code === "password_not_set";
+      }
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<!-- A password manager fills the current password by itself: that is not input -->
+<LeaveGuard dirty={!!(form.values.new_password || form.values.repeat)} />
+
+<!-- 3B adds the code at sign-in above the password and the list of sessions below it -->
+<section>
+  <h2>{t("auth.password")}</h2>
+  <form novalidate onsubmit={submit}>
+    <Field
+      label={t("prefs.currentPassword")}
+      type="password"
+      name="current-password"
+      autocomplete="current-password"
+      maxlength={128}
+      bind:value={form.values.current_password}
+      error={form.error("current_password") || wrongPassword}
+    />
+    <Field
+      label={t("account.newPasswordLabel")}
+      type="password"
+      name="new-password"
+      autocomplete="new-password"
+      bind:value={form.values.new_password}
+      error={form.error("new_password")}
+      onblur={() => form.blur("new_password")}
+    />
+    <Field
+      label={t("prefs.repeatPassword")}
+      type="password"
+      name="repeat-password"
+      autocomplete="new-password"
+      bind:value={form.values.repeat}
+      error={form.error("repeat")}
+      onblur={() => form.blur("repeat")}
+    />
+    {#if problem}
+      <p class="problem" role="alert">{problem}</p>
+    {/if}
+    {#if noPassword}
+      <div><Button kind="link" href="/auth/password/forgot">{t("prefs.setPassword")}</Button></div>
+    {/if}
+    <p>{t("prefs.endsSessions")}</p>
+    <div><Button type="submit" {busy}>{t("prefs.changePassword")}</Button></div>
+  </form>
+</section>
+
+<style>
+  form {
+    display: grid;
+    gap: 14px;
+    max-width: 520px;
+  }
+  p {
+    margin: 0;
+  }
+  .problem {
+    font-weight: 600;
+    color: var(--error);
+  }
+</style>

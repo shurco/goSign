@@ -84,7 +84,7 @@ describe("refresh refused with 401", () => {
 
     expect(status()).toBe(401);
     expect(store.size).toBe(0);
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin?redirect=%2F");
   });
 
   it("signs out at once when another tab signs out", async () => {
@@ -96,7 +96,7 @@ describe("refresh refused with 401", () => {
     await vi.advanceTimersByTimeAsync(150);
 
     expect(status()).toBe(401);
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin?redirect=%2F");
   });
 
   it("leaves the pair of another user alone and does not repeat the request", async () => {
@@ -246,7 +246,10 @@ describe("requests of two users", () => {
       setItem: (key: string, value: string) => store.set(key, value),
       removeItem: (key: string) => store.delete(key)
     });
-    vi.stubGlobal("window", { location: { pathname: "/dashboard", reload }, dispatchEvent: vi.fn() });
+    vi.stubGlobal("window", {
+      location: { pathname: "/dashboard", search: "?group=mine", reload },
+      dispatchEvent: vi.fn()
+    });
     vi.stubGlobal("fetch", (url: string, options: RequestInit) => {
       if (url === "/v1/organizations/acme/switch" || url === "/v1/invitations/accept") {
         switches.push(JSON.parse(String(options.body)).refresh_token);
@@ -359,7 +362,7 @@ describe("requests of two users", () => {
     await answer(401);
     await vi.advanceTimersByTimeAsync(1100); // no other tab stores a new pair
     expect((await first).status).toBe(401);
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/signin?redirect=%2Fdashboard%3Fgroup%3Dmine");
     expect(window.dispatchEvent).toHaveBeenCalledOnce(); // nobody keeps what they know about Ann
     signIn("bob");
 

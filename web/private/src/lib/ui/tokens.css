@@ -1,0 +1,77 @@
+/*
+ * Values of the "Roscherk" style. New components take colours and fonts only from here.
+ *
+ * A coloured surface is any element with `data-tone` (see Band.svelte). The tone sets the
+ * second group of variables, so a component inside never asks what it lies on.
+ * contrast.spec.ts reads this file: keep the colours in hex.
+ */
+
+:root {
+  --ink: #160a06;
+  --red: #d42c0c; /* waits for you, or does not work */
+  --yellow: #ffc93d; /* worth attention */
+  --lilac: #c7b5ff; /* in progress */
+  --mint: #a9ecc3; /* done */
+  --paper: #ffffff;
+  --ink-2: #5d524d; /* secondary text, on paper only */
+
+  /* Fields are paper with ink text on every surface */
+  --field-border: var(--ink);
+  /* Row under the pointer, on paper only */
+  --hover: #f6f2ef;
+
+  /* Side padding of bands and pages. A line that runs edge to edge takes it back with a margin. */
+  --gutter: clamp(20px, 2.7vw, 26px);
+
+  --font-display: "Sofia Sans Extra Condensed", "Sofia Sans Fallback", "Arial Narrow", sans-serif;
+  --font-text: "Golos Text", "Golos Text Fallback", system-ui, sans-serif;
+  /* Only for a signature typed as text */
+  --font-signature: "Marck Script", cursive;
+}
+
+:root,
+[data-tone="plain"] {
+  --band: var(--paper);
+  --on-band: var(--ink); /* text, lines and the main button */
+  --on-band-flip: var(--paper); /* text on a button of --on-band */
+  --text: var(--ink);
+  --text-2: var(--ink-2);
+  --error: var(--red);
+  --line: #e0dedd;
+}
+
+[data-tone="red"] {
+  --band: var(--red);
+}
+[data-tone="yellow"] {
+  --band: var(--yellow);
+}
+[data-tone="lilac"] {
+  --band: var(--lilac);
+}
+[data-tone="mint"] {
+  --band: var(--mint);
+}
+[data-tone="ink"] {
+  --band: var(--ink);
+}
+
+[data-tone="yellow"],
+[data-tone="lilac"],
+[data-tone="mint"] {
+  --on-band: var(--ink);
+  --on-band-flip: var(--paper);
+}
+[data-tone="red"],
+[data-tone="ink"] {
+  --on-band: var(--paper);
+  --on-band-flip: var(--ink);
+}
+
+/* On colour there is one text colour: grey and red are not readable there */
+[data-tone]:not([data-tone="plain"]) {
+  --text: var(--on-band);
+  --text-2: var(--on-band);
+  --error: var(--on-band);
+  --line: color-mix(in srgb, var(--on-band) 45%, transparent);
+}

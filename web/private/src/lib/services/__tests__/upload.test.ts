@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { apiPost, ApiError } from "@/services/api";
 import { t } from "@/i18n/index.svelte";
-import { alertUploadWarnings, openCompletedDocument, pdfForm, uploadErrorText } from "@/utils/file";
+import { alertUploadWarnings, openCompletedDocument, pdfForm, pdfRefusal, uploadErrorText } from "@/utils/file";
+import { bar, dismiss } from "@/ui/toast.svelte";
 
 const sent: RequestInit[] = [];
 let answer = () => new Response("{}");
@@ -18,6 +19,7 @@ const file = () => new File(["%PDF"], "a.pdf", { type: "application/pdf" });
 beforeEach(() => {
   sent.length = 0;
   answer = () => new Response("{}");
+  dismiss();
 });
 
 it("sends the file and the fields as a form that the browser names", async () => {
@@ -36,6 +38,15 @@ it("still sends other data as JSON", async () => {
   expect(sent[0].headers).toHaveProperty("Content-Type", "application/json");
 });
 
+it("does not send a file that is no PDF or is over the limit of the server", () => {
+  const sized = (size: number) => Object.defineProperty(file(), "size", { value: size });
+
+  expect(pdfRefusal(sized(50 * 1024 * 1024))).toBeNull();
+  expect(pdfRefusal(sized(50 * 1024 * 1024 + 1))).toBe(t("templates.pdfErrors.pdf_too_large"));
+  expect(pdfRefusal(new File([], "a.png", { type: "image/png" }))).toBe(t("templates.invalidFileType"));
+  expect(pdfRefusal(new File([], "A.PDF"))).toBeNull();
+});
+
 it("says why a file is refused", () => {
   const refused = new ApiError(422, "server text", "pdf_value_without_appearance", { field: "city" });
 
@@ -44,29 +55,19 @@ it("says why a file is refused", () => {
   expect(uploadErrorText(undefined, "fallback")).toBe("fallback");
 });
 
-it("warns only if there is something to warn about", () => {
-  const alerted = vi.fn();
-  vi.stubGlobal("alert", alerted);
-
+it("warns only if there is something to warn about, until the warning is closed", () => {
   alertUploadWarnings(undefined);
   alertUploadWarnings([]);
-  alertUploadWarnings(["links_removed", "fonts_not_embedded"]);
+  expect(bar.notice).toBeNull();
 
-  expect(alerted).toHaveBeenCalledOnce();
-  expect(alerted.mock.calls[0][0].split("\n")).toHaveLength(2);
-  vi.unstubAllGlobals();
+  alertUploadWarnings(["links_removed", "fonts_not_embedded"]);
+  expect(bar.notice?.message.split("\n")).toHaveLength(2);
 });
 
-it.each([
-  ["file_not_ready", "notCompletedYet"],
-  ["seal_failed", "sealFailed"]
-])("says why there is no finished file: %s", async (code, key) => {
-  const alerted = vi.fn();
-  vi.stubGlobal("alert", alerted);
+it.each(["file_not_ready", "seal_failed"])("says why there is no finished file: %s", async (code) => {
   answer = () => new Response(JSON.stringify({ code }), { status: 409 });
 
   await openCompletedDocument("7c1e");
 
-  expect(alerted).toHaveBeenCalledExactlyOnceWith(t(`submissionStatus.errors.${key}`));
-  vi.unstubAllGlobals();
+  expect(bar.notice).toEqual({ message: t(`apiErrors.${code}`), error: true });
 });

@@ -11,7 +11,7 @@
   // Public signer-facing endpoints do not require authentication.
   import { useConditions } from "@/composables/useConditions.svelte";
   import type { Field } from "@/models/template";
-  import { t, te, getLocale, setLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
+  import { t, te, getLocale, showLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import { fieldIcons, fieldNames, subNames } from "@/components/field/constants";
   import { formatDateByPattern } from "@/utils/time";
   import { dedupeFields } from "@/utils/template-fields";
@@ -347,7 +347,7 @@
   function applySigningLocale(next: Locale): void {
     signingLocale = next;
     agreed = false; // to a text in another language
-    setLocale(next);
+    showLocale(next);
     document.documentElement.setAttribute("lang", next);
     localStorage.setItem(SIGNING_LOCALE_STORAGE_KEY, next);
   }
@@ -386,7 +386,7 @@
   onDestroy(() => {
     // Restore original app locale when leaving the signing page.
     if (previousLocale) {
-      setLocale(previousLocale as Locale);
+      showLocale(previousLocale as Locale);
       document.documentElement.setAttribute("lang", previousLocale);
     }
     if (draftSaveTimeout) {
