@@ -47,7 +47,7 @@
   const files = createFiles(documents ?? [], async () => (await loadTemplate(id)).documents ?? []);
   const upload = createUpload(id, editor, files);
   // svelte-ignore state_referenced_locally
-  const session = createSession(template, editor);
+  const session = createSession(template, editor, files.replace);
   const { autosave } = session;
   const placing = createPlacing(editor, screen);
   const form = $derived(editor.form);

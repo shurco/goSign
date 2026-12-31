@@ -25,7 +25,8 @@ const template = (content: Form, revision: number) => ({
 
 function open(content: Form, revision = 2) {
   const editor = createEditor(content);
-  return { editor, session: createSession(template(content, revision), editor) };
+  const pictures = vi.fn();
+  return { editor, pictures, session: createSession(template(content, revision), editor, pictures) };
 }
 
 beforeEach(() => localStorage.clear());
@@ -78,4 +79,12 @@ describe("a write whose answer was lost", () => {
     await expect(session.autosave.flush()).resolves.toBe(false);
     expect(session.autosave.state).toBe("conflict");
   });
+});
+
+it("takes the pictures of the version that is opened", async () => {
+  const { session, pictures } = open(form());
+  const documents = [{ id: "file-p3", preview_images: [] }];
+  vi.mocked(loadTemplate).mockResolvedValueOnce({ ...template(form(), 3), documents });
+  await session.openNew();
+  expect(pictures).toHaveBeenCalledWith(documents);
 });
