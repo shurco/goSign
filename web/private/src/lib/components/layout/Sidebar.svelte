@@ -87,7 +87,7 @@
   </nav>
 
   <div class="sb-footer">
-    <a href="/settings/general" class="sb-avatar" title={userTitle} aria-label={userTitle}>
+    <a href="/settings/profile" class="sb-avatar" title={userTitle} aria-label={userTitle}>
       {userInitial}
     </a>
     <button

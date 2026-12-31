@@ -1,0 +1,92 @@
+import { d, getLocale, SUPPORTED_LOCALES, t } from "@/i18n/index.svelte";
+import type { Profile } from "@/models";
+import type { Section } from "./sections";
+
+/** What the overview tells about one section */
+export interface Status {
+  mark: "ok" | "warn" | "error" | "off";
+  text: string;
+}
+
+/** A section with what is known about it: undefined while it loads, "failed" after a failure */
+export type SectionState = Section & { status: Status | "failed" | undefined };
+
+interface Source {
+  /** What to ask the server for. Not set: the profile is enough. */
+  path?: string;
+  /** `data` is the `data` of the answer to `path` */
+  read(data: any, user: Profile): Status;
+}
+
+const status = (mark: Status["mark"], key: string, params?: Record<string, unknown>): Status => ({
+  mark,
+  text: t(`prefs.status.${key}`, params)
+});
+
+/** "2 of 3 active", for a list of things that can be switched off */
+function active(list: { enabled: boolean }[] | null | undefined): Status {
+  if (!list?.length) {
+    return status("off", "none");
+  }
+  return status("ok", "active", { active: list.filter((item) => item.enabled).length, total: list.length });
+}
+
+const SERVER = "/server/settings";
+
+export const STATUSES: Record<string, Source> = {
+  profile: {
+    read: (_, { user }) => ({
+      mark: "ok",
+      text: [`${user.first_name} ${user.last_name}`.trim(), SUPPORTED_LOCALES[getLocale()]].filter(Boolean).join(", ")
+    })
+  },
+  security: { read: () => status("ok", "password") },
+  team: {
+    path: "/members",
+    // Alone in the organization is a step that is still to do
+    read: ({ members }) => status(members.length > 1 ? "ok" : "off", "people", { count: members.length })
+  },
+  brand: {
+    path: "/settings/branding",
+    read: ({ branding }) => (branding?.logo_url ? status("ok", "logoSet") : status("warn", "noLogo"))
+  },
+  emails: {
+    path: "/settings/email/templates",
+    read: ({ templates }) =>
+      status("ok", "ownTexts", { count: (templates ?? []).filter((template: any) => template.custom).length })
+  },
+  webhooks: { path: "/settings/webhooks", read: ({ items }) => active(items) },
+  "api-keys": { path: "/settings/api", read: active },
+  smtp: {
+    path: SERVER,
+    read: ({ email }) =>
+      email?.smtp_host && email.from_email ? { mark: "ok", text: email.smtp_host } : status("error", "notConfigured")
+  },
+  sms: {
+    path: SERVER,
+    read: ({ sms }) => {
+      if (!sms?.twilio_enabled) {
+        return status("off", "off");
+      }
+      return sms.twilio_from_number ? { mark: "ok", text: sms.twilio_from_number } : status("warn", "noNumber");
+    }
+  },
+  storage: {
+    path: SERVER,
+    read: ({ storage }) => {
+      if (storage?.provider !== "s3") {
+        return status("ok", "disk");
+      }
+      return storage.bucket && storage.secret_access_key_set
+        ? { mark: "ok", text: "Amazon S3" }
+        : status("warn", "s3Incomplete");
+    }
+  },
+  geolocation: {
+    path: SERVER,
+    read: ({ geolocation }) =>
+      geolocation?.last_updated_at
+        ? status("ok", "geoUpdated", { date: d(geolocation.last_updated_at) })
+        : status("off", "geoNever")
+  }
+};

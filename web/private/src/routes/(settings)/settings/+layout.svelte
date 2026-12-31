@@ -13,10 +13,6 @@
     const path = page.url.pathname;
 
     const infoMap: Record<string, { title: string; description: string }> = {
-      "/settings/general": {
-        title: t("settings.generalSettings"),
-        description: t("settings.generalDescription")
-      },
       "/settings/webhooks": {
         title: t("webhooks.title"),
         description: t("settings.description")

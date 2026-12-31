@@ -461,9 +461,6 @@
     "apiKeys": "Chaves API",
     "security": "Segurança",
     "notifications": "Notificações",
-    "general": "Geral",
-    "generalSettings": "Configurações gerais",
-    "generalDescription": "Configure as preferências da sua conta",
     "language": "Idioma",
     "smtp": "SMTP",
     "smtpConfiguration": "Configuração SMTP",
@@ -613,17 +610,96 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Data de expiração",
     "variableRecipientName": "{{.RecipientName}} - Nome do destinatário",
     "variableSenderName": "{{.SenderName}} - Nome do remetente",
-    "variableSigningLink": "{{.SigningLink}} - Link para assinar o documento",
-    "changeEmail": "Alterar e-mail",
-    "currentEmail": "O seu e-mail atual: {email}",
-    "newEmail": "Novo endereço de e-mail",
-    "changeEmailSent": "Se nenhuma outra conta usa {email}, enviamos um link para lá. É válido por 24 horas. O seu e-mail continua o mesmo até confirmar o novo.",
-    "changeEmailInvalid": "Insira um endereço válido, diferente do atual.",
-    "changeEmailNotConfigured": "O endereço não pode ser alterado: o e-mail não está configurado no servidor. Contacte o administrador.",
-    "changeEmailWrongPassword": "A senha está incorreta.",
-    "changeEmailNoPassword": "A sua conta ainda não tem senha. Saia e defina uma com \"Esqueceu a senha?\" na página de entrada."
+    "variableSigningLink": "{{.SigningLink}} - Link para assinar o documento"
   },
-  "prefs": {},
+  "prefs": {
+    "all": "Todas as configurações",
+    "nav": "Seções das configurações",
+    "groups": {
+      "account": "Conta",
+      "org": "Organização",
+      "server": "Servidor"
+    },
+    "sections": {
+      "profile": "Perfil e idioma",
+      "security": "Acesso e segurança",
+      "team": "Membros",
+      "brand": "Marca",
+      "emails": "E-mails",
+      "webhooks": "Webhooks",
+      "api-keys": "Chaves de API",
+      "smtp": "E-mail, SMTP",
+      "sms": "SMS, Twilio",
+      "storage": "Armazenamento",
+      "geolocation": "Geolocalização"
+    },
+    "noAccess": "Sem acesso",
+    "noAccessText": "Sua função não abre esta seção.",
+    "retry": "Tentar de novo",
+    "loadFailed": "Não foi possível carregar.",
+    "signOut": "Sair da conta",
+    "allSet": "Tudo configurado",
+    "next": {
+      "smtp": {
+        "title": "Os e-mails não saem",
+        "action": "Configurar e-mail"
+      },
+      "storage": {
+        "title": "Verifique o armazenamento",
+        "action": "Verificar"
+      },
+      "brand": {
+        "title": "Ainda sem logotipo",
+        "action": "Adicionar logotipo"
+      },
+      "team": {
+        "title": "Você ainda está sozinho",
+        "action": "Convidar pessoas"
+      }
+    },
+    "stepsDone": "Configurado: {done} de {total}",
+    "status": {
+      "password": "Acesso com senha",
+      "people": {
+        "one": "{count} pessoa",
+        "many": "{count} de pessoas",
+        "other": "{count} pessoas"
+      },
+      "ownTexts": {
+        "one": "{count} texto próprio",
+        "many": "{count} de textos próprios",
+        "other": "{count} textos próprios"
+      },
+      "active": "Ativos: {active} de {total}",
+      "none": "Nenhum ainda",
+      "notConfigured": "Não configurado",
+      "off": "Desativados",
+      "noNumber": "Sem número",
+      "disk": "Disco deste servidor",
+      "s3Incomplete": "Amazon S3 está incompleto",
+      "logoSet": "Logotipo definido",
+      "noLogo": "Sem logotipo",
+      "geoUpdated": "Base de {date}",
+      "geoNever": "Ainda não atualizada"
+    },
+    "name": "Nome",
+    "language": "Idioma",
+    "email": "E-mail",
+    "currentEmail": "Seu e-mail: {email}",
+    "newEmail": "Novo e-mail",
+    "changeEmail": "Trocar e-mail",
+    "emailPending": "Aguardando confirmação: {email}. Abra o link do e-mail. O link vale por 24 horas. Até lá você entra com {current}. Se o endereço estiver em uso, nenhum e-mail chega.",
+    "emailInvalid": "Informe um endereço válido diferente do atual.",
+    "currentPassword": "Senha atual",
+    "repeatPassword": "Repita a nova senha",
+    "changePassword": "Trocar senha",
+    "endsSessions": "Uma senha nova encerra suas outras sessões. Esta continua.",
+    "passwordChanged": "Senha alterada",
+    "setPassword": "Definir uma senha por e-mail",
+    "leaveTitle": "Sair sem salvar?",
+    "leaveText": "O que você digitou nesta página não foi salvo.",
+    "leave": "Sair"
+  },
   "errors": {
     "generic": "Ocorreu um erro",
     "network": "Erro de rede",
