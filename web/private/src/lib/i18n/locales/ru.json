@@ -269,6 +269,12 @@
       "many": "Не открыт {count} дней",
       "other": "Не открыт {count} дня"
     },
+    "unopenedBy": {
+      "one": "Не открыт {count} день: {name}",
+      "few": "Не открыт {count} дня: {name}",
+      "many": "Не открыт {count} дней: {name}",
+      "other": "Не открыт {count} дня: {name}"
+    },
     "event": {
       "sent": "Отправлен",
       "invited": "Приглашение",

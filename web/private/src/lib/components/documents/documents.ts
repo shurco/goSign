@@ -53,6 +53,13 @@ export function inkSteps(doc: DocumentItem): InkStep[] {
 
 export const signerNames = (doc: DocumentItem): string => doc.signers.map(signerName).join(", ");
 
+/** Those who were invited and have not opened the document. */
+export const unopenedNames = (doc: DocumentItem): string =>
+  currentSigners(doc)
+    .filter((signer) => signer.state === "invited")
+    .map(signerName)
+    .join(", ");
+
 /** The link of a signer. The journal of the document keeps who asked for it, so ask only on a press. */
 async function signerLink(doc: DocumentItem, signer: DocumentSigner): Promise<string> {
   return (await apiPost<{ link: string }>(`/documents/${doc.id}/signers/${signer.id}/link`)).data.link;
