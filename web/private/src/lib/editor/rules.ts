@@ -144,6 +144,9 @@ export function fieldStates(fields: readonly RuledField[], values: Answers): Map
       return null;
     }
     const value = values[id];
+    if (typeof value === "object" && value !== null && "file_id" in value) {
+      return (value as { name?: string }).name ?? ""; // a rule about a file looks at its name
+    }
     return typeof value === "string" && !value.trim() ? "" : value;
   }
 
