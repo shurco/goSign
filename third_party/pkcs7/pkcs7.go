@@ -101,6 +101,9 @@ var (
 	OIDKeyWrapAES256         = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 1, 45}
 )
 
+// ErrUnsupportedAlgorithm tells you that a digest algorithm is not known.
+var ErrUnsupportedAlgorithm = errors.New("pkcs7: unsupported digest algorithm")
+
 func getHashForOID(oid asn1.ObjectIdentifier) (crypto.Hash, error) {
 	switch {
 	case oid.Equal(OIDDigestAlgorithmSHA1), oid.Equal(OIDDigestAlgorithmECDSASHA1),
@@ -242,32 +245,8 @@ func Parse(data []byte) (p7 *PKCS7, err error) {
 	switch {
 	case info.ContentType.Equal(OIDSignedData):
 		return parseSignedData(info.Content.Bytes)
-	case info.ContentType.Equal(OIDEnvelopedData):
-		return parseEnvelopedData(info.Content.Bytes)
-	case info.ContentType.Equal(OIDEncryptedData):
-		return parseEncryptedData(info.Content.Bytes)
 	}
 	return nil, ErrUnsupportedContentType
-}
-
-func parseEnvelopedData(data []byte) (*PKCS7, error) {
-	var ed envelopedData
-	if _, err := asn1.Unmarshal(data, &ed); err != nil {
-		return nil, err
-	}
-	return &PKCS7{
-		raw: ed,
-	}, nil
-}
-
-func parseEncryptedData(data []byte) (*PKCS7, error) {
-	var ed encryptedData
-	if _, err := asn1.Unmarshal(data, &ed); err != nil {
-		return nil, err
-	}
-	return &PKCS7{
-		raw: ed,
-	}, nil
 }
 
 func (raw rawCertificates) Parse() ([]*x509.Certificate, error) {
