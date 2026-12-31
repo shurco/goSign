@@ -8,9 +8,13 @@ const apiPost = vi.fn(async (_path: string, _body: unknown): Promise<unknown> =>
   data: { access_token: "access", refresh_token: "refresh" }
 }));
 const keepOwnPair = vi.fn();
+let leave: (navigation: { to: { url: URL }; willUnload: boolean; cancel: () => void }) => void;
 let page: ReturnType<typeof mount>;
 
-vi.mock("$app/navigation", () => ({ beforeNavigate: () => {}, goto: vi.fn() }));
+vi.mock("$app/navigation", () => ({
+  beforeNavigate: (callback: typeof leave) => (leave = callback),
+  goto: vi.fn()
+}));
 vi.mock("@/services/api", async (original) => ({
   ...(await original<object>()),
   apiPost: (path: string, body: unknown) => apiPost(path, body)
@@ -22,14 +26,27 @@ vi.mock("@/utils/auth", async (original) => ({
 
 const input = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
 
+function type(name: string, value: string): void {
+  input(name).value = value;
+  input(name).dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+}
+
+/** A click on a link to another page of the application: true if the page has refused it. */
+function blocked(): boolean {
+  const cancel = vi.fn();
+  leave({ to: { url: new URL("http://localhost/templates") }, willUnload: false, cancel });
+  flushSync();
+  return cancel.mock.calls.length > 0;
+}
+
 async function send(current: string, next: string, repeat = next): Promise<void> {
   for (const [name, value] of [
     ["current-password", current],
     ["new-password", next],
     ["repeat-password", repeat]
   ]) {
-    input(name).value = value;
-    input(name).dispatchEvent(new Event("input", { bubbles: true }));
+    type(name, value);
   }
   document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await settle();
@@ -85,4 +102,16 @@ it("shows the way to a first password", async () => {
   await send("whatever-1", "new-secret");
 
   expect(document.querySelector('a[href="/auth/password/forgot"]')).not.toBeNull();
+});
+
+it.each(["new-password", "repeat-password"])("asks before the input of %s is left", (name) => {
+  type(name, "new-secret");
+
+  expect(blocked()).toBe(true);
+});
+
+it("lets go when only the current password is filled, as a password manager does", () => {
+  type("current-password", "old-secret");
+
+  expect(blocked()).toBe(false);
 });

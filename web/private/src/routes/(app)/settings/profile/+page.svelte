@@ -3,6 +3,7 @@
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { getLocale, setLocale, SUPPORTED_LOCALES, t, type Locale } from "@/i18n/index.svelte";
+  import type { Profile } from "@/models";
   import { apiPatch } from "@/services/api";
   import { errorText } from "@/services/api-errors";
   import Button from "@/ui/Button.svelte";
@@ -30,6 +31,10 @@
 
   const changed = $derived((["first_name", "last_name"] as const).filter((n) => names.values[n].trim() !== saved(n)));
 
+  // A password manager fills the e-mail form with the present address and the password: not input
+  const newEmail = $derived(emailForm.values.new_email.trim().toLowerCase());
+  const emailTyped = $derived(newEmail !== "" && newEmail !== currentUser.userData?.email.toLowerCase());
+
   let busy = $state(false);
   let problem = $state("");
 
@@ -40,8 +45,8 @@
     busy = true;
     problem = "";
     try {
-      await apiPatch("/users/me", Object.fromEntries(changed.map((name) => [name, names.values[name].trim()])));
-      await currentUser.loadUserData();
+      const body = Object.fromEntries(changed.map((name) => [name, names.values[name].trim()]));
+      currentUser.keep((await apiPatch<Profile>("/users/me", body)).data);
       toast(t("common.saved"));
     } catch (error) {
       problem = errorText(error);
@@ -63,7 +68,7 @@
   const locales = Object.entries(SUPPORTED_LOCALES).map(([value, label]) => ({ value: value as Locale, label }));
 </script>
 
-<LeaveGuard dirty={changed.length > 0 || Object.values(emailForm.values).some(Boolean)} />
+<LeaveGuard dirty={changed.length > 0 || emailTyped} />
 
 <section>
   <h2>{t("prefs.name")}</h2>

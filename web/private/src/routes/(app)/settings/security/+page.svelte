@@ -50,7 +50,8 @@
   }
 </script>
 
-<LeaveGuard dirty={Object.values(form.values).some(Boolean)} />
+<!-- A password manager fills the current password by itself: that is not input -->
+<LeaveGuard dirty={!!(form.values.new_password || form.values.repeat)} />
 
 <!-- 3B adds the code at sign-in above the password and the list of sessions below it -->
 <section>

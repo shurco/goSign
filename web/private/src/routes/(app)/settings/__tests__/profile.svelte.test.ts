@@ -8,7 +8,7 @@ import { profile, settle } from "./answers";
 
 type Navigation = { to: { url: URL }; willUnload: boolean; cancel: () => void };
 
-const apiPatch = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
+const apiPatch = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({ data: profile() }));
 const apiPost = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
 let leave: (navigation: Navigation) => void;
 let page: ReturnType<typeof mount>;
@@ -67,6 +67,15 @@ it("sends only the changed name", async () => {
   expect(apiPatch).toHaveBeenCalledExactlyOnceWith("/users/me", { first_name: "Anna" });
 });
 
+it("is clean after a save, with the profile that the server returns", async () => {
+  const me = profile();
+  apiPatch.mockResolvedValueOnce({ data: { ...me, user: { ...me.user, first_name: "Anna" } } });
+  type("first-name", "Anna");
+  await submit("first-name");
+
+  expect(blocked()).toBe(false);
+});
+
 it("does not remove a name", async () => {
   type("last-name", "");
   await submit("last-name");
@@ -123,4 +132,16 @@ it("asks before unsaved input is left", () => {
   expect(document.querySelector("dialog")!.open).toBe(true);
   // A session that has ended goes to the sign-in page without a question
   expect(blocked("/auth/signin")).toBe(false);
+});
+
+it("does not take what a password manager fills for unsaved input", () => {
+  type("password", "secret123");
+  type("new-email", "Ann@Example.com");
+
+  expect(blocked()).toBe(false);
+  expect(input("new-email").autocomplete).toBe("off");
+
+  type("new-email", "new@example.com");
+
+  expect(blocked()).toBe(true);
 });

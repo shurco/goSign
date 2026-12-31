@@ -10,6 +10,7 @@
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
+  import { logout } from "@/utils/auth";
 
   let { children }: { children?: Snippet } = $props();
 
@@ -29,6 +30,7 @@
       {#if currentUser.loadFailed}
         <p role="alert">{t("errors.loadFailed")}</p>
         <Button kind="small" onclick={currentUser.loadUserData}>{t("prefs.retry")}</Button>
+        <Button kind="small" onclick={logout}>{t("prefs.signOut")}</Button>
       {:else}
         <p role="status">{t("common.loading")}</p>
       {/if}
