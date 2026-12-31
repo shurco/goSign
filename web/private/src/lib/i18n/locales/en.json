@@ -1377,6 +1377,7 @@
     "failed": "Could not open the document",
     "tryAgain": "Try again",
     "review": {
+      "change": "Change",
       "title": "All correct?",
       "signature": "Signature",
       "sign": "Sign the document",
