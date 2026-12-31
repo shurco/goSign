@@ -126,12 +126,9 @@ func knownKey(c *certificate) bool {
 	return err != nil || slices.ContainsFunc(curves, curve.Equal)
 }
 
-// digestMayMatch compares the hash in the signed attributes with the signed bytes. It is true if there
-// is nothing to compare.
+// digestMayMatch compares with the signed bytes what can be compared: the hash inside of adbe.pkcs7.sha1
+// and of a time stamp, and the one in the signed attributes. It is true if nothing speaks against them.
 func digestMayMatch(m *cmsMessage, subFilter string, hash crypto.Hash, signed [][]byte) bool {
-	if hash == 0 || len(m.info.Attributes.Bytes) == 0 {
-		return true
-	}
 	switch subFilter {
 	case sha1Filter: // the signature has the hash of the bytes inside, and signs that
 		if !bytes.Equal(m.content, sum(crypto.SHA1, signed...)) {
@@ -155,6 +152,9 @@ func digestMayMatch(m *cmsMessage, subFilter string, hash crypto.Hash, signed []
 			return false
 		}
 		signed = [][]byte{m.content}
+	}
+	if hash == 0 || len(m.info.Attributes.Bytes) == 0 {
+		return true
 	}
 	var digest []byte
 	return m.attribute(pkcs7.OIDAttributeMessageDigest, &digest) && bytes.Equal(digest, sum(hash, signed...))

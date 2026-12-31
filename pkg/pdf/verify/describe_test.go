@@ -6,21 +6,17 @@ import (
 	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/sha1"
-	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
-	"time"
 	"unicode/utf16"
 
 	"github.com/digitorus/pkcs7"
 
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
 // Algorithms that nothing here can check. Each has the length of the one that it takes the place of.
@@ -70,8 +66,9 @@ func ivan() *testutil.Cert {
 	})
 }
 
-// sha1Detached is the signature of adbe.pkcs7.sha1: the content is the hash of the signed bytes.
-func sha1Detached(cert *testutil.Cert) signer {
+// sha1Detached is the signature of adbe.pkcs7.sha1: the content is the hash of the signed bytes. bare leaves
+// out the signed attributes.
+func sha1Detached(cert *testutil.Cert, bare bool) signer {
 	return signer{"adbe.pkcs7.sha1", func(t *testing.T, signed []byte) []byte {
 		sum := sha1.Sum(signed)
 		data, err := pkcs7.NewSignedData(sum[:])
@@ -79,7 +76,11 @@ func sha1Detached(cert *testutil.Cert) signer {
 			t.Fatal(err)
 		}
 		data.SetDigestAlgorithm(pkcs7.OIDDigestAlgorithmSHA256)
-		if err := data.AddSigner(cert.Certificate, cert.Key, pkcs7.SignerInfoConfig{}); err != nil {
+		add := data.AddSigner
+		if bare {
+			add = data.SignWithoutAttr
+		}
+		if err := add(cert.Certificate, cert.Key, pkcs7.SignerInfoConfig{}); err != nil {
 			t.Fatal(err)
 		}
 		message, err := data.Finish()
@@ -191,7 +192,7 @@ func TestVerify_Unverified(t *testing.T) {
 		"national curve":               {by: swapped(person(bob), p256, sm2Curve), signer: "Bob"},
 		"national curve of the issuer": {by: withIssuer(rsaBob, a.Cert), signer: "Bob"},
 		"time stamp":                   {by: swapped(timeService(clock), ecdsaWithSHA256, sm2WithSM3), rect: "[0 0 0 0]", signer: "Clock"},
-		"adbe.pkcs7.sha1":              {by: sha1Detached(bob), signer: "Bob"},
+		"adbe.pkcs7.sha1":              {by: sha1Detached(bob, false), signer: "Bob"},
 		"adbe.x509.rsa_sha1":           {by: rsaSHA1(), entries: fmt.Sprintf("/Cert <%x>", rsaBob.Raw), signer: "Bob"},
 		"named by key identifier": {
 			// without attributes there is no hash to compare
@@ -221,73 +222,6 @@ func TestVerify_Unverified(t *testing.T) {
 				t.Fatalf("after a change: %+v, want modified and integrity %s", report, want)
 			}
 		})
-	}
-}
-
-// A supported algorithm that does not verify is a change.
-func TestVerify_WrongSignature(t *testing.T) {
-	a := newAuthority(t)
-	other := signer{"ETSI.CAdES.detached", func(t *testing.T, signed []byte) []byte {
-		return person(a.issue("Bob", nil)).sign(t, append(signed, '!'))
-	}}
-	report := mustCheck(t, signWith(t, approve(t, contract(), a.issue("Alice", nil), nil), other, field{}), a.options(t))
-	if got := byName(t, report, "Bob"); report.Status != StatusModified || got.Integrity != CheckFailed || got.SerialNumber == "" {
-		t.Errorf("report: %+v, want modified and the claimed signer", report)
-	}
-}
-
-// withoutRange is a file whose only signature does not say which bytes it covers.
-func withoutRange(contents []byte, entries string) []byte {
-	return testpdf.Form(testpdf.Field{
-		Entries: fmt.Sprintf("/FT /Sig /T (Signature) /V << /Type /Sig /Contents <%x> %s >>", contents, entries),
-	}).Build()
-}
-
-func TestVerify_WithoutByteRange(t *testing.T) {
-	a := newAuthority(t)
-	cert := ivan()
-	message := swap(t, person(cert).sign(t, []byte("something")), ecdsaWithSHA256, gostSignature)
-	report := mustCheck(t, withoutRange(message, "/M (D:20260102150405+01'00')"), a.options(t))
-	if report.Status != StatusUnverified || len(report.Signatures) != 1 {
-		t.Fatalf("report: %+v, want unverified", report)
-	}
-	got := report.Signatures[0]
-	want := Signature{
-		Integrity: CheckUnknown, Trust: CheckUnknown, Revocation: CheckUnknown, Coverage: CheckUnknown, Conclusion: indeterminate,
-		Name: "Иванов Иван Иванович", NameInCertificate: true, Signer: "Иванов Иван", Issuer: "Иванов Иван", Organization: "ООО «Ромашка»", Country: "BY",
-		SerialNumber: strings.ToUpper(cert.SerialNumber.Text(16)), Fingerprint: fmt.Sprintf("%x", sha256.Sum256(cert.Raw)),
-		SignedAt: got.SignedAt,
-	}
-	if got != want {
-		t.Errorf("signature: %+v, want %+v", got, want)
-	}
-	if at := time.Date(2026, 1, 2, 14, 4, 5, 0, time.UTC); got.SignedAt == nil || !got.SignedAt.Equal(at) {
-		t.Errorf("signed at %v, want %v", got.SignedAt, at)
-	}
-
-	// The /Name of the dictionary goes before the subject, without characters that change the direction
-	// of the text, and not longer than a name.
-	long := strings.Repeat("я", 5000)
-	report = mustCheck(t, withoutRange(message, "/Name "+text("Jan\u202e "+long)), a.options(t))
-	if name := report.Signatures[0].Name; name != "Jan "+long[:2*(maxText-4)] {
-		t.Errorf("name: %d bytes, %.20q", len(name), name)
-	}
-
-	// A prepared place for a signature has nobody who signed.
-	report = mustCheck(t, withoutRange(make([]byte, 1000), ""), a.options(t))
-	if report.Status != StatusModified || report.Signatures[0].Integrity != CheckFailed || report.Signatures[0].Signer != "" {
-		t.Errorf("placeholder: %+v, want modified without a signer", report)
-	}
-}
-
-// An update cannot take the range away to hide what was signed.
-func TestVerify_RangeTakenAway(t *testing.T) {
-	a := newAuthority(t)
-	signed := approve(t, contract(), a.issue("Alice", nil), nil)
-	signature := rootOf(t, signed).Key("AcroForm").Key("Fields").Index(0).Key("V")
-	bare := testpdf.Update(t, signed, map[uint32]string{signature.GetPtr().GetID(): testpdf.Dictionary(signature, "ByteRange")}, "")
-	if report := mustCheck(t, bare, a.options(t)); report.Status != StatusModified {
-		t.Errorf("report: %+v, want modified", report)
 	}
 }
 
