@@ -90,7 +90,7 @@ func newAuditPage(docID string, form docform.Form, values map[string]any, events
 
 func (p *auditPage) add(e Event, b body) error {
 	p.Events = append(p.Events, audit.Event{
-		Seq: e.Seq, Type: e.Type, Who: b.Actor.label(), IP: b.IP, At: e.At, Hash: hex.EncodeToString(e.Hash),
+		Seq: e.Seq, Type: e.Type, Who: b.Actor.label(), System: b.Actor.Kind == actorSystem, IP: b.IP, At: e.At, Hash: hex.EncodeToString(e.Hash),
 	})
 	signer := p.signers[e.SignerID]
 	switch e.Type {
@@ -177,8 +177,6 @@ func (p *auditPage) signature(roleID string) (picture []byte, number string, err
 // label is what the page of signatures calls the actor.
 func (a actor) label() string {
 	switch a.Kind {
-	case actorSystem:
-		return "goSign"
 	case string(authz.KindAPIKey):
 		return "API key " + a.KeyID
 	default:

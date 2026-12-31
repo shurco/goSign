@@ -150,11 +150,24 @@ func TestEvidence_Refused(t *testing.T) {
 
 func TestActor_Label(t *testing.T) {
 	for want, who := range map[string]actor{
-		"goSign": {Kind: actorSystem}, "API key key-1": {Kind: "api_key", KeyID: "key-1"},
-		"Ann": {Kind: actorSigner, Name: "Ann", Email: "ann@example.com"}, "ann@example.com": {Kind: actorSigner, Email: "ann@example.com"}, "": {Kind: actorSigner},
+		"API key key-1": {Kind: "api_key", KeyID: "key-1"},
+		"Ann":           {Kind: actorSigner, Name: "Ann", Email: "ann@example.com"}, "ann@example.com": {Kind: actorSigner, Email: "ann@example.com"}, "": {Kind: actorSigner},
 	} {
 		if got := who.label(); got != want {
 			t.Errorf("%+v: %q, want %q", who, got, want)
+		}
+	}
+}
+
+// An event of the system names nobody on the page of signatures.
+func TestEvidence_SystemEvent(t *testing.T) {
+	for kind, want := range map[string]bool{actorSystem: true, actorSigner: false} {
+		input, err := newAuditPage("doc", docform.Form{}, nil, []chainEvent{{Event: Event{
+			Type: EventSignerNotified, Body: []byte(`{"actor":{"kind":"` + kind + `"}}`),
+		}}})
+		ok(t, err)
+		if got := input.Events[0]; got.System != want || got.Who != "" {
+			t.Errorf("%s: system %v, who %q", kind, got.System, got.Who)
 		}
 	}
 }

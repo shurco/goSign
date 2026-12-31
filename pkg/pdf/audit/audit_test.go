@@ -144,6 +144,17 @@ func TestAudit_Facts(t *testing.T) {
 	}
 }
 
+// The system is nobody to name, so the line of its event names nobody. A person without a name is unknown.
+func TestAudit_SystemEvent(t *testing.T) {
+	for system, want := range map[bool]int{true: 0, false: 1} {
+		in := sample(1)
+		in.Events = []Event{{Seq: 1, Type: "signer.notified", System: system, At: noon}}
+		if got := strings.Count(unspaced(testpdf.Text(t, render(t, in))), textUnknown); got != want {
+			t.Errorf("system %v: %d unknown facts, want %d", system, got, want)
+		}
+	}
+}
+
 func TestAudit_ChainHead(t *testing.T) {
 	in := sample(1)
 	words := testpdf.Words(t, render(t, in))

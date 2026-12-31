@@ -39,6 +39,7 @@ type File struct{ Name, SHA256 string }
 type Event struct {
 	Seq           int
 	Type, Who, IP string
+	System        bool // the system made it, not a person: its line names nobody
 	At            time.Time
 	Hash          string
 }
@@ -120,7 +121,11 @@ func (s *sheet) writeEvents(in Input) error {
 	s.header = &header
 	defer func() { s.header = nil }()
 	for _, e := range in.Events {
-		r, err := line(plain, stroke{0.75, inkPale}, strconv.Itoa(e.Seq), timeText(e.At), eventText(e.Type), orUnknown(e.Who), e.IP)
+		who := e.Who
+		if !e.System {
+			who = orUnknown(who)
+		}
+		r, err := line(plain, stroke{0.75, inkPale}, strconv.Itoa(e.Seq), timeText(e.At), eventText(e.Type), who, e.IP)
 		if err != nil {
 			return err
 		}
