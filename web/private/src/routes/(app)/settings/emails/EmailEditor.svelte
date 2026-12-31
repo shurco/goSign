@@ -52,7 +52,8 @@
     other: string;
     /** Example values of the preview */
     values: Record<string, string>;
-    onsaved: (saved: EmailTemplate) => void;
+    /** With the texts that were sent: the draft may have changed since */
+    onsaved: (saved: EmailTemplate, sent: Pick<EmailDraft, "subject" | "content">) => void;
     ondelete: () => void;
   }
 
@@ -93,13 +94,14 @@
     }
     busy = true;
     problem = detail = "";
+    const { subject, content } = draft;
     try {
       const { data } = await apiPut<{ template: EmailTemplate }>(
         `/settings/email/templates/${template.name}?locale=${template.locale}`,
-        { subject: frame ? "" : draft.subject, content: draft.content }
+        { subject: frame ? "" : subject, content }
       );
       toast(t("orgPrefs.emailSaved"));
-      onsaved(data.template);
+      onsaved(data.template, { subject, content });
     } catch (error) {
       console.error("Failed to save the email:", error);
       problem = errorText(error);

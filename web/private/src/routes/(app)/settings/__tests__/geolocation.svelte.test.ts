@@ -2,7 +2,7 @@ import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
-import { dismiss, undo } from "@/ui/toast.svelte";
+import { dismiss, hold, undo } from "@/ui/toast.svelte";
 import Geolocation from "../geolocation/+page.svelte";
 import { settle } from "./answers";
 import { input, press, shown, submit, type } from "./forms";
@@ -38,6 +38,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  hold("hidden", false);
   undo();
   dismiss();
   unmount(page);
@@ -76,6 +77,34 @@ it("deletes the key later, and before anything else is saved", async () => {
 
   expect(apiDelete).toHaveBeenCalledExactlyOnceWith("/server/settings/geolocation/maxmind-key");
   expect(calls).toEqual(["delete", "put"]);
+});
+
+it("does not show the key again when the settings are loaded during the countdown", async () => {
+  await press("Delete key");
+  unmount(page);
+  page = mount(Geolocation, { target: document.body });
+  await settle();
+
+  expect(apiDelete).not.toHaveBeenCalled();
+  expect(shown()).not.toContain("A key is saved");
+
+  undo();
+  await settle();
+  expect(shown()).toContain("A key is saved");
+});
+
+it("deletes the key as soon as the tab is hidden, and shows the next one", async () => {
+  await press("Delete key");
+
+  hold("hidden", true);
+  await settle();
+
+  expect(apiDelete).toHaveBeenCalledOnce();
+  expect(shown()).not.toContain("A key is saved");
+
+  type("key", "new-key");
+  await submit(input("key").form!);
+  expect(shown()).toContain("A key is saved");
 });
 
 it("updates from MaxMind and tells a failure in plain words", async () => {

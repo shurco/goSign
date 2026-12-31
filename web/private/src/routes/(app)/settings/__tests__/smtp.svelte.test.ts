@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import Smtp from "../smtp/+page.svelte";
-import { settle } from "./answers";
+import { pageForm, settle } from "./answers";
 import { input, press, shown, submit, type } from "./forms";
 
 const email = {
@@ -99,6 +99,20 @@ it("sends a test email with the values of the form and saves nothing", async () 
   expect(api.apiPut).not.toHaveBeenCalled();
 });
 
+it("sends the test, not the settings, on Enter in the address of the test", async () => {
+  api.apiPost.mockResolvedValue({ data: { to: "me@example.com" } });
+  await open();
+  type("test-to", "me@example.com");
+
+  await submit(input("test-to").form!);
+
+  expect(api.apiPost).toHaveBeenCalledExactlyOnceWith("/server/settings/email/test", {
+    ...body,
+    to_email: "me@example.com"
+  });
+  expect(api.apiPut).not.toHaveBeenCalled();
+});
+
 it("shows the whole answer of the mail server and keeps the form", async () => {
   const answer = "535 5.7.8 Authentication credentials invalid";
   api.apiPost.mockRejectedValue(new ApiError(502, "x", "smtp_failed", { stage: "login", error: answer }));
@@ -119,6 +133,6 @@ it("shows no form while the settings are not here", async () => {
 
   await open();
 
-  expect(document.querySelector("form")).toBeNull();
+  expect(pageForm()).toBeNull();
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
 });
