@@ -1,6 +1,7 @@
 <!-- The document with answers to try: what the rules hide, ask for or lock -->
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
+  import { initialValues } from "@/portal/answers";
   import Button from "@/ui/Button.svelte";
   import FieldBox from "./FieldBox.svelte";
   import type { Files } from "./files.svelte";
@@ -11,7 +12,9 @@
 
   let { form, files, onclose }: { form: Form; files: Files; onclose: () => void } = $props();
 
-  let answers = $state<Answers>({});
+  // Every signer starts where their page does: with the values of the author
+  // svelte-ignore state_referenced_locally
+  let answers = $state<Answers>(Object.assign({}, ...form.roles.map((role) => initialValues(form, role.id))));
   const sources = $derived(new Set(form.fields.flatMap(dependsOn)));
   const states = $derived(fieldStates(form.fields, answers));
 
