@@ -17,6 +17,7 @@
   import FieldLines from "./FieldLines.svelte";
   import { createFiles } from "./files.svelte";
   import GroupSettings from "./GroupSettings.svelte";
+  import { createValueEdit } from "./inline";
   import { onClipboard, onKey } from "./keyboard";
   import KeyHelp from "./KeyHelp.svelte";
   import FieldSettings from "./FieldSettings.svelte";
@@ -52,7 +53,8 @@
   const form = $derived(editor.form);
   const clipboard = (event: ClipboardEvent) => onClipboard(context, session.organization, event);
   const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
-  const context = { editor, screen, placing, ratio };
+  const values = createValueEdit(editor, screen);
+  const context = { editor, screen, placing, values, ratio };
   const settings = $derived(form.fields.find((field) => field.id === screen.settings));
 
   // The send page sends here to the field that the server has refused
@@ -70,15 +72,6 @@
       screen.armed = null;
     }
   });
-
-  /** On a phone a tap on a field opens what can be changed there. */
-  function tap(event: MouseEvent): void {
-    const field = (event.target as Element).closest<HTMLElement>("[data-field]")?.dataset.field;
-    if (screen.narrow && field) {
-      editor.select([field]);
-      screen.settings = field;
-    }
-  }
 
   $effect(() => {
     void editor.form;
@@ -100,13 +93,18 @@
 
 <PdfDrop enabled onfile={upload.take} />
 <svelte:window
-  onkeydown={(event) => onKey(context, event)}
+  onkeydown={(event) => {
+    values.cancel();
+    onKey(context, event);
+  }}
   oncopy={clipboard}
   oncut={clipboard}
   onpaste={clipboard}
   ononline={autosave.online}
   onbeforeunload={(event) => autosave.dirty && event.preventDefault()}
+  onpagehide={autosave.save}
 />
+<svelte:document onvisibilitychange={() => document.visibilityState === "hidden" && autosave.save()} />
 
 <div class="editor ui">
   <EditorBar {editor} {screen} templateId={id} {autosave} onsend={send} />
@@ -137,11 +135,7 @@
         />
       {/if}
       <Canvas {editor} {screen}>
-        {#if screen.narrow}
-          <div class="pages" role="presentation" onclick={tap}>{@render sheets()}</div>
-        {:else}
-          <Placement {context}>{@render sheets()}</Placement>
-        {/if}
+        <Placement {context}>{@render sheets()}</Placement>
       </Canvas>
     {:else}
       <div class="empty">
@@ -197,11 +191,6 @@
 {/snippet}
 
 <style>
-  .pages {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
   .editor {
     display: flex;
     flex-direction: column;

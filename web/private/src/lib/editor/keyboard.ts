@@ -1,7 +1,7 @@
 // Carries out what the keys and the clipboard ask for.
 import { tick } from "svelte";
 import { t } from "@/i18n/index.svelte";
-import { duplicate, removeNow, requestRemoval } from "./actions";
+import { duplicate, removeNow, removeSelected } from "./actions";
 import { readFields, writeFields } from "./clipboard";
 import { copiesOf } from "./commands/duplicate";
 import { addFields } from "./commands/fields";
@@ -58,7 +58,7 @@ function placeInMiddle({ screen, placing, ratio }: Context): boolean {
   if (!screen.armed || !middle) {
     return false;
   }
-  placing.drop(screen.armed, { id: middle.pageId, ratio: ratio(middle.pageId) }, middle.point);
+  placing.dropArmed({ id: middle.pageId, ratio: ratio(middle.pageId) }, middle.point);
   return true;
 }
 
@@ -98,6 +98,12 @@ function enter(context: Context, kind: "name" | "settings"): boolean {
   return true;
 }
 
+function remove({ editor, screen }: Context): boolean {
+  const any = editor.selection.length > 0;
+  removeSelected(editor, screen);
+  return any;
+}
+
 function selectPage({ editor, screen }: Context): boolean {
   const onPage = editor.form.fields.filter((field) => field.places.some((p) => p.page_id === screen.currentPage));
   editor.select(onPage.map((field) => field.id));
@@ -133,8 +139,7 @@ export function perform(context: Context, action: Action): boolean {
     case "selectAll":
       return selectPage(context);
     case "remove":
-      requestRemoval(editor, screen, editor.selection);
-      return editor.selection.length > 0;
+      return remove(context);
     case "escape":
       return escape(context);
     case "help":
@@ -157,8 +162,9 @@ export function onKey(context: Context, event: KeyboardEvent): void {
     return;
   }
   const onPages = target === document.body || !!target.closest?.("[data-canvas]");
-  // The type that was chosen with Enter on its button keeps the focus there
-  const placing = context.screen.armed && action.kind === "name" && !!target.closest?.("[data-types]");
+  // What was chosen with Enter on a button keeps the focus there
+  const chooser = `[data-types], [data-arms="${context.screen.armedField}"]`;
+  const placing = context.screen.armed && action.kind === "name" && !!target.closest?.(chooser);
   if (PAGE_KEYS.has(action.kind) && !onPages && !placing) {
     return;
   }

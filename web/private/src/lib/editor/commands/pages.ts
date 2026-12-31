@@ -13,16 +13,17 @@ export const renamePage =
   (id: string, name: string): Command =>
   (form) => ({ ...form, pages: form.pages.map((page) => (page.id === id ? { ...page, name } : page)) });
 
+/** One page up or down. Past an end it comes in at the other one. */
 export const movePage =
   (id: string, shift: -1 | 1): Command =>
   (form) => {
     const from = form.pages.findIndex((page) => page.id === id);
-    const to = from + shift;
-    if (from < 0 || to < 0 || to >= form.pages.length) {
+    if (from < 0 || form.pages.length < 2) {
       return form;
     }
     const pages = [...form.pages];
-    [pages[from], pages[to]] = [pages[to], pages[from]];
+    const [page] = pages.splice(from, 1);
+    pages.splice((from + shift + form.pages.length) % form.pages.length, 0, page);
     return { ...form, pages };
   };
 
@@ -33,11 +34,11 @@ export function fieldsOnlyOn(form: Form, pageId: string): string[] {
     .map((field) => field.id);
 }
 
-/** Takes a page with the places on it. The last page stays. */
+/** Takes a page with the places on it. */
 export const removePage =
   (id: string): Command =>
   (form) => {
-    if (form.pages.length < 2 || !form.pages.some((page) => page.id === id)) {
+    if (!form.pages.some((page) => page.id === id)) {
       return form;
     }
     const without = removeFields(fieldsOnlyOn(form, id))(form);

@@ -39,11 +39,16 @@ export async function uploadPages(id: string, file: File): Promise<UploadedPages
   return (await apiPost<UploadedPages>(`/templates/${encodeURIComponent(id)}/pages`, pdfForm(file, {}))).data;
 }
 
+/** A browser lets a request outlive its tab only up to 64 KB, a larger one is refused at once. */
+const KEEPALIVE_BYTES = 60_000;
+
 /** Resolves with the new revision. An empty name stays as the server has it. */
 export async function saveTemplate(id: string, content: Form, revision: number): Promise<number> {
   const name = content.title.trim();
   const body = { content, revision, ...(name ? { name } : {}) };
-  return (await apiPut<{ revision: number }>(`/templates/${encodeURIComponent(id)}`, body)).data.revision;
+  const keepalive = new Blob([JSON.stringify(body)]).size <= KEEPALIVE_BYTES;
+  const path = `/templates/${encodeURIComponent(id)}`;
+  return (await apiPut<{ revision: number }>(path, body, { keepalive })).data.revision;
 }
 
 /** A copy of the template that gets the given form. Resolves with its id. */

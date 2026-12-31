@@ -1,5 +1,6 @@
 // What the screen shows besides the form. None of it goes to the server.
-import type { FieldType, Form } from "./form";
+import type { PlaceRef } from "./commands/places";
+import type { Field, FieldType, Form } from "./form";
 import { BASE_WIDTH, clampZoom, stepZoom, type Rect, type Zoom } from "./geometry";
 import type { Preview } from "./gestures";
 
@@ -17,8 +18,8 @@ export interface Removal {
 }
 
 export class Screen {
-  /** The type that the next click on a page places */
-  armed = $state<FieldType | null>(null);
+  /** The type that the next click on a page places, and the field without a place that it is for */
+  #armed = $state.raw<{ type: FieldType; fieldId?: string } | null>(null);
   /** The field whose settings are open */
   settings = $state<string | null>(null);
   currentPage = $state("");
@@ -31,6 +32,10 @@ export class Screen {
   confirmRemoval = $state.raw<{ ids: string[]; count: number } | null>(null);
   /** Goes up to put the cursor into the name of the selected field */
   nameFocus = $state(0);
+  /** The place that was pressed or reached last: the bar stands there and its cross takes it */
+  pressed = $state.raw<PlaceRef | null>(null);
+  /** The place whose value is being typed on the page */
+  editing = $state.raw<PlaceRef | null>(null);
   /** The rules are being tried with made up answers */
   trying = $state(false);
   /** The list of keys is open */
@@ -43,6 +48,24 @@ export class Screen {
   fitWidth = $state(BASE_WIDTH);
   /** Said by a screen reader */
   spoken = $state("");
+
+  get armed(): FieldType | null {
+    return this.#armed?.type ?? null;
+  }
+
+  /** A new field of the type */
+  set armed(type: FieldType | null) {
+    this.#armed = type ? { type } : null;
+  }
+
+  get armedField(): string | undefined {
+    return this.#armed?.fieldId;
+  }
+
+  /** The next click gives this field its place */
+  armFor({ id, type }: Field): void {
+    this.#armed = { type, fieldId: id };
+  }
 
   get pageWidth(): number {
     // A sheet of paper, and a phone always shows the whole width

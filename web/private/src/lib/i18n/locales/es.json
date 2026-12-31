@@ -1132,7 +1132,7 @@
       "bottom": "Abajo"
     },
     "problem": {
-      "field_without_place": "sin lugar",
+      "field_without_place": "Sin lugar: un documento con este campo no se puede enviar",
       "field_without_options": "falta una opción",
       "repeated_option": "dos opciones iguales",
       "option_without_place": "una opción sin lugar",
@@ -1234,9 +1234,15 @@
     "viewOnly": "Solo vista, no cambiará nada",
     "noPages": "Esta plantilla aún no tiene páginas.",
     "whoFillsWhat": "Quién rellena qué",
-    "phone": "Colocar campos es más cómodo en un ordenador. Aquí puede revisar el documento, los nombres y los firmantes.",
+    "phone": "Colocar campos es más cómodo en un ordenador. Aquí puede revisar el documento, los nombres y los firmantes. Aquí puede mover los campos y cambiar su tamaño.",
     "copyLink": "Copiar el enlace al editor",
-    "linkCopied": "Enlace copiado"
+    "linkCopied": "Enlace copiado",
+    "valueHint": "Valor",
+    "signingDateShown": "fecha de firma",
+    "addUnplaced": "Añadir sin lugar",
+    "placeOnPage": "Colocar en la página",
+    "placeRemoved": "Lugar quitado",
+    "removeThisPlace": "Quitar este lugar"
   },
   "history": {
     "title": "Qué ha pasado",

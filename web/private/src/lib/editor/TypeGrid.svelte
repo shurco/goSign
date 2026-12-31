@@ -26,7 +26,7 @@
     </button>
   {/each}
 </div>
-<button type="button" class="unplaced" onclick={placing.unplacedFile}>{t("layout.fileWithoutPlace")}</button>
+<button type="button" class="unplaced" onclick={() => placing.unplaced("file")}>{t("layout.fileWithoutPlace")}</button>
 
 <style>
   .types {

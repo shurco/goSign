@@ -1120,7 +1120,7 @@
       "bottom": "Unten"
     },
     "problem": {
-      "field_without_place": "ohne Platz",
+      "field_without_place": "Ohne Platz: ein Dokument mit diesem Feld lässt sich nicht senden",
       "field_without_options": "eine Option fehlt",
       "repeated_option": "zwei gleiche Optionen",
       "option_without_place": "eine Option ohne Platz",
@@ -1222,9 +1222,15 @@
     "viewOnly": "Nur Ansicht, nichts wird geändert",
     "noPages": "Diese Vorlage hat noch keine Seiten.",
     "whoFillsWhat": "Wer füllt was aus",
-    "phone": "Felder lassen sich besser am Computer platzieren. Hier können Sie Dokument, Namen und Unterzeichner prüfen.",
+    "phone": "Felder lassen sich besser am Computer platzieren. Hier können Sie Dokument, Namen und Unterzeichner prüfen. Hier können Sie Felder verschieben und ihre Größe ändern.",
     "copyLink": "Link zum Editor kopieren",
-    "linkCopied": "Link kopiert"
+    "linkCopied": "Link kopiert",
+    "valueHint": "Wert",
+    "signingDateShown": "Datum der Unterschrift",
+    "addUnplaced": "Ohne Platz hinzufügen",
+    "placeOnPage": "Auf die Seite setzen",
+    "placeRemoved": "Platz entfernt",
+    "removeThisPlace": "Diesen Platz entfernen"
   },
   "history": {
     "title": "Was passiert ist",
