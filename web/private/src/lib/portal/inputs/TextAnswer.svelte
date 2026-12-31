@@ -33,14 +33,13 @@
   const negate = () => onvalue(text.startsWith("-") ? text.slice(1) : `-${text}`);
 </script>
 
-<div class="answer">
+<div class="answer" data-focus>
   <TextField
     {label}
     type={date ? "date" : field.type === "phone" ? "tel" : "text"}
     hint={number ? limits : ""}
     {...keyboard}
     bind:value={() => text, onvalue}
-    ink
   />
   {#if number}
     <Button kind="small" aria-label={t("portal.number.sign")} onclick={negate}>±</Button>
@@ -63,6 +62,11 @@
   }
   .answer > :global(.field) {
     width: 100%;
+  }
+  .answer :global(input) {
+    min-height: 56px;
+    padding-inline: 16px;
+    font: 600 28px/1.2 var(--font-display);
   }
   /* The question is the heading above: the label is for reading aloud */
   .answer :global(.top) {
