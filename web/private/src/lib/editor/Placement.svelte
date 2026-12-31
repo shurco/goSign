@@ -69,6 +69,13 @@
   onpointercancel={abort}
   onlostpointercapture={abort}
   ondblclick={() => onField && screen.nameFocus++}
+  onfocusin={(event) => {
+    const box = (event.target as Element).closest<HTMLElement>("[data-field]");
+    // Only from the keyboard: a press of the pointer selects by itself
+    if (box?.matches(":focus-visible") && !context.editor.selection.includes(box.dataset.field!)) {
+      context.editor.select([box.dataset.field!]);
+    }
+  }}
   ondragover={(event) => event.dataTransfer?.types.includes(TYPE_DATA) && event.preventDefault()}
   {ondrop}
 >

@@ -23,8 +23,9 @@
   const marks = $derived(marksOf(field, repeated));
   const selected = $derived(editor.selection.includes(field.id));
 
-  function open(): void {
-    editor.select([field.id]);
+  function open(event?: MouseEvent): void {
+    const others = editor.selection.filter((id) => id !== field.id);
+    editor.select(event?.shiftKey ? (selected ? others : [...others, field.id]) : [field.id]);
     editor.show({ fieldId: field.id });
   }
 

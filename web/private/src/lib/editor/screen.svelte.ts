@@ -33,6 +33,8 @@ export class Screen {
   nameFocus = $state(0);
   /** The rules are being tried with made up answers */
   trying = $state(false);
+  /** The list of keys is open */
+  help = $state(false);
   zoom = $state<Zoom>(storedZoom());
   /** Width of a page that fits the window */
   fitWidth = $state(BASE_WIDTH);

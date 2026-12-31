@@ -1206,7 +1206,10 @@
       "label": "Alignement",
       "left": "À gauche",
       "center": "Au centre",
-      "right": "À droite"
+      "right": "À droite",
+      "group": "Aligner",
+      "top": "En haut",
+      "bottom": "En bas"
     },
     "problem": {
       "field_without_place": "sans emplacement",
@@ -1263,6 +1266,31 @@
         "later": "son signataire signe plus tard"
       },
       "datesNotCompared": "Le serveur ne compare pas encore les dates : cette condition n’est jamais remplie."
+    },
+    "moved": "Champ déplacé",
+    "resized": "Champ redimensionné",
+    "selected": {
+      "one": "{count} champ sélectionné",
+      "other": "{count} champs sélectionnés"
+    },
+    "requiredAll": "Obligatoires",
+    "sameSize": "Uniformiser",
+    "width": "Largeur",
+    "height": "Hauteur",
+    "keys": {
+      "title": "Raccourcis",
+      "types": "Signature, texte, date, case, paraphe, nombre",
+      "next": "Champ suivant et précédent",
+      "move": "Déplacer de 1 ou 10 px",
+      "size": "Changer la taille",
+      "enter": "Nom du champ, réglages",
+      "clipboard": "Copier, couper, coller, dupliquer",
+      "all": "Tous les champs de la page",
+      "undo": "Annuler, rétablir",
+      "zoom": "Agrandir, réduire, pleine largeur",
+      "remove": "Supprimer",
+      "escape": "Fermer menu, réglages, pose, sélection",
+      "help": "Cette liste"
     }
   }
 }

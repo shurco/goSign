@@ -1206,7 +1206,10 @@
       "label": "Alineación",
       "left": "Izquierda",
       "center": "Centro",
-      "right": "Derecha"
+      "right": "Derecha",
+      "group": "Alinear",
+      "top": "Arriba",
+      "bottom": "Abajo"
     },
     "problem": {
       "field_without_place": "sin lugar",
@@ -1263,6 +1266,31 @@
         "later": "su firmante firma después"
       },
       "datesNotCompared": "El servidor aún no compara fechas: esta condición nunca se cumple."
+    },
+    "moved": "Campo movido",
+    "resized": "Tamaño del campo cambiado",
+    "selected": {
+      "one": "{count} campo seleccionado",
+      "other": "{count} campos seleccionados"
+    },
+    "requiredAll": "Obligatorios",
+    "sameSize": "Igualar",
+    "width": "Anchura",
+    "height": "Altura",
+    "keys": {
+      "title": "Teclas",
+      "types": "Firma, texto, fecha, casilla, iniciales, número",
+      "next": "Campo siguiente y anterior",
+      "move": "Mover 1 o 10 px",
+      "size": "Cambiar el tamaño",
+      "enter": "Nombre del campo, ajustes",
+      "clipboard": "Copiar, cortar, pegar, duplicar",
+      "all": "Todos los campos de la página",
+      "undo": "Deshacer, rehacer",
+      "zoom": "Ampliar, reducir, ajustar",
+      "remove": "Eliminar",
+      "escape": "Cerrar menú, ajustes, colocación, selección",
+      "help": "Esta lista"
     }
   }
 }

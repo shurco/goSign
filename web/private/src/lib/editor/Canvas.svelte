@@ -96,6 +96,7 @@
   bind:this={scroller}
   bind:clientWidth={width}
   role="presentation"
+  data-canvas
   {@attach gestures}
   onpointermove={(event) => (pointer = { x: event.clientX, y: event.clientY })}
   onpointerleave={() => (pointer = null)}
