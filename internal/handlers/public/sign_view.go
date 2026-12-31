@@ -7,6 +7,7 @@ import (
 
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -27,6 +28,8 @@ type signView struct {
 	Draft     map[string]any `json:"draft,omitzero"`
 	Pages     []signPicture  `json:"pages,omitzero"`
 	Consent   *signConsent   `json:"consent,omitzero"`
+	// MailReady tells that the finished PDF can go to the email of the signer
+	MailReady bool `json:"mail_ready,omitzero"`
 }
 
 type signSender struct {
@@ -90,6 +93,11 @@ func (h *SignHandler) Get(c fiber.Ctx) error {
 		},
 		Message: view.Message, Locale: view.Locale, ExpiresAt: view.ExpiresAt, Timezone: view.Timezone,
 		Form: view.Form, Answers: view.Answers, Draft: view.Draft,
+	}
+	if me.Email != "" {
+		// The same rule as for the message itself: settings that cannot be read now are read again later
+		ready, err := mail.Ready(c.Context())
+		answer.MailReady = ready || err != nil
 	}
 	for _, signer := range view.Signers {
 		answer.Signers = append(answer.Signers, signStep{Name: signer.Name, State: signer.Status, Me: signer.ID == me.ID})

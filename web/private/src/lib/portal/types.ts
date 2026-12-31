@@ -34,6 +34,8 @@ export interface ConsentOffer {
 }
 
 export interface SignData {
+  /** The server can send emails, so the finished PDF can go to the signer */
+  mail_ready?: boolean;
   state: "draft" | "sent" | "completed" | "declined" | "expired" | "voided";
   title: string;
   sender: { name?: string; organization: string };

@@ -77,7 +77,7 @@ it("says when to try the download of the draft again", async () => {
 const consent = { version: "v1", texts: { en: "I agree" } };
 
 /** A document with one optional question, so that the review is two taps away */
-function serve(complete: () => Promise<Response>): () => number {
+function serve(complete: () => Promise<Response>, more: object = {}): () => number {
   let sent = 0;
   const asked = field("city", "text", { required: false });
   vi.stubGlobal("fetch", (url: string) => {
@@ -85,7 +85,7 @@ function serve(complete: () => Promise<Response>): () => number {
       sent++;
       return complete();
     }
-    const body = { data: { ...data, form: form(asked), consent } };
+    const body = { data: { ...data, ...more, form: form(asked), consent } };
     return Promise.resolve(new Response(JSON.stringify(body)));
   });
   return () => sent;
@@ -153,4 +153,15 @@ it("says above the button that all pictures together are too large", async () =>
   await tap("Sign the document");
   expect(document.body.textContent).toContain("All pictures together are too large");
   expect(document.body.textContent).toContain("All correct?");
+});
+
+it.each([
+  [false, "Keep this link: the finished PDF will be here."],
+  [true, "We will send the finished PDF to mira@example.test."]
+])("says after the signing how the PDF comes, with mail ready: %s", async (mail_ready, words) => {
+  serve(signed, mail_ready ? { mail_ready } : {});
+  await toReview();
+  tick();
+  await tap("Sign the document");
+  expect(document.body.textContent).toContain(words);
 });
