@@ -1367,6 +1367,14 @@
       "done": "Ho capito",
       "region": "Documento"
     },
+    "dots": {
+      "region": "Tutte le domande",
+      "question": "Domanda {n}",
+      "answered": "Domanda {n}, con risposta"
+    },
+    "date": {
+      "today": "Oggi"
+    },
     "number": {
       "min": "da {min}",
       "max": "fino a {max}",
@@ -1418,6 +1426,8 @@
       "tooLarge": "Le immagini sono troppo grandi nel complesso. Ne riduca una."
     },
     "signature": {
+      "id": "ID firma: {id}",
+      "stampId": "ID timbro: {id}",
       "way": "Come firmare",
       "drawn": "Disegna",
       "typed": "Scrivi",
@@ -1483,8 +1493,7 @@
       "voidedBody": "Il mittente ha annullato la firma. Non deve fare nulla. Se non se l’aspettava, chieda al mittente.",
       "notFoundTitle": "Link non trovato",
       "notFoundBody": "Controlli di aver copiato l’indirizzo per intero. Se non basta, chieda un nuovo link a chi glielo ha inviato."
-    },
-    "unnamed": "Compila questo campo"
+    }
   },
   "send": {
     "title": "A chi lo inviamo?",

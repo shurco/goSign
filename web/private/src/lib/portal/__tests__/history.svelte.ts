@@ -20,6 +20,12 @@ export function back(): void {
   screen.state = entries[entries.length - 1];
 }
 
+export function go(delta: number): void {
+  for (let i = delta; i < 0; i++) {
+    back();
+  }
+}
+
 export function reset(): void {
   entries.length = 1;
   entries[0] = {};

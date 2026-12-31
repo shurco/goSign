@@ -1367,6 +1367,14 @@
       "done": "Entendi",
       "region": "Documento"
     },
+    "dots": {
+      "region": "Todas as perguntas",
+      "question": "Pergunta {n}",
+      "answered": "Pergunta {n}, respondida"
+    },
+    "date": {
+      "today": "Hoje"
+    },
     "number": {
       "min": "a partir de {min}",
       "max": "até {max}",
@@ -1418,6 +1426,8 @@
       "tooLarge": "Todas as imagens juntas são grandes demais. Reduza qualquer uma delas."
     },
     "signature": {
+      "id": "ID da assinatura: {id}",
+      "stampId": "ID do carimbo: {id}",
       "way": "Como assinar",
       "drawn": "Desenhar",
       "typed": "Digitar",
@@ -1483,8 +1493,7 @@
       "voidedBody": "O remetente cancelou a assinatura. Você não precisa fazer nada. Se não esperava isso, pergunte ao remetente.",
       "notFoundTitle": "Link não encontrado",
       "notFoundBody": "Verifique se o endereço foi copiado por inteiro. Se não resolver, peça um novo link a quem o enviou."
-    },
-    "unnamed": "Preencha este campo"
+    }
   },
   "send": {
     "title": "Para quem enviamos?",

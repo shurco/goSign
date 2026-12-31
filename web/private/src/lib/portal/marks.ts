@@ -1,13 +1,18 @@
 // What stands on a page of the document: the answers of everybody and the place of the question.
 import type { Field, Form, Place } from "@/editor/form";
 import { fieldStates, type Answers } from "@/editor/rules";
+import { isAnswer } from "./answers";
 import { answerText } from "./display";
 
 export interface Mark {
+  field: Field;
   place: Place;
   text: string;
   image: string;
   current: boolean;
+  /** A field the signer is asked about: it has a place to see also without an answer */
+  own: boolean;
+  empty: boolean;
 }
 
 function contentOf(field: Field, place: Place, value: unknown): { text: string; image: string } {
@@ -25,7 +30,13 @@ function contentOf(field: Field, place: Place, value: unknown): { text: string; 
   return { text: answerText(field, value), image: "" };
 }
 
-export function marksFor(form: Form, answers: Answers, pageId: string, current?: string): Mark[] {
+export function marksFor(
+  form: Form,
+  answers: Answers,
+  pageId: string,
+  current?: string,
+  asked = new Set<string>()
+): Mark[] {
   const states = fieldStates(form.fields, answers);
   const visible = form.fields.filter((field) => states.get(field.id)!.visible);
   return visible.flatMap((field) =>
@@ -33,8 +44,9 @@ export function marksFor(form: Form, answers: Answers, pageId: string, current?:
       .filter((place) => place.page_id === pageId)
       .map((place) => {
         const value = answers[field.id] ?? (field.read_only ? field.default : undefined);
-        return { place, ...contentOf(field, place, value), current: field.id === current };
+        const state = { current: field.id === current, own: asked.has(field.id), empty: !isAnswer(value) };
+        return { field, place, ...contentOf(field, place, value), ...state };
       })
-      .filter((mark) => mark.current || mark.text || mark.image)
+      .filter((mark) => mark.current || mark.own || mark.text || mark.image)
   );
 }

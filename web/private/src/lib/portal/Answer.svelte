@@ -1,6 +1,8 @@
 <!-- The input of one field, by its type. -->
 <script lang="ts">
   import type { Field } from "@/editor/form";
+  import { t } from "@/i18n/index.svelte";
+  import { isAnswer, isSignature } from "./answers";
   import CellsAnswer from "./inputs/CellsAnswer.svelte";
   import ChoiceAnswer from "./inputs/ChoiceAnswer.svelte";
   import FileAnswer from "./inputs/FileAnswer.svelte";
@@ -36,4 +38,12 @@
   <SignaturePad {field} signing={portal.signingOf(field)} {value} {onvalue} />
 {:else}
   <TextAnswer {field} {label} {value} {onvalue} />
+{/if}
+
+{#if field.look.show_id && isSignature(field.type) && isAnswer(value)}
+  <p>
+    {t(field.type === "stamp" ? "portal.signature.stampId" : "portal.signature.id", {
+      id: portal.submission.signatureId(field)
+    })}
+  </p>
 {/if}

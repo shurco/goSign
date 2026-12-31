@@ -9,6 +9,7 @@
   import { isSignature } from "./answers";
   import { answerText, questionTitle } from "./display";
   import Screen from "./Screen.svelte";
+  import Who from "./Who.svelte";
   import type { PortalState } from "./state.svelte";
 
   let { portal, sender, menu }: { portal: PortalState; sender: string; menu: Snippet } = $props();
@@ -35,6 +36,13 @@
     const value = portal.values[field.id];
     return typeof value === "string" && value.startsWith("data:image/") ? value : "";
   };
+  const titleOf = (id: string) => {
+    const { fields } = portal.data!.form!;
+    return questionTitle(
+      fields.find((field) => field.id === id)!,
+      portal.data!.form!
+    );
+  };
   const asked = (field: Field) => portal.questions.some((step) => step.key === field.id);
 
   function sign(): void {
@@ -54,7 +62,7 @@
 </script>
 
 {#snippet row(field: Field)}
-  <span>{questionTitle(field)}</span>
+  <span>{questionTitle(field, portal.data!.form!)}</span>
   {#if pictureOf(field)}
     <img src={pictureOf(field)} alt={isSignature(field.type) ? t("portal.review.signature") : ""} />
   {:else}
@@ -64,11 +72,12 @@
 
 <Screen tone="red" {sender} {menu}>
   <h1>{t("portal.review.title")}</h1>
+  <Who me={portal.data!.me} />
   <ul>
     {#each rows as field (field.id)}
       <li>
         {#if asked(field)}
-          <button type="button" class="row" onclick={() => portal.go({ step: field.id, review: true })}>
+          <button type="button" class="row" onclick={() => portal.go({ step: field.id })}>
             {@render row(field)}
           </button>
         {:else}
@@ -84,7 +93,7 @@
     <span>{consentText}</span>
   </label>
   {#each portal.uploads.errors as [id, upload] (id)}
-    <p role="alert">{questionTitle(portal.data!.form!.fields.find((field) => field.id === id)!)}: {upload.error}</p>
+    <p role="alert">{titleOf(id)}: {upload.error}</p>
   {/each}
   <p role="alert">{unticked && !agreed ? t("portal.review.tick") : submission.message}</p>
   {#snippet footer()}
