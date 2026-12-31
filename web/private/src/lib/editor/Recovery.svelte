@@ -58,6 +58,7 @@
     margin: 0;
   }
   dialog {
+    margin: auto;
     width: min(480px, 100vw - 32px);
     padding: 24px;
     border: 0;

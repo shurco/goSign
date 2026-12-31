@@ -85,7 +85,7 @@
   }
   .title {
     display: flex;
-    flex: 1;
+    flex: 1 1 12em;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 4px 14px;
