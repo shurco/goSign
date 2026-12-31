@@ -78,10 +78,7 @@
     untrack(autosave.change);
   });
   // Leaving the screen does not lose the last second of changes
-  onDestroy(() => {
-    autosave.stop();
-    void autosave.flush();
-  });
+  onDestroy(() => autosave.close());
 
   /** Sending waits for the changes. If they are not written, the header tells why. */
   async function send(): Promise<void> {

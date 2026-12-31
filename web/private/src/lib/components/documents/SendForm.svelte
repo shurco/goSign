@@ -58,7 +58,7 @@
   onDestroy(() => {
     gone = true;
     if (sending.autosave.dirty && sending.chosen) {
-      void sending.autosave.flush();
+      sending.autosave.close();
     }
   });
 

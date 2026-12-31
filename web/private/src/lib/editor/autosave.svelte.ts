@@ -51,6 +51,8 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let longest: ReturnType<typeof setTimeout> | undefined;
   let attempts = 0;
+  /** The screen is gone: what is on its way may still arrive, nothing new is planned */
+  let closed = false;
   /** Answers to writes of before a reset are not about this form */
   let generation = 0;
 
@@ -92,7 +94,7 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
   function failed(error: unknown): void {
     state = stateOf(error);
     refused = error instanceof ApiError ? Object.keys(error.data?.fields ?? {}).filter(Boolean) : [];
-    if (retrying()) {
+    if (retrying() && !closed) {
       stop();
       quiet = setTimeout(send, RETRY_MS[Math.min(attempts++, RETRY_MS.length - 1)]);
     }
@@ -197,7 +199,12 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
       refused = [];
       attempts = 0;
     },
-    stop
+    /** The last write of a screen that goes away. A retry would write over what a new screen has loaded. */
+    close(): void {
+      closed = true;
+      stop();
+      void this.flush();
+    }
   };
 }
 
