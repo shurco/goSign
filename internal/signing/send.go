@@ -147,6 +147,7 @@ func (s *Service) problems(draft *Document, form docform.Form) []docform.Problem
 			add("Nobody signs as %q", role.Name)
 		}
 	}
+	problems = append(problems, checkUploads(form)...)
 	return append(problems, form.Check(positions)...)
 }
 

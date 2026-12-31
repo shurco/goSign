@@ -15,7 +15,8 @@
 
   let selectedFileName = $state("");
 
-  const accept = $derived(type === "image" ? "image/*" : undefined);
+  // The server takes only these types for a file that it keeps.
+  const accept = $derived(type === "image" ? "image/*" : upload ? ".pdf,image/jpeg,image/png" : undefined);
 
   $effect(() => {
     if (!value || value === "") {

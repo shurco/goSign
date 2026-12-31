@@ -13,7 +13,7 @@ var errFileTooLarge = fiber.NewError(fiber.StatusRequestEntityTooLarge, "The fil
 
 // Attach keeps a file for a field of the type "file"
 // @Summary Attach a file
-// @Description For a field of the type "file" of the signer, in their turn. The content has to be a PDF, a JPEG or a PNG, at most 10 MB, and a signer has at most 5 files. The next file of the field takes the place of this one. The answer of the field in /draft and /complete is data.
+// @Description For a field of the type "file" of the signer, in their turn. The content has to be a PDF, a JPEG or a PNG, at most 10 MB. A signer has one file per field, and a form asks a signer for at most 5: the next file of the field takes the place of this one. The answer of the field in /draft and /complete is data.
 // @Tags sign
 // @Accept multipart/form-data
 // @Produce json
@@ -26,7 +26,7 @@ var errFileTooLarge = fiber.NewError(fiber.StatusRequestEntityTooLarge, "The fil
 // @Failure 409 {object} map[string]any
 // @Failure 410 {object} map[string]any
 // @Failure 413 {object} map[string]any "The file is larger than 10 MB"
-// @Failure 422 {object} map[string]any "fields_invalid: the content is not accepted, or there are too many files"
+// @Failure 422 {object} map[string]any "fields_invalid: the content is not accepted"
 // @Router /v1/sign/{token}/files [post]
 func (h *SignHandler) Attach(c fiber.Ctx) error {
 	// Nothing of the request is read for an unknown token.
