@@ -31,6 +31,18 @@
     "reasonLabel": "Grund:",
     "continue": "Weiter"
   },
+  "ui": {
+    "show": "Anzeigen",
+    "hide": "Verbergen",
+    "savedSecret": "Bereits gespeichert. Leer lassen, um nichts zu ändern.",
+    "lineCount": "{done} von {total}",
+    "lineProgress": "{done} von {total} haben unterschrieben",
+    "lineSigned": "Unterschrift liegt vor: {names}",
+    "lineDeclined": "Abgelehnt: {names}",
+    "lineNext": "Als Nächstes: {names}",
+    "declined": "Abgelehnt",
+    "noName": "Ohne Namen"
+  },
   "status": {
     "draft": "Entwurf",
     "pending": "Ausstehend",

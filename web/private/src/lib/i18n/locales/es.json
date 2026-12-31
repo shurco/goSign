@@ -31,6 +31,18 @@
     "reasonLabel": "Motivo:",
     "continue": "Continuar"
   },
+  "ui": {
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "savedSecret": "Ya está guardado. Déjelo vacío para no cambiarlo.",
+    "lineCount": "{done} de {total}",
+    "lineProgress": "Han firmado {done} de {total}",
+    "lineSigned": "Firma recibida: {names}",
+    "lineDeclined": "Rechazo: {names}",
+    "lineNext": "Siguiente: {names}",
+    "declined": "Rechazado",
+    "noName": "Sin nombre"
+  },
   "status": {
     "draft": "Borrador",
     "pending": "Pendiente",

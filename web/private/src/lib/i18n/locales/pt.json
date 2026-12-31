@@ -31,6 +31,18 @@
     "reasonLabel": "Motivo:",
     "continue": "Continuar"
   },
+  "ui": {
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "savedSecret": "Já está guardado. Deixe vazio para não alterar.",
+    "lineCount": "{done} de {total}",
+    "lineProgress": "Assinaram {done} de {total}",
+    "lineSigned": "Assinatura recebida: {names}",
+    "lineDeclined": "Recusa: {names}",
+    "lineNext": "A seguir: {names}",
+    "declined": "Recusado",
+    "noName": "Sem nome"
+  },
   "status": {
     "draft": "Rascunho",
     "pending": "Pendente",

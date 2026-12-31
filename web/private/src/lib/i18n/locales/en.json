@@ -31,6 +31,18 @@
     "deleted": "Deleted",
     "reasonLabel": "Reason:"
   },
+  "ui": {
+    "show": "Show",
+    "hide": "Hide",
+    "savedSecret": "Saved. Leave empty to keep it.",
+    "lineCount": "{done} of {total}",
+    "lineProgress": "Signed {done} of {total}",
+    "lineSigned": "Signed: {names}",
+    "lineDeclined": "Declined: {names}",
+    "lineNext": "Next: {names}",
+    "declined": "Declined",
+    "noName": "No name"
+  },
   "status": {
     "draft": "Draft",
     "pending": "Pending",

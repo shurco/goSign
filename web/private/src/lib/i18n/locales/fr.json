@@ -31,6 +31,18 @@
     "reasonLabel": "Raison :",
     "continue": "Continuer"
   },
+  "ui": {
+    "show": "Afficher",
+    "hide": "Masquer",
+    "savedSecret": "Déjà enregistré. Laissez vide pour le conserver.",
+    "lineCount": "{done} sur {total}",
+    "lineProgress": "{done} signatures sur {total}",
+    "lineSigned": "Signature reçue : {names}",
+    "lineDeclined": "Refus : {names}",
+    "lineNext": "À suivre : {names}",
+    "declined": "Refusé",
+    "noName": "Sans nom"
+  },
   "status": {
     "draft": "Brouillon",
     "pending": "En attente",

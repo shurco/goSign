@@ -114,6 +114,11 @@
     color-scheme: light;
   }
 
+  /* The page under an open window does not scroll */
+  :root:has(dialog:modal) {
+    overflow: hidden;
+  }
+
   .ui {
     font: 400 15px/1.4 var(--font-text);
     color: var(--text);
