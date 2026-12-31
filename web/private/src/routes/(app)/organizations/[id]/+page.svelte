@@ -18,7 +18,7 @@
   import PeopleList from "@/components/teams/PeopleList.svelte";
   import QuitOrganization from "@/components/teams/QuitOrganization.svelte";
   import { mailbox, memberName } from "@/components/teams/people";
-  import { isRemoved, removeLater } from "@/components/teams/removals";
+  import { isRemoved, onFailedRemoval, removeLater } from "@/components/teams/removals";
   import { invitableRoles, isManager, ROLES } from "@/components/teams/rights";
   import type { Organization, OrganizationInvitation, OrganizationMember } from "@/models";
 
@@ -142,7 +142,10 @@
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    void load();
+    return onFailedRemoval(() => Promise.all([loadMembers(), manages ? loadInvitations() : null]));
+  });
 </script>
 
 <svelte:head>
