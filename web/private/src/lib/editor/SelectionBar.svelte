@@ -3,8 +3,9 @@
   import { untrack } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import Icon from "@/ui/Icon.svelte";
-  import { duplicate, requestRemoval } from "./actions";
+  import { duplicate, placeToRemove, removeSelected } from "./actions";
   import { changeType, updateField } from "./commands/fields";
+  import { pressedIndex } from "./commands/places";
   import { FIELD_TYPES, type Field, type FieldType, type Page, type Place } from "./form";
   import { barPosition, boundsOf } from "./geometry";
   import { displayName, NAME_LIMIT } from "./naming";
@@ -17,7 +18,7 @@
     editor: Editor;
     screen: Screen;
     page: Page;
-    boxes: { field: Field; place: Place }[];
+    boxes: { field: Field; place: Place; index: number }[];
   }
 
   let { editor, screen, page, boxes }: Props = $props();
@@ -25,10 +26,13 @@
   const own = $derived(boxes.filter((box) => editor.selection.includes(box.field.id)));
   // One bar for the selection, on the page of the field that was selected last
   const last = $derived(editor.selection.at(-1));
-  const shown = $derived.by(() => {
+  // The place of that field that was pressed last
+  const at = $derived.by(() => {
     const field = editor.form.fields.find((item) => item.id === last);
-    return field?.places[0]?.page_id === page.id && own.length > 0;
+    const index = field ? pressedIndex(field, screen.pressed) : 0;
+    return field?.places[index] && { index, page: field.places[index].page_id };
   });
+  const shown = $derived(at?.page === page.id && own.length > 0);
   const single = $derived(editor.selection.length === 1 ? own[0]?.field : undefined);
 
   let width = $state(0);
@@ -44,8 +48,10 @@
       return { x: 0, y: 0 };
     }
     const bar = { w: width / size.width, h: height / size.height };
-    const others = boxes.filter((box) => !editor.selection.includes(box.field.id)).map((box) => box.place);
-    return barPosition(boundsOf(own.map((box) => box.place)), others, bar);
+    // A single field with several places has the bar at the pressed one, a group around all of it
+    const target = single ? own.filter((box) => box.index === at?.index) : own;
+    const others = boxes.filter((box) => !target.includes(box)).map((box) => box.place);
+    return barPosition(boundsOf(target.map((box) => box.place)), others, bar);
   });
 
   $effect(() => {
@@ -127,8 +133,8 @@
     </button>
     <button
       type="button"
-      aria-label={t("common.delete")}
-      onclick={() => requestRemoval(editor, screen, editor.selection)}
+      aria-label={placeToRemove(editor, screen) ? t("layout.removeThisPlace") : t("common.delete")}
+      onclick={() => removeSelected(editor, screen)}
     >
       <Icon name="x" size={18} />
     </button>

@@ -32,6 +32,8 @@ export class Screen {
   confirmRemoval = $state.raw<{ ids: string[]; count: number } | null>(null);
   /** Goes up to put the cursor into the name of the selected field */
   nameFocus = $state(0);
+  /** The place that was pressed or reached last: the bar stands there and its cross takes it */
+  pressed = $state.raw<PlaceRef | null>(null);
   /** The place whose value is being typed on the page */
   editing = $state.raw<PlaceRef | null>(null);
   /** The rules are being tried with made up answers */

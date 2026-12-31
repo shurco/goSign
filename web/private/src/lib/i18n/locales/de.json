@@ -1267,6 +1267,8 @@
     "valueHint": "Wert",
     "signingDateShown": "Datum der Unterschrift",
     "addUnplaced": "Ohne Platz hinzufügen",
-    "placeOnPage": "Auf die Seite setzen"
+    "placeOnPage": "Auf die Seite setzen",
+    "placeRemoved": "Platz entfernt",
+    "removeThisPlace": "Diesen Platz entfernen"
   }
 }

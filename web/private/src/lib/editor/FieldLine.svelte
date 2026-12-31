@@ -25,6 +25,7 @@
 
   function open(event?: MouseEvent): void {
     const others = editor.selection.filter((id) => id !== field.id);
+    screen.pressed = null;
     editor.select(event?.shiftKey ? (selected ? others : [...others, field.id]) : [field.id]);
     editor.show({ fieldId: field.id });
   }

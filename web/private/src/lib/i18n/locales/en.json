@@ -1267,6 +1267,8 @@
     "valueHint": "Value",
     "signingDateShown": "date of signing",
     "addUnplaced": "Add without a place",
-    "placeOnPage": "Put on a page"
+    "placeOnPage": "Put on a page",
+    "placeRemoved": "Place removed",
+    "removeThisPlace": "Remove this place"
   }
 }

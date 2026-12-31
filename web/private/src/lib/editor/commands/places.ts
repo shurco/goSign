@@ -12,6 +12,10 @@ export interface PlaceRef {
   index: number;
 }
 
+/** The place of the field that was pressed last, its first one without such a press. */
+export const pressedIndex = (field: Field, pressed: PlaceRef | null): number =>
+  pressed?.fieldId === field.id && field.places[pressed.index] ? pressed.index : 0;
+
 export interface PlaceChange extends PlaceRef {
   place: Place;
 }

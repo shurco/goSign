@@ -146,8 +146,17 @@ function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef): Press 
   // A finger scrolls over a field that is not selected yet, and a tap selects it
   if (down.pointerType === "touch" && !selected) {
     const from = { x: down.clientX, y: down.clientY };
-    return { move: () => {}, end: (event) => travelled(from, event) < TAP_PX && editor.select([ref.fieldId]) };
+    return {
+      move: () => {},
+      end(event) {
+        if (travelled(from, event) < TAP_PX) {
+          context.screen.pressed = ref;
+          editor.select([ref.fieldId]);
+        }
+      }
+    };
   }
+  context.screen.pressed = ref;
   if (!selected) {
     editor.select([ref.fieldId]);
   }
