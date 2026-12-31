@@ -79,7 +79,8 @@ export const moveField =
     return { ...form, fields };
   };
 
-const textValue = (type: FieldType) => type !== "checkbox" && type !== "multiple" && type !== "date";
+/** Types whose default is a typed text, which another of them can take over */
+const TYPED: readonly FieldType[] = ["text", "number", "cells", "phone"];
 
 function retypedPlaces(places: Place[], type: FieldType): Place[] {
   return places.map(({ option_id, cells, ...place }) => ({
@@ -94,7 +95,7 @@ function retypedPlaces(places: Place[], type: FieldType): Place[] {
 export function retyped(field: Field, type: FieldType): Field {
   const fresh = newField(type, field.role_id, field.id);
   const keepsCheck = ["text", "cells"].includes(type) && ["text", "cells"].includes(field.type);
-  const keepsDefault = textValue(type) && textValue(field.type) && !hasOptions(type) && !hasOptions(field.type);
+  const keepsDefault = TYPED.includes(type) && TYPED.includes(field.type);
   const { size, color, style, align } = field.look;
   return {
     ...fresh,
