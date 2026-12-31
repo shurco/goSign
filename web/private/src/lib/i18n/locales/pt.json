@@ -1494,7 +1494,7 @@
       "declinedTitle": "A assinatura foi recusada",
       "declinedBody": "Outro signatário recusou e o documento não pode mais ser assinado. Em caso de dúvida, fale com o remetente.",
       "turnTitle": "Ainda não é a sua vez",
-      "turnBody": "Outras pessoas assinam primeiro. Abra este link mais tarde ou aguarde um e-mail.",
+      "turnBody": "Outras pessoas assinam primeiro. Abra este link mais tarde.",
       "expiredTitle": "O prazo acabou",
       "expiredBody": "Este documento não pode mais ser assinado. Peça um novo ao remetente.",
       "voidedTitle": "Documento cancelado",

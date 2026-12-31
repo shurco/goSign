@@ -1476,7 +1476,7 @@
       "declinedTitle": "Signing was declined",
       "declinedBody": "Another signer declined, so the document can no longer be signed. Ask the sender if you have questions.",
       "turnTitle": "Not your turn yet",
-      "turnBody": "Others sign the document first. Open this link later or wait for an email.",
+      "turnBody": "Others sign the document first. Open this link later.",
       "expiredTitle": "Time has run out",
       "expiredBody": "This document can no longer be signed. Ask the sender for a new one.",
       "voidedTitle": "Document revoked",

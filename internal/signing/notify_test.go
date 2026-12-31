@@ -308,4 +308,9 @@ func TestReceipt_Mailed(t *testing.T) {
 	if !mailed("ann") || mailed("bob") {
 		t.Errorf("mailed = %v for ann and %v for bob, want true and false", mailed("ann"), mailed("bob"))
 	}
+	_, err := d.pool.Exec(t.Context(), `UPDATE setting SET value = value || '{"smtp_tls":"starttls","smtp_auth":"plain","smtp_user":"u","smtp_pass":"not-encrypted"}' WHERE key = 'smtp'`)
+	ok(t, err)
+	if mailed("ann") {
+		t.Error("a server that cannot read its mail password promises an email")
+	}
 }

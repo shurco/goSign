@@ -1494,7 +1494,7 @@
       "declinedTitle": "Se ha rechazado la firma",
       "declinedBody": "Otro firmante ha rechazado y el documento ya no se puede firmar. Si tiene preguntas, consulte al remitente.",
       "turnTitle": "Todavía no es su turno",
-      "turnBody": "Primero firman otros. Abra este enlace más tarde o espere un correo.",
+      "turnBody": "Primero firman otros. Abra este enlace más tarde.",
       "expiredTitle": "El plazo ha vencido",
       "expiredBody": "Este documento ya no se puede firmar. Pida al remitente uno nuevo.",
       "voidedTitle": "Documento anulado",

@@ -1476,7 +1476,7 @@
       "declinedTitle": "Die Unterschrift wurde abgelehnt",
       "declinedBody": "Ein anderer Unterzeichner hat abgelehnt, das Dokument kann nicht mehr unterschrieben werden. Fragen Sie den Absender.",
       "turnTitle": "Sie sind noch nicht an der Reihe",
-      "turnBody": "Zuerst unterschreiben andere. Öffnen Sie diesen Link später oder warten Sie auf eine E-Mail.",
+      "turnBody": "Zuerst unterschreiben andere. Öffnen Sie diesen Link später.",
       "expiredTitle": "Die Frist ist abgelaufen",
       "expiredBody": "Dieses Dokument kann nicht mehr unterschrieben werden. Bitten Sie den Absender um ein neues.",
       "voidedTitle": "Dokument zurückgezogen",
