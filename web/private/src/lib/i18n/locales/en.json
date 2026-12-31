@@ -1039,6 +1039,27 @@
     "options": {
       "yes": "Yes",
       "no": "No"
-    }
+    },
+    "templateName": "Template name",
+    "undo": "Undo",
+    "redo": "Redo",
+    "preview": "Preview",
+    "zoom": {
+      "label": "Zoom",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit width"
+    },
+    "pages": "Pages",
+    "page": "Page {number}",
+    "pageName": "Name of page {number}",
+    "removePage": "Delete page {number}",
+    "pageUp": "Move page {number} up",
+    "pageDown": "Move page {number} down",
+    "addPages": "Add pages",
+    "pageNotLoaded": "Page {number} did not load",
+    "pageRemoved": "Page deleted, fields: {count}",
+    "bringBack": "Bring back",
+    "fieldSpoken": "{name}, {type}, filled in by {signer}, page {page}"
   }
 }

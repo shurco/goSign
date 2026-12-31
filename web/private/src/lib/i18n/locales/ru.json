@@ -1063,6 +1063,27 @@
     "options": {
       "yes": "Да",
       "no": "Нет"
-    }
+    },
+    "templateName": "Название шаблона",
+    "undo": "Отменить",
+    "redo": "Вернуть",
+    "preview": "Посмотреть",
+    "zoom": {
+      "label": "Масштаб",
+      "in": "Увеличить",
+      "out": "Уменьшить",
+      "fit": "По ширине"
+    },
+    "pages": "Страницы",
+    "page": "Страница {number}",
+    "pageName": "Имя страницы {number}",
+    "removePage": "Удалить страницу {number}",
+    "pageUp": "Страницу {number} выше",
+    "pageDown": "Страницу {number} ниже",
+    "addPages": "Добавить страницы",
+    "pageNotLoaded": "Страница {number} не загрузилась",
+    "pageRemoved": "Страница удалена, полей: {count}",
+    "bringBack": "Вернуть",
+    "fieldSpoken": "{name}, {type}, заполняет {signer}, страница {page}"
   }
 }

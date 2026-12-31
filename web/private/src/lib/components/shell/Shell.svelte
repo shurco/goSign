@@ -49,21 +49,23 @@
 
 <div class="shell">
   <a class="skip ui" href="#content">{t("shell.skip")}</a>
-  <TopBar
-    {sections}
-    {current}
-    organization={currentUser.organization?.name}
-    inOrganizations={isUnder("/organizations")}
-    tone={screen.tone ?? "plain"}
-    back={screen.back}
-    action={screen.action === undefined ? send : screen.action}
-  />
+  {#if !screen.bare}
+    <TopBar
+      {sections}
+      {current}
+      organization={currentUser.organization?.name}
+      inOrganizations={isUnder("/organizations")}
+      tone={screen.tone ?? "plain"}
+      back={screen.back}
+      action={screen.action === undefined ? send : screen.action}
+    />
+  {/if}
 
   <main bind:this={main} id="content" tabindex="-1">
     {@render children?.()}
   </main>
 
-  {#if screen.dock !== false}
+  {#if screen.dock !== false && !screen.bare}
     <Dock
       items={sections.map(({ href, label, short }) => ({ href, label: short ?? label }))}
       {current}
