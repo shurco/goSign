@@ -127,13 +127,13 @@ type signRequest struct {
 
 // Complete signs the document
 // @Summary Sign the document
-// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text, 422 name_required that the signer has no name yet.
+// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. data has signed_at, signature_ids, next_signer (empty if there is none or the name is unknown) and completed. 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text, 422 name_required that the signer has no name yet.
 // @Tags sign
 // @Accept json
 // @Produce json
 // @Param token path string true "Token of the link"
 // @Param body body signRequest true "Answers and consent"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} signing.Receipt
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
@@ -154,7 +154,11 @@ func (h *SignHandler) Complete(c fiber.Ctx) error {
 	if err := h.service.Complete(c.Context(), c.Params("token"), in, meta); err != nil {
 		return err
 	}
-	return webutil.Response(c, fiber.StatusOK, "signed", nil)
+	receipt, err := h.service.Receipt(c.Context(), c.Params("token"))
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "signed", receipt)
 }
 
 type declineRequest struct {
@@ -256,4 +260,5 @@ func (h *SignHandler) RegisterRoutes(router fiber.Router) {
 	router.Post("/:token/complete", h.Complete)
 	router.Post("/:token/decline", h.Decline)
 	router.Get("/:token/file", h.File)
+	router.Post("/:token/files", h.Attach)
 }

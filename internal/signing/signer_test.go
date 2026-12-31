@@ -169,6 +169,10 @@ func TestIdentify(t *testing.T) {
 	wantRefusal(t, identify("Eve", "eve@example.com"), 409, webutil.CodeAlreadyIdentified)
 
 	signer := d.load(doc.ID).Signers[0]
+	// Without a mail server the sender still has to pass the link on.
+	if signer.Delivery != "link" {
+		t.Errorf("delivery = %q, want link", signer.Delivery)
+	}
 	if signer.Name != "Ann Lee" || signer.Email != "ann@example.com" || signer.Status != SignerInvited {
 		t.Errorf("signer = %+v", signer)
 	}

@@ -64,7 +64,7 @@ func newApp(d deps) *fiber.App {
 	routes.SiteRoutes(app, public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool)))
 
 	documentQueries := &queries.DocumentQueries{Pool: d.pool}
-	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL})
+	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL, Files: d.files})
 
 	// Geolocation lookups go through the worker over gRPC (best-effort):
 	// the worker owns the GeoLite2 database, the server never touches it.

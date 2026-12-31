@@ -30,6 +30,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -92,6 +93,7 @@ type Options struct {
 	// Pages returns those of the ids that are pages of the organization, with their hash and size, for
 	// Create and Send. The table file if nil.
 	Pages func(ctx context.Context, orgID string, ids []string) (map[string]queries.File, error)
+	Files *files.Store // keeps the files of signers, for Attach and UpdateSigner
 }
 
 // Service changes documents.

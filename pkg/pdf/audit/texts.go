@@ -21,7 +21,10 @@ const (
 	textPlace       = "Place"
 	textConsent     = "Consent"
 	textSignatureID = "Signature ID"
+	textFile        = "File"
 	textUnknown     = "unknown"
+
+	textFileHash = "SHA-256 of the file"
 
 	textEvents = "Events"
 	textNumber = "No."

@@ -137,6 +137,25 @@
     }
   }
 
+  /** The answer is what the server knows about the file. It is stored under the field that the file was chosen for. */
+  async function uploadFile(fieldId: string, file: File): Promise<boolean> {
+    const body = new FormData();
+    body.append("field_id", fieldId);
+    body.append("file", file);
+    const response = await fetch(apiUrl(`/sign/${slug}/files`), { method: "POST", body }).catch(() => null);
+    if (!response?.ok) {
+      const fallback = t("signing.submitFailed");
+      const refusal = response ? await readRefusal(response, fallback) : null;
+      serverErrors[fieldId] = refusal?.data?.fields?.[fieldId] ?? refusal?.message ?? fallback;
+      return false;
+    }
+    formData[fieldId] = (await response.json()).data;
+    delete fieldErrors[fieldId];
+    delete serverErrors[fieldId];
+    submitError = "";
+    return true;
+  }
+
   /** The refusal of one signer ends the document for all of them. */
   const isDeclined = $derived(submitter?.status === "declined" || submissionStatus === "declined");
 
@@ -488,7 +507,7 @@
       return value ? "✓" : "";
     }
     if (field.type === "file") {
-      return typeof value === "string" ? value : "";
+      return (value as { name?: string }).name ?? "";
     }
     if (field.type === "date") {
       const format = (field as { preferences?: { format?: string } }).preferences?.format || "DD/MM/YYYY";
@@ -544,8 +563,11 @@
     if (!isRequired(field)) {
       return true;
     }
-    if (field.type === "image" || field.type === "file") {
+    if (field.type === "image") {
       return typeof value === "string" && value.trim() !== "";
+    }
+    if (field.type === "file") {
+      return Boolean(value?.file_id);
     }
     if (field.type === "signature" || field.type === "initials" || field.type === "stamp") {
       return typeof value === "string" && value.trim() !== "" && value.startsWith("data:");
@@ -1455,6 +1477,7 @@
           onNavigate={onDrawerNavigate}
           onFieldSelect={onDrawerFieldSelect}
           onBlur={validateField}
+          onUpload={uploadFile}
           onReset={handleReset}
           onSubmit={handleSubmit}
         >

@@ -80,6 +80,9 @@ func checkAnswers(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer,
 	}
 	clean, faults := docform.Validate(*doc.Form, signer.RoleID, values, others, at)
 	if len(faults) == 0 {
+		faults, err = checkFiles(ctx, tx, doc, signer, clean) // before the room: the name is printed
+	}
+	if err == nil && len(faults) == 0 {
 		faults, err = checkRoom(ctx, tx, doc, clean)
 	}
 	if err != nil || len(faults) > 0 {

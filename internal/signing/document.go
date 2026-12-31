@@ -45,6 +45,7 @@ type Signer struct {
 	Phone    string
 	Status   string
 	Delivery string
+	IP       string // of the last thing they did
 	Location string // where they signed or declined
 
 	InvitedAt  *time.Time
@@ -133,7 +134,7 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	}
 
 	rows, err := q.Query(ctx, `
-		SELECT id::text, role_id, position, name, email, phone, status, delivery, location,
+		SELECT id::text, role_id, position, name, email, phone, status, delivery, ip, location,
 			invited_at, opened_at, signed_at, declined_at, decline_reason, token_version, token_hash, values_sha256
 		FROM signer WHERE document_id = $1 ORDER BY position, role_id
 	`, d.ID)
@@ -141,7 +142,7 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 		return nil, err
 	}
 	d.Signers, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (s Signer, err error) {
-		err = row.Scan(&s.ID, &s.RoleID, &s.Position, &s.Name, &s.Email, &s.Phone, &s.Status, &s.Delivery, &s.Location,
+		err = row.Scan(&s.ID, &s.RoleID, &s.Position, &s.Name, &s.Email, &s.Phone, &s.Status, &s.Delivery, &s.IP, &s.Location,
 			&s.InvitedAt, &s.OpenedAt, &s.SignedAt, &s.DeclinedAt, &s.DeclineReason, &s.tokenVersion, &s.tokenHash, &s.valuesHash)
 		return s, err
 	})

@@ -95,6 +95,9 @@ func (s *sheet) layBlock(x float64, signer Signer, whole bool) (block, error) {
 		[2]string{textPlace, orUnknown(signer.Location)},
 		[2]string{textConsent, orUnknown(signer.Consent)},
 	)
+	for _, file := range signer.Files {
+		facts = append(facts, [2]string{textFile, file.Name}, [2]string{textFileHash, hashText(file.SHA256)})
+	}
 	total := half
 	b := block{signature: signer.Signature, pictureX: x}
 	if whole {
