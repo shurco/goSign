@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -55,11 +56,11 @@ func (a accessApp) create(t *testing.T, sender auth, path string) string {
 	return created.ID
 }
 
-func (a accessApp) template(t *testing.T, sender auth, id string) models.Template {
+func (a accessApp) template(t *testing.T, sender auth, id string) queries.StoredTemplate {
 	t.Helper()
 
 	got := a.send(t, sender, http.MethodGet, "/v1/templates/"+id, "")
-	var template models.Template
+	var template queries.StoredTemplate
 	if err := json.Unmarshal(got.Data, &template); err != nil || got.status != http.StatusOK {
 		t.Fatalf("get template: %d %s", got.status, got.body)
 	}
@@ -277,15 +278,15 @@ func TestUpdateTemplate_ForeignAttachment(t *testing.T) {
 		}
 	}
 	assertAnswer(t, "empty", app.savePages(t, user, id, ""), http.StatusUnprocessableEntity, "fields_invalid")
-	if got := app.template(t, user, id); len(got.Schema) != 1 || got.Schema[0].AttachmentID != own {
-		t.Errorf("a refused request changed the template: %+v", got.Schema)
+	if got := app.template(t, user, id); len(got.Content.Pages) != 1 || got.Content.Pages[0].FileID != own {
+		t.Errorf("a refused request changed the template: %+v", got.Content.Pages)
 	}
 
 	app.save(t, user, id, other, own)
 	app.save(t, user, id, other)
 	app.save(t, user, id)
-	if got := app.template(t, user, id); got.Name != "Saved" || len(got.Schema) != 0 {
-		t.Errorf("template = %s, %+v, want it saved without pages", got.Name, got.Schema)
+	if got := app.template(t, user, id); got.Name != "Saved" || len(got.Content.Pages) != 0 {
+		t.Errorf("template = %s, %+v, want it saved without pages", got.Name, got.Content.Pages)
 	}
 }
 
@@ -311,13 +312,14 @@ func TestAttachFile_SaveSchema(t *testing.T) {
 		app.assert(t, member, http.MethodPost, "/v1/templates/"+id+"/from-file", pdf, http.StatusOK, "")
 	}
 	template := app.template(t, member, id)
-	if len(template.Schema) < 2 {
-		t.Fatalf("schema = %+v, want the pages of both files", template.Schema)
+	pages := template.Content.Pages
+	if len(pages) < 2 {
+		t.Fatalf("pages = %+v, want the pages of both files", pages)
 	}
-	ids := make([]string, len(template.Schema))
-	for i, page := range template.Schema {
-		ids[i] = page.AttachmentID
-		if _, _, err := app.fileStore(0).Open(t.Context(), org, page.AttachmentID); err != nil {
+	ids := make([]string, len(pages))
+	for i, page := range pages {
+		ids[i] = page.FileID
+		if _, _, err := app.fileStore(0).Open(t.Context(), org, page.FileID); err != nil {
 			t.Errorf("page %d: %v", i, err)
 		}
 	}

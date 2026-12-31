@@ -5,9 +5,8 @@ const config = {
   tabWidth: 2,
   useTabs: false,
   trailingComma: "none",
-  plugins: ["prettier-plugin-svelte", "prettier-plugin-tailwindcss"],
-  overrides: [{ files: "*.svelte", options: { parser: "svelte" } }],
-  tailwindStylesheet: "./src/lib/assets/app.css"
+  plugins: ["prettier-plugin-svelte"],
+  overrides: [{ files: "*.svelte", options: { parser: "svelte" } }]
 };
 
 export default config;

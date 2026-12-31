@@ -58,7 +58,7 @@ func TestUpdateSigner_SettingsBroken(t *testing.T) {
 			mail := app.useMail(t)
 			doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 			app.exec(t, state.broken)
-			if got := app.sign(t, doc.Links[0].Slug, "update"); got.status != http.StatusOK {
+			if got := app.sign(t, doc.Links[0].Slug, "identify"); got.status != http.StatusOK {
 				t.Fatalf("update: %d %s", got.status, got.body)
 			}
 			app.exec(t, state.repaired)
@@ -129,7 +129,7 @@ func TestUpdateSigner_NewAddressWithinAMinute(t *testing.T) {
 	doc := app.newLinks(t, key, app.newSignable(t, key), "", `{"email":"wrong@example.com"}`) // without a name both can be changed
 	mail.One(t, "wrong@example.com")
 
-	app.assert(t, auth{}, http.MethodPost, "/v1/public/sign/"+doc.Links[0].Slug+"/update", `{"name":"Ann","email":"right@example.com"}`, http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, "/v1/sign/"+doc.Links[0].Slug+"/identify", `{"name":"Ann","email":"right@example.com"}`, http.StatusOK, "")
 	mail.One(t, "right@example.com")
 	if jobs := app.data(t, "")["job"]; strings.Contains(jobs, "@") {
 		t.Errorf("jobs = %s, want no address", jobs)

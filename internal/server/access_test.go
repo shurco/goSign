@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ func TestRequire_ViewerForbidden(t *testing.T) {
 
 	app.assert(t, viewer, http.MethodGet, "/v1/templates", "", http.StatusOK, "")
 	app.assert(t, viewer, http.MethodPost, "/v1/templates", `{"name":"x"}`, http.StatusForbidden, "forbidden")
-	app.assert(t, viewer, http.MethodPost, "/v1/signing-links", `{}`, http.StatusForbidden, "forbidden")
+	app.assert(t, viewer, http.MethodPost, "/v1/documents", `{}`, http.StatusForbidden, "forbidden")
 	app.assert(t, viewer, http.MethodGet, "/v1/settings/webhooks", "", http.StatusForbidden, "forbidden")
 
 	// The role is read from the database on every request.
@@ -102,41 +101,30 @@ func TestNoIdempotencyReplay(t *testing.T) {
 
 const fixtureTemplate = "00c95859-98ef-42cd-a801-2023b75a9431" // of the administrator, with three signers
 
-func TestAPIKey_CreatesSigningLink(t *testing.T) {
+func TestAPIKey_CreatesDocument(t *testing.T) {
 	useFixtureFiles(t)
 	app := newAccessApp(t)
 	org := testutil.AdminUser.OrganizationID // owns the template of the fixtures
-	const body = `{"template_id":"` + fixtureTemplate + `","submitters":[{"name":"A"},{"name":"B"},{"name":"C"}]}`
-
-	var created struct {
-		SubmissionID string `json:"submission_id"`
-		Links        []struct {
-			Slug string `json:"slug"`
-		} `json:"links"`
-	}
 	key := app.asKey(t, org)
-	got := app.send(t, key, http.MethodPost, "/v1/signing-links", body)
-	if err := json.Unmarshal(got.Data, &created); err != nil || got.status != http.StatusCreated {
-		t.Fatalf("create: %d %s", got.status, got.body)
-	}
+	created := app.newDocument(t, key, fixtureTemplate, 3)
 
 	var owned, authorless bool
 	err := app.pool.QueryRow(t.Context(), `
 		SELECT d.organization_id = $2, d.created_by IS NULL AND e.body->'actor'->>'kind' = 'api_key'
 		FROM document d JOIN document_event e ON e.document_id = d.id AND e.type = 'document.created'
 		WHERE d.id = $1
-	`, created.SubmissionID, org).Scan(&owned, &authorless)
+	`, created.ID, org).Scan(&owned, &authorless)
 	if err != nil || !owned || !authorless {
 		t.Errorf("in the organization = %t, without an author = %t, %v, want both", owned, authorless, err)
 	}
-	app.assert(t, key, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusOK, "")
+	app.assert(t, key, http.MethodGet, "/v1/documents/"+created.ID, "", http.StatusOK, "")
 
-	if public := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+created.Links[0].Slug, ""); public.status != http.StatusOK || strings.Contains(public.body, org) {
+	if public := app.send(t, auth{}, http.MethodGet, "/v1/sign/"+created.Links[0].Slug, ""); public.status != http.StatusOK || strings.Contains(public.body, org) {
 		t.Errorf("signer: %d %s, want the document without the id of the organization", public.status, public.body)
 	}
 
 	foreign := app.asKey(t, testutil.User1.OrganizationID)
-	app.assert(t, foreign, http.MethodGet, "/v1/signing-links/"+created.SubmissionID, "", http.StatusNotFound, "not_found")
+	app.assert(t, foreign, http.MethodGet, "/v1/documents/"+created.ID, "", http.StatusNotFound, "not_found")
 }
 
 // PostgreSQL stores neither a zero byte nor broken UTF-8, which must not end in an error of the server.

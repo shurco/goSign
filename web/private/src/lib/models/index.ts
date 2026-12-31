@@ -4,12 +4,49 @@
 // source: account.go
 
 /**
- * BrandingSettings branding configuration
+ * BrandingSettings extended configuration
  */
 export interface BrandingSettings {
+  /**
+   * Basic
+   */
   logo_url?: string;
-  primary_color?: string;
+  favicon_url?: string;
   company_name?: string;
+  /**
+   * Colors
+   */
+  primary_color?: string; // #4F46E5
+  secondary_color?: string; // #6366F1
+  accent_color?: string; // #10B981
+  background_color?: string; // #FFFFFF
+  text_color?: string; // #111827
+  /**
+   * Typography
+   */
+  font_family?: string; // 'Inter', 'Roboto', etc.
+  font_url?: string; // Google Fonts URL
+  /**
+   * Signing Page
+   */
+  signing_page_theme?: string; // 'default', 'minimal', 'corporate'
+  show_powered_by: boolean; // default: true
+  custom_css?: string; // Advanced customization
+  /**
+   * Email Templates
+   */
+  email_header_url?: string;
+  email_footer_text?: string;
+  email_theme?: string; // 'default', 'minimal', 'corporate'
+  /**
+   * Custom Domain
+   */
+  custom_domain?: string;
+  /**
+   * Legal
+   */
+  terms_url?: string;
+  privacy_url?: string;
 }
 /**
  * OrganizationRole represents the role of a user in an organization
@@ -45,6 +82,21 @@ export interface UserOrganization {
   created_at: any /* time.Time */;
 }
 /**
+ * CreateOrganization represents a new organization
+ */
+export interface CreateOrganization {
+  name: string;
+  description: string;
+}
+/**
+ * UpdateOrganization represents a change of an organization: a missing field stays as it is
+ */
+export interface UpdateOrganization {
+  name?: string;
+  description?: string;
+  locale?: string;
+}
+/**
  * OrganizationMember represents a member of an organization
  */
 export interface OrganizationMember {
@@ -54,6 +106,9 @@ export interface OrganizationMember {
   role: OrganizationRole;
   joined_at: any /* time.Time */;
   updated_at: any /* time.Time */;
+  /**
+   * Extended fields (not in DB, populated from joins)
+   */
   email?: string;
   first_name?: string;
   last_name?: string;
@@ -194,15 +249,26 @@ export interface OAuthCallback {
 }
 
 //////////
-// source: sign.go
+// source: email_template.go
 
 /**
- * Sign is ...
+ * EmailTemplate is the text of an email in one language.
  */
-export interface Sign {
-  error?: string;
-  file_name?: string;
-  file_name_signed?: string;
+export interface EmailTemplate {
+  name: string; // base, invitation, ... see internal/mail
+  locale: string; // language code (en, ru, es, fr, de, it, pt)
+  subject?: string; // empty for the frame, and if the built-in one is used
+  content: string;
+  custom: boolean; // written by the organization
+  editable: boolean; // the organization can write it
+  updated_at?: any /* time.Time */; // of a custom one
+}
+/**
+ * EmailTemplateRequest is the text that replaces the built-in one.
+ */
+export interface EmailTemplateRequest {
+  subject: string;
+  content: string;
 }
 
 //////////
@@ -220,6 +286,14 @@ export interface TemplateSettings {
   reminder_days?: number /* int */[]; // [1, 3, 7] - reminders after N days
 }
 /**
+ * Translation represents template translations for different locales
+ */
+export interface Translation {
+  name: string;
+  description?: string;
+  fields?: { [key: string]: string }; // field_id -> translated label
+}
+/**
  * Template is ...
  */
 export interface Template {
@@ -231,21 +305,22 @@ export interface Template {
   description?: string;
   source?: string;
   author?: Author;
-  submitters: Submitter[];
-  // Only in the list of templates, which has no submitters.
+  /**
+   * SubmitterCount is only in the list of templates.
+   */
   submitter_count?: number /* int */;
   /**
    * UsageCount is how many documents were made from the template. It is only in the list too.
    */
   usage_count?: number /* int */;
-  fields: Field[];
-  schema: Schema[];
   documents: Document[];
   settings?: TemplateSettings;
   category?: string;
   tags?: string[];
   is_favorite: boolean;
   preview_image_id?: string;
+  default_locale?: string;
+  translations?: { [key: string]: Translation }; // locale -> Translation
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
   archived_at?: any /* time.Time */;
@@ -260,89 +335,145 @@ export interface Author {
   email: string;
 }
 /**
- * SubmitterStatus represents signer status
- */
-export type SubmitterStatus = string;
-/**
- * Submitter represents document signer
- */
-export interface Submitter {
-  id: string;
-  name: string;
-  email: string;
-  phone?: string;
-  slug: string; // unique signing link
-  status: SubmitterStatus;
-  submission_id: string;
-  order: number /* int */; // signing order for sequential mode
-  completed_at?: any /* time.Time */;
-  declined_at?: any /* time.Time */;
-  sent_at?: any /* time.Time */;
-  opened_at?: any /* time.Time */;
-  metadata?: { [key: string]: any };
-  created_at: any /* time.Time */;
-  updated_at: any /* time.Time */;
-}
-/**
  * FieldType represents field type in template
  */
 export type FieldType = string;
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeSignature: FieldType = "signature";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeInitials: FieldType = "initials";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeDate: FieldType = "date";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeText: FieldType = "text";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeNumber: FieldType = "number";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeCheckbox: FieldType = "checkbox";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeRadio: FieldType = "radio";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeSelect: FieldType = "select";
 /**
- * 14 field types for document templates
+ * FieldTypeMultiple is the editor's multi-choice type ("multiple");
+ * FieldTypeMultiSelect is kept for backward compatibility with older templates.
+ */
+export const FieldTypeMultiple: FieldType = "multiple";
+/**
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeMultiSelect: FieldType = "multi_select";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeFile: FieldType = "file";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeImage: FieldType = "image";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeCells: FieldType = "cells";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypeStamp: FieldType = "stamp";
 /**
- * 14 field types for document templates
+ * Field types for document templates (DocuSeal-compatible set).
  */
 export const FieldTypePayment: FieldType = "payment";
+/**
+ * Field types for document templates (DocuSeal-compatible set).
+ */
+export const FieldTypePhone: FieldType = "phone";
+/**
+ * ConditionOperator represents comparison operator
+ */
+export type ConditionOperator = string;
+export const ConditionEquals: ConditionOperator = "equals";
+export const ConditionNotEquals: ConditionOperator = "not_equals";
+export const ConditionContains: ConditionOperator = "contains";
+export const ConditionNotContains: ConditionOperator = "not_contains";
+export const ConditionGreaterThan: ConditionOperator = "greater_than";
+export const ConditionLessThan: ConditionOperator = "less_than";
+export const ConditionIsEmpty: ConditionOperator = "is_empty";
+export const ConditionIsNotEmpty: ConditionOperator = "is_not_empty";
+/**
+ * ConditionAction represents action to take when condition is met
+ */
+export type ConditionAction = string;
+export const ActionShow: ConditionAction = "show";
+export const ActionHide: ConditionAction = "hide";
+export const ActionRequire: ConditionAction = "require";
+export const ActionDisable: ConditionAction = "disable";
+/**
+ * LogicOperator for combining multiple conditions
+ */
+export type LogicOperator = string;
+export const LogicAND: LogicOperator = "AND";
+export const LogicOR: LogicOperator = "OR";
+/**
+ * FieldCondition single condition rule
+ */
+export interface FieldCondition {
+  field_id: string; // target field to check
+  operator: ConditionOperator;
+  value: any; // value to compare against
+}
+/**
+ * FieldConditionGroup allows AND/OR logic
+ */
+export interface FieldConditionGroup {
+  logic: LogicOperator; // AND or OR
+  conditions: FieldCondition[];
+  action: ConditionAction;
+}
+/**
+ * FieldPreferences holds field display/format preferences (DocuSeal-aligned).
+ */
+export interface FieldPreferences {
+  format?: string; // date/number format
+  align?: string; // left, center, right
+  font?: string;
+  font_type?: string; // bold, italic, bold_italic
+  font_size?: number /* int */;
+  valign?: string; // top, center, bottom
+  color?: string;
+  price?: number /* float64 */;
+  currency?: string;
+  with_logo?: boolean;
+  with_signature_id?: boolean;
+  reasons?: string[];
+  reason_field_uuid?: string;
+  method?: string;
+}
+/**
+ * FieldValidation holds structured validation rules.
+ */
+export interface FieldValidation {
+  pattern?: string;
+  message?: string;
+  min?: number /* float64 */;
+  max?: number /* float64 */;
+  step?: string;
+}
 /**
  * Field is ...
  */
@@ -350,13 +481,32 @@ export interface Field {
   id: string;
   submitter_id: string;
   name: string;
+  label?: string;
+  title?: string;
+  description?: string;
   type: FieldType;
   required: boolean;
-  default_value?: string;
-  options?: string[]; // for select, radio
-  validation?: string;
+  readonly?: boolean;
+  default_value?: any;
+  options?: FieldOptions;
+  validation?: FieldValidation;
+  preferences?: FieldPreferences;
+  translations?: { [key: string]: string };
+  condition_groups?: FieldConditionGroup[];
   areas?: (Areas | undefined)[];
 }
+/**
+ * FieldOption represents a selectable option for select/radio/multiple fields.
+ */
+export interface FieldOption {
+  id: string;
+  value: string;
+}
+/**
+ * FieldOptions is a slice with backward-compatible JSON parsing.
+ * Historically, options were stored as []string. The editor uses []{id,value}.
+ */
+export type FieldOptions = FieldOption[];
 /**
  * Areas is ...
  */
@@ -366,14 +516,10 @@ export interface Areas {
   x: number /* float64 */;
   y: number /* float64 */;
   w: number /* float64 */;
-  z: number /* float64 */;
-}
-/**
- * Schema is ...
- */
-export interface Schema {
-  attachment_id: string;
-  name: string;
+  h: number /* float64 */;
+  cell_w?: number /* float64 */;
+  cell_count?: number /* int */;
+  option_id?: string;
 }
 /**
  * Document is ...
@@ -407,7 +553,7 @@ export interface Annotations {
   x: number /* float64 */;
   y: number /* float64 */;
   w: number /* float64 */;
-  z: number /* float64 */;
+  h: number /* float64 */;
 }
 /**
  * PreviewImages is ...
@@ -416,9 +562,8 @@ export interface PreviewImages {
   id: string;
   metadata: ImgMetadata;
   filename: string;
-  /** Ready addresses of the preview and of the thumbnail. They hold for one to two hours. */
-  url: string;
-  thumb_url: string;
+  url: string; // ready addresses of the preview and of the thumbnail,
+  thumb_url: string; // which hold for one to two hours
 }
 /**
  * ImgMetadata is ...
@@ -486,6 +631,14 @@ export interface ProfileOrganization {
   role: OrganizationRole; // of the user
   personal: boolean; // the personal one of the user
   timezone: string; // a deadline ends with the day there
+}
+/**
+ * UpdateProfile represents a change of the own profile: a missing field stays as it is
+ */
+export interface UpdateProfile {
+  first_name?: string;
+  last_name?: string;
+  locale?: string;
 }
 
 //////////

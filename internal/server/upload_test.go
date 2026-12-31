@@ -95,8 +95,8 @@ func TestTemplate_RemovedPageComesBack(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	id, _ := app.upload(t, user, testpdf.Build(testpdf.Page{W: 612, H: 792}, testpdf.Page{W: 792, H: 612}))
-	pages := app.template(t, user, id).Schema
-	first, second := pages[0].AttachmentID, pages[1].AttachmentID
+	pages := app.template(t, user, id).Content.Pages
+	first, second := pages[0].FileID, pages[1].FileID
 	documents := func() (ids []string) {
 		for _, document := range app.template(t, user, id).Documents {
 			ids = append(ids, document.ID)

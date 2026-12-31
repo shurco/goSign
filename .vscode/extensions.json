@@ -5,7 +5,6 @@
     "svelte.svelte-vscode",
     "esbenp.prettier-vscode",
     "dbaeumer.vscode-eslint",
-    "bradlc.vscode-tailwindcss",
     "foxundermoon.shell-format"
   ]
 }

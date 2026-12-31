@@ -34,7 +34,7 @@ func NewTemplateHandler(templateQueries *queries.TemplateQueries, importer *pdfi
 // @Tags templates
 // @Produce json
 // @Param id path string true "Template ID"
-// @Success 200 {object} queries.StoredTemplate "content and revision; schema, fields and submitters are the same form in the old shape"
+// @Success 200 {object} queries.StoredTemplate "content and revision"
 // @Failure 404 {object} map[string]any
 // @Router /v1/templates/{id} [get]
 func (h *TemplateHandler) Get(c fiber.Ctx) error {

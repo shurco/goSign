@@ -27,8 +27,8 @@ func (b bench) pages(templateID string) []queries.File {
 	b.t.Helper()
 
 	var ids []string
-	for _, p := range b.template(templateID).Schema {
-		ids = append(ids, p.AttachmentID)
+	for _, p := range b.template(templateID).Content.Pages {
+		ids = append(ids, p.FileID)
 	}
 	found, err := queries.NewFileQueries(b.pool).Pages(b.t.Context(), org, ids)
 	if err != nil {
@@ -72,7 +72,7 @@ func TestImport_XrefStream(t *testing.T) {
 
 	template := b.create(data)
 
-	stored, _, err := b.importer.store.Open(t.Context(), org, template.Schema[0].AttachmentID)
+	stored, _, err := b.importer.store.Open(t.Context(), org, template.Content.Pages[0].FileID)
 	if err != nil {
 		t.Fatalf("open the page: %v", err)
 	}
@@ -92,8 +92,8 @@ func TestImport_Sizes(t *testing.T) {
 		t.Fatalf("pages = %d, documents = %d, want 2", len(pages), len(template.Documents))
 	}
 	for i, want := range []testpdf.Page{letter, landscape} {
-		if pages[i].Width != want.W || pages[i].Height != want.H || template.Schema[i].Name != fmt.Sprintf("page_%d", i+1) {
-			t.Errorf("page %d: %g x %g %q, want %g x %g", i+1, pages[i].Width, pages[i].Height, template.Schema[i].Name, want.W, want.H)
+		if pages[i].Width != want.W || pages[i].Height != want.H || template.Content.Pages[i].Name != fmt.Sprintf("page_%d", i+1) {
+			t.Errorf("page %d: %g x %g %q, want %g x %g", i+1, pages[i].Width, pages[i].Height, template.Content.Pages[i].Name, want.W, want.H)
 		}
 		preview := template.Documents[i].PreviewImages[0].Metadata
 		if math.Abs(float64(preview.Width)-want.W*150/72) > 2 || math.Abs(float64(preview.Height)-want.H*150/72) > 2 {
@@ -168,7 +168,7 @@ func TestImport_AppendAtOnce(t *testing.T) {
 	release()
 	wg.Wait()
 
-	if got := b.template(template.ID).Schema; len(got) != 3 || got[0] != template.Schema[0] {
+	if got := b.template(template.ID).Content.Pages; len(got) != 3 || got[0] != template.Content.Pages[0] {
 		t.Errorf("schema = %+v, want the first page and two more", got)
 	}
 }
@@ -313,7 +313,7 @@ func TestImport_TemplateLimit(t *testing.T) {
 	}
 
 	// The pages of the template are already as large as all may be together.
-	b.exec(`UPDATE file SET size = $2 WHERE id = $1`, template.Schema[0].AttachmentID, files.MaxPagesSize)
+	b.exec(`UPDATE file SET size = $2 WHERE id = $1`, template.Content.Pages[0].FileID, files.MaxPagesSize)
 	refused("size", "pdf_too_large")
 
 	full := template.Content
@@ -327,7 +327,7 @@ func TestImport_TemplateLimit(t *testing.T) {
 	if err := more(false); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
-	if got := b.template(template.ID).Schema; len(got) != 1 {
+	if got := b.template(template.ID).Content.Pages; len(got) != 1 {
 		t.Errorf("schema = %+v, want only the new page", got)
 	}
 }

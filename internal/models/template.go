@@ -26,21 +26,18 @@ type Translation struct {
 
 // Template is ...
 type Template struct {
-	ID             string      `json:"id"`
-	FolderID       string      `json:"folder_id"`
-	OrganizationID string      `json:"organization_id,omitempty"`
-	Slug           string      `json:"slug"`
-	Name           string      `json:"name"`
-	Description    string      `json:"description,omitempty"`
-	Source         string      `json:"source,omitempty"`
-	Author         *Author     `json:"author,omitempty"`
-	Submitters     []Submitter `json:"submitters"`
-	// SubmitterCount is only in the list of templates, which has no Submitters.
+	ID             string  `json:"id"`
+	FolderID       string  `json:"folder_id"`
+	OrganizationID string  `json:"organization_id,omitempty"`
+	Slug           string  `json:"slug"`
+	Name           string  `json:"name"`
+	Description    string  `json:"description,omitempty"`
+	Source         string  `json:"source,omitempty"`
+	Author         *Author `json:"author,omitempty"`
+	// SubmitterCount is only in the list of templates.
 	SubmitterCount int `json:"submitter_count,omitempty"`
 	// UsageCount is how many documents were made from the template. It is only in the list too.
 	UsageCount     *int                   `json:"usage_count,omitempty"`
-	Fields         []Field                `json:"fields"`
-	Schema         []Schema               `json:"schema"`
 	Documents      []Document             `json:"documents"`
 	Settings       *TemplateSettings      `json:"settings,omitempty"`
 	Category       string                 `json:"category,omitempty"`
@@ -60,28 +57,6 @@ type Author struct {
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
 	Email     string `json:"email"`
-}
-
-// SubmitterStatus represents signer status
-type SubmitterStatus string
-
-// Submitter represents document signer
-type Submitter struct {
-	ID           string          `json:"id"`
-	Name         string          `json:"name"`
-	Email        string          `json:"email"`
-	Phone        string          `json:"phone,omitempty"`
-	Slug         string          `json:"slug"` // unique signing link
-	Status       SubmitterStatus `json:"status"`
-	SubmissionID string          `json:"submission_id"`
-	Order        int             `json:"order"` // signing order for sequential mode
-	CompletedAt  *time.Time      `json:"completed_at,omitempty"`
-	DeclinedAt   *time.Time      `json:"declined_at,omitempty"`
-	SentAt       *time.Time      `json:"sent_at,omitempty"`
-	OpenedAt     *time.Time      `json:"opened_at,omitempty"`
-	Metadata     map[string]any  `json:"metadata,omitempty"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
 }
 
 // FieldType represents field type in template
@@ -351,12 +326,6 @@ func (a *Areas) UnmarshalJSON(b []byte) error {
 	}
 
 	return nil
-}
-
-// Schema is ...
-type Schema struct {
-	AttachmentID string `json:"attachment_id"`
-	Name         string `json:"name"`
 }
 
 // Document is ...

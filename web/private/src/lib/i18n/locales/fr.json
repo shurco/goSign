@@ -8,8 +8,7 @@
     "loading": "Chargement...",
     "close": "Fermer",
     "back": "Retour",
-    "optional": "Optionnel",
-    "download": "Télécharger"
+    "optional": "Optionnel"
   },
   "ui": {
     "show": "Afficher",
@@ -25,16 +24,6 @@
   },
   "toast": {
     "undo": "Annuler"
-  },
-  "status": {
-    "draft": "Brouillon",
-    "pending": "En attente",
-    "in_progress": "En cours",
-    "opened": "Ouvert",
-    "completed": "Signé",
-    "declined": "Refusé",
-    "expired": "Expiré",
-    "cancelled": "Annulé"
   },
   "shell": {
     "skip": "Aller au contenu",
@@ -138,15 +127,6 @@
     "emailTaken": "Un compte avec cette adresse existe déjà."
   },
   "fields": {},
-  "signing": {
-    "progress": "Progression",
-    "signer": "Signataire",
-    "copyAllLinks": "Copier tous les liens",
-    "copyLink": "Copier le lien",
-    "links": "Liens de signature",
-    "linksTitleWithTemplate": "Liens de signature — {template}",
-    "sendEachLinkHint": "Envoyez chaque lien au signataire correspondant par le canal de votre choix."
-  },
   "docs": {
     "title": "Documents",
     "groupsLabel": "Quels documents",
@@ -275,39 +255,6 @@
       "viewer": "Vous êtes observateur dans {organization}. Le premier document envoyé par vos collègues apparaîtra ici."
     }
   },
-  "signingMode": {
-    "title": "Mode de signature",
-    "parallel": "Parallèle",
-    "parallelTitle": "Signature parallèle",
-    "parallelDescription": "Tous les signataires reçoivent l'invitation en même temps et peuvent signer dans n'importe quel ordre.",
-    "sequential": "Séquentiel",
-    "sequentialTitle": "Signature séquentielle",
-    "sequentialDescription": "Les signataires signent un par un. Chacun reçoit l'invitation uniquement après la signature de la personne précédente.",
-    "orderTitle": "Ordre de signature séquentielle",
-    "orderHint": "Les signataires signeront dans l'ordre indiqué ci-dessous. Glissez-déposez pour réordonner.",
-    "signingOrder": "Ordre de signature"
-  },
-  "submissions": {
-    "title": "Documents",
-    "create": "Créer un document",
-    "status": "Statut",
-    "created": "Créé",
-    "newSubmission": "Nouveau document",
-    "searchSubmissions": "Rechercher des documents...",
-    "template": "Modèle",
-    "selectTemplate": "Sélectionner un modèle",
-    "createDescription": "Choisissez un modèle et saisissez les informations des signataires pour créer des liens de signature.",
-    "description": "Gérez et suivez tous vos documents",
-    "invalidTemplateSubmitters": "Les signataires du modèle ne sont pas configurés correctement",
-    "saveFailed": "Échec de l'enregistrement du document",
-    "selectTemplateRequired": "Veuillez sélectionner un modèle",
-    "signerEmail": "E-mail",
-    "signerName": "Nom",
-    "signerPhone": "Téléphone",
-    "signers": "Signataires",
-    "signersHint": "Le nombre de signataires est déterminé par le modèle sélectionné.",
-    "signersOrderDragHint": "En mode séquentiel, vous pouvez faire glisser les cartes des signataires pour définir l'ordre de signature."
-  },
   "library": {
     "new": "Nouveau modèle",
     "newShort": "Nouveau",
@@ -352,11 +299,6 @@
     "emptyFolder": "Ouvrez un modèle et choisissez ce dossier.",
     "emptyAll": "Aucun modèle pour l’instant",
     "emptyAllHint": "Importez un PDF, il deviendra votre premier modèle."
-  },
-  "submissionStatus": {
-    "signers": {
-      "openLink": "Ouvrir"
-    }
   },
   "settings": {},
   "prefs": {

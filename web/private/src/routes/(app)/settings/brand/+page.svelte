@@ -140,6 +140,7 @@
   }
   .label {
     margin-bottom: 4px;
+    padding: 6px 0;
     font-weight: 600;
   }
   .logo {

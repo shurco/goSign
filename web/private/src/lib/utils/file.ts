@@ -53,17 +53,6 @@ export function alertUploadWarnings(warnings: string[] | undefined): void {
   }
 }
 
-/**
- * Open a Blob in a new tab/window.
- * Useful for authenticated fetch flows (blob URLs keep auth out of the URL).
- */
-export function openBlobInNewTab(blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank", "noopener,noreferrer");
-  // Revoke later to avoid breaking viewers that load progressively.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 /** A file of the server, null if it refuses: the bar tells why. Binary, so not the JSON helpers. */
 async function fetchFile(path: string, type = "application/pdf"): Promise<Blob | null> {
   try {
@@ -77,18 +66,6 @@ async function fetchFile(path: string, type = "application/pdf"): Promise<Blob |
     console.error("Failed to load a file:", e);
     toastError(e);
     return null;
-  }
-}
-
-/** Open the completed (signed) PDF of a submission in a new tab. */
-export async function openCompletedDocument(submissionId: string): Promise<void> {
-  const id = String(submissionId || "");
-  if (!id) {
-    return;
-  }
-  const pdf = await fetchFile(`/signing-links/${encodeURIComponent(id)}/document`);
-  if (pdf) {
-    openBlobInNewTab(pdf);
   }
 }
 
