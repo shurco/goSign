@@ -92,3 +92,36 @@ describe("the size of a new field", () => {
     expect(sizeAfter(selection)).toEqual({ w: 0.4, h: 0.06 });
   });
 });
+
+describe("a click without a type when there is a checkbox", () => {
+  const withBox = () => {
+    const made = setup();
+    made.editor.reset(form([field("box", "checkbox", { places: [place({ w: 0.05, h: 0.03 })] }), field("name")]));
+    return made;
+  };
+  const boxes = ({ editor }: Setup) => editor.form.fields.filter((item) => item.type === "checkbox");
+
+  it("makes a new one of the same size, three times in a row", () => {
+    const made = withBox();
+    for (const x of [0.3, 0.5, 0.7]) {
+      made.placing.stroke(page, { x, y: 0.5 }, { x, y: 0.5 });
+    }
+    expect(boxes(made)).toHaveLength(4);
+    expect(boxes(made).at(-1)!.places[0]).toMatchObject({ w: 0.05, h: 0.03, x: 0.675 });
+    expect(made.editor.selection).toEqual([boxes(made).at(-1)!.id]);
+  });
+
+  it.each([[["name"]], [["name", "box"]]])("only deselects with %j selected", (selection) => {
+    const made = withBox();
+    made.editor.select(selection);
+    made.placing.stroke(page, at, at);
+    expect(made.editor.form.fields).toHaveLength(2);
+    expect(made.editor.selection).toEqual([]);
+  });
+
+  it("makes nothing for a finger", () => {
+    const made = withBox();
+    made.placing.stroke(page, at, at, false, true);
+    expect(made.editor.form.fields).toHaveLength(2);
+  });
+});

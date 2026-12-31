@@ -81,19 +81,36 @@ export function createPlacing(editor: Editor, screen: Screen) {
     drop(screen.armed!, page, point, keep, screen.armedField);
   }
 
+  /** Many checkboxes are put one after another: with one on a page, a click makes the next. */
+  function repeatsCheckbox(): boolean {
+    const { form, selection } = editor;
+    const alone = selection.length === 1 && form.fields.find((field) => field.id === selection[0])?.type === "checkbox";
+    const any = form.fields.some((field) => field.type === "checkbox" && field.places.length);
+    return !screen.narrow && any && (!selection.length || alone);
+  }
+
+  /** A press without a drag on an empty part of a page. */
+  function click(page: PageTarget, point: Point, keep: boolean, finger: boolean): void {
+    if (screen.armed) {
+      dropArmed(page, point, keep);
+    } else if (!finger && repeatsCheckbox()) {
+      drop("checkbox", page, point);
+    } else {
+      editor.select([]);
+    }
+  }
+
   return {
     drop,
     dropArmed,
     /** A press and release on an empty part of a page: a click or a drawn frame. */
-    stroke(page: PageTarget, start: Point, end: Point, keep = false): void {
+    stroke(page: PageTarget, start: Point, end: Point, keep = false, finger = false): void {
       const rect = rectBetween(start, end);
       if (!isClick(rect)) {
         const type = screen.armed ?? (rect.w < CHECKBOX_FRAME ? "checkbox" : "text");
         place(type, page.id, clampRect(rect), keep, screen.armedField);
-      } else if (screen.armed) {
-        dropArmed(page, end, keep);
       } else {
-        editor.select([]);
+        click(page, end, keep, finger);
       }
     },
     /** A field that stands on no page, for example a file, which is not printed. */

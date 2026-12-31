@@ -63,7 +63,7 @@ function pagePress(context: Context, down: PointerEvent, page: HTMLElement): Pre
         placing.stroke(targetOf(context, page), start, pointOf(event, page), event.shiftKey);
       } else if (travelled(from, event) < TAP_PX) {
         const point = pointOf(event, page);
-        placing.stroke(targetOf(context, page), point, point);
+        placing.stroke(targetOf(context, page), point, point, false, true);
       }
     }
   };
