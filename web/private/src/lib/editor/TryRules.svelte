@@ -1,6 +1,7 @@
 <!-- The document with answers to try: what the rules hide, ask for or lock -->
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
+  import { openModal } from "./dialog";
   import { initialValues } from "@/portal/answers";
   import Button from "@/ui/Button.svelte";
   import FieldBox from "./FieldBox.svelte";
@@ -17,14 +18,9 @@
   let answers = $state<Answers>(Object.assign({}, ...form.roles.map((role) => initialValues(form, role.id))));
   const sources = $derived(new Set(form.fields.flatMap(dependsOn)));
   const states = $derived(fieldStates(form.fields, answers));
-
-  function open(dialog: HTMLDialogElement) {
-    dialog.showModal();
-    return () => dialog.close();
-  }
 </script>
 
-<dialog class="ui" {@attach open} {onclose} aria-label={t("layout.rule.try")}>
+<dialog class="ui" {@attach openModal} {onclose} aria-label={t("layout.rule.try")}>
   <div class="answers">
     <Button kind="small" onclick={onclose}>{t("common.close")}</Button>
     <p>{t("layout.rule.tryHint")}</p>

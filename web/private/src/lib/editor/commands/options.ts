@@ -1,7 +1,7 @@
 // Commands over the options of a field. A condition compares with the label of an option, so a
 // renamed option takes the conditions about it along.
 import type { Condition, Field, Form, Option } from "../form";
-import { mapFields, updateField, type Command } from "./fields";
+import { mapFields, updateField, withField, type Command } from "./fields";
 import { newOption } from "./factory";
 
 export const OPTION_LIMIT = 500;
@@ -52,13 +52,6 @@ function setOptions(form: Form, field: Field, options: Option[]): Form {
         : "",
     places: field.places.filter((place) => !place.option_id || ids.has(place.option_id))
   })(form);
-}
-
-function withField(fieldId: string, change: (form: Form, field: Field) => Form): Command {
-  return (form) => {
-    const field = form.fields.find((candidate) => candidate.id === fieldId);
-    return field ? change(form, field) : form;
-  };
 }
 
 /** Adds options after the given one, or at the end. */

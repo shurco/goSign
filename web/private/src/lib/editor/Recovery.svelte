@@ -1,6 +1,7 @@
 <!-- A copy from this browser to bring back, and changes of somebody else -->
 <script lang="ts">
   import { getLocale, t } from "@/i18n/index.svelte";
+  import { openModal } from "./dialog";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import type { Session } from "./session.svelte";
@@ -14,11 +15,6 @@
     busy = true;
     await action();
     busy = false;
-  }
-
-  function open(dialog: HTMLDialogElement) {
-    dialog.showModal();
-    return () => dialog.close();
   }
 </script>
 
@@ -34,7 +30,7 @@
 
 {#if session.autosave.state === "conflict"}
   <!-- Escape does not answer: one of the two has to be chosen -->
-  <dialog class="ui" {@attach open} oncancel={(event) => event.preventDefault()} aria-labelledby="conflict-title">
+  <dialog class="ui" {@attach openModal} oncancel={(event) => event.preventDefault()} aria-labelledby="conflict-title">
     <h2 id="conflict-title">{t("layout.save.conflictTitle")}</h2>
     <p>{t("layout.save.conflictText")}</p>
     {#if session.problem}<p role="alert">{session.problem}</p>{/if}
