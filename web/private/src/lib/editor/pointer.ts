@@ -72,6 +72,29 @@ function pagePress(context: Context, down: PointerEvent, page: HTMLElement): Pre
   };
 }
 
+/** With a type chosen, a drag that begins on a field draws its frame all the same; a click selects. */
+function drawOver(context: Context, down: PointerEvent, page: HTMLElement, ref: PlaceRef): Press {
+  const draw = pagePress(context, down, page);
+  const from = { x: down.clientX, y: down.clientY };
+  let dragging = false;
+  return {
+    move(event) {
+      dragging ||= travelled(from, event) >= DRAG_PX;
+      if (dragging) {
+        draw.move(event);
+      }
+    },
+    end(event) {
+      if (dragging) {
+        draw.end(event);
+      } else {
+        context.screen.pressed = ref;
+        context.editor.select([ref.fieldId]);
+      }
+    }
+  };
+}
+
 /** A move of the grabbed places or a resize of one of them. Nothing changes before the release. */
 function dragPress(context: Context, down: PointerEvent, grabs: Grab[], resize: boolean, tap?: () => void): Press {
   const { editor, screen } = context;
@@ -164,11 +187,15 @@ function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef): Press 
       }
     };
   }
+  const node = down.target as Element;
+  const handle = node.closest("[data-resize], [data-cells]");
+  if (screen.armed && !handle && down.pointerType !== "touch" && !screen.narrow) {
+    return drawOver(context, down, pageElement(node)!, ref);
+  }
   screen.pressed = ref;
   if (!selected) {
     editor.select([ref.fieldId]);
   }
-  const node = down.target as Element;
   if (node.closest("[data-cells]")) {
     return cellsPress(context, down, ref);
   }
