@@ -67,3 +67,32 @@ func TestFiber_CompressedBody(t *testing.T) {
 		}
 	}
 }
+
+// The library unpacks by the first Content-Encoding header only, so the check may read that one only. A new
+// version of it must not change this unnoticed.
+func TestFiber_CompressedBody_RepeatedHeader(t *testing.T) {
+	logger := zerolog.Nop()
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	Fiber(app, &logging.Logger{Logger: &logger}, &config.Config{})
+	var read []byte
+	app.Post("/any", func(c fiber.Ctx) error {
+		read = bytes.Clone(c.Body())
+		return nil
+	})
+
+	var zipped bytes.Buffer
+	w := gzip.NewWriter(&zipped)
+	_, _ = w.Write([]byte(`{}`))
+	_ = w.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/any", bytes.NewReader(zipped.Bytes()))
+	req.Header.Add("content-encoding", "identity")
+	req.Header.Add("content-encoding", "gzip")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || !bytes.Equal(read, zipped.Bytes()) {
+		t.Errorf("status = %d, body = %q, want the packed bytes as they came", resp.StatusCode, read)
+	}
+}

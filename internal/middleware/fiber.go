@@ -93,8 +93,7 @@ func refuseBrokenText(c fiber.Ctx) error {
 }
 
 // hasUnparsedBody is false where c.Body() does harm. The server has already parsed a form of a
-// known length, and c.Body() builds it again in memory. Without a body, c.Body() still answers 415
-// to an unknown Content-Encoding.
+// known length, and c.Body() builds it again in memory.
 func hasUnparsedBody(c fiber.Ctx) bool {
 	header := &c.Request().Header
 	length := header.ContentLength() // -1: in chunks
