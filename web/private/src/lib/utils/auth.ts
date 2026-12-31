@@ -12,6 +12,13 @@ export function setAuthNavigate(navigate: (path: string) => void | Promise<void>
   navigateFn = navigate;
 }
 
+let beforeLeaveFn: (() => Promise<void>) | null = null;
+
+/** Register what has to reach the server while the tab still has its session and organization. */
+export function setBeforeLeave(send: () => Promise<void>): void {
+  beforeLeaveFn = send;
+}
+
 /**
  * Check if current path is an auth page
  */
@@ -137,6 +144,9 @@ export function clearAdminCache(): void {
 }
 
 export async function logout(): Promise<void> {
+  if (beforeLeaveFn) {
+    await beforeLeaveFn();
+  }
   const refreshToken = localStorage.getItem("refresh_token");
   if (refreshToken) {
     revokeRefreshToken(refreshToken);
@@ -399,6 +409,9 @@ async function openOrganization(organizationId: string): Promise<boolean> {
  * @returns false if the organization has not been switched
  */
 export async function switchOrganization(organizationId: string): Promise<boolean> {
+  if (beforeLeaveFn) {
+    await beforeLeaveFn();
+  }
   const opened = await openOrganization(organizationId);
   if (opened) {
     window.location.reload();

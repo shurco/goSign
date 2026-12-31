@@ -5,6 +5,7 @@
   import { beforeNavigate, afterNavigate, goto, onNavigate } from "$app/navigation";
   import { getLocale } from "@/i18n/index.svelte";
   import { sessionChanged, setAuthNavigate } from "@/utils/auth";
+  import ToastBar from "@/ui/ToastBar.svelte";
   import "@/assets/app.css";
   import "@/ui/base.css";
 
@@ -47,3 +48,4 @@
 />
 
 {@render children?.()}
+<ToastBar />
