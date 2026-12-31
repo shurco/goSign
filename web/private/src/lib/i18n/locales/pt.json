@@ -1395,6 +1395,7 @@
     "failed": "Não foi possível abrir o documento",
     "tryAgain": "Tentar novamente",
     "review": {
+      "change": "Alterar",
       "title": "Tudo certo?",
       "signature": "Assinatura",
       "sign": "Assinar o documento",

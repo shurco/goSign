@@ -1395,6 +1395,7 @@
     "failed": "Impossible d’ouvrir le document",
     "tryAgain": "Réessayer",
     "review": {
+      "change": "Modifier",
       "title": "Tout est correct ?",
       "signature": "Signature",
       "sign": "Signer le document",

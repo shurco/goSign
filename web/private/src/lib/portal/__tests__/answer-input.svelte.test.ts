@@ -1,8 +1,9 @@
+import { flushSync } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
 import { field, form } from "./form";
 import * as router from "./history.svelte";
-import { close, open, tap } from "./page";
+import { close, open, tap, type } from "./page";
 
 vi.mock("$app/navigation", () => import("./history.svelte"));
 vi.mock("$app/state", async () => ({ page: (await import("./history.svelte")).screen }));
@@ -44,4 +45,14 @@ it("does not go on by a key that is held down", async () => {
   const held = new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
   input().dispatchEvent(held);
   expect(held.defaultPrevented).toBe(true);
+});
+
+it("says on the review which answers can be changed", async () => {
+  await open();
+  await tap("Start");
+  type("Berlin");
+  await tap("Next");
+  flushSync();
+  const rows = [...document.querySelectorAll("li .row")].map((row) => row.textContent!.includes("Change"));
+  expect(rows).toEqual([true, false]);
 });

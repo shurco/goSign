@@ -79,6 +79,7 @@
         {#if asked(field)}
           <button type="button" class="row" onclick={() => portal.go({ step: field.id })}>
             {@render row(field)}
+            <span class="change">{t("portal.review.change")}</span>
           </button>
         {:else}
           <div class="row">{@render row(field)}</div>
@@ -122,7 +123,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 4px 12px;
     box-sizing: border-box;
     width: 100%;
@@ -137,6 +137,13 @@
   }
   button {
     cursor: pointer;
+  }
+  .row > :nth-child(2) {
+    margin-left: auto;
+  }
+  .change {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   strong {
     min-width: 0;
