@@ -1211,8 +1211,7 @@
         "itself": "this field",
         "cycle": "depends on this field",
         "later": "its signer signs later"
-      },
-      "datesNotCompared": "The server does not compare dates yet: this condition never holds."
+      }
     },
     "moved": "Field moved",
     "resized": "Field resized",

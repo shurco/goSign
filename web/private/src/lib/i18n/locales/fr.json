@@ -1223,8 +1223,7 @@
         "itself": "ce champ",
         "cycle": "dépend de ce champ",
         "later": "son signataire signe plus tard"
-      },
-      "datesNotCompared": "Le serveur ne compare pas encore les dates : cette condition n’est jamais remplie."
+      }
     },
     "moved": "Champ déplacé",
     "resized": "Champ redimensionné",

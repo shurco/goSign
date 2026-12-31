@@ -1223,8 +1223,7 @@
         "itself": "este campo",
         "cycle": "depende deste campo",
         "later": "o signatário dele assina depois"
-      },
-      "datesNotCompared": "O servidor ainda não compara datas: esta condição nunca se cumpre."
+      }
     },
     "moved": "Campo movido",
     "resized": "Campo redimensionado",
