@@ -159,7 +159,7 @@ it("follows the roles of a template that was changed in another tab and keeps th
 it("keeps the people on the way to the editor and back", async () => {
   await open();
   type(inputs("text")[0], "Ann");
-  button("Another signer")!.click();
+  button("Add a signer in the editor")!.click();
   await settle();
   expect(goto).toHaveBeenCalledWith("/templates/t1/edit");
 
@@ -230,6 +230,12 @@ it("says that there is no such draft", async () => {
   await settle();
 
   expect(document.querySelector("h1")?.textContent).toBe("There is no such page");
+});
+
+it("asks for the document before it asks for people", async () => {
+  await open("");
+
+  expect(document.querySelector("h1")?.textContent).toBe("What are we sending?");
 });
 
 it("fills the card with the sender", async () => {

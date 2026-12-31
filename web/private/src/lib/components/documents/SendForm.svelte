@@ -119,7 +119,8 @@
 
 <Band tone="lilac">
   <div class="head">
-    <h1>{t("send.title")}</h1>
+    <!-- Without a document there are no signers to ask about yet -->
+    <h1>{steps.length ? t("send.title") : t("send.chooseTitle")}</h1>
     {#if steps.length}
       <div class="line">
         <InkLine {steps} size="band" label="" />
