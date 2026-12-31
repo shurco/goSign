@@ -43,11 +43,12 @@ const (
 	ReasonSigners        = "signers"         // the signers, their roles or their order are not the ones of the sending
 	ReasonValues         = "values"          // the answers are not the ones that were signed
 	ReasonConsent        = "consent"         // the consent is not the one that was given
+	ReasonFile           = "file"            // the finished file is not the one that was sealed, or only one of file and event is there
 	ReasonDocumentStatus = "document_status" // the state of the document does not follow from the events
 	ReasonSignerStatus   = "signer_status"   // the same for a signer
 )
 
-const bodyVersion = 1
+const bodyVersion = 2
 
 // body is the JSON of an event. A key that changes or goes needs a new version, because old
 // events stay.
@@ -60,6 +61,7 @@ type body struct {
 	Actor      actor           `json:"actor"`
 	SignerID   string          `json:"signer_id"`
 	IP         string          `json:"ip"`
+	Location   string          `json:"location"`
 	UserAgent  string          `json:"ua"`
 	Data       json.RawMessage `json:"data"`
 }
@@ -70,6 +72,7 @@ type actor struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	KeyID string `json:"key_id"` // of an API key. It stays here when the key is deleted
 }
 
 const (
@@ -100,7 +103,8 @@ type signedData struct {
 	Consent      acceptedConsent `json:"consent"`
 }
 
-// reasonData is the data of signer.declined, document.declined and document.voided.
+// reasonData is the data of signer.declined, document.declined, document.voided and
+// document.seal_failed.
 type reasonData struct {
 	Reason string `json:"reason"`
 }
@@ -132,12 +136,14 @@ func hashEvent(prev, body []byte) []byte {
 	return h.Sum(nil)
 }
 
-// VerifyChain checks the journal of a document, and the form, the answers and the states against
-// it. A broken chain is a report and not an error.
+// oneMoment lets all queries see the same moment, else a signature that comes meanwhile looks like a break.
+var oneMoment = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+
+// VerifyChain checks the journal of a document, and the form, the answers, the finished file and the
+// states against it. The bytes of the file are compared with its row whenever somebody opens it. A broken chain is a report and not an error.
 func (s *Service) VerifyChain(ctx context.Context, orgID, docID string) (ChainReport, error) {
 	var c chain
-	// All queries see the same moment, else a signature that comes meanwhile looks like a break.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
+	err := pgx.BeginTxFunc(ctx, s.pool, oneMoment, func(tx pgx.Tx) (err error) {
 		c, err = loadChain(ctx, tx, orgID, docID)
 		return err
 	})
@@ -159,6 +165,7 @@ type chain struct {
 	docID    string
 	status   string
 	snapshot digest
+	file     []byte // SHA-256 of the finished file, nil without one
 	signers  map[string]chainSigner
 	events   []chainEvent
 }
@@ -199,6 +206,9 @@ func (c chain) verify() ChainReport {
 		head = e.Hash
 	}
 
+	if now.sealed != (c.file != nil) {
+		return broken(len(c.events), ReasonFile)
+	}
 	if now.document != c.status {
 		return broken(len(c.events), ReasonDocumentStatus)
 	}
@@ -244,6 +254,11 @@ func (c chain) fault(e chainEvent, seq int, prev []byte) string {
 		}
 		if signer.consent == nil || *signer.consent != data.Consent {
 			return ReasonConsent
+		}
+	case EventDocumentSealed:
+		var data Sealed
+		if json.Unmarshal(b.Data, &data) != nil || data.SHA256 != hex.EncodeToString(c.file) {
+			return ReasonFile
 		}
 	}
 	return ""

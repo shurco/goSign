@@ -105,15 +105,21 @@ func (s *Service) change(ctx context.Context, do func(tx pgx.Tx) (*Document, err
 	return refusal
 }
 
-// finish closes a document with one of the events that end it. The entry has everything but the type
-// of the event.
+// finish closes a document with one of the events that end it, and lets the worker make the file of a
+// completed one. The entry has everything but the type of the event.
 func finish(ctx context.Context, tx pgx.Tx, doc *Document, event string, e entry) error {
 	doc.Status = effects[event].to
 	if err := markFinished(ctx, tx, doc.ID, doc.Status, e.At); err != nil {
 		return err
 	}
 	e.Type, e.SignerID = event, ""
-	return doc.record(ctx, tx, e)
+	if err := doc.record(ctx, tx, e); err != nil {
+		return err
+	}
+	if event != EventDocumentCompleted {
+		return nil
+	}
+	return enqueueSeal(ctx, tx, doc.ID)
 }
 
 // invite gives the turn to the signers of the current group who still wait. The entry has the

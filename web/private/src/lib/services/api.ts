@@ -35,9 +35,10 @@ export function extractErrorMessage(errorData: any, status: number): string {
   return errorData?.data?.error || errorData?.error || errorData?.message || `HTTP ${status}`;
 }
 
-/** What to tell about too many requests, and when to try again. Null for every other answer. */
+/** What to tell about too many requests or a busy server, and when to try again. Null for every other answer. */
 export function rateLimitText(response: Response): string | null {
-  if (response.status !== 429) {
+  const isBusy = response.status === 503 && response.headers.has("Retry-After");
+  if (response.status !== 429 && !isBusy) {
     return null;
   }
   const seconds = Number(response.headers.get("Retry-After")) || 60;
@@ -61,7 +62,8 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}):
 
   const config: RequestInit = {
     headers: {
-      "Content-Type": "application/json",
+      // The browser names a form itself, with its boundary.
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...options.headers
     },
     credentials: "include",
@@ -88,10 +90,11 @@ export async function apiGet<T = any>(endpoint: string): Promise<ApiResponse<T>>
   return apiRequest(endpoint, { method: "GET" });
 }
 
+/** data is sent as JSON, a FormData as it is. */
 export async function apiPost<T = any>(endpoint: string, data?: any): Promise<ApiResponse<T>> {
   return apiRequest(endpoint, {
     method: "POST",
-    body: data ? JSON.stringify(data) : undefined
+    body: data instanceof FormData ? data : data ? JSON.stringify(data) : undefined
   });
 }
 

@@ -23,7 +23,7 @@ func TestBrandingHandler(t *testing.T) {
 		app.Get("/settings/branding", h.GetBranding)
 
 		req := httptest.NewRequest(http.MethodGet, "/settings/branding", nil)
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
@@ -39,7 +39,7 @@ func TestBrandingHandler(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodPut, "/settings/branding", bytes.NewReader([]byte(`{"branding":"bad"}`)))
 		req.Header.Set("Content-Type", "application/json")
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
@@ -59,7 +59,7 @@ func TestBranding_SavedAndShown(t *testing.T) {
 		}
 	}
 
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/branding", nil))
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/branding", nil), testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}

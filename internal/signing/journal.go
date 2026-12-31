@@ -57,7 +57,7 @@ func appendEvent(ctx context.Context, tx pgx.Tx, orgID, docID string, e entry) (
 	meta := e.Meta.clean()
 	event.Body, err = json.Marshal(body{
 		Version: bodyVersion, DocumentID: event.DocumentID, Seq: event.Seq, Type: event.Type, At: event.At,
-		Actor: e.Actor, SignerID: event.SignerID, IP: meta.IP, UserAgent: meta.UserAgent, Data: data,
+		Actor: e.Actor, SignerID: event.SignerID, IP: meta.IP, Location: meta.Location, UserAgent: meta.UserAgent, Data: data,
 	})
 	if err != nil {
 		return fail(err)
@@ -80,9 +80,10 @@ func appendEvent(ctx context.Context, tx pgx.Tx, orgID, docID string, e entry) (
 func loadChain(ctx context.Context, tx pgx.Tx, orgID, docID string) (chain, error) {
 	c := chain{signers: map[string]chainSigner{}}
 	err := tx.QueryRow(ctx, `
-		SELECT id::text, status, snapshot_sha256, sha256(convert_to(snapshot::text, 'UTF8'))
-		FROM document WHERE id = $1 AND organization_id = $2
-	`, docID, orgID).Scan(&c.docID, &c.status, &c.snapshot.stored, &c.snapshot.actual)
+		SELECT d.id::text, d.status, d.snapshot_sha256, sha256(convert_to(d.snapshot::text, 'UTF8')), f.sha256
+		FROM document d LEFT JOIN file f ON f.id = d.file_id
+		WHERE d.id = $1 AND d.organization_id = $2
+	`, docID, orgID).Scan(&c.docID, &c.status, &c.snapshot.stored, &c.snapshot.actual, &c.file)
 	if err != nil {
 		return chain{}, err
 	}
@@ -122,7 +123,7 @@ func loadChain(ctx context.Context, tx pgx.Tx, orgID, docID string) (chain, erro
 
 // loadActor is who sends the request. An API key has no name.
 func loadActor(ctx context.Context, tx pgx.Tx, p authz.Principal) (actor, error) {
-	who := actor{Kind: string(p.Kind), ID: p.UserID}
+	who := actor{Kind: string(p.Kind), ID: p.UserID, KeyID: p.KeyID}
 	if p.UserID == "" {
 		return who, nil
 	}

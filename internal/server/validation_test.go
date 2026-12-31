@@ -24,7 +24,8 @@ func TestRequests_Validated(t *testing.T) {
 		{http.MethodPost, "/v1/server/settings/storage/test", `{"provider":"gcs"}`},
 		{http.MethodPost, "/v1/settings/webhooks", `{"url":"https://hook.example","events":[]}`},
 		{http.MethodPost, "/v1/templates/folders", `{"name":""}`},
-		{http.MethodPost, "/v1/templates/from-file", `{"name":"New","type":"exe","file_base64":"AA=="}`},
+		{http.MethodPost, "/v1/templates/from-file", `{"name":"New"}`},             // no file
+		{http.MethodPost, "/v1/templates/from-file", form(t, []byte("%PDF"), nil)}, // no name
 		{http.MethodPost, "/v1/templates/favorites", `{}`},
 		{http.MethodPost, "/v1/documents", `{}`},
 		{http.MethodPost, acceptPath, `{}`},

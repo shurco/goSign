@@ -16,7 +16,7 @@ import (
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/worker/handlers"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 )
 
 const hookSecret = "hidden-hook-secret"
@@ -109,13 +109,13 @@ func (a accessApp) addWebhook(t *testing.T, orgID, url string, events ...string)
 	return hook.ID
 }
 
-// runWebhooks runs the jobs that are due after the delay. An event adds its deliveries while the first
-// round runs, so they are due in the second.
+// runWebhooks runs the jobs that are due after the delay. What a job adds is due in the next round: the
+// finished file adds an event, and an event adds its deliveries.
 func (a accessApp) runWebhooks(t *testing.T, delay time.Duration) {
 	t.Helper()
 
-	handlers.Register()
-	for range 2 {
+	mailbox.Register(t, a.pool)
+	for range 3 {
 		jobs.RunDue(t.Context(), a.pool, time.Now().Add(delay))
 	}
 }

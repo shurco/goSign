@@ -49,7 +49,7 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 		for _, path := range []string{"/organizations/" + admin.OrganizationID + "/switch", "/organizations/" + org.ID + "/switch"} {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
-			resp, err := app.Test(req)
+			resp, err := app.Test(req, testutil.WaitForHandler)
 			if err != nil {
 				t.Fatalf("app.Test: %v", err)
 			}

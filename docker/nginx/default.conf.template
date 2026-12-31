@@ -36,7 +36,7 @@ server {
     access_log /var/log/nginx/access.log no_query;
     error_log  /var/log/nginx/error.log crit;
 
-    client_max_body_size 50m;
+    client_max_body_size 51m; # a file of 50 MB with the rest of its form
 
     gzip on;
     gzip_vary on;
@@ -61,6 +61,13 @@ server {
     # by customer sites (slug acts as the access token).
     # No Referrer-Policy either: the backend sends no-referrer, and a second one would win.
     add_header X-Content-Type-Options "nosniff"                         always;
+
+    # The import of a large PDF takes minutes. The server gives up after 280 seconds, so that it is the one who
+    # answers: see importTimeLimit in internal/handlers/api/template_files.go.
+    location ~ ^/v1/templates/([^/]+/)?from-file/?$ {
+        proxy_read_timeout 300s;
+        proxy_pass http://gosign_backend;
+    }
 
     location / { proxy_pass http://gosign_backend; }
 }

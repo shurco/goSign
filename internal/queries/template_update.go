@@ -9,10 +9,20 @@ import (
 	"github.com/shurco/gosign/internal/models"
 )
 
-// UpdateTemplateSchema sets the pages of a template. The caller vouches for them: unlike
-// UpdateTemplatePatch, it accepts pages that the template did not have before.
-func (q *TemplateQueries) UpdateTemplateSchema(ctx context.Context, orgID, templateID string, schema []models.Schema) error {
-	return changeOne(ctx, q.Pool, `
+// LockTemplateSchema returns the pages of a template and keeps its row until the transaction db ends.
+func (q *TemplateQueries) LockTemplateSchema(ctx context.Context, orgID string, db Querier, templateID string) (schema []models.Schema, err error) {
+	err = db.QueryRow(ctx, `
+		SELECT "schema" FROM "template"
+		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
+		FOR UPDATE
+	`, templateID, orgID).Scan(&schema)
+	return schema, err
+}
+
+// UpdateTemplateSchema sets the pages of a template through db. The caller vouches for them: unlike
+// UpdateTemplatePatch, it does not check that they are pages of the organization.
+func (q *TemplateQueries) UpdateTemplateSchema(ctx context.Context, orgID string, db Querier, templateID string, schema []models.Schema) error {
+	return changeOne(ctx, db, `
 		UPDATE "template"
 		SET "schema" = $3, "updated_at" = NOW()
 		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
@@ -34,23 +44,21 @@ type TemplateUpdatePatch struct {
 	Schema     *[]models.Schema
 }
 
-// ErrForeignAttachment means that a schema has a page that never belonged to the template.
-var ErrForeignAttachment = errors.New("queries: the page does not belong to the template")
+// ErrForeignAttachment means that a schema has a page that is not one of the organization.
+var ErrForeignAttachment = errors.New("queries: the page does not belong to the organization")
 
-// ownPagesSQL is true if every page of the new schema in the given parameter is already in the
-// schema of the template or recorded as its file. The finished PDF is made of these pages, so
-// another id would put a page of somebody else into it.
+// ownPagesSQL is true if every page of the new schema in the given parameter is a page of the
+// organization in $2. The finished PDF is made of these pages, so another id would put a page of
+// somebody else into it.
 const ownPagesSQL = `NOT EXISTS (
 	SELECT 1 FROM jsonb_array_elements($%d::jsonb) page
-	WHERE NOT "template"."schema" @> jsonb_build_array(jsonb_build_object('attachment_id', page->'attachment_id'))
-	AND NOT EXISTS (
-		SELECT 1 FROM "storage_attachment" a
-		WHERE a."record_type" = 'Template' AND a."record_id" = "template"."id" AND a."id"::text = page->>'attachment_id'
+	WHERE COALESCE(page->>'attachment_id', '') NOT IN (
+		SELECT "id"::text FROM "file" WHERE "organization_id" = $2 AND "kind" = 'page'
 	)
 )`
 
 // UpdateTemplatePatch updates only the provided template fields (name, category, schema, fields, submitters).
-// Always updates updated_at. It gives ErrForeignAttachment if the schema has a page of another template.
+// Always updates updated_at. It gives ErrForeignAttachment if the schema has a page of another organization.
 func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, orgID, templateID string, patch TemplateUpdatePatch) error {
 	const own = `"template"."id" = $1 AND "template"."organization_id" = $2 AND "template"."archived_at" IS NULL`
 	where := own

@@ -21,8 +21,10 @@ type APIHandlers struct {
 	Settings       *api.SettingsHandler
 	Jobs           *api.JobHandler
 	APIKeys        *api.APIKeyHandler
+	SigningKeys    *api.SigningKeyHandler
 	Stats          *api.StatsHandler
 	Events         *api.EventHandler
+	Files          *api.FileHandler
 	Organizations  *api.OrganizationHandler
 	Members        *api.MemberHandler
 	Invitations    *api.InvitationHandler
@@ -33,6 +35,7 @@ type APIHandlers struct {
 	PublicSigning  *legacy.SignHandler
 	Sign           *public.SignHandler
 	Embed          *public.EmbedHandler
+	Verify         *public.VerifyHandler
 }
 
 // APIRoutes configures all API routes.
@@ -88,8 +91,8 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	}
 
 	// Public signing/verification (no authentication)
-	verify := v1.Group("/verify")
-	verify.Post("/pdf", perClient("verify", 10, time.Minute), public.VerifyPDF)
+	v1.Post("/verify/pdf", perClient("verify", 10, time.Minute), handlers.Verify.PDF)
+	v1.Get("/verify/documents/:id", perClient("verify_document", 60, time.Minute), handlers.Verify.Document)
 
 	// Public signer-facing API (no authentication)
 	signerPages := perClient("signer", 60, time.Minute)
@@ -126,6 +129,13 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	strict := func(prefix string) fiber.Router {
 		return v1.Group(prefix, middleware.Protected(), perPrincipal(prefix),
 			middleware.RateLimit("write:"+prefix, 10, time.Minute, middleware.WriterKey))
+	}
+
+	// Pictures of pages. A signed address needs no sign-in and has no limit of requests, so it comes
+	// before the group: a template with 300 pages would use up the limit of its user.
+	if handlers.Files != nil {
+		v1.Get("/files/:id", handlers.Files.Signed)
+		handlers.Files.RegisterRoutes(protected("/files"))
 	}
 
 	// Documents API
@@ -172,6 +182,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	settings := strict("/settings")
 	if handlers.APIKeys != nil {
 		handlers.APIKeys.RegisterRoutes(settings.Group("/api"))
+	}
+	if handlers.SigningKeys != nil {
+		handlers.SigningKeys.RegisterRoutes(settings.Group("/signing-keys"))
 	}
 	if handlers.Webhooks != nil {
 		handlers.Webhooks.RegisterRoutes(settings.Group("/webhooks"))

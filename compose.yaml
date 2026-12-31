@@ -11,12 +11,8 @@ networks:
 volumes:
   postgres_data: {}
   redis_data: {}
-  gosign_lc_pages: {}
-  gosign_lc_signed: {}
-  gosign_lc_uploads: {}
-  gosign_lc_tmp: {}
+  gosign_files: {} # the files of organizations: the server and the worker write and read them
   gosign_base: {}
-  gosign_assets: {}
 
 x-logging: &default-logging
   driver: json-file
@@ -32,9 +28,6 @@ x-resources:
   small: &res-small
     limits:
       memory: 256M
-  medium: &res-medium
-    limits:
-      memory: 512M
   large: &res-large
     limits:
       memory: 1G
@@ -117,6 +110,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      GOMEMLIMIT: 350MiB # without the 512 MB of PDFium, see resources below
       GOSIGN_HTTP_ADDR: "0.0.0.0:8088"
       # Worker gRPC endpoint (private network only, port is not published).
       # dns:/// + round robin spreads calls across worker replicas
@@ -140,12 +134,8 @@ services:
       # The same for the server and the worker: internal networks where webhooks may go.
       GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
     volumes:
-      - gosign_lc_pages:/app/lc_pages
-      - gosign_lc_signed:/app/lc_signed
-      - gosign_lc_uploads:/app/lc_uploads
-      - gosign_lc_tmp:/app/lc_tmp
+      - gosign_files:/app/lc_files
       - gosign_base:/app/base
-      - gosign_assets:/app/assets
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/health || exit 1"]
       interval: 10s
@@ -153,7 +143,7 @@ services:
       retries: 3
       start_period: 15s
     deploy:
-      resources: *res-medium
+      resources: *res-large
     networks:
       - private
     logging: *default-logging
@@ -172,6 +162,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      GOMEMLIMIT: 350MiB # like for the server
       GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
       # The same key for the server and the worker: it encrypts the secrets in the database.
       GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
@@ -184,9 +175,10 @@ services:
     expose:
       - "8089"
     volumes:
+      - gosign_files:/app/lc_files
       - gosign_base:/app/base
     deploy:
-      resources: *res-small
+      resources: *res-large
     networks:
       - private
     logging: *default-logging

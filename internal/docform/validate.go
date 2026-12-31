@@ -14,11 +14,12 @@ import (
 const (
 	// AllFields is the key of an error about the answers as a whole.
 	AllFields = "*"
+	// SignatureIDSuffix behind the id of a field is the key of the number of its signature.
+	SignatureIDSuffix = "_signature_id"
 
 	maxAnswers = 5 << 20 // bytes of JSON, of one signer
 
-	signatureIDSuffix = "_signature_id"
-	isoDate           = "2006-01-02"
+	isoDate = "2006-01-02"
 
 	msgRequired = "This field is required"
 	msgInvalid  = "Invalid value"
@@ -62,9 +63,9 @@ func Validate(f Form, roleID string, own, others map[string]any, now time.Time) 
 			}
 		}
 		clean[field.ID] = value
-		number, _ := own[field.ID+signatureIDSuffix].(string)
-		if field.isSignature() && isAnswer(value) && signatureID.MatchString(number) {
-			clean[field.ID+signatureIDSuffix] = number
+		number, _ := own[field.ID+SignatureIDSuffix].(string)
+		if field.IsSignature() && isAnswer(value) && signatureID.MatchString(number) {
+			clean[field.ID+SignatureIDSuffix] = number
 		}
 	}
 	return clean, errs
@@ -119,7 +120,8 @@ func isAnswer(value any) bool {
 	return value != nil && value != false && (!isText || trim(text) != "") && !isEmptyList(value)
 }
 
-func (f Field) isSignature() bool {
+// IsSignature reports whether the answer is a picture that stands for the signer.
+func (f Field) IsSignature() bool {
 	return f.Type == TypeSignature || f.Type == TypeInitials || f.Type == TypeStamp
 }
 

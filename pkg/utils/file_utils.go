@@ -5,18 +5,6 @@ import (
 	"path"
 )
 
-// IsFile reports whether the named file exists
-func IsFile(path string) bool {
-	if path == "" || len(path) > 468 {
-		return false
-	}
-
-	if fi, err := os.Stat(path); err == nil {
-		return !fi.IsDir()
-	}
-	return false
-}
-
 // IsDir reports whether the named directory exists
 func IsDir(path string) bool {
 	if path == "" || len(path) > 468 {

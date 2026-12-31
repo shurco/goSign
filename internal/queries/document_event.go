@@ -104,7 +104,7 @@ type JournalEvent struct {
 	Type      string          `json:"type"`
 	At        time.Time       `json:"at"` // UTC
 	SignerID  *string         `json:"signer_id"`
-	Actor     json.RawMessage `json:"actor"` // kind, id, name and email
+	Actor     json.RawMessage `json:"actor"` // kind, id, name, email and key_id
 	IP        string          `json:"ip"`
 	UserAgent string          `json:"user_agent"`
 	Data      json.RawMessage `json:"data"` // depends on the type

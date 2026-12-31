@@ -303,6 +303,7 @@
       "missingSubmissionId": "Missing submission id",
       "failedToLoad": "Failed to load submission details",
       "notCompletedYet": "Document is not signed yet.",
+      "sealFailed": "The PDF of this document could not be made. Start it again through the API: POST /v1/documents/:id/seal",
       "failedToLoadDocument": "Failed to load signed document."
     }
   },
@@ -350,8 +351,6 @@
     "storageProvider": "Storage Provider",
     "localFilesystem": "Local Filesystem",
     "amazonS3": "Amazon S3",
-    "googleCloudStorage": "Google Cloud Storage",
-    "azureBlobStorage": "Azure Blob Storage",
     "s3Bucket": "S3 Bucket",
     "region": "Region",
     "accessKeyId": "Access Key ID",
@@ -583,7 +582,22 @@
     "uploadPdfToStartEditing": "Upload PDF to start editing",
     "uploadPdfToStartEditingHint": "This template has no documents yet. Drop a PDF here and it will be uploaded and applied automatically.",
     "selectPdfFile": "Please select a PDF file",
-    "uploadError": "Failed to upload PDF. Please try again."
+    "uploadError": "Failed to upload PDF. Please try again.",
+    "pdfErrors": {
+      "pdf_encrypted": "This file has a password or restrictions. goSign does not remove the protection of a file.",
+      "pdf_signed": "This file is already signed. Splitting it into pages would destroy the signature.",
+      "pdf_xfa": "This file has an XFA form, which goSign cannot read. Print it to a new PDF and upload that one.",
+      "pdf_damaged": "This file is damaged, too complex or takes too long to read.",
+      "pdf_too_large": "This file is too large. A file can have at most 50 MB, the pages of a template 40 MB together, and the pictures of the pages of one file 1 GB together.",
+      "pdf_too_many_pages": "A template can have at most 500 pages.",
+      "pdf_value_without_appearance": "The form field \"{field}\" has a value that the file does not show. Save the file again in a PDF program and upload it.",
+      "pdf_active_content": "The pages of this file have scripts, actions or attached files. Print it to a new PDF and upload that one.",
+      "pdf_hidden_layers": "This file has hidden layers, which would become visible. Remove them or print the file to a new PDF."
+    },
+    "pdfWarnings": {
+      "links_removed": "Links in the file were removed. They cannot be clicked in the pages.",
+      "fonts_not_embedded": "Some fonts are not in the file. Check that no letters are missing on the pages."
+    }
   },
   "organizations": {
     "title": "Organizations",
@@ -746,5 +760,48 @@
     "loading": "Loading...",
     "organization": "Organization",
     "noOrganization": "No Organization"
+  },
+  "verify": {
+    "title": "Verify a signed PDF",
+    "click": "Click to upload",
+    "drop": "or drag and drop",
+    "checking": "Checking…",
+    "damaged": "This file is not a PDF, is damaged or has a password.",
+    "tooLarge": "This file is too large or too complex to check. The limit is 50 MB.",
+    "failed": "The check has failed. Try again.",
+    "issuedHere": "The file is unchanged and was signed by this server. The issuer of its certificate is not in the public lists.",
+    "issuer": "Issued by",
+    "trustedTime": "Time confirmed by a time service",
+    "claimedTime": "Time claimed by the signer",
+    "level": "Level",
+    "timestamp": "Time stamp of the document",
+    "addedToPage": "This signature adds something to page {page}. Earlier signers have not seen it, and it can cover what they signed.",
+    "addedLater": "A later signature adds something to a page. The warning is below, with that signature.",
+    "otherPrograms": "PDF programs may show a file that was not made by goSign in different ways, even if nobody has changed it since it was signed.",
+    "document": "Document of this server",
+    "documentMissing": "This server has no such document.",
+    "completedAt": "Completed",
+    "sha256": "SHA-256 of the finished file",
+    "status": {
+      "unsigned": "No signature",
+      "unsignedHint": "Nobody has signed this file.",
+      "modified": "Modified",
+      "modifiedHint": "The file was changed after it was signed, or a signature does not match it. Do not rely on it.",
+      "revoked": "Certificate revoked",
+      "revokedHint": "The certificate of a signer was revoked, so the signature cannot be relied on.",
+      "untrusted": "Signer not trusted",
+      "untrustedHint": "The file is unchanged, but no trusted authority knows who signed it.",
+      "unconfirmed": "Not confirmed",
+      "unconfirmedHint": "The signer is trusted, but nobody could tell whether the certificate was revoked.",
+      "valid": "Valid",
+      "validHint": "The file is unchanged and every signer is trusted."
+    },
+    "state": {
+      "sent": "Sent for signing, not completed yet",
+      "completed": "Completed",
+      "declined": "A signer has declined",
+      "expired": "Expired",
+      "voided": "Withdrawn by the sender"
+    }
   }
 }

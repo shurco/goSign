@@ -76,7 +76,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 				}
 			}
 
-			// Storage settings (local path is fixed ./lc_uploads, not exposed)
+			// Storage settings (local path is fixed ./lc_files, not exposed)
 			if storageMap, ok := globalSettings["storage"]; ok {
 				safSettings["storage"] = map[string]any{
 					"provider": utils.GetStringFromMap(storageMap, "provider", ""),
@@ -140,6 +140,8 @@ func (h *SettingsHandler) RegisterRoutes(router fiber.Router) {
 	router.Put("/sms", admin, h.UpdateSMS)
 	router.Put("/storage", admin, h.UpdateStorage)
 	router.Put("/geolocation", admin, h.UpdateGeolocation)
+	router.Get("/tsa", admin, h.GetTSA)
+	router.Put("/tsa", admin, h.UpdateTSA)
 	router.Delete("/geolocation/maxmind-key", admin, h.DeleteGeolocationMaxMindKey)
 	router.Post("/email/test", admin, h.TestEmail)
 	router.Post("/sms/test", admin, h.TestSMS)

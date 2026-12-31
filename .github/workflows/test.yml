@@ -49,11 +49,17 @@ jobs:
         with:
           version: v2.16
 
-      - name: Install pdftotext
+      - name: Install pdftotext and pdfsig
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
       - name: Test
-        run: go test -race ./...
+        run: go test -race ./... software.sslmate.com/src/go-pkcs12/...
+
+  fuzz:
+    name: Fuzz (PDF)
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      time: 60s
 
   frontend:
     name: Frontend (Svelte)

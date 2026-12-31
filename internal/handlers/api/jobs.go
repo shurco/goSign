@@ -27,7 +27,7 @@ func NewJobHandler(jobs *queries.JobQueries) *JobHandler {
 
 // List returns the jobs that failed for good, or those that wait too long
 // @Summary List jobs
-// @Description The emails, SMS and webhooks that failed for good (dead), or that could run and wait (overdue). Without the data of the jobs, which belongs to organizations
+// @Description The jobs (emails, SMS, webhooks, finished PDFs) that failed for good (dead), or that could run and wait (overdue). Without the data of the jobs, which belongs to organizations
 // @Tags server
 // @Produce json
 // @Param status query string false "dead (default) or overdue"

@@ -36,6 +36,7 @@ var pathParameter = regexp.MustCompile(`:\w+|\{\w+\}`)
 
 // routeKey makes a registered path and a path of the table comparable.
 func routeKey(method, path string) string {
+	path, _, _ = strings.Cut(path, "?")
 	if path != "/" {
 		path = strings.TrimSuffix(path, "/")
 	}
@@ -149,7 +150,10 @@ func TestRoutes_OtherRoles(t *testing.T) {
 }
 
 // Lists without a name or an id of the organization. The one of the jobs is for all of them.
-var nameless = map[string]bool{"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/jobs": true}
+var nameless = map[string]bool{
+	"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/settings/tsa": true, "/v1/server/jobs": true,
+	"/v1/settings/signing-keys/{signing}/certificate": true,
+}
 
 // assertRights sends every request to the own organization. It is refused or it succeeds, as the
 // matrix says. The success shows that the path and the body are right, so that a 403 or a 404 of

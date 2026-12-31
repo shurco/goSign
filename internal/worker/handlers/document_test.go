@@ -34,9 +34,9 @@ func TestDocuments(t *testing.T) {
 	service := signing.New(pool, signing.Options{
 		AppURL: mailbox.AppURL,
 		Now:    func() time.Time { return time.Now().Add(-2 * time.Hour) }, // so that a deadline has passed by now
-		PageHash: func(context.Context, string) ([]byte, error) {
+		Pages: func(context.Context, string, []string) (map[string]queries.File, error) {
 			hash := sha256.Sum256(nil)
-			return hash[:], nil
+			return map[string]queries.File{"page": {SHA256: hash[:], Width: 612, Height: 792}}, nil
 		},
 	})
 	send := func(deadline *time.Time) *signing.Document {

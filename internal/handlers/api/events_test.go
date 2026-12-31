@@ -69,7 +69,7 @@ func TestEventHandler_List(t *testing.T) {
 			}
 
 			req := httptest.NewRequest(http.MethodGet, url, nil)
-			resp, err := app.Test(req)
+			resp, err := app.Test(req, testutil.WaitForHandler)
 			if err != nil {
 				t.Fatalf("app.Test: %v", err)
 			}

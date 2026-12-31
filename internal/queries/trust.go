@@ -2,7 +2,9 @@ package queries
 
 import (
 	"context"
-	"database/sql"
+	"crypto/x509"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,124 +13,54 @@ import (
 	"github.com/shurco/gosign/internal/models"
 )
 
-// TrustQueries is ...
+// TrustQueries are the authorities that the verification of signatures trusts.
 type TrustQueries struct {
 	*pgxpool.Pool
 }
 
-// CheckAKI is ...
-func (q *TrustQueries) CheckAKI(ctx context.Context, aki string) (*models.TrustCert, error) {
-	if aki == "" {
-		return nil, nil
-	}
-
-	trustCert := &models.TrustCert{}
-	query := `
-		SELECT
-			"list",
-			"name",
-			"aki",
-			"ski"
-		FROM
-			"trust_list"
-		WHERE
-			"ski" = $1
-		LIMIT
-			1
-	`
-	err := q.QueryRow(ctx, query,
-		aki,
-	).Scan(
-		&trustCert.List,
-		&trustCert.Name,
-		&trustCert.AKI,
-		&trustCert.SKI,
-	)
+// Roots returns the certificates of all lists. Without lists the pool is empty, and never nil: that
+// would mean the certificates of the system.
+func (q *TrustQueries) Roots(ctx context.Context) (*x509.CertPool, error) {
+	rows, err := q.Query(ctx, `SELECT der FROM trust_list`)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the trust lists: %w", err)
 	}
-
-	return trustCert, nil
+	all, err := pgx.CollectRows(rows, pgx.RowTo[[]byte])
+	if err != nil {
+		return nil, fmt.Errorf("read the trust lists: %w", err)
+	}
+	roots := x509.NewCertPool()
+	for _, der := range all {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			return nil, fmt.Errorf("read a certificate of the trust lists: %w", err)
+		}
+		roots.AddCert(cert)
+	}
+	return roots, nil
 }
 
-// AddAdobeTL is ...
-func (q *TrustQueries) AddAdobeTL(ctx context.Context, trust models.TrustCerts) error {
-	var certsToInsert []models.TrustCert
-
-	for _, v := range trust.Certs {
-		var aki string
-		query := `
-			SELECT
-				"aki"
-			FROM
-				"trust_list"
-			WHERE
-				"aki" = $1
-			LIMIT
-				1
-		`
-		err := q.QueryRow(ctx, query, v.AKI).Scan(&aki)
-		if err != nil && err != pgx.ErrNoRows {
-			return err
-		}
-		if err == pgx.ErrNoRows {
-			certsToInsert = append(certsToInsert, v)
-		}
+// ReplaceList stores the certificates of a list instead of its old ones, in one transaction.
+func (q *TrustQueries) ReplaceList(ctx context.Context, list string, certs []models.TrustCert) error {
+	if len(certs) == 0 {
+		return errors.New("a trust list without certificates")
 	}
-
-	if len(certsToInsert) > 0 {
-		batch := &pgx.Batch{}
-		insertQuery := `
-			INSERT INTO
-				"trust_list" ("list", "name", "aki", "ski")
-			VALUES
-				($1, $2, $3, $4)
-		`
-		for _, cert := range certsToInsert {
-			batch.Queue(insertQuery, cert.List, cert.Name, cert.AKI, cert.SKI)
+	return pgx.BeginFunc(ctx, q.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM trust_list WHERE list = $1`, list); err != nil {
+			return fmt.Errorf("delete the old trust list: %w", err)
 		}
-
-		br := q.SendBatch(ctx, batch)
-		defer br.Close()
-
-		for range certsToInsert {
-			_, err := br.Exec()
-			if err != nil {
-				return err
-			}
+		_, err := tx.CopyFrom(ctx, pgx.Identifier{"trust_list"}, []string{"list", "name", "der"},
+			pgx.CopyFromSlice(len(certs), func(i int) ([]any, error) { return []any{list, certs[i].Name, certs[i].DER}, nil }))
+		if err != nil {
+			return fmt.Errorf("store the trust list: %w", err)
 		}
-	}
-
-	return nil
+		return nil
+	})
 }
 
-// TimeUpdateAdobeTL is ...
+// TimeUpdateAdobeTL returns when the oldest list was stored, or nil if there is none.
 func (q *TrustQueries) TimeUpdateAdobeTL(ctx context.Context) (*time.Time, error) {
-	var date sql.NullTime
-	query := `
-		SELECT
-			MIN("created_at") AS "earliest_record"
-		FROM
-			"trust_list"
-	`
-	if err := q.QueryRow(ctx, query).Scan(&date); err != nil {
-		return nil, err
-	}
-
-	if date.Valid {
-		return &date.Time, nil
-	}
-
-	return nil, nil
-}
-
-// DeleteAdobeTL is ...
-func (q *TrustQueries) DeleteAdobeTL(ctx context.Context, list string) error {
-	query := `
-		DELETE FROM "trust_list"
-		WHERE
-			"list" = $1
-	`
-	_, err := q.Exec(ctx, query, list)
-	return err
+	var oldest *time.Time
+	err := q.QueryRow(ctx, `SELECT min(created_at) FROM trust_list`).Scan(&oldest)
+	return oldest, err
 }

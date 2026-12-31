@@ -27,22 +27,6 @@
       "runtimeArgs": ["run", "dev"],
       "cwd": "${workspaceFolder}/web/private",
       "console": "integratedTerminal"
-    },
-    {
-      "name": "exp/pdf-cert",
-      "type": "go",
-      "request": "launch",
-      "mode": "auto",
-      "program": "${workspaceFolder}/exp/pdf-cert",
-      "cwd": "${workspaceFolder}/exp/pdf-cert"
-    },
-    {
-      "name": "exp/cert",
-      "type": "go",
-      "request": "launch",
-      "mode": "auto",
-      "program": "${workspaceFolder}/exp/cert",
-      "cwd": "${workspaceFolder}/exp/cert"
     }
   ],
   "compounds": [

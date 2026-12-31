@@ -1,0 +1,48 @@
+name: "dss"
+
+# Only at night and by hand: the build of EU DSS takes many minutes.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dss:
+    name: EU DSS
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Look for the image of DSS
+        id: image
+        uses: actions/cache@v6
+        with:
+          path: /tmp/dss-image.tar
+          key: dss-${{ hashFiles('scripts/dss/Dockerfile') }}
+
+      - name: Load the image of DSS
+        if: steps.image.outputs.cache-hit == 'true'
+        run: docker load -i /tmp/dss-image.tar
+
+      - name: Check the seals
+        run: ./scripts/dss/run.sh
+
+      - name: Keep the image of DSS
+        if: steps.image.outputs.cache-hit != 'true'
+        run: docker save -o /tmp/dss-image.tar gosign-dss
+
+  fuzz:
+    name: Fuzz (PDF)
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      time: 20m

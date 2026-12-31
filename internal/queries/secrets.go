@@ -14,7 +14,7 @@ import (
 )
 
 // secretFields are the fields of global settings that the database keeps encrypted.
-var secretFields = []string{"smtp_pass", "twilio_auth_token", "secret_access_key", "maxmind_license_key"}
+var secretFields = []string{"smtp_pass", "twilio_auth_token", "secret_access_key", "maxmind_license_key", "tsa_password"}
 
 // secretKeyCheck is the setting that shows whether the key is the one of the first start.
 const secretKeyCheck = "secret_key_check"

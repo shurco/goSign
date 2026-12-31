@@ -275,7 +275,8 @@ Authorization: Bearer <jwt_token>
 | `POST /v1/members/invitations` | organization | 50 in an hour |
 | `POST /v1/invitations/preview` | client | 60 a minute |
 | `/v1/sign/*`, `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
-| `POST /v1/verify/pdf` | client | 10 a minute |
+| `POST /v1/verify/pdf` | client | 10 a minute, one file at a time |
+| `GET /v1/verify/documents/:id` | client | 60 a minute |
 | Everything that needs a sign-in or an API key | user, or organization of the key | 100 a minute |
 | Changes and test sends under `/v1/settings` and `/v1/server/settings` | user, or organization of the key | 10 a minute |
 
@@ -385,6 +386,7 @@ type Principal struct {
 | Change the organization | no | no | yes | yes | no |
 | Invite, change and remove members and viewers | no | no | yes | yes | no |
 | Manage API keys | no | no | yes | yes | no |
+| Manage signing keys | no | no | yes | yes | no |
 | Invite, change and remove administrators and owners | no | no | no | yes | no |
 | Delete the organization | no | no | no | yes | no |
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
@@ -481,15 +483,16 @@ This needs no login, because the link may be opened in another browser. All sess
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
-| `file_not_ready` | Finished PDF: somebody still has to sign, or the document was declined, expired or voided |
-| `fields_invalid` | Sending: the form or the signers are not complete. Signing: answers are missing or wrong. `data.fields` has a text by the id of each field |
+| `file_not_ready` | Finished PDF: the worker is making it, somebody still has to sign, or the document was declined, expired or voided. The message tells which |
+| `seal_failed` | Finished PDF: the worker has given up. The journal has the [reason](#the-finished-pdf), and `POST /v1/documents/:id/seal` starts the work again |
+| `fields_invalid` | Sending: the form or the signers are not complete, or a text of the author has no room in its place. Signing: answers are missing, wrong or too long for their place in the document. `data.fields` has a text by the id of each field |
 | `consent_required` | Signing without consent to a known version of the text |
 | `name_required` | Signing without a name. The signer gives it with `POST /v1/sign/:token/identify` |
 | `not_your_turn` | Other people sign the document first |
 | `already_signed` | The signer has signed. The same answers a second time are a success |
 | `already_identified` | The sender has given the name and the email address of the signer |
 | `not_sent`, `already_sent` | The document is still a draft, or no longer one |
-| `completed`, `declined`, `expired`, `voided` | The document has ended this way |
+| `completed`, `declined`, `expired`, `voided` | The document has ended this way. For `POST /v1/documents/:id/seal`, `completed` means that the finished PDF is already there |
 | `too_soon` | Reminder: the signer was invited or reminded less than 5 minutes ago |
 | `signer_no_email` | Reminder: the signer has no email address, or gets the link from the sender |
 | `draft_changed` | Sending or changing a draft: somebody else has changed it at the same moment |
@@ -509,22 +512,62 @@ This needs no login, because the link may be opened in another browser. All sess
 | `personal_organization` | Deleting a personal organization, or removing or changing the person it belongs to |
 | `job_not_dead` | Retry of a job that waits, runs or is done |
 | `storage_secret_required` | Checking or saving the storage: the address or the access key has changed, and the secret is missing |
+| `tsa_password_required` | Saving the time service: the address or the user name has changed, and the password is missing |
+| `signing_key_expired` | Activating a signing key: its certificate has expired |
+| `key_file_invalid` | Loading a signing key: the file is not PKCS#12, is damaged, has more than 64 KB or more than 20 certificates, or takes too many iterations for its password |
+| `key_password_wrong` | Loading a signing key: the password of the file is wrong |
+| `key_missing` | Loading a signing key: the file has no private key for its certificate |
+| `key_too_weak` | Loading a signing key: it is not RSA with 2048 to 8192 bits and not ECDSA P-256, P-384 or P-521 |
+| `certificate_expired`, `certificate_not_yet_valid` | Loading a signing key: the certificate is not valid today |
+| `certificate_not_for_signing` | Loading a signing key: the certificate is for something else, for example for a website |
 | `storage_failed` | Checking the storage: `data.error` has the step and the code of S3 |
-| `rate_limited` | Any route, status 429: too many requests. The header `Retry-After` has the seconds to wait |
+| `rate_limited` | Any route, status 429: too many requests. Also status 503 from an upload to a template: four others are waiting, or the wait took longer than 2 minutes. The header `Retry-After` has the seconds to wait |
 | `session_revoked` | Any protected route: the session has ended, or the user is no longer in the organization |
 | `unauthorized`, `forbidden`, `not_found`, `validation_failed`, `internal` | Any route, by the status of the answer |
 
+## Signing Keys
+
+Every organization seals its finished documents with a key of its own. goSign makes one when the first document needs it: RSA 3072 with a self-signed certificate that is valid for 10 years. Owners and administrators can replace it.
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/settings/signing-keys` | Lists the keys, the newest first. `active` marks the one that seals |
+| `POST /v1/settings/signing-keys/generate` | Makes a new key |
+| `POST /v1/settings/signing-keys/import` | Loads a PKCS#12 file (`.p12` or `.pfx`) |
+| `POST /v1/settings/signing-keys/{id}/activate` | Goes back to an older key |
+| `GET /v1/settings/signing-keys/{id}/certificate` | Returns the certificate and its issuers in PEM |
+
+```bash
+curl -X POST https://api.example.com/v1/settings/signing-keys/import \
+  -H "Authorization: Bearer <jwt_token>" \
+  -F file=@company.p12 -F password=secret -F name="Company certificate"
+```
+
+`name` is only for the list and can be missing. A key that was made or loaded seals from that moment. The older ones stay in the list, because the verification page recognizes the signatures by them. For a loaded key it says that this server signed only when the file is a finished document of this server, since other programs can sign with the same certificate. The password of the file is not stored. No request returns a private key.
+
+goSign replaces its own key after 10 years without asking. It does not do so for a certificate that you have loaded: when that one expires, documents are not sealed until somebody loads or makes another.
+
+### Time Service
+
+`GET` and `PUT /v1/server/settings/tsa` are for the administrator of the server. The time service (RFC 3161) confirms when a document was sealed. Without one the seal has the time of the server.
+
+```json
+{"url": "https://tsa.example.com", "username": "acme", "password": "secret"}
+```
+
+`PUT` replaces the whole setting. An empty `url` removes the service and its password. `username` and `password` are for a service that needs them. `GET` returns `has_password` in the place of the password. If `password` is missing, the saved one stays, but only for the same address and user name.
+
 ## Journal of a Document
 
-`GET /v1/documents/:id/events` returns every step of a document in `items`: what happened, when (in UTC), who did it and from which IP address. Rows are only added. The database refuses to change or delete one.
+`GET /v1/documents/:id/events` returns every step of a document in `items`: what happened, when (in UTC), who did it and from which IP address. If a request came with an API key, `actor.key_id` has the id of the key, also after the key was deleted. Rows are only added. The database refuses to change or delete one.
 
-Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and consents, and the state of the document. The result is in `chain`:
+Each event has a SHA-256 hash over its own text and the hash of the event before it. For every request the server calculates the chain again and compares it with the form, the signers, their answers and consents, the finished PDF, and the state of the document. The result is in `chain`:
 
 ```json
 {"ok": false, "events": 7, "head": "", "broken_at": 6, "reason": "hash"}
 ```
 
-`broken_at` is the number of the event that does not fit, and `reason` says why. For the two states `broken_at` is the last event. A chain without a break has `"ok": true` and the last hash in `head`.
+`broken_at` is the number of the event that does not fit, and `reason` says why. For the two states, and for a PDF that is missing or has no event, `broken_at` is the last event. A chain without a break has `"ok": true` and the last hash in `head`.
 
 | `reason` | Meaning |
 | --- | --- |
@@ -535,15 +578,35 @@ Each event has a SHA-256 hash over its own text and the hash of the event before
 | `signers` | The signers, their roles or their order are not the ones the document was sent to |
 | `values` | The answers are not the ones that were signed |
 | `consent` | The consent is not the one that was given |
+| `file` | The finished PDF is not the one that was sealed, it is missing after `document.sealed`, or it is there without this event |
 | `document_status`, `signer_status` | The state does not follow from the events |
 
 This finds a change that somebody made in the database past goSign. It does not find everything:
 
 - Whoever controls the server can calculate the whole chain again after a change.
 - The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
-- The name, email address, IP address and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
-- The message, the deadline and the place of a signer are in no event, so a change of them stays unknown.
-- The page of signatures in the PDF is printed from the tables, so it can show a changed title, name, address, place or time.
+- The name, email address, IP address, place and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
+- The message and the deadline are in no event, so a change of them stays unknown.
+
+### The Finished PDF
+
+After the last signature the worker makes the PDF. Everything on its page of signatures comes from the journal and from the form that was sent, so a changed title, name, address, place or time in the tables does not get into it. The page has the number and the hash of `document.completed`. The PDF is sealed with the key of the organization, so the seal covers that hash too, and with it the journal up to this event. Later events are open. For `document.sealed` the server compares the hash in the event with the one of the stored PDF, and a download compares that one with the PDF itself.
+
+Two events follow `document.completed`:
+
+- `document.sealed`: the PDF is there. `data` has its SHA-256 (`sha256`), the `fingerprint` of the certificate and the `level` of the seal: `B-T` with a [time service](#time-service), `B-B` without one.
+- `document.seal_failed`: the worker has given up. `data.reason` says why.
+
+| `reason` | Meaning |
+| --- | --- |
+| `page_changed` | A page is not the one that was sent. The worker does not try again |
+| `journal_broken` | The journal does not fit the document. The worker does not try again |
+| `signing_key_expired` | The certificate that the organization has loaded has expired. The worker does not try again |
+| `too_large` | The PDF would have more than 50 MB or 600 pages, or is too complex to be checked in a minute. The worker does not try again |
+| `timestamp_failed` | The time service did not answer, or answered wrong, in all attempts |
+| `failed` | Something else, also a worker that was stopped by force during its last attempt. The administrator of the server finds the error in `GET /v1/server/jobs` |
+
+`POST /v1/documents/:id/seal` starts the work again. If the worker is waiting for its next try, it tries now and has all its attempts again. The request answers `202` in both cases, and `sealed` in `GET /v1/documents/:id` becomes `true` when the PDF is there.
 
 ## Email Verification
 

@@ -16,7 +16,7 @@ func TestI18nHandler_GetLocales(t *testing.T) {
 	app.Use(testutil.AuthMiddleware(testutil.User1))
 	app.Get("/settings/i18n/locales", NewI18nHandler().GetLocales)
 
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/i18n/locales", nil))
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/i18n/locales", nil), testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -25,7 +26,7 @@ func (a accessApp) signer(t *testing.T, token, method, action, body string, head
 	t.Helper()
 
 	got := a.send(t, auth{}, method, "/v1/sign/"+token+action, body, headers...)
-	if cache, referrer := got.header.Get("Cache-Control"), got.header.Get("Referrer-Policy"); cache != "no-store" || referrer != "no-referrer" {
+	if cache, referrer := got.header.Get("Cache-Control"), got.header.Get("Referrer-Policy"); !strings.HasPrefix(cache, "no-store") || referrer != "no-referrer" {
 		t.Errorf("%s %s: %d with Cache-Control %q and Referrer-Policy %q", method, action, got.status, cache, referrer)
 	}
 	return got

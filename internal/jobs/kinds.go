@@ -17,7 +17,17 @@ const (
 	KindWebhookDeliver = "webhook.deliver"
 	KindDocumentExpire = "document.expire"
 	KindSigningNotify  = "signing.notify"
+	KindDocumentSeal   = "document.seal"
 )
+
+// slowKinds are how many jobs of a kind one worker runs at a time. The receivers of webhooks can take
+// their time with every answer, and two large documents have no room in the memory of a worker together. A
+// job over the limit waits in the queue, where it loses neither time nor an attempt. All of them leave
+// room for the emails.
+//
+// ponytail: one limit for all webhooks, so many events for a dead receiver still delay the webhooks of
+// others and the finished files. A limit for each webhook if that happens.
+var slowKinds = map[string]int{KindWebhookDeliver: 2, KindDocumentSeal: 1}
 
 // oncePerMinute is for an email that a person asks for: a double click is one request, but who asks
 // again after a minute has got nothing and wants another email. That one replaces a job that still
@@ -98,6 +108,12 @@ func (p WebhookDelivery) DedupKey() string { return p.EventID + ":" + p.WebhookI
 // DocumentExpire closes a document when its deadline comes. It has no DedupKey: a deadline that moves
 // needs a second job.
 type DocumentExpire struct {
+	DocumentID string `json:"document_id"`
+}
+
+// DocumentSeal makes the finished file of a completed document. It has no DedupKey: who asks again after
+// the last attempt has failed needs a new job.
+type DocumentSeal struct {
 	DocumentID string `json:"document_id"`
 }
 

@@ -1,0 +1,209 @@
+// Package pdfimport makes the pages of a template from an uploaded PDF file: it checks the file,
+// cleans it, cuts it into pages, draws their pictures and stores everything.
+package pdfimport
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+const (
+	pdfMIME  = "application/pdf"
+	jpegMIME = "image/jpeg"
+
+	maxWaiting = 4 // uploads that wait for the one before them
+	maxWait    = 2 * time.Minute
+)
+
+// ErrBusy means that the file was not read, because others are before it.
+var ErrBusy = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeRateLimited, "The server is busy with other files. Try again in a minute")
+
+// Importer imports PDF files into templates.
+type Importer struct {
+	pool      *pgxpool.Pool
+	templates *queries.TemplateQueries
+	store     *files.Store
+	engine    *engine.Engine
+	// picturesLimit is maxPicturesSize, tests lower it.
+	picturesLimit int64
+	// slot lets one import run at a time, from its work on the file to its commit. The file and
+	// its pages wait in memory, and the engine alone lets the work of several files mix. The public
+	// check of files takes it too.
+	slot chan struct{}
+	// line has the uploads that wait for the slot.
+	line chan struct{}
+}
+
+// New creates an importer. slot has room for one: whoever is in it may have a large file in memory.
+func New(pool *pgxpool.Pool, store *files.Store, e *engine.Engine, slot chan struct{}) *Importer {
+	return &Importer{
+		pool: pool, templates: &queries.TemplateQueries{Pool: pool}, store: store, engine: e, picturesLimit: maxPicturesSize,
+		slot: slot, line: make(chan struct{}, maxWaiting),
+	}
+}
+
+// turn waits until nobody else works on a large file, or gives ErrBusy. The caller calls done when its import has ended.
+func (i *Importer) turn(ctx context.Context) (done func(), err error) {
+	select {
+	case i.line <- struct{}{}:
+		defer func() { <-i.line }()
+	default:
+		return nil, ErrBusy
+	}
+	wait, cancel := context.WithTimeout(ctx, maxWait)
+	defer cancel()
+	select {
+	case i.slot <- struct{}{}:
+		return func() { <-i.slot }, nil
+	case <-wait.Done():
+		return nil, cmp.Or(ctx.Err(), ErrBusy)
+	}
+}
+
+// Upload brings the file into memory. That happens only when its import has its turn: the uploads that wait
+// are on the disk or small.
+type Upload func() ([]byte, error)
+
+// Create stores t as a new template of the organization with the pages of the file. t has the name and
+// the settings. It returns the warnings about the file. An error leaves no template.
+func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, file Upload) (warnings []string, err error) {
+	return i.run(ctx, orgID, file, func(tx pgx.Tx, _ document, added []models.Schema) error {
+		t.Schema = added
+		return i.templates.InsertTemplate(ctx, orgID, tx, t)
+	})
+}
+
+// Import sets the pages of a template of the organization, or with add puts them behind its pages.
+// pgx.ErrNoRows if the organization has no such template. An error changes nothing.
+func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Upload, add bool) (warnings []string, err error) {
+	// A foreign template answers before the work on the file.
+	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
+		return nil, err
+	}
+	return i.run(ctx, orgID, file, func(tx pgx.Tx, d document, added []models.Schema) error {
+		// The row is locked, so of two people who add pages at the same time neither loses any.
+		schema, err := i.templates.LockTemplateSchema(ctx, orgID, tx, templateID)
+		if err != nil {
+			return err
+		}
+		if add {
+			if err := fits(ctx, tx, orgID, schema, d); err != nil {
+				return err
+			}
+			added = append(schema, added...)
+		}
+		return i.templates.UpdateTemplateSchema(ctx, orgID, tx, templateID, added)
+	})
+}
+
+// saveRow saves the template with the new pages.
+type saveRow func(tx pgx.Tx, d document, added []models.Schema) error
+
+// run does the whole import when its turn comes.
+func (i *Importer) run(ctx context.Context, orgID string, file Upload, row saveRow) (warnings []string, err error) {
+	done, err := i.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	disk, remove, err := i.store.Temp()
+	if err != nil {
+		return nil, fmt.Errorf("pdfimport: a file for the pictures: %w", err)
+	}
+	defer remove()
+	d, err := i.read(ctx, file, &album{file: disk, left: i.picturesLimit})
+	if err != nil {
+		return nil, err
+	}
+	return d.warnings, i.write(ctx, orgID, d, row)
+}
+
+// fits refuses pages that would make the template too long or too large.
+func fits(ctx context.Context, tx pgx.Tx, orgID string, schema []models.Schema, d document) error {
+	if len(schema)+len(d.pages) > files.MaxPages {
+		return errTooManyPages
+	}
+	ids := make([]string, len(schema))
+	for n, p := range schema {
+		ids[n] = p.AttachmentID
+	}
+	kept, err := queries.NewFileQueries(tx).Pages(ctx, orgID, ids)
+	if err != nil {
+		return err
+	}
+	size := d.size
+	for _, id := range ids {
+		size += kept[id].Size // a page that is there twice is twice in the finished file
+	}
+	if size > files.MaxPagesSize {
+		return errTooLarge
+	}
+	return nil
+}
+
+// write stores the files of the document and then calls row, which saves the template with the new
+// pages, all in one transaction. An error leaves no rows and no files.
+func (i *Importer) write(ctx context.Context, orgID string, d document, row saveRow) error {
+	var stored []files.File
+	committing := false
+	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
+		put := func(in files.In) (string, error) {
+			in.OrgID = orgID
+			f, err := i.store.Put(ctx, tx, in)
+			if err != nil {
+				return "", err
+			}
+			stored = append(stored, f)
+			return f.ID, nil
+		}
+		if _, err := put(files.In{Kind: files.KindSource, MIME: pdfMIME, Data: d.source}); err != nil {
+			return err
+		}
+		added := make([]models.Schema, len(d.pages))
+		for n, p := range d.pages {
+			id, err := put(files.In{Kind: files.KindPage, MIME: pdfMIME, Data: p.pdf, Width: p.size.W, Height: p.size.H})
+			if err != nil {
+				return err
+			}
+			for kind, pic := range map[string]picture{files.KindPreview: p.preview, files.KindThumb: p.thumb} {
+				data, err := d.pictures.read(pic)
+				if err != nil {
+					return err
+				}
+				if _, err := put(files.In{Kind: kind, ParentID: id, MIME: jpegMIME, Data: data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
+					return err
+				}
+			}
+			added[n] = models.Schema{AttachmentID: id, Name: fmt.Sprintf("page_%d", n+1)}
+		}
+		if err := row(tx, d, added); err != nil {
+			return err
+		}
+		committing = true
+		return nil
+	})
+	if err == nil {
+		return nil
+	}
+	// Without an answer to the commit the rows may be there, and then the files must stay.
+	if _, refused := errors.AsType[*pgconn.PgError](err); !committing || refused {
+		for _, f := range stored {
+			err = errors.Join(err, i.store.Discard(ctx, f))
+		}
+	}
+	return err
+}

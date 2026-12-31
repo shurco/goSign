@@ -8,9 +8,10 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/services/field"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -18,12 +19,13 @@ import (
 // TemplateHandler handles requests to templates
 type TemplateHandler struct {
 	templateQueries *queries.TemplateQueries
-	cloner          *services.TemplateCloner
+	importer        *pdfimport.Importer
+	store           *files.Store
 }
 
 // NewTemplateHandler creates new handler
-func NewTemplateHandler(templateQueries *queries.TemplateQueries, cloner *services.TemplateCloner) *TemplateHandler {
-	return &TemplateHandler{templateQueries: templateQueries, cloner: cloner}
+func NewTemplateHandler(templateQueries *queries.TemplateQueries, importer *pdfimport.Importer, store *files.Store) *TemplateHandler {
+	return &TemplateHandler{templateQueries: templateQueries, importer: importer, store: store}
 }
 
 // Get returns a template of the organization
@@ -40,12 +42,23 @@ func (h *TemplateHandler) Get(c fiber.Ctx) error {
 		return err
 	}
 
+	return h.answer(c, fiber.StatusOK, id, nil)
+}
+
+// answeredTemplate is a template with the warnings about the file that was just imported.
+type answeredTemplate struct {
+	*models.Template
+	Warnings []string `json:"warnings,omitempty"` // links_removed, fonts_not_embedded
+}
+
+// answer answers with the stored template and ready addresses of the pictures of its pages.
+func (h *TemplateHandler) answer(c fiber.Ctx, status int, id string, warnings []string) error {
 	template, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, id)
 	if err != nil {
 		return queryFailure(c, err, "Template not found", "Failed to retrieve template")
 	}
-
-	return webutil.Response(c, fiber.StatusOK, "template", template)
+	h.store.Address(template.Documents)
+	return webutil.Response(c, status, "template", answeredTemplate{template, warnings})
 }
 
 // CreateTemplateRequest request body for creating empty template
@@ -105,7 +118,7 @@ type CopyTemplateRequest struct {
 
 // Copy makes a copy of a template
 // @Summary Copy template
-// @Description Makes a copy in the same folder. It has its own pages, so a change of one template does not touch the other. It is not a favorite.
+// @Description Makes a copy in the same folder. Both templates show the same pages, which never change: a change of one template does not touch the other. It is not a favorite.
 // @Tags templates
 // @Accept json
 // @Produce json
@@ -125,12 +138,12 @@ func (h *TemplateHandler) Copy(c fiber.Ctx) error {
 		return err
 	}
 
-	template, err := h.cloner.CloneTemplate(c.Context(), authz.From(c).OrgID, id, req.Name)
+	copied, err := h.templateQueries.CopyTemplate(c.Context(), authz.From(c).OrgID, id, req.Name)
 	if err != nil {
 		return queryFailure(c, err, "Template not found", "Failed to copy template")
 	}
 
-	return webutil.Response(c, fiber.StatusCreated, "template", template)
+	return h.answer(c, fiber.StatusCreated, copied, nil)
 }
 
 // Delete deletes a template

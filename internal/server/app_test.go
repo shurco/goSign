@@ -1,17 +1,22 @@
 package server
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
 const testAppURL = mailbox.AppURL
@@ -28,31 +33,35 @@ func testDeps(t *testing.T) deps {
 		middleware.SetAPIKeyValidator(nil)
 	})
 
-	// It stays: finished documents are built in the background, also after the end of the test.
+	// It stays: the jobs read it.
 	if config.Data().AppURL != testAppURL {
 		config.Data().AppURL = testAppURL
 	}
 
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
-	return deps{cfg: cfg, pool: pool, assetsDir: t.TempDir()}
+	store := files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now)
+	return deps{cfg: cfg, pool: pool, files: store, engine: testpdf.Engine(t)}
 }
 
 // The app of the server answers without a listening port, a worker or SMTP.
 func TestNewApp_Health(t *testing.T) {
 	app := newApp(testDeps(t))
 
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/health", nil))
-	if err != nil {
-		t.Fatalf("app.Test: %v", err)
-	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatalf("read body: %v", err)
-	}
-
 	const want = `{"success":true,"message":"Pong","data":{"jobs":"ok","worker":"unavailable"}}`
-	if got := strings.TrimSpace(string(body)); resp.StatusCode != http.StatusOK || got != want {
-		t.Errorf("got %d %s, want 200 %s", resp.StatusCode, got, want)
+	var got string
+	for range 20 { // the handler gives the database half a second, and other tests keep it busy
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/health", nil), testutil.WaitForHandler)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatalf("read body: %v", err)
+		}
+		if got = fmt.Sprint(resp.StatusCode, " ", strings.TrimSpace(string(body))); got == "200 "+want {
+			return
+		}
 	}
+	t.Errorf("got %s, want 200 %s", got, want)
 }

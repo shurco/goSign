@@ -29,7 +29,7 @@ func TestPublicSign_DeclineAfterComplete(t *testing.T) {
 }
 
 func TestPublicSign_Finished(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 
@@ -68,7 +68,7 @@ func TestPublicSign_Finished(t *testing.T) {
 // Who holds an old paper with the link sees no more than the paper shows, and leaves no trace in the
 // history.
 func TestPublicSign_FinishedPage(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 	app.exec(t, `UPDATE signer SET phone = '+15550100', email = 'signer@example.com'`)
@@ -135,7 +135,7 @@ func TestPublicSign_NotNow(t *testing.T) {
 // Every action writes the address of the client into the history, and the header counts only from
 // a trusted proxy. app.Test sends from 0.0.0.0.
 func TestPublicSign_ForwardedFor(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	d := testDeps(t)
 	admin := as(t, testutil.AdminUser, "")
 	proxy := []netip.Prefix{netip.MustParsePrefix("0.0.0.0/32")}
@@ -176,7 +176,7 @@ func TestPublicSign_ForwardedFor(t *testing.T) {
 
 // The refusal must not stop the others.
 func TestPublicSign_OthersGoOn(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 
@@ -195,7 +195,7 @@ func TestPublicSign_OthersGoOn(t *testing.T) {
 }
 
 func TestPublicSign_CompleteAndDeclineAtOnce(t *testing.T) {
-	useFixturePages(t)
+	useFixtureFiles(t)
 	app := newAccessApp(t)
 	admin := as(t, testutil.AdminUser, "")
 

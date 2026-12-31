@@ -33,43 +33,25 @@ if [ -d "${ROOT_PATH}/bin" ]; then
   DATA_DIRS+=("${ROOT_PATH}/bin")
 fi
 
-lc_dir() {
-  local kind="$1"
-  local base="$2"
-  case "$kind" in
-  pages) echo "${base}/lc_pages" ;;
-  signed) echo "${base}/lc_signed" ;;
-  uploads) echo "${base}/lc_uploads" ;;
-  tmp) echo "${base}/lc_tmp" ;;
-  esac
-}
-
-copy_fixture_tree() {
-  local fixture="$1"
-  local src_dir="${ROOT_PATH}/fixtures/${fixture}/"
+# The fixtures have the layout of the file store. Only the owner reads lc_files.
+copy_fixture_files() {
+  local src_dir="${ROOT_PATH}/fixtures/files"
   local file_count=0
-
-  if [ ! -d "${src_dir}" ] || [ -z "$(ls -A "${src_dir}" 2>/dev/null || true)" ]; then
-    return 0
-  fi
 
   file_count=$(find "${src_dir}" -type f | wc -l | tr -d ' ')
 
   for base in "${DATA_DIRS[@]}"; do
-    local dest_dir
-    dest_dir="$(lc_dir "$fixture" "$base")"
-    mkdir -p "${dest_dir}"
-    cp -R "${src_dir}"* "${dest_dir}/"
+    mkdir -p "${base}/lc_files"
+    chmod 700 "${base}/lc_files"
+    cp -R "${src_dir}/." "${base}/lc_files/"
   done
 
-  echo "fixtures/${fixture} -> lc_${fixture} (${file_count} file(s) x ${#DATA_DIRS[@]} data dir(s))"
+  echo "fixtures/files -> lc_files (${file_count} file(s) x ${#DATA_DIRS[@]} data dir(s))"
 }
 
 remove_dev_data_dirs() {
   for base in "${DATA_DIRS[@]}"; do
-    for kind in pages signed uploads tmp; do
-      rm -rf "$(lc_dir "$kind" "$base")"
-    done
+    rm -rf "${base}/lc_files"
   done
 }
 
@@ -155,9 +137,7 @@ elif [[ $MIGRATION == "dev" ]]; then
     SOURCE="${BASH_SOURCE[0]}"
     if [ "$GOOSE_ACTION" == "up" ]; then
       print_header "Copy fixture files"
-      for fixture in pages signed uploads; do
-        copy_fixture_tree "$fixture"
-      done
+      copy_fixture_files
       echo
 
       $SOURCE up

@@ -217,6 +217,27 @@ func (h *DocumentHandler) Remind(c fiber.Ctx) error {
 	return h.answer(c, id)
 }
 
+// Seal asks for the finished file again
+// @Summary Make the finished file again
+// @Description The worker makes the file after the last signature and tries it for more than a day. After that the journal has document.seal_failed with the reason, and this starts it again. If the worker waits for its next try, it tries now. sealed of the document tells when the file is there.
+// @Tags documents
+// @Produce json
+// @Param id path string true "Document ID"
+// @Success 202 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Failure 409 {object} map[string]any "completed: the document already has its file. file_not_ready: not everybody has signed"
+// @Router /v1/documents/{id}/seal [post]
+func (h *DocumentHandler) Seal(c fiber.Ctx) error {
+	id, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	if err := h.service.Reseal(c.Context(), authz.From(c), id); err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusAccepted, "sealing", nil)
+}
+
 type updateSignerRequest struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`

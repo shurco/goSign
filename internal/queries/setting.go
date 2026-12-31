@@ -26,8 +26,14 @@ func NewSettingQueries(pool *pgxpool.Pool) *SettingQueries {
 // GetGlobalSetting retrieves a global setting by key. If a secret in it cannot be read, the secret is
 // empty and the error is ErrSecretUnreadable: for most callers there is no setting to work with then.
 func (q *SettingQueries) GetGlobalSetting(ctx context.Context, key string) (map[string]any, error) {
+	return q.GetGlobalSettingFrom(ctx, q.pool, key)
+}
+
+// GetGlobalSettingFrom is GetGlobalSetting through db. A caller in a transaction reads with it, so
+// that it does not wait for a second connection of the pool while it holds one.
+func (q *SettingQueries) GetGlobalSettingFrom(ctx context.Context, db Querier, key string) (map[string]any, error) {
 	var valueJSON []byte
-	err := q.pool.QueryRow(ctx, `
+	err := db.QueryRow(ctx, `
 		SELECT COALESCE(value, '{}'::jsonb)
 		FROM setting
 		WHERE key = $1

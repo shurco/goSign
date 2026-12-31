@@ -1,0 +1,205 @@
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SUPPORTED_LOCALES, messages, t } from "@/i18n/index.svelte";
+import Verify from "../+page.svelte";
+import type { FileSignature, FileStatus } from "../types";
+
+const state = vi.hoisted(() => ({ page: { url: new URL("http://localhost/verify") } }));
+vi.mock("$app/state", () => state);
+
+const STATUSES: FileStatus[] = ["unsigned", "modified", "revoked", "untrusted", "unconfirmed", "valid"];
+const DOCUMENT_STATES = ["sent", "completed", "declined", "expired", "voided"];
+
+const signature: FileSignature = {
+  trust: "passed",
+  level: "B-T",
+  issued_here: false,
+  signer: "Acme Ltd",
+  issuer: "Test authority",
+  signed_at: "2026-12-30T10:00:00Z",
+  timestamp_at: null,
+  added_to_page: 0
+};
+
+let sent: string[];
+let answer: () => Response;
+let mounted: ReturnType<typeof mount>;
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const text = () => document.body.textContent ?? "";
+
+const settle = async (): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve));
+  flushSync();
+};
+
+async function open(query = ""): Promise<void> {
+  state.page.url = new URL(`http://localhost/verify${query}`);
+  mounted = mount(Verify, { target: document.body });
+  await settle();
+}
+
+async function upload(): Promise<void> {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, "files", { configurable: true, value: [new File(["%PDF-1.7"], "a.pdf")] });
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await settle();
+}
+
+async function check(
+  status: FileStatus,
+  signatures: FileSignature[] = [],
+  document: object | null = null
+): Promise<void> {
+  answer = () => json({ data: { status, signatures, document } });
+  await open();
+  await upload();
+}
+
+beforeEach(() => {
+  sent = [];
+  answer = () => json({});
+  vi.stubGlobal("fetch", async (url: string) => {
+    sent.push(url);
+    return answer();
+  });
+});
+
+afterEach(() => {
+  unmount(mounted);
+  vi.unstubAllGlobals();
+});
+
+it.each(Object.keys(SUPPORTED_LOCALES))("has the texts of every status in %s", (locale) => {
+  const verify = messages[locale].verify as Record<string, Record<string, string>>;
+  for (const status of STATUSES) {
+    expect(verify.status[status], status).toBeTruthy();
+    expect(verify.status[`${status}Hint`], status).toBeTruthy();
+  }
+  for (const state of DOCUMENT_STATES) {
+    expect(verify.state[state], state).toBeTruthy();
+  }
+  expect(verify.addedToPage).toContain("{page}");
+  expect(verify.addedLater).toBeTruthy();
+  expect(verify.otherPrograms).toBeTruthy();
+});
+
+describe("a file", () => {
+  it.each(STATUSES)("says that it is %s", async (status) => {
+    await check(status);
+
+    expect(sent).toEqual(["/v1/verify/pdf"]);
+    expect(text()).toContain(t(`verify.status.${status}`));
+    expect(text()).toContain(t(`verify.status.${status}Hint`));
+  });
+
+  it("lists the signatures with the claimed time", async () => {
+    await check("valid", [signature]);
+
+    for (const part of ["Acme Ltd", "Test authority", "B-T", t("verify.claimedTime")]) {
+      expect(text()).toContain(part);
+    }
+    expect(text()).not.toContain(t("verify.trustedTime"));
+  });
+
+  it("shows the time of the time service if there is one", async () => {
+    await check("valid", [{ ...signature, timestamp_at: "2026-12-30T10:00:05Z" }]);
+
+    expect(text()).toContain(t("verify.trustedTime"));
+    expect(text()).not.toContain(t("verify.claimedTime"));
+  });
+
+  it("warns about a signature that draws on a page", async () => {
+    await check("valid", [signature, { ...signature, added_to_page: 2 }]);
+
+    expect(text().split(t("verify.addedToPage", { page: 2 }))).toHaveLength(2);
+    expect(text()).toContain(t("verify.addedLater"));
+    const box = document.querySelector('[role="status"]')!;
+    expect(box.className).toContain("yellow");
+    expect(box.className).not.toContain("green");
+  });
+
+  it("keeps the green box for a file without such a signature", async () => {
+    await check("valid", [signature]);
+
+    expect(document.querySelector('[role="status"]')!.className).toContain("green");
+    expect(text()).not.toContain(t("verify.addedLater"));
+  });
+
+  it.each([
+    ["valid", null, true],
+    ["untrusted", null, true],
+    ["untrusted", { status: "completed" }, false],
+    ["modified", null, false],
+    ["unsigned", null, false]
+  ] as const)("tells about other programs: %s, document %o, %s", async (status, own, told) => {
+    await check(status, [], own);
+
+    expect(text().includes(t("verify.otherPrograms"))).toBe(told);
+  });
+
+  it("explains the seal of this server", async () => {
+    await check("untrusted", [{ ...signature, trust: "failed", issued_here: true }]);
+
+    expect(text()).toContain(t("verify.issuedHere"));
+  });
+
+  it("does not vouch for a stranger next to the seal of this server", async () => {
+    await check("untrusted", [
+      { ...signature, trust: "failed", issued_here: true },
+      { ...signature, trust: "failed" }
+    ]);
+
+    expect(text()).not.toContain(t("verify.issuedHere"));
+  });
+
+  it.each([
+    [422, "pdf_damaged", "verify.damaged"],
+    [413, "pdf_too_large", "verify.tooLarge"],
+    [500, "internal", "verify.failed"]
+  ])("explains the refusal %i %s", async (status, code, key) => {
+    answer = () => json({ message: "x", code }, status);
+    await open();
+    await upload();
+
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(t(key));
+  });
+});
+
+it("says when to try again if the server is busy", async () => {
+  answer = () =>
+    new Response(JSON.stringify({ message: "x", code: "rate_limited" }), {
+      status: 429,
+      headers: { "Retry-After": "60" }
+    });
+  await open();
+  await upload();
+
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(t("errors.rateLimited", { minutes: 1 }));
+});
+
+describe("the QR code of a document", () => {
+  it("shows state, time and hash", async () => {
+    answer = () => json({ data: { status: "completed", completed_at: "2026-12-30T10:00:00Z", sha256: "ab12" } });
+    await open("?document=7c1e");
+
+    expect(sent).toEqual(["/v1/verify/documents/7c1e"]);
+    expect(text()).toContain(t("verify.state.completed"));
+    expect(text()).toContain(t("verify.completedAt"));
+    expect(text()).toContain("ab12");
+  });
+
+  it("tells that there is no such document", async () => {
+    answer = () => json({ message: "Document not found", code: "not_found" }, 404);
+    await open("?document=7c1e");
+
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(t("verify.documentMissing"));
+  });
+
+  it("is not there without the parameter", async () => {
+    await open();
+
+    expect(sent).toEqual([]);
+    expect(text()).not.toContain(t("verify.document"));
+  });
+});

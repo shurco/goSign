@@ -7,17 +7,18 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
 	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/storage/postgres"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils"
@@ -40,14 +41,6 @@ func Run() error {
 	// directories create
 	if err := createDirs(); err != nil {
 		log.Err(err).Send()
-		return err
-	}
-
-	// Ensure embedded assets are available on disk (fonts/images for certificate rendering).
-	assetsDir := filepath.Join(appdir.DataDir(), "assets")
-	assetPaths, err := assets.EnsureOnDisk(assetsDir)
-	if err != nil {
-		log.Err(err).Msg("Failed to extract embedded assets")
 		return err
 	}
 
@@ -90,8 +83,17 @@ func Run() error {
 		defer func() { _ = workerConn.Close() }()
 	}
 
+	// Compiling PDFium takes a second or more: once, at the start.
+	pdfEngine, err := engine.New(context.Background(), engine.Defaults)
+	if err != nil {
+		log.Err(err).Send()
+		return err
+	}
+	defer func() { _ = pdfEngine.Close() }()
+
 	app := newApp(deps{
-		cfg: cfg, pool: pool, worker: workerClient, assetsDir: assetPaths.Dir,
+		cfg: cfg, pool: pool, worker: workerClient, engine: pdfEngine,
+		files: files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now),
 	})
 
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)
@@ -127,17 +129,9 @@ func Run() error {
 }
 
 func createDirs() error {
-	dirs := []string{
-		appdir.LcPages(),
-		appdir.LcSigned(),
-		appdir.LcUploads(),
-		appdir.LcTmp(),
-	}
-
-	for _, dir := range dirs {
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return fmt.Errorf("failed to create directory %s: %w", dir, err)
-		}
+	// Files of people: only the server and the worker read them.
+	if err := os.MkdirAll(appdir.LcFiles(), 0700); err != nil {
+		return fmt.Errorf("failed to create directory %s: %w", appdir.LcFiles(), err)
 	}
 
 	return nil
