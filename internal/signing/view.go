@@ -97,6 +97,7 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 type Unsigned struct {
 	OrganizationID, Title string
 	Form                  docform.Form
+	Values                map[string]any // of the sender, see docform.Fixed
 }
 
 // Unsigned reads the document for the signer with this token. Only in their turn, when View has the pages.
@@ -108,5 +109,16 @@ func (s *Service) Unsigned(ctx context.Context, token string) (*Unsigned, error)
 	if err := doc.checkTurn(signer, s.opts.Now()); err != nil {
 		return nil, err
 	}
-	return &Unsigned{OrganizationID: doc.OrganizationID, Title: doc.Title, Form: *doc.Form}, nil
+	others, err := loadOthers(ctx, s.pool, doc.ID, signer.ID)
+	if err != nil {
+		return nil, err
+	}
+	draft, err := loadDraft(ctx, s.pool, signer.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &Unsigned{
+		OrganizationID: doc.OrganizationID, Title: doc.Title, Form: *doc.Form,
+		Values: docform.Fixed(*doc.Form, signer.RoleID, draft, others, s.opts.Now()),
+	}, nil
 }

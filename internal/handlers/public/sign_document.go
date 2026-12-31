@@ -19,9 +19,9 @@ const (
 	documentTimeLimit = 100 * time.Second
 )
 
-// Document returns the pages without answers
+// Document returns the pages with the values of the sender and without answers
 // @Summary Download the document before signing
-// @Description Returns the PDF of the pages in the order of the form, without answers and signatures, named after the title. Only when GET /v1/sign/{token} has pages: in the turn of the signer.
+// @Description Returns the PDF of the pages in the order of the form, with the values of the read-only fields and without answers and signatures, named after the title. Only when GET /v1/sign/{token} has pages: in the turn of the signer.
 // @Tags sign
 // @Produce application/pdf
 // @Param token path string true "Token of the link"
@@ -44,7 +44,7 @@ func (h *SignHandler) Document(c fiber.Ctx) error {
 		return busy(c)
 	}
 	defer done()
-	data, err := sealing.Document(ctx, h.files, h.engine, document.OrganizationID, document.Form)
+	data, err := sealing.Document(ctx, h.files, h.engine, document.OrganizationID, document.Form, document.Values)
 	if errors.Is(err, context.DeadlineExceeded) {
 		return busy(c)
 	}
