@@ -31,6 +31,8 @@ export class Screen {
   confirmRemoval = $state.raw<{ ids: string[]; count: number } | null>(null);
   /** Goes up to put the cursor into the name of the selected field */
   nameFocus = $state(0);
+  /** The rules are being tried with made up answers */
+  trying = $state(false);
   zoom = $state<Zoom>(storedZoom());
   /** Width of a page that fits the window */
   fitWidth = $state(BASE_WIDTH);

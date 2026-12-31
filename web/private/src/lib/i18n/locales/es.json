@@ -1114,7 +1114,8 @@
     "view": {
       "look": "Aspecto del texto",
       "hint": "Ayuda para el firmante",
-      "places": "Lugares en las páginas"
+      "places": "Lugares en las páginas",
+      "rules": "Condiciones"
     },
     "hintTitle": "Título",
     "hintTitlePlaceholder": "Opcional",
@@ -1217,6 +1218,51 @@
       "invalid_default": "el valor predeterminado no supera la validación",
       "read_only_without_value": "solo lectura sin valor: el firmante no podrá rellenarlo"
     },
-    "textCut": "El texto no cabe"
+    "textCut": "El texto no cabe",
+    "rule": {
+      "number": "Regla {number}",
+      "action": "Qué hacer",
+      "actions": {
+        "show": "Mostrar este campo",
+        "hide": "Ocultar este campo",
+        "require": "Hacerlo obligatorio",
+        "disable": "Bloquearlo"
+      },
+      "match": "Si se cumplen",
+      "matches": {
+        "all": "todas las condiciones",
+        "any": "alguna condición"
+      },
+      "ifField": "Campo",
+      "operator": "Condición",
+      "value": "Valor",
+      "op": {
+        "equals": "es igual a",
+        "not_equals": "no es igual a",
+        "contains": "contiene",
+        "not_contains": "no contiene",
+        "greater_than": "mayor que",
+        "less_than": "menor que",
+        "is_empty": "está vacío",
+        "is_not_empty": "no está vacío"
+      },
+      "box": {
+        "is_empty": "no está marcada",
+        "is_not_empty": "está marcada"
+      },
+      "addCondition": "Y otra condición",
+      "removeCondition": "Quitar la condición",
+      "addRule": "Otra regla",
+      "try": "Probar",
+      "tryHint": "Responda aquí para ver lo que verá el firmante. No se guarda nada.",
+      "argue": "Varias reglas deciden si el campo se ve. Cada «Mostrar» posterior anula las anteriores.",
+      "noSources": "No hay ningún campo del que pueda depender.",
+      "blocked": {
+        "itself": "este mismo campo",
+        "cycle": "depende de este campo",
+        "later": "su firmante firma después"
+      },
+      "datesNotCompared": "El servidor aún no compara fechas: esta condición nunca se cumple."
+    }
   }
 }

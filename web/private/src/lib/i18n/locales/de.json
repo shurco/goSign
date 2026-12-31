@@ -1102,7 +1102,8 @@
     "view": {
       "look": "Textdarstellung",
       "hint": "Hinweis für den Unterzeichner",
-      "places": "Plätze auf den Seiten"
+      "places": "Plätze auf den Seiten",
+      "rules": "Bedingungen"
     },
     "hintTitle": "Titel",
     "hintTitlePlaceholder": "Optional",
@@ -1205,6 +1206,51 @@
       "invalid_default": "der Standardwert besteht die Prüfung nicht",
       "read_only_without_value": "nur lesen ohne Wert: der Unterzeichner kann es nicht ausfüllen"
     },
-    "textCut": "Der Text passt nicht hinein"
+    "textCut": "Der Text passt nicht hinein",
+    "rule": {
+      "number": "Regel {number}",
+      "action": "Was passiert",
+      "actions": {
+        "show": "Dieses Feld zeigen",
+        "hide": "Dieses Feld ausblenden",
+        "require": "Zum Pflichtfeld machen",
+        "disable": "Sperren"
+      },
+      "match": "Wenn erfüllt sind",
+      "matches": {
+        "all": "alle Bedingungen",
+        "any": "eine der Bedingungen"
+      },
+      "ifField": "Feld",
+      "operator": "Bedingung",
+      "value": "Wert",
+      "op": {
+        "equals": "ist gleich",
+        "not_equals": "ist nicht gleich",
+        "contains": "enthält",
+        "not_contains": "enthält nicht",
+        "greater_than": "größer als",
+        "less_than": "kleiner als",
+        "is_empty": "ist leer",
+        "is_not_empty": "ist nicht leer"
+      },
+      "box": {
+        "is_empty": "ist nicht angekreuzt",
+        "is_not_empty": "ist angekreuzt"
+      },
+      "addCondition": "Und noch eine Bedingung",
+      "removeCondition": "Bedingung entfernen",
+      "addRule": "Weitere Regel",
+      "try": "Ausprobieren",
+      "tryHint": "Antworten Sie hier und sehen Sie, was der Unterzeichner sieht. Nichts wird gespeichert.",
+      "argue": "Mehrere Regeln bestimmen, ob das Feld sichtbar ist. Jedes spätere „Zeigen“ hebt die früheren auf.",
+      "noSources": "Es gibt kein Feld, von dem dieses abhängen kann.",
+      "blocked": {
+        "itself": "dasselbe Feld",
+        "cycle": "hängt von diesem Feld ab",
+        "later": "dessen Unterzeichner unterschreibt später"
+      },
+      "datesNotCompared": "Der Server vergleicht noch keine Daten: Diese Bedingung trifft nie zu."
+    }
   }
 }

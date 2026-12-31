@@ -1114,7 +1114,8 @@
     "view": {
       "look": "Apparence du texte",
       "hint": "Aide pour le signataire",
-      "places": "Emplacements sur les pages"
+      "places": "Emplacements sur les pages",
+      "rules": "Conditions"
     },
     "hintTitle": "Titre",
     "hintTitlePlaceholder": "Facultatif",
@@ -1217,6 +1218,51 @@
       "invalid_default": "la valeur par défaut ne passe pas le contrôle",
       "read_only_without_value": "lecture seule sans valeur : le signataire ne pourra pas le remplir"
     },
-    "textCut": "Le texte ne tient pas"
+    "textCut": "Le texte ne tient pas",
+    "rule": {
+      "number": "Règle {number}",
+      "action": "Que faire",
+      "actions": {
+        "show": "Afficher ce champ",
+        "hide": "Masquer ce champ",
+        "require": "Rendre obligatoire",
+        "disable": "Verrouiller"
+      },
+      "match": "Si sont remplies",
+      "matches": {
+        "all": "toutes les conditions",
+        "any": "l’une des conditions"
+      },
+      "ifField": "Champ",
+      "operator": "Condition",
+      "value": "Valeur",
+      "op": {
+        "equals": "est égal à",
+        "not_equals": "est différent de",
+        "contains": "contient",
+        "not_contains": "ne contient pas",
+        "greater_than": "supérieur à",
+        "less_than": "inférieur à",
+        "is_empty": "est vide",
+        "is_not_empty": "n’est pas vide"
+      },
+      "box": {
+        "is_empty": "n’est pas cochée",
+        "is_not_empty": "est cochée"
+      },
+      "addCondition": "Et une autre condition",
+      "removeCondition": "Retirer la condition",
+      "addRule": "Autre règle",
+      "try": "Essayer",
+      "tryHint": "Répondez ici pour voir ce que verra le signataire. Rien n’est enregistré.",
+      "argue": "Plusieurs règles décident si le champ est visible. Chaque « Afficher » suivant l’emporte sur les précédents.",
+      "noSources": "Aucun champ dont celui-ci puisse dépendre.",
+      "blocked": {
+        "itself": "ce champ",
+        "cycle": "dépend de ce champ",
+        "later": "son signataire signe plus tard"
+      },
+      "datesNotCompared": "Le serveur ne compare pas encore les dates : cette condition n’est jamais remplie."
+    }
   }
 }

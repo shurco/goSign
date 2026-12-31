@@ -7,6 +7,7 @@
   import { hasOptions, type Field } from "./form";
   import { displayName, NAME_LIMIT } from "./naming";
   import { problemsOf } from "./problems";
+  import RuleForm from "./RuleForm.svelte";
   import type { Screen } from "./screen.svelte";
   import SettingsPanel from "./SettingsPanel.svelte";
   import type { Editor } from "./state.svelte";
@@ -30,10 +31,12 @@
 
   let { editor, screen, field, ratio }: Props = $props();
 
-  type View = "look" | "hint" | "places";
+  type View = "look" | "rules" | "hint" | "places";
   let view = $state<View | null>(null);
 
-  const views = $derived<View[]>(hasTextLook(field.type) ? ["look", "hint", "places"] : ["hint", "places"]);
+  const views = $derived<View[]>(
+    hasTextLook(field.type) ? ["look", "rules", "hint", "places"] : ["rules", "hint", "places"]
+  );
   const name = $derived(displayName(field, editor.form));
   const problems = $derived(problemsOf(field));
 </script>
@@ -47,6 +50,8 @@
 >
   {#if view === "look"}
     <LookSettings {editor} {field} />
+  {:else if view === "rules"}
+    <RuleForm {editor} {field} ontry={() => (screen.trying = true)} />
   {:else if view === "hint"}
     <HintSettings {editor} {field} />
   {:else if view === "places"}

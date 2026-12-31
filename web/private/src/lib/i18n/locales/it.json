@@ -1114,7 +1114,8 @@
     "view": {
       "look": "Aspetto del testo",
       "hint": "Suggerimento per il firmatario",
-      "places": "Posizioni nelle pagine"
+      "places": "Posizioni nelle pagine",
+      "rules": "Condizioni"
     },
     "hintTitle": "Titolo",
     "hintTitlePlaceholder": "Facoltativo",
@@ -1217,6 +1218,51 @@
       "invalid_default": "il valore predefinito non supera il controllo",
       "read_only_without_value": "sola lettura senza valore: il firmatario non potrà compilarlo"
     },
-    "textCut": "Il testo non ci sta"
+    "textCut": "Il testo non ci sta",
+    "rule": {
+      "number": "Regola {number}",
+      "action": "Cosa fare",
+      "actions": {
+        "show": "Mostra questo campo",
+        "hide": "Nascondi questo campo",
+        "require": "Rendilo obbligatorio",
+        "disable": "Bloccalo"
+      },
+      "match": "Se sono soddisfatte",
+      "matches": {
+        "all": "tutte le condizioni",
+        "any": "una delle condizioni"
+      },
+      "ifField": "Campo",
+      "operator": "Condizione",
+      "value": "Valore",
+      "op": {
+        "equals": "è uguale a",
+        "not_equals": "è diverso da",
+        "contains": "contiene",
+        "not_contains": "non contiene",
+        "greater_than": "maggiore di",
+        "less_than": "minore di",
+        "is_empty": "è vuoto",
+        "is_not_empty": "non è vuoto"
+      },
+      "box": {
+        "is_empty": "non è spuntata",
+        "is_not_empty": "è spuntata"
+      },
+      "addCondition": "E un’altra condizione",
+      "removeCondition": "Rimuovi la condizione",
+      "addRule": "Altra regola",
+      "try": "Prova",
+      "tryHint": "Rispondi qui per vedere cosa vedrà il firmatario. Non viene salvato nulla.",
+      "argue": "Più regole decidono se il campo è visibile. Ogni «Mostra» successivo annulla i precedenti.",
+      "noSources": "Non ci sono campi da cui possa dipendere.",
+      "blocked": {
+        "itself": "questo campo",
+        "cycle": "dipende da questo campo",
+        "later": "il suo firmatario firma dopo"
+      },
+      "datesNotCompared": "Il server non confronta ancora le date: la condizione non si avvera mai."
+    }
   }
 }

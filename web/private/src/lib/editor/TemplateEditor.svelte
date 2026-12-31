@@ -22,6 +22,7 @@
   import { createPlacing } from "./placing";
   import { Screen } from "./screen.svelte";
   import { createEditor } from "./state.svelte";
+  import TryRules from "./TryRules.svelte";
   import TypeGrid from "./TypeGrid.svelte";
   import UndoBar from "./UndoBar.svelte";
   import { createUpload } from "./upload.svelte";
@@ -111,6 +112,9 @@
   >
     <p>{t("layout.removeDependents", { count: screen.confirmRemoval?.count ?? 0 })}</p>
   </Dialog>
+  {#if screen.trying}
+    <TryRules {form} {files} onclose={() => (screen.trying = false)} />
+  {/if}
   <UndoBar {editor} removal={screen.removal} />
   <div class="unseen" aria-live="polite">{screen.spoken}</div>
 </div>
