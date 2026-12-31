@@ -1,7 +1,8 @@
 // One press of a pointer on the pages, from the press to the release.
-import { setPlaces, type PlaceRef } from "./commands/places";
+import { setCells, setPlaces, type PlaceRef } from "./commands/places";
 import { overlaps, rectBetween, toFraction, type Point, type Rect } from "./geometry";
-import { grabbed, moved, resized, standing, type Grab } from "./gestures";
+import { cellsAt, grabbed, moved, recelled, resized, standing, type Grab } from "./gestures";
+import type { ValueEdit } from "./inline";
 import type { PageTarget, Placing } from "./placing";
 import type { Screen } from "./screen.svelte";
 import type { Editor } from "./state.svelte";
@@ -13,6 +14,7 @@ export interface Context {
   editor: Editor;
   screen: Screen;
   placing: Placing;
+  values: ValueEdit;
   ratio: (pageId: string) => number;
 }
 
@@ -42,12 +44,15 @@ function selectIn({ editor }: Context, pageId: string, frame: Rect): void {
   editor.select([...new Set([...editor.selection, ...touched])]);
 }
 
-/** A press on an empty part of a page. A finger scrolls there, so it only taps. */
+/**
+ * A press on an empty part of a page. A finger scrolls there, so it only taps. A narrow window
+ * places nothing, so there everything only taps.
+ */
 function pagePress(context: Context, down: PointerEvent, page: HTMLElement): Press {
   const { screen, placing } = context;
   const start = pointOf(down, page);
   const from = { x: down.clientX, y: down.clientY };
-  const touch = down.pointerType === "touch";
+  const touch = down.pointerType === "touch" || screen.narrow;
   return {
     move(event) {
       if (!touch) {
@@ -61,18 +66,20 @@ function pagePress(context: Context, down: PointerEvent, page: HTMLElement): Pre
         placing.stroke(targetOf(context, page), start, pointOf(event, page), event.shiftKey);
       } else if (travelled(from, event) < TAP_PX) {
         const point = pointOf(event, page);
-        placing.stroke(targetOf(context, page), point, point);
+        placing.stroke(targetOf(context, page), point, point, false, true);
       }
     }
   };
 }
 
 /** A move of the grabbed places or a resize of one of them. Nothing changes before the release. */
-function dragPress(context: Context, down: PointerEvent, grabs: Grab[], resize: boolean): Press {
+function dragPress(context: Context, down: PointerEvent, grabs: Grab[], resize: boolean, tap?: () => void): Press {
   const { editor, screen } = context;
   const from = { x: down.clientX, y: down.clientY };
   const home = pageElement(down.target)!;
   const start = pointOf(down, home);
+  // A finger is less steady than a mouse
+  const threshold = down.pointerType === "touch" ? TAP_PX : DRAG_PX;
   let dragging = false;
 
   function update(event: PointerEvent): void {
@@ -89,7 +96,7 @@ function dragPress(context: Context, down: PointerEvent, grabs: Grab[], resize: 
 
   return {
     move(event) {
-      dragging ||= travelled(from, event) >= DRAG_PX;
+      dragging ||= travelled(from, event) >= threshold;
       if (dragging) {
         update(event);
       }
@@ -100,13 +107,44 @@ function dragPress(context: Context, down: PointerEvent, grabs: Grab[], resize: 
       } else if (grabs.length > 1 && !resize) {
         editor.select([grabs[0].fieldId]); // a click on one field of a group
       }
+      if (!dragging) {
+        tap?.();
+      }
     }
   };
 }
 
-function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef, resize: boolean): Press | null {
-  const { editor } = context;
+/** A drag of the line of the first cell: the cells are redrawn, the field stays as it is. */
+function cellsPress({ editor, screen }: Context, down: PointerEvent, ref: PlaceRef): Press {
+  const { places } = editor.form.fields.find((field) => field.id === ref.fieldId)!;
+  const own = places[ref.index];
+  const from = { x: down.clientX, y: down.clientY };
+  const page = pageElement(down.target)!;
+  let cells = own.cells;
+  let dragging = false;
+  return {
+    move(event) {
+      dragging ||= travelled(from, event) >= DRAG_PX;
+      const next = dragging ? cellsAt(own, pointOf(event, page).x) : null;
+      if (next !== null) {
+        cells = next;
+        screen.preview = recelled(ref.fieldId, places, next, own.page_id);
+      }
+    },
+    end() {
+      if (cells !== own.cells) {
+        editor.run(setCells(ref.fieldId, cells!));
+      }
+    }
+  };
+}
+
+function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef): Press | null {
+  const { editor, screen } = context;
+  /** On a phone a tap on a field opens what can be changed there, a move does not. */
+  const open = () => screen.narrow && (screen.settings = ref.fieldId);
   const selected = editor.selection.includes(ref.fieldId);
+  const sole = editor.selection.join() === ref.fieldId;
   if (down.shiftKey) {
     const others = editor.selection.filter((id) => id !== ref.fieldId);
     editor.select(selected ? others : [...others, ref.fieldId]);
@@ -115,12 +153,33 @@ function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef, resize:
   // A finger scrolls over a field that is not selected yet, and a tap selects it
   if (down.pointerType === "touch" && !selected) {
     const from = { x: down.clientX, y: down.clientY };
-    return { move: () => {}, end: (event) => travelled(from, event) < TAP_PX && editor.select([ref.fieldId]) };
+    return {
+      move: () => {},
+      end(event) {
+        if (travelled(from, event) < TAP_PX) {
+          screen.pressed = ref;
+          editor.select([ref.fieldId]);
+          open();
+        }
+      }
+    };
   }
+  screen.pressed = ref;
   if (!selected) {
     editor.select([ref.fieldId]);
   }
-  return dragPress(context, down, grabbed(editor.form, editor.selection, ref), resize);
+  const node = down.target as Element;
+  if (node.closest("[data-cells]")) {
+    return cellsPress(context, down, ref);
+  }
+  const resize = !!node.closest("[data-resize]");
+  const tap = () => {
+    open();
+    if (sole) {
+      context.values.tap(ref, down.pointerType === "touch");
+    }
+  };
+  return dragPress(context, down, grabbed(editor.form, editor.selection, ref), resize, resize ? undefined : tap);
 }
 
 /** What a press on the pages starts, null for a press that is not about them. */
@@ -135,5 +194,5 @@ export function startPress(context: Context, down: PointerEvent): Press | null {
     return pagePress(context, down, page);
   }
   const ref = { fieldId: box.dataset.field!, index: Number(box.dataset.place) };
-  return fieldPress(context, down, ref, !!node.closest("[data-resize]"));
+  return fieldPress(context, down, ref);
 }

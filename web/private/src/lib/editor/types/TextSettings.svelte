@@ -2,8 +2,8 @@
 <script lang="ts">
   import { d, t } from "@/i18n/index.svelte";
   import Field from "@/ui/Field.svelte";
-  import { setCells } from "../commands/places";
-  import { SIGNING_DATE, type Field as FormField } from "../form";
+  import { CELL_LIMIT, setCells } from "../commands/places";
+  import { DEFAULT_DATE_FORMAT, SIGNING_DATE, type Field as FormField } from "../form";
   import type { Editor } from "../state.svelte";
   import CheckSettings from "./CheckSettings.svelte";
   import { patch, patchLook, toNumber } from "./patch";
@@ -33,7 +33,7 @@
 
   function typeCells(text: string): void {
     const count = Math.round(toNumber(text) ?? 0);
-    if (count >= 1 && count <= 40) {
+    if (count >= 1 && count <= CELL_LIMIT) {
       editor.run(setCells(field.id, count), { merge: { key: `cells:${field.id}` } });
     }
   }
@@ -44,7 +44,7 @@
     label={t("layout.cellCount")}
     type="number"
     min="1"
-    max="40"
+    max={String(CELL_LIMIT)}
     onblur={editor.seal}
     bind:value={() => String(cells || ""), typeCells}
   />
@@ -54,7 +54,7 @@
     label={t("layout.format")}
     type="select"
     options={DATE_FORMATS.map((format) => ({ value: format, label: format }))}
-    bind:value={() => field.look.format || "DD/MM/YYYY", (format) => patchLook(editor, field, { format })}
+    bind:value={() => field.look.format || DEFAULT_DATE_FORMAT, (format) => patchLook(editor, field, { format })}
   />
   <p class="note">{d(new Date())}</p>
   <Toggle

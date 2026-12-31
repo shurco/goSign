@@ -25,6 +25,7 @@
 
   function open(event?: MouseEvent): void {
     const others = editor.selection.filter((id) => id !== field.id);
+    screen.pressed = null;
     editor.select(event?.shiftKey ? (selected ? others : [...others, field.id]) : [field.id]);
     editor.show({ fieldId: field.id });
   }
@@ -65,11 +66,26 @@
   >
     <Icon name="x" size={18} />
   </button>
+  {#if !field.places.length && !screen.narrow}
+    <button
+      type="button"
+      class="put"
+      data-arms={field.id}
+      aria-label="{t('layout.placeOnPage')}: {name}"
+      onclick={() => {
+        editor.select([field.id]);
+        screen.armFor(field);
+      }}
+    >
+      {t("layout.placeOnPage")}
+    </button>
+  {/if}
 </div>
 
 <style>
   .line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     min-height: 40px;
     border: 1px solid transparent;
@@ -101,6 +117,14 @@
     font: 600 14px var(--font-text);
     overflow-wrap: anywhere;
   }
+  .put {
+    flex: 1 0 100%;
+    min-height: 32px;
+    padding-left: 36px;
+    text-align: left;
+    font: 600 13px var(--font-text);
+    text-decoration: underline;
+  }
   small {
     display: block;
     font-weight: 400;
@@ -114,6 +138,9 @@
     height: 40px;
   }
   @media (pointer: coarse) {
+    .put {
+      min-height: 44px;
+    }
     .tool {
       width: 44px;
       height: 44px;

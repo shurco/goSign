@@ -8,6 +8,9 @@ export const TYPE_DATA = "application/x-gosign-type";
 /** The default value that becomes the date of signing. */
 export const SIGNING_DATE = "{{date}}";
 
+/** The format of a date without one, see pkg/pdf/overlay/format.go. */
+export const DEFAULT_DATE_FORMAT = "DD/MM/YYYY";
+
 export const FIELD_TYPES = [
   "text",
   "number",

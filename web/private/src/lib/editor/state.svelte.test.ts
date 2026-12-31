@@ -30,7 +30,7 @@ function commandsOf(next: () => number): () => Command {
       addRole({ id: `role${made++}`, name: "x" }),
       removeRole(role),
       moveRole(role, 1),
-      removePage(pick(current.pages).id)
+      removePage(pick(current.pages)?.id ?? "none")
     ];
     return pick(commands)(current);
   };

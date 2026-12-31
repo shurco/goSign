@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -247,6 +248,21 @@ func TestSend_OwnForm(t *testing.T) {
 		t.Errorf("hash of the page = %q, want the one of the file", sent.Form.Pages[0].SHA256)
 	}
 	d.wantIntact(doc.ID)
+}
+
+// The editor can remove the last page. A form with a file field alone passes every check of the form.
+func TestSend_NoPages(t *testing.T) {
+	d := newDesk(t, "ann")
+	form := d.ownForm(d.page)
+	form.Pages = nil
+	form.Fields = []docform.Field{{ID: "scan", Type: docform.TypeFile, RoleID: "ann"}}
+	doc := d.create(CreateInput{Form: form, Signers: d.input("ann").Signers})
+
+	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
+	if !strings.Contains(fields[""], "no pages") {
+		t.Errorf("fields = %q, want the pages", fields)
+	}
+	d.wantStatus(doc.ID, DocumentDraft)
 }
 
 // R6: the finished file has to stay small enough to be verified.

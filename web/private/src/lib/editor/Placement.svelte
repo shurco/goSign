@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { t } from "@/i18n/index.svelte";
+  import { canBeUnplaced } from "./commands/factory";
   import { TYPE_DATA, type FieldType } from "./form";
   import { pageElement, startPress, targetOf, type Context, type Press } from "./pointer";
 
@@ -24,6 +25,7 @@
     if (event.button !== 0 || !event.isPrimary) {
       return;
     }
+    context.values.cancel();
     onField = !!(event.target as Element).closest("[data-field]");
     press = startPress(context, event);
     pointerId = event.pointerId;
@@ -80,11 +82,29 @@
   {onpointerup}
   onpointercancel={abort}
   onlostpointercapture={abort}
-  ondblclick={() => onField && screen.nameFocus++}
+  onclick={(event) => {
+    const box = (event.target as Element).closest<HTMLElement>("[data-field]");
+    // A click without a press comes from a screen reader, on a phone it opens the field too
+    if (screen.narrow && !event.detail && box) {
+      context.editor.select([box.dataset.field!]);
+      screen.settings = box.dataset.field!;
+    }
+    context.values.click();
+  }}
+  ondblclick={() => {
+    context.values.cancel();
+    if (onField) {
+      screen.nameFocus++;
+    }
+  }}
   onfocusin={(event) => {
     const box = (event.target as Element).closest<HTMLElement>("[data-field]");
     // Only from the keyboard: a press of the pointer selects by itself
-    if (box?.matches(":focus-visible") && !context.editor.selection.includes(box.dataset.field!)) {
+    if (!box?.matches(":focus-visible")) {
+      return;
+    }
+    screen.pressed = { fieldId: box.dataset.field!, index: Number(box.dataset.place) };
+    if (!context.editor.selection.includes(box.dataset.field!)) {
       context.editor.select([box.dataset.field!]);
     }
   }}
@@ -97,6 +117,9 @@
 {#if screen.armed}
   <div class="hint" data-tone="ink" role="status">
     <span>{t("layout.armed", { type: t(`layout.types.${screen.armed}`) })}</span>
+    {#if !screen.armedField && canBeUnplaced(screen.armed)}
+      <button type="button" onclick={() => context.placing.unplaced(screen.armed!)}>{t("layout.addUnplaced")}</button>
+    {/if}
     <button type="button" onclick={() => (screen.armed = null)}>{t("common.cancel")}</button>
   </div>
 {/if}
@@ -119,6 +142,7 @@
     align-items: center;
     gap: 14px;
     width: max-content;
+    flex-wrap: wrap;
     max-width: calc(100vw - 24px);
     padding: 4px 10px 4px 20px;
     border-radius: 24px;

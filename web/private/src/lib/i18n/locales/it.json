@@ -1132,7 +1132,7 @@
       "bottom": "In basso"
     },
     "problem": {
-      "field_without_place": "senza posto",
+      "field_without_place": "Senza posto: un documento con questo campo non si può inviare",
       "field_without_options": "manca un’opzione",
       "repeated_option": "due opzioni uguali",
       "option_without_place": "un’opzione senza posto",
@@ -1234,9 +1234,15 @@
     "viewOnly": "Solo lettura, nulla cambierà",
     "noPages": "Questo modello non ha ancora pagine.",
     "whoFillsWhat": "Chi compila cosa",
-    "phone": "Posizionare i campi è più comodo al computer. Qui puoi controllare il documento, i nomi e i firmatari.",
+    "phone": "Posizionare i campi è più comodo al computer. Qui puoi controllare il documento, i nomi e i firmatari. Qui puoi spostare i campi e cambiarne le dimensioni.",
     "copyLink": "Copia il link all’editor",
-    "linkCopied": "Link copiato"
+    "linkCopied": "Link copiato",
+    "valueHint": "Valore",
+    "signingDateShown": "data della firma",
+    "addUnplaced": "Aggiungi senza posto",
+    "placeOnPage": "Metti sulla pagina",
+    "placeRemoved": "Posto rimosso",
+    "removeThisPlace": "Rimuovi questo posto"
   },
   "history": {
     "title": "Cosa è successo",

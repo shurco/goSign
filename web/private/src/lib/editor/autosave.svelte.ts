@@ -44,6 +44,8 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
   /** Time of the last write, in ms */
   let savedAt = $state(0);
   let refused = $state.raw<string[]>([]);
+  /** A write is on its way */
+  let writing = $state(false);
   let saved = form();
   let flight: Promise<boolean> | null = null;
   let quiet: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +80,12 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
     } else {
       state = "pending";
       keep(form(), revision);
-      schedule();
+      // A hidden tab may be closed before the quiet is over
+      if (document.visibilityState === "hidden") {
+        void send();
+      } else {
+        schedule();
+      }
     }
   }
 
@@ -102,9 +109,11 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
       return Promise.resolve(sent === saved);
     }
     const run = generation;
+    writing = true;
     flight = write(sent, revision)
       .then((next) => {
         flight = null;
+        writing = false;
         if (run === generation) {
           succeeded(sent, next);
         }
@@ -112,6 +121,7 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
       })
       .catch((error) => {
         flight = null;
+        writing = false;
         if (run === generation) {
           console.error("Failed to save:", error);
           failed(error);
@@ -124,6 +134,9 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
   return {
     get state() {
       return state;
+    },
+    get writing() {
+      return writing;
     },
     get savedAt() {
       return savedAt;
@@ -159,6 +172,11 @@ export function createAutosave<T = Form>({ form, revision, write, keep, drop }: 
         attempts = 0;
         void send();
       }
+    },
+    /** Writes now: on a press of the button, and when the tab is hidden. */
+    save(): void {
+      attempts = 0;
+      void send();
     },
     /** Waits until everything is written. False if it cannot be. */
     async flush(): Promise<boolean> {

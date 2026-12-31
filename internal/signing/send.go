@@ -93,6 +93,10 @@ func (s *Service) checkPages(ctx context.Context, orgID string, form *docform.Fo
 	}
 
 	var problems []docform.Problem
+	// A file field needs no place, so a form can pass every other check without a page to seal.
+	if len(ids) == 0 {
+		problems = append(problems, docform.Problem{Message: "The document has no pages"})
+	}
 	var size int64
 	for i, id := range ids {
 		file, found := pages[id]

@@ -3,9 +3,9 @@
   import { t } from "@/i18n/index.svelte";
   import Icon from "@/ui/Icon.svelte";
   import FieldText from "./FieldText.svelte";
-  import { hasTextLook } from "./commands/factory";
-  import { SIGNING_DATE, type Field, type Form, type Place } from "./form";
+  import type { Field, Form, Place } from "./form";
   import { displayName } from "./naming";
+  import { shownIn } from "./print";
   import { roleTone } from "./roles";
   import { TYPE_ICONS } from "./types/icons";
 
@@ -33,11 +33,7 @@
     })
   );
   /** The value of the author as it will be printed */
-  const sample = $derived(
-    hasTextLook(field.type) && field.type !== "cells" && field.default !== SIGNING_DATE
-      ? String(field.default || "")
-      : ""
-  );
+  const shown = $derived(shownIn(field, place, t("layout.signingDateShown")));
   const option = $derived(field.options.find((item) => item.id === place.option_id)?.label);
 </script>
 
@@ -58,12 +54,20 @@
 >
   {#if field.type === "cells"}
     <span class="cells" style:--cells={place.cells ?? 1}></span>
-  {:else if sample}
-    <FieldText look={field.look} text={sample} />
+    {#if shown?.kind === "cells"}
+      <FieldText look={field.look} text={shown.text} cells={place.cells ?? 1} />
+    {/if}
+  {:else if shown?.kind === "mark"}
+    <span class="mark">✓</span>
+  {:else if shown?.kind === "text"}
+    <FieldText look={field.look} text={shown.text} />
   {:else}
     <span class="name"><Icon name={TYPE_ICONS[field.type]} size={14} />{option ?? name}</span>
   {/if}
   {#if selected && editable}
+    {#if field.type === "cells"}
+      <span class="handle divider" style:--cells={place.cells ?? 1} data-cells aria-hidden="true"></span>
+    {/if}
     <span class="handle" data-resize aria-hidden="true"></span>
   {/if}
 </div>
@@ -112,6 +116,12 @@
       var(--edge) calc(100% / var(--cells) - 1px) calc(100% / var(--cells))
     );
   }
+  .mark {
+    flex: 1;
+    text-align: center;
+    font-size: calc(var(--point, 1.3px) * 11);
+    line-height: 1;
+  }
   .handle {
     position: absolute;
     right: -8px;
@@ -124,12 +134,17 @@
     cursor: nwse-resize;
     touch-action: none;
   }
+  /* Under the line of the first cell, and never where the handle of the size is */
+  .divider {
+    right: auto;
+    left: min(100% / var(--cells), 100% - 48px);
+    margin-left: -8px;
+    cursor: ew-resize;
+  }
+  /* A phone moves and resizes, its cells are counted on a computer */
   @media (max-width: 767.98px) {
-    .handle {
+    .divider {
       display: none;
-    }
-    .selected {
-      touch-action: auto;
     }
   }
   /* A finger needs 44 px */
