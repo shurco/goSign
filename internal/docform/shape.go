@@ -52,20 +52,7 @@ func (f Form) CheckShape() []Problem {
 		add(ProblemVersion, "The form has the unknown version %d", f.Version)
 	}
 	// The other checks take longer with every field, so a form over a limit gets no further.
-	for _, list := range []struct {
-		name        string
-		length, max int
-	}{{"pages", len(f.Pages), MaxPages}, {"fields", len(f.Fields), MaxFields}, {"signers", len(f.Roles), MaxRoles}} {
-		if list.length > list.max {
-			add(ProblemTooMany, "The template has more than %d %s", list.max, list.name)
-		}
-	}
-	if len(problems) > 0 {
-		return problems
-	}
-	for _, field := range f.Fields {
-		field.checkSize(&problems)
-	}
+	f.checkLimits(&problems)
 	if len(problems) > 0 {
 		return problems
 	}
@@ -98,6 +85,33 @@ func (f Form) CheckShape() []Problem {
 	return problems
 }
 
+// CheckLimits returns what makes a form too large to work with. It holds for every form: that of a template
+// and that of a document itself.
+func (f Form) CheckLimits() []Problem {
+	var problems problemList
+	f.checkLimits(&problems)
+	return problems
+}
+
+func (f Form) checkLimits(problems *problemList) {
+	for _, list := range []struct {
+		name        string
+		length, max int
+	}{{"pages", len(f.Pages), MaxPages}, {"fields", len(f.Fields), MaxFields}, {"signers", len(f.Roles), MaxRoles}} {
+		if list.length > list.max {
+			message := fmt.Sprintf("The form has more than %d %s", list.max, list.name)
+			problems.add(Problem{Code: ProblemTooMany, Message: message})
+		}
+	}
+	// A form with too many fields is not read field by field.
+	if len(*problems) > 0 {
+		return
+	}
+	for _, field := range f.Fields {
+		field.checkSize(problems)
+	}
+}
+
 // checkSize finds what is too long in a field. The other checks take longer the more it has.
 func (f Field) checkSize(problems *problemList) {
 	if utf8.RuneCountInString(f.Name) > maxName {
@@ -119,6 +133,9 @@ func (f Field) checkSize(problems *problemList) {
 		if list.length > list.max {
 			problems.add(f.problem(ProblemTooMany, "has more than %d %s", list.max, list.name))
 		}
+	}
+	if slices.ContainsFunc(f.Places, func(place Place) bool { return place.Cells < 0 || place.Cells > maxCells }) {
+		problems.add(f.problem(ProblemInvalidPlace, "has a place with more than %d cells, or less than none", maxCells))
 	}
 }
 
@@ -168,9 +185,6 @@ func (f Field) checkPlaces(pages map[string]bool, problems *problemList) {
 			place.X+place.W <= 1+slack && place.Y+place.H <= 1+slack
 		if !inside {
 			add(ProblemInvalidPlace, "has a place outside its page")
-		}
-		if place.Cells < 0 || place.Cells > maxCells {
-			add(ProblemInvalidPlace, "has a place with more than %d cells, or less than none", maxCells)
 		}
 	}
 	if len(f.Places) == 0 && (f.IsSignature() || f.Type == TypeStamp) {

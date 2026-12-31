@@ -733,8 +733,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET | `/v1/files/:id?variant=preview` | A picture of a page, `preview` or `thumb`. It needs a sign-in in the organization of the page, or the `exp` and `sig` of a signed address |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
-| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one |
-| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment |
+| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one. A `form` can have 500 pages, 500 fields and 10 signers. A field can have a name of 100 characters, 500 places, 500 options, 20 rules and 100 conditions, and a place 40 cells. A form over a limit gets `422` `fields_invalid`, a request over 4 MB gets `413` |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
 | POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
