@@ -1291,6 +1291,26 @@
       "remove": "Supprimer",
       "escape": "Fermer menu, réglages, pose, sélection",
       "help": "Cette liste"
+    },
+    "save": {
+      "savedAt": "Enregistré à {time}",
+      "pending": "Enregistrement…",
+      "offline": "Pas de connexion. Les modifications sont gardées dans ce navigateur",
+      "waiting": "Le serveur est occupé. Nouvel essai à venir",
+      "denied": "Vous ne pouvez pas modifier ce modèle. Les modifications sont gardées dans ce navigateur",
+      "expired": "Votre session a expiré. Les modifications sont gardées dans ce navigateur",
+      "signIn": "Se connecter",
+      "conflict": "Non enregistré : quelqu’un a modifié le modèle",
+      "invalid": "Non enregistré : le serveur refuse ces modifications",
+      "failed": "Non enregistré. Les modifications sont gardées dans ce navigateur",
+      "offer": "Ce navigateur contient des modifications non enregistrées du {time}.",
+      "restore": "Rétablir",
+      "discard": "Supprimer la copie",
+      "conflictTitle": "Le modèle a été modifié",
+      "conflictText": "Quelqu’un d’autre a modifié ce modèle. Vos modifications ne sont pas perdues.",
+      "openNew": "Ouvrir la nouvelle version",
+      "keepMine": "Enregistrer la mienne en copie",
+      "copyFailed": "La copie n’a pas été enregistrée. Réessayez."
     }
   }
 }

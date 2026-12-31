@@ -5,7 +5,7 @@
 </script>
 
 {#key page.params.id}
-  <TemplateScreen id={page.params.id!}>
+  <TemplateScreen id={page.params.id!} editing>
     {#snippet children(template)}
       <TemplateEditor {template} />
     {/snippet}

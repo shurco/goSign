@@ -1291,6 +1291,26 @@
       "remove": "Elimina",
       "escape": "Chiudi menu, impostazioni, inserimento, selezione",
       "help": "Questo elenco"
+    },
+    "save": {
+      "savedAt": "Salvato alle {time}",
+      "pending": "Salvataggio…",
+      "offline": "Nessuna connessione. Le modifiche restano in questo browser",
+      "waiting": "Il server è occupato. Riproveremo",
+      "denied": "Non puoi modificare questo modello. Le modifiche restano in questo browser",
+      "expired": "La sessione è scaduta. Le modifiche restano in questo browser",
+      "signIn": "Accedi",
+      "conflict": "Non salvato: qualcuno ha modificato il modello",
+      "invalid": "Non salvato: il server non accetta le modifiche",
+      "failed": "Non salvato. Le modifiche restano in questo browser",
+      "offer": "Questo browser ha modifiche non salvate del {time}.",
+      "restore": "Ripristina",
+      "discard": "Elimina la copia",
+      "conflictTitle": "Il modello è stato modificato",
+      "conflictText": "Qualcun altro ha modificato questo modello. Le tue modifiche non sono perse.",
+      "openNew": "Apri la nuova versione",
+      "keepMine": "Salva la mia come copia",
+      "copyFailed": "La copia non è stata salvata. Riprova."
     }
   }
 }

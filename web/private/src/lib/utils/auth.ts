@@ -1,3 +1,4 @@
+import { clearDrafts } from "@/editor/drafts";
 import { apiUrl, requiresAuth } from "@/services/api-base";
 
 let isRefreshing = false;
@@ -89,6 +90,12 @@ function identityOf(token: string | null): string | null {
   return sub ? `${sub} ${org}` : null;
 }
 
+/** The ids of the user and the organization of this session, "" without one. */
+export function sessionIds(): { user: string; organization: string } {
+  const { sub = "", org = "" } = claimsOf(localStorage.getItem("access_token"));
+  return { user: sub, organization: org };
+}
+
 /**
  * Tell if another tab has signed this user out, signed another one in or switched the
  * organization. Then this tab must be reloaded: it shows the old data and would send requests
@@ -168,6 +175,7 @@ export async function logout(): Promise<void> {
   if (refreshToken) {
     revokeRefreshToken(refreshToken);
   }
+  clearDrafts();
   clearTokensAndRedirect();
 }
 
