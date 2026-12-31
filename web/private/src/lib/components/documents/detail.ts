@@ -127,14 +127,14 @@ export function nextReminder(doc: DocumentDetail, journal: Journal, now: number)
   return doc.status === "sent" && next > now ? new Date(next) : null;
 }
 
-/** Date and time in the zone of the document. The zone of the browser if it has none, or one unknown here. */
-export function zoned(locale: string, zone: string): { format: (value: string | Date) => string; zone: string } {
-  const options = { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" } as const;
-  let format: Intl.DateTimeFormat;
-  try {
-    format = new Intl.DateTimeFormat(locale, { ...options, timeZone: zone || undefined });
-  } catch {
-    format = new Intl.DateTimeFormat(locale, options);
-  }
+/** Date and time in the zone of the device, and the name of that zone. */
+export function localTime(locale: string): { format: (value: string | Date) => string; zone: string } {
+  const format = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  });
   return { format: (value) => format.format(new Date(value)), zone: format.resolvedOptions().timeZone };
 }

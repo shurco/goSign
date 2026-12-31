@@ -23,7 +23,7 @@
     signed ? "mint" : ["expired", "voided", "not_found"].includes(ending) ? "ink" : ("lilac" as const)
   );
   const text = $derived(endingText(portal, ending));
-  const time = $derived(momentText(data?.me.signed_at, data?.timezone));
+  const time = $derived(momentText(data?.me.signed_at));
   const allSigned = $derived(data?.state === "completed" || receipt?.completed === true);
   const path = $derived.by(() => {
     const drawn = portal.drawnSignature();

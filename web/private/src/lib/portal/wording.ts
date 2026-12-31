@@ -3,8 +3,8 @@ import { getLocale, t } from "@/i18n/index.svelte";
 import type { Ending } from "./endings";
 import type { PortalState } from "./state.svelte";
 
-/** A day and a time with the name of the time zone. */
-export function momentText(at: string | undefined, timezone: string | undefined): string {
+/** A day and a time by the clock of the device, with the name of its time zone. */
+export function momentText(at: string | undefined): string {
   if (!at) {
     return "";
   }
@@ -13,7 +13,6 @@ export function momentText(at: string | undefined, timezone: string | undefined)
     month: "long",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: timezone || undefined,
     timeZoneName: "short"
   };
   return new Intl.DateTimeFormat(getLocale(), format).format(new Date(at));
@@ -21,9 +20,9 @@ export function momentText(at: string | undefined, timezone: string | undefined)
 
 function justSigned(portal: PortalState): string {
   const { receipt } = portal.submission;
-  const { me, timezone } = portal.data!;
+  const { me } = portal.data!;
   return [
-    t("portal.end.signedAt", { time: momentText(receipt!.signed_at, timezone) }),
+    t("portal.end.signedAt", { time: momentText(receipt!.signed_at) }),
     receipt!.next_signer ? t("portal.end.next", { name: receipt!.next_signer }) : "",
     receipt!.mailed ? t("portal.end.mail", { email: me.email! }) : t("portal.end.keepLink")
   ]
@@ -43,7 +42,7 @@ function signedText(portal: PortalState): { title: string; body: string } {
 
 function declinedMine(portal: PortalState): string {
   const reason = portal.submission.declineReason;
-  const time = momentText(portal.data?.me.declined_at, portal.data?.timezone);
+  const time = momentText(portal.data?.me.declined_at);
   // Not "the sender has been told": only an email tells, and a server may have none
   const why = reason === null ? "" : t("portal.end.reasonSent", { reason: reason || t("portal.end.noReason") });
   return [time && `${time}.`, why].filter(Boolean).join(" ");

@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { linkSigners, nextReminder, toItem, zoned, type DocumentDetail, type Journal } from "../detail";
+import { expect, it, vi } from "vitest";
+import { linkSigners, nextReminder, toItem, localTime, type DocumentDetail, type Journal } from "../detail";
 
 const signer = (id: string, over: object = {}) => ({
   id,
@@ -53,8 +53,9 @@ it("gives the links of those who have not signed, and of everybody for the finis
   expect(linkSigners(doc("completed", signers)).map((s) => s.id)).toEqual(["ann", "bob"]);
 });
 
-it("writes the time in the zone of the document, and in any zone without one", () => {
-  expect(zoned("en", "Asia/Tokyo").format(at(0))).toContain("7:00");
-  expect(zoned("en", "Asia/Tokyo").zone).toBe("Asia/Tokyo");
-  expect(zoned("en", "Mars/Olympus").zone).toBe(zoned("en", "").zone);
+it("writes the time in the zone of the device, as the reminder and the list do", () => {
+  vi.stubEnv("TZ", "Asia/Tokyo");
+  expect(localTime("en").format(at(0))).toContain("7:00");
+  expect(localTime("en").zone).toBe("Asia/Tokyo");
+  vi.unstubAllEnvs();
 });

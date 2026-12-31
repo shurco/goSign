@@ -3,7 +3,7 @@
   import { onMount, untrack } from "svelte";
   import { page } from "$app/state";
   import DetailActions from "@/components/documents/DetailActions.svelte";
-  import { fetchDetail, nextReminder, toItem, zoned } from "@/components/documents/detail";
+  import { fetchDetail, localTime, nextReminder, toItem } from "@/components/documents/detail";
   import { inkSteps, stateWords } from "@/components/documents/documents";
   import EventLine from "@/components/documents/EventLine.svelte";
   import SignerRow from "@/components/documents/SignerRow.svelte";
@@ -82,7 +82,7 @@
   const journal = $derived(loaded?.journal);
   const item = $derived(loaded && toItem(loaded.doc, loaded.journal, currentUser.userData?.email ?? ""));
   const tone = $derived(item ? documentTone(item, now) : "plain");
-  const time = $derived(zoned(getLocale(), doc?.timezone ?? ""));
+  const time = $derived(localTime(getLocale()));
   const signed = $derived(doc?.signers.filter((s) => s.state === "signed").length ?? 0);
   // Only where "Remind" is the action on the screen
   const remindAt = $derived(

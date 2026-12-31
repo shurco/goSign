@@ -103,6 +103,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   dismiss();
   if (shown) {
     unmount(shown);
@@ -141,6 +142,8 @@ it("says that a foreign document is not found", async () => {
 });
 
 it("tells how many have signed, the history from the newest, the zone and a whole journal", async () => {
+  // The document says UTC; the page writes every time by the clock of the device
+  vi.stubEnv("TZ", "Europe/Berlin");
   await open({
     events: [event(1, "document.created"), event(2, "document.voided", { data: { reason: "wrong sum" } })]
   });
@@ -149,7 +152,7 @@ it("tells how many have signed, the history from the newest, the zone and a whol
   expect(document.body.textContent).toContain("Signed: 1 of 2");
   expect(titles).toEqual(["Document revoked", "Document created"]);
   expect(document.body.textContent).toContain("Reason: wrong sum");
-  expect(document.body.textContent).toContain("Time zone: UTC");
+  expect(document.body.textContent).toContain("Time zone: Europe/Berlin");
   expect(document.body.textContent).toContain("The journal is intact");
 });
 
