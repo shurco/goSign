@@ -1,10 +1,12 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import AuthScreen from "@/components/auth/AuthScreen.svelte";
+  import { authErrorText } from "@/components/auth/errors";
   import { t } from "@/i18n/index.svelte";
-  import { ApiError, apiPost, refusalText } from "@/services/api";
+  import { ApiError, apiPost } from "@/services/api";
+  import Button from "@/ui/Button.svelte";
+  import type { InkStep } from "@/ui/ink";
   import { takeFragment } from "@/utils/fragment";
-  import Button from "@/components/ui/Button.svelte";
-  import SvgIcon from "@/components/SvgIcon.svelte";
 
   interface Props {
     /** Takes the token from the link. */
@@ -12,22 +14,29 @@
     title: string;
     text: string;
     action: string;
+    doneTitle: string;
     done: string;
+    /** What to do when the link does not work any more */
+    again?: string;
+    /** The way to the address that the link confirms */
+    steps: (confirmed: boolean) => InkStep[];
   }
 
-  let { endpoint, title, text, action, done }: Props = $props();
+  let { endpoint, title, text, action, doneTitle, done, again, steps }: Props = $props();
 
   // Only the button uses the link up: a mail scanner opens the page, but presses nothing.
   const token = takeFragment().get("token") ?? "";
 
-  let view = $state<"question" | "refused" | "done">(token ? "question" : "refused");
-  let problem = $state(token ? "" : t("auth.linkIncomplete"));
+  type View = "question" | "incomplete" | "expired" | "taken" | "done";
+
+  let view = $state<View>(token ? "question" : "incomplete");
+  let problem = $state("");
   let isSending = $state(false);
 
-  const refusals: Record<string, string> = {
-    token_invalid: "auth.linkInvalid",
-    validation_failed: "auth.linkIncomplete",
-    email_taken: "auth.changeEmailTaken"
+  const refusals: Record<string, { view: View; text: string }> = {
+    token_invalid: { view: "expired", text: "auth.linkInvalid" },
+    validation_failed: { view: "incomplete", text: "auth.linkIncomplete" },
+    email_taken: { view: "taken", text: "auth.changeEmailTaken" }
   };
 
   async function send(): Promise<void> {
@@ -39,40 +48,35 @@
     } catch (error) {
       const refusal = error instanceof ApiError ? refusals[error.code ?? ""] : undefined;
       if (refusal) {
-        view = "refused";
+        view = refusal.view;
+      } else {
+        problem = authErrorText(error);
       }
-      problem = refusal ? t(refusal) : refusalText(error, t("auth.linkFailed"));
     } finally {
       isSending = false;
     }
   }
+
+  const refused = $derived(Object.values(refusals).find((refusal) => refusal.view === view));
 </script>
 
 <!-- Another link pasted into this tab changes only the fragment, and the page would not notice. -->
 <svelte:window onhashchange={() => window.location.reload()} />
 
-<div class="auth-page">
-  <div class="auth-card">
-    <div class="auth-header">
-      <span class="auth-mark">
-        <SvgIcon name="logo" width="26" height="26" />
-      </span>
-      <h1 class="auth-title">{title}</h1>
-      {#if view === "question"}
-        <p class="auth-subtitle">{text}</p>
-      {/if}
-    </div>
-
-    {#if problem}
-      <div class="auth-error" role="alert">{problem}</div>
-    {/if}
+<AuthScreen
+  tone={view === "question" ? "lilac" : view === "done" ? "mint" : "red"}
+  title={view === "done" ? doneTitle : view === "expired" ? t("account.linkExpiredTitle") : title}
+  large
+  lead={view === "question" ? text : view === "expired" ? again : undefined}
+  status={view === "done" ? done : ""}
+  error={refused ? t(refused.text) : problem}
+  steps={view === "done" || view === "expired" ? steps(view === "done") : undefined}
+>
+  {#snippet footer()}
     {#if view === "question"}
-      <Button size="lg" class="w-full" loading={isSending} onclick={send}>{action}</Button>
+      <Button busy={isSending} onclick={send}>{action}</Button>
     {:else}
-      {#if view === "done"}
-        <div class="auth-success" role="status">{done}</div>
-      {/if}
-      <Button size="lg" class="w-full" onclick={() => goto("/auth/signin")}>{t("auth.signin")}</Button>
+      <Button onclick={() => goto("/auth/signin")}>{t("auth.signin")}</Button>
     {/if}
-  </div>
-</div>
+  {/snippet}
+</AuthScreen>
