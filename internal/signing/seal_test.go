@@ -15,6 +15,7 @@ import (
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -289,4 +290,14 @@ func TestReplay_SealedOnce(t *testing.T) {
 			}
 		})
 	}
+}
+
+// "Your dashboard" without an address leads nowhere.
+func TestSeal_MailToAuthorHasLink(t *testing.T) {
+	d := newDesk(t, "ann")
+	post := d.usePost()
+	doc := d.signed()
+	d.seal(doc.ID)
+
+	d.wantText(post.one(testutil.User1.Email+finished), "https://app.example.com/documents/"+doc.ID)
 }

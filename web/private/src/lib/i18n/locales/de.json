@@ -1404,7 +1404,7 @@
       "reload": "Seite neu laden",
       "signedAt": "Unterschrieben am {time}.",
       "next": "Als Nächstes unterschreibt {name}.",
-      "mail": "Das fertige PDF senden wir an {email}.",
+      "mail": "Wir senden einen Link zum fertigen PDF an {email}.",
       "keepLink": "Bewahren Sie diesen Link auf: Hier gibt es das fertige PDF.",
       "doneTitle": "Geschafft!",
       "allTitle": "Alle haben unterschrieben",
