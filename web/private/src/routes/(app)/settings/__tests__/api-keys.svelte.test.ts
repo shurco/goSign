@@ -74,6 +74,17 @@ it("does not take a day in the past", async () => {
   expect(document.body.textContent).toContain("Choose today or a later day.");
 });
 
+it("does not take a year of five digits for a key without an end", async () => {
+  await open();
+  await click("Create key");
+  await type("name", "CI");
+  await type("expires", "20266-12-25");
+  await submit();
+
+  expect(changes).toEqual([]);
+  expect(document.body.textContent).toContain("Choose a year with four digits.");
+});
+
 it("shows the last use and that a key has expired", async () => {
   await open({
     id: "k2",

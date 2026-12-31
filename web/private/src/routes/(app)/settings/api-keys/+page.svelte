@@ -29,7 +29,13 @@
 
   const form = createForm({
     name: required("orgPrefs.keyNameRequired"),
-    expires: (date) => (date && past(endOfDay(date) * 1000) ? "orgPrefs.keyExpiresPast" : "")
+    expires: (date) => {
+      if (!date) return "";
+      const end = endOfDay(date) * 1000;
+      // A year of five digits gives no date: the key would be sent without an end
+      if (!Number.isFinite(end)) return "orgPrefs.keyExpiresInvalid";
+      return past(end) ? "orgPrefs.keyExpiresPast" : "";
+    }
   });
 
   let loader: Loaded;
@@ -143,6 +149,7 @@
           type="date"
           name="expires"
           min={today}
+          max="9999-12-31"
           hint={t("orgPrefs.keyExpiresHint")}
           bind:value={form.values.expires}
           error={form.error("expires")}

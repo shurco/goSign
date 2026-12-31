@@ -1057,6 +1057,7 @@
     "keyExpires": "Válida hasta",
     "keyExpiresHint": "Vacío: sin caducidad.",
     "keyExpiresPast": "Elija hoy o un día posterior.",
+    "keyExpiresInvalid": "Elija un año de cuatro cifras.",
     "noKeys": "Todavía no hay claves.",
     "keyActive": "Activa",
     "keyDisabled": "Desactivada",
@@ -1068,7 +1069,7 @@
     "keyTitle": "Copie la clave ahora",
     "keyText": "No la mostraremos de nuevo.",
     "keyDone": "Clave guardada",
-    "keyDeleted": "Clave eliminada. Las solicitudes con ella dejan de funcionar.",
+    "keyDeleted": "Clave eliminada. Las solicitudes con ella dejarán de funcionar en unos segundos.",
     "templates": {
       "base": "Plantilla base",
       "invitation": "Invitación",

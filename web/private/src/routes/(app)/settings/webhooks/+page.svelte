@@ -49,7 +49,8 @@
 
   async function saved(made: string): Promise<void> {
     draft = null;
-    secret = made;
+    // A save of another webhook makes none: the one on the screen stays
+    if (made) secret = made;
     await loader.reload();
   }
 
