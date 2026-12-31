@@ -13,7 +13,11 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-const maxTemplateName = 255 // characters, the column
+const (
+	maxTemplateName = 255     // characters, the column
+	maxCategory     = 100     // characters, the column
+	maxTemplateBody = 4 << 20 // bytes of an update, before it is read as JSON. 500 fields take far less.
+)
 
 // templateChange is the body of an update. A key that is not there stays nil and changes nothing.
 type templateChange struct {
@@ -53,6 +57,10 @@ func (change templateChange) check() error {
 	if change.Name != nil && (*change.Name == "" || utf8.RuneCountInString(*change.Name) > maxTemplateName) {
 		return fiber.NewError(fiber.StatusBadRequest, "A name has 1 to 255 characters")
 	}
+	// The category is written after the form, so it has to be right before.
+	if change.Category != nil && utf8.RuneCountInString(*change.Category) > maxCategory {
+		return fiber.NewError(fiber.StatusBadRequest, "A category has at most 100 characters")
+	}
 	if change.Content == nil {
 		return nil
 	}
@@ -80,6 +88,7 @@ func (change templateChange) check() error {
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
+// @Failure 413 {object} map[string]any
 // @Failure 422 {object} map[string]any
 // @Router /v1/templates/{id} [put]
 func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
@@ -87,7 +96,11 @@ func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	change, categoryGiven, err := readTemplateChange(c.Body())
+	body := c.Body() // the size is the one after decompression
+	if len(body) > maxTemplateBody {
+		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 4 MB")
+	}
+	change, categoryGiven, err := readTemplateChange(body)
 	if err != nil {
 		return err
 	}

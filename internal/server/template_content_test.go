@@ -209,6 +209,32 @@ func TestTemplateContent_Invalid(t *testing.T) {
 	}
 }
 
+// A short request must not make the server write a long answer, and a long one is not read.
+func TestTemplateContent_TooLarge(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+	id := app.newTemplate(t, user)
+	path := "/v1/templates/" + id
+	page := app.addPage(t, testutil.User1.OrganizationID)
+	before := app.templateData(t)
+
+	form := oneField(page)
+	form.Fields[0].Name = strings.Repeat("a", 1<<20)
+	form.Fields[0].Places = make([]docform.Place, 10_000)
+	got := app.send(t, user, http.MethodPut, path, saveBody(t, form, 1))
+	assertAnswer(t, "many places", got, http.StatusUnprocessableEntity, "fields_invalid")
+	if len(got.body) > 4<<10 {
+		t.Errorf("answer of %d bytes, want a short one", len(got.body))
+	}
+
+	app.assert(t, user, http.MethodPut, path, `{"name":"`+strings.Repeat("a", 4<<20)+`"}`, http.StatusRequestEntityTooLarge, "validation_failed")
+	// The column holds 100 characters. The name must not be saved without its category.
+	app.assert(t, user, http.MethodPut, path, `{"name":"Lease","category":"`+strings.Repeat("я", 101)+`"}`, http.StatusBadRequest, "validation_failed")
+	if app.templateData(t) != before {
+		t.Error("a refused request changed the data")
+	}
+}
+
 // The pages of an upload are stored, and the next save adds them to the template.
 func TestTemplatePages_Append(t *testing.T) {
 	useDataDir(t)
