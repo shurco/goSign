@@ -45,7 +45,8 @@
   <span class="wide">
     <Button kind="small" href="/templates/{templateId}/view" target="_blank">{t("layout.preview")}</Button>
   </span>
-  <Button onclick={onsend}>{t("shell.send")}</Button>
+  <!-- A narrow window has this button under the header, with what it cannot do -->
+  <span class="wide"><Button onclick={onsend}>{t("shell.send")}</Button></span>
 </header>
 
 <style>

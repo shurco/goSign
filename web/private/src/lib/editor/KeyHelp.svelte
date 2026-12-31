@@ -39,6 +39,7 @@
 
 <style>
   dialog {
+    margin: auto;
     width: min(560px, 100vw - 32px);
     max-height: calc(100dvh - 32px);
     padding: 24px;
@@ -47,6 +48,9 @@
   }
   dialog::backdrop {
     background: color-mix(in srgb, var(--ink) 50%, transparent);
+  }
+  h2 {
+    font-size: 36px;
   }
   dl {
     display: grid;
