@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createValueEdit } from "./inline";
 import { createPlacing } from "./placing";
 import { startPress } from "./pointer";
 import { Screen } from "./screen.svelte";
 import { createEditor } from "./state.svelte";
 import { field, form } from "./testing";
+
+// jsdom has no layout, so it cannot say what is under a point
+beforeEach(() => void (document.elementsFromPoint = () => []));
+afterEach(() => void Reflect.deleteProperty(document, "elementsFromPoint"));
 
 function setup() {
   const editor = createEditor(form());

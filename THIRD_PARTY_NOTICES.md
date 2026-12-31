@@ -29,7 +29,9 @@ Files: `GolosText-Regular.ttf`, `GolosText-Medium.ttf` and
 `SofiaSansExtraCondensed-ExtraBold.ttf` in `internal/assets/fonts/`, modified. They are made from
 the WOFF2 files of the web app (see below): each set of letters is fixed at one weight (400, 500,
 800), loses its hinting and layout tables, and the Latin, extended Latin and Cyrillic sets are
-merged into one TrueType file.
+merged into one TrueType file. In the Sofia Sans file the Cyrillic letters point to the Russian
+glyphs: the font draws Bulgarian ones unless a text is marked as Russian, and a PDF has no such
+mark.
 
 To make them again, with fonttools 4.69.1 and brotli 1.2.1:
 
@@ -39,7 +41,7 @@ python3 -I scripts/pdf_fonts.py web/private/src/lib/assets/fonts internal/assets
 
 - SHA-256 of `GolosText-Regular.ttf`: `60995e63d028a51d46cf2475e0c26993c42326f28cb6c4f45fdbe1a738352849`
 - SHA-256 of `GolosText-Medium.ttf`: `b904dca256a9f6413971e26c1abc927b29797491dd3f6a5c88981bfbaee00c9b`
-- SHA-256 of `SofiaSansExtraCondensed-ExtraBold.ttf`: `3a32b9ff4bfe0db016919dc8a81d85ec865356125d9991532c8036050192f616`
+- SHA-256 of `SofiaSansExtraCondensed-ExtraBold.ttf`: `1e11918585847e9ee7583e66a947d992b8bf4cda65e9602c2a24cfcdf2e683df`
 
 License: SIL Open Font License 1.1, no Reserved Font Names. The texts are
 `OFL-GolosText.txt` and `OFL-SofiaSansExtraCondensed.txt` next to the font files, and the server

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BASE_WIDTH, clampRect, scrollToKeep, snap, stepZoom, toFraction, toScreen, type Box } from "./geometry";
+import {
+  BASE_WIDTH,
+  clampRect,
+  defaultSize,
+  scrollToKeep,
+  snap,
+  stepZoom,
+  toFraction,
+  toScreen,
+  type Box
+} from "./geometry";
 
 const upright = 1.414;
 const rotated = 1 / upright;
@@ -53,4 +63,9 @@ describe("snapping", () => {
   it("keeps a place inside of the page", () => {
     expect(clampRect({ x: 0.95, y: -0.2, w: 0.2, h: 0.1 })).toEqual({ x: 0.8, y: 0, w: 0.2, h: 0.1 });
   });
+});
+
+// The finished document prints the name and the hash of a file, and the server refuses a place without room for them
+it("gives a new file field room for a name and a hash", () => {
+  expect(defaultSize("file", Math.SQRT2).h).toBeGreaterThanOrEqual(0.07);
 });

@@ -499,7 +499,8 @@
     "key_too_weak": "The key is not suitable. Use RSA of 2048 to 8192 bits, or ECDSA P-256, P-384 or P-521.",
     "certificate_expired": "The certificate has expired.",
     "certificate_not_yet_valid": "The certificate is not valid yet.",
-    "certificate_not_for_signing": "The certificate is not for signing documents."
+    "certificate_not_for_signing": "The certificate is not for signing documents.",
+    "template_changed": "The template was changed by somebody else. Reload the page and repeat your change."
   },
   "templates": {
     "title": "Templates",

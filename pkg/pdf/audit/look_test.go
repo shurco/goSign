@@ -68,7 +68,8 @@ func TestSheet_LongNameAlone(t *testing.T) {
 	in.Signers[0].Name, in.Signers[1].Name = "Alice", "Bob "+strings.Repeat("Wm ", 80)
 	words := testpdf.Words(t, render(t, in))
 	alice, bob := word(t, words, "Alice"), word(t, words, "Bob")
-	if bob.Y <= alice.Y || bob.X != alice.X {
+	// Bob may go to the next page: his block stays whole.
+	if (bob.Page == alice.Page && bob.Y <= alice.Y) || bob.Page < alice.Page || bob.X != alice.X {
 		t.Errorf("Bob = %+v is not below Alice = %+v", bob, alice)
 	}
 }

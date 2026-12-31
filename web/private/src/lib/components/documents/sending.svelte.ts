@@ -4,6 +4,7 @@ import { loadTemplate } from "@/editor/api";
 import { createAutosave } from "@/editor/autosave.svelte";
 import { newId } from "@/editor/commands/factory";
 import type { Form } from "@/editor/form";
+import { displayName } from "@/editor/naming";
 import { ApiError, apiGet, apiPatch, apiPost } from "@/services/api";
 import { errorText } from "@/services/api-errors";
 import { checkSend, dayIn, draftBody, endOfDay, peopleOf, sendWarnings, type Way } from "./send";
@@ -226,11 +227,12 @@ export function createSending(source: Source, { zone, onstored }: SendingOptions
         }
         refusal = errorText(error);
         const fields: Record<string, string> = (error instanceof ApiError && error.data?.fields) || {};
-        refused = Object.entries(fields).map(([field, text]) => ({
-          id: field,
-          name: form?.fields.find((candidate) => candidate.id === field)?.name ?? "",
-          text
-        }));
+        refused = Object.entries(fields).map(([id, text]) => {
+          const field = form?.fields.find((candidate) => candidate.id === id);
+          const name = field ? displayName(field, form!) : "";
+          // The server calls a field without a name by its id
+          return { id, name, text: name ? text.replace(`"${id}"`, `"${name}"`) : text };
+        });
         return null;
       } finally {
         busy = null;

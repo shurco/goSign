@@ -37,7 +37,7 @@ const (
 )
 
 // slack lets a place at the edge of a page through after the coordinates were rounded.
-const slack = 1e-6
+const slack = 1.5e-6 // x and w rounded to six digits each, and the error of their sum
 
 // CheckShape returns what keeps a form from being stored in a template. Unlike Check, it lets through what an
 // author has not finished yet: a signer without fields, a choice without options, a field without a place. A
