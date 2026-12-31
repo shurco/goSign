@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BASE_WIDTH, scrollToKeep, stepZoom, toFraction, toScreen, type Box } from "./geometry";
+import { BASE_WIDTH, clampRect, scrollToKeep, snap, stepZoom, toFraction, toScreen, type Box } from "./geometry";
 
 const upright = 1.414;
 const rotated = 1 / upright;
@@ -31,5 +31,26 @@ describe("points of a page", () => {
     expect([stepZoom(100, 1), stepZoom(137, 1), stepZoom(137, -1), stepZoom(200, 1), stepZoom(50, -1)]).toEqual([
       110, 140, 130, 200, 50
     ]);
+  });
+});
+
+describe("snapping", () => {
+  const page = { width: 1000, height: 1000 };
+  const other = { x: 0.3, y: 0.2, w: 0.2, h: 0.05 };
+  const at = (x: number) => snap({ x, y: 0.5, w: 0.2, h: 0.05 }, [other], page);
+
+  it("pulls the left edge from 5 px and leaves it at 7 px", () => {
+    expect(at(0.305).rect.x).toBeCloseTo(0.3);
+    expect(at(0.305).guides.x).toBe(0.3);
+    expect(at(0.307).rect.x).toBe(0.307);
+  });
+
+  it("pulls the bottom line", () => {
+    const moved = snap({ x: 0.6, y: 0.204, w: 0.1, h: 0.05 }, [other], page);
+    expect(moved.rect.y).toBeCloseTo(0.2);
+  });
+
+  it("keeps a place inside of the page", () => {
+    expect(clampRect({ x: 0.95, y: -0.2, w: 0.2, h: 0.1 })).toEqual({ x: 0.8, y: 0, w: 0.2, h: 0.1 });
   });
 });

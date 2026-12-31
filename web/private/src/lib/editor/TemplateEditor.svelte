@@ -6,14 +6,17 @@
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
-  import { removePageWithNotice } from "./actions";
+  import Dialog from "@/ui/Dialog.svelte";
+  import { removeNow, removePageWithNotice } from "./actions";
   import { loadTemplate, type TemplateData } from "./api";
   import Canvas from "./Canvas.svelte";
   import EditorBar from "./EditorBar.svelte";
-  import FieldBox from "./FieldBox.svelte";
   import { createFiles } from "./files.svelte";
+  import PageFields from "./PageFields.svelte";
   import PageRail from "./PageRail.svelte";
   import PageSheet from "./PageSheet.svelte";
+  import Placement from "./Placement.svelte";
+  import { createPlacing } from "./placing";
   import { Screen } from "./screen.svelte";
   import { createEditor } from "./state.svelte";
   import UndoBar from "./UndoBar.svelte";
@@ -28,7 +31,10 @@
   const screen = new Screen();
   const files = createFiles(documents ?? [], async () => (await loadTemplate(id)).documents ?? []);
   const upload = createUpload(id, editor, files);
+  const placing = createPlacing(editor, screen);
   const form = $derived(editor.form);
+  const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
+  const context = { editor, screen, placing, ratio };
 
   async function send(): Promise<void> {
     await goto(`/submissions?template=${id}`);
@@ -60,17 +66,13 @@
         onremove={(pageId) => removePageWithNotice(editor, screen, pageId)}
       />
       <Canvas {editor} {screen}>
-        {#each form.pages as page, index (page.id)}
-          <PageSheet {page} number={index + 1} width={screen.pageWidth} {files}>
-            {#each form.fields as field (field.id)}
-              {#each field.places as place, at (at)}
-                {#if place.page_id === page.id}
-                  <FieldBox {form} {field} {place} index={at} editable selected={editor.selection.includes(field.id)} />
-                {/if}
-              {/each}
-            {/each}
-          </PageSheet>
-        {/each}
+        <Placement {context}>
+          {#each form.pages as page, index (page.id)}
+            <PageSheet {page} number={index + 1} width={screen.pageWidth} {files}>
+              <PageFields {editor} {screen} {page} />
+            </PageSheet>
+          {/each}
+        </Placement>
       </Canvas>
     {:else}
       <div class="empty">
@@ -85,6 +87,15 @@
     <aside class="panel" inert={!form.pages.length}></aside>
   </div>
 
+  <Dialog
+    bind:open={() => !!screen.confirmRemoval, (open) => !open && (screen.confirmRemoval = null)}
+    title={t("layout.removeTitle")}
+    confirm={t("common.delete")}
+    danger
+    onconfirm={() => removeNow(editor, screen, screen.confirmRemoval!.ids)}
+  >
+    <p>{t("layout.removeDependents", { count: screen.confirmRemoval?.count ?? 0 })}</p>
+  </Dialog>
   <UndoBar {editor} removal={screen.removal} />
   <div class="unseen" aria-live="polite">{screen.spoken}</div>
 </div>

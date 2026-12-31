@@ -1,6 +1,7 @@
 // What the screen shows besides the form. None of it goes to the server.
 import type { FieldType, Form } from "./form";
-import { BASE_WIDTH, clampZoom, stepZoom, type Zoom } from "./geometry";
+import { BASE_WIDTH, clampZoom, stepZoom, type Rect, type Zoom } from "./geometry";
+import type { Preview } from "./gestures";
 
 const ZOOM_KEY = "editor.zoom";
 
@@ -22,6 +23,14 @@ export class Screen {
   settings = $state<string | null>(null);
   currentPage = $state("");
   removal = $state.raw<Removal | null>(null);
+  /** Places of a move or resize that is not finished, and its lines of alignment */
+  preview = $state.raw<Preview | null>(null);
+  /** The frame that is being drawn */
+  frame = $state.raw<{ pageId: string; rect: Rect } | null>(null);
+  /** Fields that others depend on and that wait for a yes before they are removed */
+  confirmRemoval = $state.raw<{ ids: string[]; count: number } | null>(null);
+  /** Goes up to put the cursor into the name of the selected field */
+  nameFocus = $state(0);
   zoom = $state<Zoom>(storedZoom());
   /** Width of a page that fits the window */
   fitWidth = $state(BASE_WIDTH);

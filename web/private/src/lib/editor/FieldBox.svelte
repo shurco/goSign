@@ -81,6 +81,7 @@
   .selected {
     border-width: 3px;
     z-index: 1;
+    touch-action: none;
   }
   .name {
     display: flex;
