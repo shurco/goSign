@@ -1,9 +1,9 @@
 // How a field and its answer are written for a person.
+import { isAnswer } from "@/editor/checks";
 import type { Field, Form } from "@/editor/form";
 import { displayName } from "@/editor/naming";
+import { formatDate, formatNumber } from "@/editor/print";
 import { getLocale, t } from "@/i18n/index.svelte";
-import { isAnswer } from "./answers";
-import { formatDate, formatNumber } from "./format";
 
 /** The question in the language of the signer, else the name of the field as the author sees it. */
 export function questionTitle(field: Field, form: Form): string {
@@ -34,5 +34,5 @@ export function answerText(field: Field, value: unknown): string {
   // The PDF prints a value of the author as it is stored: with a comma it reads no number. The signer's own
   // number is sent with a point, see sendValues.
   const stored = field.read_only && text.includes(",");
-  return field.type === "number" && !stored ? formatNumber(text, field.look.format) : text;
+  return field.type === "number" && !stored ? formatNumber(text.replace(",", "."), field.look.format) : text;
 }

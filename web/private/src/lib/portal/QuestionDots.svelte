@@ -1,7 +1,7 @@
 <!-- A mark for every question: filled once it is answered, ringed where the signer stands. -->
 <script lang="ts">
+  import { isAnswer } from "@/editor/checks";
   import { t } from "@/i18n/index.svelte";
-  import { isAnswer } from "./answers";
   import type { PortalState } from "./state.svelte";
 
   let { portal, current }: { portal: PortalState; current: string } = $props();

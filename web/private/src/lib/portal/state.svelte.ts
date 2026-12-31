@@ -5,7 +5,7 @@ import { page } from "$app/state";
 import type { Answers } from "@/editor/rules";
 import { showLocale } from "@/i18n/index.svelte";
 import { SvelteDate } from "svelte/reactivity";
-import { allAnswers, draftValues, initialValues } from "./answers";
+import { draftValues, initialValues } from "./answers";
 import type { Field } from "@/editor/form";
 import { Draft } from "./draft.svelte";
 import type { PortalEvents } from "./events";
@@ -42,7 +42,8 @@ export class PortalState {
     });
   }
 
-  answers = $derived.by(() => allAnswers(this.data?.answers ?? {}, this.values));
+  /** Every answer that the rules see: the ones of the signers before and the own ones */
+  answers = $derived.by((): Answers => ({ ...this.data?.answers, ...this.values }));
   steps = $derived.by((): Step[] => {
     const { form, me } = this.data ?? {};
     return form && me ? stepsFor(form, this.answers, me) : [];
@@ -99,7 +100,7 @@ export class PortalState {
     const role = me.role_id ?? "";
     return new Draft({
       // Answers typed in this tab that have not reached the server yet are not counted as saved
-      stored: draftValues(form!, role, allAnswers(answers ?? {}, initialValues(form!, role, draft))),
+      stored: draftValues(form!, role, { ...answers, ...initialValues(form!, role, draft) }),
       collect: () => draftValues(this.data!.form!, this.data!.me.role_id ?? "", this.answers),
       send: (values, leaving) => saveDraft(this.token, values, leaving),
       // Only an answer that closes the document for this signer changes the screen

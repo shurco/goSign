@@ -1,7 +1,5 @@
 // The shape of a template form. Its owner is internal/docform, the keys here are its JSON keys.
 
-export const FORM_VERSION = 1;
-
 /** The kind of data of a field type that is dragged onto a page. */
 export const TYPE_DATA = "application/x-gosign-type";
 

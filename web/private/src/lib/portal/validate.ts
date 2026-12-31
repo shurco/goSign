@@ -1,6 +1,7 @@
 // What is wrong with an answer, checked as internal/docform/validate.go does it.
 import type { Field } from "@/editor/form";
-import { isAnswer, numberFrom } from "./answers";
+import { isAnswer } from "@/editor/checks";
+import { numberFrom } from "./answers";
 import { dataSize, MAX_PICTURE } from "./picture";
 
 /** A key of a text, or the text that the sender wrote for a pattern. */
