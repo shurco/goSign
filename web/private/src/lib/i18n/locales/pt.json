@@ -1029,5 +1029,28 @@
       "expired": "Expirado",
       "voided": "Retirado pelo remetente"
     }
+  },
+  "layout": {
+    "types": {
+      "text": "Texto",
+      "number": "Número",
+      "signature": "Assinatura",
+      "initials": "Iniciais",
+      "date": "Data",
+      "image": "Imagem",
+      "file": "Arquivo",
+      "checkbox": "Caixa",
+      "radio": "Um de",
+      "select": "Lista",
+      "multiple": "Vários",
+      "cells": "Células",
+      "stamp": "Carimbo",
+      "phone": "Telefone"
+    },
+    "signerNumber": "Signatário {number}",
+    "options": {
+      "yes": "Sim",
+      "no": "Não"
+    }
   }
 }

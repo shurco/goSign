@@ -1017,5 +1017,28 @@
       "expired": "Abgelaufen",
       "voided": "Vom Absender zurückgezogen"
     }
+  },
+  "layout": {
+    "types": {
+      "text": "Text",
+      "number": "Zahl",
+      "signature": "Unterschrift",
+      "initials": "Initialen",
+      "date": "Datum",
+      "image": "Bild",
+      "file": "Datei",
+      "checkbox": "Häkchen",
+      "radio": "Eins von",
+      "select": "Liste",
+      "multiple": "Mehrere",
+      "cells": "Kästchen",
+      "stamp": "Stempel",
+      "phone": "Telefon"
+    },
+    "signerNumber": "Unterzeichner {number}",
+    "options": {
+      "yes": "Ja",
+      "no": "Nein"
+    }
   }
 }

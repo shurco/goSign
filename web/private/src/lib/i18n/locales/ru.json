@@ -1041,5 +1041,28 @@
       "expired": "Срок истёк",
       "voided": "Отозван отправителем"
     }
+  },
+  "layout": {
+    "types": {
+      "text": "Текст",
+      "number": "Число",
+      "signature": "Подпись",
+      "initials": "Инициалы",
+      "date": "Дата",
+      "image": "Картинка",
+      "file": "Файл",
+      "checkbox": "Галочка",
+      "radio": "Один из",
+      "select": "Список",
+      "multiple": "Несколько",
+      "cells": "Клетки",
+      "stamp": "Печать",
+      "phone": "Телефон"
+    },
+    "signerNumber": "Подписант {number}",
+    "options": {
+      "yes": "Да",
+      "no": "Нет"
+    }
   }
 }
