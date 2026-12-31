@@ -118,7 +118,7 @@ If the language of the recipient is not known, the language of the organization 
 
 ### Writing a template
 
-Owners and administrators change the texts at `/settings/email/templates`, API keys with `PUT /v1/settings/email/templates/:name?locale=`. `DELETE` on the same address brings back the built-in text.
+Owners and administrators change the texts at `/settings/emails`, API keys with `PUT /v1/settings/email/templates/:name?locale=`. `DELETE` on the same address brings back the built-in text.
 
 The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The frame is a whole HTML page with `{{template "content" .}}` in the place of the text. This place must be visible and outside of every `{{if}}`. An `invitation` and a `reminder` need `{{.SigningLink}}`, also when the other variables are empty. The link must stand there as it is: inside the address of a click tracker, such as `https://track.example/?u={{.SigningLink}}`, it does not count. An empty subject means the built-in one.
 

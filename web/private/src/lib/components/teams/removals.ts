@@ -3,9 +3,10 @@ import { apiDelete } from "@/services/api";
 import { deferred } from "@/ui/toast.svelte";
 
 /**
- * Removed members and revoked invitations, which are not to be shown. The server learns of a
- * removal only after the time to undo it or when the tab is hidden, so a list loaded before that
- * still has the row. This lives as long as the tab, also when the screen is left and opened again.
+ * Removed rows (members, invitations, webhooks, API keys), which are not to be shown. The server
+ * learns of a removal only after the time to undo it or when the tab is hidden, so a list loaded
+ * before that still has the row. This lives as long as the tab, also when the screen is left and
+ * opened again.
  */
 const removed = new SvelteSet<string>();
 

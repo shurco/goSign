@@ -49,6 +49,32 @@ describe("contrast", () => {
     expect(inkOn("#ffc93d")).toBe("#160a06");
     expect(inkOn("#fff")).toBe("#160a06");
   });
+
+  // A sample of brand colours. Around #777 neither colour reaches 4.5, no brand can be given that.
+  it.each([
+    "#000000",
+    "#ffffff",
+    "#4f46e5",
+    "#5b3df5",
+    "#d42c0c",
+    "#ffc93d",
+    "#c7b5ff",
+    "#a9ecc3",
+    "#1d4ed8",
+    "#0e7490",
+    "#15803d",
+    "#a16207",
+    "#ea580c",
+    "#dc2626",
+    "#db2777",
+    "#7c3aed",
+    "#64748b",
+    "#22c55e",
+    "#38bdf8",
+    "#f5f5f4"
+  ])("keeps the text on %s readable", (color) => {
+    expect(contrast(inkOn(color), color)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("tokens", () => {

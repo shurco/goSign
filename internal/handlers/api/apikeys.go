@@ -80,6 +80,9 @@ func (h *APIKeyHandler) Create(c fiber.Ctx) error {
 	var expiresAt *time.Time
 	if req.ExpiresAt != nil {
 		t := time.Unix(*req.ExpiresAt, 0)
+		if !t.After(time.Now()) {
+			return fiber.NewError(fiber.StatusBadRequest, "expires_at is in the past")
+		}
 		expiresAt = &t
 	}
 

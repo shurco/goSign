@@ -32,8 +32,7 @@ export function sections({ organization, server_admin }: Profile): SectionList[]
         ready("team", `/organizations/${organization.id}`),
         // Hidden until the brand reaches the emails and the signing page
         { id: "brand", href: "/settings/brand", ready: false },
-        // The pages of the old design, until the new ones replace them
-        ready("emails", "/settings/email/templates"),
+        ready("emails"),
         ready("webhooks"),
         ready("api-keys")
       ]

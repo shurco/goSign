@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -255,4 +256,14 @@ func TestAPIKey_DatabaseFailure(t *testing.T) {
 	if got := protectedStatus(t, pool, "nope"); got != http.StatusInternalServerError {
 		t.Errorf("X-API-Key status = %d, want %d", got, http.StatusInternalServerError)
 	}
+}
+
+func TestAPIKey_ExpiresInThePast(t *testing.T) {
+	app, service, _ := apiKeyFixture(t, testutil.User1)
+
+	body := fmt.Sprintf(`{"name":"old","expires_at":%d}`, time.Now().Add(-time.Hour).Unix())
+	if got := settingsStatus(t, app, http.MethodPost, "/settings/api", body); got != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", got, http.StatusBadRequest)
+	}
+	storedAPIKey(t, service) // only the one of the fixture
 }
