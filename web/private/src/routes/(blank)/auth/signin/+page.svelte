@@ -1,163 +1,207 @@
 <script lang="ts">
-  import { page } from "$app/state";
-  import { apiUrl, rateLimitText } from "@/services/api";
+  import { onMount, tick } from "svelte";
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import AuthForm from "@/components/auth/AuthForm.svelte";
+  import AuthScreen from "@/components/auth/AuthScreen.svelte";
+  import Resend from "@/components/auth/Resend.svelte";
+  import { authErrorText } from "@/components/auth/errors";
+  import { createForm, email, required } from "@/components/auth/form.svelte";
+  import { takeSignIn } from "@/components/auth/handoff";
   import { t } from "@/i18n/index.svelte";
+  import { ApiError, apiPost } from "@/services/api";
+  import Button from "@/ui/Button.svelte";
+  import Field from "@/ui/Field.svelte";
   import { openInvitation, pageAfterSignIn } from "@/utils/invitation";
-  import { safeRedirect } from "@/utils/guards";
-  import Button from "@/components/ui/Button.svelte";
-  import SvgIcon from "@/components/SvgIcon.svelte";
 
-  let formData = $state({
-    email: openInvitation()?.email ?? "",
-    password: "",
-    code: ""
+  /** "sent" and "unverified" tell that the address waits for its link */
+  type View = "form" | "code" | "unverified" | "sent";
+
+  // Set when the person has just created the account
+  const handed = takeSignIn();
+
+  const credentials = createForm(
+    { email, password: required("account.passwordRequired") },
+    { email: handed?.email ?? openInvitation()?.email, password: handed?.password }
+  );
+  const second = createForm({
+    code: (value) => (/^\d{6}$/.test(value.replace(/\s/g, "")) ? "" : "account.codeInvalid")
   });
 
-  let isLoading = $state(false);
-  let error = $state("");
-  let requires2FA = $state(false);
+  let view = $state<View>("form");
+  let busy = $state(false);
+  let problem = $state("");
+  let note = $state(handed?.note ?? "");
+  let codeForm = $state<HTMLElement>();
 
-  const handleSubmit = async (e: SubmitEvent) => {
-    e.preventDefault();
-    error = "";
-    isLoading = true;
-
+  async function signIn(): Promise<void> {
+    busy = true;
+    problem = "";
     try {
-      const response = await fetch(apiUrl("/auth/signin"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password,
-          code: formData.code || undefined
-        })
+      const { data } = await apiPost("/auth/signin", {
+        email: credentials.values.email,
+        password: credentials.values.password,
+        code: second.values.code.replace(/\s/g, "") || undefined
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(rateLimitText(response) || data.message || "Failed to sign in");
-      }
-
-      // Check if 2FA is required
-      if (data.data?.requires_2fa) {
-        requires2FA = true;
+      if (data?.requires_2fa) {
+        view = "code";
+        await tick();
+        codeForm?.querySelector("input")?.focus();
         return;
       }
 
-      // Store tokens
-      if (data.data?.access_token) {
-        localStorage.setItem("access_token", data.data.access_token);
+      if (data?.access_token) {
+        localStorage.setItem("access_token", data.access_token);
       }
-      if (data.data?.refresh_token) {
-        localStorage.setItem("refresh_token", data.data.refresh_token);
+      if (data?.refresh_token) {
+        localStorage.setItem("refresh_token", data.refresh_token);
       }
 
-      // Redirect to the redirect query parameter if present, to the open invitation or to the dashboard
-      goto(safeRedirect(page.url.searchParams.get("redirect")) ?? pageAfterSignIn());
-    } catch (err) {
-      error = err instanceof Error ? err.message : "An error occurred";
+      await goto(pageAfterSignIn(page.url.searchParams.get("redirect")));
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "email_not_verified") {
+        // The server has sent the link again. Whoever has just signed up expects the email anyway.
+        view = view === "form" && !handed ? "unverified" : "sent";
+        return;
+      }
+      problem = authErrorText(error);
+      if (error instanceof ApiError && error.code === "invalid_2fa_code") {
+        second.clear("code");
+      }
     } finally {
-      isLoading = false;
+      busy = false;
     }
-  };
+  }
+
+  async function submit(form: typeof credentials | typeof second, event: SubmitEvent): Promise<void> {
+    if ((await form.submit(event)) && !busy) {
+      await signIn();
+    }
+  }
+
+  async function resend(): Promise<void> {
+    note = "";
+    await signIn();
+    if (view === "sent" && !problem) {
+      note = t("account.resent");
+    }
+  }
+
+  function backToForm(): void {
+    credentials.clear("password");
+    second.clear("code");
+    problem = "";
+    note = "";
+    view = "form";
+  }
+
+  onMount(() => {
+    if (handed) {
+      void signIn();
+    }
+  });
+
+  const screens = {
+    form: { tone: "lilac", title: "auth.signin" },
+    code: { tone: "yellow", title: "account.codeTitle" },
+    unverified: { tone: "red", title: "account.unverifiedTitle" },
+    sent: { tone: "mint", title: "account.checkTitle" }
+  } as const;
+
+  const lead = $derived(
+    {
+      form: undefined,
+      code: t("account.codeText"),
+      unverified: t("account.unverifiedText", { email: credentials.values.email }),
+      sent: t("account.checkText", { email: credentials.values.email })
+    }[view]
+  );
+
+  const steps = $derived(
+    view === "unverified" || view === "sent"
+      ? [
+          { label: t(view === "sent" ? "account.stepAccount" : "account.stepPassword"), state: "done" as const },
+          { label: t("account.stepEmail"), state: "next" as const }
+        ]
+      : undefined
+  );
 </script>
 
-<div class="auth-page">
-  <div class="auth-card">
-    <div class="auth-header">
-      <span class="auth-mark">
-        <SvgIcon name="logo" width="26" height="26" />
-      </span>
-      <h1 class="auth-title">goSign</h1>
-      <p class="auth-subtitle">
-        {t("auth.signin")}
-        {t("common.or")}
-        <a href="/auth/signup">{t("auth.createAccount")}</a>
-      </p>
-    </div>
-
-    {#if error}
-      <div class="auth-error" role="alert">{error}</div>
+<AuthScreen
+  tone={screens[view].tone}
+  title={t(screens[view].title)}
+  large={view === "unverified" || view === "sent"}
+  {lead}
+  status={note}
+  error={problem}
+  {steps}
+>
+  {#snippet ask()}
+    {#if view === "form"}
+      <span>{t("auth.dontHaveAccount")}</span>
+      <Button kind="link" href="/auth/signup">{t("auth.createAccount")}</Button>
+    {:else if view === "sent"}
+      <span>{t("account.alreadyConfirmed")}</span>
+      <Button kind="link" onclick={backToForm}>{t("auth.signin")}</Button>
     {/if}
+  {/snippet}
 
-    <form class="auth-form" onsubmit={handleSubmit}>
-      <div class="form-group">
-        <label for="email-address">{t("auth.email")}</label>
-        <input
-          id="email-address"
-          bind:value={formData.email}
-          name="email"
-          type="email"
-          autocomplete="email"
-          required
-          disabled={requires2FA}
-          placeholder={t("auth.email")}
+  {#if view === "form"}
+    <AuthForm onsubmit={(event) => submit(credentials, event)} action={t("auth.signin")} {busy}>
+      <Field
+        label={t("auth.email")}
+        name="email"
+        type="email"
+        autocomplete="username"
+        ink={credentials.good("email")}
+        error={credentials.error("email")}
+        bind:value={credentials.values.email}
+        onblur={() => credentials.blur("email")}
+      />
+      <Field
+        label={t("auth.password")}
+        name="password"
+        type="password"
+        autocomplete="current-password"
+        ink={credentials.good("password")}
+        error={credentials.error("password")}
+        bind:value={credentials.values.password}
+        onblur={() => credentials.blur("password")}
+      />
+    </AuthForm>
+  {:else if view === "code"}
+    <div bind:this={codeForm}>
+      <AuthForm onsubmit={(event) => submit(second, event)} action={t("auth.signin")} {busy}>
+        <Field
+          label={t("account.codeLabel")}
+          name="code"
+          autocomplete="one-time-code"
+          inputmode="numeric"
+          spellcheck={false}
+          ink={second.good("code")}
+          error={second.error("code")}
+          bind:value={second.values.code}
+          onblur={() => second.blur("code")}
         />
-      </div>
+      </AuthForm>
+    </div>
+  {/if}
 
-      <div class="form-group">
-        <label for="password">Password</label>
-        <input
-          id="password"
-          bind:value={formData.password}
-          name="password"
-          type="password"
-          autocomplete="current-password"
-          required
-          disabled={requires2FA}
-          placeholder="Password"
-        />
-      </div>
-
-      {#if requires2FA}
-        <div class="form-group">
-          <label for="code">2FA Code</label>
-          <input
-            id="code"
-            bind:value={formData.code}
-            name="code"
-            type="text"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            maxlength="6"
-            required
-            class="auth-code-input"
-            placeholder="000000"
-          />
-          <p class="auth-hint">Enter the 6-digit code from your authenticator app</p>
-        </div>
+  {#snippet footer()}
+    {#if view === "form"}
+      <Button kind="small" href="/auth/password/forgot">{t("auth.forgotPassword")}</Button>
+      <!-- The button of sign-in with OIDC belongs here, once the server offers it. -->
+    {:else if view === "code"}
+      <Button kind="small" onclick={backToForm}>{t("account.otherAccount")}</Button>
+    {:else if view === "unverified"}
+      <Button {busy} onclick={resend}>{t("account.sendNewLink")}</Button>
+      <Button kind="small" onclick={backToForm}>{t("common.back")}</Button>
+    {:else}
+      <Resend onresend={resend} />
+      {#if handed}
+        <Button kind="small" href="/auth/signup">{t("account.fixAddress")}</Button>
       {/if}
-
-      <div class="auth-links">
-        <a href="/auth/password/forgot">{t("auth.forgotPassword")}</a>
-      </div>
-
-      <Button type="submit" variant="primary" size="lg" class="w-full" loading={isLoading} disabled={isLoading}>
-        {t("auth.signin")}
-      </Button>
-    </form>
-  </div>
-</div>
-
-<style>
-  .auth-code-input {
-    text-align: center;
-    font-size: var(--font-size-22);
-    letter-spacing: 0.3em;
-  }
-  .auth-hint {
-    margin: var(--space-4) 0 0;
-    text-align: center;
-    font-size: var(--font-size-12);
-    color: var(--base-txt-muted);
-  }
-  .auth-links {
-    display: flex;
-    justify-content: flex-end;
-    font-size: var(--font-size-13);
-  }
-</style>
+    {/if}
+  {/snippet}
+</AuthScreen>

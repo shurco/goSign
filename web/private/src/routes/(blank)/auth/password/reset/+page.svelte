@@ -1,142 +1,103 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import AuthForm from "@/components/auth/AuthForm.svelte";
+  import AuthScreen from "@/components/auth/AuthScreen.svelte";
+  import { authErrorText } from "@/components/auth/errors";
+  import { createForm, newPassword, sameAs } from "@/components/auth/form.svelte";
   import { t } from "@/i18n/index.svelte";
-  import { apiUrl, rateLimitText } from "@/services/api";
+  import { ApiError, apiPost } from "@/services/api";
+  import Button from "@/ui/Button.svelte";
+  import Field from "@/ui/Field.svelte";
   import { takeFragment } from "@/utils/fragment";
-  import Button from "@/components/ui/Button.svelte";
-  import SvgIcon from "@/components/SvgIcon.svelte";
 
-  let formData = $state({
-    password: "",
-    confirmPassword: ""
-  });
+  type View = "form" | "incomplete" | "expired" | "done";
 
   const token = takeFragment().get("token") ?? "";
-  let isLoading = $state(false);
-  let error = $state(token ? "" : t("auth.linkIncomplete"));
-  let success = $state("");
+  const form = createForm({ password: newPassword, confirmPassword: sameAs("password") });
 
-  const handleSubmit = async (e: SubmitEvent) => {
-    e.preventDefault();
-    error = "";
-    success = "";
+  let view = $state<View>(token ? "form" : "incomplete");
+  let busy = $state(false);
+  let problem = $state("");
 
-    if (formData.password !== formData.confirmPassword) {
-      error = "Passwords do not match";
+  async function submit(event: SubmitEvent): Promise<void> {
+    if (!(await form.submit(event)) || busy) {
       return;
     }
-
-    if (formData.password.length < 8) {
-      error = "Password must be at least 8 characters";
-      return;
-    }
-
-    isLoading = true;
-
+    busy = true;
+    problem = "";
     try {
-      const response = await fetch(apiUrl("/auth/password/reset"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          token,
-          new_password: formData.password
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.code === "token_invalid"
-            ? t("auth.linkInvalid")
-            : rateLimitText(response) || data.message || "Failed to reset password"
-        );
+      await apiPost("/auth/password/reset", { token, new_password: form.values.password });
+      view = "done";
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : undefined;
+      if (code === "token_invalid") {
+        view = "expired";
+      } else if (code === "validation_failed") {
+        view = "incomplete"; // the password is checked above, so the token is broken
+      } else {
+        problem = authErrorText(error);
       }
-
-      success = "Password reset successfully! You can now sign in with your new password.";
-      formData = {
-        password: "",
-        confirmPassword: ""
-      };
-    } catch (err) {
-      error = err instanceof Error ? err.message : "An error occurred";
     } finally {
-      isLoading = false;
+      busy = false;
     }
-  };
+  }
+
+  const screens = {
+    form: { tone: "lilac", title: "account.newPasswordTitle" },
+    incomplete: { tone: "red", title: "account.newPasswordTitle" },
+    expired: { tone: "red", title: "account.linkExpiredTitle" },
+    done: { tone: "mint", title: "account.passwordChangedTitle" }
+  } as const;
+
+  const broken = $derived(view === "incomplete" || view === "expired");
 </script>
 
 <!-- Another link pasted into this tab changes only the fragment, and the page would not notice. -->
 <svelte:window onhashchange={() => window.location.reload()} />
 
-<div class="auth-page">
-  <div class="auth-card">
-    <div class="auth-header">
-      <span class="auth-mark">
-        <SvgIcon name="logo" width="26" height="26" />
-      </span>
-      <h1 class="auth-title">Reset your password</h1>
-      <p class="auth-subtitle">Enter your new password</p>
-    </div>
+<AuthScreen
+  tone={screens[view].tone}
+  title={t(screens[view].title)}
+  large
+  status={view === "done" ? t("account.passwordChangedText") : ""}
+  error={broken ? t(view === "expired" ? "auth.linkInvalid" : "auth.linkIncomplete") : problem}
+  steps={view === "done" || view === "expired"
+    ? [
+        { label: t("account.stepRequest"), state: "done" },
+        { label: t("account.stepNewPassword"), state: view === "done" ? "done" : "next" }
+      ]
+    : undefined}
+>
+  {#if view === "form"}
+    <AuthForm onsubmit={submit} action={t("common.save")} {busy}>
+      <Field
+        label={t("account.newPasswordLabel")}
+        name="password"
+        type="password"
+        autocomplete="new-password"
+        ink={form.good("password")}
+        error={form.error("password")}
+        bind:value={form.values.password}
+        onblur={() => form.blur("password")}
+      />
+      <Field
+        label={t("auth.confirmPassword")}
+        name="confirm-password"
+        type="password"
+        autocomplete="new-password"
+        ink={form.good("confirmPassword")}
+        error={form.error("confirmPassword")}
+        bind:value={form.values.confirmPassword}
+        onblur={() => form.blur("confirmPassword")}
+      />
+    </AuthForm>
+  {/if}
 
-    {#if error}
-      <div class="auth-error" role="alert">{error}</div>
+  {#snippet footer()}
+    {#if view === "done"}
+      <Button onclick={() => goto("/auth/signin")}>{t("auth.signin")}</Button>
+    {:else if broken}
+      <Button onclick={() => goto("/auth/password/forgot")}>{t("account.sendNewLink")}</Button>
     {/if}
-
-    {#if success}
-      <div class="auth-success" role="alert">
-        {success}
-        <div class="mt-2">
-          <a href="/auth/signin">Go to sign in</a>
-        </div>
-      </div>
-    {/if}
-
-    <form class="auth-form" onsubmit={handleSubmit}>
-      <div class="form-group">
-        <label for="password">New password</label>
-        <input
-          id="password"
-          bind:value={formData.password}
-          name="password"
-          type="password"
-          autocomplete="new-password"
-          required
-          minlength="8"
-          placeholder="New password (min. 8 characters)"
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="confirm-password">Confirm password</label>
-        <input
-          id="confirm-password"
-          bind:value={formData.confirmPassword}
-          name="confirm-password"
-          type="password"
-          autocomplete="new-password"
-          required
-          placeholder="Confirm password"
-        />
-      </div>
-
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        class="w-full"
-        loading={isLoading}
-        disabled={isLoading || !token}
-      >
-        {#if isLoading}
-          <span>Resetting password...</span>
-        {:else if !token}
-          <span>Invalid reset link</span>
-        {:else}
-          <span>Reset password</span>
-        {/if}
-      </Button>
-    </form>
-  </div>
-</div>
+  {/snippet}
+</AuthScreen>
