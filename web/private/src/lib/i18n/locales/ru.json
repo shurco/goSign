@@ -31,6 +31,18 @@
     "deleted": "Удалено",
     "reasonLabel": "Причина:"
   },
+  "ui": {
+    "show": "Показать",
+    "hide": "Скрыть",
+    "savedSecret": "Уже сохранено. Оставьте поле пустым, чтобы не менять.",
+    "lineCount": "{done} из {total}",
+    "lineProgress": "Подписали {done} из {total}",
+    "lineSigned": "Есть подпись: {names}",
+    "lineDeclined": "Отказ: {names}",
+    "lineNext": "На очереди: {names}",
+    "declined": "Отказ",
+    "noName": "Без имени"
+  },
   "status": {
     "draft": "Черновик",
     "pending": "Ожидает",
