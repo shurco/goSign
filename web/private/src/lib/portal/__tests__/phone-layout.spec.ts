@@ -16,3 +16,7 @@ it("does not move the pad of a phone when its link comes or goes", () => {
 
   expect(phone).toMatch(/\.top > :global\(\.button\) \{[^}]*position: absolute;/);
 });
+
+it("keeps the answer and Change of a review row on the right", () => {
+  expect(read("Review")).toMatch(/\.row > :first-child \{\s*margin-right: auto;/);
+});

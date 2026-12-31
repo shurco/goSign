@@ -123,6 +123,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 4px 12px;
     box-sizing: border-box;
     width: 100%;
@@ -138,8 +139,9 @@
   button {
     cursor: pointer;
   }
-  .row > :nth-child(2) {
-    margin-left: auto;
+  /* The question on the left; the answer and "Change" stay on the right, also on a line of their own */
+  .row > :first-child {
+    margin-right: auto;
   }
   .change {
     text-decoration: underline;
