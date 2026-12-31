@@ -104,8 +104,9 @@ export async function apiPost<T = any>(endpoint: string, data?: any, init?: Requ
   });
 }
 
-export async function apiPut<T = any>(endpoint: string, data?: any): Promise<ApiResponse<T>> {
+export async function apiPut<T = any>(endpoint: string, data?: any, init?: RequestInit): Promise<ApiResponse<T>> {
   return apiRequest(endpoint, {
+    ...init,
     method: "PUT",
     body: data ? JSON.stringify(data) : undefined
   });

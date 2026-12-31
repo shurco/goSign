@@ -1139,5 +1139,36 @@
     "chainOk": "Il registro è integro",
     "chainBroken": "Registro modificato, evento {seq}",
     "remindAfter": "Potrai ricordare di nuovo: {time}"
+  },
+  "portal": {
+    "next": "Avanti",
+    "skip": "Salta",
+    "you": "Lei",
+    "counter": "{n} di {total}",
+    "offline": "Nessuna connessione, le risposte sono solo su questo schermo",
+    "identify": {
+      "title": "Facciamo conoscenza",
+      "text": "Il mittente non ha indicato chi è lei. Nome ed e-mail finiranno nel documento.",
+      "name": "Nome",
+      "email": "E-mail",
+      "needName": "Inserisca il suo nome",
+      "needEmail": "Inserisca un’e-mail, come nome@example.com"
+    },
+    "intro": {
+      "asks": "{sender} le chiede di firmare questo documento.",
+      "questions": {
+        "one": "{count} domanda.",
+        "many": "{count} domande.",
+        "other": "{count} domande."
+      },
+      "deadline": "Scadenza: {date}.",
+      "kept": "Conserviamo ora, indirizzo IP e dispositivo. Compariranno nel certificato di firma.",
+      "start": "Inizia"
+    },
+    "menu": {
+      "open": "Menu",
+      "title": "Menu",
+      "language": "Lingua"
+    }
   }
 }

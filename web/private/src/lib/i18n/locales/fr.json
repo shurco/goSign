@@ -1139,5 +1139,36 @@
     "chainOk": "Le journal est intact",
     "chainBroken": "Journal modifié, événement {seq}",
     "remindAfter": "Prochaine relance possible : {time}"
+  },
+  "portal": {
+    "next": "Suivant",
+    "skip": "Passer",
+    "you": "Vous",
+    "counter": "{n} sur {total}",
+    "offline": "Pas de connexion, vos réponses ne sont que sur cet écran",
+    "identify": {
+      "title": "Faisons connaissance",
+      "text": "L’expéditeur n’a pas indiqué qui vous êtes. Votre nom et votre adresse e-mail figureront dans le document.",
+      "name": "Nom",
+      "email": "E-mail",
+      "needName": "Saisissez votre nom",
+      "needEmail": "Saisissez une adresse, par exemple nom@example.com"
+    },
+    "intro": {
+      "asks": "{sender} vous demande de signer ce document.",
+      "questions": {
+        "one": "{count} question.",
+        "many": "{count} questions.",
+        "other": "{count} questions."
+      },
+      "deadline": "Échéance : {date}.",
+      "kept": "Nous conservons l’heure, l’adresse IP et l’appareil. Ils figureront dans le certificat de signature.",
+      "start": "Commencer"
+    },
+    "menu": {
+      "open": "Menu",
+      "title": "Menu",
+      "language": "Langue"
+    }
   }
 }

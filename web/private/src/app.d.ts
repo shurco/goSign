@@ -5,7 +5,10 @@ declare global {
     // interface Error {}
     // interface Locals {}
     // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /** Where the signing page stands, see lib/portal */
+      portal?: { step: string; over?: "menu" | "document" | "decline"; review?: boolean };
+    }
     // interface Platform {}
   }
 }
