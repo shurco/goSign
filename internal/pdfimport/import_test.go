@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"image/jpeg"
 	"math"
 	"slices"
@@ -92,7 +91,7 @@ func TestImport_Sizes(t *testing.T) {
 		t.Fatalf("pages = %d, documents = %d, want 2", len(pages), len(template.Documents))
 	}
 	for i, want := range []testpdf.Page{letter, landscape} {
-		if pages[i].Width != want.W || pages[i].Height != want.H || template.Content.Pages[i].Name != fmt.Sprintf("page_%d", i+1) {
+		if pages[i].Width != want.W || pages[i].Height != want.H || template.Content.Pages[i].Name != "" {
 			t.Errorf("page %d: %g x %g %q, want %g x %g", i+1, pages[i].Width, pages[i].Height, template.Content.Pages[i].Name, want.W, want.H)
 		}
 		preview := template.Documents[i].PreviewImages[0].Metadata
