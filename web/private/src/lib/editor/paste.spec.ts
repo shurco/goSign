@@ -30,6 +30,12 @@ describe("pasting", () => {
     expect(a).toMatchObject({ role_id: "x", name: "City", places: [{ page_id: "p2" }] });
   });
 
+  it("brings no signature into a template without pages", () => {
+    const empty = form([], { pages: [] });
+    const sources = [field("a", "signature"), field("b")];
+    expect(copiesOf(empty, sources, { pageId: "", roleId: "r1" }).map((item) => item.type)).toEqual(["text"]);
+  });
+
   it("reads only fields of the same organization", () => {
     const text = writeFields("org", source);
     expect(readFields("org", text)).toHaveLength(3);

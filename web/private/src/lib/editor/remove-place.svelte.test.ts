@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeToRemove, removeSelected } from "./actions";
+import { removePlace } from "./commands/places";
 import { Screen } from "./screen.svelte";
 import { createEditor } from "./state.svelte";
 import { field, form, place } from "./testing";
@@ -38,5 +39,20 @@ describe("the cross of a field with several places", () => {
     editor.select(["a", "b"]);
     removeSelected(editor, screen);
     expect(editor.form.fields).toEqual([]);
+  });
+});
+
+describe("the only place of a signature", () => {
+  it.each(["signature", "initials", "stamp"] as const)("is not taken from a %s", (type) => {
+    const editor = createEditor(form([field("a", type)]));
+    editor.run(removePlace("a", 0));
+    expect(editor.form.fields[0].places).toHaveLength(1);
+  });
+
+  it("is taken from another field, and one of two from a signature", () => {
+    const editor = createEditor(form([field("a"), field("b", "signature", { places })]));
+    editor.run(removePlace("a", 0));
+    editor.run(removePlace("b", 0));
+    expect(editor.form.fields.map((item) => item.places.length)).toEqual([0, 2]);
   });
 });

@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
-  import { addPlaces, placeOnAllPages, removePlace } from "../commands/places";
+  import { addPlaces, canLosePlace, placeOnAllPages, removePlace } from "../commands/places";
   import { DEFAULT_CELLS } from "../commands/factory";
   import type { Field, Place } from "../form";
   import { centered } from "../geometry";
@@ -56,7 +56,9 @@
       <Button kind="link" onclick={() => goTo(place, index)}>
         {t("layout.goToPlace")}
       </Button>
-      <Button kind="link" onclick={() => editor.run(removePlace(field.id, index))}>{t("layout.removePlace")}</Button>
+      {#if canLosePlace(field)}
+        <Button kind="link" onclick={() => editor.run(removePlace(field.id, index))}>{t("layout.removePlace")}</Button>
+      {/if}
     </li>
   {:else}
     <li>{t("layout.mark.noPlace")}</li>
