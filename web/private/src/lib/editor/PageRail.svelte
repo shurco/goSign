@@ -49,7 +49,7 @@
               <button
                 type="button"
                 aria-label={t("layout.pageUp", { number: index + 1 })}
-                disabled={index === 0}
+                disabled={pages.length < 2}
                 onclick={() => editor.run(movePage(page.id, -1))}
               >
                 <Icon name="chevron-up" size={16} />
@@ -57,7 +57,7 @@
               <button
                 type="button"
                 aria-label={t("layout.pageDown", { number: index + 1 })}
-                disabled={index === pages.length - 1}
+                disabled={pages.length < 2}
                 onclick={() => editor.run(movePage(page.id, 1))}
               >
                 <Icon name="chevron-down" size={16} />
