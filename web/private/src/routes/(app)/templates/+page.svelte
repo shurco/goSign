@@ -103,6 +103,12 @@
     document.getElementById(`template-${id}`)?.focus();
   }
 
+  async function closeFolderForm(): Promise<void> {
+    addingFolder = false;
+    await tick();
+    document.getElementById("new-folder")?.focus();
+  }
+
   /** The featured template may lie in a folder: the list has to show it */
   function reveal(template: Template): void {
     go({ folder: folderOf(template, library.folders), open: template.id });
@@ -175,7 +181,7 @@
     <ul>
       {#if addingFolder && !view.folder}
         <li class="new-folder">
-          <FolderNameForm onsave={library.createFolder} onclose={() => (addingFolder = false)} />
+          <FolderNameForm onsave={library.createFolder} onclose={closeFolderForm} />
         </li>
       {/if}
       {#each folderRows as item (item.id)}

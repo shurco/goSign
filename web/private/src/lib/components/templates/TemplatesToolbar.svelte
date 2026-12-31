@@ -46,7 +46,7 @@
       {/each}
     </select>
     {#if canCreate}
-      <Button kind="small" onclick={onnewfolder}>{t("templates.newFolder")}</Button>
+      <Button id="new-folder" kind="small" onclick={onnewfolder}>{t("templates.newFolder")}</Button>
     {/if}
   </div>
 </div>
