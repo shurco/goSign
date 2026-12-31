@@ -221,6 +221,28 @@ it("repeats a declined document as a new draft with the same people", async () =
   });
 });
 
+it("repeats the form that was sent, not its template, which may be deleted or changed", async () => {
+  const form = { title: "Lease", roles: [{ id: "r1", name: "Tenant" }] };
+  serve((path) =>
+    path === "/documents/a"
+      ? ({ data: { template_id: "t1", form, title: "Lease", message: "", locale: "en", signers: [] } } as never)
+      : list([item("a", { status: "declined" })])
+  );
+  apiPost.mockResolvedValue({ data: {} });
+  await open();
+
+  button("Repeat").click();
+  await settle();
+
+  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/documents", {
+    form,
+    title: "Lease",
+    message: "",
+    locale: "en",
+    signers: []
+  });
+});
+
 it("links to the numbers and events", async () => {
   serve(() => list([item("a")]));
   await open();

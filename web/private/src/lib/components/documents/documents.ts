@@ -93,8 +93,9 @@ export async function send(doc: DocumentItem): Promise<void> {
 export async function repeat(doc: DocumentItem): Promise<void> {
   const { data } = await apiGet(`/documents/${doc.id}`);
   await apiPost("/documents", {
-    // The server takes a template or a form, not both. A deleted template leaves only the form.
-    ...(data.template_id ? { template_id: data.template_id } : { form: data.form }),
+    // The server takes a template or a form, not both. A sent document has a form of its own, and its
+    // template may have been changed or deleted since.
+    ...(data.form ? { form: data.form } : { template_id: data.template_id }),
     title: data.title,
     message: data.message,
     locale: data.locale,

@@ -8,6 +8,7 @@
   import FileDrop from "@/ui/FileDrop.svelte";
   import InkLine from "@/ui/InkLine.svelte";
   import { toast } from "@/ui/toast.svelte";
+  import { pdfRefusal } from "@/utils/file";
   import SampleBand, { createStarter } from "./SampleBand.svelte";
 
   interface Props {
@@ -21,8 +22,9 @@
   const starter = createStarter();
 
   function upload(file: File): void {
-    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-      toast(t("templates.invalidFileType"), { keep: true });
+    const refusal = pdfRefusal(file);
+    if (refusal) {
+      toast(refusal, { keep: true });
       return;
     }
     void starter.create("own", file.name.replace(/\.pdf$/i, "") || file.name, () => file);
