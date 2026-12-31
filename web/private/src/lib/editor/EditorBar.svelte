@@ -7,6 +7,7 @@
   import { updateTitle } from "./commands/title";
   import type { Screen } from "./screen.svelte";
   import type { Editor } from "./state.svelte";
+  import SaveButton from "./SaveButton.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import ZoomControl from "./ZoomControl.svelte";
 
@@ -32,6 +33,7 @@
     onblur={() => editor.seal()}
   />
   <SaveStatus {autosave} form={editor.form} />
+  <SaveButton {autosave} />
   <span class="steps">
     <button type="button" aria-label={t("layout.undo")} disabled={!editor.canUndo} onclick={editor.undo}>
       <Icon name="arrow-back-up" size={20} />
