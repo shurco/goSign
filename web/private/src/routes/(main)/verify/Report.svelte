@@ -7,6 +7,7 @@
   const colors: Record<FileStatus, string> = {
     valid: "border-green-500 bg-green-50",
     unconfirmed: "border-yellow-500 bg-yellow-50",
+    unverified: "border-yellow-500 bg-yellow-50",
     untrusted: "border-yellow-500 bg-yellow-50",
     unsigned: "border-gray-400 bg-gray-50",
     modified: "border-red-500 bg-red-50",
@@ -22,7 +23,7 @@
   const addedLater = $derived(report.signatures.some((s) => s.added_to_page));
   const color = $derived(colors[report.status === "valid" && addedLater ? "unconfirmed" : report.status]);
   // The check knows the bytes. That all programs draw the same from them is only sure for our own files.
-  const mayDiffer = $derived(!report.document && report.status !== "unsigned" && report.status !== "modified");
+  const mayDiffer = $derived(!report.document && !["unsigned", "modified", "unverified"].includes(report.status));
 </script>
 
 <div role="status" class="rounded border-s-4 p-4 {color}">
@@ -38,10 +39,29 @@
   <ul class="divide-y divide-gray-300">
     {#each report.signatures as signature, index (index)}
       <li class="mt-3 pt-3 text-sm">
-        <div class="font-medium break-words">{signature.signer || "—"}</div>
+        {#if signature.integrity !== "passed"}
+          <p class="mb-2 rounded bg-yellow-100 p-2 text-yellow-900">{t("verify.notChecked")}</p>
+        {/if}
+        <div class="font-medium break-words">{signature.name || signature.signer || "—"}</div>
         <dl>
+          {#if signature.name && signature.signer && signature.name !== signature.signer}
+            <dt class="text-gray-500">{t("verify.holder")}</dt>
+            <dd class="break-words">{signature.signer}</dd>
+          {/if}
+          {#if signature.organization}
+            <dt class="text-gray-500">{t("verify.organization")}</dt>
+            <dd class="break-words">{signature.organization}</dd>
+          {/if}
+          {#if signature.country}
+            <dt class="text-gray-500">{t("verify.country")}</dt>
+            <dd class="break-words">{signature.country}</dd>
+          {/if}
           <dt class="text-gray-500">{t("verify.issuer")}</dt>
           <dd class="break-words">{signature.issuer || "—"}</dd>
+          {#if signature.serial_number}
+            <dt class="text-gray-500">{t("verify.serialNumber")}</dt>
+            <dd class="break-all">{signature.serial_number}</dd>
+          {/if}
           {#if signature.timestamp_at}
             <dt class="text-gray-500">{t("verify.trustedTime")}</dt>
             <dd>{d(signature.timestamp_at, "long")}</dd>
