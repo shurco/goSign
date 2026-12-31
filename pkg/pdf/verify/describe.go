@@ -22,10 +22,10 @@ import (
 )
 
 const (
-	maxCMS    = 10 << 20 // bytes of a signature that is read
-	maxBag    = 64       // certificates of one signature
-	maxText   = 256      // characters of a name
-	maxSerial = 256      // bits of a serial number, RFC 5280 allows 160
+	maxCMS    = 4 << 20 // bytes of a signature that is read, by the library too
+	maxBag    = 64      // certificates of one signature
+	maxText   = 256     // characters of a name
+	maxSerial = 256     // bits of a serial number, RFC 5280 allows 160
 )
 
 // cmsMessage is what a signature says: its first signer, and the certificates that came with it.
@@ -93,9 +93,6 @@ func readCertificate(der []byte) (*certificate, bool) {
 
 // readMessage reads a CMS signature, in DER or BER. It is false without a certificate of the first signer.
 func readMessage(contents []byte) (*cmsMessage, bool) {
-	if len(contents) > maxCMS {
-		return nil, false
-	}
 	der, err := pkcs7.BER2DER(contents)
 	if err != nil {
 		return nil, false
