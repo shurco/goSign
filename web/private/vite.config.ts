@@ -62,6 +62,7 @@ const config: AppConfig = {
         test: {
           name: "client",
           environment: "jsdom",
+          setupFiles: ["src/lib/ui/__tests__/setup.ts"],
           include: ["src/**/*.svelte.{test,spec}.{js,ts}"]
         },
         resolve: {

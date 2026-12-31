@@ -14,6 +14,7 @@ import (
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -65,6 +66,7 @@ func TestSignUp_WeakPasswordRejected(t *testing.T) {
 // The fixture password is shorter than the current minimum for new passwords.
 func TestSignIn_ShortLegacyPassword(t *testing.T) {
 	pool := useTestDB(t)
+	mailbox.Use(t, pool, nil) // without a mail server the answer is about that
 	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET email_verified = false WHERE id = $1`, testutil.User1.ID); err != nil {
 		t.Fatalf("unverify user: %v", err)
 	}

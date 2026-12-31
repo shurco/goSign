@@ -1,6 +1,8 @@
 package api
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
@@ -28,6 +30,16 @@ func NewSettingsHandler(worker workerv1.WorkerServiceClient, settingQueries *que
 		worker:         worker,
 		settingQueries: settingQueries,
 		userQueries:    userQueries,
+	}
+}
+
+// putGiven adds to the patch the fields that a request has, also the empty ones: an empty value
+// clears the field. A secret never goes this way, an empty one keeps the saved secret.
+func putGiven(patch map[string]any, fields map[string]*string) {
+	for name, value := range fields {
+		if value != nil {
+			patch[name] = strings.TrimSpace(*value)
+		}
 	}
 }
 

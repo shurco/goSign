@@ -10,12 +10,12 @@ The goSign frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit
 
 ```
 web/private/src/lib/components/
-├── ui/                    # 18 primitive UI components
+├── ui/                    # 16 primitive UI components
 ├── common/                # 4 generic composite components
 ├── field/                 # Field-specific components
 ├── signing/               # Signing portal components
 ├── template/              # Document template components
-├── organization/          # Organization modals
+├── teams/                 # Organizations and members
 └── SvgIcon.svelte         # Inline SVG icon loader
 ```
 
@@ -28,8 +28,6 @@ Located in `web/private/src/lib/components/ui/`.
 - **Checkbox** - Selection with consistent styling
 - **Radio** - Radio button with unified design
 - **Select** - Dropdown with options
-- **Switch** - Toggle for binary states
-- **FileInput** - File upload with drag-and-drop
 - **FileDropZone** - Reusable file drop zone for uploads
 - **FormControl** - Form field wrapper with label and validation
 
@@ -97,7 +95,7 @@ Universal modal for forms: built-in state management, validation, close on outsi
 
 Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes).
 
-- **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `userData`, `organization`, `isAdmin`, `loadUserData`.
+- **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `canCreate`, `loadUserData`, `keep`.
 - **useConditions** - Conditional field logic evaluation (show/hide/require/disable). Covered by unit tests.
 - **ui** - Shared UI actions (dropdowns, click-outside, etc.).
 
@@ -126,10 +124,15 @@ Components for the public signing portal (`/s/:slug`):
 - **Area** - Field placement area with drag-and-drop
 - **Preview** - Document preview mode
 
-### Organization Components (`components/organization/`)
+### Team Components (`components/teams/`)
 
-- **CreateOrganizationModal / EditOrganizationModal** - Organization CRUD
-- **Invitations** - Pending invitations of the current organization and the window to send one
+The screens `/organizations` and `/organizations/:id`.
+
+- **OrganizationRow / OrganizationForm** - One organization of the list, and the form that creates it or changes it in its place
+- **MemberRow / InvitationRow / PeopleList** - Rows of members and invitations with what the role of the reader allows
+- **InviteForm** - Invitations to several addresses with one role; refused addresses stay in the field
+- **QuitOrganization** - Leaving and deleting the organization
+- `rights.ts` - What each role is offered; `removals.ts` - Removed rows stay hidden while the undo bar counts down
 
 ## Design Principles
 
@@ -149,11 +152,6 @@ Components for the public signing portal (`/s/:slug`):
 - Typed props for all components, discriminated unions for variants
 
 ## Usage Examples
-
-### Dashboard Page
-```svelte
-<ResourceTable data={recentSubmissions} columns={dashboardColumns} />
-```
 
 ### Settings Page
 ```svelte

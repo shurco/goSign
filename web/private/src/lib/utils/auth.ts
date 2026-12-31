@@ -12,6 +12,13 @@ export function setAuthNavigate(navigate: (path: string) => void | Promise<void>
   navigateFn = navigate;
 }
 
+let beforeLeaveFn: (() => Promise<void>) | null = null;
+
+/** Register what has to reach the server while the tab still has its session and organization. */
+export function setBeforeLeave(send: () => Promise<void>): void {
+  beforeLeaveFn = send;
+}
+
 /**
  * Check if current path is an auth page
  */
@@ -22,22 +29,24 @@ function isAuthPage(): boolean {
 
 /**
  * Redirect to login page (unified function)
+ * @param returnTo the page to come back to after signing in
  */
-function redirectToLogin(): void {
+function redirectToLogin(returnTo?: string): void {
   if (isAuthPage()) {
     return;
   }
 
+  const signin = returnTo ? `/auth/signin?redirect=${encodeURIComponent(returnTo)}` : "/auth/signin";
   if (navigateFn) {
     try {
-      void navigateFn("/auth/signin");
+      void navigateFn(signin);
       return;
     } catch {
       // Fall through to window.location
     }
   }
 
-  window.location.href = "/auth/signin";
+  window.location.href = signin;
 }
 
 /**
@@ -49,12 +58,12 @@ let tabIdentity: string | null = null;
 /**
  * Clear tokens and redirect to login
  */
-function clearTokensAndRedirect(): void {
+function clearTokensAndRedirect(returnTo?: string): void {
   tabIdentity = null;
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
   clearAdminCache();
-  redirectToLogin();
+  redirectToLogin(returnTo);
 }
 
 /**
@@ -130,6 +139,21 @@ function replacePair(oldRefreshToken: string, accessToken: string, refreshToken?
 }
 
 /**
+ * Keep the pair that comes with a new password of the own account: the server has ended every
+ * other session, also the one of the stored pair. If the user has signed out or another one has
+ * signed in while the server was answering, the pair is revoked instead.
+ */
+export function keepOwnPair(accessToken: string, refreshToken: string): void {
+  const stored = localStorage.getItem("refresh_token");
+  if (stored && isSameUser(stored, accessToken)) {
+    localStorage.setItem("access_token", accessToken);
+    localStorage.setItem("refresh_token", refreshToken);
+  } else {
+    revokeRefreshToken(refreshToken);
+  }
+}
+
+/**
  * Notify listeners (admin guard, current user) that what they know about the user is outdated
  */
 export function clearAdminCache(): void {
@@ -137,6 +161,9 @@ export function clearAdminCache(): void {
 }
 
 export async function logout(): Promise<void> {
+  if (beforeLeaveFn) {
+    await beforeLeaveFn();
+  }
   const refreshToken = localStorage.getItem("refresh_token");
   if (refreshToken) {
     revokeRefreshToken(refreshToken);
@@ -202,7 +229,8 @@ async function refreshAccessToken(): Promise<string | null> {
           // Token is invalid, clear and redirect, unless another user has signed in meanwhile
           const storedToken = localStorage.getItem("refresh_token");
           if (!storedToken || storedToken === refreshToken) {
-            clearTokensAndRedirect();
+            // The session has ended by itself, so bring the person back to where they were
+            clearTokensAndRedirect(window.location.pathname + window.location.search);
           }
         }
         return null;
@@ -399,6 +427,9 @@ async function openOrganization(organizationId: string): Promise<boolean> {
  * @returns false if the organization has not been switched
  */
 export async function switchOrganization(organizationId: string): Promise<boolean> {
+  if (beforeLeaveFn) {
+    await beforeLeaveFn();
+  }
   const opened = await openOrganization(organizationId);
   if (opened) {
     window.location.reload();

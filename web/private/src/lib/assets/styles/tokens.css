@@ -292,9 +292,7 @@
   --size-control-52: 52px; /* kanban column collapsed */
   --size-control-60: 60px; /* filled form field */
 
-  --layout-rail-width: 64px; /* dark icon rail (WS2 primaryMenu) */
   --layout-menu-width: 265px; /* dropdown/context menu width (WS2) */
-  --layout-sidebar-width: 200px; /* section nav panel (twing-m) */
   --layout-header-height: 64px;
   --layout-toolbar-height: 48px;
   --layout-panel-width: 800px; /* right detail tray */
@@ -337,7 +335,6 @@
   --base-surf-page: var(--color-graphite-75); /* app content background (twing-m canvas) */
   --base-surf-top: var(--color-graphite-200); /* inset surface */
   --base-surf-low: var(--color-graphite-400); /* deepest inset */
-  --base-surf-sidebar: var(--color-ink-950); /* dark icon rail (twing-m) */
   --base-surf-panel: var(--color-graphite-0); /* light section panel (twing-m: solid white) */
 
   /* interactive highlights — accent (interblue) */
@@ -447,15 +444,6 @@
   --base-btn-togg-on: var(--color-lime-500);
   --base-btn-togg-off: var(--color-red-700);
   --base-btn-togg-ghost: var(--color-graphite-alpha-500);
-
-  /* dark rail (component-level, mirrors Figma sidebar/* — twing-m) */
-  --sidebar-cont-base: var(--color-ink-950);
-  --sidebar-cont-hover: var(--color-alpha-light-10);
-  --sidebar-cont-active: var(--color-alpha-light-15);
-  --sidebar-ico-base: var(--color-alpha-light-60);
-  --sidebar-ico-hover: var(--color-alpha-light-80);
-  --sidebar-ico-active: var(--color-alpha-light-100);
-  --sidebar-badge-alert: var(--color-red-750);
 
   /* ============================================================
    * SEMANTIC — elevation (box-shadow), mirrors Figma effect styles

@@ -1,5 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { d } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import { openInvitation, rememberInvitation } from "@/utils/invitation";
 import Invite from "../+page.svelte";
@@ -93,7 +94,8 @@ afterEach(() => {
 it("shows the invitation and remembers it for the sign-in", async () => {
   await open();
 
-  for (const text of ["Acme", "Ann Lee", "Member", "new@example.com"]) {
+  // The date is written in the language of the interface, not of the browser
+  for (const text of ["Acme", "Ann Lee", "Member", "new@example.com", d("2027-01-01T00:00:00Z")]) {
     expect(document.body.textContent).toContain(text);
   }
   expect(buttons()).toEqual(["Sign In", "Create Account"]);
@@ -146,7 +148,7 @@ it("accepts for the invited address and opens the organization", async () => {
   await click("Accept the invitation");
 
   expect(acceptInvitation).toHaveBeenCalledExactlyOnceWith("abc");
-  expect(assign).toHaveBeenCalledExactlyOnceWith("/dashboard");
+  expect(assign).toHaveBeenCalledExactlyOnceWith("/documents");
 });
 
 it("tells a member that nothing has changed", async () => {
@@ -157,7 +159,7 @@ it("tells a member that nothing has changed", async () => {
   expect(document.body.textContent).toContain("You are already a member of Acme");
   expect(assign).not.toHaveBeenCalled();
   await click("Open goSign");
-  expect(assign).toHaveBeenCalledExactlyOnceWith("/dashboard");
+  expect(assign).toHaveBeenCalledExactlyOnceWith("/documents");
 });
 
 it("asks a new member to sign in again when the organization was not opened", async () => {

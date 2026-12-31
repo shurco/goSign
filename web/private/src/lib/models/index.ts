@@ -234,6 +234,10 @@ export interface Template {
   submitters: Submitter[];
   // Only in the list of templates, which has no submitters.
   submitter_count?: number /* int */;
+  /**
+   * UsageCount is how many documents were made from the template. It is only in the list too.
+   */
+  usage_count?: number /* int */;
   fields: Field[];
   schema: Schema[];
   documents: Document[];

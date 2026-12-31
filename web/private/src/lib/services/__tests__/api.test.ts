@@ -3,7 +3,13 @@ import { setLocale } from "@/i18n/index.svelte";
 import { apiDelete, apiGet, refusalText } from "../api";
 
 let answer: Response;
-vi.mock("@/utils/auth", () => ({ fetchWithAuth: async () => answer }));
+let sent: RequestInit;
+vi.mock("@/utils/auth", () => ({
+  fetchWithAuth: async (_url: string, options: RequestInit) => {
+    sent = options;
+    return answer;
+  }
+}));
 
 afterEach(() => setLocale("en"));
 
@@ -14,6 +20,12 @@ it.each([new Response(null, { status: 204 }), new Response("", { status: 200 })]
     await expect(apiDelete("/settings/webhooks/w1")).resolves.toBeDefined();
   }
 );
+
+it("lets a deletion outlive the page", async () => {
+  answer = new Response(null, { status: 204 });
+  await apiDelete("/templates/t1", { keepalive: true });
+  expect(sent).toMatchObject({ method: "DELETE", keepalive: true });
+});
 
 it("translates the refusal of a right, and nothing else", async () => {
   const refuse = (status: number, body: object) => (answer = new Response(JSON.stringify(body), { status }));

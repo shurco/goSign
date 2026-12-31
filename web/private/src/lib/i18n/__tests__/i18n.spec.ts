@@ -1,16 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  SIGNING_LOCALES,
-  SUPPORTED_LOCALES,
-  d,
-  getLocale,
-  messages,
-  n,
-  setLocale,
-  t,
-  te,
-  type Locale
-} from "../index.svelte";
+import { SUPPORTED_LOCALES, d, getLocale, messages, setLocale, t, te, type Locale } from "../index.svelte";
 
 describe("i18n Translation Loading and Fallback", () => {
   beforeEach(() => {
@@ -97,24 +86,44 @@ describe("i18n Translation Loading and Fallback", () => {
     });
   });
 
+  describe("Plural Forms", () => {
+    const files = { one: "{count} файл", few: "{count} файла", many: "{count} файлов", other: "{count} файла" };
+
+    it.each([
+      [1, "1 файл"],
+      [3, "3 файла"],
+      [5, "5 файлов"],
+      [11, "11 файлов"],
+      [21, "21 файл"],
+      [1.5, "1,5 файла"]
+    ])("should choose the Russian form for %d", (count, text) => {
+      messages.ru.testFiles = files;
+      setLocale("ru");
+      expect(t("testFiles", { count })).toBe(text);
+      delete messages.ru.testFiles;
+    });
+
+    it("should write a large number by the rules of the language", () => {
+      messages.en.testFiles = { one: "One file of {name}", other: "{count} files of {name}" };
+      expect(t("testFiles", { count: 12000, name: "Anna" })).toBe("12,000 files of Anna");
+      expect(t("testFiles", { count: 1, name: "Anna" })).toBe("One file of Anna");
+      expect(te("testFiles")).toBe(true);
+
+      setLocale("ru"); // no such key in Russian: English text with the English form
+      expect(t("testFiles", { count: 21, name: "Anna" })).toBe("21 files of Anna");
+      delete messages.en.testFiles;
+    });
+
+    it("should not take a namespace for a message", () => {
+      expect(t("common", { count: 1 })).toBe("common");
+      expect(te("common")).toBe(false);
+    });
+  });
+
   describe("Supported Locales", () => {
     it("should include all 7 UI locales in SUPPORTED_LOCALES", () => {
       const expectedLocales = ["en", "ru", "es", "fr", "de", "it", "pt"];
       expect(Object.keys(SUPPORTED_LOCALES).sort()).toEqual(expectedLocales.sort());
-    });
-
-    it("should include all 14 signing locales in SIGNING_LOCALES", () => {
-      const expectedLocales = ["en", "ru", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "ar", "hi", "pl", "nl"];
-      expect(Object.keys(SIGNING_LOCALES).sort()).toEqual(expectedLocales.sort());
-    });
-
-    it("should have SIGNING_LOCALES include all SUPPORTED_LOCALES", () => {
-      const supportedKeys = Object.keys(SUPPORTED_LOCALES);
-      const signingKeys = Object.keys(SIGNING_LOCALES);
-
-      supportedKeys.forEach((key) => {
-        expect(signingKeys).toContain(key);
-      });
     });
 
     it("should load messages for every supported UI locale", () => {
@@ -124,14 +133,7 @@ describe("i18n Translation Loading and Fallback", () => {
     });
   });
 
-  describe("Number and Date Formatting", () => {
-    it("should format numbers according to locale", () => {
-      setLocale("en");
-      const formatted = n(1000, "currency");
-      expect(formatted).toContain("1,000");
-      expect(formatted).toContain("$");
-    });
-
+  describe("Date Formatting", () => {
     it("should format dates according to locale", () => {
       setLocale("en");
       const date = new Date(2024, 0, 15);
