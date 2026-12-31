@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import Band from "@/ui/Band.svelte";
+  import Band, { type Tone } from "@/ui/Band.svelte";
   import InkLine from "@/ui/InkLine.svelte";
   import type { InkStep } from "@/ui/ink";
 
   interface Props {
-    tone: "red" | "yellow" | "lilac" | "mint" | "ink";
+    tone: Tone;
     title: string;
     /** For a title of more than a word or two */
     large?: boolean;

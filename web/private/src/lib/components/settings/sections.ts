@@ -1,4 +1,5 @@
-import { OrganizationRoleAdmin, OrganizationRoleOwner, type Profile } from "@/models";
+import { isManager } from "@/components/teams/rights";
+import type { Profile } from "@/models";
 
 export type SectionGroup = "account" | "org" | "server";
 
@@ -21,11 +22,10 @@ export interface SectionList {
  * the organization for its owners and administrators.
  */
 export function sections({ organization, server_admin }: Profile): SectionList[] {
-  const manages = organization.role === OrganizationRoleOwner || organization.role === OrganizationRoleAdmin;
   const ready = (id: string, href = `/settings/${id}`): Section => ({ id, href, ready: true });
 
   const list: SectionList[] = [{ group: "account", items: [ready("profile"), ready("security")] }];
-  if (manages) {
+  if (isManager(organization.role)) {
     list.push({
       group: "org",
       items: [

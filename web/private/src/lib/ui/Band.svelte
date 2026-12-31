@@ -1,9 +1,14 @@
+<script lang="ts" module>
+  /** The colour has a meaning, see tokens.css */
+  export type Tone = "red" | "yellow" | "lilac" | "mint" | "ink" | "plain";
+</script>
+
 <script lang="ts">
   import type { HTMLAttributes } from "svelte/elements";
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
-    /** The colour has a meaning, see tokens.css. Words next to it must say the same. */
-    tone: "red" | "yellow" | "lilac" | "mint" | "ink" | "plain";
+    /** Words next to it must say the same */
+    tone: Tone;
   }
 
   let { tone, class: className, children, ...rest }: Props = $props();

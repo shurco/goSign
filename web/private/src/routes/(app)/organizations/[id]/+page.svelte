@@ -149,7 +149,7 @@
 </script>
 
 <svelte:head>
-  <title>{organization?.name ?? t("teams.title")} - goSign</title>
+  <title>{organization?.name ?? t("teams.title")} · goSign</title>
 </svelte:head>
 
 <div class="ui">

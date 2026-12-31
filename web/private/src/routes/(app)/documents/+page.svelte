@@ -10,6 +10,7 @@
   import { useShell } from "@/composables/useShell.svelte";
   import { getLocale, t } from "@/i18n/index.svelte";
   import { loadErrorText } from "@/services/api";
+  import type { Tone } from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import Choice from "@/ui/Choice.svelte";
   import Field from "@/ui/Field.svelte";
@@ -134,7 +135,7 @@
   // An empty cabinet has no filters and no zeros
   const empty = $derived(list !== null && counts.all === 0);
 
-  function tone(): "red" | "yellow" | "lilac" | "plain" {
+  function tone(): Tone {
     if (empty) {
       return currentUser.canCreate ? "yellow" : "lilac";
     }
@@ -144,13 +145,14 @@
 </script>
 
 <svelte:head>
-  <title>{t("docs.title")} - goSign</title>
+  <title>{t("docs.title")} · goSign</title>
 </svelte:head>
 
 <div class="ui documents">
   <!-- An empty cabinet has a heading of its own -->
   {#if !empty}
-    <h1>{t("docs.title")}</h1>
+    <!-- The bands say what the page is, the heading is for reading aloud -->
+    <h1 class="unseen">{t("docs.title")}</h1>
   {/if}
 
   {#if failure}
@@ -215,15 +217,6 @@
 <style>
   .documents {
     min-height: 100%;
-  }
-  /* The bands say what the page is, the heading is for reading aloud */
-  h1 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .filters {
     display: flex;

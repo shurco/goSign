@@ -43,7 +43,7 @@
 </script>
 
 <svelte:head>
-  <title>{title} - goSign</title>
+  <title>{title} · goSign</title>
 </svelte:head>
 
 {#snippet screen()}
