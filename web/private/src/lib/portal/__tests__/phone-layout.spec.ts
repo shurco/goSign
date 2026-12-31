@@ -10,3 +10,9 @@ it("makes room for the pad on a low screen", () => {
   expect(after(read("Screen"), "@media (max-height: 700px)")).toMatch(/main \{[^}]*gap: 10px;/);
   expect(read("DocumentView")).toContain("height: var(--strip, 160px)");
 });
+
+it("does not move the pad of a phone when its link comes or goes", () => {
+  const phone = after(read("SignaturePad"), "@media (max-width: 479.98px)");
+
+  expect(phone).toMatch(/\.top > :global\(\.button\) \{[^}]*position: absolute;/);
+});

@@ -125,11 +125,22 @@
 
 <style>
   .top {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+  /* A phone has no room beside the choice: a link that comes and goes must not move the pad while
+     one draws on it, so it lies over the corner of the pad */
+  @media (max-width: 479.98px) {
+    .top > :global(.button) {
+      position: absolute;
+      z-index: 1;
+      top: 100%;
+      right: 0;
+    }
   }
   .typed {
     min-height: 80px;
