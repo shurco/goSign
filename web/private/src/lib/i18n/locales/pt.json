@@ -781,6 +781,7 @@
     "claimedTime": "Hora declarada pelo signatário",
     "level": "Nível",
     "timestamp": "Carimbo do tempo do documento",
+    "expired": "Um certificado desta assinatura expirou em {date}, e nenhum carimbo do tempo comprova quando ela foi feita.",
     "addedToPage": "Esta assinatura acrescenta algo à página {page}. Os signatários anteriores não viram isso, e pode encobrir o que assinaram.",
     "addedLater": "Uma assinatura posterior acrescenta algo a uma página. O aviso está abaixo, junto dessa assinatura.",
     "otherPrograms": "Os programas de PDF podem mostrar de formas diferentes um arquivo que não foi criado com o goSign, mesmo que ninguém o tenha alterado depois da assinatura.",

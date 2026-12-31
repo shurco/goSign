@@ -781,6 +781,7 @@
     "claimedTime": "Hora indicada por el firmante",
     "level": "Nivel",
     "timestamp": "Sello de tiempo del documento",
+    "expired": "Un certificado de esta firma caducó el {date}, y ningún sello de tiempo demuestra cuándo se firmó.",
     "addedToPage": "Esta firma añade algo en la página {page}. Los firmantes anteriores no lo vieron, y puede tapar lo que firmaron.",
     "addedLater": "Una firma posterior añade algo en una página. La advertencia está abajo, junto a esa firma.",
     "otherPrograms": "Los programas de PDF pueden mostrar de forma distinta un archivo que no se creó con goSign, aunque nadie lo haya cambiado desde que se firmó.",

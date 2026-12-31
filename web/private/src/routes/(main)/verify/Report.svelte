@@ -78,6 +78,11 @@
             <dd>{signature.level === "timestamp" ? t("verify.timestamp") : signature.level}</dd>
           {/if}
         </dl>
+        {#if signature.expired_at}
+          <p class="mt-2 rounded bg-yellow-100 p-2 text-yellow-900">
+            {t("verify.expired", { date: d(signature.expired_at, "long") })}
+          </p>
+        {/if}
         {#if signature.added_to_page}
           <p class="mt-2 rounded bg-yellow-100 p-2 text-yellow-900">
             {t("verify.addedToPage", { page: signature.added_to_page })}

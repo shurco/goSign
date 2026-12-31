@@ -781,6 +781,7 @@
     "claimedTime": "Ora dichiarata dal firmatario",
     "level": "Livello",
     "timestamp": "Marca temporale del documento",
+    "expired": "Un certificato di questa firma è scaduto il {date}, e nessuna marca temporale dimostra quando è stata apposta.",
     "addedToPage": "Questa firma aggiunge qualcosa alla pagina {page}. I firmatari precedenti non l’hanno visto, e può coprire ciò che hanno firmato.",
     "addedLater": "Una firma successiva aggiunge qualcosa a una pagina. L’avviso è più sotto, accanto a quella firma.",
     "otherPrograms": "I programmi PDF possono mostrare in modo diverso un file che non è stato creato con goSign, anche se nessuno lo ha modificato dopo la firma.",

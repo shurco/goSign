@@ -781,6 +781,7 @@
     "claimedTime": "Heure déclarée par le signataire",
     "level": "Niveau",
     "timestamp": "Horodatage du document",
+    "expired": "Un certificat de cette signature a expiré le {date}, et aucun horodatage ne prouve quand elle a été apposée.",
     "addedToPage": "Cette signature ajoute quelque chose à la page {page}. Les signataires précédents ne l’ont pas vu, et cela peut masquer ce qu’ils ont signé.",
     "addedLater": "Une signature ultérieure ajoute quelque chose à une page. L’avertissement figure plus bas, avec cette signature.",
     "otherPrograms": "Les logiciels PDF peuvent afficher différemment un fichier qui n’a pas été créé avec goSign, même si personne ne l’a modifié depuis sa signature.",

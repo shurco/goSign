@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SUPPORTED_LOCALES, messages, t } from "@/i18n/index.svelte";
+import { SUPPORTED_LOCALES, d, messages, t } from "@/i18n/index.svelte";
 import Verify from "../+page.svelte";
 import type { FileSignature, FileStatus } from "../types";
 
@@ -24,6 +24,7 @@ const signature: FileSignature = {
   issuer: "Test authority",
   signed_at: "2026-12-30T10:00:00Z",
   timestamp_at: null,
+  expired_at: null,
   added_to_page: 0
 };
 
@@ -89,6 +90,7 @@ it.each(Object.keys(SUPPORTED_LOCALES))("has the texts of every status in %s", (
     expect(verify[key], key).toBeTruthy();
   }
   expect(verify.addedToPage).toContain("{page}");
+  expect(verify.expired).toContain("{date}");
   expect(verify.addedLater).toBeTruthy();
   expect(verify.otherPrograms).toBeTruthy();
 });
@@ -173,6 +175,20 @@ describe("a file", () => {
 
     expect(text()).toContain(t("verify.trustedTime"));
     expect(text()).not.toContain(t("verify.claimedTime"));
+  });
+
+  it("explains a certificate that has expired since", async () => {
+    const at = "2026-06-01T12:00:00Z";
+    await check("untrusted", [{ ...signature, trust: "failed", expired_at: at }]);
+
+    expect(text()).toContain(t("verify.expired", { date: d(at, "long") }));
+    expect(document.querySelector('[role="status"]')!.className).toContain("yellow");
+  });
+
+  it("says nothing about expiry without it", async () => {
+    await check("untrusted", [{ ...signature, trust: "failed" }]);
+
+    expect(text()).not.toContain("expired");
   });
 
   it("warns about a signature that draws on a page", async () => {

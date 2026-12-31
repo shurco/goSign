@@ -63,6 +63,9 @@ type Signature struct {
 	Fingerprint       string     `json:"fingerprint"`   // SHA-256 of the certificate
 	SignedAt          *time.Time `json:"signed_at"`     // what the signer claims
 	TimestampAt       *time.Time `json:"timestamp_at"`  // what a trusted time service confirms
+	// ExpiredAt is set if Trust failed only because a certificate of the chain has expired since SignedAt,
+	// and no time stamp proves that the signature is older. It is the end of that certificate.
+	ExpiredAt *time.Time `json:"expired_at"`
 
 	// AddedToPage is the page on which the signature shows something, if it came after another one. The
 	// signer before did not see that, and it can cover what he signed. 0 if there is nothing.
