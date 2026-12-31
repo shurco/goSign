@@ -288,7 +288,7 @@
     "download": "Descargar",
     "repeat": "Repetir",
     "linksCopied": "Enlaces de firma copiados",
-    "reminderSent": "Recordatorio enviado",
+    "reminderSent": "El recordatorio saldrá en unos segundos",
     "documentSent": "Documento enviado",
     "repeated": "Hay una copia en Borradores",
     "allDocuments": "Todos los documentos",
@@ -297,10 +297,12 @@
       "nothingSent": "Aún no se ha enviado nada",
       "templates": {
         "one": "{count} plantilla",
+        "many": "{count} de plantillas",
         "other": "{count} plantillas"
       },
       "signers": {
         "one": "{count} firmante",
+        "many": "{count} de firmantes",
         "other": "{count} firmantes"
       },
       "signed": "Firmados por todos",
@@ -347,7 +349,7 @@
         }
       },
       "noFile": "¿No tiene un archivo a mano?",
-      "sampleText": "Use un acuerdo ya preparado. Puede eliminarlo en Plantillas.",
+      "sampleText": "Use un acuerdo ya preparado. Podrá eliminarlo después.",
       "trySample": "Probar con el ejemplo",
       "sampleName": "Ejemplo: acuerdo de confidencialidad",
       "nothingYet": "Aún no hay documentos",
