@@ -10,6 +10,7 @@
   import Failure from "./Failure.svelte";
   import Review from "./Review.svelte";
   import Button from "@/ui/Button.svelte";
+  import DocumentPane from "./DocumentPane.svelte";
   import DocumentScreen from "./DocumentScreen.svelte";
   import { createEvents, type PortalEvent } from "./events";
   import Identify from "./Identify.svelte";
@@ -37,10 +38,21 @@
     }
   });
 
+  let root: HTMLElement;
+  const framed = window.parent !== window;
+  const withPane = $derived(
+    !ending && !!data?.pages?.length && !["menu", "document"].includes(page.state.portal?.over ?? "")
+  );
+
   onMount(() => {
     const before = getLocale();
+    const observer = new ResizeObserver(() => portal.events.resize(Math.ceil(root.getBoundingClientRect().height)));
+    observer.observe(root);
     void portal.load();
-    return () => showLocale(before); // the language of this page does not follow into the cabinet
+    return () => {
+      observer.disconnect();
+      showLocale(before); // the language of this page does not follow into the cabinet
+    };
   });
 
   $effect(() => portal.draft?.listen());
@@ -60,30 +72,60 @@
   </Button>
 {/snippet}
 
-{#if portal.draft?.offline}
-  <Band tone="yellow" role="status">{t("portal.offline")}</Band>
-{/if}
+<div class={["portal", { framed, split: withPane }]} bind:this={root}>
+  {#if withPane}
+    <DocumentPane {portal} />
+  {/if}
+  <div class="flow">
+    {#if portal.draft?.offline}
+      <Band tone="yellow" role="status">{t("portal.offline")}</Band>
+    {/if}
 
-{#if page.state.portal?.over === "menu"}
-  <PortalMenu {portal} {sender} />
-{:else if ending}
-  <Ending {portal} {ending} {sender} {menu} />
-{:else if portal.failure}
-  <Failure {portal} {sender} {menu} />
-{:else if !data || !portal.step}
-  <main class="ui" aria-busy="true">{t("common.loading")}</main>
-{:else if page.state.portal?.over === "document"}
-  <DocumentScreen {portal} {sender} {menu} />
-{:else if page.state.portal?.over === "decline"}
-  <Decline {portal} {sender} {menu} />
-{:else if portal.step.kind === "identify"}
-  <Identify {portal} {sender} {menu} />
-{:else if portal.step.kind === "question"}
-  {#key portal.step.key}
-    <Question {portal} field={portal.step.field} {sender} {menu} />
-  {/key}
-{:else if portal.step.kind === "review"}
-  <Review {portal} {sender} {menu} />
-{:else}
-  <Intro {portal} {sender} {menu} />
-{/if}
+    {#if page.state.portal?.over === "menu"}
+      <PortalMenu {portal} {sender} />
+    {:else if ending}
+      <Ending {portal} {ending} {sender} {menu} />
+    {:else if portal.failure}
+      <Failure {portal} {sender} {menu} />
+    {:else if !data || !portal.step}
+      <main class="ui" aria-busy="true">{t("common.loading")}</main>
+    {:else if page.state.portal?.over === "document"}
+      <DocumentScreen {portal} {sender} {menu} />
+    {:else if page.state.portal?.over === "decline"}
+      <Decline {portal} {sender} {menu} />
+    {:else if portal.step.kind === "identify"}
+      <Identify {portal} {sender} {menu} />
+    {:else if portal.step.kind === "question"}
+      {#key portal.step.key}
+        <Question {portal} field={portal.step.field} {sender} {menu} />
+      {/key}
+    {:else if portal.step.kind === "review"}
+      <Review {portal} {sender} {menu} />
+    {:else}
+      <Intro {portal} {sender} {menu} />
+    {/if}
+  </div>
+</div>
+
+<style>
+  .flow {
+    min-width: 0;
+  }
+  @media (min-width: 900px) {
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(400px, 480px);
+    }
+  }
+  /* Buttons of a signer are large, also in the windows */
+  .portal :global(.button.link),
+  .portal :global(.button.small),
+  .portal :global(fieldset label) {
+    min-height: 48px;
+  }
+  /* In a frame the height follows the content, which the outer page is told */
+  .framed :global(.band.screen),
+  .framed :global(.band.menu) {
+    min-height: 560px;
+  }
+</style>

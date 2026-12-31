@@ -1,5 +1,6 @@
 <!-- The menu of the signer: the document, the refusal and the language. -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import { getLocale, showLocale, SUPPORTED_LOCALES, t, type Locale } from "@/i18n/index.svelte";
@@ -30,10 +31,16 @@
     keepLocale(portal.token, locale);
     showLocale(locale);
   }
+
+  let root = $state<HTMLElement>();
+
+  onMount(() => root?.querySelector("button")?.focus());
 </script>
 
+<svelte:window onkeydown={(event) => event.key === "Escape" && history.back()} />
+
 <Band tone="ink" class="menu ui" role="dialog" aria-label={t("portal.menu.title")}>
-  <header>
+  <header bind:this={root}>
     <span>{sender}</span>
     <Button kind="link" onclick={() => history.back()}>{t("common.close")}</Button>
   </header>

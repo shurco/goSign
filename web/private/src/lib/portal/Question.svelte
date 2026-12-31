@@ -34,6 +34,7 @@
   function change(value: unknown): void {
     portal.values[field.id] = value;
     problem = null;
+    delete portal.submission.problems[field.id];
   }
 
   /** A drawing that is not yet a signature */
@@ -57,11 +58,21 @@
     }
   }
 
+  /** Enter goes on also when the focus is on no control, as after a new screen */
+  function enter(event: KeyboardEvent): void {
+    const target = event.target as Element;
+    if (event.key === "Enter" && !event.repeat && (target === document.body || target.tagName === "H1")) {
+      document.querySelector<HTMLFormElement>("#question")?.requestSubmit();
+    }
+  }
+
   function readDocument(): void {
     portal.open();
     portal.go({ step: field.id, over: "document", review: page.state.portal?.review });
   }
 </script>
+
+<svelte:window onkeydown={enter} />
 
 <Screen tone="red" {sender} {counter} {menu}>
   <InkLine steps={line} size="row" names={false} label="" />
@@ -96,5 +107,11 @@
     text-align: left;
     background: var(--paper);
     cursor: pointer;
+  }
+  /* The pane beside the question shows the document */
+  @media (min-width: 900px) {
+    .strip {
+      display: none;
+    }
   }
 </style>

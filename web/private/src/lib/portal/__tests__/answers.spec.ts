@@ -74,6 +74,12 @@ describe("values and places", () => {
     expect(initialValues(document, "r1", { a: "y" }, now).a).toBe("y");
   });
 
+  it("shows no answer of a hidden field", () => {
+    const when = [{ field_id: "v", op: "equals" as const, value: true }];
+    const hidden = field("a", "text", { rules: [{ action: "show", match: "all", when }] });
+    expect(marksFor(form(field("v", "checkbox"), hidden), { v: false, a: "x" }, "p1")).toEqual([]);
+  });
+
   it("highlights every place of a field", () => {
     const three = field("a", "text", { places: [places[0], { ...places[0], y: 0.3 }, { ...places[0], y: 0.6 }] });
     expect(marksFor(form(three), {}, "p1", "a").filter((mark) => mark.current)).toHaveLength(3);
