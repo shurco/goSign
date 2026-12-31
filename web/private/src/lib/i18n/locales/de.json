@@ -789,7 +789,8 @@
     "notChecked": "Aus der Datei übernommen und nicht geprüft.",
     "ownName": "Den Namen hat die unterzeichnende Person selbst angegeben. Das Zertifikat bestätigt ihn nicht.",
     "trustedTime": "Von einem Zeitstempeldienst bestätigte Zeit",
-    "claimedTime": "Vom Unterzeichner angegebene Zeit",
+    "sealName": "Das Siegel dieses Servers im Namen der Organisation. Es ist nicht die Unterschrift einer Person.",
+    "claimedTime": "In der Signatur angegebene Zeit",
     "level": "Format",
     "timestamp": "Zeitstempel des Dokuments",
     "expired": "Ein Zertifikat dieser Signatur ist am {date} abgelaufen, und kein Zeitstempel belegt, wann signiert wurde.",
@@ -872,7 +873,7 @@
         "passed": "Zeitstempel vorhanden",
         "passedHint": "{date}",
         "claimed": "Zeit nicht bestätigt",
-        "claimedHint": "{date}, Angabe der unterzeichnenden Person",
+        "claimedHint": "{date}, laut der Signatur selbst",
         "none": "Zeit nicht bestätigt",
         "noneHint": "Die Datei nennt keine Zeit"
       }

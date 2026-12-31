@@ -163,6 +163,18 @@ describe("a file", () => {
     expect(text()).toContain(t("verify.status.ownSealHint"));
   });
 
+  it.each([true, false])("says whose name a seal of this server carries: issued here %s", async (issued_here) => {
+    await check("untrusted", [{ ...signature, trust: "failed", issued_here }]);
+
+    expect(text().includes("not the signature of a person")).toBe(issued_here);
+  });
+
+  it("does not call the time of a signature what a signer claims", async () => {
+    await check("valid", [signature]);
+
+    expect(text()).not.toMatch(/claimed by the signer/i);
+  });
+
   it("does not vouch for a stranger next to the seal of this server", async () => {
     await check("untrusted", [
       { ...signature, trust: "failed", issued_here: true },

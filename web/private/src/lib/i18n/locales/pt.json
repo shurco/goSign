@@ -800,7 +800,8 @@
     "notChecked": "Retirado do arquivo e não verificado.",
     "ownName": "Nome escrito por quem assinou. O certificado não o confirma.",
     "trustedTime": "Hora confirmada por um serviço de carimbo do tempo",
-    "claimedTime": "Hora declarada pelo signatário",
+    "sealName": "O selo deste servidor em nome da organização. Não é a assinatura de uma pessoa.",
+    "claimedTime": "Hora registrada na assinatura",
     "level": "Formato",
     "timestamp": "Carimbo do tempo do documento",
     "expired": "Um certificado desta assinatura expirou em {date}, e nenhum carimbo do tempo comprova quando ela foi feita.",
@@ -883,7 +884,7 @@
         "passed": "Há carimbo de tempo",
         "passedHint": "{date}",
         "claimed": "Horário não confirmado",
-        "claimedHint": "{date}, declarado pelo signatário",
+        "claimedHint": "{date}, segundo a própria assinatura",
         "none": "Horário não confirmado",
         "noneHint": "O arquivo não informa o horário"
       }

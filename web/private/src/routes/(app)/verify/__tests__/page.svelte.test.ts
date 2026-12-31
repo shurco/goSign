@@ -89,7 +89,8 @@ describe("the QR code of a document", () => {
 
     expect(sent).toEqual(["/v1/verify/documents/7c1e"]);
     expect(text()).toContain(t("verify.state.completed"));
-    expect(text()).toContain(t("verify.completedAt"));
+    // The state and the label of the date are the same word: once is enough
+    expect(text().split(t("verify.completedAt"))).toHaveLength(2);
     expect(text()).toContain("ab12");
     expect(text()).toContain(t("verify.uploadOwn"));
   });

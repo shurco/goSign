@@ -17,6 +17,10 @@
   {#if signature.integrity !== "passed"}
     <p class="warning">{t("verify.notChecked")}</p>
   {/if}
+  <!-- The name of the organization reads as the name of who has signed, if nothing says it is not -->
+  {#if signature.issued_here}
+    <p>{t("verify.sealName")}</p>
+  {/if}
   {#if unconfirmedName}
     <p class="warning">{t("verify.ownName")}</p>
   {/if}

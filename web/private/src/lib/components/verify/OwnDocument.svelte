@@ -18,7 +18,10 @@
   {#await answer}
     <p>{t("common.loading")}</p>
   {:then { data }}
-    <p class="state">{t(`verify.state.${data.status}`)}</p>
+    <!-- "Completed" and its date say it in one line -->
+    {#if data.status !== "completed" || !data.completed_at}
+      <p class="state">{t(`verify.state.${data.status}`)}</p>
+    {/if}
     <dl>
       {#if data.completed_at}
         <dt>{t("verify.completedAt")}</dt>

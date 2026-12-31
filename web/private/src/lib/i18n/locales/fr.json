@@ -800,7 +800,8 @@
     "notChecked": "Repris du fichier et non vérifié.",
     "ownName": "Nom écrit par la personne qui a signé. Le certificat ne le confirme pas.",
     "trustedTime": "Heure confirmée par un service d’horodatage",
-    "claimedTime": "Heure déclarée par le signataire",
+    "sealName": "Le cachet de ce serveur au nom de l’organisation. Ce n’est pas la signature d’une personne.",
+    "claimedTime": "Heure inscrite dans la signature",
     "level": "Format",
     "timestamp": "Horodatage du document",
     "expired": "Un certificat de cette signature a expiré le {date}, et aucun horodatage ne prouve quand elle a été apposée.",
@@ -883,7 +884,7 @@
         "passed": "Horodatage présent",
         "passedHint": "{date}",
         "claimed": "Heure non confirmée",
-        "claimedHint": "{date}, déclarée par le signataire",
+        "claimedHint": "{date}, selon la signature elle-même",
         "none": "Heure non confirmée",
         "noneHint": "Le fichier n'indique pas d'heure"
       }

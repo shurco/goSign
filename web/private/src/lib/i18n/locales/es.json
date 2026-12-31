@@ -800,7 +800,8 @@
     "notChecked": "Tomado del archivo y sin comprobar.",
     "ownName": "Nombre escrito por quien firmó. El certificado no lo confirma.",
     "trustedTime": "Hora confirmada por un servicio de sellado de tiempo",
-    "claimedTime": "Hora indicada por el firmante",
+    "sealName": "El sello de este servidor a nombre de la organización. No es la firma de una persona.",
+    "claimedTime": "Hora escrita en la firma",
     "level": "Formato",
     "timestamp": "Sello de tiempo del documento",
     "expired": "Un certificado de esta firma caducó el {date}, y ningún sello de tiempo demuestra cuándo se firmó.",
@@ -883,7 +884,7 @@
         "passed": "Hay sello de tiempo",
         "passedHint": "{date}",
         "claimed": "Hora sin confirmar",
-        "claimedHint": "{date}, declarada por el firmante",
+        "claimedHint": "{date}, según la propia firma",
         "none": "Hora sin confirmar",
         "noneHint": "El archivo no indica la hora"
       }
