@@ -724,7 +724,7 @@
     "noInvitations": "No pending invitations",
     "until": "Until {date}",
     "resend": "Send again",
-    "resendTo": "Send the invitation to {email} again",
+    "resendTo": "Send again: {email}",
     "resent": "Invitation sent to {email} again",
     "revoke": "Revoke",
     "revokeFor": "Revoke the invitation for {email}",

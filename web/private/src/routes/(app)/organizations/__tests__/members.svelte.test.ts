@@ -179,7 +179,7 @@ describe("members", () => {
   it("sends an invitation again", async () => {
     signedInAs("owner");
     await open(Members);
-    await click("Send the invitation to new@x.test again");
+    await click("Send again: new@x.test");
 
     expect(apiPost).toHaveBeenCalledExactlyOnceWith("/members/invitations", { email: "new@x.test", role: "member" });
     expect(bar.notice?.message).toBe("Invitation sent to new@x.test again");

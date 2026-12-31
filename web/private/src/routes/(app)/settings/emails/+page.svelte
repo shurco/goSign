@@ -156,18 +156,22 @@
                 class={{ own: template.custom }}
                 disabled={deleting.has(id)}
                 aria-pressed={selected === id}
-                aria-label={[
-                  t(`orgPrefs.templates.${name}`),
-                  language,
-                  t(template.custom ? "orgPrefs.own" : "orgPrefs.builtIn"),
-                  unsaved(id) ? t("orgPrefs.unsaved") : ""
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
                 onclick={() => open(template)}
               >
-                <span class="code">{code}</span>
-                {template.custom ? t("orgPrefs.ownText") : "+"}{unsaved(id) ? " •" : ""}
+                <span class="unseen">
+                  {[
+                    t(`orgPrefs.templates.${name}`),
+                    language,
+                    t(template.custom ? "orgPrefs.own" : "orgPrefs.builtIn"),
+                    unsaved(id) ? t("orgPrefs.unsaved") : ""
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+                <span aria-hidden="true">
+                  <span class="code">{code}</span>
+                  {template.custom ? t("orgPrefs.ownText") : "+"}{unsaved(id) ? " •" : ""}
+                </span>
               </button>
             {/each}
           </div>

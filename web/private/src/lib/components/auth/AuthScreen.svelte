@@ -32,7 +32,7 @@
 <svelte:head><title>{title} · goSign</title></svelte:head>
 
 <Band {tone} class="ui">
-  <div class="screen">
+  <main class="screen">
     <header>
       <b>goSign</b>
       {@render ask?.()}
@@ -56,7 +56,7 @@
         <div class="footer">{@render footer()}</div>
       {/if}
     </div>
-  </div>
+  </main>
 </Band>
 
 <style>
@@ -79,6 +79,9 @@
     margin-right: auto;
     font-weight: 800;
     font-size: 28px;
+  }
+  header :global(.button.link) {
+    font: 800 1em/44px var(--font-display);
   }
   /* On a phone the link stays and its question goes */
   @media (max-width: 640px) {

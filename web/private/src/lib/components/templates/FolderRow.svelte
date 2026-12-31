@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { d, t } from "@/i18n/index.svelte";
   import type { TemplateFolder } from "@/models";
   import Button from "@/ui/Button.svelte";
@@ -21,11 +22,18 @@
   let { folder, count, href, canCreate, onrename, ondelete, ondroptemplate }: Props = $props();
 
   let renaming = $state(false);
+  let row: HTMLElement;
+
+  async function closeForm(): Promise<void> {
+    renaming = false;
+    await tick();
+    row.querySelector<HTMLElement>(".actions button")?.focus();
+  }
 </script>
 
-<li {@attach canCreate && templateDrop(ondroptemplate)}>
+<li bind:this={row} {@attach canCreate && templateDrop(ondroptemplate)}>
   {#if renaming}
-    <FolderNameForm initial={folder.name} onsave={onrename} onclose={() => (renaming = false)} />
+    <FolderNameForm initial={folder.name} onsave={onrename} onclose={closeForm} />
   {:else}
     <Icon name="folder" />
     <h2><a {href}>{folder.name}</a></h2>

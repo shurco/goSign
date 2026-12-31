@@ -33,6 +33,19 @@ async function leave(value: string): Promise<HTMLInputElement> {
   return field;
 }
 
+it("gives the focus back to the button that has opened the form of a folder", async () => {
+  server.folders = [{ id: "f1", name: "Staff" }];
+  await open();
+
+  for (const label of ["Rename", "New Folder"]) {
+    click(label);
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Folder Name"]')!;
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    expect(document.activeElement?.textContent?.trim()).toBe(label);
+  }
+});
+
 it("sends no DELETE when a deletion is taken back", async () => {
   server.templates = [stored("Lease")];
   await open();
