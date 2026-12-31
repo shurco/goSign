@@ -1171,7 +1171,7 @@
       "bottom": "En bas"
     },
     "problem": {
-      "field_without_place": "sans emplacement",
+      "field_without_place": "Sans emplacement : un document avec ce champ ne peut pas être envoyé",
       "field_without_options": "il manque une option",
       "repeated_option": "deux options identiques",
       "option_without_place": "une option sans emplacement",
@@ -1277,6 +1277,8 @@
     "copyLink": "Copier le lien vers l’éditeur",
     "linkCopied": "Lien copié",
     "valueHint": "Valeur",
-    "signingDateShown": "date de signature"
+    "signingDateShown": "date de signature",
+    "addUnplaced": "Ajouter sans emplacement",
+    "placeOnPage": "Placer sur la page"
   }
 }

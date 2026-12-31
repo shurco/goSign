@@ -1159,7 +1159,7 @@
       "bottom": "Bottom"
     },
     "problem": {
-      "field_without_place": "no place",
+      "field_without_place": "No place: a document with this field cannot be sent",
       "field_without_options": "an option is missing",
       "repeated_option": "two equal options",
       "option_without_place": "an option has no place",
@@ -1265,6 +1265,8 @@
     "copyLink": "Copy the link to the editor",
     "linkCopied": "The link is copied",
     "valueHint": "Value",
-    "signingDateShown": "date of signing"
+    "signingDateShown": "date of signing",
+    "addUnplaced": "Add without a place",
+    "placeOnPage": "Put on a page"
   }
 }

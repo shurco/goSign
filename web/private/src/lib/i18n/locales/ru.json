@@ -1185,7 +1185,7 @@
       "bottom": "Снизу"
     },
     "problem": {
-      "field_without_place": "без места",
+      "field_without_place": "Без места: с таким полем документ не отправить",
       "field_without_options": "не хватает вариантов",
       "repeated_option": "одинаковые варианты",
       "option_without_place": "у варианта нет места",
@@ -1293,6 +1293,8 @@
     "copyLink": "Скопировать ссылку на редактор",
     "linkCopied": "Ссылка скопирована",
     "valueHint": "Значение",
-    "signingDateShown": "дата подписания"
+    "signingDateShown": "дата подписания",
+    "addUnplaced": "Добавить без места",
+    "placeOnPage": "Поставить на страницу"
   }
 }

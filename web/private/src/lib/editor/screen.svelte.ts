@@ -1,6 +1,6 @@
 // What the screen shows besides the form. None of it goes to the server.
 import type { PlaceRef } from "./commands/places";
-import type { FieldType, Form } from "./form";
+import type { Field, FieldType, Form } from "./form";
 import { BASE_WIDTH, clampZoom, stepZoom, type Rect, type Zoom } from "./geometry";
 import type { Preview } from "./gestures";
 
@@ -18,8 +18,8 @@ export interface Removal {
 }
 
 export class Screen {
-  /** The type that the next click on a page places */
-  armed = $state<FieldType | null>(null);
+  /** The type that the next click on a page places, and the field without a place that it is for */
+  #armed = $state.raw<{ type: FieldType; fieldId?: string } | null>(null);
   /** The field whose settings are open */
   settings = $state<string | null>(null);
   currentPage = $state("");
@@ -46,6 +46,24 @@ export class Screen {
   fitWidth = $state(BASE_WIDTH);
   /** Said by a screen reader */
   spoken = $state("");
+
+  get armed(): FieldType | null {
+    return this.#armed?.type ?? null;
+  }
+
+  /** A new field of the type */
+  set armed(type: FieldType | null) {
+    this.#armed = type ? { type } : null;
+  }
+
+  get armedField(): string | undefined {
+    return this.#armed?.fieldId;
+  }
+
+  /** The next click gives this field its place */
+  armFor({ id, type }: Field): void {
+    this.#armed = { type, fieldId: id };
+  }
 
   get pageWidth(): number {
     // A sheet of paper, and a phone always shows the whole width
