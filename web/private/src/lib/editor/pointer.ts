@@ -1,6 +1,6 @@
 // One press of a pointer on the pages, from the press to the release.
 import { setPlaces, type PlaceRef } from "./commands/places";
-import { rectBetween, toFraction, type Point } from "./geometry";
+import { overlaps, rectBetween, toFraction, type Point, type Rect } from "./geometry";
 import { grabbed, moved, resized, standing, type Grab } from "./gestures";
 import type { PageTarget, Placing } from "./placing";
 import type { Screen } from "./screen.svelte";
@@ -34,6 +34,14 @@ const pointOf = (event: MouseEvent, page: HTMLElement) =>
 
 const travelled = (from: Point, event: PointerEvent) => Math.hypot(event.clientX - from.x, event.clientY - from.y);
 
+/** Adds the fields that the frame touches to the selection. */
+function selectIn({ editor }: Context, pageId: string, frame: Rect): void {
+  const touched = editor.form.fields
+    .filter((field) => field.places.some((place) => place.page_id === pageId && overlaps(place, frame)))
+    .map((field) => field.id);
+  editor.select([...new Set([...editor.selection, ...touched])]);
+}
+
 /** A press on an empty part of a page. A finger scrolls there, so it only taps. */
 function pagePress(context: Context, down: PointerEvent, page: HTMLElement): Press {
   const { screen, placing } = context;
@@ -47,7 +55,9 @@ function pagePress(context: Context, down: PointerEvent, page: HTMLElement): Pre
       }
     },
     end(event) {
-      if (!touch) {
+      if (event.shiftKey && !screen.armed && !touch) {
+        selectIn(context, page.dataset.page!, rectBetween(start, pointOf(event, page)));
+      } else if (!touch) {
         placing.stroke(targetOf(context, page), start, pointOf(event, page), event.shiftKey);
       } else if (travelled(from, event) < TAP_PX) {
         const point = pointOf(event, page);
@@ -87,6 +97,8 @@ function dragPress(context: Context, down: PointerEvent, grabs: Grab[], resize: 
     end() {
       if (screen.preview) {
         editor.run(setPlaces(screen.preview.changes));
+      } else if (grabs.length > 1 && !resize) {
+        editor.select([grabs[0].fieldId]); // a click on one field of a group
       }
     }
   };

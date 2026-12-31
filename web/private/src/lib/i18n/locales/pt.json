@@ -1206,7 +1206,10 @@
       "label": "Alinhamento",
       "left": "À esquerda",
       "center": "Ao centro",
-      "right": "À direita"
+      "right": "À direita",
+      "group": "Alinhar",
+      "top": "Em cima",
+      "bottom": "Embaixo"
     },
     "problem": {
       "field_without_place": "sem lugar",
@@ -1263,6 +1266,31 @@
         "later": "o signatário dele assina depois"
       },
       "datesNotCompared": "O servidor ainda não compara datas: esta condição nunca se cumpre."
+    },
+    "moved": "Campo movido",
+    "resized": "Campo redimensionado",
+    "selected": {
+      "one": "{count} campo selecionado",
+      "other": "{count} campos selecionados"
+    },
+    "requiredAll": "Obrigatórios",
+    "sameSize": "Igualar",
+    "width": "Largura",
+    "height": "Altura",
+    "keys": {
+      "title": "Teclas",
+      "types": "Assinatura, texto, data, caixa, iniciais, número",
+      "next": "Próximo campo e anterior",
+      "move": "Mover 1 ou 10 px",
+      "size": "Mudar o tamanho",
+      "enter": "Nome do campo, configurações",
+      "clipboard": "Copiar, recortar, colar, duplicar",
+      "all": "Todos os campos da página",
+      "undo": "Desfazer, refazer",
+      "zoom": "Aumentar, diminuir, ajustar",
+      "remove": "Excluir",
+      "escape": "Fechar menu, configurações, inserção, seleção",
+      "help": "Esta lista"
     }
   }
 }

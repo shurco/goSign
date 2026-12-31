@@ -105,7 +105,12 @@
           editor.run(updateField(single.id, { name: event.currentTarget.value }), {
             merge: { key: `name:${single.id}` }
           })}
-        onkeydown={(event) => ["Enter", "Escape"].includes(event.key) && event.currentTarget.blur()}
+        onkeydown={(event) => {
+          if (event.key === "Enter" || event.key === "Escape") {
+            event.preventDefault(); // the field stays selected
+            event.currentTarget.blur();
+          }
+        }}
         onblur={() => editor.seal()}
       />
       <button type="button" aria-label={t("layout.settings")} onclick={() => (screen.settings = single.id)}>

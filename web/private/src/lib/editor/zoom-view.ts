@@ -48,3 +48,19 @@ export function scrollToShow(scroller: HTMLElement, selector: string, block: "st
     target.scrollIntoView({ block, inline: "nearest" });
   }
 }
+
+/** The middle of the part of the current page that is on the screen. */
+export function visibleMiddle(scroller: HTMLElement | null): { pageId: string; point: Point } | null {
+  const id = scroller && middlePage(scroller);
+  const page = id ? scroller!.querySelector<HTMLElement>(`[data-page="${id}"]`) : null;
+  if (!page) {
+    return null;
+  }
+  const box = page.getBoundingClientRect();
+  const view = scroller!.getBoundingClientRect();
+  const middle = {
+    x: (Math.max(box.left, view.left) + Math.min(box.right, view.right)) / 2,
+    y: (Math.max(box.top, view.top) + Math.min(box.bottom, view.bottom)) / 2
+  };
+  return { pageId: id!, point: toFraction(middle, box) };
+}

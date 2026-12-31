@@ -1194,7 +1194,10 @@
       "label": "Ausrichtung",
       "left": "Links",
       "center": "Zentriert",
-      "right": "Rechts"
+      "right": "Rechts",
+      "group": "Ausrichten",
+      "top": "Oben",
+      "bottom": "Unten"
     },
     "problem": {
       "field_without_place": "ohne Platz",
@@ -1251,6 +1254,31 @@
         "later": "dessen Unterzeichner unterschreibt später"
       },
       "datesNotCompared": "Der Server vergleicht noch keine Daten: Diese Bedingung trifft nie zu."
+    },
+    "moved": "Feld verschoben",
+    "resized": "Feldgröße geändert",
+    "selected": {
+      "one": "{count} Feld ausgewählt",
+      "other": "{count} Felder ausgewählt"
+    },
+    "requiredAll": "Pflichtfelder",
+    "sameSize": "Angleichen",
+    "width": "Breite",
+    "height": "Höhe",
+    "keys": {
+      "title": "Tasten",
+      "types": "Unterschrift, Text, Datum, Häkchen, Initialen, Zahl",
+      "next": "Nächstes und voriges Feld",
+      "move": "Um 1 oder 10 px verschieben",
+      "size": "Größe ändern",
+      "enter": "Feldname, Einstellungen",
+      "clipboard": "Kopieren, ausschneiden, einfügen, duplizieren",
+      "all": "Alle Felder der aktuellen Seite",
+      "undo": "Rückgängig, wiederholen",
+      "zoom": "Größer, kleiner, Seitenbreite",
+      "remove": "Löschen",
+      "escape": "Menü, Einstellungen, Platzieren, Auswahl schließen",
+      "help": "Diese Liste"
     }
   }
 }

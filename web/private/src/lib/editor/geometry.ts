@@ -144,7 +144,7 @@ export function snap(rect: Rect, others: readonly Rect[], page: { width: number;
   };
 }
 
-const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Where a bar of this size covers no other field: left, above, below or right of its own field. */
 export function barPosition(target: Rect, others: readonly Rect[], bar: { w: number; h: number }): Point {

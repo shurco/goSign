@@ -1194,7 +1194,10 @@
       "label": "Alignment",
       "left": "Left",
       "center": "Centre",
-      "right": "Right"
+      "right": "Right",
+      "group": "Align",
+      "top": "Top",
+      "bottom": "Bottom"
     },
     "problem": {
       "field_without_place": "no place",
@@ -1251,6 +1254,31 @@
         "later": "its signer signs later"
       },
       "datesNotCompared": "The server does not compare dates yet: this condition never holds."
+    },
+    "moved": "Field moved",
+    "resized": "Field resized",
+    "selected": {
+      "one": "{count} field selected",
+      "other": "{count} fields selected"
+    },
+    "requiredAll": "Required",
+    "sameSize": "Make the same",
+    "width": "Width",
+    "height": "Height",
+    "keys": {
+      "title": "Keys",
+      "types": "Signature, text, date, checkbox, initials, number",
+      "next": "Next and previous field",
+      "move": "Move by 1 or 10 px",
+      "size": "Change the size",
+      "enter": "Field name, settings",
+      "clipboard": "Copy, cut, paste, duplicate",
+      "all": "All fields of the current page",
+      "undo": "Undo, redo",
+      "zoom": "Zoom in, out, fit width",
+      "remove": "Delete",
+      "escape": "Close the menu, settings, placing, selection",
+      "help": "This list"
     }
   }
 }

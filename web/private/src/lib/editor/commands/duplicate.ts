@@ -61,7 +61,8 @@ export function copiesOf(form: Form, sources: readonly Field[], target: CopyTarg
   return moved.map((field) => ({
     ...field,
     id: ids.get(field.id)!,
-    name: copyName(field.name),
+    // A field that was cut out keeps its name
+    name: form.fields.some((other) => other.name === field.name) ? copyName(field.name) : field.name,
     role_id: form.roles.some((role) => role.id === field.role_id) ? field.role_id : target.roleId,
     options: field.options.map((option) => ({ ...option })),
     places: field.places.map((place) => ({

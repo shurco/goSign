@@ -10,7 +10,7 @@
   let { screen, placing }: { screen: Screen; placing: Placing } = $props();
 </script>
 
-<div class="types" role="group" aria-label={t("layout.fieldTypes")}>
+<div class="types" data-types role="group" aria-label={t("layout.fieldTypes")}>
   {#each FIELD_TYPES as type (type)}
     <button
       type="button"

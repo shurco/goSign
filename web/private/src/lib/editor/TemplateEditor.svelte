@@ -12,7 +12,11 @@
   import Canvas from "./Canvas.svelte";
   import EditorBar from "./EditorBar.svelte";
   import FieldLines from "./FieldLines.svelte";
+  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { createFiles } from "./files.svelte";
+  import GroupSettings from "./GroupSettings.svelte";
+  import { onClipboard, onKey } from "./keyboard";
+  import KeyHelp from "./KeyHelp.svelte";
   import FieldSettings from "./FieldSettings.svelte";
   import PageFields from "./PageFields.svelte";
   import PageRail from "./PageRail.svelte";
@@ -38,6 +42,8 @@
   const upload = createUpload(id, editor, files);
   const placing = createPlacing(editor, screen);
   const form = $derived(editor.form);
+  const currentUser = useCurrentUser();
+  const clipboard = (event: ClipboardEvent) => onClipboard(context, currentUser.organization?.id ?? "", event);
   const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
   const context = { editor, screen, placing, ratio };
   const settings = $derived(form.fields.find((field) => field.id === screen.settings));
@@ -48,7 +54,7 @@
 </script>
 
 <PdfDrop enabled onfile={upload.take} />
-<svelte:window onkeydown={(event) => event.key === "Escape" && !event.defaultPrevented && (screen.settings = null)} />
+<svelte:window onkeydown={(event) => onKey(context, event)} oncopy={clipboard} oncut={clipboard} onpaste={clipboard} />
 
 <div class="editor ui">
   <EditorBar {editor} {screen} templateId={id} status="" onsend={send} />
@@ -95,7 +101,9 @@
       <PeoplePanel {editor} {screen} />
       <FieldLines {editor} {screen} />
       <TypeGrid {screen} {placing} />
-      {#if settings}
+      {#if screen.settings === "" && editor.selection.length > 1}
+        <GroupSettings {editor} {screen} />
+      {:else if settings}
         {#key settings.id}
           <FieldSettings {editor} {screen} field={settings} ratio={ratio(screen.currentPage)} />
         {/key}
@@ -114,6 +122,9 @@
   </Dialog>
   {#if screen.trying}
     <TryRules {form} {files} onclose={() => (screen.trying = false)} />
+  {/if}
+  {#if screen.help}
+    <KeyHelp onclose={() => (screen.help = false)} />
   {/if}
   <UndoBar {editor} removal={screen.removal} />
   <div class="unseen" aria-live="polite">{screen.spoken}</div>
