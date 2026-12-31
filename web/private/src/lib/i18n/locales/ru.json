@@ -1295,6 +1295,8 @@
     "valueHint": "Значение",
     "signingDateShown": "дата подписания",
     "addUnplaced": "Добавить без места",
-    "placeOnPage": "Поставить на страницу"
+    "placeOnPage": "Поставить на страницу",
+    "placeRemoved": "Место убрано",
+    "removeThisPlace": "Убрать это место"
   }
 }

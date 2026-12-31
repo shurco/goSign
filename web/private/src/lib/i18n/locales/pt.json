@@ -1279,6 +1279,8 @@
     "valueHint": "Valor",
     "signingDateShown": "data da assinatura",
     "addUnplaced": "Adicionar sem lugar",
-    "placeOnPage": "Colocar na página"
+    "placeOnPage": "Colocar na página",
+    "placeRemoved": "Lugar removido",
+    "removeThisPlace": "Remover este lugar"
   }
 }

@@ -92,7 +92,11 @@
   onfocusin={(event) => {
     const box = (event.target as Element).closest<HTMLElement>("[data-field]");
     // Only from the keyboard: a press of the pointer selects by itself
-    if (box?.matches(":focus-visible") && !context.editor.selection.includes(box.dataset.field!)) {
+    if (!box?.matches(":focus-visible")) {
+      return;
+    }
+    screen.pressed = { fieldId: box.dataset.field!, index: Number(box.dataset.place) };
+    if (!context.editor.selection.includes(box.dataset.field!)) {
       context.editor.select([box.dataset.field!]);
     }
   }}

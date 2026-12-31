@@ -4,6 +4,7 @@ import { copiesOf } from "./commands/duplicate";
 import { addFields, dependents, removeFields } from "./commands/fields";
 import { fieldsOnlyOn, removePage } from "./commands/pages";
 import { removeRole } from "./commands/people";
+import { pressedIndex, removePlace, type PlaceRef } from "./commands/places";
 import type { Screen } from "./screen.svelte";
 import type { Editor } from "./state.svelte";
 
@@ -27,6 +28,23 @@ export function requestRemoval(editor: Editor, screen: Screen, ids: readonly str
 export function removeNow(editor: Editor, screen: Screen, ids: readonly string[]): void {
   if (editor.run(removeFields(ids))) {
     screen.spoken = t("layout.removed", { count: ids.length });
+  }
+}
+
+/** The one place that the cross takes: only of a single selected field with several of them. */
+export function placeToRemove(editor: Editor, screen: Screen): PlaceRef | null {
+  const field = editor.form.fields.find((candidate) => candidate.id === editor.selection.join());
+  return field && field.places.length > 1 ? { fieldId: field.id, index: pressedIndex(field, screen.pressed) } : null;
+}
+
+/** The cross of the selection, Delete and Backspace. */
+export function removeSelected(editor: Editor, screen: Screen): void {
+  const place = placeToRemove(editor, screen);
+  if (!place) {
+    requestRemoval(editor, screen, editor.selection);
+  } else if (editor.run(removePlace(place.fieldId, place.index), { select: [] })) {
+    screen.pressed = null;
+    screen.spoken = t("layout.placeRemoved");
   }
 }
 

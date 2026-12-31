@@ -1,5 +1,6 @@
 <!-- Where the field stands. The answer of a field with several places appears in all of them. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import { addPlaces, placeOnAllPages, removePlace } from "../commands/places";
@@ -28,6 +29,15 @@
     return [t("layout.page", { number: index + 1 }), pages[index]?.name, option].filter(Boolean).join(", ");
   }
 
+  /** Goes to a place as a press on it would: it is the one that Delete takes. */
+  async function goTo(place: Place, index: number): Promise<void> {
+    screen.pressed = { fieldId: field.id, index };
+    editor.select([field.id]);
+    editor.show({ pageId: place.page_id });
+    await tick();
+    document.querySelector<HTMLElement>(`[data-field="${field.id}"][data-place="${index}"]`)?.focus();
+  }
+
   function addPlace(): void {
     const [first] = field.places;
     const size = first ? { w: first.w, h: first.h } : sizeOf(editor.form, field.type, ratio);
@@ -43,13 +53,7 @@
   {#each field.places as place, index (index)}
     <li>
       <span>{title(place)}</span>
-      <Button
-        kind="link"
-        onclick={() => {
-          editor.select([field.id]);
-          editor.show({ pageId: place.page_id });
-        }}
-      >
+      <Button kind="link" onclick={() => goTo(place, index)}>
         {t("layout.goToPlace")}
       </Button>
       <Button kind="link" onclick={() => editor.run(removePlace(field.id, index))}>{t("layout.removePlace")}</Button>
