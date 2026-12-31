@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/i18n/index.svelte";
+import { setLocale, t } from "@/i18n/index.svelte";
+import { bar, dismiss } from "@/ui/toast.svelte";
 import EmptyCabinet from "../EmptyCabinet.svelte";
 
 const goto = vi.hoisted(() => vi.fn());
@@ -29,6 +30,7 @@ afterEach(() => {
     unmount(shown);
   }
   shown = undefined;
+  dismiss();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });
@@ -45,6 +47,19 @@ it("makes an ordinary template of the sample and opens its editor", async () => 
   expect(path).toBe("/templates/from-file");
   expect(form.get("name")).toBe("Sample: non-disclosure agreement");
   expect((form.get("file") as File).type).toBe("application/pdf");
+});
+
+it("tells that a file is too large and does not upload it", () => {
+  open(true);
+  const file = new File([], "large.pdf", { type: "application/pdf" });
+  Object.defineProperty(file, "size", { value: 50 * 1024 * 1024 + 1 });
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, "files", { value: [file] });
+
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+
+  expect(bar.notice?.message).toBe(t("templates.pdfErrors.pdf_too_large"));
+  expect(apiPost).not.toHaveBeenCalled();
 });
 
 it("gives a viewer only the words about waiting", () => {
