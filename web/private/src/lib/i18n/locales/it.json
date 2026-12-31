@@ -288,7 +288,7 @@
     "download": "Scarica",
     "repeat": "Ripeti",
     "linksCopied": "Link di firma copiati",
-    "reminderSent": "Promemoria inviato",
+    "reminderSent": "Il promemoria partirà tra pochi secondi",
     "documentSent": "Documento inviato",
     "repeated": "Una copia è nelle bozze",
     "allDocuments": "Tutti i documenti",
@@ -297,10 +297,12 @@
       "nothingSent": "Non è ancora stato inviato nulla",
       "templates": {
         "one": "{count} modello",
+        "many": "{count} di modelli",
         "other": "{count} modelli"
       },
       "signers": {
         "one": "{count} firmatario",
+        "many": "{count} di firmatari",
         "other": "{count} firmatari"
       },
       "signed": "Firmati da tutti",
@@ -347,7 +349,7 @@
         }
       },
       "noFile": "Non ha un file a portata di mano?",
-      "sampleText": "Usi un accordo già pronto. Può eliminarlo in Modelli.",
+      "sampleText": "Usi un accordo già pronto. Potrà eliminarlo in seguito.",
       "trySample": "Prova con l’esempio",
       "sampleName": "Esempio: accordo di riservatezza",
       "nothingYet": "Ancora nessun documento",

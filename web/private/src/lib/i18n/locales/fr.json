@@ -288,7 +288,7 @@
     "download": "Télécharger",
     "repeat": "Recommencer",
     "linksCopied": "Liens de signature copiés",
-    "reminderSent": "Rappel envoyé",
+    "reminderSent": "Le rappel partira dans quelques secondes",
     "documentSent": "Document envoyé",
     "repeated": "Une copie est dans les brouillons",
     "allDocuments": "Tous les documents",
@@ -297,10 +297,12 @@
       "nothingSent": "Rien n’a encore été envoyé",
       "templates": {
         "one": "{count} modèle",
+        "many": "{count} de modèles",
         "other": "{count} modèles"
       },
       "signers": {
         "one": "{count} signataire",
+        "many": "{count} de signataires",
         "other": "{count} signataires"
       },
       "signed": "Signés par tous",
@@ -347,7 +349,7 @@
         }
       },
       "noFile": "Pas de fichier sous la main ?",
-      "sampleText": "Prenez un accord tout prêt. Vous pourrez le supprimer dans Modèles.",
+      "sampleText": "Prenez un accord tout prêt. Vous pourrez le supprimer plus tard.",
       "trySample": "Essayer avec l’exemple",
       "sampleName": "Exemple : accord de confidentialité",
       "nothingYet": "Aucun document pour le moment",
