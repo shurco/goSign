@@ -23,6 +23,16 @@ describe("a number", () => {
     expect(formatNumber("12 pcs", "usd")).toBe("12 pcs");
     expect(formatNumber("0.0000001", "comma")).toBe("0.0000001");
   });
+
+  it.each([
+    ["0.125", "€0,12"],
+    ["0.375", "€0,38"],
+    ["2.625", "€2,62"],
+    ["-0.125", "€-0,12"],
+    ["1.005", "€1,00"]
+  ])("rounds %s to %s as the server does", (value, printed) => {
+    expect(formatNumber(value, "eur")).toBe(printed);
+  });
 });
 
 describe("a date", () => {
@@ -70,5 +80,9 @@ describe("what a place shows", () => {
     ["a signature", shown("signature", {}), null]
   ])("%s", (_, got, expected) => {
     expect(got).toEqual(expected);
+  });
+
+  it("writes a number that is stored as one without an exponent", () => {
+    expect(shown("number", { default: 1e-7 })).toEqual(text("0.0000001"));
   });
 });
