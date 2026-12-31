@@ -1209,6 +1209,19 @@
         "one": "Fill in {count} cell",
         "other": "Fill in all {count} cells"
       }
+    },
+    "signature": {
+      "way": "How to sign",
+      "drawn": "Draw",
+      "typed": "Type",
+      "upload": "Upload",
+      "pad": "Field for drawing with a finger, mouse or pen. With a keyboard, choose typing or uploading.",
+      "erase": "Erase",
+      "restore": "Bring back",
+      "name": "Your name",
+      "dot": "One dot is not enough, please sign",
+      "short": "The signature is short. You can sign again",
+      "useAnyway": "Use this signature"
     }
   }
 }

@@ -1225,6 +1225,19 @@
         "many": "Compili tutte le {count} caselle",
         "other": "Compili tutte le {count} caselle"
       }
+    },
+    "signature": {
+      "way": "Come firmare",
+      "drawn": "Disegna",
+      "typed": "Scrivi",
+      "upload": "Carica",
+      "pad": "Riquadro per disegnare con dito, mouse o penna. Con la tastiera scelga di scrivere o caricare.",
+      "erase": "Cancella",
+      "restore": "Ripristina",
+      "name": "Il suo nome",
+      "dot": "Un punto non basta, firmi",
+      "short": "La firma è breve. Può firmare di nuovo",
+      "useAnyway": "Usa questa firma"
     }
   }
 }

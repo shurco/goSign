@@ -14,6 +14,7 @@
   import type { PortalState } from "./state.svelte";
   import Screen from "./Screen.svelte";
   import { validate, type Problem } from "./validate";
+  import { isSignature } from "./answers";
 
   let { portal, field, sender, menu }: { portal: PortalState; field: Field; sender: string; menu: Snippet } = $props();
 
@@ -35,8 +36,21 @@
     problem = null;
   }
 
+  /** A drawing that is not yet a signature */
+  function tooSmall(): boolean {
+    if (!isSignature(field.type) || field.type === "stamp" || portal.values[field.id]) {
+      return false;
+    }
+    const signing = portal.signingOf(field);
+    return signing.method === "drawn" && signing.strokes.lines.length > 0;
+  }
+
   function submit(event: Event): void {
     event.preventDefault();
+    if (tooSmall()) {
+      portal.signingOf(field).tries++;
+      return; // the pad says what is wrong
+    }
     problem = validate(field, portal.values[field.id], required);
     if (!problem) {
       portal.next();

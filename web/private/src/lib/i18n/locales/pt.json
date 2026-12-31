@@ -1225,6 +1225,19 @@
         "many": "Preencha os {count} quadrados",
         "other": "Preencha os {count} quadrados"
       }
+    },
+    "signature": {
+      "way": "Como assinar",
+      "drawn": "Desenhar",
+      "typed": "Digitar",
+      "upload": "Enviar",
+      "pad": "Campo para desenhar com o dedo, o mouse ou uma caneta. No teclado, escolha digitar ou enviar.",
+      "erase": "Apagar",
+      "restore": "Restaurar",
+      "name": "Seu nome",
+      "dot": "Um ponto não basta, assine",
+      "short": "A assinatura é curta. Você pode assinar de novo",
+      "useAnyway": "Usar esta assinatura"
     }
   }
 }

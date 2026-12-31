@@ -6,12 +6,14 @@ import type { Answers } from "@/editor/rules";
 import { showLocale } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import { allAnswers, draftValues, initialValues } from "./answers";
+import type { Field } from "@/editor/form";
 import { Draft } from "./draft.svelte";
 import type { PortalEvents } from "./events";
 import { pickLocale } from "./locale";
 import { identify, loadDocument, markOpened, saveDraft } from "./requests";
 import { resolveStep, stepsFor, type Step } from "./steps";
 import type { SignData } from "./types";
+import { newSigning, type Signing } from "./signing";
 import { Uploads } from "./uploads.svelte";
 
 type Position = NonNullable<App.PageState["portal"]>;
@@ -33,6 +35,7 @@ export class PortalState {
   values = $state<Answers>({});
   draft = $state.raw<Draft | null>(null);
   readonly uploads: Uploads;
+  private signatures: Record<string, Signing> = {};
   private pagesAskedAt = 0;
 
   constructor(
@@ -102,6 +105,15 @@ export class PortalState {
       // Only an answer that closes the document for this signer changes the screen
       refused: (error) => void (CLOSING.has(codeOf(error)) && this.load())
     });
+  }
+
+  /** Made at the first look at the field, then kept while the tab lives */
+  signingOf(field: Field): Signing {
+    if (!this.signatures[field.id]) {
+      const made = $state(newSigning(field, this.data?.me.name ?? ""));
+      this.signatures[field.id] = made;
+    }
+    return this.signatures[field.id];
   }
 
   go(position: Position): void {
