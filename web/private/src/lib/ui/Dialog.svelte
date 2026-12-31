@@ -52,7 +52,7 @@
   data-tone="plain"
   aria-labelledby={titleId}
   oncancel={(event) => busy && event.preventDefault()}
-  onclose={() => (open = dialog.open)}
+  onclose={(event) => (open = event.currentTarget.open)}
 >
   <form onsubmit={submit}>
     <h2 id={titleId}>{title}</h2>
