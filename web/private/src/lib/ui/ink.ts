@@ -3,7 +3,8 @@
 export interface InkStep {
   /** Name of the person or of the field. Never the value of a password: the loops come from it. */
   label: string;
-  state: "done" | "next" | "waiting" | "declined";
+  /** "open" is under way with nothing drawn yet: a plain line, where "next" and "waiting" are dots */
+  state: "done" | "open" | "next" | "waiting" | "declined";
   /** Drawn signature as an SVG path with absolute coordinates. It takes the place of the loops. */
   path?: string;
 }
@@ -90,6 +91,9 @@ function part(step: InkStep, x: number, width: number, height: number, stroke: n
       d: `M${at(0)}L${at(0.36)}L${at(0.44, cut)}M${at(0.52)}L${at(0.6, cut)}M${at(0.52)}L${at(1)}`,
       dotted: false
     };
+  }
+  if (step.state === "open") {
+    return { d: `M${at(0)}L${at(1)}`, dotted: false };
   }
   const start = Math.min(stroke * 2, width / 2);
   const end = Math.max(width - stroke, width / 2);

@@ -302,8 +302,6 @@
     },
     "more": "Mostrar más",
     "retry": "Reintentar",
-    "empty": "Todavía no hay documentos.",
-    "upload": "Subir un PDF",
     "nothingFound": "No se ha encontrado nada. Pruebe con el nombre de un firmante.",
     "nothingHere": "Aquí no hay documentos.",
     "activity": "Cifras y actividad",
@@ -345,7 +343,69 @@
     "linksCopied": "Enlaces de firma copiados",
     "reminderSent": "Recordatorio enviado",
     "documentSent": "Documento enviado",
-    "repeated": "Hay una copia en Borradores"
+    "repeated": "Hay una copia en Borradores",
+    "allDocuments": "Todos los documentos",
+    "numbers": {
+      "sent": "Enviados: {total}",
+      "nothingSent": "Aún no se ha enviado nada",
+      "templates": {
+        "one": "{count} plantilla",
+        "other": "{count} plantillas"
+      },
+      "signers": {
+        "one": "{count} firmante",
+        "other": "{count} firmantes"
+      },
+      "signed": "Firmados por todos",
+      "signedNote": "{share} de los enviados",
+      "working": "En curso",
+      "workingNote": "Alguien lo ha abierto o firmado",
+      "unopened": "Nadie los ha abierto",
+      "unopenedNote": "Puede enviar un recordatorio",
+      "closed": "Cerrados sin firma",
+      "closedNote": "Rechazados, revocados o caducados"
+    },
+    "feed": {
+      "type": {
+        "submission_created": "Documento creado",
+        "submission_sent": "Documento enviado",
+        "submission_completed": "Firmado por todos",
+        "submitter_opened": "{name}: ha abierto el documento",
+        "submitter_completed": "{name}: ha firmado",
+        "submitter_declined": "{name}: ha rechazado firmar"
+      },
+      "signer": "Firmante",
+      "reason": "Motivo: {reason}",
+      "timeZone": "Zona horaria: {zone}",
+      "empty": "Aún no ha pasado nada."
+    },
+    "start": {
+      "title": "Empiece con un PDF",
+      "choose": "Elija un PDF o suéltelo aquí",
+      "uploading": "Subiendo…",
+      "limit": "PDF, hasta 50 MB",
+      "next": "Qué pasa después",
+      "steps": {
+        "upload": {
+          "title": "Suba un PDF",
+          "text": "Un contrato, un acta o una solicitud"
+        },
+        "mark": {
+          "title": "Marque los sitios",
+          "text": "Dónde van la firma, la fecha y el nombre"
+        },
+        "send": {
+          "title": "Envíelo",
+          "text": "El firmante recibe un enlace"
+        }
+      },
+      "noFile": "¿No tiene un archivo a mano?",
+      "sampleText": "Use un acuerdo ya preparado. Puede eliminarlo en Plantillas.",
+      "trySample": "Probar con el ejemplo",
+      "sampleName": "Ejemplo: acuerdo de confidencialidad",
+      "nothingYet": "Aún no hay documentos",
+      "viewer": "Usted es observador en {organization}. Cuando sus compañeros envíen el primer documento, aparecerá aquí."
+    }
   },
   "signingMode": {
     "title": "Modo de firma",
@@ -438,22 +498,6 @@
     "emptyFolder": "Abre una plantilla y elige esta carpeta.",
     "emptyAll": "Todavía no hay plantillas",
     "emptyAllHint": "Sube un PDF y será tu primera plantilla."
-  },
-  "dashboard": {
-    "title": "Panel de control",
-    "description": "Resumen de sus documentos, envíos y actividad",
-    "welcome": "Bienvenido",
-    "stats": "Estadísticas",
-    "recentSubmissions": "Envíos recientes",
-    "recentTemplates": "Plantillas recientes",
-    "totalSubmissions": "Total de envíos",
-    "completedSubmissions": "Firmados",
-    "pendingSubmissions": "Pendientes",
-    "totalTemplates": "Total de plantillas",
-    "submitters": "Firmantes",
-    "thisMonth": "Este mes",
-    "recentActivity": "Actividad reciente",
-    "noActivity": "Sin actividad reciente"
   },
   "submissionStatus": {
     "title": "Estado del documento",
@@ -846,7 +890,8 @@
     "admin": "Administrador",
     "member": "Miembro",
     "owner": "Propietario",
-    "viewer": "Espectador"
+    "viewer": "Espectador",
+    "role": "Rol"
   },
   "teams": {
     "title": "Organizaciones",
@@ -1069,7 +1114,6 @@
     "textDark": "El texto quedó oscuro: así se lee sobre este color."
   },
   "navigation": {
-    "dashboard": "Panel de control",
     "submissions": "Envíos",
     "templates": "Plantillas",
     "organizations": "Organizaciones",

@@ -160,12 +160,19 @@ it("repeats a declined document as a new draft with the same people", async () =
   });
 });
 
-it("shows a text and a link for an empty cabinet, without zeros", async () => {
+it("links to the numbers and events", async () => {
+  serve(() => list([item("a")]));
+  await open();
+
+  expect(document.querySelector('a[href="/documents/activity"]')).not.toBeNull();
+});
+
+it("starts an empty cabinet with a PDF or the sample, without zeros or filters", async () => {
   serve(() => list([]));
   await open();
 
-  expect(document.body.textContent).toContain("No documents yet.");
-  expect(document.querySelector('a[href="/templates"]')).not.toBeNull();
+  expect(document.querySelector('input[type="file"]')).not.toBeNull();
+  expect(button("Try the sample")).toBeDefined();
   expect(document.querySelector('input[type="radio"]')).toBeNull();
-  expect(document.querySelector('a[href="/dashboard"]')).not.toBeNull();
+  expect(document.querySelectorAll("h1")).toHaveLength(1);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
-import { formatDay, formatMoment } from "../time";
+import { formatDay, formatDayHeading, formatMoment } from "../time";
 
 // Local times, so that the days do not depend on the zone of the machine
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 20).toISOString();
@@ -23,4 +23,11 @@ it("adds the time and the zone", () => {
   setLocale("en");
 
   expect(formatMoment(at(19, 18), now)).toMatch(/^yesterday, 6:20\sPM \S+/);
+});
+
+it("heads a day with its date, and says when it is today or yesterday", () => {
+  setLocale("en");
+
+  expect(formatDayHeading(at(19, 18), now)).toBe("yesterday, December 19");
+  expect(formatDayHeading(at(12, 18), now)).toBe("December 12");
 });

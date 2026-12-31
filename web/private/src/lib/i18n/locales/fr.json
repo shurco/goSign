@@ -302,8 +302,6 @@
     },
     "more": "Afficher plus",
     "retry": "Réessayer",
-    "empty": "Aucun document pour le moment.",
-    "upload": "Importer un PDF",
     "nothingFound": "Rien trouvé. Essayez le nom d’un signataire.",
     "nothingHere": "Aucun document ici.",
     "activity": "Chiffres et activité",
@@ -345,7 +343,69 @@
     "linksCopied": "Liens de signature copiés",
     "reminderSent": "Rappel envoyé",
     "documentSent": "Document envoyé",
-    "repeated": "Une copie est dans les brouillons"
+    "repeated": "Une copie est dans les brouillons",
+    "allDocuments": "Tous les documents",
+    "numbers": {
+      "sent": "Envoyés : {total}",
+      "nothingSent": "Rien n’a encore été envoyé",
+      "templates": {
+        "one": "{count} modèle",
+        "other": "{count} modèles"
+      },
+      "signers": {
+        "one": "{count} signataire",
+        "other": "{count} signataires"
+      },
+      "signed": "Signés par tous",
+      "signedNote": "{share} des envois",
+      "working": "En cours",
+      "workingNote": "Quelqu’un a ouvert ou signé",
+      "unopened": "Jamais ouverts",
+      "unopenedNote": "Vous pouvez envoyer un rappel",
+      "closed": "Clos sans signature",
+      "closedNote": "Refusés, révoqués ou expirés"
+    },
+    "feed": {
+      "type": {
+        "submission_created": "Document créé",
+        "submission_sent": "Document envoyé",
+        "submission_completed": "Signé par tous",
+        "submitter_opened": "{name} : document ouvert",
+        "submitter_completed": "{name} : document signé",
+        "submitter_declined": "{name} : signature refusée"
+      },
+      "signer": "Signataire",
+      "reason": "Motif : {reason}",
+      "timeZone": "Fuseau horaire : {zone}",
+      "empty": "Il ne s’est encore rien passé."
+    },
+    "start": {
+      "title": "Commencez par un PDF",
+      "choose": "Choisissez un PDF ou déposez-le ici",
+      "uploading": "Envoi…",
+      "limit": "PDF, 50 Mo au plus",
+      "next": "La suite",
+      "steps": {
+        "upload": {
+          "title": "Importez un PDF",
+          "text": "Un contrat, un procès-verbal ou une demande"
+        },
+        "mark": {
+          "title": "Marquez les emplacements",
+          "text": "Où signer, dater et écrire le nom"
+        },
+        "send": {
+          "title": "Envoyez",
+          "text": "Le signataire reçoit un lien"
+        }
+      },
+      "noFile": "Pas de fichier sous la main ?",
+      "sampleText": "Prenez un accord tout prêt. Vous pourrez le supprimer dans Modèles.",
+      "trySample": "Essayer avec l’exemple",
+      "sampleName": "Exemple : accord de confidentialité",
+      "nothingYet": "Aucun document pour le moment",
+      "viewer": "Vous êtes observateur dans {organization}. Le premier document envoyé par vos collègues apparaîtra ici."
+    }
   },
   "signingMode": {
     "title": "Mode de signature",
@@ -438,22 +498,6 @@
     "emptyFolder": "Ouvrez un modèle et choisissez ce dossier.",
     "emptyAll": "Aucun modèle pour l’instant",
     "emptyAllHint": "Importez un PDF, il deviendra votre premier modèle."
-  },
-  "dashboard": {
-    "title": "Tableau de bord",
-    "description": "Vue d'ensemble de vos documents, soumissions et activité",
-    "welcome": "Bienvenue",
-    "stats": "Statistiques",
-    "recentSubmissions": "Soumissions récentes",
-    "recentTemplates": "Modèles récents",
-    "totalSubmissions": "Total des soumissions",
-    "completedSubmissions": "Signées",
-    "pendingSubmissions": "En attente",
-    "totalTemplates": "Total des modèles",
-    "submitters": "Signataires",
-    "thisMonth": "Ce mois-ci",
-    "recentActivity": "Activité récente",
-    "noActivity": "Aucune activité récente"
   },
   "submissionStatus": {
     "title": "Statut du document",
@@ -846,7 +890,8 @@
     "admin": "Administrateur",
     "member": "Membre",
     "owner": "Propriétaire",
-    "viewer": "Observateur"
+    "viewer": "Observateur",
+    "role": "Rôle"
   },
   "teams": {
     "title": "Organisations",
@@ -1069,7 +1114,6 @@
     "textDark": "Le texte est resté foncé : il se lit ainsi sur cette couleur."
   },
   "navigation": {
-    "dashboard": "Tableau de bord",
     "submissions": "Soumissions",
     "templates": "Modèles",
     "organizations": "Organisations",

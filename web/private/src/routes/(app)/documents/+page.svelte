@@ -4,6 +4,7 @@
   import { page } from "$app/state";
   import DocumentHero from "@/components/documents/DocumentHero.svelte";
   import DocumentRow from "@/components/documents/DocumentRow.svelte";
+  import EmptyCabinet from "@/components/documents/EmptyCabinet.svelte";
   import { fetchDocuments, type DocumentItem, type DocumentList } from "@/components/documents/documents";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { useShell } from "@/composables/useShell.svelte";
@@ -133,7 +134,13 @@
   // An empty cabinet has no filters and no zeros
   const empty = $derived(list !== null && counts.all === 0);
 
-  useShell(() => ({ tone: top.length ? (myTurn(top[0]) ? "red" : "yellow") : "plain" }));
+  function tone(): "red" | "yellow" | "lilac" | "plain" {
+    if (empty) {
+      return currentUser.canCreate ? "yellow" : "lilac";
+    }
+    return top.length ? (myTurn(top[0]) ? "red" : "yellow") : "plain";
+  }
+  useShell(() => ({ tone: tone() }));
 </script>
 
 <svelte:head>
@@ -141,7 +148,10 @@
 </svelte:head>
 
 <div class="ui documents">
-  <h1>{t("docs.title")}</h1>
+  <!-- An empty cabinet has a heading of its own -->
+  {#if !empty}
+    <h1>{t("docs.title")}</h1>
+  {/if}
 
   {#if failure}
     <div class="note">
@@ -151,12 +161,12 @@
   {:else if !list}
     <p class="note">{t("common.loading")}</p>
   {:else if empty}
-    <div class="note">
-      <p>{t("docs.empty")}</p>
-      {#if currentUser.canCreate}
-        <a href="/templates">{t("docs.upload")}</a>
-      {/if}
-    </div>
+    <!-- Which of the two it is depends on the role, which comes with the profile -->
+    {#if currentUser.organization}
+      <EmptyCabinet canCreate={currentUser.canCreate} organization={currentUser.organization.name} />
+    {:else}
+      <p class="note">{t("common.loading")}</p>
+    {/if}
   {:else}
     {#each top as doc (doc.id)}
       <DocumentHero {doc} onchange={reload} />
@@ -197,8 +207,9 @@
     {/if}
   {/if}
 
-  <!-- Numbers and events are on the old dashboard until they have their own screen -->
-  <p class="note"><a href="/dashboard">{t("docs.activity")}</a></p>
+  {#if !empty}
+    <p class="note"><a href="/documents/activity">{t("docs.activity")}</a></p>
+  {/if}
 </div>
 
 <style>
