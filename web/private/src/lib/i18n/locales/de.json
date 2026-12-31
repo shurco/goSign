@@ -776,6 +776,7 @@
     "country": "Land",
     "serialNumber": "Seriennummer des Zertifikats",
     "notChecked": "Aus der Datei übernommen und nicht geprüft.",
+    "ownName": "Den Namen hat die unterzeichnende Person selbst angegeben. Das Zertifikat bestätigt ihn nicht.",
     "trustedTime": "Von einem Zeitstempeldienst bestätigte Zeit",
     "claimedTime": "Vom Unterzeichner angegebene Zeit",
     "level": "Niveau",

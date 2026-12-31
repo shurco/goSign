@@ -52,15 +52,17 @@ type Signature struct {
 	Level      string `json:"level"`       // B-B, B-T, timestamp for a time stamp of the document, or empty
 	IssuedHere bool   `json:"issued_here"` // made by this server: nobody else has the key, or the file is one of ours
 	// Who signed. Unless Integrity is passed, it is what the file says and nothing has checked it.
-	Name         string     `json:"name"`          // the /Name of the signature, else surname and given name of the certificate
-	Signer       string     `json:"signer"`        // from the certificate
-	Organization string     `json:"organization"`  // from the certificate
-	Country      string     `json:"country"`       // from the certificate
-	SerialNumber string     `json:"serial_number"` // of the certificate, in hex
-	Issuer       string     `json:"issuer"`        // from the certificate
-	Fingerprint  string     `json:"fingerprint"`   // SHA-256 of the certificate
-	SignedAt     *time.Time `json:"signed_at"`     // what the signer claims
-	TimestampAt  *time.Time `json:"timestamp_at"`  // what a trusted time service confirms
+	Name string `json:"name"` // the /Name of the signature, else surname and given name of the certificate
+	// NameInCertificate tells that the certificate has Name too. Else it is only what whoever signed wrote.
+	NameInCertificate bool       `json:"name_in_certificate"`
+	Signer            string     `json:"signer"`        // from the certificate
+	Organization      string     `json:"organization"`  // from the certificate
+	Country           string     `json:"country"`       // from the certificate
+	SerialNumber      string     `json:"serial_number"` // of the certificate, in hex
+	Issuer            string     `json:"issuer"`        // from the certificate
+	Fingerprint       string     `json:"fingerprint"`   // SHA-256 of the certificate
+	SignedAt          *time.Time `json:"signed_at"`     // what the signer claims
+	TimestampAt       *time.Time `json:"timestamp_at"`  // what a trusted time service confirms
 
 	// AddedToPage is the page on which the signature shows something, if it came after another one. The
 	// signer before did not see that, and it can cover what he signed. 0 if there is nothing.

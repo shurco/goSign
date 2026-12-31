@@ -38,15 +38,19 @@
 
   <ul class="divide-y divide-gray-300">
     {#each report.signatures as signature, index (index)}
+      {@const unconfirmedName = signature.integrity === "passed" && !signature.name_in_certificate}
       <li class="mt-3 pt-3 text-sm">
         {#if signature.integrity !== "passed"}
           <p class="mb-2 rounded bg-yellow-100 p-2 text-yellow-900">{t("verify.notChecked")}</p>
         {/if}
         <div class="font-medium break-words">{signature.name || signature.signer || "—"}</div>
+        {#if unconfirmedName}
+          <p class="text-yellow-900">{t("verify.ownName")}</p>
+        {/if}
         <dl>
-          {#if signature.name && signature.signer && signature.name !== signature.signer}
+          {#if unconfirmedName || (signature.name && signature.signer && signature.name !== signature.signer)}
             <dt class="text-gray-500">{t("verify.holder")}</dt>
-            <dd class="break-words">{signature.signer}</dd>
+            <dd class="break-words">{signature.signer || "—"}</dd>
           {/if}
           {#if signature.organization}
             <dt class="text-gray-500">{t("verify.organization")}</dt>

@@ -254,7 +254,7 @@ func TestVerify_WithoutByteRange(t *testing.T) {
 	got := report.Signatures[0]
 	want := Signature{
 		Integrity: CheckUnknown, Trust: CheckUnknown, Revocation: CheckUnknown, Coverage: CheckUnknown, Conclusion: indeterminate,
-		Name: "Иванов Иван Иванович", Signer: "Иванов Иван", Issuer: "Иванов Иван", Organization: "ООО «Ромашка»", Country: "BY",
+		Name: "Иванов Иван Иванович", NameInCertificate: true, Signer: "Иванов Иван", Issuer: "Иванов Иван", Organization: "ООО «Ромашка»", Country: "BY",
 		SerialNumber: strings.ToUpper(cert.SerialNumber.Text(16)), Fingerprint: fmt.Sprintf("%x", sha256.Sum256(cert.Raw)),
 		SignedAt: got.SignedAt,
 	}

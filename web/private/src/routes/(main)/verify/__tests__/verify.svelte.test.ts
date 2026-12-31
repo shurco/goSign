@@ -16,6 +16,7 @@ const signature: FileSignature = {
   level: "B-T",
   issued_here: false,
   name: "",
+  name_in_certificate: true,
   signer: "Acme Ltd",
   organization: "",
   country: "",
@@ -84,7 +85,7 @@ it.each(Object.keys(SUPPORTED_LOCALES))("has the texts of every status in %s", (
   for (const state of DOCUMENT_STATES) {
     expect(verify.state[state], state).toBeTruthy();
   }
-  for (const key of ["holder", "organization", "country", "serialNumber", "notChecked"]) {
+  for (const key of ["holder", "organization", "country", "serialNumber", "notChecked", "ownName"]) {
     expect(verify[key], key).toBeTruthy();
   }
   expect(verify.addedToPage).toContain("{page}");
@@ -141,6 +142,22 @@ describe("a file", () => {
     await check("valid", [{ ...signature, integrity, name: "Jan Testowy" }]);
 
     expect(text().includes(t("verify.notChecked"))).toBe(told);
+  });
+
+  it.each([
+    ["passed", false, true],
+    ["passed", true, false],
+    ["unknown", false, false]
+  ] as const)("says who wrote the name: integrity %s, in the certificate %s, %s", async (integrity, known, told) => {
+    await check("valid", [{ ...signature, integrity, name: "The President", name_in_certificate: known }]);
+
+    expect(text().includes(t("verify.ownName"))).toBe(told);
+  });
+
+  it.each(["Acme Ltd", ""])("keeps the holder line beside a written name, holder %o", async (signer) => {
+    await check("valid", [{ ...signature, signer, name: "Acme Ltd", name_in_certificate: false }]);
+
+    expect(text()).toContain(t("verify.holder"));
   });
 
   it("warns that a signature could not be checked", async () => {

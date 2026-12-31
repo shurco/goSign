@@ -776,6 +776,7 @@
     "country": "País",
     "serialNumber": "Número de serie del certificado",
     "notChecked": "Tomado del archivo y sin comprobar.",
+    "ownName": "Nombre escrito por quien firmó. El certificado no lo confirma.",
     "trustedTime": "Hora confirmada por un servicio de sellado de tiempo",
     "claimedTime": "Hora indicada por el firmante",
     "level": "Nivel",
