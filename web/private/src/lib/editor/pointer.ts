@@ -45,8 +45,8 @@ function selectIn({ editor }: Context, pageId: string, frame: Rect): void {
 }
 
 /**
- * A press on an empty part of a page. A finger scrolls there, so it only taps. A narrow window
- * places nothing, so there everything only taps.
+ * A press on an empty part of a page. A finger scrolls there, so it only taps: it places the chosen
+ * type and nothing without one. In a narrow window everything only taps.
  */
 function pagePress(context: Context, down: PointerEvent, page: HTMLElement): Press {
   const { screen, placing } = context;

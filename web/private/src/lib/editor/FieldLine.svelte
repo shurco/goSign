@@ -66,7 +66,7 @@
   >
     <Icon name="x" size={18} />
   </button>
-  {#if !field.places.length && !screen.narrow}
+  {#if !field.places.length}
     <button
       type="button"
       class="put"

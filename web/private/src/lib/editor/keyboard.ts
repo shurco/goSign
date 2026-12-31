@@ -113,8 +113,8 @@ function selectPage({ editor, screen }: Context): boolean {
 /** True if the key has done something, so the browser must not. */
 export function perform(context: Context, action: Action): boolean {
   const { editor, screen } = context;
-  // A narrow window places nothing
-  if (screen.narrow && ["arm", "move", "resize", "duplicate"].includes(action.kind)) {
+  // A narrow window changes places by the finger only
+  if (screen.narrow && ["move", "resize", "duplicate"].includes(action.kind)) {
     return false;
   }
   switch (action.kind) {

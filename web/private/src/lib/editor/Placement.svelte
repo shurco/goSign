@@ -116,7 +116,9 @@
 
 {#if screen.armed}
   <div class="hint" data-tone="ink" role="status">
-    <span>{t("layout.armed", { type: t(`layout.types.${screen.armed}`) })}</span>
+    <span>
+      {t(screen.narrow ? "layout.armedPhone" : "layout.armed", { type: t(`layout.types.${screen.armed}`) })}
+    </span>
     {#if !screen.armedField && canBeUnplaced(screen.armed)}
       <button type="button" onclick={() => context.placing.unplaced(screen.armed!)}>{t("layout.addUnplaced")}</button>
     {/if}
