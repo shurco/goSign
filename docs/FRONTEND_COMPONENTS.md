@@ -1,6 +1,6 @@
 # Frontend Component Architecture
 
-**Last Updated**: 2026-07-28
+**Last Updated**: 2026-12-31
 
 ## Overview
 
@@ -12,8 +12,8 @@ The goSign frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit
 web/private/src/lib/components/
 ├── ui/                    # 16 primitive UI components
 ├── common/                # 4 generic composite components
-├── field/                 # Field-specific components
-├── template/              # Document template components
+├── documents/             # The cabinet, one document and its signers
+├── field/                 # SigningModeSelector and field constants
 ├── teams/                 # Organizations and members
 └── SvgIcon.svelte         # Inline SVG icon loader
 ```
@@ -78,18 +78,12 @@ Universal modal for forms: built-in state management, validation, close on outsi
 Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes).
 
 - **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `canCreate`, `loadUserData`, `keep`.
-- **ui** - Shared UI actions (dropdowns, click-outside, etc.).
+- **ui** - Shared UI actions (Escape, focus trap, portal).
 
 ## Domain Layer
 
 ### Field Components (`components/field/`)
 
-- **Field** - Individual field wrapper with drag-and-drop
-- **Type** - Field type selector
-- **Submitter** - Submitter assignment
-- **List** - Field list with grouping
-- **Contenteditable** - Inline text editing
-- **ConditionBuilder** - Visual editor for conditional field logic
 - **SigningModeSelector** - Signing mode (Parallel / Sequential) with i18n; optional `hideOrderList` to control order via parent
 
 ### Signing Page (`lib/portal/`)
@@ -101,12 +95,9 @@ The public page of one signer, `/s/:token`: one question per screen.
 - **Review / Decline / Ending** - "All correct?" with the consent, the refusal, the last screens
 - `lib/editor/rules.ts` - The rules of fields, the same as `internal/docform/rules.go`
 
-### Template Components (`components/template/`)
+### Template editor (`lib/editor/`)
 
-- **Document** - Complete document viewer
-- **Page** - Single page renderer
-- **Area** - Field placement area with drag-and-drop
-- **Preview** - Document preview mode
+The screens `/templates/:id/edit` and `/templates/:id/view`. `TemplateEditor.svelte` and `TemplateView.svelte` are the screens; `state.svelte.ts` runs every change as a command from `commands/`; `autosave.svelte.ts` writes the form; `types/` has the settings of the field types.
 
 ### Team Components (`components/teams/`)
 

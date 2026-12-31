@@ -68,8 +68,8 @@ func TestListTemplates_Paging(t *testing.T) {
 	user := as(t, testutil.User1, "")
 	const total = 105
 	app.exec(t, `
-		INSERT INTO template (slug, name, source, organization_id, schema, fields, submitters)
-		SELECT gen_random_uuid(), 'Lease', 'web', $1, '[]', '[]', '[]' FROM generate_series(1, $2)
+		INSERT INTO template (slug, name, source, organization_id)
+		SELECT gen_random_uuid(), 'Lease', 'web', $1 FROM generate_series(1, $2)
 	`, testutil.User1.OrganizationID, total)
 
 	for _, sort := range []string{"", "name", "created_at", "updated_at"} {
@@ -100,8 +100,8 @@ func TestListTemplates_Filters(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	app.exec(t, `
-		INSERT INTO template (slug, name, source, organization_id, schema, fields, submitters, category, tags)
-		SELECT gen_random_uuid(), n, 'web', $1, '[]', '[]', '[]', c, string_to_array(tags, ' ')
+		INSERT INTO template (slug, name, source, organization_id, category, tags)
+		SELECT gen_random_uuid(), n, 'web', $1, c, string_to_array(tags, ' ')
 		FROM (VALUES ('Lease', 'legal', 'rent home'), ('Lease 100%', 'business', 'rent'), ('Offer \ old', 'business', NULL)) v(n, c, tags)
 	`, testutil.User1.OrganizationID)
 

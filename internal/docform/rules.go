@@ -111,9 +111,9 @@ func (c Condition) holds(value any) bool {
 	case OpNotContains:
 		return !strings.Contains(textOf(value), textOf(c.Value))
 	case OpGreaterThan:
-		return numberOf(value) > numberOf(c.Value)
+		return greater(value, c.Value)
 	case OpLessThan:
-		return numberOf(value) < numberOf(c.Value)
+		return greater(c.Value, value)
 	case OpIsEmpty:
 		return isEmpty(value)
 	case OpIsNotEmpty:
@@ -129,6 +129,19 @@ func sameValue(a, b any) bool {
 		return a == b
 	}
 	return false
+}
+
+// dayShape is a date as a date input and a condition hold it. Such texts sort as the days do.
+var dayShape = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// greater compares two dates as days and everything else as numbers.
+func greater(a, b any) bool {
+	first, isText := a.(string)
+	second, alsoText := b.(string)
+	if isText && alsoText && dayShape.MatchString(first) && dayShape.MatchString(second) {
+		return first > second
+	}
+	return numberOf(a) > numberOf(b)
 }
 
 func isEmpty(value any) bool {

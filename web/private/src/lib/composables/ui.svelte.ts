@@ -1,28 +1,6 @@
 import type { Action } from "svelte/action";
 
 /**
- * Svelte action: invoke callback when clicking outside the element.
- * Usage: <div use:clickOutside={() => close()}>
- */
-export const clickOutside: Action<HTMLElement, () => void> = (node, callback) => {
-  let cb = callback;
-  const handleClick = (event: MouseEvent) => {
-    if (!node.contains(event.target as Node)) {
-      cb();
-    }
-  };
-  document.addEventListener("click", handleClick);
-  return {
-    update(newCallback: () => void) {
-      cb = newCallback;
-    },
-    destroy() {
-      document.removeEventListener("click", handleClick);
-    }
-  };
-};
-
-/**
  * Svelte action: invoke callback when Escape is pressed anywhere.
  * Usage: <div use:escapeKey={() => close()}>
  */
@@ -112,27 +90,3 @@ export const portal: Action<HTMLElement> = (node) => {
     }
   };
 };
-
-/**
- * Dropdown open/close state. Combine with the clickOutside action:
- *   const dropdown = createDropdown();
- *   <div use:clickOutside={() => dropdown.close()}>
- */
-export function createDropdown() {
-  let isOpen = $state(false);
-
-  return {
-    get isOpen() {
-      return isOpen;
-    },
-    open() {
-      isOpen = true;
-    },
-    close() {
-      isOpen = false;
-    },
-    toggle() {
-      isOpen = !isOpen;
-    }
-  };
-}

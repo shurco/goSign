@@ -58,7 +58,7 @@ func (a accessApp) templateRow(t *testing.T, id string) string {
 
 	var row string
 	err := a.pool.QueryRow(t.Context(), `
-		SELECT (to_jsonb(t) - ARRAY['id', 'slug', 'name', 'created_at', 'updated_at', 'submitters'])::text
+		SELECT (to_jsonb(t) - ARRAY['id', 'slug', 'name', 'created_at', 'updated_at'])::text
 		FROM template t WHERE id = $1
 	`, id).Scan(&row)
 	if err != nil {
@@ -67,7 +67,7 @@ func (a accessApp) templateRow(t *testing.T, id string) string {
 	return row
 }
 
-// Both templates show the same pages, and a change of one schema does not change the other.
+// Both templates show the same pages, and a change of one form does not change the other.
 func TestCloneTemplate_SharedPages(t *testing.T) {
 	useFixtureFiles(t)
 	app := newAccessApp(t)
@@ -101,7 +101,7 @@ func TestCloneTemplate_SharedPages(t *testing.T) {
 	}
 
 	// Whatever happens to the copy, the original stays.
-	app.assert(t, admin, http.MethodPut, "/v1/templates/"+copied.ID, schemaBody(copied.Schema[1].AttachmentID), http.StatusOK, "")
+	app.save(t, admin, copied.ID, copied.Schema[1].AttachmentID)
 	app.assert(t, admin, http.MethodDelete, "/v1/templates/"+copied.ID, "", http.StatusOK, "")
 	after := app.template(t, admin, fixtureTemplate)
 	if app.templateRow(t, fixtureTemplate) != row || len(after.Documents) != 3 {

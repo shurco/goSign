@@ -12,8 +12,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/pdfimport"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -91,6 +93,58 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 	return h.answer(c, fiber.StatusCreated, template.ID, warnings)
 }
 
+// addedPages are pages that wait for the next save of their template.
+type addedPages struct {
+	Pages     []docform.Page    `json:"pages"`
+	Documents []models.Document `json:"documents"`          // the pictures of the pages
+	Warnings  []string          `json:"warnings,omitempty"` // links_removed, fonts_not_embedded
+}
+
+// AddPages stores the pages of a PDF file for a template.
+//
+// @Summary Upload pages for a template
+// @Description Stores the pages of a PDF file and returns them with their pictures. The template does not change: PUT /v1/templates/{id} with these pages in content adds them. 422 with a code pdf_* if the file cannot be used
+// @Tags templates
+// @Accept multipart/form-data
+// @Produce json
+// @Param id path string true "Template ID"
+// @Param file formData file true "PDF file, at most 50 MB"
+// @Success 200 {object} addedPages
+// @Failure 400 {object} map[string]any
+// @Failure 404 {object} map[string]any
+// @Failure 422 {object} map[string]any
+// @Failure 503 {object} map[string]any "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
+// @Router /v1/templates/{id}/pages [post]
+func (h *TemplateHandler) AddPages(c fiber.Ctx) error {
+	templateID, err := webutil.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	file, err := uploadedPDF(c)
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
+	defer cancel()
+	orgID := authz.From(c).OrgID
+	pages, warnings, err := h.importer.AddPages(ctx, orgID, templateID, file)
+	if err != nil {
+		return importFailure(c, err)
+	}
+
+	ids := make([]string, len(pages))
+	for i, page := range pages {
+		ids[i] = page.FileID
+	}
+	documents, err := queries.NewFileQueries(h.templateQueries.Pool).PageDocuments(c.Context(), orgID, ids)
+	if err != nil {
+		return queryFailure(c, err, "Template not found", "Failed to retrieve the pages")
+	}
+	h.store.Address(documents)
+	return webutil.Response(c, fiber.StatusOK, "pages", addedPages{pages, documents, warnings})
+}
+
 // uploadedPDF is the file of the form. The importer reads it and checks what it is.
 func uploadedPDF(c fiber.Ctx) (pdfimport.Upload, error) {
 	header, err := c.FormFile("file")
@@ -138,8 +192,7 @@ func templateFromForm(c fiber.Ctx) (*models.Template, error) {
 	template := &models.Template{
 		ID: uuid.NewV4().String(), Slug: uuid.NewV4().String(), Source: "pdf",
 		Name: form.Name, Description: form.Description, Category: form.Category,
-		Submitters: []models.Submitter{}, Fields: []models.Field{}, Settings: &models.TemplateSettings{},
-		CreatedAt: now, UpdatedAt: now,
+		Settings: &models.TemplateSettings{}, CreatedAt: now, UpdatedAt: now,
 	}
 	if settings != "" {
 		template.Settings.ExpirationDays = 30

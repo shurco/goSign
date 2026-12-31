@@ -255,5 +255,5 @@ func (s *Service) formOf(ctx context.Context, draft *Document) (docform.Form, er
 		}
 		return docform.Form{}, err
 	}
-	return docform.FromTemplate(template), nil
+	return template.Content, nil
 }
