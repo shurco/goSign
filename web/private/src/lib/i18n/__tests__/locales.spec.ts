@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { categoryOptions } from "@/components/templates/view";
 import { SUPPORTED_LOCALES, messages } from "../index.svelte";
 
 type Forms = Record<string, string>;
@@ -56,5 +57,57 @@ describe.each(Object.keys(SUPPORTED_LOCALES))("%s", (locale) => {
       );
     });
     expect(wrong.map(([key]) => key)).toEqual([]);
+  });
+});
+
+describe("the keys the code reads", () => {
+  /** The code of the application, without its tests and without i18n itself */
+  const sources = Object.values(
+    import.meta.glob(["/src/**/*.{svelte,ts}", "!/src/**/__tests__/**", "!/src/lib/i18n/**"], {
+      query: "?raw",
+      import: "default",
+      eager: true
+    }) as Record<string, string>
+  ).join("\n");
+
+  /** What the computed part of a key can be, where not every key under its start is meant */
+  const categories = categoryOptions().map(({ value }) => value);
+  const COMPUTED: Record<string, string[]> = {
+    "templates.${value}": categories,
+    "templates.${found.value}": categories,
+    "invite.${view}": ["alreadyMember", "signInAgain"],
+    "orgPrefs.events.${event}": ["\\w+\\.\\w+"] // the name of an event has a dot
+  };
+
+  // The argument of t() and te(), and every other text that starts like a key: many wait in tables
+  const namespaces = Object.keys(messages.en).join("|");
+  const references = new Set(
+    [
+      ...sources.matchAll(/\bte?\(\s*(["'])([\w.]+)\1/g),
+      ...sources.matchAll(new RegExp(`(["'\`])((?:${namespaces})\\.(?:\\$\\{[^}]*\\}|[\\w.])+)\\1`, "g"))
+    ].map(([, , reference]) => reference)
+  );
+
+  /** A pattern for each key that a reference can stand for */
+  function expand(reference: string): RegExp[] {
+    const parts = reference.split(/\$\{[^}]*\}/);
+    const [computed = ""] = reference.match(/\$\{[^}]*\}/) ?? [];
+    // `${a ? "x" : "y"}` says itself what it can be
+    const written = [...computed.matchAll(/[?:]\s*"(\w+)"/g)].map(([, word]) => word);
+    const words = COMPUTED[reference] ?? (written.length ? written : ["[^.]+"]);
+    return words.map((word) => new RegExp(`^${parts.map((part) => part.replaceAll(".", "\\.")).join(word)}$`));
+  }
+
+  const patterns = [...references].map((reference) => ({ reference, expanded: expand(reference) }));
+  const keys = [...english.keys()];
+
+  it("are all in the files", () => {
+    const missing = patterns.filter(({ expanded }) => expanded.some((pattern) => !keys.some((k) => pattern.test(k))));
+    expect(missing.map(({ reference }) => reference)).toEqual([]);
+  });
+
+  it("are all the keys of the files", () => {
+    const unread = keys.filter((key) => !patterns.some(({ expanded }) => expanded.some((p) => p.test(key))));
+    expect(unread).toEqual([]);
   });
 });

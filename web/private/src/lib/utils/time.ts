@@ -1,8 +1,5 @@
 import { getLocale } from "@/i18n/index.svelte";
 
-/** Format an ISO date in the way of the browser, an empty string if there is none */
-export const formatDate = (date?: string): string => (date ? new Date(date).toLocaleDateString() : "");
-
 /** Format a date (ISO string or Date) using pattern: DD, MM, YYYY, MMM, etc. */
 export function formatDateByPattern(dateInput: string | Date, format: string): string {
   const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;

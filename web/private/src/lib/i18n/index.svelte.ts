@@ -13,20 +13,7 @@ export const SUPPORTED_LOCALES = {
   pt: "Português"
 } as const;
 
-// Supported signing portal languages (14 total, includes UI + extra)
-export const SIGNING_LOCALES = {
-  ...SUPPORTED_LOCALES,
-  zh: "中文",
-  ja: "日本語",
-  ko: "한국어",
-  ar: "العربية",
-  hi: "हिन्दी",
-  pl: "Polski",
-  nl: "Nederlands"
-} as const;
-
 export type Locale = keyof typeof SUPPORTED_LOCALES;
-export type SigningLocale = keyof typeof SIGNING_LOCALES;
 
 type MessageTree = { [key: string]: string | MessageTree };
 
@@ -67,8 +54,13 @@ export function getLocale(): Locale {
   return i18nState.locale;
 }
 
-export function setLocale(locale: Locale): void {
+/** Shows the texts in a language without keeping it: the signing page has a choice of its own. */
+export function showLocale(locale: Locale): void {
   i18nState.locale = locale;
+}
+
+export function setLocale(locale: Locale): void {
+  showLocale(locale);
   if (typeof localStorage !== "undefined") {
     localStorage.setItem("locale", locale);
   }
@@ -148,23 +140,4 @@ export function d(value: Date | number | string, format: "short" | "long" = "sho
     return "";
   }
   return new Intl.DateTimeFormat(i18nState.locale, datetimeFormats[format]).format(date);
-}
-
-const currencyByLocale: Record<Locale, string> = {
-  en: "USD",
-  ru: "RUB",
-  es: "EUR",
-  fr: "EUR",
-  de: "EUR",
-  it: "EUR",
-  pt: "EUR"
-};
-
-/** Format a number using the active locale ("currency" | "decimal"). */
-export function n(value: number, format: "currency" | "decimal" = "decimal"): string {
-  const options: Intl.NumberFormatOptions =
-    format === "currency"
-      ? { style: "currency", currency: currencyByLocale[i18nState.locale] ?? "USD" }
-      : { style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  return new Intl.NumberFormat(i18nState.locale, options).format(value);
 }

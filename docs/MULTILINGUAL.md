@@ -2,91 +2,45 @@
 
 # Multilingual Support (i18n)
 
-**Last Updated**: 2026-12-25
+**Last Updated**: 2026-12-31
 
 ## Overview
 
-goSign supports 7 UI languages and 14 signing portal languages with automatic locale detection and RTL support.
+The web app and the signing page come in 7 languages: English (en), Russian (ru), Spanish (es), French (fr), German (de), Italian (it) and Portuguese (pt). There is no right-to-left layout.
 
-## Supported Languages
+## The language of a page
 
-### UI Languages (7)
-- English (en)
-- Russian (ru)
-- Spanish (es)
-- French (fr)
-- German (de)
-- Italian (it)
-- Portuguese (pt)
+The web app takes the language that the user chose in Settings -> Profile and keeps it in the browser (`locale` in localStorage). Before a choice it takes the language of the browser, or English if goSign does not have that one.
 
-### Signing Portal Languages (14)
-Includes all UI languages plus:
-- Chinese (zh)
-- Japanese (ja)
-- Korean (ko)
-- Arabic (ar)
-- Hindi (hi)
-- Polish (pl)
-- Dutch (nl)
+The signing page has a choice of its own (`signing_locale`), so a signing link in German does not turn the web app of the same browser German.
 
-## Features
+A field can have a label per language in `translations`. The signing page shows the one of its language.
 
-### Automatic Locale Detection
-- Detects browser language on first visit
-- Falls back to English if browser language not supported
-- Remembers user preference in localStorage
+## Texts in the code
 
-### RTL Support
-- Automatic RTL layout for Arabic and Hebrew
-- CSS adjustments for proper text direction
-- Component-level RTL styling
-
-### Field-Level Translations
-- Each field can have translations for different locales
-- Template-level default locale
-- Language of a document, for its emails
-
-## Usage
-
-### Changing Language
-
-**In UI:** Settings -> General (persists the choice via `PATCH /v1/users/me`).
-
-**Programmatically:**
-```typescript
-import { getLocale, setLocale } from "@/i18n/index.svelte";
-
-setLocale("ru");
-getLocale(); // "ru"
-```
-
-### Using Translations
+The texts are in `web/private/src/lib/i18n/locales/<language>.json`.
 
 ```svelte
 <script lang="ts">
-  import { t, d, n } from "@/i18n/index.svelte";
+  import { d, t } from "@/i18n/index.svelte";
 </script>
 
 <h1>{t("docs.title")}</h1>
-<Button>{t("common.save")}</Button>
-<span>{d(createdAt, "short")}</span>
-<span>{n(total, "currency")}</span>
+<p>{t("library.templates", { count })}</p>
+<span>{d(createdAt)}</span>
 ```
 
-### Field Labels
+`d` writes a date in the language of the interface. Use `Intl` with `getLocale()` for anything else that depends on the language.
 
-Fields support translations:
-```typescript
-const field: Field = {
-  id: 'field_1',
-  name: 'Full Name',
-  label: 'Full Name',
-  translations: {
-    'ru': 'Полное имя',
-    'es': 'Nombre completo'
-  }
-}
+A text that changes with a number is an object with the forms of `Intl.PluralRules`:
+
+```json
+"documentsCount": { "one": "{count} document", "other": "{count} documents" }
 ```
+
+`count` must be a number. English and German need `one` and `other`; Russian needs `one`, `few`, `many` and `other`; Spanish, French, Italian and Portuguese need `one`, `many` and `other`.
+
+`bun run test` fails if the 7 files differ in keys or placeholders, if a plural form is missing, if the code reads a key that is not in the files, or if the files have a key that no code reads. A key can also be put together in the code, such as `` t(`docs.state.${status}`) ``. Where such a start covers keys that are not all meant, list the possible parts in `COMPUTED` in `locales.spec.ts`.
 
 ## Emails
 
@@ -167,32 +121,6 @@ Content-Type: application/json
 
 ## Adding New Languages
 
-1. Create translation file: `web/private/src/lib/i18n/locales/{locale}.json`
-2. Add locale to `SUPPORTED_LOCALES` in `web/private/src/lib/i18n/index.svelte.ts`
-3. Add datetime and number formats
-4. Update all translation keys
-
-## Best Practices
-
-- Always use translation keys, never hardcoded strings
-- Provide fallback translations for missing keys
-- Test with different locales during development
-- Consider text expansion (some languages need more space)
-- Test RTL layouts for Arabic/Hebrew
-
-## Translation Keys Structure
-
-```
-{
-  "common": { ... },
-  "auth": { ... },
-  "template": { ... },
-  "fields": { ... },
-  "signing": { ... },
-  "submissions": { ... },
-  "docs": { ... },
-  "settings": { ... },
-  "errors": { ... },
-  "success": { ... }
-}
-```
+1. Copy `en.json` in `web/private/src/lib/i18n/locales/` to a file with the code of the language and translate the texts.
+2. Add the language to `SUPPORTED_LOCALES` in `web/private/src/lib/i18n/index.svelte.ts`.
+3. Add its emails, see [Emails](#emails).
