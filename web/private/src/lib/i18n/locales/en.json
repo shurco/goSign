@@ -1075,6 +1075,23 @@
       "other": "{count} fields"
     },
     "removeTitle": "Delete the field?",
-    "removeDependents": "Fields that depend on it: {count}. Their conditions will be removed."
+    "removeDependents": "Fields that depend on it: {count}. Their conditions will be removed.",
+    "signers": "Signers",
+    "signerName": "Signer name",
+    "signerUp": "Move {name} up",
+    "signerDown": "Move {name} down",
+    "removeSigner": "Delete signer {name}",
+    "addSigner": "Another signer",
+    "signerRemoved": "Signer deleted, fields: {count}",
+    "fields": "Fields in the order of questions",
+    "noFields": "This signer has no fields yet. Drag a type from below onto a page, or choose a type and click the page.",
+    "fieldTypes": "Field types",
+    "fileWithoutPlace": "Add a file without a place on a page",
+    "mark": {
+      "noPlace": "no place",
+      "sameName": "same name",
+      "conditions": "has conditions",
+      "optional": "optional"
+    }
   }
 }
