@@ -20,7 +20,10 @@
 <Band tone="yellow">
   <div class="notice">
     <p>{t("layout.phone")}</p>
-    <Button kind="link" onclick={copyLink}>{t("layout.copyLink")}</Button>
+    <!-- A page over plain HTTP has no clipboard: there the address bar is the way -->
+    {#if navigator.clipboard}
+      <Button kind="link" onclick={copyLink}>{t("layout.copyLink")}</Button>
+    {/if}
     <Button kind="small" onclick={onsend}>{t("shell.send")}</Button>
   </div>
 </Band>
