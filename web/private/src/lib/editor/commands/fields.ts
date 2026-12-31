@@ -11,10 +11,15 @@ export function mapFields(form: Form, change: (field: Field) => Field): Form {
   return fields.some((field, index) => field !== form.fields[index]) ? { ...form, fields } : form;
 }
 
+/** The server saves no more. */
+export const FIELD_LIMIT = 500;
+
 export const addFields =
   (added: Field[]): Command =>
   (form) =>
-    added.length ? { ...form, fields: [...form.fields, ...added] } : form;
+    added.length && form.fields.length + added.length <= FIELD_LIMIT
+      ? { ...form, fields: [...form.fields, ...added] }
+      : form;
 
 export const updateField =
   (id: string, patch: Partial<Field>): Command =>
