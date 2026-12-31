@@ -20,6 +20,10 @@ var oidMGF1 = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 8}
 // minSalt is the salt of RFC 8017 without parameters, which fits SHA-1. Nobody writes a shorter one.
 const minSalt = 20
 
+// maxSalt is more than a key of 16384 bits has room for. crypto/rsa panics with a salt near the largest
+// int.
+const maxSalt = 2048
+
 // Without a hash and a mask function the parameters mean SHA-1, which is not taken.
 type pssParameters struct {
 	Hash    pkix.AlgorithmIdentifier `asn1:"optional,explicit,tag:0"`
@@ -36,7 +40,7 @@ func readPSS(parameters asn1.RawValue) (crypto.Hash, x509.SignatureAlgorithm, in
 	}
 	var p pssParameters
 	var mask pkix.AlgorithmIdentifier
-	if rest, err := asn1.Unmarshal(parameters.FullBytes, &p); err != nil || len(rest) > 0 || p.Salt < minSalt || p.Trailer != 1 {
+	if rest, err := asn1.Unmarshal(parameters.FullBytes, &p); err != nil || len(rest) > 0 || p.Salt < minSalt || p.Salt > maxSalt || p.Trailer != 1 {
 		return fail()
 	}
 	if _, err := asn1.Unmarshal(p.MGF.Parameters.FullBytes, &mask); err != nil || !p.MGF.Algorithm.Equal(oidMGF1) ||

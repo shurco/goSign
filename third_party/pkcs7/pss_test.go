@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"math"
 	"testing"
 )
 
@@ -38,7 +39,7 @@ func TestPSS_Parameters(t *testing.T) {
 		return pkix.AlgorithmIdentifier{Algorithm: oidMGF1, Parameters: asn1.RawValue{FullBytes: data}}
 	}
 
-	for name, salt := range map[string]int{"as long as the hash": 32, "the longest of a key": 222, "the default": 20} {
+	for name, salt := range map[string]int{"as long as the hash": 32, "the longest of a key": 222, "the longest taken": 2048, "the default": 20} {
 		identifier := pssIdentifier(t, func(p *pssParameters) { p.Salt = salt })
 		if hash, ok := Algorithms(digest, identifier); hash != crypto.SHA256 || !ok {
 			t.Errorf("%s: %v, %t, want it to be checked", name, hash, ok)
@@ -57,6 +58,7 @@ func TestPSS_Parameters(t *testing.T) {
 		"other MGF hash":   pssIdentifier(t, func(p *pssParameters) { p.MGF = mgfOf(OIDDigestAlgorithmSHA1) }),
 		"not MGF1":         pssIdentifier(t, func(p *pssParameters) { p.MGF.Algorithm = OIDDigestAlgorithmSHA256 }),
 		"salt too short":   pssIdentifier(t, func(p *pssParameters) { p.Salt = 19 }),
+		"salt too long":    pssIdentifier(t, func(p *pssParameters) { p.Salt = 2049 }),
 		"negative salt":    pssIdentifier(t, func(p *pssParameters) { p.Salt = -1 }),
 		"unknown trailer":  pssIdentifier(t, func(p *pssParameters) { p.Trailer = 2 }),
 		"parameters of it": pssIdentifier(t, func(p *pssParameters) { p.Hash.Parameters = asn1.RawValue{FullBytes: []byte{2, 1, 1}} }),
@@ -92,6 +94,9 @@ func TestPSS_CheckSignature(t *testing.T) {
 	}
 	if checkSignature(cert, x509.SHA256WithRSAPSS, of(64), []byte("other attributes"), signature) == nil {
 		t.Error("other bytes pass")
+	}
+	if checkSignature(cert, x509.SHA256WithRSAPSS, of(math.MaxInt), signed, signature) == nil {
+		t.Error("a salt longer than any key passes")
 	}
 	if checkSignature(&x509.Certificate{}, x509.SHA256WithRSAPSS, of(64), signed, signature) == nil {
 		t.Error("a certificate without an RSA key passes")
