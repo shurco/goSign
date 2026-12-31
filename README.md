@@ -108,7 +108,7 @@ The [worker](#what-needs-the-worker) sends the emails. If the mail server is dow
 
 Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset, a change of the email address and invitations to an organization answer `503`.
 
-An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
+An administrator enters the SMTP settings at `/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 
 | Encryption | Usual port | What goSign does |
 | --- | --- | --- |
@@ -191,7 +191,7 @@ Signing links that were sent before still work with a new key. The next email to
 
 PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, goSign can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
 
-After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/admin/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret.
+After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret.
 
 ### Services
 
@@ -231,7 +231,7 @@ When an organization seals its first document, goSign makes a key with a self-si
 
 ### Files and backups
 
-Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` the volume `gosign_files`. A server administrator can send new files to S3 at `/admin/settings/storage` instead.
+Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` the volume `gosign_files`. A server administrator can send new files to S3 at `/settings/storage` instead.
 
 The database refers to these files, so back up both together. The first block under [Upgrading](#upgrading) dumps the database and packs `lc_files`, and [Back to the version before](#back-to-the-version-before) restores both. That block does not copy an S3 bucket, so copy it yourself. It is written for an upgrade. For a backup alone, move `../gosign-backup/env`, which holds `GOSIGN_SECRET_KEY`, to another place, and start the two services again with `docker compose start gosign worker`.
 
@@ -376,7 +376,7 @@ The migration `20261225000005_mail_templates` removes the built-in email templat
 
 The migration `20261225000006_notification` removes the table `notification`, which no version of goSign has written to. If it has rows, the migration stops and changes nothing.
 
-The migration `20261225000008_geolocation_url` removes the built-in download address of the GeoLite2 database, `https://git.io/GeoLite2-City.mmdb`. If you did not enter your own URL or a MaxMind license key, the database is no longer updated. Enter one of them under `/admin/settings/geolocation`.
+The migration `20261225000008_geolocation_url` removes the built-in download address of the GeoLite2 database, `https://git.io/GeoLite2-City.mmdb`. If you did not enter your own URL or a MaxMind license key, the database is no longer updated. Enter one of them under `/settings/geolocation`.
 
 The case of letters no longer matters in the email address of a user. If two users have addresses that differ only in the case, the migration `20261225000001_user_email_case` stops and names them, and the server does not start. Change or delete all but one in the database and start again.
 
@@ -647,7 +647,7 @@ See [docs/TESTING.md](docs/TESTING.md).
 
 ## Configuration
 
-The server and the worker read environment variables at startup. SMTP, SMS and geolocation are stored in the database, and administrators edit them under `/admin/settings`.
+The server and the worker read environment variables at startup. SMTP, SMS and geolocation are stored in the database, and administrators edit them under `/settings`.
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -809,7 +809,7 @@ To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 ## Architecture
 
 - `gosign-server` is the HTTP API (Fiber v3). By default it keeps files on its own disk. Run one instance.
-- `gosign-worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/admin/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
+- `gosign-worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
 - PostgreSQL holds the data, Redis the refresh tokens and the counters of the request limits. While Redis is down, nobody can sign in, and the limits do not work.
 

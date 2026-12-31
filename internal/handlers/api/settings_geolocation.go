@@ -15,9 +15,9 @@ import (
 
 // UpdateGeolocationRequest is the request body for updating geolocation settings.
 type UpdateGeolocationRequest struct {
-	MaxMindLicenseKey string `json:"maxmind_license_key,omitempty"` // Optional: MaxMind license key
-	DownloadURL       string `json:"download_url,omitempty"`        // Optional: Download URL
-	DownloadMethod    string `json:"download_method,omitempty"`     // Optional: "maxmind" or "url"
+	MaxMindLicenseKey string  `json:"maxmind_license_key,omitempty"` // Optional: MaxMind license key
+	DownloadURL       *string `json:"download_url,omitempty"`        // Optional: Download URL, empty: none
+	DownloadMethod    string  `json:"download_method,omitempty"`     // Optional: "maxmind" or "url"
 }
 
 // UpdateGeolocation updates geolocation settings (global settings in DB)
@@ -41,16 +41,13 @@ func (h *SettingsHandler) UpdateGeolocation(c fiber.Ctx) error {
 
 	// Update only provided fields
 	licenseKey := strings.TrimSpace(req.MaxMindLicenseKey)
-	downloadURL := strings.TrimSpace(req.DownloadURL)
 	downloadMethod := strings.TrimSpace(req.DownloadMethod)
 
 	patch := map[string]any{}
 	if licenseKey != "" {
 		patch["maxmind_license_key"] = licenseKey
 	}
-	if downloadURL != "" {
-		patch["download_url"] = downloadURL
-	}
+	putGiven(patch, map[string]*string{"download_url": req.DownloadURL})
 	if downloadMethod != "" {
 		patch["download_method"] = downloadMethod
 	}
@@ -68,7 +65,7 @@ func (h *SettingsHandler) UpdateGeolocation(c fiber.Ctx) error {
 	log.Info().
 		Str("method", downloadMethod).
 		Bool("has_license_key", licenseKey != "").
-		Bool("has_download_url", downloadURL != "").
+		Bool("has_download_url", patch["download_url"] != nil && patch["download_url"] != "").
 		Msg("Geolocation settings updated in database")
 
 	return webutil.Response(c, fiber.StatusOK, "geolocation_settings", map[string]any{

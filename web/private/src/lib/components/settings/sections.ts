@@ -41,7 +41,7 @@ export function sections({ organization, server_admin }: Profile): SectionList[]
   if (server_admin) {
     list.push({
       group: "server",
-      items: ["smtp", "sms", "storage", "geolocation"].map((id) => ready(id, `/admin/settings/${id}`))
+      items: ["smtp", "sms", "storage", "geolocation"].map((id) => ready(id))
     });
   }
   return list;

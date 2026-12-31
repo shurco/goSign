@@ -40,9 +40,6 @@ export function useCurrentUser() {
     get organization() {
       return profile?.organization ?? null;
     },
-    get isAdmin() {
-      return profile?.server_admin ?? false;
-    },
     /** A viewer creates nothing. False until the profile is here. The server checks the right. */
     get canCreate() {
       return profile !== null && profile.organization.role !== OrganizationRoleViewer;
