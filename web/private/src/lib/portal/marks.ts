@@ -1,7 +1,7 @@
 // What stands on a page of the document: the answers of everybody and the place of the question.
+import { isAnswer } from "@/editor/checks";
 import type { Field, Form, Place } from "@/editor/form";
 import { fieldStates, type Answers } from "@/editor/rules";
-import { isAnswer } from "./answers";
 import { answerText } from "./display";
 
 export interface Mark {
