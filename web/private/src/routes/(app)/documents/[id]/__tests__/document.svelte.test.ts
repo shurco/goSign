@@ -133,6 +133,16 @@ it.each(
   expect(actions()).toEqual((role === "viewer" ? VIEWER : WRITER)[status]);
 });
 
+it.each([
+  [1, true],
+  [6, false]
+])("takes no reminder %d min after an email: disabled %s", async (minutes, disabled) => {
+  const at = new Date(Date.now() - minutes * 60_000).toISOString();
+  await open({ events: [event(1, "signer.invited", { signer_id: "bob", at })] });
+
+  expect(button("Remind").disabled).toBe(disabled);
+});
+
 it("says that a foreign document is not found", async () => {
   apiGet.mockRejectedValue(new ApiError(404, "Document not found", "not_found"));
   shown = mount(Page, { target: document.body });

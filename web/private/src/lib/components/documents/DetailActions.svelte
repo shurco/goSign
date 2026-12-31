@@ -18,10 +18,12 @@
     item: DocumentItem;
     journal: JournalEvent[];
     canWrite: boolean;
+    /** The server would refuse a reminder now */
+    tooSoon: boolean;
     onchange: () => Promise<void>;
   }
 
-  let { doc, item, journal, canWrite, onchange }: Props = $props();
+  let { doc, item, journal, canWrite, tooSoon, onchange }: Props = $props();
 
   const side = $derived(sideActions(doc, canWrite));
 
@@ -66,6 +68,7 @@
       {onchange}
       kind="main"
       links={false}
+      {tooSoon}
       signLabel={t("docs.sign")}
       downloadLabel={t("history.download")}
     />
