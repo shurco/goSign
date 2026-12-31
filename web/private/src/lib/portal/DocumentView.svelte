@@ -67,7 +67,7 @@
     min-width: 0;
   }
   .strip {
-    height: 160px;
+    height: var(--strip, 160px);
     overflow: hidden;
     background: var(--paper);
   }
@@ -79,7 +79,7 @@
     background: var(--paper);
   }
   .strip .page {
-    transform: translateY(calc(80px - var(--middle)));
+    transform: translateY(calc(var(--strip, 160px) / 2 - var(--middle)));
   }
   .page > img {
     display: block;

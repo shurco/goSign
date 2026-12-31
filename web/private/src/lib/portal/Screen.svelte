@@ -121,4 +121,20 @@
     flex: 1;
     min-height: 56px;
   }
+  /* A small phone: the field to sign in has to be above the buttons, not behind them */
+  @media (max-height: 700px) {
+    header {
+      min-height: 44px;
+    }
+    main {
+      gap: 10px;
+    }
+    main :global(h1) {
+      font-size: clamp(32px, 10vw, 48px);
+    }
+    footer {
+      padding-top: 8px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+  }
 </style>
