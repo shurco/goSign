@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { categoryOptions } from "@/components/templates/view";
 import { SUPPORTED_LOCALES, messages } from "../index.svelte";
+import page from "../../../app.html?raw";
 
 type Forms = Record<string, string>;
 type Message = string | Forms;
@@ -110,4 +111,9 @@ describe("the keys the code reads", () => {
     const unread = keys.filter((key) => !patterns.some(({ expanded }) => expanded.some((p) => p.test(key))));
     expect(unread).toEqual([]);
   });
+});
+
+// The browser takes it before the application says the language, and offers to translate a Russian page from English
+it("leaves the language of the page to the application", () => {
+  expect(page).toMatch(/<html>/);
 });
