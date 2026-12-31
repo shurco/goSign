@@ -108,3 +108,45 @@ func TestVerify_RangeTakenAway(t *testing.T) {
 		t.Errorf("report: %+v, want modified", report)
 	}
 }
+
+// Without /ByteRange nothing tells what was signed. That is no doubt only for a signature that could not be
+// checked with it either.
+func TestVerify_RangeRenamed(t *testing.T) {
+	a := newAuthority(t)
+	signed := approve(t, contract(), a.issue("Alice", nil), nil)
+	changed := bytes.Replace(bytes.Replace(signed, []byte("/ByteRange"), []byte("/ByteRangX"), 1), []byte("Contract"), []byte("Contrast"), 1)
+	report := mustCheck(t, changed, a.options(t))
+	if got := byName(t, report, "Alice"); report.Status != StatusModified || got.Integrity != CheckFailed {
+		t.Errorf("report: %+v, want modified", report)
+	}
+
+	cert := ivan()
+	message := person(cert).sign(t, []byte("something"))
+	for name, test := range map[string]struct {
+		contents []byte
+		entries  string
+		want     Status
+	}{
+		"all that can be checked": {message, "/SubFilter /ETSI.CAdES.detached", StatusModified},
+		"unknown SubFilter":       {message, "/SubFilter /ETSI.Other", StatusUnverified},
+		"no SubFilter":            {message, "", StatusUnverified},
+		"unknown curve":           {swap(t, message, p256, sm2Curve), "/SubFilter /ETSI.CAdES.detached", StatusUnverified},
+		"unknown algorithm":       {swap(t, message, ecdsaWithSHA256, sm2WithSM3), "/SubFilter /ETSI.CAdES.detached", StatusUnverified},
+		"unknown digest": {
+			swap(t, message, pkcs7.OIDDigestAlgorithmSHA256, unknownDigest), "/SubFilter /ETSI.CAdES.detached", StatusUnverified,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if report := mustCheck(t, withoutRange(test.contents, test.entries), a.options(t)); report.Status != test.want {
+				t.Errorf("report: %+v, want %s", report, test.want)
+			}
+		})
+	}
+
+	rsaBob := testutil.NewCert("Bob", testutil.RSAKey(), a.Cert, nil)
+	entries := fmt.Sprintf("/SubFilter /%s /Cert <%x>", rsaFilter, rsaBob.Raw)
+	report = mustCheck(t, withoutRange(rsaSHA1().sign(t, []byte("something")), entries), a.options(t))
+	if report.Status != StatusModified {
+		t.Errorf("%s: %+v, want modified", rsaFilter, report)
+	}
+}
