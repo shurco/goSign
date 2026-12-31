@@ -83,17 +83,16 @@ func (b *Sealer) Seal(ctx context.Context, docID string) error {
 	return b.publish(ctx, evidence.Document, sealed, facts)
 }
 
-// Document is the pages of the form in their order, without answers and signatures. All of it is in memory.
-func Document(ctx context.Context, store *files.Store, e *engine.Engine, orgID string, form docform.Form) ([]byte, error) {
+// Document is the pages of the form in their order with these values on them, drawn as in the finished
+// file. All of it is in memory.
+func Document(ctx context.Context, store *files.Store, e *engine.Engine, orgID string, form docform.Form, values map[string]any) ([]byte, error) {
 	pages, err := readPages(ctx, store, orgID, form)
 	if err != nil {
 		return nil, err
 	}
-	inOrder := make([][]byte, len(form.Pages))
-	for i, p := range form.Pages {
-		inOrder[i] = pages[p.ID]
-	}
-	return page.Append(ctx, e, inOrder...)
+	// Characters that the font does not have are frames here too, Seal reports them.
+	pdf, _, err := overlay.Render(ctx, e, overlay.Input{Form: form, Pages: pages, Values: values})
+	return pdf, err
 }
 
 // readPages reads the files of the pages by the id of the page. The hash in the form decides, because the

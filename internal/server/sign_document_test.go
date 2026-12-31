@@ -1,12 +1,66 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
+
+// The values that the sender wrote into the form are a part of what the signer agrees to.
+func TestSignDocument_ValuesOfTheSender(t *testing.T) {
+	useDataDir(t)
+	app := newAccessApp(t)
+	o := newOffice(t, app, "ann", "bob")
+	field := func(id, role, value, more string, y float64) string {
+		return fmt.Sprintf(`{"id":%q,"submitter_id":%q,"name":%q,"type":"text","readonly":true,"default_value":%q,%s
+			"areas":[{"attachment_id":"PAGE","page":0,"x":0.5,"y":%g,"w":0.4,"h":0.05}]}`, id, role, id, value, more, y)
+	}
+	fields := "[" + strings.Join([]string{
+		field("price", "ann", "PRICEFORANN", "", 0.1),
+		field("terms", "bob", "TERMSFORBOB", "", 0.2),
+		field("note", "ann", "HIDDENNOTE", `"condition_groups":[{"logic":"AND","action":"show",
+			"conditions":[{"field_id":"field-ann","operator":"equals","value":"SHOWNOTE"}]}],`, 0.3),
+		field("day", "ann", "{{date}}", "", 0.4),
+	}, ",") + "]"
+	o.exec(t, `UPDATE template SET fields = fields || replace($2, 'PAGE', schema -> 0 ->> 'attachment_id')::jsonb WHERE id = $1`,
+		o.template, fields)
+	p := o.newPaper(t, o.owner, o.template, true, linkSigner("ann", ""), linkSigner("bob", ""))
+	ann, bob := o.token(t, o.owner, p, 0), o.token(t, o.owner, p, 1)
+
+	assertValues := func(step, token string, noteShown bool) {
+		t.Helper()
+		got := o.signer(t, token, http.MethodGet, "/document", "")
+		if got.status != http.StatusOK {
+			t.Fatalf("%s: %d %s, want a PDF", step, got.status, got.body)
+		}
+		text := testpdf.Text(t, []byte(got.body))
+		if !strings.Contains(text, "PRICEFORANN") || !strings.Contains(text, "TERMSFORBOB") {
+			t.Errorf("%s: text = %q, want the values of the sender for both roles", step, text)
+		}
+		if strings.Contains(text, "HIDDENNOTE") != noteShown {
+			t.Errorf("%s: text = %q, want the conditional value shown: %t", step, text, noteShown)
+		}
+		for _, answer := range []string{"SHOWNOTE", "Answer of ann", "{{date}}"} {
+			if strings.Contains(text, answer) {
+				t.Errorf("%s: the document has %q", step, answer)
+			}
+		}
+		// The date of signing is not known before the signing.
+		if regexp.MustCompile(`\d\d/\d\d/\d{4}`).MatchString(text) {
+			t.Errorf("%s: text = %q, want no date of signing", step, text)
+		}
+	}
+
+	assertValues("no draft", ann, false)
+	o.assertSigner(t, "draft of ann", ann, http.MethodPut, "/draft", `{"values":{"field-ann":"SHOWNOTE"}}`, http.StatusOK, "")
+	assertValues("the draft shows the field", ann, true)
+	o.signPaper(t, ann, "ann") // the answer is not SHOWNOTE
+	assertValues("for bob", bob, false)
+}
 
 // The signer can read the whole document before they sign. It has nothing that anybody has typed.
 func TestSignDocument_PagesWithoutAnswers(t *testing.T) {
