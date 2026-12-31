@@ -803,7 +803,9 @@
       "unconfirmed": "Non confirmé",
       "unconfirmedHint": "Le signataire est reconnu, mais il a été impossible de savoir si le certificat a été révoqué.",
       "valid": "Valide",
-      "validHint": "Le fichier n’a pas été modifié et tous les signataires sont reconnus."
+      "validHint": "Le fichier n’a pas été modifié et tous les signataires sont reconnus.",
+      "expired": "Certificat expiré",
+      "expiredHint": "Le fichier n’a pas été modifié, mais un certificat d’une signature a expiré, et rien ne prouve que le fichier a été signé avant cette date."
     },
     "state": {
       "sent": "Envoyé à la signature, pas encore terminé",

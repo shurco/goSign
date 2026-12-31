@@ -803,7 +803,9 @@
       "unconfirmed": "Sin confirmar",
       "unconfirmedHint": "El firmante es de confianza, pero no se pudo saber si el certificado fue revocado.",
       "valid": "Válido",
-      "validHint": "El archivo no ha cambiado y todos los firmantes son de confianza."
+      "validHint": "El archivo no ha cambiado y todos los firmantes son de confianza.",
+      "expired": "Certificado caducado",
+      "expiredHint": "El archivo no ha cambiado, pero un certificado de una firma ha caducado, y nada demuestra que el archivo se firmara antes."
     },
     "state": {
       "sent": "Enviado para firmar, aún sin completar",

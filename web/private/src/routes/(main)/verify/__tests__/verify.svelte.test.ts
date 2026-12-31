@@ -91,6 +91,8 @@ it.each(Object.keys(SUPPORTED_LOCALES))("has the texts of every status in %s", (
   }
   expect(verify.addedToPage).toContain("{page}");
   expect(verify.expired).toContain("{date}");
+  expect(verify.status.expired).toBeTruthy();
+  expect(verify.status.expiredHint).toBeTruthy();
   expect(verify.addedLater).toBeTruthy();
   expect(verify.otherPrograms).toBeTruthy();
 });
@@ -183,6 +185,29 @@ describe("a file", () => {
 
     expect(text()).toContain(t("verify.expired", { date: d(at, "long") }));
     expect(document.querySelector('[role="status"]')!.className).toContain("yellow");
+  });
+
+  const expired = { ...signature, trust: "failed", expired_at: "2026-06-01T12:00:00Z" } as const;
+  const stranger = { ...signature, trust: "failed" } as const;
+
+  it.each([
+    ["one expired", [expired], "expired"],
+    ["an expired one next to a trusted one", [signature, expired], "expired"],
+    ["an expired seal of this server", [{ ...expired, issued_here: true }], "expired"],
+    ["an expired one next to a stranger", [expired, stranger], "untrusted"]
+  ] as const)("says in the title why it is not trusted: %s", async (_, signatures, key) => {
+    await check("untrusted", [...signatures]);
+
+    const box = document.querySelector('[role="status"]')!;
+    expect(box.querySelector("strong")!.textContent).toBe(t(`verify.status.${key}`));
+    expect(box.querySelector("p")!.textContent).toBe(t(`verify.status.${key}Hint`));
+    expect(box.className).toContain("yellow");
+  });
+
+  it("keeps the title of a worse status", async () => {
+    await check("modified", [expired]);
+
+    expect(document.querySelector("strong")!.textContent).toBe(t("verify.status.modified"));
   });
 
   it("says nothing about expiry without it", async () => {

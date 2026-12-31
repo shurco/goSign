@@ -20,6 +20,13 @@
       report.signatures.some((s) => s.issued_here) &&
       report.signatures.every((s) => s.trust === "passed" || s.issued_here)
   );
+  // The authority of these is known, so "no trusted authority knows who signed" would be wrong.
+  const expired = $derived(
+    report.status === "untrusted" &&
+      report.signatures.some((s) => s.expired_at) &&
+      report.signatures.every((s) => s.trust === "passed" || s.expired_at)
+  );
+  const title = $derived(expired ? "expired" : report.status);
   const addedLater = $derived(report.signatures.some((s) => s.added_to_page));
   const color = $derived(colors[report.status === "valid" && addedLater ? "unconfirmed" : report.status]);
   // The check knows the bytes. That all programs draw the same from them is only sure for our own files.
@@ -27,8 +34,8 @@
 </script>
 
 <div role="status" class="rounded border-s-4 p-4 {color}">
-  <strong class="block font-medium">{t(`verify.status.${report.status}`)}</strong>
-  <p class="mt-2 text-sm">{ownSeal ? t("verify.issuedHere") : t(`verify.status.${report.status}Hint`)}</p>
+  <strong class="block font-medium">{t(`verify.status.${title}`)}</strong>
+  <p class="mt-2 text-sm">{ownSeal && !expired ? t("verify.issuedHere") : t(`verify.status.${title}Hint`)}</p>
   {#if addedLater}
     <p class="mt-2 text-sm font-medium text-yellow-900">{t("verify.addedLater")}</p>
   {/if}

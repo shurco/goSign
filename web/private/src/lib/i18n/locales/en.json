@@ -803,7 +803,9 @@
       "unconfirmed": "Not confirmed",
       "unconfirmedHint": "The signer is trusted, but nobody could tell whether the certificate was revoked.",
       "valid": "Valid",
-      "validHint": "The file is unchanged and every signer is trusted."
+      "validHint": "The file is unchanged and every signer is trusted.",
+      "expired": "Certificate expired",
+      "expiredHint": "The file is unchanged, but a certificate of a signature has expired, and nothing proves that the file was signed before that."
     },
     "state": {
       "sent": "Sent for signing, not completed yet",
