@@ -426,7 +426,7 @@ These answers changed:
 | Request | Change |
 | --- | --- |
 | Any object of another organization | 404. A role that is too low gets 403 |
-| `GET /v1/users/me` | Has `user`, `organization` and `server_admin` instead of one flat object |
+| `GET /v1/users/me` | Has `user`, `organization`, `server_admin` and `mail_ready` instead of one flat object |
 | Organizations | Have no `owner_id`. The owners are the members with the role `owner` |
 | Invitations | Have no `token`. Only the email has it |
 | API keys, webhooks | `account_id` is now `organization_id` |

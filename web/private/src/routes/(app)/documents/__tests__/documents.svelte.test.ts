@@ -169,13 +169,13 @@ it("reminds by a swipe, and takes it back before anything is sent", async () => 
   expect(button("Remind").disabled).toBe(false);
 });
 
-it("only asks by a swipe along a draft, and sends nothing", async () => {
+it("only opens the send page by a swipe along a draft, and sends nothing", async () => {
   serve(() => list([item("a", { status: "draft" })]));
   await open();
 
   await swipe();
 
-  expect(document.querySelector("dialog")?.open).toBe(true);
+  expect(goto).toHaveBeenCalledExactlyOnceWith("/documents/new?draft=a");
   expect(apiPost).not.toHaveBeenCalled();
 });
 
@@ -197,50 +197,12 @@ it("opens the document by a swipe when it waits for the user, and signs nothing"
   expect(assign).toHaveBeenCalledExactlyOnceWith("/s/abc");
 });
 
-it("repeats a declined document as a new draft with the same people", async () => {
-  const signer = { role_id: "r1", name: "Ann", email: "a@b.c", phone: "", delivery: "email", position: 1 };
-  serve((path) =>
-    path === "/documents/a"
-      ? ({
-          data: { template_id: "t1", title: "Lease", message: "", locale: "en", signers: [{ ...signer, id: "x" }] }
-        } as never)
-      : list([item("a", { status: "declined" })])
-  );
-  apiPost.mockResolvedValue({ data: {} });
+it("leads to the send page from a draft and from a closed document", async () => {
+  serve(() => list([item("a", { status: "declined" }), item("b", { status: "draft" })]));
   await open();
 
-  button("Repeat").click();
-  await settle();
-
-  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/documents", {
-    template_id: "t1",
-    title: "Lease",
-    message: "",
-    locale: "en",
-    signers: [signer]
-  });
-});
-
-it("repeats the form that was sent, not its template, which may be deleted or changed", async () => {
-  const form = { title: "Lease", roles: [{ id: "r1", name: "Tenant" }] };
-  serve((path) =>
-    path === "/documents/a"
-      ? ({ data: { template_id: "t1", form, title: "Lease", message: "", locale: "en", signers: [] } } as never)
-      : list([item("a", { status: "declined" })])
-  );
-  apiPost.mockResolvedValue({ data: {} });
-  await open();
-
-  button("Repeat").click();
-  await settle();
-
-  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/documents", {
-    form,
-    title: "Lease",
-    message: "",
-    locale: "en",
-    signers: []
-  });
+  expect(document.querySelector('a[href="/documents/new?from=a"]')?.textContent?.trim()).toBe("Repeat");
+  expect(document.querySelector('a[href="/documents/new?draft=b"]')?.textContent?.trim()).toBe("Finish");
 });
 
 it("links to the numbers and events", async () => {

@@ -10,13 +10,13 @@ export const RETRY_MS = [2000, 5000, 15_000, 30_000];
 export type SaveState =
   "saved" | "pending" | "offline" | "waiting" | "denied" | "expired" | "conflict" | "invalid" | "failed";
 
-export interface Saving {
+export interface Saving<T = Form> {
   /** The form as it is now */
-  form: () => Form;
+  form: () => T;
   revision: number;
   /** Resolves with the new revision */
-  write: (form: Form, revision: number) => Promise<number>;
-  keep: (form: Form, revision: number) => void;
+  write: (form: T, revision: number) => Promise<number>;
+  keep: (form: T, revision: number) => void;
   drop: () => void;
 }
 
@@ -38,7 +38,8 @@ function stateOf(error: unknown): SaveState {
   return states[error.status] ?? "failed";
 }
 
-export function createAutosave({ form, revision, write, keep, drop }: Saving) {
+/** The editor saves its form with this, the send page its draft. */
+export function createAutosave<T = Form>({ form, revision, write, keep, drop }: Saving<T>) {
   let state = $state<SaveState>("saved");
   /** Time of the last write, in ms */
   let savedAt = $state(0);
@@ -65,7 +66,7 @@ export function createAutosave({ form, revision, write, keep, drop }: Saving) {
     longest ??= setTimeout(send, LONGEST_MS);
   }
 
-  function succeeded(sent: Form, next: number): void {
+  function succeeded(sent: T, next: number): void {
     revision = next;
     saved = sent;
     savedAt = Date.now();
@@ -112,7 +113,7 @@ export function createAutosave({ form, revision, write, keep, drop }: Saving) {
       .catch((error) => {
         flight = null;
         if (run === generation) {
-          console.error("Failed to save the template:", error);
+          console.error("Failed to save:", error);
           failed(error);
         }
         return false;
@@ -169,7 +170,7 @@ export function createAutosave({ form, revision, write, keep, drop }: Saving) {
       return true;
     },
     /** A form from the server, or a revision that unsaved changes were made on. */
-    reset(next: Form, nextRevision: number): void {
+    reset(next: T, nextRevision: number): void {
       generation++;
       stop();
       saved = next;

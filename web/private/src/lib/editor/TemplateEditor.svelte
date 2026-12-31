@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
+  import { page as route } from "$app/state";
   import { MediaQuery } from "svelte/reactivity";
   import { t } from "@/i18n/index.svelte";
   import PdfDrop from "@/components/templates/PdfDrop.svelte";
@@ -54,6 +55,14 @@
   const context = { editor, screen, placing, ratio };
   const settings = $derived(form.fields.find((field) => field.id === screen.settings));
 
+  // The send page sends here to the field that the server has refused
+  const wanted = route.url.searchParams.get("field");
+  if (wanted && editor.form.fields.some((field) => field.id === wanted)) {
+    editor.select([wanted]);
+    editor.show({ fieldId: wanted });
+    screen.settings = wanted;
+  }
+
   const phone = new MediaQuery("max-width: 767.98px");
   $effect.pre(() => {
     screen.narrow = phone.current;
@@ -84,7 +93,7 @@
   /** Sending waits for the changes. If they are not written, the header tells why. */
   async function send(): Promise<void> {
     if (await autosave.flush()) {
-      await goto(`/submissions?template=${id}`);
+      await goto(`/documents/new?template=${id}`);
     }
   }
 </script>

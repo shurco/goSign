@@ -112,7 +112,7 @@ afterEach(() => {
 });
 
 const WRITER = {
-  draft: ["Send"],
+  draft: ["Finish"],
   sent: ["Remind", "Link", "Revoke"],
   completed: ["Download PDF", "Link", "Verify"],
   declined: ["Repeat"],

@@ -462,6 +462,10 @@ export interface Profile {
   user: ProfileUser;
   organization: ProfileOrganization;
   server_admin: boolean;
+  /**
+   * MailReady is false while the server cannot send emails: the sender passes the links on.
+   */
+  mail_ready: boolean;
 }
 /**
  * ProfileUser is the person of a profile
@@ -481,6 +485,7 @@ export interface ProfileOrganization {
   name: string;
   role: OrganizationRole; // of the user
   personal: boolean; // the personal one of the user
+  timezone: string; // a deadline ends with the day there
 }
 
 //////////

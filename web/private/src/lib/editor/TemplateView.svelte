@@ -40,7 +40,7 @@
     <span class="wide"><ZoomControl {screen} /></span>
     {#if currentUser.canCreate}
       <Button kind="small" href="/templates/{id}/edit">{t("common.edit")}</Button>
-      <Button onclick={() => goto(`/submissions?template=${id}`)}>{t("shell.send")}</Button>
+      <Button onclick={() => goto(`/documents/new?template=${id}`)}>{t("shell.send")}</Button>
     {/if}
   </header>
   <div class="body">

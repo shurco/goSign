@@ -13,6 +13,8 @@ type Profile struct {
 	User         ProfileUser         `json:"user"`
 	Organization ProfileOrganization `json:"organization"`
 	ServerAdmin  bool                `json:"server_admin"`
+	// MailReady is false while the server cannot send emails: the sender passes the links on.
+	MailReady bool `json:"mail_ready"`
 }
 
 // ProfileUser is the person of a profile
@@ -30,6 +32,7 @@ type ProfileOrganization struct {
 	Name     string           `json:"name"`
 	Role     OrganizationRole `json:"role"`     // of the user
 	Personal bool             `json:"personal"` // the personal one of the user
+	Timezone string           `json:"timezone"` // a deadline ends with the day there
 }
 
 // UpdateProfile represents a change of the own profile: a missing field stays as it is
