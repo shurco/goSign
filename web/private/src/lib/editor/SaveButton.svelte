@@ -6,8 +6,8 @@
 
   let { autosave }: { autosave: Autosave } = $props();
 
-  const saved = $derived(!autosave.writing && autosave.state === "saved");
-  const label = $derived(autosave.writing ? "layout.save.pending" : saved ? "common.saved" : "common.save");
+  // What has become of the changes is said by SaveStatus beside it, once
+  const idle = $derived(autosave.writing || autosave.state === "saved");
 </script>
 
-<Button kind="small" disabled={autosave.writing || saved} onclick={autosave.save}>{t(label)}</Button>
+<Button kind="small" disabled={idle} onclick={autosave.save}>{t("common.save")}</Button>
