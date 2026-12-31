@@ -3,7 +3,8 @@
 // The library pdfsign checks the hash, the signature and the certificates. It does not find every
 // change of what a reader sees, so the rest is checked here: the bytes that a signature covers, and the
 // revisions after it. Every doubt means that the file is modified. A mistake in the other direction
-// would show a forged file as good.
+// would show a forged file as good. A signature of an algorithm that nothing here has is unverified,
+// which is no good answer either.
 package verify
 
 import (
@@ -183,7 +184,11 @@ func (s *source) report(o Options) (*Report, error) {
 	for _, signature := range present {
 		checked := s.signature(signature, o)
 		checked.Coverage = CheckFailed
-		if intact && checked.Integrity == CheckPassed {
+		switch {
+		case !intact || checked.Integrity == CheckFailed:
+		case checked.Integrity == CheckUnknown && !hasRange(signature):
+			checked.Coverage = CheckUnknown
+		default:
 			fields, err := s.changes(signature, reader, o.Engine)
 			switch {
 			case err == nil:

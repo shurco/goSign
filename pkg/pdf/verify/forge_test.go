@@ -68,6 +68,7 @@ type field struct {
 	rect  string // the whole page without it; ZERO, WIDTH and HEIGHT are the numbers of objects with these values
 	pages int    // that show the field, 1 without it
 	form  string // further entries of /AcroForm
+	more  string // further entries of the signature dictionary
 }
 
 // signWith adds the field and its signature in one update. The field shows a red page.
@@ -91,8 +92,8 @@ func signWith(t *testing.T, file []byte, by signer, f field) []byte {
 	objects := map[uint32]string{
 		number: fmt.Sprintf("<< /Type /Annot /Subtype /Widget /FT /Sig /T (Cover) /F 4 /Rect %s /AP << /N %d 0 R >> /V %d 0 R >>", f.rect, look, signature),
 		look:   testpdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 612 792]", "1 0 0 rg 0 0 612 792 re f"),
-		signature: fmt.Sprintf("<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /%s /ByteRange [0 1111111111 2222222222 3333333333] /Contents <%s> >>",
-			by.subFilter, strings.Repeat("0", room)),
+		signature: fmt.Sprintf("<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /%s /ByteRange [0 1111111111 2222222222 3333333333] /Contents <%s> %s >>",
+			by.subFilter, strings.Repeat("0", room), f.more),
 		zero: "0", width: "612", height: "792",
 		root.GetPtr().GetID(): strings.TrimSuffix(testpdf.Dictionary(root, "AcroForm"), ">>") +
 			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%d 0 R %d 0 R] %s >> >>", old, number, f.form),

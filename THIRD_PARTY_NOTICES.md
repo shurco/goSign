@@ -76,7 +76,8 @@ text is in `third_party/pkcs7/LICENSE` and in `licenses/pkcs7.txt`.
 
 The copy is in `third_party/pkcs7/`, without the `.github` directory. It differs from the
 original in two points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
-parameters, with the two calls in `verify.go`, and `ber.go` exports `BER2DER`.
+parameters, with the two calls in `verify.go`, and tells with `Algorithms` which ones it can
+check, and `ber.go` exports `BER2DER`.
 
 ## Tabler Icons
 

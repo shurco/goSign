@@ -156,7 +156,8 @@ func (b *Sealer) check(ctx context.Context, sealed []byte, pages int, o sign.Opt
 		return signing.Sealed{}, fmt.Errorf("sealing: check the finished file: %w", err)
 	}
 	want := signing.Sealed{SHA256: report.SHA256, Fingerprint: fingerprint(o.Cert), Level: sign.Level(o)}
-	if report.Status == verify.StatusUnsigned || report.Status == verify.StatusModified || report.Pages != pages || len(report.Signatures) != 1 {
+	if report.Status == verify.StatusUnsigned || report.Status == verify.StatusModified ||
+		report.Status == verify.StatusUnverified || report.Pages != pages || len(report.Signatures) != 1 {
 		return signing.Sealed{}, fmt.Errorf("sealing: the finished file is %s and has %d pages and %d signatures, want %d pages and one signature",
 			report.Status, report.Pages, len(report.Signatures), pages)
 	}

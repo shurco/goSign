@@ -3,11 +3,9 @@ package verify
 import (
 	"bytes"
 	"crypto"
-	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
-	"encoding/hex"
 	"slices"
 
 	"github.com/digitorus/pdf"
@@ -24,10 +22,19 @@ const levelTimestamp = "timestamp"
 
 // signature checks everything but the coverage.
 func (s *source) signature(v pdf.Value, o Options) Signature {
+	if result, ok := s.verified(v, o); ok {
+		return result
+	}
+	return s.claimed(v)
+}
+
+// verified checks a signature with the library. It is false if the library cannot confirm that the
+// signature belongs to the bytes that it covers.
+func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
 	result := Signature{Integrity: CheckFailed, Trust: CheckUnknown, Revocation: CheckUnknown}
 	end, err := covered(s.data, v)
 	if err != nil {
-		return result
+		return result, false
 	}
 	// Without requests: the library makes them for untrusted certificates too, and none if the signature
 	// brings an answer of its own. Only the bytes that it covers: whether the later ones were allowed is
@@ -35,19 +42,19 @@ func (s *source) signature(v pdf.Value, o Options) Signature {
 	options := pdfsign.VerifyOptions{TrustedRoots: o.Roots, AtTime: o.Now, ValidateTimestampCertificates: true}
 	signer, err := pdfsign.VerifySignature(v, s.meter(end), int64(end), &options)
 	if err != nil || !signer.ValidSignature || len(signer.Certificates) == 0 {
-		return result
+		return result, false
 	}
 	contents := []byte(v.Key("Contents").RawString())
 	cert := signer.Certificates[0].Certificate
 	message, err := pkcs7.Parse(contents)
 	if err != nil || !names(message, cert) {
-		return result
+		return result, false
 	}
 
 	result.Integrity = CheckPassed
-	result.Signer, result.Issuer = displayName(cert.Subject), displayName(cert.Issuer)
-	fingerprint := sha256.Sum256(cert.Raw)
-	result.Fingerprint = hex.EncodeToString(fingerprint[:])
+	if read, ok := readCertificate(cert.Raw); ok {
+		result.describe(read, signer.Name) // of the dictionary as it was signed
+	}
 	result.SignedAt = signer.SignatureTime
 	if signer.TimestampTrusted {
 		result.TimestampAt = &signer.TimeStamp.Time
@@ -67,19 +74,12 @@ func (s *source) signature(v pdf.Value, o Options) Signature {
 	result.Trust = CheckFailed
 	chain := chainOf(signer, o, result.TimestampAt)
 	if len(chain) == 0 || !mayDoThis || isWeak(message, signer, result.Level == levelTimestamp) {
-		return result
+		return result, true
 	}
 	result.Trust = CheckPassed
 	// Only now: the certificate tells the addresses, and anybody can write a certificate.
 	result.Revocation = s.revocation(signer, chain, o, result.TimestampAt)
-	return result
-}
-
-func displayName(name pkix.Name) string {
-	if name.CommonName != "" || len(name.Organization) == 0 {
-		return name.CommonName
-	}
-	return name.Organization[0]
+	return result, true
 }
 
 // The attributes of a signature that name its certificate (RFC 5035).
