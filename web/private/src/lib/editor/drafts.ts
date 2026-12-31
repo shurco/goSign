@@ -11,6 +11,26 @@ export interface Draft {
   at: number;
 }
 
+/** One text for a form, however the browser and the server have written it. */
+function canonical(form: Form): string {
+  return JSON.stringify({ ...form, title: form.title.trim(), timezone: "" }, (key, value: unknown) => {
+    // The server writes these two into every place
+    if ((key === "option_id" && value === "") || (key === "cells" && value === 0)) {
+      return undefined;
+    }
+    // It keeps six digits of a coordinate
+    if (["x", "y", "w", "h"].includes(key) && typeof value === "number") {
+      return Math.round(value * 1e6) / 1e6;
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return value;
+    }
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+  });
+}
+
+export const sameForm = (a: Form, b: Form): boolean => canonical(a) === canonical(b);
+
 export function draftKey(organization: string, user: string, templateId: string): string {
   return `${PREFIX}${organization}:${user}:${templateId}`;
 }

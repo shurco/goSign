@@ -1,14 +1,49 @@
 // The template in this tab: saving, the copy in the browser and changes of somebody else.
 import { goto } from "$app/navigation";
 import { t } from "@/i18n/index.svelte";
+import { ApiError } from "@/services/api";
 import { sessionIds } from "@/utils/auth";
 import { loadTemplate, saveAsCopy, saveTemplate, type TemplateData } from "./api";
 import { createAutosave } from "./autosave.svelte";
-import { draftKey, readDraft, removeDraft, writeDraft, type Draft } from "./drafts";
+import { draftKey, readDraft, removeDraft, sameForm, writeDraft } from "./drafts";
+import type { Form } from "./form";
 import type { Editor } from "./state.svelte";
 
-function differs(draft: Draft, saved: TemplateData["content"]): boolean {
-  return JSON.stringify(draft.form) !== JSON.stringify(saved);
+/** The template as the editor holds it: its name is the title of the form. */
+const formOf = (template: TemplateData): Form => ({ ...template.content, title: template.name });
+
+/**
+ * Saves, and takes a refusal for a success if the server already has what this tab has sent: the answer
+ * to a write can be lost on the way back.
+ */
+function writer(id: string) {
+  let unanswered: Form[] = [];
+
+  async function write(form: Form, revision: number): Promise<number> {
+    try {
+      const next = await saveTemplate(id, form, revision);
+      unanswered = [];
+      return next;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409) {
+        unanswered.push(form);
+        throw error;
+      }
+      const server = await loadTemplate(id).catch(() => null);
+      if (server && sameForm(formOf(server), form)) {
+        unanswered = [];
+        return server.revision;
+      }
+      // An earlier write got through, and the newer changes go on top of it
+      if (server && unanswered.some((sent) => sameForm(formOf(server), sent))) {
+        unanswered = [];
+        return write(form, server.revision);
+      }
+      throw error;
+    }
+  }
+
+  return write;
 }
 
 export function createSession(template: TemplateData, editor: Editor) {
@@ -16,13 +51,17 @@ export function createSession(template: TemplateData, editor: Editor) {
   const { user, organization } = sessionIds();
   const key = draftKey(organization, user, id);
   const found = readDraft(key);
-  let offer = $state.raw(found && differs(found, editor.form) ? found : null);
+  const saved = found && sameForm(found.form, editor.form);
+  if (saved) {
+    removeDraft(key);
+  }
+  let offer = $state.raw(found && !saved ? found : null);
   let problem = $state("");
 
   const autosave = createAutosave({
     form: () => editor.form,
     revision: template.revision,
-    write: (form, revision) => saveTemplate(id, form, revision),
+    write: writer(id),
     // While an older copy waits for an answer, it is not written over
     keep: (form, revision) => offer || writeDraft(key, form, revision),
     drop: () => offer || removeDraft(key)
@@ -54,7 +93,7 @@ export function createSession(template: TemplateData, editor: Editor) {
       problem = "";
       try {
         const next = await loadTemplate(id);
-        editor.reset({ ...next.content, title: next.name });
+        editor.reset(formOf(next));
         autosave.reset(editor.form, next.revision);
         removeDraft(key);
       } catch (error) {
