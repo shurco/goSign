@@ -1,8 +1,8 @@
 // Commands over the places of fields on the pages.
-import type { Field, Form, Place } from "../form";
+import type { Field, Place } from "../form";
 import { clampRect, defaultSize } from "../geometry";
 import { canBeUnplaced } from "./factory";
-import { mapFields, updateField, type Command } from "./fields";
+import { mapFields, updateField, withField, type Command } from "./fields";
 
 export const PLACE_LIMIT = 500;
 export const CELL_LIMIT = 40;
@@ -35,13 +35,6 @@ export const setPlaces =
       }
       return { ...field, places };
     });
-
-function withField(fieldId: string, change: (form: Form, field: Field) => Form): Command {
-  return (form) => {
-    const field = form.fields.find((candidate) => candidate.id === fieldId);
-    return field ? change(form, field) : form;
-  };
-}
 
 export const addPlaces = (fieldId: string, added: Place[]): Command =>
   withField(fieldId, (form, field) =>

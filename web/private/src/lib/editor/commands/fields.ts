@@ -14,6 +14,14 @@ export function mapFields(form: Form, change: (field: Field) => Field): Form {
 /** The server saves no more. */
 export const FIELD_LIMIT = 500;
 
+/** A command about one field of the form. Without such a field it changes nothing. */
+export function withField(fieldId: string, change: (form: Form, field: Field) => Form): Command {
+  return (form) => {
+    const field = form.fields.find((candidate) => candidate.id === fieldId);
+    return field ? change(form, field) : form;
+  };
+}
+
 export const addFields =
   (added: Field[]): Command =>
   (form) =>
