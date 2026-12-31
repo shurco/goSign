@@ -1029,5 +1029,28 @@
       "expired": "Caducado",
       "voided": "Retirado por el remitente"
     }
+  },
+  "layout": {
+    "types": {
+      "text": "Texto",
+      "number": "Número",
+      "signature": "Firma",
+      "initials": "Iniciales",
+      "date": "Fecha",
+      "image": "Imagen",
+      "file": "Archivo",
+      "checkbox": "Casilla",
+      "radio": "Uno de",
+      "select": "Lista",
+      "multiple": "Varios",
+      "cells": "Celdas",
+      "stamp": "Sello",
+      "phone": "Teléfono"
+    },
+    "signerNumber": "Firmante {number}",
+    "options": {
+      "yes": "Sí",
+      "no": "No"
+    }
   }
 }

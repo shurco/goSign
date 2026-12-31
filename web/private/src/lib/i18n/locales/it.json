@@ -1029,5 +1029,28 @@
       "expired": "Scaduto",
       "voided": "Ritirato dal mittente"
     }
+  },
+  "layout": {
+    "types": {
+      "text": "Testo",
+      "number": "Numero",
+      "signature": "Firma",
+      "initials": "Iniziali",
+      "date": "Data",
+      "image": "Immagine",
+      "file": "File",
+      "checkbox": "Casella",
+      "radio": "Uno tra",
+      "select": "Elenco",
+      "multiple": "Più scelte",
+      "cells": "Celle",
+      "stamp": "Timbro",
+      "phone": "Telefono"
+    },
+    "signerNumber": "Firmatario {number}",
+    "options": {
+      "yes": "Sì",
+      "no": "No"
+    }
   }
 }

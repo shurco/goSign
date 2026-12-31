@@ -1029,5 +1029,28 @@
       "expired": "Expiré",
       "voided": "Retiré par l’expéditeur"
     }
+  },
+  "layout": {
+    "types": {
+      "text": "Texte",
+      "number": "Nombre",
+      "signature": "Signature",
+      "initials": "Paraphe",
+      "date": "Date",
+      "image": "Image",
+      "file": "Fichier",
+      "checkbox": "Case à cocher",
+      "radio": "Un parmi",
+      "select": "Liste",
+      "multiple": "Plusieurs",
+      "cells": "Cases",
+      "stamp": "Tampon",
+      "phone": "Téléphone"
+    },
+    "signerNumber": "Signataire {number}",
+    "options": {
+      "yes": "Oui",
+      "no": "Non"
+    }
   }
 }

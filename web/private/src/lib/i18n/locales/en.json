@@ -1017,5 +1017,28 @@
       "expired": "Expired",
       "voided": "Withdrawn by the sender"
     }
+  },
+  "layout": {
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "signature": "Signature",
+      "initials": "Initials",
+      "date": "Date",
+      "image": "Picture",
+      "file": "File",
+      "checkbox": "Checkbox",
+      "radio": "One of",
+      "select": "List",
+      "multiple": "Several",
+      "cells": "Cells",
+      "stamp": "Stamp",
+      "phone": "Phone"
+    },
+    "signerNumber": "Signer {number}",
+    "options": {
+      "yes": "Yes",
+      "no": "No"
+    }
   }
 }
