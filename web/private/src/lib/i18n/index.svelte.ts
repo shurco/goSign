@@ -17,13 +17,20 @@ export type Locale = keyof typeof SUPPORTED_LOCALES;
 
 type MessageTree = { [key: string]: string | MessageTree };
 
+/** The language kept by the cabinet. A blocked storage throws on any access, also on `typeof`. */
+function storedLocale(): string | null {
+  try {
+    return localStorage.getItem("locale");
+  } catch {
+    return null;
+  }
+}
+
 // Auto-detect user locale
 function detectLocale(): Locale {
-  if (typeof localStorage !== "undefined") {
-    const stored = localStorage.getItem("locale");
-    if (stored && stored in SUPPORTED_LOCALES) {
-      return stored as Locale;
-    }
+  const stored = storedLocale();
+  if (stored && stored in SUPPORTED_LOCALES) {
+    return stored as Locale;
   }
 
   if (typeof navigator !== "undefined") {
@@ -61,8 +68,10 @@ export function showLocale(locale: Locale): void {
 
 export function setLocale(locale: Locale): void {
   showLocale(locale);
-  if (typeof localStorage !== "undefined") {
+  try {
     localStorage.setItem("locale", locale);
+  } catch {
+    // No storage: the choice lasts as long as the page
   }
 }
 

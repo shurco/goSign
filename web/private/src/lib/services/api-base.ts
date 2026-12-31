@@ -38,7 +38,7 @@ export function fileUrl(path: string): string {
 }
 
 /** API sub-paths that never require authentication. */
-const PUBLIC_PREFIXES = ["/auth/", "/public/", "/verify/", "/invitations/"];
+const PUBLIC_PREFIXES = ["/auth/", "/verify/", "/invitations/", "/sign/"];
 
 function basePathname(): string {
   if (API_BASE_URL.startsWith("http://") || API_BASE_URL.startsWith("https://")) {

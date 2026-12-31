@@ -18,15 +18,17 @@ type File struct {
 	Size                                    int64
 	MIME                                    string
 	Width, Height                           float64 // points of a page, pixels of a picture
-	CreatedAt                               time.Time
+	// SignerID, FieldID and Name are only those of a file that a signer has attached.
+	SignerID, FieldID, Name string
+	CreatedAt               time.Time
 }
 
-const fileColumns = `id, organization_id, kind, COALESCE(parent_id::text, ''), backend, storage_key, sha256, size, mime, width, height, created_at`
+const fileColumns = `id, organization_id, kind, COALESCE(parent_id::text, ''), backend, storage_key, sha256, size, mime, width, height, COALESCE(signer_id::text, ''), field_id, name, created_at`
 
 // scanFile reads a row with fileColumns.
 func scanFile(row pgx.Row) (File, error) {
 	var f File
-	err := row.Scan(&f.ID, &f.OrgID, &f.Kind, &f.ParentID, &f.Backend, &f.Key, &f.SHA256, &f.Size, &f.MIME, &f.Width, &f.Height, &f.CreatedAt)
+	err := row.Scan(&f.ID, &f.OrgID, &f.Kind, &f.ParentID, &f.Backend, &f.Key, &f.SHA256, &f.Size, &f.MIME, &f.Width, &f.Height, &f.SignerID, &f.FieldID, &f.Name, &f.CreatedAt)
 	return f, err
 }
 
@@ -43,9 +45,9 @@ func NewFileQueries(q Querier) *FileQueries {
 // AddFile adds the row of a file to the organization.
 func (q *FileQueries) AddFile(ctx context.Context, orgID string, f File) error {
 	_, err := q.q.Exec(ctx, `
-		INSERT INTO file (id, organization_id, kind, parent_id, backend, storage_key, sha256, size, mime, width, height)
-		VALUES ($1, $2, $3, NULLIF($4, '')::uuid, $5, $6, $7, $8, $9, $10, $11)
-	`, f.ID, orgID, f.Kind, f.ParentID, f.Backend, f.Key, f.SHA256, f.Size, f.MIME, f.Width, f.Height)
+		INSERT INTO file (id, organization_id, kind, parent_id, backend, storage_key, sha256, size, mime, width, height, signer_id, field_id, name)
+		VALUES ($1, $2, $3, NULLIF($4, '')::uuid, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, '')::uuid, $13, $14)
+	`, f.ID, orgID, f.Kind, f.ParentID, f.Backend, f.Key, f.SHA256, f.Size, f.MIME, f.Width, f.Height, f.SignerID, f.FieldID, f.Name)
 	return err
 }
 

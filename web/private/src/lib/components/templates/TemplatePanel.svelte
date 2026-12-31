@@ -93,7 +93,7 @@
 
     <div class="actions">
       {#if canCreate}
-        <Button href="/submissions?template={template.id}">{t("library.send")}</Button>
+        <Button href="/documents/new?template={template.id}">{t("library.send")}</Button>
         <Button kind="small" href="/templates/{template.id}/edit">{t("library.editor")}</Button>
       {/if}
       <Button kind="small" href="/templates/{template.id}/view" target="_blank">{t("library.view")}</Button>

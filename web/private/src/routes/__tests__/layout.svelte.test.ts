@@ -14,7 +14,6 @@ vi.mock("$app/navigation", () => ({
   afterNavigate: vi.fn(),
   onNavigate: (callback: typeof navigate) => (navigate = callback)
 }));
-vi.mock("virtual:svg-icons-register", () => ({}));
 
 const go = (from: string, to: string) => navigate({ from: { route: { id: from } }, to: { route: { id: to } } });
 

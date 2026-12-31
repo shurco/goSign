@@ -31,7 +31,7 @@ RUN apk add --no-cache ca-certificates tzdata && \
 WORKDIR /app
 
 COPY --from=builder /out/gosign-server /app/gosign-server
-COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt /usr/share/licenses/gosign/
+COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt internal/assets/fonts/OFL-*.txt /usr/share/licenses/gosign/
 COPY licenses /usr/share/licenses/gosign/third-party
 
 # Volume mount points must exist here: Docker copies their owner into a new

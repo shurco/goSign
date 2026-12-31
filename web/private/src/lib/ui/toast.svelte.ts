@@ -22,6 +22,8 @@ export interface Deferred {
 interface Notice {
   message: string;
   error: boolean;
+  /** Where to see what the message is about */
+  link?: { label: string; href: string };
 }
 
 class Bar {
@@ -83,8 +85,9 @@ function show(notice: Notice, ms?: number): void {
 }
 
 /** Tells what has happened. With `keep` the message stays until the user closes it. */
-export function toast(message: string, { keep = false } = {}): void {
-  show({ message, error: false }, keep ? undefined : MESSAGE_MS);
+export function toast(message: string, { keep = false, link }: { keep?: boolean; link?: Notice["link"] } = {}): void {
+  // A link needs more time than words
+  show({ message, error: false, link }, keep ? undefined : link ? UNDO_MS : MESSAGE_MS);
 }
 
 /** Tells why something has failed. The message stays until the user closes it. */

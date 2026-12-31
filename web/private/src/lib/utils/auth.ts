@@ -1,3 +1,4 @@
+import { clearDrafts } from "@/editor/drafts";
 import { apiUrl, requiresAuth } from "@/services/api-base";
 
 let isRefreshing = false;
@@ -32,7 +33,8 @@ function isAuthPage(): boolean {
  * @param returnTo the page to come back to after signing in
  */
 function redirectToLogin(returnTo?: string): void {
-  if (isAuthPage()) {
+  // A page for anybody stays when its session ends by itself
+  if (isAuthPage() || /^\/verify(\?|$)/.test(returnTo ?? "")) {
     return;
   }
 
@@ -87,6 +89,12 @@ function isSameUser(token: string | null, otherToken: string | null): boolean {
 function identityOf(token: string | null): string | null {
   const { sub, org } = claimsOf(token);
   return sub ? `${sub} ${org}` : null;
+}
+
+/** The ids of the user and the organization of this session, "" without one. */
+export function sessionIds(): { user: string; organization: string } {
+  const { sub = "", org = "" } = claimsOf(localStorage.getItem("access_token"));
+  return { user: sub, organization: org };
 }
 
 /**
@@ -168,6 +176,7 @@ export async function logout(): Promise<void> {
   if (refreshToken) {
     revokeRefreshToken(refreshToken);
   }
+  clearDrafts();
   clearTokensAndRedirect();
 }
 

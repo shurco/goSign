@@ -67,7 +67,7 @@ func TestClientIP(t *testing.T) {
 			app := accessApp{App: newApp(d), pool: d.pool}
 			doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 
-			req := httptest.NewRequest(http.MethodPost, "/v1/public/sign/"+doc.Links[0].Slug+"/open", nil)
+			req := httptest.NewRequest(http.MethodPost, "/v1/sign/"+doc.Links[0].Slug+"/open", nil)
 			for _, line := range tt.headers {
 				req.Header.Add("X-Forwarded-For", line)
 			}

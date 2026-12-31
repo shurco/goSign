@@ -33,6 +33,7 @@ const (
 	CodeNotSent                 = "not_sent"
 	CodeAlreadySent             = "already_sent"
 	CodeDraftChanged            = "draft_changed"
+	CodeTemplateChanged         = "template_changed"
 	CodeCompleted               = "completed"
 	CodeDeclined                = "declined"
 	CodeExpired                 = "expired"

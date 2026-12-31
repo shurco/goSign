@@ -1,10 +1,7 @@
 import "vitest/config";
 import type { UserConfig } from "vite";
-import path from "node:path";
-import tailwindcss from "@tailwindcss/vite";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
-import { createSvgIconsPlugin } from "vite-plugin-svg-icons";
 
 type AppConfig = UserConfig & {
   test?: unknown;
@@ -25,11 +22,6 @@ const config: AppConfig = {
     }
   },
   plugins: [
-    tailwindcss(),
-    createSvgIconsPlugin({
-      iconDirs: [path.resolve(process.cwd(), "src/lib/assets/svg")],
-      symbolId: "icon-[dir]-[name]"
-    }),
     sveltekit({
       compilerOptions: {
         // Force runes mode for the project, except for libraries. Can be removed in svelte 6.

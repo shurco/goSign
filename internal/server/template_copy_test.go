@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -41,11 +42,11 @@ func (a accessApp) fileCount(t *testing.T) (count int) {
 	return count
 }
 
-func (a accessApp) copyTemplate(t *testing.T, sender auth, id string) models.Template {
+func (a accessApp) copyTemplate(t *testing.T, sender auth, id string) queries.StoredTemplate {
 	t.Helper()
 
 	got := a.send(t, sender, http.MethodPost, "/v1/templates/"+id+"/copy", `{"name":"Copy"}`)
-	var template models.Template
+	var template queries.StoredTemplate
 	if err := json.Unmarshal(got.Data, &template); err != nil || got.status != http.StatusCreated {
 		t.Fatalf("copy template: %d %s", got.status, got.body)
 	}
@@ -58,7 +59,7 @@ func (a accessApp) templateRow(t *testing.T, id string) string {
 
 	var row string
 	err := a.pool.QueryRow(t.Context(), `
-		SELECT (to_jsonb(t) - ARRAY['id', 'slug', 'name', 'created_at', 'updated_at', 'submitters'])::text
+		SELECT (to_jsonb(t) - ARRAY['id', 'slug', 'name', 'created_at', 'updated_at'])::text
 		FROM template t WHERE id = $1
 	`, id).Scan(&row)
 	if err != nil {
@@ -67,7 +68,7 @@ func (a accessApp) templateRow(t *testing.T, id string) string {
 	return row
 }
 
-// Both templates show the same pages, and a change of one schema does not change the other.
+// Both templates show the same pages, and a change of one form does not change the other.
 func TestCloneTemplate_SharedPages(t *testing.T) {
 	useFixtureFiles(t)
 	app := newAccessApp(t)
@@ -87,7 +88,7 @@ func TestCloneTemplate_SharedPages(t *testing.T) {
 	if copied.ID == original.ID || copied.Slug == original.Slug || copied.Name != "Copy" {
 		t.Errorf("copy = %s %s %q, want a new id, slug and name", copied.ID, copied.Slug, copied.Name)
 	}
-	if len(copied.Documents) != 3 || !reflect.DeepEqual(copied.Schema, original.Schema) || !reflect.DeepEqual(copied.Submitters, original.Submitters) {
+	if len(copied.Documents) != 3 || !reflect.DeepEqual(copied.Content.Pages, original.Content.Pages) || !reflect.DeepEqual(copied.Content.Roles, original.Content.Roles) {
 		t.Fatalf("copy = %+v, want the same 3 pages with previews and the same signers", copied)
 	}
 	if got := app.templateRow(t, copied.ID); got != row {
@@ -101,7 +102,7 @@ func TestCloneTemplate_SharedPages(t *testing.T) {
 	}
 
 	// Whatever happens to the copy, the original stays.
-	app.assert(t, admin, http.MethodPut, "/v1/templates/"+copied.ID, schemaBody(copied.Schema[1].AttachmentID), http.StatusOK, "")
+	app.save(t, admin, copied.ID, copied.Content.Pages[1].FileID)
 	app.assert(t, admin, http.MethodDelete, "/v1/templates/"+copied.ID, "", http.StatusOK, "")
 	after := app.template(t, admin, fixtureTemplate)
 	if app.templateRow(t, fixtureTemplate) != row || len(after.Documents) != 3 {
@@ -150,8 +151,8 @@ func TestCloneTemplate_AtOnceWithDelete(t *testing.T) {
 	for _, got := range answers {
 		switch got.status {
 		case http.StatusCreated:
-			var copied models.Template
-			if err := json.Unmarshal(got.Data, &copied); err != nil || len(copied.Schema) != 3 || len(copied.Documents) != 3 {
+			var copied queries.StoredTemplate
+			if err := json.Unmarshal(got.Data, &copied); err != nil || len(copied.Content.Pages) != 3 || len(copied.Documents) != 3 {
 				t.Errorf("half a copy: %s", got.body)
 			}
 		case http.StatusNotFound:
@@ -171,7 +172,7 @@ func TestCloneTemplate_NoPages(t *testing.T) {
 	user := as(t, testutil.User1, "")
 
 	copied := app.copyTemplate(t, user, app.newTemplate(t, user))
-	if copied.Schema == nil || copied.Fields == nil || copied.Submitters == nil {
+	if copied.Documents == nil || copied.Content.Pages == nil || copied.Content.Fields == nil || copied.Content.Roles == nil {
 		t.Errorf("copy = %+v, want empty lists like in the original", copied)
 	}
 	app.copyTemplate(t, user, copied.ID)
@@ -198,7 +199,7 @@ func TestDeleteTemplate_DocumentStillOpens(t *testing.T) {
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)
 	path := "/v1/templates/" + fixtureTemplate
 	files := app.fileCount(t)
-	before := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+doc.Links[0].Slug, "")
+	before := app.send(t, auth{}, http.MethodGet, "/v1/sign/"+doc.Links[0].Slug, "")
 
 	app.assert(t, admin, http.MethodDelete, path, "", http.StatusOK, "")
 
@@ -207,13 +208,13 @@ func TestDeleteTemplate_DocumentStillOpens(t *testing.T) {
 			t.Errorf("%s: %d %s", action, got.status, got.body)
 		}
 	}
-	after := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+doc.Links[1].Slug, "")
+	after := app.send(t, auth{}, http.MethodGet, "/v1/sign/"+doc.Links[1].Slug, "")
 	for _, page := range []string{"Example Template", fixtureAttachment, "Second signer"} {
 		if after.status != http.StatusOK || !strings.Contains(before.body, page) || !strings.Contains(after.body, page) {
 			t.Errorf("signer: %d %s, want %q as before", after.status, after.body, page)
 		}
 	}
-	if got := app.send(t, admin, http.MethodGet, "/v1/signing-links", ""); !strings.Contains(got.body, doc.ID) || !strings.Contains(got.body, "Example Template") {
+	if got := app.send(t, admin, http.MethodGet, "/v1/documents", ""); !strings.Contains(got.body, doc.ID) || !strings.Contains(got.body, "Example Template") {
 		t.Errorf("documents: %d %s, want the sent one", got.status, got.body)
 	}
 	if got := app.fileCount(t); got != files {
@@ -225,5 +226,5 @@ func TestDeleteTemplate_DocumentStillOpens(t *testing.T) {
 	}
 	app.assert(t, admin, http.MethodDelete, path, "", http.StatusNotFound, "not_found")
 	app.assert(t, admin, http.MethodPost, path+"/copy", `{"name":"Copy"}`, http.StatusNotFound, "not_found")
-	app.assert(t, admin, http.MethodPost, "/v1/signing-links", `{"template_id":"`+fixtureTemplate+`","submitters":[{},{},{}]}`, http.StatusNotFound, "not_found")
+	app.assert(t, admin, http.MethodPost, "/v1/documents", `{"template_id":"`+fixtureTemplate+`","send":true,"signers":[`+linkSigner("first", "")+`]}`, http.StatusNotFound, "not_found")
 }

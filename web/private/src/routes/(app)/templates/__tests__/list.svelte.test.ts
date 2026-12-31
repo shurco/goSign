@@ -132,5 +132,5 @@ it("sends a template by a swipe along its row", async () => {
     row.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch", isPrimary: true, clientX }));
   }
 
-  expect(address.url.pathname + address.url.search).toBe(`/submissions?template=${server.templates[1].id}`);
+  expect(address.url.pathname + address.url.search).toBe(`/documents/new?template=${server.templates[1].id}`);
 });

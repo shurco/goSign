@@ -60,6 +60,7 @@ func open(ctx context.Context, tx pgx.Tx, doc *Document, signer *Signer, e entry
 // Identify stores the name and the email address that the signer has typed. It replaces both as
 // long as one of them is empty: a sender who does not know the person leaves the name of the role.
 func (s *Service) Identify(ctx context.Context, token, name, email string, m Meta) error {
+	can := readChannels(ctx) // before the transaction
 	return s.act(ctx, token, m, func(tx pgx.Tx, doc *Document, signer *Signer, e entry) error {
 		typed, err := newContact(name, email)
 		if err != nil {
@@ -73,7 +74,7 @@ func (s *Service) Identify(ctx context.Context, token, name, email string, m Met
 			return errAlreadyIdentified
 		}
 
-		if err := saveContact(ctx, tx, signer.ID, typed); err != nil {
+		if err := saveContact(ctx, tx, signer.ID, typed, can.mail); err != nil {
 			return err
 		}
 		e.Type, e.Data = EventSignerChanged, changedData{Old: stored, New: typed}

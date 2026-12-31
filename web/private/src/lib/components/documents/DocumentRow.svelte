@@ -2,10 +2,10 @@
   import { t, te } from "@/i18n/index.svelte";
   import InkLine from "@/ui/InkLine.svelte";
   import Swipe from "@/ui/Swipe.svelte";
-  import { documentTone, myTurn, unopenedDays } from "@/utils/status";
+  import { documentTone } from "@/utils/status";
   import { formatDay, formatMoment } from "@/utils/time";
   import DocumentActions from "./DocumentActions.svelte";
-  import { inkSteps, signerNames, type DocumentItem } from "./documents";
+  import { inkSteps, signerNames, stateWords, type DocumentItem } from "./documents";
 
   interface Props {
     doc: DocumentItem;
@@ -16,14 +16,7 @@
 
   let actions = $state<DocumentActions>();
 
-  // The words say what the colour says
-  const words = $derived.by(() => {
-    if (myTurn(doc)) {
-      return t("docs.state.mine");
-    }
-    const days = unopenedDays(doc, Date.now());
-    return days ? t("docs.unopened", { count: days }) : t(`docs.state.${doc.status}`);
-  });
+  const words = $derived(stateWords(doc, Date.now()));
 
   // What has happened last. Of a document that is over only the time: the state says the rest.
   const last = $derived.by(() => {
@@ -39,12 +32,7 @@
 <li>
   <span class="mark" data-tone={documentTone(doc, Date.now())}></span>
   <h2>
-    <!-- The old status page knows only documents that were sent -->
-    {#if doc.status === "draft"}
-      {doc.title}
-    {:else}
-      <a href="/submissions/{encodeURIComponent(doc.id)}/status">{doc.title}</a>
-    {/if}
+    <a href="/documents/{encodeURIComponent(doc.id)}">{doc.title}</a>
   </h2>
   <div class="line">
     {#if doc.signers.length}

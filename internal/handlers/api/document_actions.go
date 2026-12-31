@@ -81,10 +81,14 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 // @Success 201 {object} documentAnswer
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any "The organization has no such template"
+// @Failure 413 {object} map[string]any "The request is larger than 4 MB"
 // @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key"
 // @Failure 503 {object} map[string]any "Email is not configured"
 // @Router /v1/documents [post]
 func (h *DocumentHandler) Create(c fiber.Ctx) error {
+	if err := checkFormBody(c); err != nil {
+		return err
+	}
 	var request createDocumentRequest
 	if err := webutil.BindJSON(c, &request); err != nil {
 		return err
@@ -110,8 +114,13 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any "already_sent, or draft_changed: somebody has changed the draft at the same moment"
+// @Failure 413 {object} map[string]any "The request is larger than 4 MB"
+// @Failure 422 {object} map[string]any "fields_invalid: the form is over a limit"
 // @Router /v1/documents/{id} [patch]
 func (h *DocumentHandler) Update(c fiber.Ctx) error {
+	if err := checkFormBody(c); err != nil {
+		return err
+	}
 	draft, err := h.document(c)
 	if err != nil {
 		return err
@@ -241,17 +250,18 @@ func (h *DocumentHandler) Seal(c fiber.Ctx) error {
 type updateSignerRequest struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	Phone string `json:"phone"` // of the new person. Empty keeps the old one only if name and email stay
 }
 
 // UpdateSigner changes the name and the address of a signer
 // @Summary Correct a signer
-// @Description Changes the name and the email address of a signer of a document that was sent. The old link stops working. A signer with the delivery email gets a new invitation when it is their turn. With the delivery link the sender has to ask for the new link and pass it on. The signers of a draft change with the draft.
+// @Description Changes the name, the email address and the phone number of a signer of a document that was sent. The old link stops working. A signer with the delivery email gets a new invitation when it is their turn. With the delivery link the sender has to ask for the new link and pass it on. The signers of a draft change with the draft.
 // @Tags documents
 // @Accept json
 // @Produce json
 // @Param id path string true "Document ID"
 // @Param signer_id path string true "Signer ID"
-// @Param body body updateSignerRequest true "Name and address, both are required"
+// @Param body body updateSignerRequest true "Name and address are required. Without phone the old number stays only if both are the same as before"
 // @Success 200 {object} signerAnswer
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
@@ -267,7 +277,7 @@ func (h *DocumentHandler) UpdateSigner(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, &request); err != nil {
 		return err
 	}
-	if err := h.service.UpdateSigner(c.Context(), authz.From(c), signer.ID, request.Name, request.Email, signing.MetaOf(c)); err != nil {
+	if err := h.service.UpdateSigner(c.Context(), authz.From(c), signer.ID, request.Name, request.Email, request.Phone, signing.MetaOf(c)); err != nil {
 		return err
 	}
 	if signer, err = h.signer(c); err != nil {

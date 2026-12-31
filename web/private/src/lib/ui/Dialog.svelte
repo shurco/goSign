@@ -8,6 +8,8 @@
     title: string;
     /** Text of the button that acts */
     confirm: string;
+    /** Text of the button that closes, "Cancel" by default */
+    cancel?: string;
     danger?: boolean;
     /** The window closes when it is done. Return false to keep it open, for example with an error. */
     onconfirm: () => void | boolean | Promise<void | boolean>;
@@ -15,7 +17,7 @@
     children?: Snippet;
   }
 
-  let { open = $bindable(), title, confirm, danger = false, onconfirm, children }: Props = $props();
+  let { open = $bindable(), title, confirm, cancel, danger = false, onconfirm, children }: Props = $props();
 
   const titleId = $props.id();
   let dialog: HTMLDialogElement;
@@ -59,7 +61,7 @@
     {@render children?.()}
     <!-- Cancel is the first: without fields it gets the focus, not the action -->
     <div class={["actions", { danger }]}>
-      <Button kind="link" disabled={busy} onclick={() => (open = false)}>{t("common.cancel")}</Button>
+      <Button kind="link" disabled={busy} onclick={() => (open = false)}>{cancel ?? t("common.cancel")}</Button>
       <Button type="submit" {busy}>{confirm}</Button>
     </div>
   </form>

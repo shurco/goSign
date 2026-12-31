@@ -7,7 +7,6 @@ import (
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/handlers/api"
-	"github.com/shurco/gosign/internal/handlers/legacy"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/pdfimport"
@@ -64,7 +63,7 @@ func newApp(d deps) *fiber.App {
 	routes.SiteRoutes(app, public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool)))
 
 	documentQueries := &queries.DocumentQueries{Pool: d.pool}
-	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL})
+	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL, Files: d.files})
 
 	// Geolocation lookups go through the worker over gRPC (best-effort):
 	// the worker owns the GeoLite2 database, the server never touches it.
@@ -79,15 +78,14 @@ func newApp(d deps) *fiber.App {
 	// Initialize email template queries
 	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: d.pool}
 
-	signHandler := public.NewSignHandler(signingService, d.files, geoLocator)
-	signingKeys := sealing.NewKeys(d.pool, nil)
 	// The server has memory for the work on one large file, whoever has sent it.
 	largeFile := make(chan struct{}, 1)
+	signHandler := public.NewSignHandler(signingService, d.files, geoLocator, d.engine, largeFile)
+	signingKeys := sealing.NewKeys(d.pool, nil)
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
 		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files),
-		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, d.files),
 		Templates:      api.NewTemplateHandler(templateQueries, pdfimport.New(d.pool, d.files, d.engine, largeFile), d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
@@ -104,7 +102,6 @@ func newApp(d deps) *fiber.App {
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  legacy.NewSignHandler(signingService, signHandler, queries.NewFileQueries(d.pool), d.files),
 		Sign:           signHandler,
 		Embed:          public.NewEmbedHandler(signingService),
 		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile),

@@ -1,11 +1,14 @@
 package handlers
 
 import (
+	"sync"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/geolocation"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -25,11 +28,18 @@ type SignHandler struct {
 	service *signing.Service
 	files   *files.Store
 	geo     GeoLocator
+	engine  *engine.Engine
+	places  chan struct{} // taken by the requests for the document that are here
+	signers sync.Map      // the tokens that ask for the document, each at most once
+	turn    chan struct{} // taken by whoever has a large file in memory
 }
 
-// NewSignHandler creates the handler.
-func NewSignHandler(service *signing.Service, files *files.Store, geo GeoLocator) *SignHandler {
-	return &SignHandler{service: service, files: files, geo: geo}
+// NewSignHandler creates the handler. turn has room for one: whoever has it may have a large file in memory.
+func NewSignHandler(service *signing.Service, files *files.Store, geo GeoLocator, e *engine.Engine, turn chan struct{}) *SignHandler {
+	return &SignHandler{
+		service: service, files: files, geo: geo,
+		engine: e, places: make(chan struct{}, documentPlaces), turn: turn,
+	}
 }
 
 // KeepPrivate keeps the pages of a signer out of every cache, and their address out of the requests
@@ -61,7 +71,7 @@ type draftAnswersRequest struct {
 // @Router /v1/sign/{token}/draft [put]
 func (h *SignHandler) SaveDraft(c fiber.Ctx) error {
 	var req draftAnswersRequest
-	if err := h.Read(c, &req); err != nil {
+	if err := h.read(c, &req); err != nil {
 		return err
 	}
 	if err := h.service.SaveDraft(c.Context(), c.Params("token"), req.Values); err != nil {
@@ -93,7 +103,7 @@ type identifyRequest struct {
 // @Router /v1/sign/{token}/identify [post]
 func (h *SignHandler) Identify(c fiber.Ctx) error {
 	var req identifyRequest
-	if err := h.Read(c, &req); err != nil {
+	if err := h.read(c, &req); err != nil {
 		return err
 	}
 	if err := h.service.Identify(c.Context(), c.Params("token"), req.Name, req.Email, signing.MetaOf(c)); err != nil {
@@ -127,13 +137,13 @@ type signRequest struct {
 
 // Complete signs the document
 // @Summary Sign the document
-// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text, 422 name_required that the signer has no name yet.
+// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. data has signed_at, signature_ids, next_signer (empty if there is none or the name is unknown), completed and mailed (the finished document will be sent to the signer's address). 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text, 422 name_required that the signer has no name yet.
 // @Tags sign
 // @Accept json
 // @Produce json
 // @Param token path string true "Token of the link"
 // @Param body body signRequest true "Answers and consent"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} signing.Receipt
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
@@ -143,10 +153,10 @@ type signRequest struct {
 // @Router /v1/sign/{token}/complete [post]
 func (h *SignHandler) Complete(c fiber.Ctx) error {
 	var req signRequest
-	if err := h.Read(c, &req); err != nil {
+	if err := h.read(c, &req); err != nil {
 		return err
 	}
-	meta, err := h.Locate(c)
+	meta, err := h.locate(c)
 	if err != nil {
 		return err
 	}
@@ -154,7 +164,11 @@ func (h *SignHandler) Complete(c fiber.Ctx) error {
 	if err := h.service.Complete(c.Context(), c.Params("token"), in, meta); err != nil {
 		return err
 	}
-	return webutil.Response(c, fiber.StatusOK, "signed", nil)
+	receipt, err := h.service.Receipt(c.Context(), c.Params("token"))
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "signed", receipt)
 }
 
 type declineRequest struct {
@@ -179,11 +193,11 @@ type declineRequest struct {
 func (h *SignHandler) Decline(c fiber.Ctx) error {
 	var req declineRequest
 	if len(c.Body()) > 0 {
-		if err := h.Read(c, &req); err != nil {
+		if err := h.read(c, &req); err != nil {
 			return err
 		}
 	}
-	meta, err := h.Locate(c)
+	meta, err := h.locate(c)
 	if err != nil {
 		return err
 	}
@@ -215,8 +229,8 @@ func (h *SignHandler) view(c fiber.Ctx) (*signing.View, error) {
 	return h.service.View(c.Context(), c.Params("token"))
 }
 
-// Read decodes the body. Only who has a known token learns what is wrong with it.
-func (h *SignHandler) Read(c fiber.Ctx, body any) error {
+// read decodes the body. Only who has a known token learns what is wrong with it.
+func (h *SignHandler) read(c fiber.Ctx, body any) error {
 	err := bindSmall(c, body)
 	if err == nil {
 		return nil
@@ -227,7 +241,7 @@ func (h *SignHandler) Read(c fiber.Ctx, body any) error {
 	return err
 }
 
-// bindSmall is BindJSON for a request of a signer. The size is the one after decompression.
+// bindSmall is BindJSON for a request of a signer, which has a lower limit than an upload.
 func bindSmall(c fiber.Ctx, body any) error {
 	if len(c.Body()) > maxSignBody {
 		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 6 MB")
@@ -235,8 +249,8 @@ func bindSmall(c fiber.Ctx, body any) error {
 	return webutil.BindJSON(c, body)
 }
 
-// Locate is where the request came from, with the place. It asks the worker only for a known token.
-func (h *SignHandler) Locate(c fiber.Ctx) (signing.Meta, error) {
+// locate is where the request came from, with the place. It asks the worker only for a known token.
+func (h *SignHandler) locate(c fiber.Ctx) (signing.Meta, error) {
 	if _, err := h.view(c); err != nil {
 		return signing.Meta{}, err
 	}
@@ -256,4 +270,6 @@ func (h *SignHandler) RegisterRoutes(router fiber.Router) {
 	router.Post("/:token/complete", h.Complete)
 	router.Post("/:token/decline", h.Decline)
 	router.Get("/:token/file", h.File)
+	router.Post("/:token/files", h.Attach)
+	router.Get("/:token/document", h.Document)
 }

@@ -86,7 +86,7 @@ docker compose restart nginx
 - The proxy must add the address of its visitor to the end of `X-Forwarded-For` or replace the header with it, as an address without a port.
 - goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
 - For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Before you add it, close port 80 to everyone except the proxy: Docker can show visitors who come to that port directly, over IPv6 for example, with the same address, and they could then forge theirs.
-- The import of a large PDF can take almost 5 minutes, and nginx in the stack waits 300 seconds for it. Many proxies give up after 60. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file` and `/v1/templates/:id/from-file`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
+- The import of a large PDF can take almost 5 minutes, and nginx in the stack waits 300 seconds for it. Many proxies give up after 60. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file`, `/v1/templates/:id/from-file` and `/v1/templates/:id/pages`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
 
 Without a proxy in front, visitors who come over IPv6 can all have the same address in the signing history, `10.21.0.1`, and the log does not warn about it. They also share the [request limits](docs/API_AUTHENTICATION.md#rate-limiting) of one client.
 
@@ -327,7 +327,7 @@ Only administrators can open the server settings now. An installation that alrea
 
 ### Documents of earlier versions
 
-Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has templates, documents or their history, a migration stops and names the table and the number of rows. `20261230000002_drop_submission` checks the documents and their history (the tables `submission` and `event`). `20261230000005_drop_storage` checks templates, documents and stored files (`template`, `document` and `storage_attachment`), because their pages are in folders that goSign no longer reads. For example:
+Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has templates, documents or their history, a migration stops and names the table and the number of rows. `20261230000002_drop_submission` checks the documents and their history (the tables `submission` and `event`). `20261230000005_drop_storage` checks templates, documents and stored files (`template`, `document` and `storage_attachment`), because their pages are in folders that goSign no longer reads. `20261231000001_template_content` checks templates, also those of a development database from 30 or 31 December 2026: they are stored in a new shape, and old ones are not translated. For example:
 
 ```text
 submission has 12 rows. Data of versions before 1.0 is not carried over. Nothing was deleted.
@@ -419,6 +419,12 @@ Programs that use the API have to change these addresses. The old ones answer 40
 | `POST /v1/submitters/resend` | `POST /v1/documents/:id/remind` |
 | `POST` and `DELETE /v1/submitters` | None. The signers are part of the draft |
 | `POST /v1/submitters/complete`, `/decline` | None. Only the signer signs or declines, through the link |
+| `GET /v1/signing-links`, `/v1/signing-links/:id` | `GET /v1/documents`, `GET /v1/documents/:id`, `GET /v1/documents/:id/events` |
+| `POST /v1/signing-links` | `POST /v1/documents` with `"send": true`. Each signer has a `role_id` of the template, a `position` (signers with the same one sign at once, so there is no `signing_mode`) and a `delivery`, `email` or `link`. `POST /v1/documents/:id/signers/:signer_id/link` gives a link |
+| `GET /v1/signing-links/:id/document` | `GET /v1/documents/:id/file` |
+| `GET /v1/public/sign/:slug`, `POST .../open`, `.../complete`, `.../decline` | The same under [`/v1/sign/:token`](#signer-no-account-needed). `complete` takes the answers in `values`, not in `fields` |
+| `POST /v1/public/sign/:slug/update` | `POST /v1/sign/:token/identify` |
+| `GET /v1/public/sign/:slug/document` | `GET /v1/sign/:token/file`. `GET /v1/sign/:token/document` is something else: the pages before signing |
 | `GET /v1/public/sign/:slug/certificate` | None. The finished document has this page |
 
 These answers changed:
@@ -426,24 +432,20 @@ These answers changed:
 | Request | Change |
 | --- | --- |
 | Any object of another organization | 404. A role that is too low gets 403 |
-| `GET /v1/users/me` | Has `user`, `organization` and `server_admin` instead of one flat object |
+| `GET /v1/users/me` | Has `user`, `organization`, `server_admin` and `mail_ready` instead of one flat object |
 | Organizations | Have no `owner_id`. The owners are the members with the role `owner` |
 | Invitations | Have no `token`. Only the email has it |
 | API keys, webhooks | `account_id` is now `organization_id` |
 | `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
+| `PUT /v1/templates/:id` | No longer takes `schema`, `fields` and `submitters`. It takes the whole form in `content` with the `revision` that it was made from, and refuses a form with wrong references with 422 `fields_invalid`. `GET` no longer answers with the three old keys either |
 | `DELETE /v1/templates/:id` | Works. Documents that were made from the template still open |
 | Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx, 3xx and 410, see [Webhooks](#webhooks) |
-| `GET /v1/signing-links`, `/v1/signing-links/:id` | A viewer gets no signing links and no `slug` |
-| `GET /v1/signing-links`, `/v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
+| `GET /v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
-| `POST /v1/signing-links` without `signing_mode` | The signers sign one after another, as before, but now the others wait: before their turn they get 409 `not_your_turn`. With `"signing_mode": "parallel"` everybody can sign at once |
-| `POST /v1/public/sign/:slug/complete` | Needs a name of the signer and `consent`. Without them 422 `name_required` or `consent_required` |
-| Signing, declining or `update` of a document that is finished for this signer | 409, or 410 if it has expired or was withdrawn. The same `complete` sent twice gives 200 |
-| `GET /v1/public/sign/:slug` of a finished or declined document | Only the names, the status, the dates and the address of the finished document |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
-An API key can create signing links now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object. Only `POST /v1/documents` can be repeated, with an `id` that you choose.
+An API key can create and send documents now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object. Only `POST /v1/documents` can be repeated, with an `id` that you choose.
 
 ### Back to the version before
 
@@ -714,8 +716,9 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/templates` | Create a template without pages |
 | POST | `/v1/templates/from-file` | Create a template from a PDF: a multipart form with `file` and `name` |
 | POST | `/v1/templates/:id/from-file` | Set the pages of a template from the PDF in the form field `file`, or add them with `append=true` |
-| GET | `/v1/templates/:id` | Get a template |
-| PUT | `/v1/templates/:id` | Update a template |
+| POST | `/v1/templates/:id/pages` | Upload a PDF in the form field `file` and get its pages. The next update adds them to the template |
+| GET | `/v1/templates/:id` | Get a template: its form in `content`, its `revision` and the pictures of the pages |
+| PUT | `/v1/templates/:id` | Update a template. A new form in `content` needs the `revision` that it was made from: 409 `template_changed` means that somebody else has changed it |
 | DELETE | `/v1/templates/:id` | Delete a template. Documents that were made from it still open |
 | POST | `/v1/templates/:id/copy` | Copy a template with its pages |
 | PUT | `/v1/templates/:id/move` | Move a template to a folder |
@@ -731,8 +734,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET | `/v1/files/:id?variant=preview` | A picture of a page, `preview` or `thumb`. It needs a sign-in in the organization of the page, or the `exp` and `sig` of a signed address |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
-| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one |
-| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment |
+| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one. A `form` can have 500 pages, 500 fields and 10 signers. A field can have a name of 100 characters, 500 places, 500 options, 20 rules and 100 conditions, and a place 40 cells. A form over a limit gets `422` `fields_invalid`, a request over 4 MB gets `413` |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
 | POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
@@ -742,15 +745,6 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET | `/v1/documents/:id/signers` | Signers and their states |
 | PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working. A signer with `"delivery": "link"` gets no email with the new one: fetch it with `/link` and pass it on |
 | POST | `/v1/documents/:id/signers/:signer_id/link` | Get the link of a signer. The journal keeps who asked for it |
-
-### Signing links
-
-| Method | Path | Description |
-| --- | --- | --- |
-| GET | `/v1/signing-links` | List the documents of the organization that were sent, with their links |
-| POST | `/v1/signing-links` | Create a document, send it and get one link per signer. If email is configured, signers with an address get the link by email when it is their turn |
-| GET | `/v1/signing-links/:submission_id` | Status and event history |
-| GET | `/v1/signing-links/:submission_id/document` | Download the finished document |
 
 ### Signer, no account needed
 
@@ -765,17 +759,7 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 | POST | `/v1/sign/:token/complete` | Sign with `values` and `consent`, the `version` and `locale` of the text that the signer saw. `422` names the wrong fields in `data.fields` |
 | POST | `/v1/sign/:token/decline` | Decline to sign, `reason` is optional. Closes the document for everybody |
 | GET | `/v1/sign/:token/file` | Finished PDF, or `409` until everybody has signed |
-
-The links of `/v1/signing-links` use these:
-
-| Method | Path | Description |
-| --- | --- | --- |
-| GET | `/v1/public/sign/:slug` | Document, signer data and the text of the consent. Of a finished or declined one only the names, the status, the dates and the address of the finished document. 409 `not_your_turn` while others have to sign first, 410 `expired` or `voided` |
-| POST | `/v1/public/sign/:slug/open` | Mark the document as opened. 409 or 410 if the signer cannot sign it now |
-| POST | `/v1/public/sign/:slug/update` | Set a missing name and email. A new address gets the signing link if email is configured |
-| POST | `/v1/public/sign/:slug/complete` | Sign: `fields` with the answers and `consent` with the `version` and `locale` of the text that the signer agreed to |
-| POST | `/v1/public/sign/:slug/decline` | Decline to sign |
-| GET | `/v1/public/sign/:slug/document` | Finished document |
+| GET | `/v1/sign/:token/document` | The pages of the document as a PDF, with the values of the read-only fields and without answers and signatures. The date of signing is empty. Only in the turn of the signer. One request of a link at a time. `429` for a second one, or if the server is busy with other files |
 
 ### Integrations and server
 
@@ -810,7 +794,7 @@ To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 
 - `gosign-server` is the HTTP API (Fiber v3). By default it keeps files on its own disk. Run one instance.
 - `gosign-worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
-- `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
+- `web/private` is the web app (Svelte 5, SvelteKit 2, Vite), built to static files.
 - PostgreSQL holds the data, Redis the refresh tokens and the counters of the request limits. While Redis is down, nobody can sign in, and the limits do not work.
 
 The server and the worker do not run migrations. They stop with an error if the database schema is missing.
@@ -819,7 +803,7 @@ The server and the worker do not run migrations. They stop with an error if the 
 cmd/server, cmd/worker   entry points
 internal/
   authz/                 who sends a request, and the table of rights
-  handlers/              HTTP handlers: api (needs a login), public, and legacy with the old addresses of documents
+  handlers/              HTTP handlers: api (needs a login) and public
   routes/                route registration
   docform/               the form of a document: fields, rules, checks of the answers
   signing/               documents and their signers: who may do what, the journal, the links

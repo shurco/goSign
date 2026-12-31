@@ -171,6 +171,12 @@ func (s *Service) newDraft(ctx context.Context, orgID string, in CreateInput) (*
 	if (in.TemplateID == "") == (in.Form == nil) {
 		return fail(fiber.NewError(fiber.StatusBadRequest, "A document needs a template or a form, and not both"))
 	}
+	// A form of the document itself has the limits of the form of a template.
+	if in.Form != nil {
+		if problems := in.Form.CheckLimits(); len(problems) > 0 {
+			return fail(fieldsInvalid("The document cannot be saved", docform.ByField(problems)))
+		}
+	}
 	signers, err := newSigners(in.Signers)
 	if err != nil {
 		return fail(err)
@@ -234,11 +240,6 @@ func newSigners(inputs []SignerInput) ([]Signer, error) {
 	return signers, nil
 }
 
-// TemplateForm is the form that a document from the template would have now.
-func (s *Service) TemplateForm(ctx context.Context, orgID, templateID string) (docform.Form, error) {
-	return s.formOf(ctx, &Document{OrganizationID: orgID, TemplateID: templateID})
-}
-
 // formOf gives the form of a draft as it is now: its own or the one of its template. It uses a
 // connection of the pool, so a transaction must not be open.
 func (s *Service) formOf(ctx context.Context, draft *Document) (docform.Form, error) {
@@ -255,5 +256,5 @@ func (s *Service) formOf(ctx context.Context, draft *Document) (docform.Form, er
 		}
 		return docform.Form{}, err
 	}
-	return docform.FromTemplate(template), nil
+	return template.Content, nil
 }

@@ -7,7 +7,6 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/handlers/api"
-	"github.com/shurco/gosign/internal/handlers/legacy"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/middleware"
 )
@@ -15,7 +14,6 @@ import (
 // APIHandlers contains all API handlers
 type APIHandlers struct {
 	Documents      *api.DocumentHandler
-	SigningLinks   *legacy.SigningLinkHandler
 	Templates      *api.TemplateHandler
 	Webhooks       *api.WebhookHandler
 	Settings       *api.SettingsHandler
@@ -32,7 +30,6 @@ type APIHandlers struct {
 	I18n           *api.I18nHandler
 	Branding       *api.BrandingHandler
 	EmailTemplates *api.EmailTemplateHandler
-	PublicSigning  *legacy.SignHandler
 	Sign           *public.SignHandler
 	Embed          *public.EmbedHandler
 	Verify         *public.VerifyHandler
@@ -96,10 +93,6 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Public signer-facing API (no authentication)
 	signerPages := perClient("signer", 60, time.Minute)
-	if handlers.PublicSigning != nil {
-		publicAPI := v1.Group("/public", public.KeepPrivate, signerPages)
-		handlers.PublicSigning.RegisterRoutes(publicAPI)
-	}
 	if handlers.Sign != nil {
 		handlers.Sign.RegisterRoutes(v1.Group("/sign", public.KeepPrivate, signerPages))
 	}
@@ -141,16 +134,6 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Documents API
 	if handlers.Documents != nil {
 		handlers.Documents.RegisterRoutes(protected("/documents"))
-	}
-
-	// The old addresses of /documents (protected)
-	if handlers.SigningLinks != nil {
-		signingLinks := protected("/signing-links")
-		read := authz.Require(authz.DocumentRead)
-		signingLinks.Get("/", read, handlers.SigningLinks.List)
-		signingLinks.Get("/:submission_id/document", read, handlers.SigningLinks.DownloadCompletedDocument)
-		signingLinks.Get("/:submission_id", read, handlers.SigningLinks.Get)
-		signingLinks.Post("/", authz.Require(authz.DocumentWrite), handlers.SigningLinks.Create)
 	}
 
 	// Templates API

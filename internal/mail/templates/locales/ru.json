@@ -18,7 +18,6 @@
   "completed.intro": "Документ <strong>{{.DocumentName}}</strong> был завершен и подписан всеми сторонами.",
   "completed.action": "Скачать завершенный документ можно здесь:",
   "completed.button": "Скачать документ",
-  "completed.dashboard": "Вы можете скачать завершенный документ из вашей панели управления.",
   "completed.thanks": "Спасибо за использование нашего сервиса.",
   "declined.subject": "Подписант отклонил ваш документ",
   "declined.intro": "Документ <strong>{{.DocumentName}}</strong> отклонён.",

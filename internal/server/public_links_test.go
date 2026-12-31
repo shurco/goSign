@@ -36,16 +36,16 @@ func TestPublicLinks(t *testing.T) {
 	slug := doc.Links[0].Slug
 	page := testAppURL + "/s/" + slug
 
-	app.sign(t, slug, "update")
+	app.sign(t, slug, "identify")
 	if m := mail.One(t, "signer@example.com"); m.Subject != invitationSubject || m.Link(t, "/s/") != slug {
-		t.Errorf("email of update: %q %q, want %s", m.Subject, m.Text, page)
+		t.Errorf("email of identify: %q %q, want %s", m.Subject, m.Text, page)
 	}
 	app.signAll(t, doc)
 	app.runJobs(t)
 	if m := mail.One(t, "signer@example.com"); m.Link(t, "/s/") != slug {
 		t.Errorf("email of the finished document: %q, want %s", m.Text, page)
 	}
-	assertQR(t, "signer", app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+slug+"/document", ""), doc.ID)
+	assertQR(t, "signer", app.send(t, auth{}, http.MethodGet, "/v1/sign/"+slug+"/file", ""), doc.ID)
 }
 
 // The link in an invitation has the address from GOSIGN_APP_URL, whatever a request says, and the
@@ -81,17 +81,17 @@ func TestPublicLinks_OnePDF(t *testing.T) {
 	doc := app.newDocument(t, admin, fixtureTemplate, 3)
 	app.signAll(t, doc)
 	app.runJobs(t)
-	first := app.send(t, admin, http.MethodGet, "/v1/signing-links/"+doc.ID+"/document", "")
+	first := app.send(t, admin, http.MethodGet, "/v1/documents/"+doc.ID+"/file", "")
 	app.exec(t, `UPDATE template SET name = 'Changed after signing'`)
 
 	for _, id := range []string{strings.ReplaceAll(doc.ID, "-", ""), strings.ToUpper(doc.ID), "{" + doc.ID + "}"} {
-		app.assert(t, admin, http.MethodGet, "/v1/signing-links/"+id, "", http.StatusOK, "")
-		if got := app.send(t, admin, http.MethodGet, "/v1/signing-links/"+id+"/document", ""); got.status != http.StatusOK || got.body != first.body {
+		app.assert(t, admin, http.MethodGet, "/v1/documents/"+id, "", http.StatusOK, "")
+		if got := app.send(t, admin, http.MethodGet, "/v1/documents/"+id+"/file", ""); got.status != http.StatusOK || got.body != first.body {
 			t.Errorf("%s: %d, the same file = %t", id, got.status, got.body == first.body)
 		}
 	}
 	app.assertFinishedFiles(t, 1)
-	for _, path := range []string{"/v1/signing-links/abc", "/v1/signing-links/abc/document"} {
+	for _, path := range []string{"/v1/documents/abc", "/v1/documents/abc/file"} {
 		app.assert(t, admin, http.MethodGet, path, "", http.StatusNotFound, "not_found")
 	}
 }

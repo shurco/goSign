@@ -154,7 +154,7 @@ func TestMember_Leave(t *testing.T) {
 			}
 			owner := as(t, testutil.User1, org)
 			app.assert(t, owner, http.MethodGet, "/v1/templates/"+template, "", http.StatusOK, "")
-			app.assert(t, owner, http.MethodGet, "/v1/signing-links/"+doc.ID, "", http.StatusOK, "")
+			app.assert(t, owner, http.MethodGet, "/v1/documents/"+doc.ID, "", http.StatusOK, "")
 		})
 	}
 }
