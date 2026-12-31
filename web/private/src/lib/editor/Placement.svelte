@@ -24,6 +24,7 @@
     if (event.button !== 0 || !event.isPrimary) {
       return;
     }
+    context.values.cancel();
     onField = !!(event.target as Element).closest("[data-field]");
     press = startPress(context, event);
     pointerId = event.pointerId;
@@ -80,7 +81,13 @@
   {onpointerup}
   onpointercancel={abort}
   onlostpointercapture={abort}
-  ondblclick={() => onField && screen.nameFocus++}
+  onclick={context.values.click}
+  ondblclick={() => {
+    context.values.cancel();
+    if (onField) {
+      screen.nameFocus++;
+    }
+  }}
   onfocusin={(event) => {
     const box = (event.target as Element).closest<HTMLElement>("[data-field]");
     // Only from the keyboard: a press of the pointer selects by itself

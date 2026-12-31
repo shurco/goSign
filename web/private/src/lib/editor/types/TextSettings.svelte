@@ -3,7 +3,7 @@
   import { d, t } from "@/i18n/index.svelte";
   import Field from "@/ui/Field.svelte";
   import { CELL_LIMIT, setCells } from "../commands/places";
-  import { SIGNING_DATE, type Field as FormField } from "../form";
+  import { DEFAULT_DATE_FORMAT, SIGNING_DATE, type Field as FormField } from "../form";
   import type { Editor } from "../state.svelte";
   import CheckSettings from "./CheckSettings.svelte";
   import { patch, patchLook, toNumber } from "./patch";
@@ -54,7 +54,7 @@
     label={t("layout.format")}
     type="select"
     options={DATE_FORMATS.map((format) => ({ value: format, label: format }))}
-    bind:value={() => field.look.format || "DD/MM/YYYY", (format) => patchLook(editor, field, { format })}
+    bind:value={() => field.look.format || DEFAULT_DATE_FORMAT, (format) => patchLook(editor, field, { format })}
   />
   <p class="note">{d(new Date())}</p>
   <Toggle

@@ -1275,6 +1275,7 @@
     "whoFillsWhat": "Quién rellena qué",
     "phone": "Colocar campos es más cómodo en un ordenador. Aquí puede revisar el documento, los nombres y los firmantes.",
     "copyLink": "Copiar el enlace al editor",
-    "linkCopied": "Enlace copiado"
+    "linkCopied": "Enlace copiado",
+    "valueHint": "Valor"
   }
 }
