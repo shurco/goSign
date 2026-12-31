@@ -2,9 +2,11 @@
   import { onMount } from "svelte";
   import type { Snippet } from "svelte";
   import * as NProgress from "nprogress";
-  import { beforeNavigate, afterNavigate, goto } from "$app/navigation";
+  import { beforeNavigate, afterNavigate, goto, onNavigate } from "$app/navigation";
+  import { getLocale } from "@/i18n/index.svelte";
   import { sessionChanged, setAuthNavigate } from "@/utils/auth";
   import "@/assets/app.css";
+  import "@/ui/base.css";
 
   let { children }: { children?: Snippet } = $props();
 
@@ -17,6 +19,17 @@
 
   afterNavigate(() => {
     NProgress.done();
+  });
+
+  // A page sets its title in <svelte:head>. This keeps it from staying on a page without one.
+  onNavigate(({ from, to }) => {
+    if (from?.route.id !== to?.route.id) {
+      document.title = "goSign";
+    }
+  });
+
+  $effect(() => {
+    document.documentElement.lang = getLocale();
   });
 
   onMount(() => {
