@@ -146,37 +146,9 @@
   "fields": {
     "signature": "Signature",
     "initials": "Initials",
-    "stamp": "Stamp",
-    "conditions": {
-      "title": "Conditional Logic",
-      "description": "Define when this field is shown, hidden, required or disabled based on other fields.",
-      "empty": "No rules yet.",
-      "rule": "Rule",
-      "then": "then",
-      "thisField": "this field",
-      "and": "AND",
-      "or": "OR",
-      "equals": "Equals",
-      "notEquals": "Not Equals",
-      "contains": "Contains",
-      "notContains": "Not Contains",
-      "greaterThan": "Greater Than",
-      "lessThan": "Less Than",
-      "isEmpty": "Is Empty",
-      "isNotEmpty": "Is Not Empty",
-      "show": "Show",
-      "hide": "Hide",
-      "require": "Require",
-      "disable": "Disable",
-      "value": "Value",
-      "selectField": "Select Field",
-      "addCondition": "Add Condition",
-      "addGroup": "Add Group"
-    },
-    "type_value": "Type value"
+    "stamp": "Stamp"
   },
   "signing": {
-    "signing_date": "Signing Date",
     "decline": "Decline",
     "required": "This field is required",
     "progress": "Progress",
@@ -615,9 +587,6 @@
     "certificate_not_yet_valid": "The certificate is not valid yet.",
     "certificate_not_for_signing": "The certificate is not for signing documents."
   },
-  "success": {
-    "saved": "Saved successfully"
-  },
   "templates": {
     "title": "Templates",
     "create": "Create",
@@ -633,22 +602,12 @@
     "legal": "Legal",
     "personal": "Personal",
     "education": "Education",
-    "editor": "Editor",
     "folderName": "Folder Name",
     "templateName": "Name",
     "removeFavorite": "Remove from favorites",
     "addFavorite": "Add to favorites",
     "copyName": "{name} (copy)",
-    "addPages": "Add pages",
-    "addPagesTitle": "Add pages to template",
-    "addPagesHint": "PDF files are supported. Selected pages will be appended to the current template.",
-    "addPagesButton": "Add",
     "uploading": "Uploading…",
-    "loadingTemplate": "Loading template…",
-    "uploadPdfToStartEditing": "Upload PDF to start editing",
-    "uploadPdfToStartEditingHint": "This template has no documents yet. Drop a PDF here and it will be uploaded and applied automatically.",
-    "selectPdfFile": "Please select a PDF file",
-    "uploadError": "Failed to upload PDF. Please try again.",
     "pdfErrors": {
       "pdf_encrypted": "This file has a password or restrictions. goSign does not remove the protection of a file.",
       "pdf_signed": "This file is already signed. Splitting it into pages would destroy the signature.",

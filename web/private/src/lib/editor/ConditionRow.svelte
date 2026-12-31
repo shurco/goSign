@@ -49,7 +49,8 @@
     onchange({ ...condition, op, value: empty ? null : value || fallback });
   }
 
-  const operatorLabel = (op: Operator) => t(`layout.rule.${source?.type === "checkbox" ? "box" : "op"}.${op}`);
+  const operatorLabel = (op: Operator) =>
+    source?.type === "checkbox" ? t(`layout.rule.box.${op}`) : t(`layout.rule.op.${op}`);
 </script>
 
 <div class="condition">

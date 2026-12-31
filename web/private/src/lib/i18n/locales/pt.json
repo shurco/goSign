@@ -146,34 +146,7 @@
   "fields": {
     "signature": "Assinatura",
     "initials": "Iniciais",
-    "stamp": "Carimbo",
-    "conditions": {
-      "title": "Lógica condicional",
-      "description": "Defina quando mostrar, ocultar, tornar obrigatório ou desativar este campo com base em outros campos.",
-      "empty": "Nenhuma regra ainda.",
-      "rule": "Regra",
-      "then": "então",
-      "thisField": "este campo",
-      "and": "E",
-      "or": "OU",
-      "equals": "Igual a",
-      "notEquals": "Diferente de",
-      "contains": "Contém",
-      "notContains": "Não contém",
-      "greaterThan": "Maior que",
-      "lessThan": "Menor que",
-      "isEmpty": "Está vazio",
-      "isNotEmpty": "Não está vazio",
-      "show": "Mostrar",
-      "hide": "Ocultar",
-      "require": "Tornar obrigatório",
-      "disable": "Desabilitar",
-      "value": "Valor",
-      "selectField": "Selecionar campo",
-      "addCondition": "Adicionar condição",
-      "addGroup": "Adicionar grupo"
-    },
-    "type_value": "Digite o valor"
+    "stamp": "Carimbo"
   },
   "signing": {
     "decline": "Recusar",
@@ -226,8 +199,7 @@
     "linksTitleWithTemplate": "Links de assinatura — {template}",
     "numberMax": "O valor deve ser no máximo {max}",
     "numberMin": "O valor deve ser no mínimo {min}",
-    "sendEachLinkHint": "Envie cada link ao signatário correspondente por qualquer canal.",
-    "signing_date": "Data de assinatura"
+    "sendEachLinkHint": "Envie cada link ao signatário correspondente por qualquer canal."
   },
   "docs": {
     "title": "Documentos",
@@ -624,9 +596,6 @@
     "certificate_not_yet_valid": "O certificado ainda não é válido.",
     "certificate_not_for_signing": "O certificado não se destina a assinar documentos."
   },
-  "success": {
-    "saved": "Salvo com sucesso"
-  },
   "templates": {
     "title": "Modelos",
     "newFolder": "Nova pasta",
@@ -637,22 +606,12 @@
     "legal": "Jurídico",
     "personal": "Pessoal",
     "education": "Educação",
-    "editor": "Editor",
     "folderName": "Nome da pasta",
     "templateName": "Nome",
     "removeFavorite": "Remover dos favoritos",
     "addFavorite": "Adicionar aos favoritos",
     "copyName": "{name} (cópia)",
-    "addPages": "Adicionar páginas",
-    "addPagesTitle": "Adicionar páginas ao modelo",
-    "addPagesHint": "Arquivos PDF são suportados. As páginas selecionadas serão adicionadas ao final do modelo atual.",
-    "addPagesButton": "Adicionar",
     "uploading": "Enviando…",
-    "loadingTemplate": "Carregando modelo…",
-    "uploadPdfToStartEditing": "Envie um PDF para começar a editar",
-    "uploadPdfToStartEditingHint": "Este modelo ainda não tem documentos. Solte um PDF aqui e ele será enviado e aplicado automaticamente.",
-    "selectPdfFile": "Por favor, selecione um arquivo PDF",
-    "uploadError": "Falha ao enviar o PDF. Por favor, tente novamente.",
     "clickToUpload": "Clique para enviar",
     "create": "Criar",
     "dragAndDrop": "ou arraste e solte aqui",

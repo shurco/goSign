@@ -146,34 +146,7 @@
   "fields": {
     "signature": "Signature",
     "initials": "Initiales",
-    "stamp": "Tampon",
-    "conditions": {
-      "title": "Logique conditionnelle",
-      "description": "Définissez quand afficher, masquer, rendre obligatoire ou désactiver ce champ en fonction d'autres champs.",
-      "empty": "Aucune règle pour l'instant.",
-      "rule": "Règle",
-      "then": "alors",
-      "thisField": "ce champ",
-      "and": "ET",
-      "or": "OU",
-      "equals": "Égal à",
-      "notEquals": "Différent de",
-      "contains": "Contient",
-      "notContains": "Ne contient pas",
-      "greaterThan": "Supérieur à",
-      "lessThan": "Inférieur à",
-      "isEmpty": "Est vide",
-      "isNotEmpty": "N'est pas vide",
-      "show": "Afficher",
-      "hide": "Masquer",
-      "require": "Rendre requis",
-      "disable": "Désactiver",
-      "value": "Valeur",
-      "selectField": "Sélectionner un champ",
-      "addCondition": "Ajouter une condition",
-      "addGroup": "Ajouter un groupe"
-    },
-    "type_value": "Saisissez la valeur"
+    "stamp": "Tampon"
   },
   "signing": {
     "decline": "Refuser",
@@ -226,8 +199,7 @@
     "linksTitleWithTemplate": "Liens de signature — {template}",
     "numberMax": "La valeur doit être au plus {max}",
     "numberMin": "La valeur doit être au moins {min}",
-    "sendEachLinkHint": "Envoyez chaque lien au signataire correspondant par le canal de votre choix.",
-    "signing_date": "Date de signature"
+    "sendEachLinkHint": "Envoyez chaque lien au signataire correspondant par le canal de votre choix."
   },
   "docs": {
     "title": "Documents",
@@ -624,9 +596,6 @@
     "certificate_not_yet_valid": "Le certificat n’est pas encore valide.",
     "certificate_not_for_signing": "Ce certificat n’est pas destiné à signer des documents."
   },
-  "success": {
-    "saved": "Enregistré avec succès"
-  },
   "templates": {
     "title": "Modèles",
     "newFolder": "Nouveau dossier",
@@ -637,22 +606,12 @@
     "legal": "Juridique",
     "personal": "Personnel",
     "education": "Éducation",
-    "editor": "Éditeur",
     "folderName": "Nom du dossier",
     "templateName": "Nom",
     "removeFavorite": "Retirer des favoris",
     "addFavorite": "Ajouter aux favoris",
     "copyName": "{name} (copie)",
-    "addPages": "Ajouter des pages",
-    "addPagesTitle": "Ajouter des pages au modèle",
-    "addPagesHint": "Les fichiers PDF sont pris en charge. Les pages sélectionnées seront ajoutées à la fin du modèle actuel.",
-    "addPagesButton": "Ajouter",
     "uploading": "Téléversement…",
-    "loadingTemplate": "Chargement du modèle…",
-    "uploadPdfToStartEditing": "Téléversez un PDF pour commencer à modifier",
-    "uploadPdfToStartEditingHint": "Ce modèle n’a pas encore de documents. Déposez un PDF ici et il sera téléversé et appliqué automatiquement.",
-    "selectPdfFile": "Veuillez sélectionner un fichier PDF",
-    "uploadError": "Impossible de téléverser le PDF. Veuillez réessayer.",
     "clickToUpload": "Cliquez pour téléverser",
     "create": "Créer",
     "dragAndDrop": "ou glissez-déposez ici",

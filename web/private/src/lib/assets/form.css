@@ -38,22 +38,6 @@
 }
 
 /* Input sizes */
-.input-xs {
-  height: var(--size-control-28);
-  padding: 0 var(--space-8);
-  font-size: var(--font-size-12);
-  line-height: var(--line-height-16);
-  min-height: var(--size-control-28);
-}
-
-.input-sm {
-  height: var(--size-control-32);
-  padding: 0 var(--space-12);
-  font-size: var(--font-size-13);
-  line-height: var(--line-height-20);
-  min-height: var(--size-control-32);
-}
-
 .input-md {
   height: var(--size-control-40);
   padding: 0 var(--space-12);
@@ -107,14 +91,6 @@
 }
 
 /* Select sizes */
-.select-xs {
-  height: var(--size-control-28);
-  padding: 0 24px 0 var(--space-8);
-  font-size: var(--font-size-12);
-  line-height: var(--line-height-16);
-  min-height: var(--size-control-28);
-}
-
 .select-sm {
   height: var(--size-control-32);
   padding: 0 28px 0 var(--space-12);
@@ -171,73 +147,6 @@
 
 .textarea-bordered:hover:not(:focus) {
   box-shadow: 0 0 0 1px var(--base-line-accent) inset;
-}
-
-/* Toggle (Switch) styles — WS2 togg tokens */
-.toggle {
-  --toggle-size: 1.25rem;
-  display: inline-block;
-  height: var(--toggle-size);
-  width: calc(var(--toggle-size) * 2);
-  border-radius: var(--radius-full);
-  background-color: var(--base-btn-togg-ghost);
-  position: relative;
-  cursor: pointer;
-  transition: background-color var(--duration-base) var(--ease-standard);
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  outline: none;
-  border: none;
-  flex-shrink: 0;
-}
-
-.toggle:before {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  height: calc(var(--toggle-size) - 4px);
-  width: calc(var(--toggle-size) - 4px);
-  border-radius: var(--radius-full);
-  background-color: var(--color-graphite-0);
-  box-shadow: var(--shadow-seg-thumb);
-  transition: transform var(--duration-base) var(--ease-standard);
-}
-
-.toggle:checked {
-  background-color: var(--base-btn-togg-on);
-}
-
-.toggle:checked:before {
-  transform: translateX(var(--toggle-size));
-}
-
-.toggle:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.toggle:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Toggle sizes */
-.toggle-xs {
-  --toggle-size: 0.875rem;
-}
-
-.toggle-sm {
-  --toggle-size: 1rem;
-}
-
-.toggle-md {
-  --toggle-size: 1.25rem;
-}
-
-.toggle-lg {
-  --toggle-size: 1.75rem;
 }
 
 /* Label styles for forms */

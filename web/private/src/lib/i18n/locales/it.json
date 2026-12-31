@@ -146,34 +146,7 @@
   "fields": {
     "signature": "Firma",
     "initials": "Iniziali",
-    "stamp": "Timbro",
-    "conditions": {
-      "title": "Logica condizionale",
-      "description": "Definisci quando mostrare, nascondere, rendere obbligatorio o disabilitare questo campo in base ad altri campi.",
-      "empty": "Nessuna regola ancora.",
-      "rule": "Regola",
-      "then": "allora",
-      "thisField": "questo campo",
-      "and": "E",
-      "or": "O",
-      "equals": "Uguale a",
-      "notEquals": "Diverso da",
-      "contains": "Contiene",
-      "notContains": "Non contiene",
-      "greaterThan": "Maggiore di",
-      "lessThan": "Minore di",
-      "isEmpty": "È vuoto",
-      "isNotEmpty": "Non è vuoto",
-      "show": "Mostra",
-      "hide": "Nascondi",
-      "require": "Rendi obbligatorio",
-      "disable": "Disabilita",
-      "value": "Valore",
-      "selectField": "Seleziona campo",
-      "addCondition": "Aggiungi condizione",
-      "addGroup": "Aggiungi gruppo"
-    },
-    "type_value": "Inserisci il valore"
+    "stamp": "Timbro"
   },
   "signing": {
     "decline": "Rifiuta",
@@ -226,8 +199,7 @@
     "linksTitleWithTemplate": "Link di firma — {template}",
     "numberMax": "Il valore deve essere al massimo {max}",
     "numberMin": "Il valore deve essere almeno {min}",
-    "sendEachLinkHint": "Invia ogni link al firmatario corrispondente tramite qualsiasi canale.",
-    "signing_date": "Data di firma"
+    "sendEachLinkHint": "Invia ogni link al firmatario corrispondente tramite qualsiasi canale."
   },
   "docs": {
     "title": "Documenti",
@@ -624,9 +596,6 @@
     "certificate_not_yet_valid": "Il certificato non è ancora valido.",
     "certificate_not_for_signing": "Il certificato non è destinato alla firma di documenti."
   },
-  "success": {
-    "saved": "Salvato con successo"
-  },
   "templates": {
     "title": "Modelli",
     "newFolder": "Nuova cartella",
@@ -637,22 +606,12 @@
     "legal": "Legale",
     "personal": "Personale",
     "education": "Educazione",
-    "editor": "Editor",
     "folderName": "Nome della cartella",
     "templateName": "Nome",
     "removeFavorite": "Rimuovi dai preferiti",
     "addFavorite": "Aggiungi ai preferiti",
     "copyName": "{name} (copia)",
-    "addPages": "Aggiungi pagine",
-    "addPagesTitle": "Aggiungi pagine al modello",
-    "addPagesHint": "I file PDF sono supportati. Le pagine selezionate verranno aggiunte alla fine del modello corrente.",
-    "addPagesButton": "Aggiungi",
     "uploading": "Caricamento…",
-    "loadingTemplate": "Caricamento modello…",
-    "uploadPdfToStartEditing": "Carica un PDF per iniziare a modificare",
-    "uploadPdfToStartEditingHint": "Questo modello non ha ancora documenti. Trascina qui un PDF e verrà caricato e applicato automaticamente.",
-    "selectPdfFile": "Seleziona un file PDF",
-    "uploadError": "Impossibile caricare il PDF. Riprova.",
     "clickToUpload": "Clicca per caricare",
     "create": "Crea",
     "dragAndDrop": "o trascina e rilascia qui",

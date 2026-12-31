@@ -146,34 +146,7 @@
   "fields": {
     "signature": "Firma",
     "initials": "Iniciales",
-    "stamp": "Sello",
-    "conditions": {
-      "title": "Lógica condicional",
-      "description": "Defina cuándo mostrar, ocultar, hacer obligatorio o deshabilitar este campo según otros campos.",
-      "empty": "Aún no hay reglas.",
-      "rule": "Regla",
-      "then": "entonces",
-      "thisField": "este campo",
-      "and": "Y",
-      "or": "O",
-      "equals": "Igual",
-      "notEquals": "No igual",
-      "contains": "Contiene",
-      "notContains": "No contiene",
-      "greaterThan": "Mayor que",
-      "lessThan": "Menor que",
-      "isEmpty": "Está vacío",
-      "isNotEmpty": "No está vacío",
-      "show": "Mostrar",
-      "hide": "Ocultar",
-      "require": "Requerir",
-      "disable": "Deshabilitar",
-      "value": "Valor",
-      "selectField": "Seleccionar campo",
-      "addCondition": "Agregar condición",
-      "addGroup": "Agregar grupo"
-    },
-    "type_value": "Escriba el valor"
+    "stamp": "Sello"
   },
   "signing": {
     "decline": "Rechazar",
@@ -226,8 +199,7 @@
     "sendEachLinkHint": "Envíe cada enlace al firmante correspondiente por cualquier canal.",
     "invalidNumber": "Introduzca un número válido",
     "numberMax": "El valor debe ser como máximo {max}",
-    "numberMin": "El valor debe ser al menos {min}",
-    "signing_date": "Fecha de firma"
+    "numberMin": "El valor debe ser al menos {min}"
   },
   "docs": {
     "title": "Documentos",
@@ -624,9 +596,6 @@
     "certificate_not_yet_valid": "El certificado aún no es válido.",
     "certificate_not_for_signing": "El certificado no sirve para firmar documentos."
   },
-  "success": {
-    "saved": "Guardado exitosamente"
-  },
   "templates": {
     "title": "Plantillas",
     "newFolder": "Nueva carpeta",
@@ -637,22 +606,12 @@
     "legal": "Legal",
     "personal": "Personal",
     "education": "Educación",
-    "editor": "Editor",
     "folderName": "Nombre de la carpeta",
     "templateName": "Nombre",
     "removeFavorite": "Quitar de favoritos",
     "addFavorite": "Agregar a favoritos",
     "copyName": "{name} (copia)",
-    "addPages": "Agregar páginas",
-    "addPagesTitle": "Agregar páginas a la plantilla",
-    "addPagesHint": "Se admiten archivos PDF. Las páginas seleccionadas se añadirán al final de la plantilla actual.",
-    "addPagesButton": "Agregar",
     "uploading": "Subiendo…",
-    "loadingTemplate": "Cargando plantilla…",
-    "uploadPdfToStartEditing": "Sube un PDF para empezar a editar",
-    "uploadPdfToStartEditingHint": "Esta plantilla aún no tiene documentos. Suelta un PDF aquí y se subirá y aplicará automáticamente.",
-    "selectPdfFile": "Por favor, seleccione un archivo PDF",
-    "uploadError": "No se pudo subir el PDF. Por favor, inténtelo de nuevo.",
     "clickToUpload": "Haga clic para subir",
     "create": "Crear",
     "dragAndDrop": "o arrastre y suelte aquí",

@@ -146,34 +146,7 @@
   "fields": {
     "signature": "Unterschrift",
     "initials": "Initialen",
-    "stamp": "Stempel",
-    "conditions": {
-      "title": "Bedingte Logik",
-      "description": "Legen Sie fest, wann dieses Feld je nach anderen Feldern angezeigt, ausgeblendet, erforderlich oder deaktiviert wird.",
-      "empty": "Noch keine Regeln.",
-      "rule": "Regel",
-      "then": "dann",
-      "thisField": "dieses Feld",
-      "and": "UND",
-      "or": "ODER",
-      "equals": "Gleich",
-      "notEquals": "Ungleich",
-      "contains": "Enthält",
-      "notContains": "Enthält nicht",
-      "greaterThan": "Größer als",
-      "lessThan": "Kleiner als",
-      "isEmpty": "Ist leer",
-      "isNotEmpty": "Ist nicht leer",
-      "show": "Anzeigen",
-      "hide": "Ausblenden",
-      "require": "Erforderlich machen",
-      "disable": "Deaktivieren",
-      "value": "Wert",
-      "selectField": "Feld auswählen",
-      "addCondition": "Bedingung hinzufügen",
-      "addGroup": "Gruppe hinzufügen"
-    },
-    "type_value": "Wert eingeben"
+    "stamp": "Stempel"
   },
   "signing": {
     "decline": "Ablehnen",
@@ -226,8 +199,7 @@
     "sendEachLinkHint": "Senden Sie jeden Link über einen beliebigen Kanal an den jeweiligen Unterzeichner.",
     "invalidNumber": "Bitte geben Sie eine gültige Zahl ein",
     "numberMax": "Der Wert darf höchstens {max} sein",
-    "numberMin": "Der Wert muss mindestens {min} sein",
-    "signing_date": "Signaturdatum"
+    "numberMin": "Der Wert muss mindestens {min} sein"
   },
   "docs": {
     "title": "Dokumente",
@@ -615,9 +587,6 @@
     "certificate_not_yet_valid": "Das Zertifikat ist noch nicht gültig.",
     "certificate_not_for_signing": "Das Zertifikat ist nicht zum Unterschreiben von Dokumenten bestimmt."
   },
-  "success": {
-    "saved": "Erfolgreich gespeichert"
-  },
   "templates": {
     "title": "Vorlagen",
     "newFolder": "Neuer Ordner",
@@ -628,22 +597,12 @@
     "legal": "Rechtlich",
     "personal": "Persönlich",
     "education": "Bildung",
-    "editor": "Editor",
     "folderName": "Ordnername",
     "templateName": "Name",
     "removeFavorite": "Aus Favoriten entfernen",
     "addFavorite": "Zu Favoriten hinzufügen",
     "copyName": "{name} (Kopie)",
-    "addPages": "Seiten hinzufügen",
-    "addPagesTitle": "Seiten zur Vorlage hinzufügen",
-    "addPagesHint": "PDF-Dateien werden unterstützt. Die Seiten werden an die aktuelle Vorlage angehängt.",
-    "addPagesButton": "Hinzufügen",
     "uploading": "Wird hochgeladen…",
-    "loadingTemplate": "Vorlage wird geladen…",
-    "uploadPdfToStartEditing": "PDF hochladen, um zu bearbeiten",
-    "uploadPdfToStartEditingHint": "Diese Vorlage hat noch keine Dokumente. Ziehen Sie hier ein PDF hinein – es wird automatisch hochgeladen und angewendet.",
-    "selectPdfFile": "Bitte wählen Sie eine PDF-Datei aus",
-    "uploadError": "PDF konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.",
     "clickToUpload": "Zum Hochladen klicken",
     "create": "Erstellen",
     "dragAndDrop": "oder hierher ziehen und ablegen",
