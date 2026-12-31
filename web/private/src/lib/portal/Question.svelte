@@ -127,6 +127,12 @@
     background: var(--paper);
     cursor: pointer;
   }
+  /* A low window has a lower strip, so that the answer is in sight */
+  @media (max-height: 700px) {
+    .strip {
+      --strip: 88px;
+    }
+  }
   /* The pane beside the question shows the document */
   @media (min-width: 900px) {
     .strip {
