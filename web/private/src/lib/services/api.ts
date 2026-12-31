@@ -57,6 +57,17 @@ export function loadErrorText(error: unknown): string {
   return refusalText(error, t("errors.loadFailed"));
 }
 
+/** The error of an answer that is not a success. */
+export async function apiError(response: Response): Promise<ApiError> {
+  const errorData = await response.json().catch(() => ({}));
+  return new ApiError(
+    response.status,
+    rateLimitText(response) ?? extractErrorMessage(errorData, response.status),
+    errorData.code,
+    errorData.data
+  );
+}
+
 async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const finalUrl = apiUrl(endpoint);
 
@@ -73,13 +84,7 @@ async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}):
   const response = await fetchWithAuth(finalUrl, config);
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new ApiError(
-      response.status,
-      rateLimitText(response) ?? extractErrorMessage(errorData, response.status),
-      errorData.code,
-      errorData.data
-    );
+    throw await apiError(response);
   }
 
   const body = await response.text(); // empty if there is nothing to tell, e.g. after a deletion
@@ -112,6 +117,6 @@ export async function apiPatch<T = any>(endpoint: string, data?: any): Promise<A
   });
 }
 
-export async function apiDelete<T = any>(endpoint: string): Promise<ApiResponse<T>> {
-  return apiRequest(endpoint, { method: "DELETE" });
+export async function apiDelete<T = any>(endpoint: string, init?: RequestInit): Promise<ApiResponse<T>> {
+  return apiRequest(endpoint, { ...init, method: "DELETE" });
 }

@@ -1,8 +1,9 @@
 // Small reusable file helpers (browser-side)
 
 import { t } from "@/i18n/index.svelte";
-import { ApiError } from "@/services/api";
+import { apiError, ApiError } from "@/services/api";
 import { apiUrl } from "@/services/api-base";
+import { toast, toastError } from "@/ui/toast.svelte";
 import { fetchWithAuth } from "@/utils/auth";
 
 /** The body of an upload of a PDF file. */
@@ -26,7 +27,7 @@ export function uploadErrorText(error: unknown, fallback: string): string {
 /** Tells what an imported file has lost or may show wrong. */
 export function alertUploadWarnings(warnings: string[] | undefined): void {
   if (warnings?.length) {
-    alert(warnings.map((warning) => t(`templates.pdfWarnings.${warning}`)).join("\n"));
+    toast(warnings.map((warning) => t(`templates.pdfWarnings.${warning}`)).join("\n"), { keep: true });
   }
 }
 
@@ -52,23 +53,14 @@ export async function openCompletedDocument(submissionId: string): Promise<void>
   }
   try {
     const res = await fetchWithAuth(apiUrl(`/signing-links/${encodeURIComponent(id)}/document`), { method: "GET" });
-    if (res.status === 409) {
-      const { code } = await res.json().catch(() => ({}));
-      alert(t(`submissionStatus.errors.${code === "seal_failed" ? "sealFailed" : "notCompletedYet"}`));
-      return;
-    }
-    if (res.status === 404) {
-      alert(t("errors.notFound"));
-      return;
-    }
     if (!res.ok) {
-      alert(t("submissionStatus.errors.failedToLoadDocument"));
+      toastError(await apiError(res));
       return;
     }
     const buf = await res.arrayBuffer();
     openBlobInNewTab(new Blob([buf], { type: "application/pdf" }));
   } catch (e) {
     console.error("Failed to open completed document:", e);
-    alert(t("submissionStatus.errors.failedToLoadDocument"));
+    toastError(e);
   }
 }
