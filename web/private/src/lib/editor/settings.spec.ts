@@ -39,6 +39,8 @@ describe("settings", () => {
     expect(patternError("^(?=.*\\d).+$")).toBe("lookaround");
     expect(patternError("(a)\\1")).toBe("backreference");
     expect(patternError("(")).toBe("syntax");
+    expect(["a{1,2000}", "a{1001}", "\\u0041", "\\cA", "[^]"].map(patternError)).toEqual(Array(5).fill("syntax"));
+    expect(["a{1000}", "\\\\u", "[^\\]]", "\\{2000\\}"].map(patternError)).toEqual(Array(4).fill(""));
     expect(Object.values(PRESETS).map(patternError)).toEqual(Object.values(PRESETS).map(() => ""));
   });
 
