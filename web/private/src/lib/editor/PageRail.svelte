@@ -42,7 +42,6 @@
               <button
                 type="button"
                 aria-label={t("layout.removePage", { number: index + 1 })}
-                disabled={pages.length < 2}
                 onclick={() => onremove(page.id)}
               >
                 <Icon name="x" size={16} />

@@ -33,11 +33,11 @@ export function fieldsOnlyOn(form: Form, pageId: string): string[] {
     .map((field) => field.id);
 }
 
-/** Takes a page with the places on it. The last page stays. */
+/** Takes a page with the places on it. */
 export const removePage =
   (id: string): Command =>
   (form) => {
-    if (form.pages.length < 2 || !form.pages.some((page) => page.id === id)) {
+    if (!form.pages.some((page) => page.id === id)) {
       return form;
     }
     const without = removeFields(fieldsOnlyOn(form, id))(form);
