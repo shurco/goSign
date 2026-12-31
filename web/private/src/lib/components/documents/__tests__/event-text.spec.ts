@@ -74,3 +74,10 @@ it("translates the code of a file that could not be made, also an unknown one", 
 it("does not call a mail taken by the server a delivery", () => {
   expect(eventTitle(event("signer.notified"), [])).not.toMatch(/deliver/i);
 });
+
+it("names the invited signer, not the one whose signature passed the turn on", () => {
+  const signers = [{ id: "s2", name: "Eve" }] as Parameters<typeof eventTitle>[1];
+  const invited = event("signer.invited", { signer_id: "s2", actor: { kind: "signer", name: "Ann" } });
+
+  expect(eventTitle(invited, signers)).toBe("Eve: their turn now");
+});

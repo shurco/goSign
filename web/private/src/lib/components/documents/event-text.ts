@@ -33,8 +33,10 @@ export function sealReason(code: string): string {
 
 export function eventTitle(event: JournalEvent, signers: SignerDetail[]): string {
   const signer = signers.find((s) => s.id === event.signer_id);
-  // What a signer did keeps the name of then; the place may belong to another person now
-  const own = event.actor?.kind === "signer" ? event.actor.name : (event.data?.new?.name ?? signer?.name);
+  // What a signer did keeps the name of then; the place may belong to another person now.
+  // An invitation is not what its actor did to themselves: the signer before has passed the turn on.
+  const self = event.actor?.kind === "signer" && event.type !== "signer.invited";
+  const own = self ? event.actor!.name : (event.data?.new?.name ?? signer?.name);
   const name = own?.trim() || signer?.email || t("history.signer");
   return TITLES[event.type] ? t(TITLES[event.type], { name }) : t("history.event.unknown", { type: event.type });
 }
