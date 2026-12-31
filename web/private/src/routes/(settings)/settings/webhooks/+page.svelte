@@ -35,6 +35,7 @@
     "document.declined",
     "document.expired",
     "document.voided",
+    "document.sealed",
     "signer.opened",
     "signer.signed",
     "signer.declined"

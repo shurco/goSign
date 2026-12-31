@@ -22,7 +22,6 @@ import (
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/internal/worker/handlers"
 )
 
 // accessApp is the app of the server with its database, and who sends the requests.
@@ -68,6 +67,14 @@ func (a accessApp) asKey(t *testing.T, orgID string) auth {
 	return auth{"X-API-Key", key}
 }
 
+// contentType knows the forms of keyForm. JSON never begins so.
+func contentType(body string) string {
+	if strings.HasPrefix(body, "--"+formBoundary) {
+		return "multipart/form-data; boundary=" + formBoundary
+	}
+	return "application/json"
+}
+
 type answer struct {
 	status int
 	header http.Header
@@ -81,7 +88,7 @@ func (a accessApp) send(t *testing.T, sender auth, method, path, body string, he
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.URL.Opaque, _, _ = strings.Cut(path, "?") // sends the bytes of the path as they are
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType(body))
 	if sender.name != "" {
 		req.Header.Set(sender.name, sender.value)
 	}
@@ -118,10 +125,11 @@ func (a accessApp) useMail(t *testing.T) *mailbox.Mailbox {
 	return mailbox.Use(t, a.pool, nil)
 }
 
-// runJobs runs the jobs that are due, for a test without a mail server.
+// runJobs runs the jobs that are due, for a test without a mail server. After the last signature this
+// makes the finished file, and the emails about it are due in the next run.
 func (a accessApp) runJobs(t *testing.T) {
 	t.Helper()
-	handlers.Register()
+	mailbox.Register(t, a.pool)
 	jobs.RunDue(t.Context(), a.pool, time.Now())
 }
 

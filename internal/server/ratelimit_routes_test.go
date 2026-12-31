@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/storage/redis"
 )
@@ -26,6 +27,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"forgot:" + client, 30, []string{"POST /v1/auth/password/forgot"}},
 		{"oauth:" + client, 20, []string{"GET /v1/auth/oauth/google", "GET /v1/auth/oauth/github"}},
 		{"verify:" + client, 10, []string{"POST /v1/verify/pdf"}},
+		{"verify_document:" + client, 60, []string{"GET /v1/verify/documents/x"}},
 		{"signer:" + client, 60, []string{"GET /v1/public/sign/x", "GET /v1/sign/x", "GET /embed/x"}},
 		{"invitation:" + client, 60, []string{"POST /v1/invitations/preview"}},
 		{"own_secret:" + user, 10, []string{
@@ -36,7 +38,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"write:/server/settings:" + user, 10, []string{"PUT /v1/server/settings/smtp"}},
 	}
 	for _, prefix := range []string{
-		"/invitations/accept", "/documents", "/signing-links", "/templates", "/organizations", "/members",
+		"/invitations/accept", "/files", "/documents", "/signing-links", "/templates", "/organizations", "/members",
 		"/server/settings", "/server/jobs", "/settings", "/stats", "/events", "/users",
 	} {
 		limits = append(limits, struct {
@@ -59,5 +61,20 @@ func TestRateLimit_Routes(t *testing.T) {
 			}
 			assertAnswer(t, route+" over the limit", app.send(t, sender, method, path, "{}"), http.StatusTooManyRequests, "rate_limited")
 		}
+	}
+}
+
+// A template with 300 pages has 300 pictures, so their signed addresses use up no limit.
+func TestRateLimit_SignedPictures(t *testing.T) {
+	app := limitApp(t)
+	sender := as(t, testutil.User1, "")
+	page := app.newPicturedPage(t)
+	if err := redis.Conn.Set("rate:api:/files:user:"+testutil.User1.ID, 100, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+
+	assertAnswer(t, "without a signature", app.send(t, sender, http.MethodGet, "/v1/files/"+page+"?variant=thumb", ""), http.StatusTooManyRequests, "rate_limited")
+	for who, sender := range map[string]auth{"nobody": {}, "the owner": sender} {
+		assertAnswer(t, who, app.send(t, sender, http.MethodGet, app.fileStore(0).URL(page, files.KindThumb), ""), http.StatusOK, "")
 	}
 }

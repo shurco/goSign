@@ -25,12 +25,12 @@ import (
 // names and addresses have the mark, so an answer or a row of this organization is easy to find.
 type stand struct {
 	mark string
-	pdf  string // a request body needs a file
+	pdf  string // the content of a PDF: a request body needs a file
 }
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "blob", "job", "draft",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
 }
 
@@ -57,9 +57,10 @@ INSERT INTO template (id, slug, name, schema, fields, submitters, source, organi
 VALUES ('{template}', '{template}', 'Template {mark}', '[{"attachment_id":"{page}","name":"Page"}]', '[{"id":"name","type":"text","name":"Name",
 	"submitter_id":"{signer}","areas":[{"attachment_id":"{page}","w":0.1,"h":0.1}]}]', '[{"id":"{signer}","name":"First"}]', 'web', '{organization}');
 INSERT INTO template_favorite (template_id, user_id) SELECT '{template}', user_id FROM organization_member WHERE organization_id = '{organization}';
-INSERT INTO storage_blob (id, filename, byte_size) VALUES ('{blob}', '{mark}.jpg', 1);
-INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
-VALUES ('{page}', '{blob}', 'Template', '{template}', 'documents', 'disk');
+INSERT INTO file (id, organization_id, kind, backend, storage_key, sha256, size, mime, width, height)
+VALUES ('{page}', '{organization}', 'page', 'local', '{organization}/page', '', 0, 'application/pdf', 612, 792);
+INSERT INTO file (organization_id, kind, parent_id, backend, storage_key, sha256, size, mime)
+VALUES ('{organization}', 'thumb', '{page}', 'local', '{organization}/thumb', sha256('thumb {mark}'), octet_length('thumb {mark}'), 'image/png');
 INSERT INTO document (id, organization_id, created_by, title, locale, status, snapshot, snapshot_sha256, sent_at)
 VALUES ('{document}', '{organization}', '{owner}', 'Document {mark}', 'en', 'sent', '{"version":1}', '\x00', now());
 INSERT INTO signer (id, document_id, role_id, position, name, email, status, delivery)
@@ -72,22 +73,23 @@ INSERT INTO document_event (document_id, organization_id, seq, type, at, body, p
 SELECT id, organization_id, 1, 'document.created', now(), '{"actor":{"name":"Owner {mark}"}}', '\x00', '\x00'
 FROM document WHERE organization_id = '{organization}';
 INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'));
+INSERT INTO signing_key (id, organization_id, kind, name, cert_der, private_key, fingerprint, not_before, not_after, active)
+VALUES ('{signing}', '{organization}', 'imported', 'Key {mark}', '{certificate}', 'encrypted', '{mark}', now(), now() + interval '1 year', true);
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
 INSERT INTO job (id, kind, payload, status, attempts, run_at, finished_at) VALUES ('{job}', 'test', '{"name":"{mark}"}', 'dead', 7, now(), now());
 `
 
-// newStand creates a stand. Call useDataDir before, because the draft has the file of a page. The
-// limits of requests count per user and per key, so a stand for every row of the table keeps the
-// tests under them.
+// newStand creates a stand. Call useDataDir before, because the page of the draft has a picture. The limits of requests count per user and per key, so a stand for every row of the
+// table keeps the tests under them.
 func (a accessApp) newStand(t *testing.T, redis *testutil.StubRedis, pdf string) stand {
 	t.Helper()
 
 	s := stand{mark: uuid.NewV4().String()[:8], pdf: pdf}
 	a.exec(t, s.fill(t, standSQL, ""))
-	page := filepath.Join(appdir.LcPages(), s.id("page"))
-	if err := errors.Join(os.MkdirAll(page, 0o755), os.WriteFile(filepath.Join(page, "0.pdf"), []byte("page"), 0o644)); err != nil {
+	thumb := filepath.Join(appdir.LcFiles(), s.id("organization"), "thumb")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(thumb), 0o700), os.WriteFile(thumb, []byte("thumb "+s.mark), 0o600)); err != nil {
 		t.Fatal(err)
 	}
 	for _, user := range []string{"viewer", "member", "admin", "owner", "server"} {
@@ -124,8 +126,12 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return stored
 		case "code":
 			return totpCode(t, standTOTP)
-		case "pdf":
-			return s.pdf
+		case "pdfform": // both routes of an upload take it: the other fields are ignored
+			return form(t, []byte(s.pdf), map[string]string{"name": "New"})
+		case "certificate": // as PostgreSQL reads bytes
+			return fmt.Sprintf(`\x%x`, standCert().Raw)
+		case "keyfile":
+			return keyForm(t, standCert(), "Key "+s.mark)
 		default:
 			if !slices.Contains(standObjects, name) {
 				t.Fatalf("%s is not an object of the stand", found)

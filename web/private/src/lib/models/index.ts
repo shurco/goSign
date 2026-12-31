@@ -376,8 +376,6 @@ export interface Schema {
  */
 export interface Document {
   id: string;
-  url: string;
-  filename?: string;
   metadata: DocMetadata;
   preview_images: PreviewImages[];
   created_at: any /* time.Time */;
@@ -386,9 +384,7 @@ export interface Document {
  * DocMetadata is ...
  */
 export interface DocMetadata {
-  analyzed?: boolean;
   pdf: Pdf;
-  sha256?: string;
 }
 /**
  * Pdf os ...
@@ -414,18 +410,16 @@ export interface Annotations {
  */
 export interface PreviewImages {
   id: string;
-  record_type?: string;
-  record_id?: string;
-  blob_id?: string;
   metadata: ImgMetadata;
   filename: string;
+  /** Ready addresses of the preview and of the thumbnail. They hold for one to two hours. */
+  url: string;
+  thumb_url: string;
 }
 /**
  * ImgMetadata is ...
  */
 export interface ImgMetadata {
-  analyzed?: boolean;
-  identified?: boolean;
   width: number /* int */;
   height: number /* int */;
 }
@@ -489,70 +483,10 @@ export interface ProfileOrganization {
 // source: verify.go
 
 /**
- * Verify is ...
- */
-export interface Verify {
-  verify: boolean;
-  error?: string;
-  document?: DocumentInfo;
-  signers: (Signer | undefined)[];
-}
-/**
- * DocumentInfo is ...
- */
-export interface DocumentInfo {
-  creator: string;
-  hash: string;
-}
-/**
- * Signer is ...
- */
-export interface Signer {
-  name: string;
-  reason: string;
-  valid_signature: boolean;
-  trusted_issuer: TrustedIssuer;
-  cert_subject?: CertSubject;
-  sig_format: string;
-  revoked_certificate: boolean;
-  time_stamp?: TimeStamp;
-}
-/**
- * TrustedIssuer is ...
- */
-export interface TrustedIssuer {
-  valid: boolean;
-  list: string;
-  name: string;
-}
-/**
- * TimeStamp is ...
- */
-export interface TimeStamp {
-  time: number /* int64 */;
-}
-/**
- * CertSubject is ...
- */
-export interface CertSubject {
-  organization: string;
-  common_name: string;
-}
-/**
- * TrustList is ...
- */
-export interface TrustCerts {
-  trust_cert: TrustCert[];
-}
-/**
- * TrustCert is ...
+ * TrustCert is a certificate that signatures may rely on.
  */
 export interface TrustCert {
-  list: string;
   name: string;
-  aki: string;
-  ski: string;
-  created?: any /* time.Time */;
 }
 
 //////////

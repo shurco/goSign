@@ -50,3 +50,12 @@ it.each([
   expect(refusalText(error, "Failed to save")).toBe(text);
   expect(refusalText(new Error("other"), "Failed to save")).toBe("Failed to save");
 });
+
+it("tells about a busy server like about too many requests, but not about one that is down", async () => {
+  const send = async (headers: Record<string, string>) => {
+    answer = new Response(JSON.stringify({ message: "server text", code: "rate_limited" }), { status: 503, headers });
+    return apiGet("/templates/from-file").catch((e: unknown) => e);
+  };
+  expect(await send({ "Retry-After": "60" })).toMatchObject({ message: "Too many requests. Try again in 1 min." });
+  expect(await send({})).toMatchObject({ message: "server text" });
+});

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -20,6 +19,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
@@ -29,7 +29,7 @@ import (
 var (
 	user1  = authz.Principal{Kind: authz.KindUser, UserID: testutil.User1.ID, OrgID: testutil.User1.OrganizationID, Role: authz.RoleOwner}
 	user2  = authz.Principal{Kind: authz.KindUser, UserID: testutil.User2.ID, OrgID: testutil.User2.OrganizationID, Role: authz.RoleOwner}
-	apiKey = authz.Principal{Kind: authz.KindAPIKey, OrgID: testutil.User1.OrganizationID}
+	apiKey = authz.Principal{Kind: authz.KindAPIKey, OrgID: testutil.User1.OrganizationID, KeyID: "key-1"}
 )
 
 // desk is where User1 makes documents. The organization has a template with one page and a text
@@ -38,8 +38,7 @@ type desk struct {
 	testDB
 	service  *Service
 	template string
-	page     string
-	files    map[string]string // the content of the page files by id
+	page     string // the id of its file
 	now      time.Time
 }
 
@@ -49,19 +48,14 @@ func newDesk(t *testing.T, roles ...string) *desk {
 	pool := testutil.NewTestDB(t)
 	queries.New(pool) // mail.Ready reads the settings there
 	d := &desk{testDB: testDB{t, pool}, page: uuid.NewV4().String(), now: time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)}
-	d.files = map[string]string{d.page: "the first page"}
-	d.service = New(pool, Options{
-		AppURL: "https://app.example.com",
-		Now:    func() time.Time { return d.now },
-		PageHash: func(_ context.Context, fileID string) ([]byte, error) {
-			file, found := d.files[fileID]
-			if !found {
-				return nil, &fs.PathError{Op: "open", Path: fileID, Err: fs.ErrNotExist}
-			}
-			sum := sha256.Sum256([]byte(file))
-			return sum[:], nil
-		},
+	d.service = New(pool, Options{AppURL: "https://app.example.com", Now: func() time.Time { return d.now }})
+	sum := sha256.Sum256([]byte("the first page"))
+	err := queries.NewFileQueries(pool).AddFile(t.Context(), user1.OrgID, queries.File{
+		ID: d.page, Kind: files.KindPage, Backend: "local", Key: "the-page", SHA256: sum[:], Size: 14, MIME: "application/pdf", Width: 612, Height: 792,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	var submitters, fields []string
 	for _, role := range roles {
@@ -74,6 +68,12 @@ func newDesk(t *testing.T, roles ...string) *desk {
 	`, user1.OrgID, fmt.Sprintf(`[{"attachment_id":%q,"name":"First page"}]`, d.page),
 		"["+strings.Join(fields, ",")+"]", "["+strings.Join(submitters, ",")+"]")
 	return d
+}
+
+// givePage makes the page a file of another organization.
+func (d *desk) givePage(orgID string) {
+	d.t.Helper()
+	d.exec(`UPDATE file SET organization_id = $2 WHERE id = $1`, d.page, orgID)
 }
 
 // input is a document from the template for signers who get a link.

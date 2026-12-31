@@ -33,6 +33,10 @@ func TestUserEmail_Migration(t *testing.T) {
 		}
 	}
 
+	// Files stop the Down of their table.
+	if _, err := pool.Exec(t.Context(), `DELETE FROM file`); err != nil {
+		t.Fatal(err)
+	}
 	down()
 	for _, email := range []string{"ann@example.com", "Ann@Example.com"} {
 		if err := insert(email); err != nil {

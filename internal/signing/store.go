@@ -2,7 +2,6 @@ package signing
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"time"
 
@@ -15,24 +14,6 @@ import (
 func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, err error) {
 	err = tx.QueryRow(ctx, `SELECT timezone FROM organization WHERE id = $1`, orgID).Scan(&zone)
 	return zone, err
-}
-
-// ownsPage tells whether the file is a page of a template of the organization. A page without a
-// preview has no attachment, only its place in the template, which nobody can fill with a foreign file.
-func ownsPage(ctx context.Context, q queries.Querier, orgID, fileID string) (own bool, err error) {
-	err = q.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM storage_attachment a JOIN template t ON t.id = a.record_id
-			WHERE a.id = $1::uuid AND a.record_type = 'Template' AND t.organization_id = $2
-		) OR EXISTS (
-			SELECT 1 FROM template
-			WHERE organization_id = $2 AND schema @> jsonb_build_array(jsonb_build_object('attachment_id', $1::uuid::text))
-		)
-	`, fileID, orgID).Scan(&own)
-	if errors.Is(notFound(err), errNotFound) {
-		return false, nil
-	}
-	return own, err
 }
 
 // insertDocument stores a draft without its signers. It gives false if the id is taken or the
@@ -128,6 +109,61 @@ func markFinished(ctx context.Context, tx pgx.Tx, docID, status string, at time.
 	return err
 }
 
+// markSealed gives the document its finished file. It gives false if the document has one.
+func markSealed(ctx context.Context, tx pgx.Tx, docID, fileID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE document SET file_id = $2 WHERE id = $1 AND file_id IS NULL`, docID, fileID)
+	return tag.RowsAffected() == 1, err
+}
+
+// isSealing tells whether a job that makes the finished file waits or runs.
+func isSealing(ctx context.Context, q queries.Querier, docID string) (open bool, err error) {
+	err = q.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM job WHERE kind = $1 AND payload->>'document_id' = $2 AND status IN ('queued', 'running'))
+	`, jobs.KindDocumentSeal, docID).Scan(&open)
+	return open, err
+}
+
+// hurrySeal ends the pause of the job that makes the finished file and gives it all attempts again, as if it were
+// new. It gives false if no job waits. A job that is due already keeps its turn.
+func hurrySeal(ctx context.Context, tx pgx.Tx, docID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `
+		UPDATE job SET run_at = least(run_at, $3), attempts = 0 WHERE kind = $1 AND payload->>'document_id' = $2 AND status = 'queued'
+	`, jobs.KindDocumentSeal, docID, time.Now())
+	return tag.RowsAffected() > 0, err
+}
+
+// hasGivenUp tells whether the journal says that there is no finished file, and nobody has asked again since.
+func hasGivenUp(ctx context.Context, q queries.Querier, docID string) (failed bool, err error) {
+	err = q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM document_event WHERE document_id = $1 AND type = $2)`,
+		docID, EventDocumentSealFailed).Scan(&failed)
+	if err != nil || !failed {
+		return false, err
+	}
+	open, err := isSealing(ctx, q, docID)
+	return !open, err
+}
+
+// lostFiles returns the completed documents without a file that have neither a job to make it nor an event
+// that says why there is none. An event counts if it is later than the last start of a job: somebody may
+// have asked again after it. With an id it looks only at this document.
+//
+// ponytail: reads all rows of document. A partial index if there are millions of them.
+func lostFiles(ctx context.Context, q queries.Querier, docID string) ([]string, error) {
+	rows, err := q.Query(ctx, `
+		SELECT d.id::text
+		FROM document d CROSS JOIN LATERAL (
+			SELECT coalesce(bool_or(status IN ('queued', 'running')), false) AS open, coalesce(max(run_at), '-infinity') AS last
+			FROM job WHERE kind = $1 AND payload->>'document_id' = d.id::text
+		) seal
+		WHERE d.status = 'completed' AND d.file_id IS NULL AND ($2 = '' OR d.id::text = $2) AND NOT seal.open
+			AND NOT EXISTS (SELECT 1 FROM document_event WHERE document_id = d.id AND type = $3 AND at >= seal.last)
+	`, jobs.KindDocumentSeal, docID, EventDocumentSealFailed)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // saveContact stores what the signer has typed. Who gives an address of their own gets emails from then on.
 func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
 	_, err := tx.Exec(ctx, `
@@ -169,9 +205,10 @@ func isOutdated(ctx context.Context, tx pgx.Tx, p jobs.SigningNotify) (outdated 
 	return outdated, err
 }
 
-// loadOthers reads the answers of the other signers who have signed, all in one map.
+// loadOthers reads the answers of the other signers who have signed, all in one map. Without an id it
+// reads those of all.
 func loadOthers(ctx context.Context, q queries.Querier, docID, signerID string) (map[string]any, error) {
-	rows, err := q.Query(ctx, `SELECT "values" FROM signer WHERE document_id = $1 AND id <> $2 AND status = 'signed'`, docID, signerID)
+	rows, err := q.Query(ctx, `SELECT "values" FROM signer WHERE document_id = $1 AND id IS DISTINCT FROM NULLIF($2, '')::uuid AND status = 'signed'`, docID, signerID)
 	if err != nil {
 		return nil, err
 	}

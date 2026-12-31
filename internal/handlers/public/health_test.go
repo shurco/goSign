@@ -37,6 +37,14 @@ func jobsHealth(t *testing.T, pool *pgxpool.Pool) string {
 // A dead job changes nothing: the page is public, and it would show that somebody has an account.
 func TestHealth_Jobs(t *testing.T) {
 	pool := testutil.NewTestDB(t)
+	health := func() (got string) {
+		for range 20 { // the handler gives the database half a second, and other tests keep it busy
+			if got = jobsHealth(t, pool); got != "unavailable" {
+				break
+			}
+		}
+		return got
+	}
 
 	// Each step adds a job: run_at and locked_until are relative to now.
 	for _, tt := range []struct {
@@ -57,7 +65,7 @@ func TestHealth_Jobs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: insert: %v", tt.name, err)
 		}
-		if got := jobsHealth(t, pool); got != tt.want {
+		if got := health(); got != tt.want {
 			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
 		}
 	}
@@ -68,7 +76,7 @@ func TestHealth_Jobs(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `UPDATE job SET run_at = now() - interval '2 minutes' WHERE status = 'queued'`); err != nil {
 		t.Fatalf("move: %v", err)
 	}
-	if got := jobsHealth(t, pool); got != "delayed" {
+	if got := health(); got != "delayed" {
 		t.Errorf("overdue: %q, want delayed", got)
 	}
 }

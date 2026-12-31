@@ -13,11 +13,11 @@ import (
 // noOrganization are the methods that need no organization, by the reason.
 var noOrganization = map[string][]string{
 	"settings of the whole server": {
-		"SettingQueries.GetGlobalSetting", "SettingQueries.GetAllGlobalSettings", "SettingQueries.PatchGlobalSetting",
+		"SettingQueries.GetGlobalSetting", "SettingQueries.GetGlobalSettingFrom", "SettingQueries.GetAllGlobalSettings", "SettingQueries.PatchGlobalSetting",
 		"SettingQueries.PatchGlobalSettingIf", "SettingQueries.DeleteGeolocationLicenseKey",
 	},
 	"trust lists of the whole server": {
-		"TrustQueries.CheckAKI", "TrustQueries.AddAdobeTL", "TrustQueries.TimeUpdateAdobeTL", "TrustQueries.DeleteAdobeTL",
+		"TrustQueries.Roots", "TrustQueries.ReplaceList", "TrustQueries.TimeUpdateAdobeTL",
 	},
 	"jobs belong to the server and run for all organizations": {
 		"JobQueries.AddJob", "JobQueries.ClaimJob", "JobQueries.FinishJob", "JobQueries.RetryJob", "JobQueries.KillJob",
@@ -38,8 +38,12 @@ var noOrganization = map[string][]string{
 	"finds the organization of a user": {
 		"UserQueries.ResolveSession",
 	},
-	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
-	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
+	"makes the organization":                           {"OrganizationQueries.CreateOrganization"},
+	"the hash of the key gives the organization":       {"APIKeyRepository.GetByKeyHash"},
+	"the signature of the address is the proof":        {"FileQueries.PublicPicture"},
+	"a certificate of any organization of this server": {"SigningKeyQueries.HasGenerated"},
+	"the id of the document is on its paper":           {"DocumentQueries.FinishedFile"},
+	"who has the finished file reads more in it":       {"DocumentQueries.BySHA256"},
 	"the token of the invitation gives the organization": {
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",
@@ -47,7 +51,6 @@ var noOrganization = map[string][]string{
 	"the job of an invitation has only its id": {
 		"OrganizationQueries.RenewInvitationToken", "OrganizationQueries.UndoInvitationToken",
 	},
-	"a blob belongs to a template only after CreateStorageAttachment": {"TemplateQueries.CreateStorageBlob"},
 }
 
 // Every method that reads or changes the data of an organization takes orgID right after ctx.

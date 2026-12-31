@@ -303,6 +303,7 @@
       "missingSubmissionId": "ID da submissão ausente",
       "failedToLoad": "Falha ao carregar detalhes da submissão",
       "notCompletedYet": "O documento ainda não foi assinado.",
+      "sealFailed": "Não foi possível criar o PDF deste documento. Inicie a criação de novo pela API: POST /v1/documents/:id/seal",
       "failedToLoadDocument": "Falha ao carregar o documento assinado."
     }
   },
@@ -350,8 +351,6 @@
     "storageProvider": "Provedor de armazenamento",
     "localFilesystem": "Sistema de arquivos local",
     "amazonS3": "Amazon S3",
-    "googleCloudStorage": "Google Cloud Storage",
-    "azureBlobStorage": "Azure Blob Storage",
     "s3Bucket": "Bucket S3",
     "region": "Região",
     "accessKeyId": "ID da chave de acesso",
@@ -583,7 +582,22 @@
     "removeFile": "Remover arquivo",
     "selectedFile": "Arquivo selecionado",
     "uploadFromFile": "Enviar de arquivo",
-    "uploadFromFileHint": "Arquivos PDF são suportados. Se nenhum arquivo for selecionado, um modelo vazio será criado."
+    "uploadFromFileHint": "Arquivos PDF são suportados. Se nenhum arquivo for selecionado, um modelo vazio será criado.",
+    "pdfErrors": {
+      "pdf_encrypted": "Este arquivo tem senha ou restrições. O goSign não remove a proteção de um arquivo.",
+      "pdf_signed": "Este arquivo já está assinado. Dividi-lo em páginas destruiria a assinatura.",
+      "pdf_xfa": "Este arquivo tem um formulário XFA que o goSign não consegue ler. Imprima-o em um novo PDF e envie esse.",
+      "pdf_damaged": "O arquivo está danificado, é complexo demais ou demora demais para ser lido.",
+      "pdf_too_large": "O arquivo é grande demais. Um arquivo pode ter no máximo 50 MB, as páginas de um modelo 40 MB no total e as imagens das páginas de um arquivo 1 GB no total.",
+      "pdf_too_many_pages": "Um modelo pode ter no máximo 500 páginas.",
+      "pdf_value_without_appearance": "O campo de formulário \"{field}\" tem um valor que o arquivo não mostra. Salve o arquivo novamente em um programa de PDF e envie-o.",
+      "pdf_active_content": "As páginas deste arquivo têm scripts, ações ou arquivos anexados. Imprima-o em um novo PDF e envie esse.",
+      "pdf_hidden_layers": "Este arquivo tem camadas ocultas que ficariam visíveis. Remova-as ou imprima o arquivo em um novo PDF."
+    },
+    "pdfWarnings": {
+      "links_removed": "Os links do arquivo foram removidos. Não é possível clicar neles nas páginas.",
+      "fonts_not_embedded": "Algumas fontes não estão no arquivo. Verifique se não faltam letras nas páginas."
+    }
   },
   "organizations": {
     "title": "Organizações",
@@ -746,5 +760,48 @@
     "loading": "Carregando...",
     "organization": "Organização",
     "noOrganization": "Sem organização"
+  },
+  "verify": {
+    "title": "Verificar um PDF assinado",
+    "click": "Clique para enviar",
+    "drop": "ou arraste o arquivo",
+    "checking": "Verificando…",
+    "damaged": "Este arquivo não é um PDF, está danificado ou tem senha.",
+    "tooLarge": "O arquivo é grande ou complexo demais para ser verificado. O limite é de 50 MB.",
+    "failed": "A verificação falhou. Tente novamente.",
+    "issuedHere": "O arquivo não foi alterado e foi assinado por este servidor. O emissor do seu certificado não está nas listas públicas.",
+    "issuer": "Emitido por",
+    "trustedTime": "Hora confirmada por um serviço de carimbo do tempo",
+    "claimedTime": "Hora declarada pelo signatário",
+    "level": "Nível",
+    "timestamp": "Carimbo do tempo do documento",
+    "addedToPage": "Esta assinatura acrescenta algo à página {page}. Os signatários anteriores não viram isso, e pode encobrir o que assinaram.",
+    "addedLater": "Uma assinatura posterior acrescenta algo a uma página. O aviso está abaixo, junto dessa assinatura.",
+    "otherPrograms": "Os programas de PDF podem mostrar de formas diferentes um arquivo que não foi criado com o goSign, mesmo que ninguém o tenha alterado depois da assinatura.",
+    "document": "Documento deste servidor",
+    "documentMissing": "Este servidor não tem esse documento.",
+    "completedAt": "Concluído",
+    "sha256": "SHA-256 do arquivo final",
+    "status": {
+      "unsigned": "Sem assinatura",
+      "unsignedHint": "Ninguém assinou este arquivo.",
+      "modified": "Modificado",
+      "modifiedHint": "O arquivo foi alterado depois de assinado, ou uma assinatura não corresponde a ele. Não confie nele.",
+      "revoked": "Certificado revogado",
+      "revokedHint": "O certificado de um signatário foi revogado, por isso não se pode confiar na assinatura.",
+      "untrusted": "Signatário não confiável",
+      "untrustedHint": "O arquivo não foi alterado, mas nenhuma autoridade confiável sabe quem o assinou.",
+      "unconfirmed": "Não confirmado",
+      "unconfirmedHint": "O signatário é confiável, mas não foi possível saber se o certificado foi revogado.",
+      "valid": "Válido",
+      "validHint": "O arquivo não foi alterado e todos os signatários são confiáveis."
+    },
+    "state": {
+      "sent": "Enviado para assinatura, ainda não concluído",
+      "completed": "Concluído",
+      "declined": "Um signatário recusou",
+      "expired": "Expirado",
+      "voided": "Retirado pelo remetente"
+    }
   }
 }

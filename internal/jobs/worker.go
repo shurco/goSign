@@ -22,13 +22,7 @@ import (
 )
 
 const (
-	concurrency = 4
-	// maxDeliveries is how many of them may wait for the receivers of webhooks, which can take their
-	// time with every answer. The others stay free for the emails.
-	//
-	// ponytail: one limit for all webhooks, so many events for a dead receiver still delay the
-	// webhooks of others. A limit for each webhook if that happens.
-	maxDeliveries  = 2
+	concurrency    = 4
 	pollInterval   = time.Second
 	handlerTimeout = 2 * time.Minute
 	// lease is how long a job belongs to the worker that took it. Then the worker counts as dead.
@@ -105,14 +99,9 @@ func (w *worker) run(ctx context.Context) error {
 	work, abort := context.WithCancel(context.WithoutCancel(ctx))
 	defer abort()
 
-	noDeliveries := *w
-	noDeliveries.kinds = slices.DeleteFunc(slices.Clone(w.kinds), func(kind string) bool { return kind == KindWebhookDeliver })
 	var wg sync.WaitGroup
 	for i := range concurrency {
-		runner := w
-		if i >= maxDeliveries {
-			runner = &noDeliveries
-		}
+		runner := w.runner(i)
 		wg.Go(func() { runner.runJobs(ctx, work) })
 	}
 	wg.Go(func() { w.cleanUpRegularly(ctx) })
@@ -122,6 +111,16 @@ func (w *worker) run(ctx context.Context) error {
 	defer timer.Stop()
 	wg.Wait()
 	return nil
+}
+
+// runner is one of those that take jobs at the same time. Only the first ones take a slow kind.
+func (w *worker) runner(number int) *worker {
+	runner := *w
+	runner.kinds = slices.DeleteFunc(slices.Clone(w.kinds), func(kind string) bool {
+		limit, slow := slowKinds[kind]
+		return slow && number >= limit
+	})
+	return &runner
 }
 
 // runJobs runs one job after another until ctx ends, and looks for new ones every pollInterval.

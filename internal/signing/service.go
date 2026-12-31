@@ -1,20 +1,20 @@
 // Package signing is the only code that changes a document: it creates and sends it, lets
-// people sign it and ends it. Every step is written to the journal of the document.
+// people sign it, ends it and publishes its finished file. Every step is written to the journal of the document.
 //
 // The journal is a chain: each event has a hash over its text and over the hash of the event
 // before it, and VerifyChain compares the chain with the document. Until a document is completed
 // this finds a change made in the database past the application, but not one by the owner of the
-// server, who can calculate the whole chain again. The hash printed on the page of signatures and
-// the seal of the file will fix it from that moment on.
+// server, who can calculate the whole chain again. The page of signatures has the number and the hash
+// of document.completed, and the seal of the file fixes them, and with them every event up to that one.
 //
-// The end of a journal can be cut without a trace if the events there changed no state, as
-// signer.notified or signer.link_issued.
+// What comes later, as signer.notified or document.sealed, is open. The end of a journal can be cut
+// without a trace if the events there changed no state.
 //
-// VerifyChain compares the form, the signers with their roles and order, the answers, the consents and
-// the states. It does not compare the other columns: title, message and deadline of the document, and
+// VerifyChain compares the form, the signers with their roles and order, the answers, the consents, the
+// hash of the finished file and the states. It does not compare the other columns: title, message and deadline of the document, and
 // name, address, IP address, place and times of a signer. The columns are the last state for lists and
-// emails. Evidence is what the events say, except for the message, the deadline and the place, which
-// no event has.
+// emails. Evidence is what the events say, except for the message and the deadline, which no event has. The
+// finished file shows nothing else.
 package signing
 
 import (
@@ -30,6 +30,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -60,6 +61,7 @@ const (
 	EventDocumentDeclined  = "document.declined"
 	EventDocumentExpired   = "document.expired"
 	EventDocumentVoided    = "document.voided"
+	EventDocumentSealed    = "document.sealed" // the finished file is there
 	EventSignerOpened      = "signer.opened"
 	EventSignerSigned      = "signer.signed"
 	EventSignerDeclined    = "signer.declined"
@@ -68,16 +70,17 @@ const (
 // WebhookEvents are the events above.
 var WebhookEvents = []string{
 	EventDocumentCreated, EventDocumentSent, EventDocumentCompleted, EventDocumentDeclined, EventDocumentExpired,
-	EventDocumentVoided, EventSignerOpened, EventSignerSigned, EventSignerDeclined,
+	EventDocumentVoided, EventDocumentSealed, EventSignerOpened, EventSignerSigned, EventSignerDeclined,
 }
 
 // Events that stay in the journal.
 const (
-	EventSignerInvited    = "signer.invited"  // the turn of the signer has come, or another person has got the place
-	EventSignerNotified   = "signer.notified" // the mail server took the email
-	EventSignerReminded   = "signer.reminded"
-	EventSignerChanged    = "signer.changed"
-	EventSignerLinkIssued = "signer.link_issued"
+	EventDocumentSealFailed = "document.seal_failed" // nobody tries again until somebody asks for it
+	EventSignerInvited      = "signer.invited"       // the turn of the signer has come, or another person has got the place
+	EventSignerNotified     = "signer.notified"      // the mail server took the email
+	EventSignerReminded     = "signer.reminded"
+	EventSignerChanged      = "signer.changed"
+	EventSignerLinkIssued   = "signer.link_issued"
 )
 
 var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Document not found")
@@ -86,9 +89,9 @@ var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "
 type Options struct {
 	AppURL string           // where every link leads, never the address of a request
 	Now    func() time.Time // time.Now if nil
-	// PageHash gives the SHA-256 of the file of a page, for Create and Send. The error is
-	// fs.ErrNotExist if there is no such file, also for an id that cannot be the id of a file.
-	PageHash func(ctx context.Context, fileID string) ([]byte, error)
+	// Pages returns those of the ids that are pages of the organization, with their hash and size, for
+	// Create and Send. The table file if nil.
+	Pages func(ctx context.Context, orgID string, ids []string) (map[string]queries.File, error)
 }
 
 // Service changes documents.
@@ -101,6 +104,9 @@ type Service struct {
 func New(pool *pgxpool.Pool, o Options) *Service {
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.Pages == nil {
+		o.Pages = queries.NewFileQueries(pool).Pages
 	}
 	return &Service{pool: pool, opts: o}
 }

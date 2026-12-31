@@ -20,6 +20,7 @@ const (
 	WebhookManage      Action = "webhook.manage"
 	BrandManage        Action = "brand.manage"
 	MailTemplateManage Action = "mail_template.manage"
+	SigningKeyManage   Action = "signing_key.manage"
 	ProfileManage      Action = "profile.manage" // what belongs to the person: profile, favorites, own organizations
 	ServerManage       Action = "server.manage"  // not in the policy: only Principal.ServerAdmin counts
 )
@@ -50,9 +51,10 @@ var policy = map[Action]rule{
 	BrandManage:        {admins, true},
 	MailTemplateManage: {admins, true},
 
-	OrgUpdate:    {admins, false},
-	MemberManage: {admins, false},
-	APIKeyManage: {admins, false},
+	OrgUpdate:        {admins, false},
+	MemberManage:     {admins, false},
+	APIKeyManage:     {admins, false},
+	SigningKeyManage: {admins, false},
 
 	OrgDelete:   {owners, false},
 	AdminManage: {owners, false},

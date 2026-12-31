@@ -29,6 +29,7 @@ var rights = map[authz.Action]string{
 	authz.OrgUpdate:          "admin owner",
 	authz.MemberManage:       "admin owner",
 	authz.APIKeyManage:       "admin owner",
+	authz.SigningKeyManage:   "admin owner",
 	authz.OrgDelete:          "owner",
 	authz.ProfileManage:      "viewer member admin owner",
 	authz.ServerManage:       "", // only the administrator of the server
@@ -69,15 +70,18 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/templates/{template}", authz.TemplateWrite, ""},
 	{http.MethodPost, "/v1/templates/{template}/copy", authz.TemplateWrite, `{"name":"New"}`},
 	{http.MethodPut, "/v1/templates/{template}/move", authz.TemplateWrite, `{"folder_id":"{folder}"}`},
-	{http.MethodPost, "/v1/templates/{template}/from-file", authz.TemplateWrite, `{"type":"pdf","file_base64":"{pdf}"}`},
+	{http.MethodPost, "/v1/templates/{template}/from-file", authz.TemplateWrite, "{pdfform}"},
 	{http.MethodPost, "/v1/templates/{template}/conditions/validate", authz.TemplateWrite, `{"fields":[]}`},
-	{http.MethodPost, "/v1/templates/from-file", authz.TemplateWrite, `{"name":"New","type":"pdf","file_base64":"{pdf}"}`},
+	{http.MethodPost, "/v1/templates/from-file", authz.TemplateWrite, "{pdfform}"},
 	{http.MethodGet, "/v1/templates/folders", authz.TemplateRead, ""},
 	{http.MethodPost, "/v1/templates/folders", authz.TemplateWrite, `{"name":"New"}`},
 	{http.MethodPut, "/v1/templates/folders/{folder}", authz.TemplateWrite, `{"name":"New"}`},
 	{http.MethodDelete, "/v1/templates/folders/{folder}", authz.TemplateWrite, ""},
 	{http.MethodPost, "/v1/templates/favorites", authz.ProfileManage, `{"template_id":"{template}"}`},
 	{http.MethodDelete, "/v1/templates/favorites/{template}", authz.ProfileManage, ""},
+
+	// Pictures of pages. An address with a signature needs no sign-in, see TestFiles_SignedURL.
+	{http.MethodGet, "/v1/files/{page}?variant=thumb", authz.TemplateRead, ""},
 
 	// Documents and signers.
 	{http.MethodGet, "/v1/documents", authz.DocumentRead, ""},
@@ -87,6 +91,7 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/documents/{draft}/send", authz.DocumentWrite, ""},
 	{http.MethodPost, "/v1/documents/{document}/void", authz.DocumentWrite, `{"reason":"New"}`},
 	{http.MethodPost, "/v1/documents/{document}/remind", authz.DocumentWrite, `{"signer_ids":["{signer}"]}`},
+	{http.MethodPost, "/v1/documents/{document}/seal", authz.DocumentWrite, ""},
 	{http.MethodGet, "/v1/documents/{document}/file", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/documents/{document}/events", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/documents/{document}/signers", authz.DocumentRead, ""},
@@ -104,6 +109,11 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/settings/api", authz.APIKeyManage, `{"name":"New"}`},
 	{http.MethodPatch, "/v1/settings/api/{key}", authz.APIKeyManage, `{"enabled":false}`},
 	{http.MethodDelete, "/v1/settings/api/{key}", authz.APIKeyManage, ""},
+	{http.MethodGet, "/v1/settings/signing-keys", authz.SigningKeyManage, ""},
+	{http.MethodPost, "/v1/settings/signing-keys/generate", authz.SigningKeyManage, ""},
+	{http.MethodPost, "/v1/settings/signing-keys/import", authz.SigningKeyManage, "{keyfile}"},
+	{http.MethodPost, "/v1/settings/signing-keys/{signing}/activate", authz.SigningKeyManage, ""},
+	{http.MethodGet, "/v1/settings/signing-keys/{signing}/certificate", authz.SigningKeyManage, ""},
 	{http.MethodGet, "/v1/settings/webhooks", authz.WebhookManage, ""},
 	{http.MethodPost, "/v1/settings/webhooks", authz.WebhookManage, `{"url":"https://new.example","events":["*"]}`},
 	{http.MethodGet, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
@@ -125,6 +135,8 @@ var privateRoutes = []route{
 	{http.MethodPut, "/v1/server/settings/sms", authz.ServerManage, `{"twilio_enabled":false}`},
 	{http.MethodPut, "/v1/server/settings/storage", authz.ServerManage, `{"provider":"local"}`},
 	{http.MethodPut, "/v1/server/settings/geolocation", authz.ServerManage, `{"download_method":"url"}`},
+	{http.MethodGet, "/v1/server/settings/tsa", authz.ServerManage, ""},
+	{http.MethodPut, "/v1/server/settings/tsa", authz.ServerManage, `{"url":"http://127.0.0.1:1"}`},
 	{http.MethodDelete, "/v1/server/settings/geolocation/maxmind-key", authz.ServerManage, ""},
 	{http.MethodPost, "/v1/server/settings/email/test", authz.ServerManage, `{"smtp_host":"127.0.0.1","smtp_port":"1","smtp_auth":"none","from_email":"a@example.com","to_email":"b@example.com"}`},
 	{http.MethodPost, "/v1/server/settings/sms/test", authz.ServerManage, `{"to_phone":"+10000000000"}`},
@@ -136,7 +148,8 @@ var privateRoutes = []route{
 // every check of the request, so the request is a valid one.
 var refusedByEnvironment = map[string]string{
 	"GET /v1/documents/{document}/file":             "file_not_ready",                 // TestDocuments_File has a finished one
-	"GET /v1/signing-links/{document}/document":     "file_not_ready",                 // the same builder
+	"POST /v1/documents/{document}/seal":            "file_not_ready",                 // TestSeal_OneFile has a completed one
+	"GET /v1/signing-links/{document}/document":     "file_not_ready",                 // the same file
 	"POST /v1/server/settings/email/test":           "Failed to send test email",      // no mail server
 	"POST /v1/server/settings/sms/test":             "SMS provider is not configured", // no account
 	"POST /v1/server/settings/geolocation/download": "Worker is not available",
@@ -161,7 +174,9 @@ var publicRoutes = map[string]string{
 	"GET /v1/auth/oauth/github/callback": "the way to sign in",
 
 	"POST /v1/invitations/preview": "the token from the email is the proof, the person may have no account",
-	"POST /v1/verify/pdf":          "checks the file of the sender and reads nothing of ours",
+	"POST /v1/verify/pdf":          "checks the file of the sender, and tells of ours only to who has the finished file",
+
+	"GET /v1/verify/documents/{document}": "the QR code on paper has no sign-in, the answer has no names",
 
 	"GET /v1/public/sign/{token}":           "a signer has no account, the token is the proof",
 	"POST /v1/public/sign/{token}/open":     "a signer has no account, the token is the proof",
@@ -178,8 +193,4 @@ var publicRoutes = map[string]string{
 	"GET /v1/sign/{token}/file":             "a signer has no account, the token is the proof",
 	"GET /embed/{slug}":                     "the signing page inside a customer's site",
 	"GET /embed/{slug}/config":              "the signing page inside a customer's site",
-
-	"USE /drive/pages":   "open for now: who knows the id of a page can read it",
-	"USE /drive/signed":  "open for now: who knows the name of a file can read it",
-	"USE /drive/uploads": "open for now: who knows the name of a file can read it",
 }

@@ -165,7 +165,7 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 				t.Fatalf("unsupported method in test table: %s", tt.method)
 			}
 
-			resp, err := app.Test(req)
+			resp, err := app.Test(req, testutil.WaitForHandler)
 			if err != nil {
 				t.Fatalf("app.Test: %v", err)
 			}
@@ -205,7 +205,7 @@ func TestWebhookHandler_OrganizationIsolation(t *testing.T) {
 	h.RegisterRoutes(app.Group("/settings/webhooks"))
 
 	// User2 must not see or delete User1's webhook.
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/webhooks/"+owned.ID, nil))
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/webhooks/"+owned.ID, nil), testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestWebhookHandler_OrganizationIsolation(t *testing.T) {
 		t.Fatalf("get foreign webhook status = %d, want 404", resp.StatusCode)
 	}
 
-	resp, err = app.Test(httptest.NewRequest(http.MethodDelete, "/settings/webhooks/"+owned.ID, nil))
+	resp, err = app.Test(httptest.NewRequest(http.MethodDelete, "/settings/webhooks/"+owned.ID, nil), testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
@@ -240,7 +240,7 @@ func TestWebhookHandler_ForbiddenURL(t *testing.T) {
 			for method, path := range map[string]string{http.MethodPost: "/settings/webhooks/", http.MethodPut: "/settings/webhooks/" + webhook.ID} {
 				req := httptest.NewRequest(method, path, strings.NewReader(fmt.Sprintf(`{"url":%q,"events":["*"]}`, address)))
 				req.Header.Set("Content-Type", "application/json")
-				resp, err := app.Test(req)
+				resp, err := app.Test(req, testutil.WaitForHandler)
 				if err != nil {
 					t.Fatalf("app.Test: %v", err)
 				}

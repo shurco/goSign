@@ -24,7 +24,7 @@ func settingsStatus(t *testing.T, app *fiber.App, method, path, body string) int
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, testutil.WaitForHandler)
 	if err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestSettingsHandler_Validation(t *testing.T) {
 				req.Header.Set("Content-Type", "application/json")
 			}
 
-			resp, err := app.Test(req)
+			resp, err := app.Test(req, testutil.WaitForHandler)
 			if err != nil {
 				t.Fatalf("app.Test: %v", err)
 			}

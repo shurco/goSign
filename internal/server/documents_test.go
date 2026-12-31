@@ -80,6 +80,7 @@ func TestDocuments_KeyGetsFinishedPDF(t *testing.T) {
 	app := appWithFiles(t)
 	doc := app.newDocument(t, as(t, testutil.AdminUser, ""), fixtureTemplate, 3)
 	app.signAll(t, doc)
+	app.runJobs(t)
 
 	path := "/v1/signing-links/" + doc.ID + "/document"
 	assertQR(t, "own key", app.send(t, app.asKey(t, testutil.AdminUser.OrganizationID), http.MethodGet, path, ""), doc.ID)

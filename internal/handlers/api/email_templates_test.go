@@ -34,7 +34,7 @@ func TestEmailTemplates_ReplaceAndRestore(t *testing.T) {
 		t.Helper()
 		req := httptest.NewRequest(method, emailTemplates+path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
-		resp, err := app.Test(req)
+		resp, err := app.Test(req, testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
@@ -125,7 +125,7 @@ func TestEmailTemplates_DatabaseFailure(t *testing.T) {
 	NewEmailTemplateHandler(&queries.EmailTemplateQueries{Pool: pool}).RegisterRoutes(app.Group(emailTemplates))
 
 	for _, path := range []string{emailTemplates, emailTemplates + "/invitation?locale=en"} {
-		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil))
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil), testutil.WaitForHandler)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}

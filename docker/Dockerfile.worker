@@ -9,6 +9,7 @@ RUN apk add --no-cache ca-certificates
 WORKDIR /src
 
 COPY go.mod go.sum ./
+COPY third_party ./third_party
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
     go mod download
@@ -30,11 +31,16 @@ RUN apk add --no-cache ca-certificates tzdata && \
 WORKDIR /app
 
 COPY --from=builder /out/gosign-worker /app/gosign-worker
-COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/gosign/
+COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt /usr/share/licenses/gosign/
+COPY licenses /usr/share/licenses/gosign/third-party
 
 # Volume mount points must exist here: Docker copies their owner into a new
-# named volume, and a missing path becomes a root-owned volume.
-RUN mkdir base && chown -R gosign:gosign /app
+# named volume, and a missing path becomes a root-owned volume. lc_files holds
+# the files of people and is shared with the server, whose user has the same ids.
+RUN mkdir -m 700 lc_files && mkdir base && chown -R gosign:gosign /app
+
+# For a container of 1 GB: PDFium takes up to 512 MB outside of the memory that Go counts here.
+ENV GOMEMLIMIT=350MiB
 
 USER gosign
 

@@ -2,30 +2,12 @@ package server
 
 import (
 	"net/http"
-	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
-
-// pdfText is what a person can read in a PDF.
-func pdfText(t *testing.T, content string) string {
-	t.Helper()
-
-	pdftotext, err := exec.LookPath("pdftotext")
-	if err != nil && os.Getenv("CI") != "true" {
-		t.Skip("pdftotext not found")
-	}
-	cmd := exec.CommandContext(t.Context(), pdftotext, "-", "-")
-	cmd.Stdin = strings.NewReader(content)
-	text, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("pdftotext: %v", err)
-	}
-	return string(text)
-}
 
 // A new user signs up and sends a contract. Two people sign it one after another, with the links from
 // their emails, and everybody gets the finished file.
@@ -50,6 +32,7 @@ func TestEndToEnd(t *testing.T) {
 		app.assertSigner(t, role+" opens", links[role], http.MethodPost, "/open", "", http.StatusOK, "")
 		assertAnswer(t, role+" signs", app.signAnswer(t, links[role], role, "Answer of "+role), http.StatusOK, "")
 	}
+	app.runJobs(t) // makes the file
 	app.assertRecipients(t, "completed", mail.Run(t), "ann@example.com", "bob@example.com", "sender@example.com")
 
 	if got := app.paper(t, sender, doc.ID); got.Status != "completed" || got.Signers[0].State != "signed" || got.Signers[1].State != "signed" {
@@ -57,7 +40,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	file := app.send(t, sender, http.MethodGet, "/v1/documents/"+doc.ID+"/file", "")
 	assertQR(t, "sender", file, doc.ID)
-	if text := pdfText(t, file.body); !strings.Contains(text, "Answer of ann") || !strings.Contains(text, "Answer of bob") {
+	if text := testpdf.Text(t, []byte(file.body)); !strings.Contains(text, "Answer of ann") || !strings.Contains(text, "Answer of bob") {
 		t.Errorf("text of the file = %q, want both answers", text)
 	}
 	for role, link := range links {

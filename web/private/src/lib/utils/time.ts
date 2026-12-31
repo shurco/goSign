@@ -1,9 +1,3 @@
-export const toDate = (unixTimestamp: number): string =>
-  new Date(unixTimestamp * 1000).toLocaleString("en-US", {
-    hour12: false,
-    timeZoneName: "long"
-  });
-
 /** Format an ISO date in the way of the browser, an empty string if there is none */
 export const formatDate = (date?: string): string => (date ? new Date(date).toLocaleDateString() : "");
 

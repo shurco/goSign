@@ -29,7 +29,7 @@ func TestCreate_Draft(t *testing.T) {
 	if got := d.events(doc.ID); got != EventDocumentCreated {
 		t.Errorf("events = %q", got)
 	}
-	want := `{"kind":"user","id":"` + user1.UserID + `","name":"User One","email":"user1@gosign.local"}`
+	want := `{"kind":"user","id":"` + user1.UserID + `","name":"User One","email":"user1@gosign.local","key_id":""}`
 	if got := d.text(`SELECT body->>'actor' FROM document_event WHERE document_id = $1`, doc.ID); got != want {
 		t.Errorf("actor = %s, want %s", got, want)
 	}
@@ -168,15 +168,14 @@ func TestCreate_Send(t *testing.T) {
 	in := d.input("ann")
 	in.Send = true
 
-	files := d.files
-	d.files = nil
+	d.givePage(user2.OrgID)
 	_, err := d.service.Create(t.Context(), user1, in, Meta{})
 	wantRefusal(t, err, 422, webutil.CodeFieldsInvalid)
 	if got := d.text(`SELECT count(*)::text FROM document`); got != "0" {
 		t.Errorf("%s documents after a refusal, want none", got)
 	}
 
-	d.files = files
+	d.givePage(user1.OrgID)
 	doc := d.create(in)
 	if doc.Status != DocumentSent || doc.Signers[0].Status != SignerInvited || doc.Form == nil {
 		t.Errorf("document = %+v, want a sent one", doc)

@@ -9,11 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
-
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
 )
 
 // paper is a document of /v1/documents.
@@ -22,6 +20,7 @@ type paper struct {
 	Title      string  `json:"title"`
 	Message    string  `json:"message"`
 	Status     string  `json:"status"`
+	Sealed     bool    `json:"sealed"`
 	TemplateID *string `json:"template_id"`
 	ExpiresAt  *string `json:"expires_at"`
 	Form       *struct {
@@ -50,24 +49,42 @@ func paperFrom(t *testing.T, got answer, status int) paper {
 }
 
 // newContract makes the template "Contract". It has one page and a required text field "field-<role>"
-// for every role. Call useDataDir before newAccessApp.
+// for every role.
 func (a accessApp) newContract(t *testing.T, sender auth, roles ...string) string {
 	t.Helper()
 
-	page := uuid.NewString()
-	if err := os.CopyFS(filepath.Join(appdir.LcPages(), page), os.DirFS("../../fixtures/pages/"+fixtureAttachment)); err != nil {
-		t.Fatalf("copy the page: %v", err)
-	}
+	id := a.newTemplate(t, sender)
+	page := a.newPage(t, id)
 	var fields, submitters []string
 	for i, role := range roles {
 		submitters = append(submitters, fmt.Sprintf(`{"id":%q,"name":%q}`, role, role))
 		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","submitter_id":%q,"name":"Name","type":"text","required":true,
 			"areas":[{"attachment_id":%q,"page":0,"x":0.1,"y":%g,"w":0.2,"h":0.1}]}`, role, role, page, 0.1+0.2*float64(i)))
 	}
-	id := a.newTemplate(t, sender)
 	a.exec(t, `UPDATE template SET name = 'Contract', schema = $2, fields = $3, submitters = $4 WHERE id = $1`,
 		id, fmt.Sprintf(`[{"attachment_id":%q,"name":"Page"}]`, page), "["+strings.Join(fields, ",")+"]", "["+strings.Join(submitters, ",")+"]")
 	return id
+}
+
+// newPage stores a page for the template, with the bytes of a page of the fixtures, and returns its id.
+func (a accessApp) newPage(t *testing.T, template string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(filepath.Join("../../fixtures/files", testutil.AdminUser.OrganizationID, fixtureAttachment[:2], fixtureAttachment))
+	if err != nil {
+		t.Fatalf("read the page: %v", err)
+	}
+	var org string
+	if err := a.pool.QueryRow(t.Context(), `SELECT organization_id FROM template WHERE id = $1`, template).Scan(&org); err != nil {
+		t.Fatalf("read the template: %v", err)
+	}
+	page, err := a.fileStore(0).Put(t.Context(), a.pool, files.In{
+		OrgID: org, Kind: files.KindPage, MIME: "application/pdf", Data: data, Width: 595, Height: 842,
+	})
+	if err != nil {
+		t.Fatalf("put the page: %v", err)
+	}
+	return page.ID
 }
 
 // linkSigner is a signer who gets no email.

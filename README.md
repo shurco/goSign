@@ -6,16 +6,16 @@ A self-hosted server for filling in and signing PDF documents through a link. Th
 
 goSign is under development. Read this before you put real documents into it:
 
-- The final PDF has no cryptographic signature. It contains the filled fields, pictures of the signatures and a page that lists the signers. PDF readers will not show it as signed.
-- Files need no sign-in. Whoever knows the address of a page picture, an uploaded image or a finished PDF under `/drive` can open it, and the address of a finished PDF contains the id of the document. The QR code in that PDF has the same id.
+- The finished PDF is sealed with a self-signed certificate until you load your own, so PDF readers do not know who sealed it. See [The seal](#the-seal-of-a-finished-pdf).
 
 Other limits you will meet:
 
 - The web app creates documents and shows their links and states. Drafts, deadlines, reminders and withdrawing a document work only through the [API](#documents) so far.
 - The text that signers agree to before they sign is a draft. No lawyer has checked it.
-- Documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
-- Many PDF 1.5 and newer files (those with a cross-reference stream) fail to upload. Every page is converted to A4.
-- PDF verification reads existing signatures, but it trusts self-signed certificates. Do not rely on its verdict.
+- Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
+- Until the worker has downloaded the Adobe trust lists, the best answer of the PDF verification for a signed file is `untrusted`.
+- The PDF verification trusts more than Adobe Acrobat: Adobe limits some certificate authorities to certain certificate policies, and goSign does not apply these limits. It also does not check whether the certificate of the time service of a signature was revoked.
+- The PDF verification compares what programs find in a file, and does not read the drawing commands of its pages. A PDF that goSign did not make can look different in two programs although its signature is good. The page with the result says so.
 
 The [roadmap](#roadmap) lists what is planned.
 
@@ -27,9 +27,10 @@ The [roadmap](#roadmap) lists what is planned.
 - Signing links: one link per signer, with no account needed. Signers sign one after another or all at the same time, and the server enforces the order. If email is configured, each gets the link when it is their turn.
 - Journal: every step of a document is stored with its time, person and IP address. A chain of hashes shows changes that were made in the database, [with limits](docs/API_AUTHENTICATION.md#journal-of-a-document).
 - Conditional fields: show, hide, require or disable a field depending on other fields. The page of the signer applies the rules, and the server checks them again when somebody signs. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
-- Final document: the filled PDF with a page of signer names, emails, times and IP addresses. A QR code on that page opens the page where a PDF is checked.
+- Final document: the filled PDF with a page of signer names, emails, times and IP addresses, [sealed with the key of the organization](#the-seal-of-a-finished-pdf). A QR code on that page opens the page where a PDF is checked.
+- Verification: anybody can upload a PDF and see whether it was changed after signing, who signed it, and whether the certificates are trusted and not revoked.
 - Dashboard with the states of the documents and recent events.
-- Webhooks of an organization, signed with HMAC-SHA256, for nine events of documents and signers. See [Webhooks](#webhooks).
+- Webhooks of an organization, signed with HMAC-SHA256, for ten events of documents and signers. See [Webhooks](#webhooks).
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
@@ -85,6 +86,7 @@ docker compose restart nginx
 - The proxy must add the address of its visitor to the end of `X-Forwarded-For` or replace the header with it, as an address without a port.
 - goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
 - For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Before you add it, close port 80 to everyone except the proxy: Docker can show visitors who come to that port directly, over IPv6 for example, with the same address, and they could then forge theirs.
+- The import of a large PDF can take almost 5 minutes, and nginx in the stack waits 300 seconds for it. Many proxies give up after 60. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file` and `/v1/templates/:id/from-file`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
 
 Without a proxy in front, visitors who come over IPv6 can all have the same address in the signing history, `10.21.0.1`, and the log does not warn about it. They also share the [request limits](docs/API_AUTHENTICATION.md#rate-limiting) of one client.
 
@@ -126,8 +128,10 @@ An empty password field means the saved password, in a test and when you save. T
 
 A webhook gets the events that you choose, or all of them with `*`:
 
-- `document.created`, `document.sent`, `document.completed`, `document.declined`, `document.expired`, `document.voided`
+- `document.created`, `document.sent`, `document.completed`, `document.declined`, `document.expired`, `document.voided`, `document.sealed`
 - `signer.opened`, `signer.signed`, `signer.declined`
+
+`document.completed` comes with the last signature. The finished PDF can be downloaded from `document.sealed` on.
 
 An event is a `POST` with a JSON body:
 
@@ -143,7 +147,7 @@ Answer with a 2xx status within 10 seconds. After any other answer, or none, the
 
 The settings page cannot change a webhook. To enable a disabled one or give it another secret, delete it and create it again, or send `PUT /v1/settings/webhooks/:id` with `url`, `events`, `"enabled": true` and, for a new secret, `secret`.
 
-A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker makes two deliveries at a time for all organizations together, so receivers that do not answer delay the webhooks of others. More worker replicas help.
+A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
 
 ### Secrets in the database
 
@@ -152,10 +156,11 @@ A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWE
 - the SMTP password, the Twilio token, the secret key of the storage and the MaxMind license key
 - the secrets of the webhooks
 - the two-factor secrets of the users
+- the private keys that seal finished PDFs, and the password of the time service
 
 Passwords of users, API keys, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
 
-The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the documents on the disk. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
+The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the [files](#files-and-backups) on the disk or in S3. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
 
 goSign has no command that changes the key. With a new key you go through the steps for a lost one below.
 
@@ -184,6 +189,8 @@ The answer is `UPDATE 1`, or `UPDATE 0` if no user has this address. The user th
 
 Signing links that were sent before still work with a new key. The next email to a signer, or `POST /v1/documents/:id/signers/:signer_id/link`, makes a new link, and the old one stops working.
 
+PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, goSign can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
+
 After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/admin/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret.
 
 ### Services
@@ -191,7 +198,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | Service | Image | Purpose |
 | --- | --- | --- |
 | `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
-| `worker` | `ghcr.io/shurco/gosign-worker` | Emails, SMS, webhooks and background maintenance |
+| `worker` | `ghcr.io/shurco/gosign-worker` | Finished PDFs, emails, SMS, webhooks and background maintenance |
 | `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
@@ -208,12 +215,50 @@ GOOSE_COMMAND=status docker compose run --rm migrate  # status
 ### What needs the worker
 
 - All emails, SMS and webhooks, except the test buttons of the settings. The server puts them into a queue in PostgreSQL and the worker sends them. While no worker runs they wait there, and nobody sees an error: sign-up and invitations look successful, but no email comes. `/health` then answers `"jobs": "delayed"` after a minute.
+- The finished PDF of a completed document. The worker makes it after the last signature, usually within seconds, and then sends the emails about it. If that fails, it tries again as often as for an [email](#email). After the last attempt the journal has [`document.seal_failed`](docs/API_AUTHENTICATION.md#the-finished-pdf).
 - The location of a signer. The page with the list of signers leaves it out if the worker does not answer.
 - The Adobe trust lists and the GeoLite2 database, which the worker downloads.
 
-Signing, the web app and the rest of the API work without it. The queue sends a message at least once: if a worker is killed right after sending, the message can go out twice.
+Signing, the web app and the rest of the API work without it, but a completed document has no PDF until a worker runs. The queue sends a message at least once: if a worker is killed right after sending, the message can go out twice.
 
 For more messages at a time, start more replicas with `docker compose up -d --scale worker=3`.
+
+### The seal of a finished PDF
+
+The worker seals every finished PDF with the key of the organization, at level PAdES B-B. With a time service it is B-T: the service confirms when the file was sealed. There is none by default. A server administrator enters its address with `PUT /v1/server/settings/tsa`.
+
+When an organization seals its first document, goSign makes a key with a self-signed certificate. Adobe Acrobat then says that the identity of the signer is unknown and that the file has not been changed. To seal with a certificate of your own, load it as a PKCS#12 file. The web app has no page for keys or for the time service yet, see [Signing keys](docs/API_AUTHENTICATION.md#signing-keys).
+
+### Files and backups
+
+Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` the volume `gosign_files`. A server administrator can send new files to S3 at `/admin/settings/storage` instead.
+
+The database refers to these files, so back up both together. The first block under [Upgrading](#upgrading) dumps the database and packs `lc_files`, and [Back to the version before](#back-to-the-version-before) restores both. That block does not copy an S3 bucket, so copy it yourself. It is written for an upgrade. For a backup alone, move `../gosign-backup/env`, which holds `GOSIGN_SECRET_KEY`, to another place, and start the two services again with `docker compose start gosign worker`.
+
+Keep `GOSIGN_SECRET_KEY` apart from the backups. It opens the private keys in the database. Without it the finished PDFs stay valid, but these keys [cannot seal anything new](#secrets-that-cannot-be-read).
+
+### Limits for PDF files
+
+goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read the disk of the server. One file may have:
+
+| Limit | Value |
+| --- | --- |
+| Size | 50 MB |
+| Pages of a template | 500 |
+| Files of all pages of a template together | 40 MB |
+| Longest side of a page | 14,400 points (200 inches) |
+| Picture of a page | 2,500 pixels on the longest side, a larger page gets a lower resolution |
+| Pictures of all pages of one file together | 1 GB. A page full of text takes about 0.8 MB |
+| Processing time | 60 seconds for one step of the work, 280 seconds for a whole upload with its wait |
+| Memory of PDFium | 512 MB |
+
+While a file is imported, its pictures wait in the folder `lc_files`, also with S3. Keep 1 GB free there on top of the files themselves.
+
+goSign refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, has a form value that the page does not show, or has damaged pictures, fonts or texts that programs show in different ways. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each, and another upload waits for its turn. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The images and `compose.yaml` set `GOMEMLIMIT=350MiB`, which keeps that other memory small.
+
+Up to four uploads to templates wait, each for at most 2 minutes. The server answers `503` to a fifth one, and to one whose wait is over. The page that checks signatures shares that turn with the uploads: four of its files can be there at once, one of each client, and the server answers `429` to the next one. A finished PDF has at most 50 MB and 600 pages, with the page of signatures. Large pictures that signers put into many places can pass these limits. goSign finds that out only after everybody has signed: the document gets no PDF, and its journal has `document.seal_failed` with the reason `too_large`.
+
+The limits are in the code and have no setting.
 
 ## Upgrading
 
@@ -229,8 +274,8 @@ mkdir ../gosign-backup
 cp .env ../gosign-backup/env
 docker compose exec -T postgres pg_dump -U goSign goSign > ../gosign-backup/gosign.sql
 grep -q 'PostgreSQL database dump complete' ../gosign-backup/gosign.sql
-docker compose run -T --rm --no-deps --user root --entrypoint tar gosign \
-  -cz -C /app lc_pages lc_signed lc_uploads > ../gosign-backup/files.tar.gz
+docker compose run -T --rm --no-deps --user root --entrypoint sh gosign \
+  -c 'cd /app && tar -cz lc_*' > ../gosign-backup/files.tar.gz
 tar -tzf ../gosign-backup/files.tar.gz > /dev/null
 echo done
 )
@@ -251,6 +296,12 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
+The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads`, `gosign_lc_tmp` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
+
+```bash
+docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc_uploads gosign_gosign_lc_tmp gosign_gosign_assets
+```
+
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
 `GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). goSign does not use the [secrets](#secrets-in-the-database) that were stored without encryption. After the upgrade, enter those of the server again and create the [webhooks](#webhooks) again, or send their secrets with `PUT /v1/settings/webhooks/:id`. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
@@ -265,25 +316,28 @@ The worker is no longer optional, because it [sends all emails, SMS and webhooks
 
 If you do not use our `compose.yaml` and nginx template, change your own setup too:
 
+- Give the server and the worker the same files folder, `lc_files` next to the program. In containers that is one volume for both, writable for the user `gosign`.
+- Give each of them 1 GB of memory, see [Limits for PDF files](#limits-for-pdf-files).
 - Start the worker with the same `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_POSTGRES_URL`, `GOSIGN_APP_URL` and `GOSIGN_ALLOWED_PRIVATE_NETS` as the server.
 - Set `GOSIGN_TRUSTED_PROXIES` to the address of your proxy, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx). Otherwise every signer has the address of the proxy in the signing history, and all visitors share one [request limit](docs/API_AUTHENTICATION.md#rate-limiting).
 - Keep signing links out of the access log of your proxy: whoever reads one can open the document. `docker/nginx/default.conf.template` shows how with `map` and `log_format`.
+- Let your proxy wait 300 seconds for the answer to an upload of a PDF, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx).
 
 Only administrators can open the server settings now. An installation that already has users does not get an administrator automatically, so use [`make-admin`](#first-user-and-administrators).
 
 ### Documents of earlier versions
 
-Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has documents or their history (the tables `submission` and `event`), the migration `20261230000002_drop_submission` stops and names the table and the number of rows:
+Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has templates, documents or their history, a migration stops and names the table and the number of rows. `20261230000002_drop_submission` checks the documents and their history (the tables `submission` and `event`). `20261230000005_drop_storage` checks templates, documents and stored files (`template`, `document` and `storage_attachment`), because their pages are in folders that goSign no longer reads. For example:
 
 ```text
 submission has 12 rows. Data of versions before 1.0 is not carried over. Nothing was deleted.
 To keep it, restore the backup and run the old version. To go on, start with an empty database.
 ```
 
-This migration deletes nothing then, and the server does not start. The migrations before it have already run, so the old version may not work with this database either. You have two ways:
+The migration that stops deletes nothing, and the server does not start. The migrations before it have already run, so the old version may not work with this database either. You have two ways:
 
-- Keep the documents: [go back to the version before](#back-to-the-version-before) with the backup from the first block.
-- Start with an empty database. The commands delete everything in it, the users and the templates too, and all files. The first user who registers becomes the administrator again.
+- Keep the data: [go back to the version before](#back-to-the-version-before) with the backup from the first block.
+- Start with an empty database. The commands delete everything in it, the users and the templates too, and the files. The first user who registers becomes the administrator again. The volumes of the old version that `compose.yaml` no longer names stay until you remove them, see [Upgrading](#upgrading).
 
 ```bash
 docker compose down -v
@@ -330,6 +384,7 @@ Programs that use the API have to change these addresses. The old ones answer 40
 
 | Old address | New address |
 | --- | --- |
+| `/drive/pages/...`, `/drive/signed/...`, `/drive/uploads/...` | Nothing. A template has the addresses of the pictures of its pages, and `GET /v1/documents/:id/file` gives the finished PDF |
 | `/v1/company` | `/v1/organizations` |
 | `/v1/company/:id` | `/v1/organizations/:id`, only for the current organization |
 | `POST /v1/company/:id/switch` | `POST /v1/organizations/:id/switch`, now for every member |
@@ -486,18 +541,10 @@ Images built before commit `259da59` ran as root, so root owns the files in thei
 ```bash
 docker compose stop gosign worker
 docker compose run --rm --no-deps --user root --entrypoint chown gosign \
-  -R gosign:gosign /app/lc_pages /app/lc_signed /app/lc_uploads /app/lc_tmp /app/base /app/assets
+  -R gosign:gosign /app/base
 docker compose up -d
 docker compose restart nginx
 ```
-
-### Templates without page images
-
-Images built before commit `ec28b1a` had no poppler, so templates created in them have no pictures of their pages. goSign makes the pictures only when a PDF is uploaded. Upload those PDFs again as new templates and place the fields again.
-
-### Finished PDFs
-
-goSign makes the PDF of a completed document once and keeps it. PDFs made before commit `3957c88` say "Email verified" next to the signers, although nobody checked their addresses. The QR code in PDFs made before 30 December 2026 does not open anything.
 
 ## Development
 
@@ -507,7 +554,7 @@ You need:
 - [Bun](https://bun.sh) 1.3
 - Docker, for PostgreSQL 18 and Redis 7
 - [goose](https://github.com/pressly/goose), for migrations. `./scripts/tools` installs it.
-- `pdftoppm` from poppler. Without it, templates have no page images. Install `poppler-utils` with apt or apk, or `poppler` with Homebrew.
+- poppler, only for the tests: `pdftotext`, `pdfimages` and `pdfsig` read the PDFs that goSign writes. Without it these tests are skipped. Install `poppler-utils` with apt or apk, or `poppler` with Homebrew.
 
 ### Backend
 
@@ -535,7 +582,7 @@ bun install
 bun run dev                     # http://localhost:5173
 ```
 
-The dev server sends `/v1`, `/drive` and `/embed` to `http://localhost:8088`.
+The dev server sends `/v1` and `/embed` to `http://localhost:8088`.
 
 ### Test data
 
@@ -556,7 +603,7 @@ A migration stops if it would delete data of an earlier version, see [Documents 
 
 ```bash
 docker compose -f compose.dev.yaml down -v
-docker compose -f compose.dev.yaml up -d
+docker compose -f compose.dev.yaml up -d --wait
 ./scripts/migration dev up
 ```
 
@@ -596,7 +643,7 @@ See [docs/TESTING.md](docs/TESTING.md).
 | `scripts/proto` | Generate the gRPC code (needs protoc and its Go plugins) |
 | `scripts/key postgres` | Create a self-signed key pair in `docker/core/`. The compose files do not use it. |
 | `scripts/kill` | Stop the local server, worker and Vite. Add `backend` or `frontend` to stop only one side. On macOS it does not find Vite. |
-| `scripts/clean` | Delete the frontend build and the data folders in `cmd/server` (needs Bash 4 or newer) |
+| `scripts/clean` | Delete the frontend build and `cmd/server/lc_files`, also the files that you uploaded there (needs Bash 4 or newer) |
 
 ## Configuration
 
@@ -617,7 +664,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_REDIS_PASSWORD` | `redisPassword` | Redis password |
 | `GOSIGN_WORKER_GRPC_ADDR` | `127.0.0.1:8089` | The worker listens here and the server connects to it. Do not expose it to the internet. |
 | `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
-| `GOSIGN_DATA_DIR` | folder of the binary | Where documents and the GeoLite2 database are stored |
+| `GOSIGN_DATA_DIR` | folder of the binary | Where `lc_files` and the GeoLite2 database are |
 
 `compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
 
@@ -665,8 +712,8 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
 | POST | `/v1/templates` | Create a template without pages |
-| POST | `/v1/templates/from-file` | Create a template from a PDF (base64 in JSON) |
-| POST | `/v1/templates/:id/from-file` | Add PDF pages to a template |
+| POST | `/v1/templates/from-file` | Create a template from a PDF: a multipart form with `file` and `name` |
+| POST | `/v1/templates/:id/from-file` | Set the pages of a template from the PDF in the form field `file`, or add them with `append=true` |
 | GET | `/v1/templates/:id` | Get a template |
 | PUT | `/v1/templates/:id` | Update a template |
 | DELETE | `/v1/templates/:id` | Delete a template. Documents that were made from it still open |
@@ -682,13 +729,15 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 
 | Method | Path | Description |
 | --- | --- | --- |
+| GET | `/v1/files/:id?variant=preview` | A picture of a page, `preview` or `thumb`. It needs a sign-in in the organization of the page, or the `exp` and `sig` of a signed address |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
 | POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one |
 | GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment |
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
 | POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
-| GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed |
+| GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed and the worker has made it |
+| POST | `/v1/documents/:id/seal` | Let the worker make the finished PDF again after `document.seal_failed`, or end the pause before its next try |
 | GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
 | GET | `/v1/documents/:id/signers` | Signers and their states |
 | PATCH | `/v1/documents/:id/signers/:signer_id` | Correct the name and the email address of a signer. The old link stops working. A signer with `"delivery": "link"` gets no email with the new one: fetch it with `/link` and pass it on |
@@ -743,23 +792,24 @@ The links of `/v1/signing-links` use these:
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
-| PUT | `/v1/server/settings/storage` | Save storage settings. They have no effect: documents stay on the local disk |
+| PUT | `/v1/server/settings/storage` | Choose where new files of the file store go: `local` or `s3`. Nothing is moved, and files in S3 are read with the current settings, so copy the objects before you change the bucket |
 | POST | `/v1/server/settings/email/test`, `/sms/test`, `/storage/test` | Try the settings |
 | DELETE | `/v1/server/settings/geolocation/maxmind-key` | Delete the MaxMind license key |
 | POST | `/v1/server/settings/geolocation/download` | Update the GeoLite2 database now |
-| GET | `/v1/server/jobs?status=&limit=&offset=` | Emails, SMS and webhooks that failed for good (`dead`, the default) or that wait and nobody sends (`overdue`), with the reason. For server administrators only |
-| POST | `/v1/server/jobs/:id/retry` | Send a dead one again. `409` if it is not dead |
+| GET | `/v1/server/jobs?status=&limit=&offset=` | Emails, SMS, webhooks and finished PDFs that failed for good (`dead`, the default) or that wait and nobody takes (`overdue`), with the reason. For server administrators only |
+| POST | `/v1/server/jobs/:id/retry` | Run a dead one again. `409` if it is not dead |
 | GET | `/v1/events` | Recent events, `limit` (10, at most 100) and `cursor` give the next part |
 | GET | `/v1/stats` | Dashboard counters, without drafts |
-| POST | `/v1/verify/pdf` | Read the signatures in a PDF (see the limits above) |
+| POST | `/v1/verify/pdf` | Check the signatures in a PDF: changes after signing, the certificates, their revocation. For a finished file of this server the answer also names its document |
+| GET | `/v1/verify/documents/:id` | State of a document for the QR code on its paper: time of completion, SHA-256 of the finished file, fingerprint of the certificate. No sign-in, no names |
 | GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 
 To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
 
 ## Architecture
 
-- `gosign-server` is the HTTP API (Fiber v3). It stores documents on the local disk, so run one instance.
-- `gosign-worker` [sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/admin/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
+- `gosign-server` is the HTTP API (Fiber v3). By default it keeps files on its own disk. Run one instance.
+- `gosign-worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/admin/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Tailwind CSS 4, Vite), built to static files.
 - PostgreSQL holds the data, Redis the refresh tokens and the counters of the request limits. While Redis is down, nobody can sign in, and the limits do not work.
 
@@ -773,22 +823,25 @@ internal/
   routes/                route registration
   docform/               the form of a document: fields, rules, checks of the answers
   signing/               documents and their signers: who may do what, the journal, the links
+  pdfimport/             uploaded PDFs: checks, pages and their pictures
+  sealing/               finished PDFs, signing keys, time service
+  files/                 files on the disk or in S3
+  secrets/               encryption of the secrets in the database
   queries/               database queries
   mail/, sms/            SMTP with the texts of the emails, and Twilio
-  services/              final document, copies of templates, API keys
+  services/              API keys, tokens of the sign-in, checks of field values
   jobs/                  the job queue
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists
   config/, middleware/, models/, server/, assets/, testutil/
 pkg/
-  pdf/                   page rendering, filling, signer page, verification
+  pdf/                   PDFium in a sandbox, filling of pages, page of signatures, seal, verification
   netguard/              outgoing requests that cannot reach the internal network
   storage/, security/, geolocation/, appdir/, logging/, utils/
 web/private/             web app
 migrations/              SQL migrations (goose)
 fixtures/                test data
 docker/                  Dockerfiles and nginx configuration
-exp/                     certificate experiments, not part of the product
 scripts/                 development scripts
 ```
 
@@ -806,11 +859,8 @@ These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md)
 
 None of this works from end to end yet. Some items already have code or endpoints.
 
-- [ ] Cryptographic signature in the final PDF: X.509 certificates, PKCS7/CMS, PAdES
-- [ ] PDF verification with a real check of the certificate chain
 - [ ] Issuing and revoking certificates (CRL)
 - [ ] Drafts, deadlines, reminders and withdrawing a document in the web app
-- [ ] All PDF versions and page sizes
 - [ ] Bulk sending from CSV and XLSX
 - [ ] Two-factor authentication
 - [ ] Sign-in with Google and GitHub
@@ -819,7 +869,7 @@ None of this works from end to end yet. Some items already have code or endpoint
 - [ ] White label
 - [ ] 14 languages on the signing page, right-to-left text
 - [ ] Calculated fields
-- [ ] File storage in S3, Google Cloud Storage and Azure
+- [ ] File storage in Google Cloud Storage and Azure
 - [ ] Analytics dashboard
 - [ ] External certificate authorities
 - [ ] Mobile app

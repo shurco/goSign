@@ -62,6 +62,7 @@ func TestSignFlow_TwoInOrder(t *testing.T) {
 		t.Errorf("page of bob = %+v, want the answer of ann", page)
 	}
 	assertAnswer(t, "bob signs", o.signAnswer(t, bob, "bob", "Bob"), http.StatusOK, "")
+	o.runJobs(t)
 
 	for name, token := range map[string]string{"ann": ann, "bob": bob} {
 		if page := o.signPage(t, token); page.State != "completed" || page.Me.State != "signed" || page.Me.Name != "Signer "+name || page.Me.Email != "" || page.Form != nil {

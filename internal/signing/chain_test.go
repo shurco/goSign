@@ -189,7 +189,7 @@ func TestChain_EditColumns(t *testing.T) {
 		"time":         `at = at - interval '1 microsecond'`,
 		"signer":       `signer_id = NULL`,
 		"organization": `organization_id = '` + testutil.User2.OrganizationID + `'`,
-		"version":      `body = replace(body::text, '"v":1', '"v":2')::json`,
+		"version":      `body = replace(body::text, '"v":2', '"v":1')::json`,
 		"no event":     `body = '[]'`,
 	} {
 		t.Run(name, func(t *testing.T) {

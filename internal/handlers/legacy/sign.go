@@ -1,13 +1,16 @@
 package legacy
 
 import (
+	"context"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/files"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -16,11 +19,13 @@ import (
 type SignHandler struct {
 	service *signing.Service
 	sign    *public.SignHandler
+	pages   *queries.FileQueries
+	store   *files.Store
 }
 
 // NewSignHandler creates the handler.
-func NewSignHandler(service *signing.Service, sign *public.SignHandler) *SignHandler {
-	return &SignHandler{service: service, sign: sign}
+func NewSignHandler(service *signing.Service, sign *public.SignHandler, pages *queries.FileQueries, store *files.Store) *SignHandler {
+	return &SignHandler{service: service, sign: sign, pages: pages, store: store}
 }
 
 // RegisterRoutes registers the routes. The slug of the old links is the token of the new ones.
@@ -128,7 +133,11 @@ func (h *SignHandler) Get(c fiber.Ctx) error {
 	case view.Status == signing.DocumentExpired || view.Status == signing.DocumentVoided:
 		return webutil.NewError(fiber.StatusGone, view.Status, "The document is "+view.Status) // the states are the codes
 	case view.Form != nil:
-		return webutil.Response(c, fiber.StatusOK, "ok", newPage(view, token))
+		answer := newPage(view, token)
+		if answer.Template.Documents, err = h.documents(c.Context(), view.OrganizationID, answer.Template.Schema); err != nil {
+			return err
+		}
+		return webutil.Response(c, fiber.StatusOK, "ok", answer)
 	case view.Status == signing.DocumentSent && view.Signer.Status == signing.SignerWaiting:
 		return webutil.NewErrorData(fiber.StatusConflict, webutil.CodeNotYourTurn, "It is not your turn yet: other people sign the document first",
 			map[string]any{"title": view.Title, "sender": view.Sender})
@@ -159,10 +168,6 @@ func newPage(view *signing.View, token string) pageAnswer {
 			template.Fields[i].SubmitterID = signer.ID
 		}
 	}
-	for _, page := range template.Schema {
-		template.Documents = append(template.Documents, preview(page.AttachmentID))
-	}
-
 	answer := pageAnswer{
 		Template: template,
 		Submitter: models.Submitter{
@@ -178,11 +183,16 @@ func newPage(view *signing.View, token string) pageAnswer {
 	return answer
 }
 
-// preview is the picture of a page. Every file has one page, and the size is the one that the upload
-// stores with every picture (previewMetadata in template_files.go).
-func preview(fileID string) models.Document {
-	return models.Document{
-		ID: fileID, URL: "/drive/pages", Metadata: models.DocMetadata{Pdf: models.Pdf{NumberOfPages: 1}},
-		PreviewImages: []models.PreviewImages{{ID: fileID, FileName: "0.jpg", Metadata: models.ImgMetadata{Width: 1400, Height: 1980}}},
+// documents are the pictures of the pages of the organization in the schema.
+func (h *SignHandler) documents(ctx context.Context, orgID string, schema []models.Schema) ([]models.Document, error) {
+	ids := make([]string, len(schema))
+	for i, page := range schema {
+		ids[i] = page.AttachmentID
 	}
+	documents, err := h.pages.PageDocuments(ctx, orgID, ids)
+	if err != nil {
+		return nil, err
+	}
+	h.store.Address(documents)
+	return documents, nil
 }

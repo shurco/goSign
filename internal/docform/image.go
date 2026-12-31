@@ -19,14 +19,20 @@ const (
 	msgImageBroken = "The image cannot be read"
 )
 
+// DecodeImage returns the file in the data URL of an image.
+func DecodeImage(url string) ([]byte, error) {
+	_, data, _ := strings.Cut(url, ";base64,")
+	return base64.StdEncoding.DecodeString(data)
+}
+
 // checkImage returns what is wrong with the data URL of an image, or "". It takes the pixels of the
 // image from the budget.
 func checkImage(url string, budget *int64) string {
-	kind, data, _ := strings.Cut(url, ";base64,")
+	kind, _, _ := strings.Cut(url, ";base64,")
 	if kind != "data:image/png" && kind != "data:image/jpeg" {
 		return "Only PNG and JPEG images are accepted"
 	}
-	raw, err := base64.StdEncoding.DecodeString(data)
+	raw, err := DecodeImage(url)
 	if err != nil {
 		return msgImageBroken
 	}

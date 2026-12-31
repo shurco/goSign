@@ -35,11 +35,6 @@ docker/.env
 *.tsbuildinfo
 
 !testfile*.pdf
-fixtures/testfiles/*_signed.pdf
-fixtures/testfiles/failed/*
-exp/cert/ca/
-exp/pdf-cert/*.pdf
-!exp/pdf-cert/example.pdf
 fixtures/migration/*_private.sql
 docker/core/
 __debug_bin*

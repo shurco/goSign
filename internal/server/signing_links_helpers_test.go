@@ -29,7 +29,7 @@ func (a accessApp) newSignable(t *testing.T, sender auth) string {
 }
 
 // newDocument creates a document that all signers can sign at the same time. The template of the
-// fixtures needs useFixturePages.
+// fixtures needs useFixtureFiles.
 func (a accessApp) newDocument(t *testing.T, sender auth, template string, signers int) document {
 	t.Helper()
 	return a.newLinks(t, sender, template, "parallel", slices.Repeat([]string{`{"name":"Signer"}`}, signers)...)

@@ -1,14 +1,14 @@
 package server
 
 import (
-	"encoding/base64"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -29,23 +29,6 @@ func useDataDir(t *testing.T) {
 
 	t.Setenv("GOSIGN_DATA_DIR", t.TempDir())
 	appdir.Init()
-}
-
-// pdfFile is a PDF in base64.
-func pdfFile(t *testing.T) string {
-	t.Helper()
-
-	file, err := os.ReadFile("../../fixtures/testfiles/testfile12.pdf")
-	if err != nil {
-		t.Fatalf("read pdf: %v", err)
-	}
-	return base64.StdEncoding.EncodeToString(file)
-}
-
-// pdfBody is a request that adds the pages of a PDF to a template.
-func pdfBody(t *testing.T) string {
-	t.Helper()
-	return `{"type":"pdf","append":true,"file_base64":"` + pdfFile(t) + `"}`
 }
 
 func (a accessApp) newTemplate(t *testing.T, sender auth) string {
@@ -94,8 +77,7 @@ func (a accessApp) templateData(t *testing.T) string {
 			(SELECT string_agg(t::text, E'\n' ORDER BY id) FROM template t),
 			(SELECT string_agg(f::text, E'\n' ORDER BY id) FROM template_folder f),
 			(SELECT string_agg(f::text, E'\n' ORDER BY id) FROM template_favorite f),
-			(SELECT string_agg(s::text, E'\n' ORDER BY id) FROM storage_attachment s),
-			(SELECT string_agg(b::text, E'\n' ORDER BY id) FROM storage_blob b))
+			(SELECT string_agg(s::text, E'\n' ORDER BY id) FROM file s))
 	`).Scan(&data)
 	if err != nil {
 		t.Fatalf("read templates: %v", err)
@@ -205,29 +187,74 @@ func TestDeleteFolder_WithTemplates(t *testing.T) {
 	app.assert(t, user, http.MethodDelete, "/v1/templates/folders/"+user1Folder, "", http.StatusNotFound, "not_found")
 }
 
-// A folder is deleted while a template is on its way into it.
+// A folder is deleted while a template is on its way into it. A copy goes where its source is, and that is in the
+// root after the delete.
 func TestDeleteFolder_WhileTemplateArrives(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 
-	for _, prepare := range map[string]func(template, folder string) (method, path, body string){
-		"move": func(template, folder string) (string, string, string) {
-			return http.MethodPut, "/v1/templates/" + template + "/move", `{"folder_id":"` + folder + `"}`
+	for name, prepare := range map[string]func(template, folder string) (method, path, body string, status int, code string){
+		"move": func(template, folder string) (string, string, string, int, string) {
+			return http.MethodPut, "/v1/templates/" + template + "/move", `{"folder_id":"` + folder + `"}`, http.StatusNotFound, "not_found"
 		},
-		"copy": func(template, folder string) (string, string, string) {
+		"copy": func(template, folder string) (string, string, string, int, string) {
 			app.exec(t, `UPDATE template SET folder_id = $2 WHERE id = $1`, template, folder)
-			return http.MethodPost, "/v1/templates/" + template + "/copy", `{"name":"Copy"}`
+			return http.MethodPost, "/v1/templates/" + template + "/copy", `{"name":"Copy"}`, http.StatusCreated, ""
 		},
 	} {
-		method, path, body := prepare(app.newTemplate(t, user), app.newFolder(t, user))
+		method, path, body, status, code := prepare(app.newTemplate(t, user), app.newFolder(t, user))
 		release := app.holdUntilWaiting(t, `DELETE FROM template_folder`)
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			app.assert(t, user, method, path, body, http.StatusNotFound, "not_found")
+			got := app.send(t, user, method, path, body)
+			assertAnswer(t, name, got, status, code)
+			if code == "" && !strings.Contains(string(got.Data), `"folder_id":""`) {
+				t.Errorf("%s: %s, want it in the root", name, got.body)
+			}
 		}()
 		release(1)
 		<-done
+	}
+}
+
+// The delete has the folder and wants its template, while a copy of the template wants the folder.
+func TestDeleteFolder_WhileTemplateIsCopied(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+	template, folder := app.newTemplate(t, user), app.newFolder(t, user)
+	app.exec(t, `UPDATE template SET folder_id = $2 WHERE id = $1`, template, folder)
+
+	tx, err := app.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM template_folder WHERE id = $1 FOR UPDATE`, folder); err != nil {
+		t.Fatal(err)
+	}
+	copied := make(chan answer, 1)
+	go func() {
+		copied <- app.send(t, user, http.MethodPost, "/v1/templates/"+template+"/copy", `{"name":"Copy"}`)
+	}()
+	waiting := 0
+	for deadline := time.Now().Add(time.Minute); waiting == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		err := app.pool.QueryRow(t.Context(), `
+			SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+		`).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = tx.Exec(t.Context(), `DELETE FROM template_folder WHERE id = $1`, folder)
+	if err == nil {
+		err = tx.Commit(t.Context())
+	}
+	if err != nil {
+		t.Errorf("delete: %v", err)
+	}
+	if got := <-copied; got.status != http.StatusCreated || !strings.Contains(string(got.Data), `"folder_id":""`) {
+		t.Errorf("copy: %d %s, want it in the root", got.status, got.body)
 	}
 }
 
@@ -240,36 +267,31 @@ func schemaBody(ids ...string) string {
 	return string(body)
 }
 
-// The finished PDF is made of the pages in the schema, so a foreign page there is a leak.
+// The finished PDF is made of the pages in the schema, so a page of another organization there is a
+// leak. A page of the own organization may be in any of its templates.
 func TestUpdateTemplate_ForeignAttachment(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	id := app.newTemplate(t, user)
 	path := "/v1/templates/" + id
 
-	// One page is only in the schema: it was saved without a picture. The other one is only in the
-	// storage: the editor has removed it, and "undo" puts it back.
-	inSchema, stored := uuid.NewString(), uuid.NewString()
-	app.exec(t, `UPDATE template SET schema = jsonb_build_array(jsonb_build_object('attachment_id', $2::text, 'name', 'page_1')) WHERE id = $1`, id, inSchema)
-	app.exec(t, `
-		INSERT INTO storage_attachment (id, blob_id, record_type, record_id, name, service_name)
-		SELECT $1, blob_id, 'Template', $2, 'documents', 'disk' FROM storage_attachment WHERE id = $3
-	`, stored, id, fixtureAttachment)
+	own, other := app.addPage(t, testutil.User1.OrganizationID), app.addPage(t, testutil.User1.OrganizationID)
+	foreign := app.addPage(t, testutil.User2.OrganizationID)
+	app.assert(t, user, http.MethodPut, path, schemaBody(own), http.StatusOK, "")
 
 	for name, ids := range map[string][]string{
-		"foreign": {fixtureAttachment}, "own and foreign": {inSchema, fixtureAttachment}, "unknown": {uuid.NewString()}, "empty": {""},
+		"foreign": {foreign}, "own and foreign": {own, foreign}, "unknown": {uuid.NewString()}, "empty": {""},
 	} {
 		if got := app.send(t, user, http.MethodPut, path, schemaBody(ids...)); got.status != http.StatusBadRequest || got.Code != "validation_failed" {
 			t.Errorf("%s: %d %s, want 400", name, got.status, got.body)
 		}
 	}
-	if got := app.template(t, user, id); got.Name != "Mine" || len(got.Schema) != 1 || got.Schema[0].AttachmentID != inSchema {
-		t.Errorf("a refused request changed the template: %s, %+v", got.Name, got.Schema)
+	if got := app.template(t, user, id); len(got.Schema) != 1 || got.Schema[0].AttachmentID != own {
+		t.Errorf("a refused request changed the template: %+v", got.Schema)
 	}
 
-	app.assert(t, user, http.MethodPut, path, schemaBody(stored, inSchema), http.StatusOK, "")
-	app.assert(t, user, http.MethodPut, path, schemaBody(inSchema), http.StatusOK, "")
-	app.assert(t, user, http.MethodPut, path, schemaBody(stored), http.StatusOK, "")
+	app.assert(t, user, http.MethodPut, path, schemaBody(other, own), http.StatusOK, "")
+	app.assert(t, user, http.MethodPut, path, schemaBody(other), http.StatusOK, "")
 	app.assert(t, user, http.MethodPut, path, `{"schema":null}`, http.StatusOK, "")
 	if got := app.template(t, user, id); got.Name != "Saved" || len(got.Schema) != 0 {
 		t.Errorf("template = %s, %+v, want it saved without pages", got.Name, got.Schema)
@@ -304,7 +326,7 @@ func TestAttachFile_SaveSchema(t *testing.T) {
 	ids := make([]string, len(template.Schema))
 	for i, page := range template.Schema {
 		ids[i] = page.AttachmentID
-		if _, err := os.Stat(appdir.LcPages() + "/" + page.AttachmentID + "/0.pdf"); err != nil {
+		if _, _, err := app.fileStore(0).Open(t.Context(), org, page.AttachmentID); err != nil {
 			t.Errorf("page %d: %v", i, err)
 		}
 	}

@@ -27,7 +27,7 @@ export const API_ORIGIN: string =
   API_BASE_URL.startsWith("http://") || API_BASE_URL.startsWith("https://") ? new URL(API_BASE_URL).origin : "";
 
 /**
- * Resolve a backend file path (e.g. "/drive/pages/...") against the API origin.
+ * Resolve a backend file path (e.g. "/v1/files/...") against the API origin.
  * Absolute URLs (external storage) are returned unchanged.
  */
 export function fileUrl(path: string): string {

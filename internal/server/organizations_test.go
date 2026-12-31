@@ -4,17 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
-	"github.com/shurco/gosign/internal/assets"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
 )
 
 const (
@@ -242,17 +239,8 @@ func TestUpdateOrganization(t *testing.T) {
 // Everybody loses the access at the next request, but the signers can finish.
 func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	testutil.UseRedis(t)
-	useDataDir(t)
-	if err := os.CopyFS(appdir.LcPages(), os.DirFS("../../fixtures/pages")); err != nil {
-		t.Fatalf("copy pages: %v", err)
-	}
-	d := testDeps(t)
-	files, err := assets.EnsureOnDisk(t.TempDir())
-	if err != nil {
-		t.Fatalf("assets: %v", err)
-	}
-	d.assetsDir = files.Dir
-	app := accessApp{App: newApp(d), pool: d.pool}
+	useFixtureFiles(t)
+	app := newAccessApp(t)
 
 	org, live := app.organization(t, models.OrganizationRoleMember), app.organization(t, models.OrganizationRoleMember)
 	receiver := useReceiver(t)
@@ -260,6 +248,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		app.addWebhook(t, id, receiver.URL+"/"+id)
 	}
 	app.exec(t, `UPDATE template SET organization_id = $1, folder_id = NULL WHERE id = $2`, org, fixtureTemplate)
+	app.exec(t, `UPDATE file SET organization_id = $1`, org) // its pages: a document takes only those of its organization
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)
 	owner = sessionFrom(t, app.switchTo(t, owner, org))
 	doc := app.newDocument(t, owner.auth(), fixtureTemplate, 3)
@@ -289,6 +278,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 		app.assert(t, auth{}, http.MethodGet, "/v1/public/sign/"+signer.Slug, "", http.StatusOK, "")
 	}
 	app.signAll(t, doc)
+	app.runJobs(t)
 	if got := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+doc.Links[0].Slug+"/document", ""); got.status != http.StatusOK || !strings.HasPrefix(got.body, "%PDF") {
 		t.Errorf("finished PDF: %d %.200s", got.status, got.body)
 	}

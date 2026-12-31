@@ -2,13 +2,11 @@ package server
 
 import (
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
 )
 
 // documentRequests are all routes of a document with a signer in the path, and valid bodies.
@@ -18,6 +16,7 @@ var documentRequests = []struct{ method, path, body string }{
 	{http.MethodPost, "/send", ""},
 	{http.MethodPost, "/void", `{"reason":"no"}`},
 	{http.MethodPost, "/remind", ""},
+	{http.MethodPost, "/seal", ""},
 	{http.MethodGet, "/file", ""},
 	{http.MethodGet, "/events", ""},
 	{http.MethodGet, "/signers", ""},
@@ -216,6 +215,7 @@ func TestDocuments_File(t *testing.T) {
 	o.signPaper(t, o.token(t, o.owner, p, 0), "ann")
 	o.assert(t, o.viewer, http.MethodGet, path, "", http.StatusConflict, "file_not_ready")
 	o.signPaper(t, o.token(t, o.owner, p, 1), "bob")
+	o.runJobs(t)
 
 	first := o.send(t, o.viewer, http.MethodGet, path, "")
 	assertQR(t, "viewer", first, p.ID)
@@ -226,8 +226,6 @@ func TestDocuments_File(t *testing.T) {
 			t.Errorf("%s: %d, the same file = %t", id, got.status, got.body == first.body)
 		}
 	}
-	if files, err := os.ReadDir(appdir.LcSigned()); err != nil || len(files) != 1 || files[0].Name() != "document_"+p.ID+".pdf" {
-		t.Errorf("finished files = %v, %v, want one", files, err)
-	}
+	o.assertFinishedFiles(t, 1)
 	o.assert(t, as(t, testutil.User2, ""), http.MethodGet, path, "", http.StatusNotFound, "not_found")
 }

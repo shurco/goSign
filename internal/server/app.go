@@ -2,33 +2,36 @@ package server
 
 import (
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/handlers/api"
 	"github.com/shurco/gosign/internal/handlers/legacy"
 	public "github.com/shurco/gosign/internal/handlers/public"
 	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/routes"
 	"github.com/shurco/gosign/internal/rpc/workerclient"
 	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
+	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 // deps is what the app needs from outside. Run fills it from the environment,
 // tests from a test database.
 type deps struct {
-	cfg       *config.Config
-	pool      *pgxpool.Pool
-	worker    workerv1.WorkerServiceClient // nil disables worker-backed features
-	assetsDir string                       // fonts and images for certificate rendering
+	cfg    *config.Config
+	pool   *pgxpool.Pool
+	worker workerv1.WorkerServiceClient // nil disables worker-backed features
+	files  *files.Store
+	engine *engine.Engine
 }
 
 // newApp builds the HTTP app with its middleware and routes. It does not listen.
@@ -48,7 +51,7 @@ func newApp(d deps) *fiber.App {
 		trustedProxies[i] = proxy.String()
 	}
 	app := fiber.New(fiber.Config{
-		BodyLimit:    50 * 1024 * 1024,
+		BodyLimit:    51 * 1024 * 1024, // a file of 50 MB with the rest of its form
 		ErrorHandler: webutil.ErrorHandler,
 		// c.IP() is the address of the client: see clientIP in internal/middleware.
 		TrustProxy:         true,
@@ -59,19 +62,9 @@ func newApp(d deps) *fiber.App {
 
 	middleware.Fiber(app, logging.Log, d.cfg)
 	routes.SiteRoutes(app, public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool)))
-	app.Use("/drive/pages", static.New(appdir.LcPages()))
-	app.Use("/drive/signed", static.New(appdir.LcSigned()))
-	app.Use("/drive/uploads", static.New(appdir.LcUploads()))
 
-	// Completed document builder (filesystem-backed cache).
-	completedDoc := &services.CompletedDocumentBuilder{
-		Pool:      d.pool,
-		PagesDir:  appdir.LcPages(),
-		SignedDir: appdir.LcSigned(),
-		AssetsDir: d.assetsDir,
-	}
 	documentQueries := &queries.DocumentQueries{Pool: d.pool}
-	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL, PageHash: services.PageHash(appdir.LcPages())})
+	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL})
 
 	// Geolocation lookups go through the worker over gRPC (best-effort):
 	// the worker owns the GeoLite2 database, the server never touches it.
@@ -86,19 +79,24 @@ func newApp(d deps) *fiber.App {
 	// Initialize email template queries
 	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: d.pool}
 
-	signHandler := public.NewSignHandler(signingService, completedDoc, geoLocator)
+	signHandler := public.NewSignHandler(signingService, d.files, geoLocator)
+	signingKeys := sealing.NewKeys(d.pool, nil)
+	// The server has memory for the work on one large file, whoever has sent it.
+	largeFile := make(chan struct{}, 1)
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
-		Documents:      api.NewDocumentHandler(signingService, documentQueries, completedDoc),
-		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, completedDoc),
-		Templates:      api.NewTemplateHandler(templateQueries, &services.TemplateCloner{TemplateQueries: templateQueries, PagesDir: appdir.LcPages()}),
+		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files),
+		SigningLinks:   legacy.NewSigningLinkHandler(signingService, documentQueries, d.files),
+		Templates:      api.NewTemplateHandler(templateQueries, pdfimport.New(d.pool, d.files, d.engine, largeFile), d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
+		SigningKeys:    api.NewSigningKeyHandler(signingKeys),
 		Stats:          api.NewStatsHandler(documentQueries),
 		Events:         api.NewEventHandler(documentQueries),
+		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool)),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
 		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
@@ -106,9 +104,10 @@ func newApp(d deps) *fiber.App {
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
-		PublicSigning:  legacy.NewSignHandler(signingService, signHandler),
+		PublicSigning:  legacy.NewSignHandler(signingService, signHandler, queries.NewFileQueries(d.pool), d.files),
 		Sign:           signHandler,
 		Embed:          public.NewEmbedHandler(signingService),
+		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile),
 	}
 
 	routes.APIRoutes(app, apiHandlers)

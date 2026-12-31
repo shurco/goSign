@@ -79,7 +79,7 @@ func TestWebhook_OneDeliveryPerHook(t *testing.T) {
 	app.finishDocument(t)
 
 	app.runWebhooks(t, 0)
-	receiver.assertPaths(t, "first round", "/all", "/all", "/all", "/all", "/all", "/broken") // created, sent, opened, signed and completed
+	receiver.assertPaths(t, "first round", "/all", "/all", "/all", "/all", "/all", "/all", "/broken") // created, sent, opened, signed, completed and sealed
 	app.exec(t, `UPDATE job SET status = 'queued', attempts = 0, finished_at = NULL WHERE kind = 'webhook.event'`)
 	app.runWebhooks(t, 0)
 	receiver.assertPaths(t, "event again")
@@ -134,7 +134,7 @@ func TestWebhook_Answers(t *testing.T) {
 			log := testutil.CaptureLog(t)
 			hook := app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/token-in-the-path")
 			app.finishDocument(t)
-			app.runJobs(t) // the event only
+			app.runJobs(t) // the event and the file only
 			app.exec(t, `UPDATE job SET attempts = $1 WHERE kind = 'webhook.deliver'`, tt.attempts)
 			app.exec(t, `UPDATE webhook SET failure_count = $1`, tt.failures)
 			receiver.answer("/token-in-the-path", tt.answer)
@@ -234,7 +234,7 @@ func TestWebhook_DisabledSkips(t *testing.T) {
 			receiver, app := useReceiver(t), newAccessApp(t)
 			app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/a")
 			app.finishDocument(t)
-			app.runJobs(t) // the event only
+			app.runJobs(t) // the event and the file only
 			app.exec(t, change)
 			app.runWebhooks(t, 0)
 

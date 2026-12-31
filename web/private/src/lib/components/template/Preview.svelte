@@ -5,9 +5,7 @@
   interface Props {
     item: Record<string, unknown> & { name: string };
     document: {
-      preview_images: Array<{ filename: string; metadata: { width: number; height: number }; url?: string }>;
-      url?: string;
-      id?: string;
+      preview_images: Array<{ filename: string; metadata: { width: number; height: number }; thumb_url: string }>;
     };
     editable?: boolean;
     withArrows?: boolean;
@@ -34,12 +32,6 @@
     [...document.preview_images].sort((a, b) => parseInt(a.filename, 10) - parseInt(b.filename, 10))[0]
   );
 
-  /** API returns preview_images without url; build base like Document.svelte does. */
-  const previewBaseUrl = $derived.by(() => {
-    const base = fileUrl((document.url || "/drive/pages").replace(/\/$/, ""));
-    return document.id ? `${base}/${document.id}` : base;
-  });
-
   function onUpdateName(value: string): void {
     item.name = value;
     onChange?.();
@@ -49,7 +41,7 @@
 <div>
   <div class="relative">
     <img
-      src={`${previewBaseUrl}/p/${previewImage.filename}`}
+      src={fileUrl(previewImage.thumb_url)}
       alt={item.name}
       width={previewImage.metadata.width}
       height={previewImage.metadata.height}

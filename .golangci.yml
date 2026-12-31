@@ -73,10 +73,6 @@ linters:
           - revive
           - unparam
           - errcheck
-      # Experiments: gopdf drawing calls conventionally ignore errors.
-      - path: exp/
-        linters:
-          - errcheck
 
 issues:
   max-issues-per-linter: 0
