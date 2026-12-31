@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
-	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -40,9 +39,7 @@ type VerifyHandler struct {
 	places    chan struct{} // taken by the files that are here
 	turn      chan struct{} // taken by the one that is in memory, or by an import
 	timeLimit time.Duration
-
-	clients   map[string]struct{} // the networks that have a file here
-	clientsMu sync.Mutex
+	clients   onePerKey // the networks that have a file here
 }
 
 // NewVerifyHandler creates a handler of the verification. turn has room for one: whoever has it may have a large
@@ -51,23 +48,7 @@ func NewVerifyHandler(documents *queries.DocumentQueries, trust *queries.TrustQu
 	return &VerifyHandler{
 		documents: documents, trust: trust, keys: keys, engine: e,
 		places: make(chan struct{}, verifyPlaces), turn: turn, timeLimit: verifyTimeLimit,
-		clients: map[string]struct{}{},
 	}
-}
-
-// enter lets a client have one file here, so that nobody takes all places. false if it has one.
-func (h *VerifyHandler) enter(client string) (leave func(), ok bool) {
-	h.clientsMu.Lock()
-	defer h.clientsMu.Unlock()
-	if _, isHere := h.clients[client]; isHere {
-		return nil, false
-	}
-	h.clients[client] = struct{}{}
-	return func() {
-		h.clientsMu.Lock()
-		defer h.clientsMu.Unlock()
-		delete(h.clients, client)
-	}, true
 }
 
 // verifiedPDF is the answer about a file that somebody has sent.
@@ -98,7 +79,7 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	if header.Size > engine.Defaults.MaxBytes {
 		return tooLarge()
 	}
-	leave, ok := h.enter(middleware.ClientNetwork(c))
+	leave, ok := h.clients.enter(middleware.ClientNetwork(c))
 	if !ok {
 		return busy(c)
 	}

@@ -765,7 +765,7 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 | POST | `/v1/sign/:token/complete` | Sign with `values` and `consent`, the `version` and `locale` of the text that the signer saw. `422` names the wrong fields in `data.fields` |
 | POST | `/v1/sign/:token/decline` | Decline to sign, `reason` is optional. Closes the document for everybody |
 | GET | `/v1/sign/:token/file` | Finished PDF, or `409` until everybody has signed |
-| GET | `/v1/sign/:token/document` | The pages of the document as a PDF, with the values of the read-only fields and without answers and signatures. The date of signing is empty. Only in the turn of the signer. `429` if the server is busy with other files |
+| GET | `/v1/sign/:token/document` | The pages of the document as a PDF, with the values of the read-only fields and without answers and signatures. The date of signing is empty. Only in the turn of the signer. One request of a link at a time. `429` for a second one, or if the server is busy with other files |
 
 The links of `/v1/signing-links` use these:
 
