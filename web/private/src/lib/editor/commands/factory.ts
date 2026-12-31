@@ -1,10 +1,12 @@
 // A new field and what a type allows.
+import { v4 } from "uuid";
 import { t } from "@/i18n/index.svelte";
 import { hasOptions, SIGN_METHODS, SIGNING_DATE, type Field, type FieldType, type Look, type Option } from "../form";
 
 export const DEFAULT_CELLS = 10;
 
-export const newId = (): string => crypto.randomUUID();
+/** Not crypto.randomUUID, which a browser has only on HTTPS and localhost: a self-hosted server may use plain HTTP. */
+export const newId = (): string => v4();
 
 export const isSignatureType = (type: FieldType): boolean =>
   type === "signature" || type === "initials" || type === "stamp";
