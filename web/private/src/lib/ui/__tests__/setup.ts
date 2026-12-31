@@ -7,6 +7,17 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// Node 25 and later have a localStorage of their own, undefined without a file for it, and vitest
+// leaves it in place of the one of jsdom.
+if (!globalThis.localStorage) {
+  const { jsdom } = globalThis as unknown as { jsdom: { window: Window } };
+  Object.defineProperty(globalThis, "localStorage", {
+    value: jsdom.window.localStorage,
+    configurable: true,
+    writable: true
+  });
+}
+
 const openers = new WeakMap<HTMLDialogElement, Element | null>();
 
 function onEscape(this: HTMLDialogElement, event: KeyboardEvent): void {

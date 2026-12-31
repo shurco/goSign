@@ -31,7 +31,7 @@ afterEach(async () => {
 
 it("keeps a new key on the screen after the list is loaded again", async () => {
   await open();
-  await click("Create key");
+  await click("Create API Key");
   await type("name", "CI");
   await type("expires", "2099-01-31");
   server.answer = ({ method }) =>
@@ -48,7 +48,7 @@ it("keeps a new key on the screen after the list is loaded again", async () => {
   expect(reads).toHaveLength(2);
   expect(document.body.textContent).toContain("CI");
   expect(document.querySelector("code")?.textContent).toBe("gs_secret");
-  expect(button("Create key").disabled).toBe(true);
+  expect(button("Create API Key").disabled).toBe(true);
 
   await click("Key saved");
   expect(document.body.textContent).not.toContain("gs_secret");
@@ -56,7 +56,7 @@ it("keeps a new key on the screen after the list is loaded again", async () => {
 
 it("creates a key without an end", async () => {
   await open();
-  await click("Create key");
+  await click("Create API Key");
   await type("name", "CI");
   await submit();
 
@@ -65,7 +65,7 @@ it("creates a key without an end", async () => {
 
 it("does not take a day in the past", async () => {
   await open();
-  await click("Create key");
+  await click("Create API Key");
   await type("name", "CI");
   await type("expires", "2020-01-01");
   await submit();
@@ -76,7 +76,7 @@ it("does not take a day in the past", async () => {
 
 it("does not take a year of five digits for a key without an end", async () => {
   await open();
-  await click("Create key");
+  await click("Create API Key");
   await type("name", "CI");
   await type("expires", "20266-12-25");
   await submit();

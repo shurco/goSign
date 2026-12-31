@@ -2,7 +2,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/services/api";
 import Security from "../security/+page.svelte";
-import { settle } from "./answers";
+import { pageForm, settle } from "./answers";
 
 const apiPost = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({
   data: { access_token: "access", refresh_token: "refresh" }
@@ -48,7 +48,7 @@ async function send(current: string, next: string, repeat = next): Promise<void>
   ]) {
     type(name, value);
   }
-  document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  pageForm()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await settle();
 }
 

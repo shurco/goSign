@@ -73,13 +73,14 @@ it("switches a webhook off, and back if the server refuses", async () => {
   toggle.click();
   await settle();
 
-  expect(changes[0].body).toMatchObject({ enabled: false, secret: "" });
+  // Without a secret in the request the server keeps the saved one
+  expect(changes[0].body).toEqual({ url: "https://example.com/w3", events: ["document.completed"], enabled: false });
   expect(toggle.checked).toBe(true);
 });
 
 it("asks for an event before it sends", async () => {
   await open();
-  await click("Add webhook");
+  await click("Add Webhook");
   await type("url", "https://example.com/hook");
   document.querySelector<HTMLInputElement>("fieldset input:checked")!.click();
   await submit();
@@ -90,7 +91,7 @@ it("asks for an event before it sends", async () => {
 
 it("leaves the address to the server", async () => {
   await open();
-  await click("Add webhook");
+  await click("Add Webhook");
   await type("url", "http://10.0.0.5/hook");
   server.answer = () => json({ message: "forbidden address", code: "webhook_url_forbidden" }, 400);
   await submit();
@@ -100,20 +101,20 @@ it("leaves the address to the server", async () => {
 
 it("shows the secret that the server has made until it is saved", async () => {
   await open();
-  await click("Add webhook");
+  await click("Add Webhook");
   await type("url", "https://example.com/hook");
   server.answer = ({ method }) => json({ data: method === "POST" ? { secret: "made" } : { items: [] } });
   await submit();
 
   expect(document.querySelector("code")?.textContent).toBe("made");
-  expect(button("Add webhook").disabled).toBe(true);
+  expect(button("Add Webhook").disabled).toBe(true);
   await click("Secret saved");
   expect(document.body.textContent).not.toContain("made");
 });
 
 it("does not show a secret that the person has chosen", async () => {
   await open();
-  await click("Add webhook");
+  await click("Add Webhook");
   await type("url", "https://example.com/hook");
   await type("secret", "mine");
   server.answer = ({ method }) => json({ data: method === "POST" ? { secret: "mine" } : { items: [] } });
@@ -125,7 +126,7 @@ it("does not show a secret that the person has chosen", async () => {
 
 it("keeps a new secret on the screen when another webhook is saved", async () => {
   await open(hook("w6"));
-  await click("Add webhook");
+  await click("Add Webhook");
   await type("url", "https://example.com/hook");
   server.answer = ({ method }) => json({ data: method === "POST" ? { secret: "whsec_1" } : { items: [hook("w6")] } });
   await submit();
