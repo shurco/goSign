@@ -57,16 +57,16 @@ func newDesk(t *testing.T, roles ...string) *desk {
 		t.Fatal(err)
 	}
 
-	var submitters, fields []string
+	var signers, fields []string
 	for _, role := range roles {
-		submitters = append(submitters, fmt.Sprintf(`{"id":%q,"name":%q}`, role, role))
-		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","type":"text","name":"Name","submitter_id":%q,"areas":[{"attachment_id":%q,"w":0.1,"h":0.1}]}`, role, role, d.page))
+		signers = append(signers, fmt.Sprintf(`{"id":%q,"name":%q}`, role, role))
+		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","type":"text","name":"Name","role_id":%q,"places":[{"page_id":%q,"w":0.1,"h":0.1}]}`, role, role, d.page))
 	}
 	d.template = d.text(`
-		INSERT INTO template (slug, name, source, organization_id, schema, fields, submitters)
-		VALUES ('contract', 'Contract', 'web', $1, $2, $3, $4) RETURNING id::text
-	`, user1.OrgID, fmt.Sprintf(`[{"attachment_id":%q,"name":"First page"}]`, d.page),
-		"["+strings.Join(fields, ",")+"]", "["+strings.Join(submitters, ",")+"]")
+		INSERT INTO template (slug, name, source, organization_id, content)
+		VALUES ('contract', 'Contract', 'web', $1, $2) RETURNING id::text
+	`, user1.OrgID, fmt.Sprintf(`{"version":1,"roles":[%s],"pages":[{"id":%q,"file_id":%q,"name":"First page"}],"fields":[%s]}`,
+		strings.Join(signers, ","), d.page, d.page, strings.Join(fields, ",")))
 	return d
 }
 

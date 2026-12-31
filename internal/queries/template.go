@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/models"
 )
 
@@ -14,10 +15,19 @@ type TemplateQueries struct {
 	*pgxpool.Pool
 }
 
+// StoredTemplate is a template with its form. Submitters, Fields and Schema of the template are the form in the
+// shape that the old pages read.
+type StoredTemplate struct {
+	*models.Template
+	Content  docform.Form `json:"content"`
+	Revision int64        `json:"revision"`
+}
+
 // Template returns a template of the organization that is not archived.
 // Like every query here, it gives pgx.ErrNoRows if the organization has no such object.
-func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*models.Template, error) {
+func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*StoredTemplate, error) {
 	template := &models.Template{}
+	stored := &StoredTemplate{Template: template}
 
 	// template info
 	query := `
@@ -27,9 +37,8 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*mode
 			"template"."slug",
 			"template"."name",
 			"template"."folder_id",
-			"template"."submitters",
-			"template"."fields",
-			"template"."schema",
+			"template"."content",
+			"template"."revision",
 			"template"."created_at",
 			"template"."updated_at"
 		FROM "template"
@@ -42,9 +51,8 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*mode
 		&template.Slug,
 		&template.Name,
 		&folderID,
-		&template.Submitters,
-		&template.Fields,
-		&template.Schema,
+		&stored.Content,
+		&stored.Revision,
 		&template.CreatedAt,
 		&template.UpdatedAt,
 	)
@@ -59,6 +67,10 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*mode
 		template.FolderID = "" // Empty string for null folder_id
 	}
 
+	stored.Content.Title = template.Name // the column has the name
+	old := docform.ToTemplate(stored.Content)
+	template.Submitters, template.Fields, template.Schema = old.Submitters, old.Fields, old.Schema
+
 	pages := make([]string, len(template.Schema))
 	for i, page := range template.Schema {
 		pages[i] = page.AttachmentID
@@ -67,23 +79,24 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*mode
 		return nil, err
 	}
 
-	return template, nil
+	return stored, nil
 }
 
-// CreateTemplate creates a new template in the organization
-func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, template *models.Template) error {
-	return q.InsertTemplate(ctx, orgID, q.Pool, template)
+// CreateTemplate creates a new template with the form in the organization. Submitters, Fields and Schema of
+// the template are not stored: the form has them.
+func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, template *models.Template, content docform.Form) error {
+	return q.InsertTemplate(ctx, orgID, q.Pool, template, content)
 }
 
 // InsertTemplate is CreateTemplate through db, which can be a transaction.
-func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Querier, template *models.Template) error {
+func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Querier, template *models.Template, content docform.Form) error {
 	template.OrganizationID = orgID
 	query := `
 		INSERT INTO "template" (
-			"id", "slug", "name", "source", "folder_id", "organization_id", "submitters", "fields", "schema",
+			"id", "slug", "name", "source", "folder_id", "organization_id", "content",
 			"category", "tags", "is_favorite", "preview_image_id", "settings",
 			"created_at", "updated_at"
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 	`
 
 	// Handle UUID fields - convert empty strings to nil
@@ -94,20 +107,6 @@ func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Q
 		folderID = nil
 	}
 
-	// Ensure nil slices are converted to empty arrays to avoid NULL in database
-	submitters := template.Submitters
-	if submitters == nil {
-		submitters = []models.Submitter{}
-	}
-	fields := template.Fields
-	if fields == nil {
-		fields = []models.Field{}
-	}
-	schema := template.Schema
-	if schema == nil {
-		schema = []models.Schema{}
-	}
-
 	_, err := db.Exec(ctx, query,
 		template.ID,
 		template.Slug,
@@ -115,9 +114,7 @@ func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Q
 		template.Source,
 		folderID,
 		template.OrganizationID,
-		submitters,
-		fields,
-		schema,
+		content,
 		template.Category,
 		template.Tags,
 		template.IsFavorite,

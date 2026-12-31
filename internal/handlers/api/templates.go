@@ -8,6 +8,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/pdfimport"
@@ -33,7 +34,7 @@ func NewTemplateHandler(templateQueries *queries.TemplateQueries, importer *pdfi
 // @Tags templates
 // @Produce json
 // @Param id path string true "Template ID"
-// @Success 200 {object} models.Template
+// @Success 200 {object} queries.StoredTemplate "content and revision; schema, fields and submitters are the same form in the old shape"
 // @Failure 404 {object} map[string]any
 // @Router /v1/templates/{id} [get]
 func (h *TemplateHandler) Get(c fiber.Ctx) error {
@@ -47,7 +48,7 @@ func (h *TemplateHandler) Get(c fiber.Ctx) error {
 
 // answeredTemplate is a template with the warnings about the file that was just imported.
 type answeredTemplate struct {
-	*models.Template
+	*queries.StoredTemplate
 	Warnings []string `json:"warnings,omitempty"` // links_removed, fonts_not_embedded
 }
 
@@ -69,12 +70,12 @@ type CreateTemplateRequest struct {
 
 // Create creates an empty template
 // @Summary Create template
-// @Description Creates a template without pages. Pages come from /v1/templates/{id}/from-file
+// @Description Creates a template without pages. Pages come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file
 // @Tags templates
 // @Accept json
 // @Produce json
 // @Param body body CreateTemplateRequest true "Create template request"
-// @Success 201 {object} models.Template
+// @Success 201 {object} queries.StoredTemplate
 // @Failure 400 {object} map[string]any
 // @Router /v1/templates [post]
 func (h *TemplateHandler) Create(c fiber.Ctx) error {
@@ -85,17 +86,13 @@ func (h *TemplateHandler) Create(c fiber.Ctx) error {
 
 	// Create empty template with all required fields
 	template := &models.Template{
-		ID:         uuid.New().String(),
-		Slug:       uuid.New().String(),
-		Name:       req.Name,
-		Source:     "web", // Required field - source of template creation
-		Submitters: []models.Submitter{},
-		Fields:     []models.Field{},
-		Schema:     []models.Schema{},
-		Documents:  []models.Document{},
-		Settings:   &models.TemplateSettings{}, // Required field - initialize with default settings
-		CreatedAt:  time.Now(),
-		UpdatedAt:  time.Now(),
+		ID:        uuid.New().String(),
+		Slug:      uuid.New().String(),
+		Name:      req.Name,
+		Source:    "web",                      // Required field - source of template creation
+		Settings:  &models.TemplateSettings{}, // Required field - initialize with default settings
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
 	}
 
 	// Set category if provided
@@ -103,12 +100,13 @@ func (h *TemplateHandler) Create(c fiber.Ctx) error {
 		template.Category = *req.Category
 	}
 
-	if err := h.templateQueries.CreateTemplate(c.Context(), authz.From(c).OrgID, template); err != nil {
+	content := docform.Form{Version: docform.Version}
+	if err := h.templateQueries.CreateTemplate(c.Context(), authz.From(c).OrgID, template, content); err != nil {
 		log.Error().Err(err).Msg("Failed to create empty template")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create template", nil)
 	}
 
-	return webutil.Response(c, fiber.StatusCreated, "template", template)
+	return h.answer(c, fiber.StatusCreated, template.ID, nil)
 }
 
 // CopyTemplateRequest request body for copying a template
@@ -233,6 +231,7 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	router.Put("/:template_id/move", write, h.MoveTemplate)
 
 	router.Post("/:id/copy", write, h.Copy)
+	router.Post("/:id/pages", write, h.AddPages)
 
 	router.Get("/", read, h.List)
 	router.Post("/", write, h.Create)

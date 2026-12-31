@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils"
 )
@@ -43,7 +44,7 @@ const (
 // The limits of a template. The finished file has the pages of signatures on top, so the engine takes
 // more pages than MaxPages, and it has to stay under the 50 MB that the verification accepts.
 const (
-	MaxPages     = 500
+	MaxPages     = docform.MaxPages
 	MaxPagesSize = 40 << 20 // of the files of all pages together
 )
 

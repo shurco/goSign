@@ -97,7 +97,6 @@ func TestTemplate_RemovedPageComesBack(t *testing.T) {
 	id, _ := app.upload(t, user, testpdf.Build(testpdf.Page{W: 612, H: 792}, testpdf.Page{W: 792, H: 612}))
 	pages := app.template(t, user, id).Schema
 	first, second := pages[0].AttachmentID, pages[1].AttachmentID
-	path := "/v1/templates/" + id
 	documents := func() (ids []string) {
 		for _, document := range app.template(t, user, id).Documents {
 			ids = append(ids, document.ID)
@@ -105,14 +104,14 @@ func TestTemplate_RemovedPageComesBack(t *testing.T) {
 		return ids
 	}
 
-	app.assert(t, user, http.MethodPut, path, schemaBody(first), http.StatusOK, "")
+	app.save(t, user, id, first)
 	if got := documents(); !slices.Equal(got, []string{first}) {
 		t.Errorf("documents = %v, want only the page that is left", got)
 	}
-	app.assert(t, user, http.MethodPut, path, schemaBody(second, first), http.StatusOK, "")
+	app.save(t, user, id, second, first)
 	if got := documents(); !slices.Equal(got, []string{second, first}) {
-		t.Errorf("documents = %v, want both pages in the order of the schema", got)
+		t.Errorf("documents = %v, want both pages in the order of the form", got)
 	}
 	foreign := app.addPage(t, testutil.User2.OrganizationID)
-	app.assert(t, user, http.MethodPut, path, schemaBody(first, foreign), http.StatusBadRequest, "validation_failed")
+	assertAnswer(t, "a foreign page", app.savePages(t, user, id, first, foreign), http.StatusBadRequest, "validation_failed")
 }
