@@ -18,7 +18,10 @@ beforeEach(() => {
   ];
 });
 
-afterEach(close);
+afterEach(async () => {
+  await close();
+  vi.unstubAllGlobals();
+});
 
 const names = () => [...document.querySelectorAll("li h2")].map((heading) => heading.textContent?.trim());
 
@@ -76,6 +79,30 @@ it("offers to add the first template to an empty library", async () => {
   expect(text()).toContain("No templates yet");
   expect(document.querySelector('input[type="file"]')).not.toBeNull();
   expect(text()).toContain("New Folder");
+});
+
+it("makes a template of the sample for an empty library and opens its editor", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("%PDF-1.7")));
+  server.folders = [];
+  server.templates = [];
+  server.send.mockResolvedValue({ data: { id: "s1" } });
+  await open();
+
+  click("Try the sample");
+
+  await vi.waitFor(() => expect(address.url.pathname).toBe("/templates/s1/edit"));
+  expect(server.send).toHaveBeenCalledExactlyOnceWith("POST", "/templates/from-file", expect.any(FormData));
+});
+
+it("gives a viewer of an empty library nothing to create with", async () => {
+  server.role = "viewer";
+  server.folders = [];
+  server.templates = [];
+  await open();
+
+  expect(text()).toContain("No templates yet");
+  expect(text()).not.toContain("Try the sample");
+  expect(document.querySelector('input[type="file"]')).toBeNull();
 });
 
 it("gives a viewer nothing that changes templates, except favorites", async () => {
