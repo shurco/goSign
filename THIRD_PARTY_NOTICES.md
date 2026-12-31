@@ -23,6 +23,28 @@ License: SIL Open Font License 1.1. The full text is in `LICENSE-LiberationSans.
 next to the font files. The fonts are built into the server and the worker, and both images
 carry this text in `/usr/share/licenses/gosign/`.
 
+## Golos Text and Sofia Sans Extra Condensed in the page of signatures
+
+Files: `GolosText-Regular.ttf`, `GolosText-Medium.ttf` and
+`SofiaSansExtraCondensed-ExtraBold.ttf` in `internal/assets/fonts/`, modified. They are made from
+the WOFF2 files of the web app (see below): each set of letters is fixed at one weight (400, 500,
+800), loses its hinting and layout tables, and the Latin, extended Latin and Cyrillic sets are
+merged into one TrueType file.
+
+To make them again, with fonttools 4.69.1 and brotli 1.2.1:
+
+```sh
+python3 -I scripts/pdf_fonts.py web/private/src/lib/assets/fonts internal/assets/fonts
+```
+
+- SHA-256 of `GolosText-Regular.ttf`: `60995e63d028a51d46cf2475e0c26993c42326f28cb6c4f45fdbe1a738352849`
+- SHA-256 of `GolosText-Medium.ttf`: `b904dca256a9f6413971e26c1abc927b29797491dd3f6a5c88981bfbaee00c9b`
+- SHA-256 of `SofiaSansExtraCondensed-ExtraBold.ttf`: `3a32b9ff4bfe0db016919dc8a81d85ec865356125d9991532c8036050192f616`
+
+License: SIL Open Font License 1.1, no Reserved Font Names. The texts are
+`OFL-GolosText.txt` and `OFL-SofiaSansExtraCondensed.txt` next to the font files, and the server
+and worker images carry them in `/usr/share/licenses/gosign/`.
+
 ## Fonts of the web app
 
 Files: `web/private/src/lib/assets/fonts/`. License of all three: SIL Open Font License 1.1, the

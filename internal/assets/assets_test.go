@@ -30,6 +30,11 @@ func TestEmbedded_NoArial(t *testing.T) {
 		"fonts/LiberationSans-Italic.ttf",
 		"fonts/LiberationSans-BoldItalic.ttf",
 		"fonts/LICENSE-LiberationSans.txt",
+		"fonts/GolosText-Regular.ttf",
+		"fonts/GolosText-Medium.ttf",
+		"fonts/OFL-GolosText.txt",
+		"fonts/SofiaSansExtraCondensed-ExtraBold.ttf",
+		"fonts/OFL-SofiaSansExtraCondensed.txt",
 	} {
 		if !slices.Contains(files, want) {
 			t.Errorf("missing embedded asset %s, have %v", want, files)

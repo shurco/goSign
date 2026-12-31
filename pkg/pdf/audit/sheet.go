@@ -14,10 +14,13 @@ import (
 const (
 	pageWidth  = 595.28
 	pageHeight = 841.89
-	margin     = 40.0
+	margin     = 42.0
 	width      = pageWidth - 2*margin
 	bottom     = pageHeight - margin
 )
+
+// rowPad is the room around the line below a row of a table.
+const rowPad = 6.0
 
 // sheet writes rows from the top to the bottom and starts a new page when there is no room.
 type sheet struct {
@@ -30,8 +33,16 @@ type sheet struct {
 // column is a text in a part of the width.
 type column struct {
 	x, width float64
-	style    string
+	face     face
+	tone     tone
 	text     string
+	fallback bool // the face has not all characters of the text
+}
+
+// stroke is a line below a row. There is none without a width.
+type stroke struct {
+	width float64
+	tone  tone
 }
 
 // row is a line of columns. A long text gets more lines and makes the row higher.
@@ -39,6 +50,7 @@ type row struct {
 	size    float64
 	columns []column
 	lines   [][]string // of each column
+	below   stroke
 }
 
 func (r row) count() int {
@@ -49,12 +61,20 @@ func (r row) count() int {
 	return count
 }
 
-func (r row) lineHeight() float64 { return r.size * font.LineHeight }
+func (r row) lineHeight() float64 { return r.size * r.columns[0].face.line }
+
+func (r row) height() float64 {
+	height := float64(r.count()) * r.lineHeight()
+	if r.below.width > 0 {
+		height += rowPad
+	}
+	return height
+}
 
 func heightOf(rows []row) float64 {
 	height := 0.0
 	for _, r := range rows {
-		height += float64(r.count()) * r.lineHeight()
+		height += r.height()
 	}
 	return height
 }
@@ -62,11 +82,22 @@ func heightOf(rows []row) float64 {
 // lay wraps the texts of a row. Nothing is cut.
 func (s *sheet) lay(size float64, columns ...column) (row, error) {
 	r := row{size: size, columns: columns}
-	for _, c := range columns {
-		if err := font.Set(s.GoPdf, c.style, size, nil); err != nil {
+	for i := range columns {
+		c := &columns[i]
+		text := strings.TrimSpace(font.Clean(c.text))
+		if err := use(s.GoPdf, c.face, size, false); err != nil {
 			return row{}, err
 		}
-		lines, ok := font.Wrap(s.GoPdf, strings.TrimSpace(font.Clean(c.text)), c.width, math.MaxInt)
+		found, err := covers(s.GoPdf, text)
+		if err != nil {
+			return row{}, err
+		}
+		if c.fallback = !found; c.fallback {
+			if err := use(s.GoPdf, c.face, size, true); err != nil {
+				return row{}, err
+			}
+		}
+		lines, ok := font.Wrap(s.GoPdf, text, c.width, math.MaxInt)
 		if !ok {
 			return row{}, errors.New("a column is narrower than a letter")
 		}
@@ -111,7 +142,7 @@ func (s *sheet) keep(height float64) error {
 
 // write draws a row. Only one that is higher than a page goes on on the next page.
 func (s *sheet) write(r row) error {
-	if err := s.keep(heightOf([]row{r})); err != nil {
+	if err := s.keep(r.height()); err != nil {
 		return err
 	}
 	for i := range r.count() {
@@ -124,16 +155,28 @@ func (s *sheet) write(r row) error {
 			if i >= len(r.lines[j]) {
 				continue
 			}
-			if err := font.Set(s.GoPdf, c.style, r.size, nil); err != nil {
+			if err := use(s.GoPdf, c.face, r.size, c.fallback); err != nil {
 				return err
 			}
-			if err := font.Write(s.GoPdf, c.x, s.y, r.size, r.lines[j][i]); err != nil {
+			s.SetTextColor(c.tone[0], c.tone[1], c.tone[2])
+			s.SetXY(c.x, s.y+c.face.ascent*r.size)
+			if err := s.Text(r.lines[j][i]); err != nil {
 				return err
 			}
 		}
 		s.y += r.lineHeight()
 	}
+	if r.below.width > 0 {
+		s.drawLine(margin, margin+width, s.y+rowPad/2, r.below)
+		s.y += rowPad
+	}
 	return nil
+}
+
+func (s *sheet) drawLine(from, to, y float64, line stroke) {
+	s.SetLineWidth(line.width)
+	s.SetStrokeColor(line.tone[0], line.tone[1], line.tone[2])
+	s.Line(from, y, to, y)
 }
 
 func (s *sheet) writeRows(rows []row) error {
@@ -145,34 +188,32 @@ func (s *sheet) writeRows(rows []row) error {
 	return nil
 }
 
-func (s *sheet) writeText(size float64, style, text string) error {
-	r, err := s.lay(size, column{margin, width, style, text})
+func (s *sheet) writeText(size float64, f face, text string) error {
+	r, err := s.lay(size, column{x: margin, width: width, face: f, tone: ink, text: text})
 	if err != nil {
 		return err
 	}
 	return s.write(r)
 }
 
+// The space above and below a heading.
+const (
+	headingAbove = 20.0
+	headingBelow = 6.0
+)
+
 // headingBlock is the height of a heading with the space around it.
-const headingBlock = 2*gap + headingSize*font.LineHeight
+var headingBlock = headingAbove + headingSize*display.line + headingBelow
 
 // writeHeading starts a new page if there is no room for the heading and a few lines below it.
 func (s *sheet) writeHeading(text string) error {
-	if err := s.keep(headingBlock + 3*textSize*font.LineHeight); err != nil {
+	if err := s.keep(headingBlock + 3*textSize*plain.line); err != nil {
 		return err
 	}
-	s.y += gap
-	if err := s.writeText(headingSize, font.Bold, text); err != nil {
+	s.y += headingAbove
+	if err := s.writeText(headingSize, display, text); err != nil {
 		return err
 	}
-	s.y += gap
+	s.y += headingBelow
 	return nil
-}
-
-// drawRule draws a line below the block that ends here.
-func (s *sheet) drawRule() {
-	s.SetLineWidth(0.5)
-	s.SetStrokeColor(153, 153, 153)
-	s.Line(margin, s.y+gap/2, margin+width, s.y+gap/2)
-	s.y += gap
 }
