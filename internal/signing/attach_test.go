@@ -96,7 +96,7 @@ func TestSignFile_FakeType(t *testing.T) {
 	}
 	stored, err := f.attach("ann", "file-ann", "../photo\n.pdf", pngBytes)
 	ok(t, err)
-	if stored.MIME != "image/png" || stored.Name != "../photo.pdf" || stored.FieldID != "file-ann" {
+	if stored.MIME != "image/png" || stored.Name != "../photo.pdf.png" || stored.FieldID != "file-ann" {
 		t.Errorf("file = %+v, want the type of the content and a name without control characters", stored)
 	}
 }
@@ -117,9 +117,32 @@ func TestSignFile_ReplacedIsDeleted(t *testing.T) {
 	}
 }
 
-func TestSignFile_Limit(t *testing.T) {
+// The sender opens a downloaded file by its extension, so the signer does not choose it.
+func TestCleanFileName_Extension(t *testing.T) {
+	pdf, jpeg := attachmentTypes["application/pdf"], attachmentTypes["image/jpeg"]
+	long := strings.Repeat("a", maxFileName)
+	for _, c := range []struct {
+		name       string
+		extensions []string
+		want       string
+	}{
+		{"scan.hta", pdf, "scan.hta.pdf"},
+		{"scan.bat.", pdf, "scan.bat..pdf"},
+		{"Scan.PDF", pdf, "Scan.PDF"},
+		{"photo.jpeg", jpeg, "photo.jpeg"},
+		{"photo.pdf", jpeg, "photo.pdf.jpg"},
+		{" \n", pdf, "file.pdf"},
+		{long, pdf, long[4:] + ".pdf"},
+	} {
+		if got := cleanFileName(c.name, c.extensions); got != c.want {
+			t.Errorf("cleanFileName(%q) = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A form that asks one signer for more files than a signer may attach could never be signed.
+func TestSend_TooManyFiles(t *testing.T) {
 	d := newDesk(t, "ann")
-	d.service.opts.Files = files.New(d.pool, queries.NewSettingQueries(d.pool), t.TempDir(), time.Now)
 	in := d.input("ann")
 	form := fileForm(d.page, 0.9, 0.2, "ann")
 	for _, id := range []string{"2", "3", "4", "5", "6"} {
@@ -128,17 +151,15 @@ func TestSignFile_Limit(t *testing.T) {
 		form.Fields = append(form.Fields, field)
 	}
 	in.TemplateID, in.Form = "", form
-	doc := d.send(d.create(in).ID)
-	attach := func(field string) error {
-		_, err := d.service.Attach(t.Context(), d.token(doc, "ann"), field, "scan.pdf", []byte(pdfBytes))
-		return err
+	doc := d.create(in)
+
+	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
+	if fields["6"] == "" {
+		t.Errorf("fields = %q, want a text for the sixth field", fields)
 	}
 
-	for _, field := range []string{"file-ann", "2", "3", "4", "5"} {
-		ok(t, attach(field))
-	}
-	wantRefusal(t, attach("6"), 422, webutil.CodeFieldsInvalid)
-	ok(t, attach("2")) // in the place of another one
+	form.Fields = form.Fields[:maxAttachments]
+	d.send(d.create(in).ID)
 }
 
 func TestComplete_FileOfOtherSigner(t *testing.T) {

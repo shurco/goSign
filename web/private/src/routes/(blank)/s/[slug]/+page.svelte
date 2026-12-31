@@ -10,6 +10,7 @@
   import Modal from "@/components/ui/Modal.svelte";
   // Public signer-facing endpoints do not require authentication.
   import { useConditions } from "@/composables/useConditions.svelte";
+  import { useUploads } from "@/composables/useUploads.svelte";
   import type { Field } from "@/models/template";
   import { t, te, getLocale, showLocale, SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
   import { fieldIcons, fieldNames, subNames } from "@/components/field/constants";
@@ -113,6 +114,7 @@
   let formData = $state<Record<string, any>>({});
   let fieldErrors = $state<Record<string, string>>({});
   let serverErrors = $state<Record<string, string>>({}); // by field, until the answer changes
+  const uploads = useUploads();
   /** Single expanded form block (only this field shows input). Null = all collapsed. */
   let expandedFieldId = $state<string | null>(null);
   /** Signature IDs for fields with "with_signature_id" (generated when value is set). */
@@ -133,27 +135,31 @@
       formData[expandedFieldId] = v;
       delete fieldErrors[expandedFieldId];
       delete serverErrors[expandedFieldId];
+      uploads.forget(expandedFieldId);
       submitError = "";
     }
   }
 
   /** The answer is what the server knows about the file. It is stored under the field that the file was chosen for. */
-  async function uploadFile(fieldId: string, file: File): Promise<boolean> {
-    const body = new FormData();
-    body.append("field_id", fieldId);
-    body.append("file", file);
-    const response = await fetch(apiUrl(`/sign/${slug}/files`), { method: "POST", body }).catch(() => null);
-    if (!response?.ok) {
-      const fallback = t("signing.submitFailed");
-      const refusal = response ? await readRefusal(response, fallback) : null;
-      serverErrors[fieldId] = refusal?.data?.fields?.[fieldId] ?? refusal?.message ?? fallback;
-      return false;
-    }
-    formData[fieldId] = (await response.json()).data;
-    delete fieldErrors[fieldId];
-    delete serverErrors[fieldId];
-    submitError = "";
-    return true;
+  function uploadFile(fieldId: string, file: File): Promise<boolean> {
+    return uploads.run(fieldId, async () => {
+      const body = new FormData();
+      body.append("field_id", fieldId);
+      body.append("file", file);
+      const response = await fetch(apiUrl(`/sign/${slug}/files`), { method: "POST", body }).catch(() => null);
+      const sent = response?.ok ? await response.json().catch(() => null) : null;
+      if (!sent) {
+        const fallback = t("signing.submitFailed");
+        const refusal = response && !response.ok ? await readRefusal(response, fallback) : null;
+        const why = refusal?.data?.fields?.[fieldId] ?? refusal?.message ?? fallback;
+        const field = myFields.find((f) => f.id === fieldId);
+        return field ? `${getFieldLabel(field)}: ${why}` : why;
+      }
+      formData[fieldId] = sent.data;
+      delete fieldErrors[fieldId];
+      delete serverErrors[fieldId];
+      submitError = "";
+    });
   }
 
   /** The refusal of one signer ends the document for all of them. */
@@ -460,6 +466,7 @@
     formData = next;
     fieldErrors = {};
     serverErrors = {};
+    uploads.clear();
   }
 
   function getFieldLabel(field: Field): string {
@@ -1014,7 +1021,7 @@
   }
 
   async function handleSubmit(): Promise<void> {
-    if (!submitter || isSubmitting) {
+    if (!submitter || isSubmitting || uploads.busy) {
       return;
     }
 
@@ -1470,7 +1477,7 @@
           canGoPrev={prevUnfilledIndex >= 0}
           canGoNext={nextUnfilledIndex >= 0}
           {isFormValid}
-          {isSubmitting}
+          isSubmitting={isSubmitting || uploads.busy}
           {prevUnfilledIndex}
           {nextUnfilledIndex}
           onClose={closeDrawer}
@@ -1484,6 +1491,9 @@
           {#if submitError}
             <p class="px-3 pt-2 text-sm text-error" role="alert">{submitError}</p>
           {/if}
+          {#each uploads.refusals as refusal, i (i)}
+            <p class="px-3 pt-2 text-sm text-error" role="alert">{refusal}</p>
+          {/each}
           {#if isFormValid && consent}
             <label class="flex cursor-pointer items-start gap-2 px-3 pt-2 text-xs">
               <Checkbox bind:checked={agreed} class="ui-checkbox ui-checkbox-md mt-0.5 shrink-0" />
