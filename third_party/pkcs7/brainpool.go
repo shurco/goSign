@@ -94,10 +94,17 @@ func brainpoolKey(der []byte) ([]byte, *ecdsa.PublicKey, bool) {
 	return spki.Raw, &ecdsa.PublicKey{Curve: curve, X: x, Y: y}, true //nolint:staticcheck // the same
 }
 
-// parseCertificates is x509.ParseCertificates with ParseCertificate.
+// MaxCertificates is the number of certificates that one message is read with. A verifier builds a chain
+// for each of them, and anybody can put as many into a message as he likes.
+const MaxCertificates = 64
+
+// parseCertificates is x509.ParseCertificates with ParseCertificate, for MaxCertificates at most.
 func parseCertificates(der []byte) ([]*x509.Certificate, error) {
 	var certs []*x509.Certificate
 	for len(der) > 0 {
+		if len(certs) == MaxCertificates {
+			return nil, errors.New("pkcs7: too many certificates")
+		}
 		var one asn1.RawValue
 		rest, err := asn1.Unmarshal(der, &one)
 		if err != nil {
