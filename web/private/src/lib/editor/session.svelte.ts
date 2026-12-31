@@ -5,7 +5,7 @@ import { ApiError } from "@/services/api";
 import { sessionIds } from "@/utils/auth";
 import { loadTemplate, saveAsCopy, saveTemplate, type TemplateData } from "./api";
 import { createAutosave } from "./autosave.svelte";
-import { draftKey, readDraft, removeDraft, sameForm, writeDraft } from "./drafts";
+import { draftKey, readDraft, removeDraft, removeOwnDraft, sameForm, writeDraft } from "./drafts";
 import type { Form } from "./form";
 import type { Editor } from "./state.svelte";
 
@@ -64,7 +64,7 @@ export function createSession(template: TemplateData, editor: Editor) {
     write: writer(id),
     // While an older copy waits for an answer, it is not written over
     keep: (form, revision) => offer || writeDraft(key, form, revision),
-    drop: () => offer || removeDraft(key)
+    drop: () => offer || removeOwnDraft(key)
   });
 
   return {

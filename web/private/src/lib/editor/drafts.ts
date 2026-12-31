@@ -3,12 +3,15 @@
 import type { Form } from "./form";
 
 const PREFIX = "editor-draft:";
+/** Two tabs of one template share the key, so a copy says which of them wrote it */
+const TAB = Math.random().toString(36).slice(2);
 
 export interface Draft {
   form: Form;
   /** The revision that the changes were made on */
   revision: number;
   at: number;
+  tab?: string;
 }
 
 /** One text for a form, however the browser and the server have written it. */
@@ -37,7 +40,7 @@ export function draftKey(organization: string, user: string, templateId: string)
 
 export function writeDraft(key: string, form: Form, revision: number): void {
   try {
-    localStorage.setItem(key, JSON.stringify({ form, revision, at: Date.now() } satisfies Draft));
+    localStorage.setItem(key, JSON.stringify({ form, revision, at: Date.now(), tab: TAB } satisfies Draft));
   } catch (error) {
     console.error("Failed to keep a copy of the changes:", error); // the storage is full or closed
   }
@@ -54,6 +57,13 @@ export function readDraft(key: string): Draft | null {
 
 export function removeDraft(key: string): void {
   localStorage.removeItem(key);
+}
+
+/** After a save of this tab: the unsaved copy of another one stays. */
+export function removeOwnDraft(key: string): void {
+  if (readDraft(key)?.tab === TAB) {
+    removeDraft(key);
+  }
 }
 
 /** On sign-out: the next user of this browser must not see them. */
