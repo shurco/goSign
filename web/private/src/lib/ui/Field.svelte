@@ -200,6 +200,10 @@
   .wrong :is(input, textarea, select) {
     border-color: var(--red);
   }
+  /* A red frame alone is lost on a red band: the ring takes the colour of the text there */
+  .wrong:not(.large) :is(input, textarea, select) {
+    box-shadow: 0 0 0 3px var(--error);
+  }
 
   .large :is(input, select) {
     min-height: 54px;
