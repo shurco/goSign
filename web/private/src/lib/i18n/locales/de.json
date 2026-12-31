@@ -1150,12 +1150,65 @@
       },
       "deadline": "Frist: {date}.",
       "kept": "Wir speichern Zeit, IP-Adresse und Gerät. Sie stehen im Signaturzertifikat.",
-      "start": "Beginnen"
+      "start": "Beginnen",
+      "read": "Das ganze Dokument lesen"
     },
     "menu": {
       "open": "Menü",
       "title": "Menü",
       "language": "Sprache"
+    },
+    "yes": "Ja",
+    "no": "Nein",
+    "document": {
+      "read": "Dokument lesen",
+      "download": "Entwurf herunterladen",
+      "page": "Seite {n} von {total}",
+      "done": "Verstanden"
+    },
+    "number": {
+      "min": "ab {min}",
+      "max": "bis {max}",
+      "step": "Schritt {step}",
+      "sign": "Plus oder Minus"
+    },
+    "choice": {
+      "search": "Suchen",
+      "agree": "Ja, ich stimme zu."
+    },
+    "file": {
+      "choose": "Datei wählen",
+      "choosePicture": "Bild wählen",
+      "replace": "Ersetzen",
+      "sending": "Wird hochgeladen",
+      "tooLarge": "Die Datei ist größer als 10 MB",
+      "unreadable": "Dieses Bild kann nicht gelesen werden. Speichern Sie es als JPEG oder PNG und wählen Sie es erneut."
+    },
+    "errors": {
+      "required": "Beantworten Sie diese Frage",
+      "signature": "Unterschreiben Sie",
+      "agree": "Setzen Sie das Häkchen, um zuzustimmen",
+      "choose": "Wählen Sie eine Antwort",
+      "attach": "Fügen Sie eine Datei an",
+      "invalid": "Prüfen Sie die Antwort",
+      "format": "Die Antwort hat das falsche Format",
+      "number": "Geben Sie eine Zahl ein",
+      "min": "Die kleinste Zahl ist {min}",
+      "max": "Die größte Zahl ist {max}",
+      "date": "Geben Sie ein Datum an",
+      "pictureLarge": "Das Bild ist größer als 1 MB",
+      "minLength": {
+        "one": "Mindestens {count} Zeichen",
+        "other": "Mindestens {count} Zeichen"
+      },
+      "maxLength": {
+        "one": "Höchstens {count} Zeichen",
+        "other": "Höchstens {count} Zeichen"
+      },
+      "cells": {
+        "one": "Füllen Sie {count} Feld aus",
+        "other": "Füllen Sie alle {count} Felder aus"
+      }
     }
   }
 }

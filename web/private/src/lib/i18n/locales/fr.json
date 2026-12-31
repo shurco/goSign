@@ -1163,12 +1163,68 @@
       },
       "deadline": "Échéance : {date}.",
       "kept": "Nous conservons l’heure, l’adresse IP et l’appareil. Ils figureront dans le certificat de signature.",
-      "start": "Commencer"
+      "start": "Commencer",
+      "read": "Lire tout le document"
     },
     "menu": {
       "open": "Menu",
       "title": "Menu",
       "language": "Langue"
+    },
+    "yes": "Oui",
+    "no": "Non",
+    "document": {
+      "read": "Lire le document",
+      "download": "Télécharger le brouillon",
+      "page": "Page {n} sur {total}",
+      "done": "Compris"
+    },
+    "number": {
+      "min": "à partir de {min}",
+      "max": "jusqu’à {max}",
+      "step": "pas de {step}",
+      "sign": "Plus ou moins"
+    },
+    "choice": {
+      "search": "Rechercher",
+      "agree": "Oui, j’accepte."
+    },
+    "file": {
+      "choose": "Choisir un fichier",
+      "choosePicture": "Choisir une image",
+      "replace": "Remplacer",
+      "sending": "Envoi en cours",
+      "tooLarge": "Le fichier dépasse 10 Mo",
+      "unreadable": "Impossible de lire cette image. Enregistrez-la en JPEG ou PNG et choisissez-la à nouveau."
+    },
+    "errors": {
+      "required": "Répondez à cette question",
+      "signature": "Ajoutez votre signature",
+      "agree": "Cochez la case pour accepter",
+      "choose": "Choisissez une réponse",
+      "attach": "Joignez un fichier",
+      "invalid": "Vérifiez la réponse",
+      "format": "La réponse n’a pas le bon format",
+      "number": "Saisissez un nombre",
+      "min": "Le nombre minimal est {min}",
+      "max": "Le nombre maximal est {max}",
+      "date": "Indiquez une date",
+      "pictureLarge": "L’image dépasse 1 Mo",
+      "minLength": {
+        "one": "Saisissez au moins {count} caractère",
+        "many": "Saisissez au moins {count} caractères",
+        "other": "Saisissez au moins {count} caractères"
+      },
+      "maxLength": {
+        "one": "Pas plus de {count} caractère",
+        "many": "Pas plus de {count} caractères",
+        "other": "Pas plus de {count} caractères"
+      },
+      "cells": {
+        "one": "Remplissez {count} case",
+        "many": "Remplissez les {count} cases",
+        "other": "Remplissez les {count} cases"
+      }
     }
   }
 }

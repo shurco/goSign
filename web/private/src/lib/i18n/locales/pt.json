@@ -1163,12 +1163,68 @@
       },
       "deadline": "Prazo: {date}.",
       "kept": "Guardaremos o horário, o endereço IP e o dispositivo. Eles constarão no certificado de assinatura.",
-      "start": "Começar"
+      "start": "Começar",
+      "read": "Ler o documento inteiro"
     },
     "menu": {
       "open": "Menu",
       "title": "Menu",
       "language": "Idioma"
+    },
+    "yes": "Sim",
+    "no": "Não",
+    "document": {
+      "read": "Ler o documento",
+      "download": "Baixar o rascunho",
+      "page": "Página {n} de {total}",
+      "done": "Entendi"
+    },
+    "number": {
+      "min": "a partir de {min}",
+      "max": "até {max}",
+      "step": "passo {step}",
+      "sign": "Mais ou menos"
+    },
+    "choice": {
+      "search": "Buscar",
+      "agree": "Sim, concordo."
+    },
+    "file": {
+      "choose": "Escolher arquivo",
+      "choosePicture": "Escolher imagem",
+      "replace": "Substituir",
+      "sending": "Enviando",
+      "tooLarge": "O arquivo tem mais de 10 MB",
+      "unreadable": "Não foi possível ler esta imagem. Salve-a como JPEG ou PNG e escolha novamente."
+    },
+    "errors": {
+      "required": "Responda a esta pergunta",
+      "signature": "Adicione sua assinatura",
+      "agree": "Marque a caixa para concordar",
+      "choose": "Escolha uma resposta",
+      "attach": "Anexe um arquivo",
+      "invalid": "Verifique a resposta",
+      "format": "A resposta não está no formato correto",
+      "number": "Digite um número",
+      "min": "O número mínimo é {min}",
+      "max": "O número máximo é {max}",
+      "date": "Informe uma data",
+      "pictureLarge": "A imagem tem mais de 1 MB",
+      "minLength": {
+        "one": "Digite pelo menos {count} caractere",
+        "many": "Digite pelo menos {count} caracteres",
+        "other": "Digite pelo menos {count} caracteres"
+      },
+      "maxLength": {
+        "one": "No máximo {count} caractere",
+        "many": "No máximo {count} caracteres",
+        "other": "No máximo {count} caracteres"
+      },
+      "cells": {
+        "one": "Preencha {count} quadrado",
+        "many": "Preencha os {count} quadrados",
+        "other": "Preencha os {count} quadrados"
+      }
     }
   }
 }

@@ -1150,12 +1150,65 @@
       },
       "deadline": "Due by {date}.",
       "kept": "We keep the time, IP address and device. They go into the signature certificate.",
-      "start": "Start"
+      "start": "Start",
+      "read": "Read the whole document"
     },
     "menu": {
       "open": "Menu",
       "title": "Menu",
       "language": "Language"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "document": {
+      "read": "Read the document",
+      "download": "Download the draft",
+      "page": "Page {n} of {total}",
+      "done": "Got it"
+    },
+    "number": {
+      "min": "from {min}",
+      "max": "up to {max}",
+      "step": "step {step}",
+      "sign": "Plus or minus"
+    },
+    "choice": {
+      "search": "Search",
+      "agree": "Yes, I agree."
+    },
+    "file": {
+      "choose": "Choose a file",
+      "choosePicture": "Choose a picture",
+      "replace": "Replace",
+      "sending": "Uploading",
+      "tooLarge": "The file is larger than 10 MB",
+      "unreadable": "This picture cannot be read. Save it as JPEG or PNG and choose it again."
+    },
+    "errors": {
+      "required": "Answer this question",
+      "signature": "Add your signature",
+      "agree": "Tick the box to agree",
+      "choose": "Choose an answer",
+      "attach": "Attach a file",
+      "invalid": "Check this answer",
+      "format": "The answer has a wrong format",
+      "number": "Enter a number",
+      "min": "The smallest number is {min}",
+      "max": "The largest number is {max}",
+      "date": "Enter a date",
+      "pictureLarge": "The picture is larger than 1 MB",
+      "minLength": {
+        "one": "Enter at least {count} character",
+        "other": "Enter at least {count} characters"
+      },
+      "maxLength": {
+        "one": "No more than {count} character",
+        "other": "No more than {count} characters"
+      },
+      "cells": {
+        "one": "Fill in {count} cell",
+        "other": "Fill in all {count} cells"
+      }
     }
   }
 }

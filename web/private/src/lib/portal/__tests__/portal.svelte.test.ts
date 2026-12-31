@@ -87,3 +87,17 @@ it("keeps every answer on the way back and forth, with a storage that throws", a
   expect(document.querySelector("input")!.value).toBe("Main");
   expect(requests).toContain("PUT /v1/sign/secret/draft");
 });
+
+it("says when to try the download of the draft again", async () => {
+  const page = { id: "p1", width: 600, height: 800, preview_url: "/v1/files/p1" };
+  vi.stubGlobal("fetch", (url: string) => {
+    const limited = url.endsWith("/document");
+    const body = limited ? { code: "rate_limited" } : { data: { ...data, pages: [page] } };
+    const headers: Record<string, string> = limited ? { "Retry-After": "120" } : {};
+    return Promise.resolve(new Response(JSON.stringify(body), { status: limited ? 429 : 200, headers }));
+  });
+  await open();
+  await tap("Read the whole document");
+  await tap("Download the draft");
+  expect(document.body.textContent).toContain("Try again in 2 min");
+});

@@ -1163,12 +1163,68 @@
       },
       "deadline": "Plazo: {date}.",
       "kept": "Guardaremos la hora, la dirección IP y el dispositivo. Constarán en el certificado de firma.",
-      "start": "Empezar"
+      "start": "Empezar",
+      "read": "Leer el documento completo"
     },
     "menu": {
       "open": "Menú",
       "title": "Menú",
       "language": "Idioma"
+    },
+    "yes": "Sí",
+    "no": "No",
+    "document": {
+      "read": "Leer el documento",
+      "download": "Descargar el borrador",
+      "page": "Página {n} de {total}",
+      "done": "Entendido"
+    },
+    "number": {
+      "min": "desde {min}",
+      "max": "hasta {max}",
+      "step": "paso {step}",
+      "sign": "Más o menos"
+    },
+    "choice": {
+      "search": "Buscar",
+      "agree": "Sí, acepto."
+    },
+    "file": {
+      "choose": "Elegir archivo",
+      "choosePicture": "Elegir imagen",
+      "replace": "Sustituir",
+      "sending": "Subiendo",
+      "tooLarge": "El archivo supera los 10 MB",
+      "unreadable": "No se puede leer esta imagen. Guárdela como JPEG o PNG y vuelva a elegirla."
+    },
+    "errors": {
+      "required": "Responda a esta pregunta",
+      "signature": "Añada su firma",
+      "agree": "Marque la casilla para aceptar",
+      "choose": "Elija una respuesta",
+      "attach": "Adjunte un archivo",
+      "invalid": "Revise la respuesta",
+      "format": "La respuesta no tiene el formato correcto",
+      "number": "Escriba un número",
+      "min": "El número mínimo es {min}",
+      "max": "El número máximo es {max}",
+      "date": "Indique una fecha",
+      "pictureLarge": "La imagen supera 1 MB",
+      "minLength": {
+        "one": "Escriba al menos {count} carácter",
+        "many": "Escriba al menos {count} caracteres",
+        "other": "Escriba al menos {count} caracteres"
+      },
+      "maxLength": {
+        "one": "No más de {count} carácter",
+        "many": "No más de {count} caracteres",
+        "other": "No más de {count} caracteres"
+      },
+      "cells": {
+        "one": "Rellene {count} casilla",
+        "many": "Rellene las {count} casillas",
+        "other": "Rellene las {count} casillas"
+      }
     }
   }
 }

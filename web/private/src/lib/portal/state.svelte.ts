@@ -12,6 +12,7 @@ import { pickLocale } from "./locale";
 import { identify, loadDocument, markOpened, saveDraft } from "./requests";
 import { resolveStep, stepsFor, type Step } from "./steps";
 import type { SignData } from "./types";
+import { Uploads } from "./uploads.svelte";
 
 type Position = NonNullable<App.PageState["portal"]>;
 
@@ -31,11 +32,18 @@ export class PortalState {
   failure = $state<string | null>(null);
   values = $state<Answers>({});
   draft = $state.raw<Draft | null>(null);
+  readonly uploads: Uploads;
+  private pagesAskedAt = 0;
 
   constructor(
     readonly token: string,
     readonly events: PortalEvents
-  ) {}
+  ) {
+    this.uploads = new Uploads(token, (fieldId, file) => {
+      this.values[fieldId] = file;
+      void this.draft?.save();
+    });
+  }
 
   answers = $derived.by(() => allAnswers(this.data?.answers ?? {}, this.values));
   steps = $derived.by((): Step[] => {
@@ -57,6 +65,22 @@ export class PortalState {
       this.failure = codeOf(error);
       this.events.error(this.failure);
     }
+  }
+
+  /** The addresses of the page pictures live an hour or two: asks for new ones, not in a loop. */
+  async refreshPages(): Promise<void> {
+    if (Date.now() - this.pagesAskedAt < 60_000) {
+      return;
+    }
+    this.pagesAskedAt = Date.now();
+    const fresh = await loadDocument(this.token).catch(() => null);
+    if (fresh?.pages && this.data) {
+      this.data = { ...this.data, pages: fresh.pages };
+    }
+  }
+
+  open(): void {
+    markOpened(this.token).catch(() => {});
   }
 
   /** Puts the answer of the server in place. Answers typed in this tab stay. */
@@ -102,7 +126,7 @@ export class PortalState {
 
   /** The button of a person, not the load: mail scanners open links too. */
   start(): void {
-    markOpened(this.token).catch(() => {});
+    this.open();
     this.go({ step: this.steps[this.steps.findIndex((step) => step.kind === "intro") + 1].key });
   }
 

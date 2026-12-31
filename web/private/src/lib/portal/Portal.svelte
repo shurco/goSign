@@ -7,6 +7,7 @@
   import { ApiError } from "@/services/api";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
+  import DocumentScreen from "./DocumentScreen.svelte";
   import { createEvents, type PortalEvent } from "./events";
   import Identify from "./Identify.svelte";
   import Intro from "./Intro.svelte";
@@ -35,7 +36,10 @@
 </svelte:head>
 
 {#snippet menu()}
-  <Button kind="link" onclick={() => portal.go({ step: portal.step?.key ?? "intro", over: "menu" })}>
+  <Button
+    kind="link"
+    onclick={() => portal.go({ ...page.state.portal, step: portal.step?.key ?? "intro", over: "menu" })}
+  >
     {t("portal.menu.open")}
   </Button>
 {/snippet}
@@ -52,6 +56,8 @@
   <main class="ui" aria-busy="true">{t("common.loading")}</main>
 {:else if page.state.portal?.over === "menu"}
   <PortalMenu {portal} {sender} />
+{:else if page.state.portal?.over === "document"}
+  <DocumentScreen {portal} {sender} {menu} />
 {:else if portal.step.kind === "identify"}
   <Identify {portal} {sender} {menu} />
 {:else if portal.step.kind === "question"}

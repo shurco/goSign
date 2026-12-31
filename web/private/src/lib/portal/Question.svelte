@@ -1,18 +1,26 @@
 <!-- One question on a screen. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { page } from "$app/state";
   import type { Field } from "@/editor/form";
-  import { getLocale, t } from "@/i18n/index.svelte";
+  import { fieldStates } from "@/editor/rules";
+  import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
-  import TextField from "@/ui/Field.svelte";
   import InkLine from "@/ui/InkLine.svelte";
   import type { InkStep } from "@/ui/ink";
+  import Answer from "./Answer.svelte";
+  import { questionTitle } from "./display";
+  import DocumentView from "./DocumentView.svelte";
   import type { PortalState } from "./state.svelte";
   import Screen from "./Screen.svelte";
+  import { validate, type Problem } from "./validate";
 
   let { portal, field, sender, menu }: { portal: PortalState; field: Field; sender: string; menu: Snippet } = $props();
 
-  const title = $derived(field.translations[getLocale()] || field.name);
+  const title = $derived(questionTitle(field));
+  const required = $derived(fieldStates(portal.data!.form!.fields, portal.answers).get(field.id)!.required);
+  // Shown after "Next", not while typing
+  let problem = $state.raw<Problem | null>(null);
   const at = $derived(portal.questions.findIndex((step) => step.key === field.id));
   const line = $derived(
     portal.questions.map((step, i): InkStep => ({
@@ -22,30 +30,57 @@
   );
   const counter = $derived(t("portal.counter", { n: at + 1, total: portal.questions.length }));
 
+  function change(value: unknown): void {
+    portal.values[field.id] = value;
+    problem = null;
+  }
+
   function submit(event: Event): void {
     event.preventDefault();
-    portal.next();
+    problem = validate(field, portal.values[field.id], required);
+    if (!problem) {
+      portal.next();
+    }
+  }
+
+  function readDocument(): void {
+    portal.open();
+    portal.go({ step: field.id, over: "document", review: page.state.portal?.review });
   }
 </script>
 
 <Screen tone="red" {sender} {counter} {menu}>
   <InkLine steps={line} size="row" names={false} label="" />
+  {#if portal.data!.pages?.length}
+    <button type="button" class="strip" aria-label={t("portal.document.read")} onclick={readDocument}>
+      <DocumentView {portal} current={field.id} strip />
+    </button>
+  {/if}
   <h1>{title}</h1>
   <form id="question" onsubmit={submit} novalidate>
-    <TextField
-      label={title}
-      bind:value={() => String(portal.values[field.id] ?? ""), (v) => (portal.values[field.id] = v)}
-      ink
-    />
+    <Answer {portal} {field} label={title} onvalue={change} />
   </form>
+  <p role="alert">{problem ? ("message" in problem ? problem.message : t(problem.key, problem.params)) : ""}</p>
   {#if field.hint.title || field.hint.text}
     <p><strong>{field.hint.title}</strong> {field.hint.text}</p>
   {/if}
   {#snippet footer()}
     <Button kind="link" onclick={() => portal.back()}>{t("common.back")}</Button>
-    {#if !field.required}
+    {#if !required}
       <Button kind="link" onclick={() => portal.next()}>{t("portal.skip")}</Button>
     {/if}
     <Button type="submit" form="question">{t("portal.next")}</Button>
   {/snippet}
 </Screen>
+
+<style>
+  .strip {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    background: var(--paper);
+    cursor: pointer;
+  }
+</style>
