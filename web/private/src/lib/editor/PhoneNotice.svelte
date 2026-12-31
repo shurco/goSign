@@ -3,7 +3,7 @@
   import { t } from "@/i18n/index.svelte";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
-  import { toast, toastError } from "@/ui/toast.svelte";
+  import { toast } from "@/ui/toast.svelte";
 
   let { onsend }: { onsend: () => void } = $props();
 
@@ -11,8 +11,9 @@
     try {
       await navigator.clipboard.writeText(location.href);
       toast(t("layout.linkCopied"));
-    } catch (error) {
-      toastError(error);
+    } catch {
+      // There is no clipboard on a page without HTTPS: the address is shown to be copied by hand
+      toast(location.href, { keep: true });
     }
   }
 </script>
