@@ -52,6 +52,7 @@
   let folders = $state<TemplateFolder[]>([]);
   let isLoading = $state(false);
   let showModal = $state(false);
+  let createForm: ReturnType<typeof FormModal> | undefined = $state();
 
   let templateRoles = $state<string[]>([]); // the server gives the first role to the first signer, and so on
   let createSubmitters = $state<Array<{ name: string; email: string; phone: string }>>([]);
@@ -97,6 +98,13 @@
 
   onMount(async () => {
     await Promise.all([loadSubmissions(), loadLibrary()]);
+    // "Send" of the templates screen names the template
+    const templateId = new URLSearchParams(window.location.search).get("template");
+    if (templateId && templates.some((template) => template.id === templateId)) {
+      openCreateModal();
+      createForm?.setFormData({ template_id: templateId });
+      await onTemplateChange(templateId);
+    }
   });
 
   async function loadSubmissions(): Promise<void> {
@@ -408,6 +416,7 @@
 
   <!-- Create submission modal -->
   <FormModal
+    bind:this={createForm}
     bind:open={showModal}
     title={modalTitle}
     size="lg"
