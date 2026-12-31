@@ -6,6 +6,7 @@ import (
 
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
 )
 
@@ -32,7 +33,10 @@ func (s *Service) Receipt(ctx context.Context, token string) (*Receipt, error) {
 		return nil, err
 	}
 	receipt := &Receipt{SignedAt: *signer.SignedAt, SignatureIDs: []string{}, Completed: doc.Status == DocumentCompleted}
-	receipt.Mailed = signer.Email != "" && readChannels(ctx).mail // as announce decides it
+	// announce queues the email also when nobody knows whether it can be sent, the page promises it only
+	// when somebody does: "keep this link" is true either way.
+	ready, _ := mail.Ready(ctx)
+	receipt.Mailed = signer.Email != "" && ready
 	for _, field := range doc.Form.Fields {
 		if number, ok := values[field.ID+docform.SignatureIDSuffix].(string); ok && field.RoleID == signer.RoleID {
 			receipt.SignatureIDs = append(receipt.SignatureIDs, number)

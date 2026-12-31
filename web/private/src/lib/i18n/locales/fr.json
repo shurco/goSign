@@ -1494,7 +1494,7 @@
       "declinedTitle": "La signature a été refusée",
       "declinedBody": "Un autre signataire a refusé, le document ne peut plus être signé. En cas de question, contactez l’expéditeur.",
       "turnTitle": "Ce n’est pas encore votre tour",
-      "turnBody": "D’autres signent d’abord. Rouvrez ce lien plus tard ou attendez un e-mail.",
+      "turnBody": "D’autres signent d’abord. Rouvrez ce lien plus tard.",
       "expiredTitle": "Le délai est écoulé",
       "expiredBody": "Ce document ne peut plus être signé. Demandez-en un nouveau à l’expéditeur.",
       "voidedTitle": "Document annulé",
