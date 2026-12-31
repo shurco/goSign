@@ -268,6 +268,11 @@
       "many": "Pas ouvert depuis {count} de jours",
       "other": "Pas ouvert depuis {count} jours"
     },
+    "unopenedBy": {
+      "one": "Pas ouvert depuis {count} jour : {name}",
+      "many": "Pas ouvert depuis {count} de jours : {name}",
+      "other": "Pas ouvert depuis {count} jours : {name}"
+    },
     "event": {
       "sent": "Envoyé",
       "invited": "Invité",

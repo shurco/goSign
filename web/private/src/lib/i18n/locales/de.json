@@ -267,6 +267,10 @@
       "one": "Seit {count} Tag nicht geöffnet",
       "other": "Seit {count} Tagen nicht geöffnet"
     },
+    "unopenedBy": {
+      "one": "Seit {count} Tag nicht geöffnet: {name}",
+      "other": "Seit {count} Tagen nicht geöffnet: {name}"
+    },
     "event": {
       "sent": "Gesendet",
       "invited": "Eingeladen",

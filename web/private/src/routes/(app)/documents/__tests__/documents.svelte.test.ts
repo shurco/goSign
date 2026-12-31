@@ -275,3 +275,13 @@ it("searches and orders in one line, named for a screen reader and without label
 
   expect(titles()).toEqual(["Title a", "Title b"]);
 });
+
+it("names in the yellow band those who have not opened the document, and nobody else", async () => {
+  const signer = (name: string, state: "opened" | "invited") => ({ id: name, name, state, is_me: false });
+  const last_event = { type: "signer.invited", at: new Date(Date.now() - 9 * 86_400_000).toISOString() };
+  const signers = [signer("Ann", "opened"), signer("Bob", "invited"), signer("Eve", "invited")];
+  serve(() => list([item("a", { last_event, signers })]));
+  await open();
+
+  expect(document.querySelector('[data-tone="yellow"] p')?.textContent).toBe("Not opened for 9 days: Bob, Eve");
+});

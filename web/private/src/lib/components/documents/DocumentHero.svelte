@@ -6,7 +6,7 @@
   import { myTurn, unopenedDays } from "@/utils/status";
   import { formatDay } from "@/utils/time";
   import DocumentActions from "./DocumentActions.svelte";
-  import { inkSteps, type DocumentItem } from "./documents";
+  import { inkSteps, unopenedNames, type DocumentItem } from "./documents";
 
   interface Props {
     doc: DocumentItem;
@@ -21,7 +21,7 @@
       ? [t("docs.state.mine"), doc.expires_at && t("docs.due", { date: formatDay(doc.expires_at) })]
           .filter(Boolean)
           .join(". ")
-      : t("docs.unopened", { count: unopenedDays(doc, Date.now()) })
+      : t("docs.unopenedBy", { count: unopenedDays(doc, Date.now()), name: unopenedNames(doc) })
   );
 </script>
 
@@ -67,6 +67,7 @@
   p {
     margin: 8px 0 0;
     font: 600 21px/1.15 var(--font-display);
+    overflow-wrap: anywhere;
   }
   .actions {
     display: flex;
