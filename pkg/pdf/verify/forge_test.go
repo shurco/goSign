@@ -89,7 +89,10 @@ func signWith(t *testing.T, file []byte, by signer, f field) []byte {
 	zero, width, height := first+3, first+4, first+5
 	f.rect = strings.NewReplacer("ZERO", fmt.Sprint(zero), "WIDTH", fmt.Sprint(width), "HEIGHT", fmt.Sprint(height)).Replace(f.rect)
 	root := reader.Trailer().Key("Root")
-	old := root.Key("AcroForm").Key("Fields").Index(0).GetPtr().GetID()
+	fields := fmt.Sprintf("%d 0 R", number)
+	if old := root.Key("AcroForm").Key("Fields").Index(0).GetPtr().GetID(); old != 0 { // none in a file without a signature
+		fields = fmt.Sprintf("%d 0 R %s", old, fields)
+	}
 	room := cmp.Or(f.room, 12_000)
 	objects := map[uint32]string{
 		number: fmt.Sprintf("<< /Type /Annot /Subtype /Widget /FT /Sig /T (Cover) /F 4 /Rect %s /AP << /N %d 0 R >> /V %d 0 R >>", f.rect, look, signature),
@@ -98,7 +101,7 @@ func signWith(t *testing.T, file []byte, by signer, f field) []byte {
 			by.subFilter, strings.Repeat("0", room), f.more),
 		zero: "0", width: "612", height: "792",
 		root.GetPtr().GetID(): strings.TrimSuffix(testpdf.Dictionary(root, "AcroForm"), ">>") +
-			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%d 0 R %d 0 R] %s >> >>", old, number, f.form),
+			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%s] %s >> >>", fields, f.form),
 	}
 	kids := root.Key("Pages").Key("Kids")
 	for i := range max(f.pages, 1) {
