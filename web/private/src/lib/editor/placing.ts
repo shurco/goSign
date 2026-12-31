@@ -71,12 +71,15 @@ export function createPlacing(editor: Editor, screen: Screen) {
     return own ? { w: own.w, h: own.h } : sizeOf(editor.form, type, ratio);
   }
 
-  /** A field of that size with its middle in the point. */
+  /** A field of that size at the point: a signature stands on it, any other has its middle there. */
   function drop(type: FieldType, page: PageTarget, point: Point, keep = false, fieldId?: string): void {
-    place(type, page.id, centered(point, newSize(type, page.ratio)), keep, fieldId);
+    const size = newSize(type, page.ratio);
+    // One points at the line to sign on, and a box that is high would cover the line above
+    const stands = type === "signature" || type === "initials";
+    place(type, page.id, centered({ x: point.x, y: point.y - (stands ? size.h / 2 : 0) }, size), keep, fieldId);
   }
 
-  /** The chosen type, or the field that waits for its place, with its middle in the point. */
+  /** The chosen type, or the field that waits for its place, at the point. */
   function dropArmed(page: PageTarget, point: Point, keep = false): void {
     drop(screen.armed!, page, point, keep, screen.armedField);
   }
