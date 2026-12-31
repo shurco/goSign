@@ -42,6 +42,8 @@
     border: 0;
   }
   .segments {
+    /* "overflow" lets a column that scrolls press it flat */
+    min-height: fit-content;
     overflow: hidden;
     border: 2px solid var(--on-band);
     border-radius: 22px;

@@ -9,6 +9,7 @@ import (
 
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/internal/testutil/mailbox"
 )
 
 func (a accessApp) me(t *testing.T, sender auth, method, body string) map[string]any {
@@ -29,8 +30,8 @@ func TestMe_Shape(t *testing.T) {
 	user := map[string]any{"id": testutil.User2.ID, "first_name": "Ann", "last_name": "", "email": testutil.User2.Email, "locale": "de"}
 
 	want := map[string]any{
-		"user": user, "server_admin": false,
-		"organization": map[string]any{"id": acme, "name": "Acme", "role": "viewer", "personal": false},
+		"user": user, "server_admin": false, "mail_ready": false,
+		"organization": map[string]any{"id": acme, "name": "Acme", "role": "viewer", "personal": false, "timezone": "UTC"},
 	}
 	if got := app.me(t, as(t, testutil.User2, acme), http.MethodGet, ""); !reflect.DeepEqual(got, want) {
 		t.Errorf("in the organization: %v, want %v", got, want)
@@ -42,6 +43,16 @@ func TestMe_Shape(t *testing.T) {
 	}
 	if admin := app.me(t, as(t, testutil.AdminUser, ""), http.MethodGet, ""); admin["server_admin"] != true {
 		t.Errorf("server administrator: %v", admin)
+	}
+}
+
+// The send page offers only links while this is false.
+func TestMe_MailReady(t *testing.T) {
+	app := newAccessApp(t)
+	mailbox.Use(t, app.pool, nil)
+
+	if got := app.me(t, as(t, testutil.User2, ""), http.MethodGet, ""); got["mail_ready"] != true {
+		t.Errorf("mail_ready = %v with a mail server, want true", got["mail_ready"])
 	}
 }
 

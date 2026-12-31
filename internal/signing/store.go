@@ -164,20 +164,23 @@ func lostFiles(ctx context.Context, q queries.Querier, docID string) ([]string, 
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// saveContact stores what the signer has typed. Who gives an address of their own gets emails from then on.
-func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
+// saveContact stores what the signer has typed. Who gives an address of their own gets emails from then on,
+// if the server can send them: else the sender has to see that the link is still theirs to pass on.
+func saveContact(ctx context.Context, tx pgx.Tx, signerID string, c contact, canMail bool) error {
 	_, err := tx.Exec(ctx, `
-		UPDATE signer SET name = $2, email = $3, delivery = CASE WHEN email = $3 THEN delivery ELSE 'email' END WHERE id = $1
-	`, signerID, c.Name, c.Email)
+		UPDATE signer SET name = $2, email = $3, delivery = CASE WHEN email = $3 OR NOT $4 THEN delivery ELSE 'email' END WHERE id = $1
+	`, signerID, c.Name, c.Email, canMail)
 	return err
 }
 
-// replaceSigner stores another contact and deletes the answers. The phone number stays only if the
-// contact is the same.
-func replaceSigner(ctx context.Context, tx pgx.Tx, signerID string, c contact) error {
+// replaceSigner stores another contact and deletes the answers. Without a phone number the old one
+// stays only if the contact is the same.
+func replaceSigner(ctx context.Context, tx pgx.Tx, signerID string, c contact, phone string) error {
 	_, err := tx.Exec(ctx, `
-		UPDATE signer SET name = $2, email = $3, "values" = NULL, phone = CASE WHEN name = $2 AND email = $3 THEN phone ELSE '' END WHERE id = $1
-	`, signerID, c.Name, c.Email)
+		UPDATE signer SET name = $2, email = $3, "values" = NULL,
+			phone = CASE WHEN $4 <> '' THEN $4 WHEN name = $2 AND email = $3 THEN phone ELSE '' END
+		WHERE id = $1
+	`, signerID, c.Name, c.Email, phone)
 	return err
 }
 
@@ -196,11 +199,13 @@ func askedAfter(ctx context.Context, tx pgx.Tx, signerID, docID string, at time.
 	return asked, err
 }
 
-// isOutdated tells whether another invitation has gone out after the event that asked for this message.
+// isOutdated tells whether another invitation has gone out after the event that asked for this message. A change
+// of the name alone sends none.
 func isOutdated(ctx context.Context, tx pgx.Tx, p jobs.SigningNotify) (outdated bool, err error) {
 	err = tx.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM document_event
-			WHERE document_id = $1 AND signer_id = $2 AND type IN ('signer.invited', 'signer.changed') AND seq > $3)
+			WHERE document_id = $1 AND signer_id = $2 AND seq > $3 AND (type = 'signer.invited'
+				OR type = 'signer.changed' AND body -> 'data' -> 'old' ->> 'email' <> body -> 'data' -> 'new' ->> 'email'))
 	`, p.DocumentID, p.SignerID, p.Event).Scan(&outdated)
 	return outdated, err
 }

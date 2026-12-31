@@ -17,7 +17,7 @@ func TestWebhook_Events(t *testing.T) {
 	doc := d.sent("ann", "bob")
 	ann := d.signer(doc, "ann").ID
 	d.link(ann)
-	ok(t, d.service.UpdateSigner(t.Context(), user1, ann, "Ann", "ann@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, ann, "Ann", "ann@example.com", "", Meta{}))
 	doc = d.load(doc.ID)
 	ok(t, d.complete(doc, "ann", "Ann"))
 	ok(t, d.complete(doc, "bob", "Bob"))

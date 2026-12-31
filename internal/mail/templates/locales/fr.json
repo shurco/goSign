@@ -18,7 +18,6 @@
   "completed.intro": "Le document <strong>{{.DocumentName}}</strong> a été complété et signé par toutes les parties.",
   "completed.action": "Vous pouvez télécharger le document complété ici :",
   "completed.button": "Télécharger le document",
-  "completed.dashboard": "Vous pouvez télécharger le document complété depuis votre tableau de bord.",
   "completed.thanks": "Merci d'utiliser notre service.",
   "declined.subject": "Un signataire a refusé votre document",
   "declined.intro": "Le document <strong>{{.DocumentName}}</strong> a été refusé.",

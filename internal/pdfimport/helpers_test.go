@@ -55,7 +55,7 @@ func newTemplate() *models.Template {
 func upload(data []byte) Upload { return func() ([]byte, error) { return data, nil } }
 
 // create imports the file into a new template and returns it.
-func (b bench) create(data []byte) *models.Template {
+func (b bench) create(data []byte) *queries.StoredTemplate {
 	b.t.Helper()
 
 	t := newTemplate()
@@ -65,7 +65,7 @@ func (b bench) create(data []byte) *models.Template {
 	return b.template(t.ID)
 }
 
-func (b bench) template(id string) *models.Template {
+func (b bench) template(id string) *queries.StoredTemplate {
 	b.t.Helper()
 
 	t, err := b.templates.Template(b.t.Context(), org, id)

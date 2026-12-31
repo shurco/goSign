@@ -23,6 +23,30 @@ License: SIL Open Font License 1.1. The full text is in `LICENSE-LiberationSans.
 next to the font files. The fonts are built into the server and the worker, and both images
 carry this text in `/usr/share/licenses/gosign/`.
 
+## Golos Text and Sofia Sans Extra Condensed in the page of signatures
+
+Files: `GolosText-Regular.ttf`, `GolosText-Medium.ttf` and
+`SofiaSansExtraCondensed-ExtraBold.ttf` in `internal/assets/fonts/`, modified. They are made from
+the WOFF2 files of the web app (see below): each set of letters is fixed at one weight (400, 500,
+800), loses its hinting and layout tables, and the Latin, extended Latin and Cyrillic sets are
+merged into one TrueType file. In the Sofia Sans file the Cyrillic letters point to the Russian
+glyphs: the font draws Bulgarian ones unless a text is marked as Russian, and a PDF has no such
+mark.
+
+To make them again, with fonttools 4.69.1 and brotli 1.2.1:
+
+```sh
+python3 -I scripts/pdf_fonts.py web/private/src/lib/assets/fonts internal/assets/fonts
+```
+
+- SHA-256 of `GolosText-Regular.ttf`: `60995e63d028a51d46cf2475e0c26993c42326f28cb6c4f45fdbe1a738352849`
+- SHA-256 of `GolosText-Medium.ttf`: `b904dca256a9f6413971e26c1abc927b29797491dd3f6a5c88981bfbaee00c9b`
+- SHA-256 of `SofiaSansExtraCondensed-ExtraBold.ttf`: `1e11918585847e9ee7583e66a947d992b8bf4cda65e9602c2a24cfcdf2e683df`
+
+License: SIL Open Font License 1.1, no Reserved Font Names. The texts are
+`OFL-GolosText.txt` and `OFL-SofiaSansExtraCondensed.txt` next to the font files, and the server
+and worker images carry them in `/usr/share/licenses/gosign/`.
+
 ## Fonts of the web app
 
 Files: `web/private/src/lib/assets/fonts/`. License of all three: SIL Open Font License 1.1, the
@@ -108,12 +132,42 @@ only, and the tests of those parts and against other programs.
 Source: https://github.com/tabler/tabler-icons
 
 Files: the SVG icons marked with an `icon-tabler` class in
-`web/private/src/lib/assets/svg/`.
+`web/private/src/lib/ui/icons/`.
 
 ```text
 MIT License
 
 Copyright (c) 2020-2026 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Tailwind CSS
+
+Source: https://github.com/tailwindlabs/tailwindcss
+
+File: `web/private/src/lib/ui/reset.css`, the preflight rules of Tailwind CSS 4, shortened.
+
+```text
+MIT License
+
+Copyright (c) Tailwind Labs, Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -108,8 +108,8 @@ func TestNotify_RemindAndUpdate(t *testing.T) {
 	ok(t, d.service.Remind(t.Context(), user1, doc.ID, nil, Meta{}))
 	d.wantText(post.one("ann@example.com"+reminded), "https://app.example.com/s/"+d.token(doc, "ann"))
 
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Eve", "eve@example.com", Meta{})) // waits
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Ann", "new@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Eve", "eve@example.com", "", Meta{})) // waits
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Ann", "new@example.com", "", Meta{}))
 	d.wantText(post.one("new@example.com"+invited), "https://app.example.com/s/"+d.token(d.load(doc.ID), "ann"))
 	d.wantIntact(doc.ID)
 }
@@ -147,12 +147,25 @@ func TestNotify_IdentifiedByName(t *testing.T) {
 	d.wantIntact(doc.ID)
 }
 
+// The signer types their name while the first invitation waits for the mail server: it still goes out.
+func TestNotify_IdentifiedByNameBeforeTheEmail(t *testing.T) {
+	d := newDesk(t, "ann")
+	post := d.usePost()
+	in := d.mailInput("ann")
+	in.Signers[0].Name = ""
+	doc := d.send(d.create(in).ID)
+
+	ok(t, d.service.Identify(t.Context(), d.token(doc, "ann"), "Ann", "ann@example.com", Meta{}))
+	post.want(0, "ann@example.com"+invited)
+	d.wantIntact(doc.ID)
+}
+
 // The first invitation still waits for the mail server when the sender corrects the address.
 func TestNotify_OutdatedInvitation(t *testing.T) {
 	d := newDesk(t, "ann")
 	post := d.usePost()
 	doc := d.send(d.create(d.mailInput("ann")).ID)
-	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, "Ann", "new@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, "Ann", "new@example.com", "", Meta{}))
 	post.want(0, "new@example.com"+invited)
 	d.wantIntact(doc.ID)
 }
@@ -271,5 +284,33 @@ func TestNotify_NewSecretKey(t *testing.T) {
 	d.wantText(email, token)
 	if !d.opens(token, renewed.Signers[0].ID) {
 		t.Error("the link in the email does not work")
+	}
+}
+
+// The signing page promises the finished document only where the server will send it.
+func TestReceipt_Mailed(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	in := d.input("ann", "bob")
+	in.Signers[0].Email = "ann@example.com" // bob has no address
+	doc := d.send(d.create(in).ID)
+	ok(t, d.complete(doc, "ann", "ann"))
+	ok(t, d.complete(doc, "bob", "bob"))
+
+	mailed := func(role string) bool {
+		receipt, err := d.service.Receipt(t.Context(), d.token(doc, role))
+		ok(t, err)
+		return receipt.Mailed
+	}
+	if mailed("ann") {
+		t.Error("a server without mail promises an email")
+	}
+	d.usePost()
+	if !mailed("ann") || mailed("bob") {
+		t.Errorf("mailed = %v for ann and %v for bob, want true and false", mailed("ann"), mailed("bob"))
+	}
+	_, err := d.pool.Exec(t.Context(), `UPDATE setting SET value = value || '{"smtp_tls":"starttls","smtp_auth":"plain","smtp_user":"u","smtp_pass":"not-encrypted"}' WHERE key = 'smtp'`)
+	ok(t, err)
+	if mailed("ann") {
+		t.Error("a server that cannot read its mail password promises an email")
 	}
 }

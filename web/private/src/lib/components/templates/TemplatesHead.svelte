@@ -49,7 +49,7 @@
       </div>
       {#if canCreate}
         <div class="send">
-          <Button href="/submissions?template={featured.id}">{t("library.send")}</Button>
+          <Button href="/documents/new?template={featured.id}">{t("library.send")}</Button>
         </div>
       {/if}
     </div>

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -35,7 +36,7 @@ func TestSend_FreezesTemplate(t *testing.T) {
 		t.Errorf("fields = %+v", form.Fields)
 	}
 
-	d.exec(`UPDATE template SET name = 'Changed', fields = '[]', schema = '[]', archived_at = now() WHERE id = $1`, d.template)
+	d.exec(`UPDATE template SET name = 'Changed', content = '{"version":1}', archived_at = now() WHERE id = $1`, d.template)
 	if got := d.text(stored, doc.ID); got != snapshot {
 		t.Errorf("snapshot = %s\nwant %s", got, snapshot)
 	}
@@ -142,7 +143,7 @@ func TestSend_Problems(t *testing.T) {
 	past := d.now
 	in.ExpiresAt = &past
 	doc := d.create(in)
-	d.exec(`UPDATE template SET fields = jsonb_set(fields, '{0,type}', '"payment"') WHERE id = $1`, d.template)
+	d.exec(`UPDATE template SET content = jsonb_set(content, '{fields,0,type}', '"payment"') WHERE id = $1`, d.template)
 	d.givePage(user2.OrgID)
 
 	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
@@ -161,7 +162,7 @@ func TestSend_Problems(t *testing.T) {
 
 func TestSend_NamesTheRole(t *testing.T) {
 	d := newDesk(t, "ann")
-	d.exec(`UPDATE template SET submitters = '[{"id":"ann","name":"Tenant"}]' WHERE id = $1`, d.template)
+	d.exec(`UPDATE template SET content = jsonb_set(content, '{roles}', '[{"id":"ann","name":"Tenant"}]') WHERE id = $1`, d.template)
 	in := d.mailInput("ann")
 	in.Signers[0].Name, in.Signers[0].Email = "", ""
 	doc := d.create(in)
@@ -247,6 +248,21 @@ func TestSend_OwnForm(t *testing.T) {
 		t.Errorf("hash of the page = %q, want the one of the file", sent.Form.Pages[0].SHA256)
 	}
 	d.wantIntact(doc.ID)
+}
+
+// The editor can remove the last page. A form with a file field alone passes every check of the form.
+func TestSend_NoPages(t *testing.T) {
+	d := newDesk(t, "ann")
+	form := d.ownForm(d.page)
+	form.Pages = nil
+	form.Fields = []docform.Field{{ID: "scan", Type: docform.TypeFile, RoleID: "ann"}}
+	doc := d.create(CreateInput{Form: form, Signers: d.input("ann").Signers})
+
+	fields := wantRefusal(t, d.service.Send(t.Context(), user1, doc.ID, Meta{}), 422, webutil.CodeFieldsInvalid)
+	if !strings.Contains(fields[""], "no pages") {
+		t.Errorf("fields = %q, want the pages", fields)
+	}
+	d.wantStatus(doc.ID, DocumentDraft)
 }
 
 // R6: the finished file has to stay small enough to be verified.

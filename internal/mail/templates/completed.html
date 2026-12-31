@@ -5,15 +5,11 @@ Subject: [[completed.subject]]
 
 <p>[[completed.intro]]</p>
 
-{{if .SigningLink}}
 <p>[[completed.action]]</p>
 
 <p style="text-align: center;">
     <a href="{{.SigningLink}}" class="button">[[completed.button]]</a>
 </p>
-{{else}}
-<p>[[completed.dashboard]]</p>
-{{end}}
 
 <p>[[completed.thanks]]</p>
 {{end}}

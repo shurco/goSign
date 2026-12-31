@@ -219,7 +219,7 @@ func TestDocuments_File(t *testing.T) {
 
 	first := o.send(t, o.viewer, http.MethodGet, path, "")
 	assertQR(t, "viewer", first, p.ID)
-	o.exec(t, `UPDATE template SET name = 'Changed', schema = '[]', archived_at = now() WHERE id = $1`, o.template)
+	o.exec(t, `UPDATE template SET name = 'Changed', content = '{"version":1}', archived_at = now() WHERE id = $1`, o.template)
 	// PostgreSQL reads an id also in upper case and without hyphens. The PDF is still one file.
 	for _, id := range []string{p.ID, strings.ToUpper(p.ID), strings.ReplaceAll(p.ID, "-", "")} {
 		if got := o.send(t, o.key, http.MethodGet, "/v1/documents/"+id+"/file", ""); got.status != http.StatusOK || got.body != first.body {

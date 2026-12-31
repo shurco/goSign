@@ -118,8 +118,8 @@ func TestEvidence_ReplacedSigner(t *testing.T) {
 	doc := d.sent("ann", "bob")
 	ok(t, d.service.Open(t.Context(), d.token(doc, "ann"), Meta{}))
 	d.now = d.now.Add(time.Hour)
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Eve", "eve@example.com", Meta{}))
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Bob", "bob@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Eve", "eve@example.com", "", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Bob", "bob@example.com", "", Meta{}))
 	replaced := d.now
 	doc = d.load(doc.ID)
 	d.now = d.now.Add(time.Hour)
@@ -150,11 +150,43 @@ func TestEvidence_Refused(t *testing.T) {
 
 func TestActor_Label(t *testing.T) {
 	for want, who := range map[string]actor{
-		"goSign": {Kind: actorSystem}, "API key key-1": {Kind: "api_key", KeyID: "key-1"},
-		"Ann": {Kind: actorSigner, Name: "Ann", Email: "ann@example.com"}, "ann@example.com": {Kind: actorSigner, Email: "ann@example.com"}, "": {Kind: actorSigner},
+		"API key key-1": {Kind: "api_key", KeyID: "key-1"},
+		"Ann":           {Kind: actorSigner, Name: "Ann", Email: "ann@example.com"}, "ann@example.com": {Kind: actorSigner, Email: "ann@example.com"}, "": {Kind: actorSigner},
 	} {
 		if got := who.label(); got != want {
 			t.Errorf("%+v: %q, want %q", who, got, want)
 		}
+	}
+}
+
+// An event of the system names nobody on the page of signatures.
+func TestEvidence_SystemEvent(t *testing.T) {
+	for kind, want := range map[string]bool{actorSystem: true, actorSigner: false} {
+		input, err := newAuditPage("doc", docform.Form{}, nil, []chainEvent{{Event: Event{
+			Type: EventSignerNotified, Body: []byte(`{"actor":{"kind":"` + kind + `"}}`),
+		}}})
+		ok(t, err)
+		if got := input.Events[0]; got.System != want || got.Who != "" {
+			t.Errorf("%s: system %v, who %q", kind, got.System, got.Who)
+		}
+	}
+}
+
+// The page shows the signature of the person, not the stamp or the initials that stand before it in the form.
+func TestEvidence_SignatureBeforeStamp(t *testing.T) {
+	url := func(text string) string {
+		return "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte(text))
+	}
+	p := &auditPage{values: map[string]any{}}
+	for _, kind := range []string{docform.TypeStamp, docform.TypeInitials, docform.TypeSignature} {
+		p.form.Fields = append(p.form.Fields, docform.Field{ID: kind, Type: kind, RoleID: "ann"})
+		p.values[kind], p.values[kind+docform.SignatureIDSuffix] = url(kind), "of the "+kind
+	}
+	for _, want := range []string{docform.TypeSignature, docform.TypeInitials, docform.TypeStamp} {
+		picture, number, err := p.signature("ann")
+		if err != nil || string(picture) != want || number != "of the "+want {
+			t.Errorf("picture %q, number %q, %v: want those of the %s", picture, number, err, want)
+		}
+		delete(p.values, want)
 	}
 }

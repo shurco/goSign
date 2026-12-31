@@ -6,7 +6,7 @@ it.each([
   ["/v1/invitations/preview", false],
   ["/v1/members/invitations", true],
   ["/v1/auth/signin", false],
-  ["/v1/public/sign/abc", false],
+  ["/v1/sign/abc", false],
   ["/other/invitations/accept", false]
 ])("requiresAuth(%s) is %s", (path, want) => {
   expect(requiresAuth(path)).toBe(want);

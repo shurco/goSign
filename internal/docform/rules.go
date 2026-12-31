@@ -10,7 +10,7 @@ import (
 	"unicode"
 )
 
-// The rules are evaluated as in the browser, see useConditions.svelte.ts: the values keep
+// The rules are evaluated as in the browser, see web/private/src/lib/editor/rules.ts: the values keep
 // the JavaScript meaning of ===, String() and Number(). fixtures/conditions.json runs on
 // both sides and holds them together.
 
@@ -58,6 +58,9 @@ func (e evaluation) answerOf(id string) any {
 	}
 	if text, ok := e.values[id].(string); ok && trim(text) == "" {
 		return ""
+	}
+	if file, ok := AttachmentOf(e.values[id]); ok { // a rule about a file looks at its name
+		return file.Name
 	}
 	return e.values[id]
 }
@@ -111,9 +114,9 @@ func (c Condition) holds(value any) bool {
 	case OpNotContains:
 		return !strings.Contains(textOf(value), textOf(c.Value))
 	case OpGreaterThan:
-		return numberOf(value) > numberOf(c.Value)
+		return greater(value, c.Value)
 	case OpLessThan:
-		return numberOf(value) < numberOf(c.Value)
+		return greater(c.Value, value)
 	case OpIsEmpty:
 		return isEmpty(value)
 	case OpIsNotEmpty:
@@ -129,6 +132,19 @@ func sameValue(a, b any) bool {
 		return a == b
 	}
 	return false
+}
+
+// dayShape is a date as a date input and a condition hold it. Such texts sort as the days do.
+var dayShape = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// greater compares two dates as days and everything else as numbers.
+func greater(a, b any) bool {
+	first, isText := a.(string)
+	second, alsoText := b.(string)
+	if isText && alsoText && dayShape.MatchString(first) && dayShape.MatchString(second) {
+		return first > second
+	}
+	return numberOf(a) > numberOf(b)
 }
 
 func isEmpty(value any) bool {

@@ -1,0 +1,31 @@
+package server
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/shurco/gosign/internal/testutil"
+)
+
+// A form of the document itself has the limits of the form of a template, with a new draft and a changed one.
+func TestDocuments_OwnFormLimits(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+	draft := paperFrom(t, app.send(t, user, http.MethodPost, "/v1/documents", `{"title":"Own","form":{"roles":[]}}`), http.StatusCreated)
+	before := app.documentData(t)
+
+	long := `{"title":"Own","form":{"fields":[{"id":"f1","name":"` + strings.Repeat("a", 101) + `"}]}}`
+	large := `{"title":"` + strings.Repeat("a", 4<<20) + `","form":{"roles":[]}}`
+	for method, path := range map[string]string{http.MethodPost: "/v1/documents", http.MethodPatch: "/v1/documents/" + draft.ID} {
+		got := app.send(t, user, method, path, long)
+		assertAnswer(t, method+", long name", got, http.StatusUnprocessableEntity, "fields_invalid")
+		if !strings.Contains(got.body, `"f1":`) {
+			t.Errorf("%s: %s, want a text for the field", method, got.body)
+		}
+		app.assert(t, user, method, path, large, http.StatusRequestEntityTooLarge, "validation_failed")
+	}
+	if app.documentData(t) != before {
+		t.Error("a refused request changed the data")
+	}
+}

@@ -2,128 +2,97 @@ package queries
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
-	"fmt"
-	"strings"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/shurco/gosign/internal/docform"
 )
 
-// LockTemplateSchema returns the pages of a template and keeps its row until the transaction db ends.
-func (q *TemplateQueries) LockTemplateSchema(ctx context.Context, orgID string, db Querier, templateID string) (schema []models.Schema, err error) {
-	err = db.QueryRow(ctx, `
-		SELECT "schema" FROM "template"
-		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
-		FOR UPDATE
-	`, templateID, orgID).Scan(&schema)
-	return schema, err
-}
+var (
+	// ErrTemplateChanged means that somebody has changed the template since its revision was read.
+	ErrTemplateChanged = errors.New("queries: the template has changed")
+	// ErrForeignPage means that a form has a page that is not one of the organization.
+	ErrForeignPage = errors.New("queries: the page does not belong to the organization")
+)
 
-// UpdateTemplateSchema sets the pages of a template through db. The caller vouches for them: unlike
-// UpdateTemplatePatch, it does not check that they are pages of the organization.
-func (q *TemplateQueries) UpdateTemplateSchema(ctx context.Context, orgID string, db Querier, templateID string, schema []models.Schema) error {
-	return changeOne(ctx, db, `
-		UPDATE "template"
-		SET "schema" = $3, "updated_at" = NOW()
-		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
-	`, templateID, orgID, schema)
-}
+// ownTemplate picks a template $1 of the organization $2 that is not archived.
+const ownTemplate = `"id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL`
 
-// TemplateUpdatePatch describes a partial update for the template record.
-// Pointers are used to distinguish "field not provided" from "provided empty".
-type TemplateUpdatePatch struct {
-	Name             *string
-	CategoryProvided bool
-	// Category:
-	// - CategoryProvided=false: don't touch DB column
-	// - CategoryProvided=true and Category=nil: set to NULL
-	// - CategoryProvided=true and Category!=nil: set to value
-	Category   *string
-	Submitters *[]models.Submitter
-	Fields     *[]models.Field
-	Schema     *[]models.Schema
-}
-
-// ErrForeignAttachment means that a schema has a page that is not one of the organization.
-var ErrForeignAttachment = errors.New("queries: the page does not belong to the organization")
-
-// ownPagesSQL is true if every page of the new schema in the given parameter is a page of the
-// organization in $2. The finished PDF is made of these pages, so another id would put a page of
-// somebody else into it.
-const ownPagesSQL = `NOT EXISTS (
-	SELECT 1 FROM jsonb_array_elements($%d::jsonb) page
-	WHERE COALESCE(page->>'attachment_id', '') NOT IN (
-		SELECT "id"::text FROM "file" WHERE "organization_id" = $2 AND "kind" = 'page'
-	)
-)`
-
-// UpdateTemplatePatch updates only the provided template fields (name, category, schema, fields, submitters).
-// Always updates updated_at. It gives ErrForeignAttachment if the schema has a page of another organization.
-func (q *TemplateQueries) UpdateTemplatePatch(ctx context.Context, orgID, templateID string, patch TemplateUpdatePatch) error {
-	const own = `"template"."id" = $1 AND "template"."organization_id" = $2 AND "template"."archived_at" IS NULL`
-	where := own
-	var setParts []string
-	args := []any{templateID, orgID}
-	argIndex := 3
-
-	if patch.Name != nil {
-		setParts = append(setParts, fmt.Sprintf(`"name" = $%d`, argIndex))
-		args = append(args, *patch.Name)
-		argIndex++
+// UpdateTemplateContent sets the name and the form of a template, those that are not nil, and returns the new
+// revision. With a revision other than 0 the template must still have it, else the error is ErrTemplateChanged
+// and nothing changes. A form with a page of another organization is ErrForeignPage: the finished PDF is made
+// of these pages. The hashes of the pages in content are replaced by those of the files.
+func (q *TemplateQueries) UpdateTemplateContent(ctx context.Context, orgID, id string, name *string, content *docform.Form, revision int64) (int64, error) {
+	// A foreign template answers before anything is said about the pages.
+	if err := q.templateExists(ctx, orgID, id); err != nil {
+		return 0, err
 	}
-
-	if patch.CategoryProvided {
-		if patch.Category == nil {
-			setParts = append(setParts, `"category" = NULL`)
-		} else {
-			setParts = append(setParts, fmt.Sprintf(`"category" = $%d`, argIndex))
-			args = append(args, *patch.Category)
-			argIndex++
+	if content != nil {
+		if err := q.ownPages(ctx, orgID, content.Pages); err != nil {
+			return 0, err
 		}
 	}
 
-	if patch.Submitters != nil {
-		setParts = append(setParts, fmt.Sprintf(`"submitters" = $%d`, argIndex))
-		args = append(args, *patch.Submitters)
-		argIndex++
-	}
-
-	if patch.Fields != nil {
-		setParts = append(setParts, fmt.Sprintf(`"fields" = $%d`, argIndex))
-		args = append(args, *patch.Fields)
-		argIndex++
-	}
-
-	if patch.Schema != nil {
-		setParts = append(setParts, fmt.Sprintf(`"schema" = $%d`, argIndex))
-		args = append(args, *patch.Schema)
-		where += " AND " + fmt.Sprintf(ownPagesSQL, argIndex)
-	}
-
-	// Always update updated_at
-	setParts = append(setParts, `"updated_at" = NOW()`)
-
-	if len(setParts) == 1 { // only updated_at
-		return fmt.Errorf("no fields to update")
-	}
-
-	// The template is found, but not updated, if its pages do not pass or if it was archived while
-	// the statement was waiting for its row.
-	var updated bool
+	var next int64
 	err := q.QueryRow(ctx, `
-		WITH updated AS (
-			UPDATE "template" SET `+strings.Join(setParts, ", ")+` WHERE `+where+` RETURNING 1
-		)
-		SELECT EXISTS (SELECT 1 FROM updated) FROM "template" WHERE `+own,
-		args...).Scan(&updated)
+		UPDATE "template"
+		SET "name" = COALESCE($3, "name"), "content" = COALESCE($4, "content"), "revision" = "revision" + 1, "updated_at" = NOW()
+		WHERE `+ownTemplate+` AND ($5::bigint = 0 OR "revision" = $5)
+		RETURNING "revision"
+	`, id, orgID, name, content, revision).Scan(&next)
+	if errors.Is(err, pgx.ErrNoRows) { // changed, or archived while the statement was waiting for its row
+		if err := q.templateExists(ctx, orgID, id); err != nil {
+			return 0, err
+		}
+		return 0, ErrTemplateChanged
+	}
+	return next, err
+}
+
+func (q *TemplateQueries) templateExists(ctx context.Context, orgID, id string) error {
+	var found int
+	return q.QueryRow(ctx, `SELECT 1 FROM "template" WHERE `+ownTemplate, id, orgID).Scan(&found)
+}
+
+// ownPages checks that every page is a page of the organization and writes the hash of its file into it.
+func (q *TemplateQueries) ownPages(ctx context.Context, orgID string, pages []docform.Page) error {
+	ids := make([]string, len(pages))
+	for i, page := range pages {
+		ids[i] = page.FileID
+	}
+	files, err := NewFileQueries(q.Pool).Pages(ctx, orgID, ids)
 	if err != nil {
 		return err
 	}
-	if updated {
-		return nil
+	for i := range pages {
+		file, found := files[pages[i].FileID]
+		if !found {
+			return ErrForeignPage
+		}
+		pages[i].SHA256 = hex.EncodeToString(file.SHA256)
 	}
-	if _, err := q.Template(ctx, orgID, templateID); err != nil {
-		return err
-	}
-	return ErrForeignAttachment
+	return nil
+}
+
+// SetTemplateCategory sets the category of a template, nil for none. It is not a part of the form, so the
+// revision stays.
+func (q *TemplateQueries) SetTemplateCategory(ctx context.Context, orgID, id string, category *string) error {
+	return changeOne(ctx, q.Pool, `
+		UPDATE "template" SET "category" = $3, "updated_at" = NOW() WHERE `+ownTemplate, id, orgID, category)
+}
+
+// LockTemplateContent returns the form of a template and keeps its row until the transaction db ends.
+func (q *TemplateQueries) LockTemplateContent(ctx context.Context, orgID string, db Querier, id string) (content docform.Form, err error) {
+	err = db.QueryRow(ctx, `SELECT "content" FROM "template" WHERE `+ownTemplate+` FOR UPDATE`, id, orgID).Scan(&content)
+	return content, err
+}
+
+// SaveTemplateContent sets the form of a template through db. The caller vouches for its pages: unlike
+// UpdateTemplateContent, it does not check that they are pages of the organization.
+func (q *TemplateQueries) SaveTemplateContent(ctx context.Context, orgID string, db Querier, id string, content docform.Form) error {
+	return changeOne(ctx, db, `
+		UPDATE "template" SET "content" = $3, "revision" = "revision" + 1, "updated_at" = NOW()
+		WHERE `+ownTemplate, id, orgID, content)
 }

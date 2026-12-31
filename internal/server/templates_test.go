@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -13,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/appdir"
 )
@@ -56,11 +56,11 @@ func (a accessApp) create(t *testing.T, sender auth, path string) string {
 	return created.ID
 }
 
-func (a accessApp) template(t *testing.T, sender auth, id string) models.Template {
+func (a accessApp) template(t *testing.T, sender auth, id string) queries.StoredTemplate {
 	t.Helper()
 
 	got := a.send(t, sender, http.MethodGet, "/v1/templates/"+id, "")
-	var template models.Template
+	var template queries.StoredTemplate
 	if err := json.Unmarshal(got.Data, &template); err != nil || got.status != http.StatusOK {
 		t.Fatalf("get template: %d %s", got.status, got.body)
 	}
@@ -101,8 +101,9 @@ func TestTemplates_ForeignOrg(t *testing.T) {
 		return []request{
 			{http.MethodGet, path, ""},
 			{http.MethodPut, path, `{"name":"Stolen"}`},
-			{http.MethodPut, path, `{"schema":[]}`},
+			{http.MethodPut, path, contentBody(1)},
 			{http.MethodPost, path + "/from-file", pdf},
+			{http.MethodPost, path + "/pages", pdf},
 			{http.MethodPost, path + "/conditions/validate", `{"fields":[]}`},
 			{http.MethodPut, path, `{"unknown":1}`},
 			{http.MethodPost, path + "/copy", `{"name":"Stolen"}`},
@@ -258,43 +259,34 @@ func TestDeleteFolder_WhileTemplateIsCopied(t *testing.T) {
 	}
 }
 
-func schemaBody(ids ...string) string {
-	schema := make([]models.Schema, len(ids))
-	for i, id := range ids {
-		schema[i] = models.Schema{AttachmentID: id, Name: fmt.Sprintf("page_%d", i+1)}
-	}
-	body, _ := json.Marshal(map[string]any{"name": "Saved", "schema": schema})
-	return string(body)
-}
-
-// The finished PDF is made of the pages in the schema, so a page of another organization there is a
+// The finished PDF is made of the pages in the form, so a page of another organization there is a
 // leak. A page of the own organization may be in any of its templates.
 func TestUpdateTemplate_ForeignAttachment(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	id := app.newTemplate(t, user)
-	path := "/v1/templates/" + id
 
 	own, other := app.addPage(t, testutil.User1.OrganizationID), app.addPage(t, testutil.User1.OrganizationID)
 	foreign := app.addPage(t, testutil.User2.OrganizationID)
-	app.assert(t, user, http.MethodPut, path, schemaBody(own), http.StatusOK, "")
+	app.save(t, user, id, own)
 
 	for name, ids := range map[string][]string{
-		"foreign": {foreign}, "own and foreign": {own, foreign}, "unknown": {uuid.NewString()}, "empty": {""},
+		"foreign": {foreign}, "own and foreign": {own, foreign}, "unknown": {uuid.NewString()},
 	} {
-		if got := app.send(t, user, http.MethodPut, path, schemaBody(ids...)); got.status != http.StatusBadRequest || got.Code != "validation_failed" {
+		if got := app.savePages(t, user, id, ids...); got.status != http.StatusBadRequest || got.Code != "validation_failed" {
 			t.Errorf("%s: %d %s, want 400", name, got.status, got.body)
 		}
 	}
-	if got := app.template(t, user, id); len(got.Schema) != 1 || got.Schema[0].AttachmentID != own {
-		t.Errorf("a refused request changed the template: %+v", got.Schema)
+	assertAnswer(t, "empty", app.savePages(t, user, id, ""), http.StatusUnprocessableEntity, "fields_invalid")
+	if got := app.template(t, user, id); len(got.Content.Pages) != 1 || got.Content.Pages[0].FileID != own {
+		t.Errorf("a refused request changed the template: %+v", got.Content.Pages)
 	}
 
-	app.assert(t, user, http.MethodPut, path, schemaBody(other, own), http.StatusOK, "")
-	app.assert(t, user, http.MethodPut, path, schemaBody(other), http.StatusOK, "")
-	app.assert(t, user, http.MethodPut, path, `{"schema":null}`, http.StatusOK, "")
-	if got := app.template(t, user, id); got.Name != "Saved" || len(got.Schema) != 0 {
-		t.Errorf("template = %s, %+v, want it saved without pages", got.Name, got.Schema)
+	app.save(t, user, id, other, own)
+	app.save(t, user, id, other)
+	app.save(t, user, id)
+	if got := app.template(t, user, id); got.Name != "Saved" || len(got.Content.Pages) != 0 {
+		t.Errorf("template = %s, %+v, want it saved without pages", got.Name, got.Content.Pages)
 	}
 }
 
@@ -303,11 +295,11 @@ func TestUpdateTemplate_PathInAttachment(t *testing.T) {
 	admin := as(t, testutil.AdminUser, "")
 
 	for _, id := range []string{"../" + fixtureAttachment, fixtureAttachment + "/../" + uuid.NewString(), fixtureAttachment + "/", "..", "/etc"} {
-		app.assert(t, admin, http.MethodPut, "/v1/templates/"+fixtureTemplate, schemaBody(id), http.StatusBadRequest, "validation_failed")
+		assertAnswer(t, id, app.savePages(t, admin, fixtureTemplate, id), http.StatusBadRequest, "validation_failed")
 	}
 }
 
-// The editor adds pages and saves the schema that it got back.
+// The editor adds pages and saves those that it got back.
 func TestAttachFile_SaveSchema(t *testing.T) {
 	useDataDir(t)
 	app := newAccessApp(t)
@@ -320,17 +312,18 @@ func TestAttachFile_SaveSchema(t *testing.T) {
 		app.assert(t, member, http.MethodPost, "/v1/templates/"+id+"/from-file", pdf, http.StatusOK, "")
 	}
 	template := app.template(t, member, id)
-	if len(template.Schema) < 2 {
-		t.Fatalf("schema = %+v, want the pages of both files", template.Schema)
+	pages := template.Content.Pages
+	if len(pages) < 2 {
+		t.Fatalf("pages = %+v, want the pages of both files", pages)
 	}
-	ids := make([]string, len(template.Schema))
-	for i, page := range template.Schema {
-		ids[i] = page.AttachmentID
-		if _, _, err := app.fileStore(0).Open(t.Context(), org, page.AttachmentID); err != nil {
+	ids := make([]string, len(pages))
+	for i, page := range pages {
+		ids[i] = page.FileID
+		if _, _, err := app.fileStore(0).Open(t.Context(), org, page.FileID); err != nil {
 			t.Errorf("page %d: %v", i, err)
 		}
 	}
-	app.assert(t, member, http.MethodPut, "/v1/templates/"+id, schemaBody(ids...), http.StatusOK, "")
+	app.save(t, member, id, ids...)
 }
 
 func TestTemplates_Archived(t *testing.T) {
@@ -365,7 +358,7 @@ func TestUpdateTemplate_DeletedMeanwhile(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 
-	for _, body := range []string{`{"name":"x"}`, `{"schema":[]}`} {
+	for _, body := range []string{`{"name":"x"}`, contentBody(1)} {
 		id := app.newTemplate(t, user)
 		release := app.holdUntilWaiting(t, `UPDATE template SET archived_at = now() WHERE id = $1`, id)
 		var wg sync.WaitGroup

@@ -115,18 +115,6 @@ func (q *DocumentQueries) Documents(ctx context.Context, orgID, userID string, f
 	return page, next, nil
 }
 
-// PageOfSent returns the ids of the documents that were sent, the newest first. Only the old list of
-// the web app has pages with numbers.
-func (q *DocumentQueries) PageOfSent(ctx context.Context, orgID string, limit, offset int) ([]string, error) {
-	rows, err := q.Query(ctx, `
-		SELECT id::text FROM document WHERE organization_id = $1 AND sent_at IS NOT NULL ORDER BY created_at DESC, id LIMIT $2 OFFSET $3
-	`, orgID, limit, offset)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
 // CountDocuments counts all documents of the organization by group, whatever a list searches for.
 func (q *DocumentQueries) CountDocuments(ctx context.Context, orgID, userID string) (DocumentCounts, error) {
 	rows, err := q.Query(ctx, `

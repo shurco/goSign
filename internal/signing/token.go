@@ -59,18 +59,18 @@ func (s *Service) Link(ctx context.Context, p authz.Principal, signerID string, 
 // link is the address where the signer with this token signs.
 func (s *Service) link(token string) string { return s.opts.AppURL + "/s/" + token }
 
-// Token is the token that opens the document now. It is false for a draft, and after a change of the
+// token is the token that opens the document now. It is false for a draft, and after a change of the
 // key of the server: the old token still works, but cannot be calculated again. The journal does not
-// hear of it, so only the old lists of the web app may use it. Everybody else calls Link.
-func (s Signer) Token() (string, bool) {
+// hear of it, so outside of this package everybody calls Link.
+func (s Signer) token() (string, bool) {
 	token := signerToken(s.ID, s.tokenVersion)
 	return token, bytes.Equal(hashToken(token), s.tokenHash)
 }
 
-// currentToken is Token that makes a new one if the old one cannot be calculated again. The old one
+// currentToken is token that makes a new one if the old one cannot be calculated again. The old one
 // works until then.
 func currentToken(ctx context.Context, tx pgx.Tx, signer *Signer) (string, error) {
-	if token, ok := signer.Token(); ok {
+	if token, ok := signer.token(); ok {
 		return token, nil
 	}
 	return setToken(ctx, tx, signer.ID, signer.tokenVersion+1)

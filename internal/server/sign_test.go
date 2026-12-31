@@ -158,6 +158,7 @@ func TestSign_ErrorCodes(t *testing.T) {
 			for _, r := range signRoutes[1:6] {
 				o.assertSigner(t, code+", "+name+" "+r.action, token, r.method, r.action, r.body, status, code)
 			}
+			o.assertSigner(t, code+", "+name+" /document", token, http.MethodGet, "/document", "", status, code)
 			o.assertSigner(t, code+", "+name+" /file", token, http.MethodGet, "/file", "", http.StatusConflict, "file_not_ready")
 			if page := o.signPage(t, token); page.State != code || page.Form != nil {
 				t.Errorf("%s: page = %+v, want the state and no content", code, page)
@@ -188,8 +189,9 @@ func TestSign_BodyLimit(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	got := o.signer(t, token, http.MethodPut, "/draft", packed.String(), "Content-Encoding", "gzip")
-	assertAnswer(t, "over 6 MB, compressed", got, http.StatusRequestEntityTooLarge, "validation_failed")
+	// Refused before the routes, so without the headers of the signer pages: nothing is read, and a 415 is not cached.
+	got := o.send(t, auth{}, http.MethodPut, "/v1/sign/"+token+"/draft", packed.String(), "Content-Encoding", "gzip")
+	assertAnswer(t, "over 6 MB, compressed", got, http.StatusUnsupportedMediaType, "validation_failed")
 	answers := `{"values":{"field-ann":"` + strings.Repeat("a", 5<<20) + `"}}`
 	o.assertSigner(t, "answers over 5 MB", token, http.MethodPut, "/draft", answers, http.StatusUnprocessableEntity, "fields_invalid")
 	o.assertUnchanged(t, "large requests", "", before)

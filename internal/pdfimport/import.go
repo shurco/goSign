@@ -5,6 +5,7 @@ package pdfimport
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -81,9 +83,8 @@ type Upload func() ([]byte, error)
 // Create stores t as a new template of the organization with the pages of the file. t has the name and
 // the settings. It returns the warnings about the file. An error leaves no template.
 func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, file Upload) (warnings []string, err error) {
-	return i.run(ctx, orgID, file, func(tx pgx.Tx, _ document, added []models.Schema) error {
-		t.Schema = added
-		return i.templates.InsertTemplate(ctx, orgID, tx, t)
+	return i.run(ctx, orgID, file, func(tx pgx.Tx, _ document, added []docform.Page) error {
+		return i.templates.InsertTemplate(ctx, orgID, tx, t, docform.Form{Version: docform.Version, Pages: added})
 	})
 }
 
@@ -94,24 +95,46 @@ func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Up
 	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
 		return nil, err
 	}
-	return i.run(ctx, orgID, file, func(tx pgx.Tx, d document, added []models.Schema) error {
+	return i.run(ctx, orgID, file, func(tx pgx.Tx, d document, added []docform.Page) error {
 		// The row is locked, so of two people who add pages at the same time neither loses any.
-		schema, err := i.templates.LockTemplateSchema(ctx, orgID, tx, templateID)
+		content, err := i.templates.LockTemplateContent(ctx, orgID, tx, templateID)
 		if err != nil {
 			return err
 		}
 		if add {
-			if err := fits(ctx, tx, orgID, schema, d); err != nil {
+			if err := fits(ctx, tx, orgID, content.Pages, d); err != nil {
 				return err
 			}
-			added = append(schema, added...)
+			added = append(content.Pages, added...)
 		}
-		return i.templates.UpdateTemplateSchema(ctx, orgID, tx, templateID, added)
+		content.SetPages(added)
+		return i.templates.SaveTemplateContent(ctx, orgID, tx, templateID, content)
 	})
 }
 
-// saveRow saves the template with the new pages.
-type saveRow func(tx pgx.Tx, d document, added []models.Schema) error
+// AddPages stores the pages of the file for a template of the organization and returns them. The template
+// does not change: its next save adds them. It refuses a file whose pages have no room in the template.
+// pgx.ErrNoRows if the organization has no such template.
+func (i *Importer) AddPages(ctx context.Context, orgID, templateID string, file Upload) (pages []docform.Page, warnings []string, err error) {
+	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
+		return nil, nil, err
+	}
+	warnings, err = i.run(ctx, orgID, file, func(tx pgx.Tx, d document, added []docform.Page) error {
+		content, err := i.templates.LockTemplateContent(ctx, orgID, tx, templateID)
+		if err != nil {
+			return err
+		}
+		pages = added
+		return fits(ctx, tx, orgID, content.Pages, d)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return pages, warnings, nil
+}
+
+// saveRow saves the template with the new pages, or checks that it can take them.
+type saveRow func(tx pgx.Tx, d document, added []docform.Page) error
 
 // run does the whole import when its turn comes.
 func (i *Importer) run(ctx context.Context, orgID string, file Upload, row saveRow) (warnings []string, err error) {
@@ -133,13 +156,13 @@ func (i *Importer) run(ctx context.Context, orgID string, file Upload, row saveR
 }
 
 // fits refuses pages that would make the template too long or too large.
-func fits(ctx context.Context, tx pgx.Tx, orgID string, schema []models.Schema, d document) error {
-	if len(schema)+len(d.pages) > files.MaxPages {
+func fits(ctx context.Context, tx pgx.Tx, orgID string, pages []docform.Page, d document) error {
+	if len(pages)+len(d.pages) > files.MaxPages {
 		return errTooManyPages
 	}
-	ids := make([]string, len(schema))
-	for n, p := range schema {
-		ids[n] = p.AttachmentID
+	ids := make([]string, len(pages))
+	for n, p := range pages {
+		ids[n] = p.FileID
 	}
 	kept, err := queries.NewFileQueries(tx).Pages(ctx, orgID, ids)
 	if err != nil {
@@ -161,21 +184,21 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, row save
 	var stored []files.File
 	committing := false
 	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
-		put := func(in files.In) (string, error) {
+		put := func(in files.In) (files.File, error) {
 			in.OrgID = orgID
 			f, err := i.store.Put(ctx, tx, in)
 			if err != nil {
-				return "", err
+				return files.File{}, err
 			}
 			stored = append(stored, f)
-			return f.ID, nil
+			return f, nil
 		}
 		if _, err := put(files.In{Kind: files.KindSource, MIME: pdfMIME, Data: d.source}); err != nil {
 			return err
 		}
-		added := make([]models.Schema, len(d.pages))
+		added := make([]docform.Page, len(d.pages))
 		for n, p := range d.pages {
-			id, err := put(files.In{Kind: files.KindPage, MIME: pdfMIME, Data: p.pdf, Width: p.size.W, Height: p.size.H})
+			single, err := put(files.In{Kind: files.KindPage, MIME: pdfMIME, Data: p.pdf, Width: p.size.W, Height: p.size.H})
 			if err != nil {
 				return err
 			}
@@ -184,11 +207,12 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, row save
 				if err != nil {
 					return err
 				}
-				if _, err := put(files.In{Kind: kind, ParentID: id, MIME: jpegMIME, Data: data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
+				if _, err := put(files.In{Kind: kind, ParentID: single.ID, MIME: jpegMIME, Data: data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
 					return err
 				}
 			}
-			added[n] = models.Schema{AttachmentID: id, Name: fmt.Sprintf("page_%d", n+1)}
+			// No name: the screens say "Page 1" in the language of the reader
+			added[n] = docform.Page{ID: single.ID, FileID: single.ID, SHA256: hex.EncodeToString(single.SHA256)}
 		}
 		if err := row(tx, d, added); err != nil {
 			return err

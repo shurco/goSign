@@ -4,7 +4,7 @@ import { t } from "@/i18n/index.svelte";
 import { apiGet, apiPost } from "@/services/api";
 import { toast } from "@/ui/toast.svelte";
 import type { InkStep } from "@/ui/ink";
-import { currentSigners, myTurn } from "@/utils/status";
+import { currentSigners, myTurn, unopenedDays } from "@/utils/status";
 
 export interface DocumentSigner {
   id: string;
@@ -51,6 +51,21 @@ export function inkSteps(doc: DocumentItem): InkStep[] {
   return doc.signers.map((signer) => ({ label: signerName(signer), state: states[signer.state] }));
 }
 
+/** The state of a document in words: they say what its colour says. */
+export function stateWords(doc: DocumentItem, now: number): string {
+  if (myTurn(doc)) {
+    return t("docs.state.mine");
+  }
+  const days = unopenedDays(doc, now);
+  if (days) {
+    return t("docs.unopenedBy", { count: days, name: unopenedNames(doc) });
+  }
+  const asked = currentSigners(doc);
+  return asked.length
+    ? t("docs.waitingFor", { name: asked.map(signerName).join(", ") })
+    : t(`docs.state.${doc.status}`);
+}
+
 export const signerNames = (doc: DocumentItem): string => doc.signers.map(signerName).join(", ");
 
 /** Those who were invited and have not opened the document. */
@@ -89,31 +104,4 @@ export async function copyLinks(doc: DocumentItem): Promise<void> {
 /** The caller has told about it before, while it could still be taken back: `init` comes from there. */
 export async function remind(doc: DocumentItem, init: RequestInit): Promise<void> {
   await apiPost(`/documents/${doc.id}/remind`, undefined, init);
-}
-
-export async function send(doc: DocumentItem): Promise<void> {
-  await apiPost(`/documents/${doc.id}/send`);
-  toast(t("docs.documentSent"));
-}
-
-/** A new draft with the same content and people. The old document stays as it is. */
-export async function repeat(doc: DocumentItem): Promise<void> {
-  const { data } = await apiGet(`/documents/${doc.id}`);
-  await apiPost("/documents", {
-    // The server takes a template or a form, not both. A sent document has a form of its own, and its
-    // template may have been changed or deleted since.
-    ...(data.form ? { form: data.form } : { template_id: data.template_id }),
-    title: data.title,
-    message: data.message,
-    locale: data.locale,
-    signers: data.signers.map((s: Record<string, unknown>) => ({
-      role_id: s.role_id,
-      name: s.name,
-      email: s.email,
-      phone: s.phone,
-      delivery: s.delivery,
-      position: s.position
-    }))
-  });
-  toast(t("docs.repeated"));
 }

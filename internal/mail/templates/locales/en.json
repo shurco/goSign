@@ -18,7 +18,6 @@
   "completed.intro": "The document <strong>{{.DocumentName}}</strong> has been completed and signed by all parties.",
   "completed.action": "You can download the completed document here:",
   "completed.button": "Download Document",
-  "completed.dashboard": "You can download the completed document from your dashboard.",
   "completed.thanks": "Thank you for using our service.",
   "declined.subject": "A signer has declined your document",
   "declined.intro": "The document <strong>{{.DocumentName}}</strong> was declined.",

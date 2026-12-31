@@ -8,7 +8,6 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
-	"github.com/shurco/gosign/pkg/pdf/font"
 	"github.com/shurco/gosign/pkg/pdf/picture"
 )
 
@@ -30,27 +29,34 @@ type Signer struct {
 	Consent                    string // how the person agreed, and the version of the text
 	Signature                  []byte // PNG or JPEG, empty if there is none
 	SignatureID                string
+	Files                      []File // that the person has attached
 }
+
+// File is an attached file. It is not inside the PDF, the hash tells it apart. The hash is in hex.
+type File struct{ Name, SHA256 string }
 
 // Event is one line of the journal. The hash is in hex.
 type Event struct {
 	Seq           int
 	Type, Who, IP string
+	System        bool // the system made it, not a person: its line names nobody
 	At            time.Time
 	Hash          string
 }
 
 // Sizes in points.
 const (
-	titleSize   = 16
-	headingSize = 11
-	textSize    = 8
+	titleSize   = 50
+	headingSize = 22
+	nameSize    = 25
+	textSize    = 8.5
 
-	labelWidth    = 80
+	labelWidth    = 72  // of a signer, in half of the width
+	wideLabel     = 100 // of the document and of its end
 	pictureWidth  = 150
-	pictureHeight = 60
+	pictureHeight = 66
 	qrWidth       = 90
-	gap           = 10
+	gap           = 9
 )
 
 // qrPixels is the side of the picture of the QR code.
@@ -75,11 +81,11 @@ func Render(in Input) ([][]byte, error) {
 }
 
 func (s *sheet) writeDocument(in Input) error {
-	if err := s.writeText(titleSize, font.Bold, textTitle); err != nil {
+	if err := s.writeText(titleSize, display, textTitle); err != nil {
 		return err
 	}
 	s.y += gap
-	rows, err := s.facts(width, [][2]string{
+	rows, err := s.facts(margin, width, wideLabel, [][2]string{
 		{textDocument, in.Title}, {textDocumentID, in.DocumentID}, {textFormHash, hashText(in.FormSHA256)},
 	})
 	if err != nil {
@@ -88,85 +94,24 @@ func (s *sheet) writeDocument(in Input) error {
 	return s.writeRows(rows)
 }
 
-func (s *sheet) writeSigners(in Input) error {
-	if err := s.writeHeading(textSigners); err != nil {
-		return err
-	}
-	for _, signer := range in.Signers {
-		if err := s.writeSigner(signer); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// writeSigner puts the picture on the right and the facts on the left. The block stays on one page.
-func (s *sheet) writeSigner(signer Signer) error {
-	facts := [][2]string{}
-	if signer.Email != "" {
-		facts = append(facts, [2]string{textEmail, signer.Email})
-	}
-	facts = append(facts,
-		[2]string{textRole, orUnknown(signer.Role)},
-		[2]string{textSent, timeText(signer.SentAt)},
-		[2]string{textOpened, timeText(signer.OpenedAt)},
-		[2]string{textSigned, timeText(signer.SignedAt)},
-		[2]string{textIP, orUnknown(signer.IP)},
-		[2]string{textPlace, orUnknown(signer.Location)},
-		[2]string{textConsent, orUnknown(signer.Consent)},
-	)
-	const left = width - pictureWidth - gap
-	name, err := s.lay(headingSize, column{margin, left, font.Bold, orUnknown(signer.Name)})
-	if err != nil {
-		return err
-	}
-	rows, err := s.facts(left, facts)
-	if err != nil {
-		return err
-	}
-	rows = append([]row{name}, rows...)
-
-	const pictureBlock = pictureHeight + textSize*font.LineHeight // with the number below
-	if err := s.keep(max(heightOf(rows), pictureBlock) + gap); err != nil {
-		return err
-	}
-	top := s.y
-	const x = margin + left + gap
-	if len(signer.Signature) > 0 {
-		if err := picture.Draw(s.GoPdf, signer.Signature, x, top, pictureWidth, pictureHeight, nil); err != nil {
-			return err
-		}
-	}
-	if signer.SignatureID != "" {
-		number, err := s.lay(textSize, column{x, pictureWidth, font.Regular, signer.SignatureID})
-		if err != nil {
-			return err
-		}
-		s.y = top + pictureHeight
-		if err := s.write(number); err != nil {
-			return err
-		}
-		s.y = top
-	}
-	if err := s.writeRows(rows); err != nil {
-		return err
-	}
-	s.y = max(s.y, top+pictureBlock)
-	s.drawRule()
-	return nil
-}
-
 func (s *sheet) writeEvents(in Input) error {
 	// The columns fill the width of the page.
-	line := func(style, number, at, event, who, ip string) (row, error) {
-		return s.lay(textSize,
-			column{margin, 25, style, number}, column{margin + 30, 100, style, at}, column{margin + 135, 125, style, event},
-			column{margin + 265, 150, style, who}, column{margin + 420, width - 420, style, ip})
+	line := func(f face, below stroke, texts ...string) (row, error) {
+		columns := []column{
+			{x: margin, width: 25}, {x: margin + 30, width: 112}, {x: margin + 146, width: 115},
+			{x: margin + 265, width: 150}, {x: margin + 420, width: width - 420},
+		}
+		for i := range columns {
+			columns[i].face, columns[i].tone, columns[i].text = f, ink, texts[i]
+		}
+		r, err := s.lay(textSize, columns...)
+		r.below = below
+		return r, err
 	}
 	if err := s.writeHeading(textEvents); err != nil {
 		return err
 	}
-	header, err := line(font.Bold, textNumber, textTime, textEvent, textWho, textIP)
+	header, err := line(strong, stroke{1.5, ink}, textNumber, textTime, textEvent, textWho, textIP)
 	if err != nil {
 		return err
 	}
@@ -176,7 +121,11 @@ func (s *sheet) writeEvents(in Input) error {
 	s.header = &header
 	defer func() { s.header = nil }()
 	for _, e := range in.Events {
-		r, err := line(font.Regular, strconv.Itoa(e.Seq), timeText(e.At), eventText(e.Type), orUnknown(e.Who), e.IP)
+		who := e.Who
+		if !e.System {
+			who = orUnknown(who)
+		}
+		r, err := line(plain, stroke{0.75, inkPale}, strconv.Itoa(e.Seq), timeText(e.At), eventText(e.Type), who, e.IP)
 		if err != nil {
 			return err
 		}
@@ -189,7 +138,7 @@ func (s *sheet) writeEvents(in Input) error {
 
 func (s *sheet) writeCompleted(in Input) error {
 	const left = width - qrWidth - gap
-	rows, err := s.facts(left, [][2]string{
+	rows, err := s.facts(margin, left, wideLabel, [][2]string{
 		{textEventNumber, strconv.Itoa(in.Completed.Seq)},
 		{textTime, timeText(in.Completed.At)},
 		{textEventHash, hashText(in.Completed.Hash)},
@@ -215,14 +164,14 @@ func (s *sheet) writeCompleted(in Input) error {
 	return s.writeRows(rows)
 }
 
-// facts lays out lines of a label and a value.
-func (s *sheet) facts(total float64, facts [][2]string) ([]row, error) {
+// facts lays out lines of a label and a value in the width from x.
+func (s *sheet) facts(x, total, label float64, facts [][2]string) ([]row, error) {
 	rows := make([]row, len(facts))
 	for i, fact := range facts {
 		var err error
 		rows[i], err = s.lay(textSize,
-			column{margin, labelWidth, font.Regular, fact[0]},
-			column{margin + labelWidth + gap, total - labelWidth - gap, font.Regular, fact[1]})
+			column{x: x, width: label, face: plain, tone: inkLight, text: fact[0]},
+			column{x: x + label + gap, width: total - label - gap, face: strong, tone: ink, text: fact[1]})
 		if err != nil {
 			return nil, err
 		}

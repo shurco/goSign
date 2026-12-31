@@ -29,7 +29,7 @@
   });
 
   const sections = $derived([
-    { href: "/documents", roots: ["/documents", "/submissions"], label: t("shell.documents") },
+    { href: "/documents", roots: ["/documents"], label: t("shell.documents") },
     { href: "/templates", roots: ["/templates"], label: t("shell.templates") },
     { href: "/verify", roots: ["/verify"], label: t("shell.verify"), short: t("shell.verifyShort") },
     { href: "/settings", roots: ["/settings"], label: t("shell.settings") }
@@ -39,31 +39,33 @@
   const current = $derived(sections.find((section) => section.roots.some(isUnder))?.href);
   const screen = $derived(shellScreen());
 
-  // The old send page is /submissions: it has its own button and nowhere else to send from
+  // The send page has no button that leads to itself
   const send = $derived(
-    current === "/documents" && page.url.pathname !== "/submissions" && currentUser.canCreate
-      ? { label: t("shell.sendDocument"), short: t("shell.send"), href: "/submissions" }
+    current === "/documents" && page.url.pathname !== "/documents/new" && currentUser.canCreate
+      ? { label: t("shell.sendDocument"), short: t("shell.send"), href: "/documents/new" }
       : null
   );
 </script>
 
 <div class="shell">
   <a class="skip ui" href="#content">{t("shell.skip")}</a>
-  <TopBar
-    {sections}
-    {current}
-    organization={currentUser.organization?.name}
-    inOrganizations={isUnder("/organizations")}
-    tone={screen.tone ?? "plain"}
-    back={screen.back}
-    action={screen.action === undefined ? send : screen.action}
-  />
+  {#if !screen.bare}
+    <TopBar
+      {sections}
+      {current}
+      organization={currentUser.organization?.name}
+      inOrganizations={isUnder("/organizations")}
+      tone={screen.tone ?? "plain"}
+      back={screen.back}
+      action={screen.action === undefined ? send : screen.action}
+    />
+  {/if}
 
   <main bind:this={main} id="content" tabindex="-1">
     {@render children?.()}
   </main>
 
-  {#if screen.dock !== false}
+  {#if screen.dock !== false && !screen.bare}
     <Dock
       items={sections.map(({ href, label, short }) => ({ href, label: short ?? label }))}
       {current}
@@ -91,6 +93,20 @@
   main:focus {
     outline: none;
     box-shadow: none;
+  }
+
+  /* A printed page has all of its sheets, not one screen of them */
+  @media print {
+    .shell {
+      display: block;
+      height: auto;
+    }
+    main {
+      overflow: visible;
+    }
+    .skip {
+      display: none;
+    }
   }
 
   .skip {

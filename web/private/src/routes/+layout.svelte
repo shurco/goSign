@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import type { Snippet } from "svelte";
   import * as NProgress from "nprogress";
   import { beforeNavigate, afterNavigate, goto, onNavigate } from "$app/navigation";
   import { getLocale } from "@/i18n/index.svelte";
   import { sessionChanged, setAuthNavigate } from "@/utils/auth";
   import ToastBar from "@/ui/ToastBar.svelte";
-  import "@/assets/app.css";
   import "@/ui/base.css";
 
   let { children }: { children?: Snippet } = $props();
@@ -33,11 +31,6 @@
 
   $effect(() => {
     document.documentElement.lang = getLocale();
-  });
-
-  onMount(() => {
-    // Register the SVG sprite (client-only virtual module)
-    import("virtual:svg-icons-register");
   });
 </script>
 

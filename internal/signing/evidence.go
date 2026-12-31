@@ -90,7 +90,7 @@ func newAuditPage(docID string, form docform.Form, values map[string]any, events
 
 func (p *auditPage) add(e Event, b body) error {
 	p.Events = append(p.Events, audit.Event{
-		Seq: e.Seq, Type: e.Type, Who: b.Actor.label(), IP: b.IP, At: e.At, Hash: hex.EncodeToString(e.Hash),
+		Seq: e.Seq, Type: e.Type, Who: b.Actor.label(), System: b.Actor.Kind == actorSystem, IP: b.IP, At: e.At, Hash: hex.EncodeToString(e.Hash),
 	})
 	signer := p.signers[e.SignerID]
 	switch e.Type {
@@ -139,22 +139,37 @@ func (p *auditPage) addSigners(sent sentData) error {
 		if role < 0 {
 			return fmt.Errorf("the form has no role %q", s.RoleID)
 		}
-		p.Signers[i] = audit.Signer{Name: s.Name, Email: s.Email, Role: p.form.Roles[role].Name, Signature: picture, SignatureID: number}
+		p.Signers[i] = audit.Signer{
+			Name: s.Name, Email: s.Email, Role: p.form.Roles[role].Name, Signature: picture, SignatureID: number, Files: p.files(s.RoleID),
+		}
 		p.signers[s.ID] = &p.Signers[i]
 	}
 	return nil
 }
 
-// signature is the first one that the role has given, with its number. There may be none.
-func (p *auditPage) signature(roleID string) (picture []byte, number string, err error) {
+// files are those that the role has attached.
+func (p *auditPage) files(roleID string) (attached []audit.File) {
 	for _, field := range p.form.Fields {
-		url, _ := p.values[field.ID].(string)
-		if field.RoleID != roleID || !field.IsSignature() || url == "" {
-			continue
+		if file, ok := docform.AttachmentOf(p.values[field.ID]); ok && field.RoleID == roleID && field.Type == docform.TypeFile {
+			attached = append(attached, audit.File{Name: file.Name, SHA256: file.SHA256})
 		}
-		number, _ = p.values[field.ID+docform.SignatureIDSuffix].(string)
-		picture, err = docform.DecodeImage(url)
-		return picture, number, err
+	}
+	return attached
+}
+
+// signature is the picture that stands for the person on the page, with its number: a signature, else initials,
+// else a stamp, the first of its kind that the role has given. There may be none.
+func (p *auditPage) signature(roleID string) (picture []byte, number string, err error) {
+	for _, kind := range []string{docform.TypeSignature, docform.TypeInitials, docform.TypeStamp} {
+		for _, field := range p.form.Fields {
+			url, _ := p.values[field.ID].(string)
+			if field.RoleID != roleID || field.Type != kind || url == "" {
+				continue
+			}
+			number, _ = p.values[field.ID+docform.SignatureIDSuffix].(string)
+			picture, err = docform.DecodeImage(url)
+			return picture, number, err
+		}
 	}
 	return nil, "", nil
 }
@@ -162,8 +177,6 @@ func (p *auditPage) signature(roleID string) (picture []byte, number string, err
 // label is what the page of signatures calls the actor.
 func (a actor) label() string {
 	switch a.Kind {
-	case actorSystem:
-		return "goSign"
 	case string(authz.KindAPIKey):
 		return "API key " + a.KeyID
 	default:

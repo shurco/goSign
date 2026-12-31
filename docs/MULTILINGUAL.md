@@ -68,7 +68,7 @@ The test email of the settings and the SMS about a finished document are always 
 3. The text of the organization in its own language, if goSign has no emails in the language of the recipient.
 4. The built-in English text.
 
-If the language of the recipient is not known, the language of the organization takes its place. Emails about a document have the language of the document: `locale` in `POST /v1/documents` or `POST /v1/signing-links`, or else the language of the organization. The web app does not send `locale`. `en-US` counts as `en`. The frame has the language of the text.
+If the language of the recipient is not known, the language of the organization takes its place. Emails about a document have the language of the document: `locale` in `POST /v1/documents`, or else the language of the organization. The web app does not send `locale`. `en-US` counts as `en`. The frame has the language of the text.
 
 ### Writing a template
 

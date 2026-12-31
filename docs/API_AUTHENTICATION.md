@@ -274,7 +274,7 @@ Authorization: Bearer <jwt_token>
 | Links for a change of the email address | user, and also the new address | 5 in an hour |
 | `POST /v1/members/invitations` | organization | 50 in an hour |
 | `POST /v1/invitations/preview` | client | 60 a minute |
-| `/v1/sign/*`, `/v1/public/*` and `/embed/*`, together | client | 60 a minute |
+| `/v1/sign/*` and `/embed/*`, together | client | 60 a minute |
 | `POST /v1/verify/pdf` | client | 10 a minute, one file at a time |
 | `GET /v1/verify/documents/:id` | client | 60 a minute |
 | Everything that needs a sign-in or an API key | user, or organization of the key | 100 a minute |

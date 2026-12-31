@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils"
 )
@@ -33,6 +34,8 @@ const (
 	KindThumb   = "thumb"
 	KindSigned  = "signed"
 	KindBrand   = "brand"
+	// KindAttachment is a file that a signer has attached. It is always a download.
+	KindAttachment = "attachment"
 )
 
 const (
@@ -43,7 +46,7 @@ const (
 // The limits of a template. The finished file has the pages of signatures on top, so the engine takes
 // more pages than MaxPages, and it has to stay under the 50 MB that the verification accepts.
 const (
-	MaxPages     = 500
+	MaxPages     = docform.MaxPages
 	MaxPagesSize = 40 << 20 // of the files of all pages together
 )
 
@@ -67,6 +70,7 @@ type In struct {
 	OrgID, Kind, ParentID, ID, MIME string
 	Data                            []byte
 	Width, Height                   float64
+	SignerID, FieldID, Name         string // of an attachment
 }
 
 // backend keeps bytes under a key.
@@ -157,6 +161,7 @@ func (s *Store) Put(ctx context.Context, q queries.Querier, in In) (File, error)
 		ID: id.String(), OrgID: org.String(), Kind: in.Kind, ParentID: in.ParentID, Backend: name,
 		Key:    org.String() + "/" + id.String()[:2] + "/" + id.String(), // nothing that a user has named
 		SHA256: sum[:], Size: int64(len(in.Data)), MIME: in.MIME, Width: in.Width, Height: in.Height,
+		SignerID: in.SignerID, FieldID: in.FieldID, Name: in.Name,
 	}
 	if err := storage.put(ctx, f.Key, f.MIME, in.Data); err != nil {
 		_ = remove(ctx, storage, f.Key) // the answer can be lost after the bytes were written

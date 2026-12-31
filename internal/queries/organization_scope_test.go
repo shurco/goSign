@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -37,7 +38,7 @@ func newTemplate(t *testing.T, q *TemplateQueries, orgID, folderID string) strin
 	err := q.CreateTemplate(t.Context(), orgID, &models.Template{
 		ID: id, Slug: id, Name: "Contract", Source: "web", FolderID: folderID,
 		Settings: &models.TemplateSettings{}, CreatedAt: time.Now(), UpdatedAt: time.Now(),
-	})
+	}, docform.Form{Version: docform.Version})
 	if err != nil {
 		t.Fatalf("create template: %v", err)
 	}
@@ -143,15 +144,17 @@ func TestTemplateQueries_ForeignOrg(t *testing.T) {
 
 	calls := map[string]func(orgID string) error{
 		"Template": func(orgID string) error { _, err := q.Template(t.Context(), orgID, template); return err },
-		"UpdateTemplatePatch": func(orgID string) error {
-			return q.UpdateTemplatePatch(t.Context(), orgID, template, TemplateUpdatePatch{Name: new("Renamed")})
-		},
-		"LockTemplateSchema": func(orgID string) error {
-			_, err := q.LockTemplateSchema(t.Context(), orgID, pool, template)
+		"UpdateTemplateContent": func(orgID string) error {
+			_, err := q.UpdateTemplateContent(t.Context(), orgID, template, new("Renamed"), nil, 0)
 			return err
 		},
-		"UpdateTemplateSchema": func(orgID string) error {
-			return q.UpdateTemplateSchema(t.Context(), orgID, pool, template, []models.Schema{{AttachmentID: uuid.NewString()}})
+		"SetTemplateCategory": func(orgID string) error { return q.SetTemplateCategory(t.Context(), orgID, template, new("legal")) },
+		"LockTemplateContent": func(orgID string) error {
+			_, err := q.LockTemplateContent(t.Context(), orgID, pool, template)
+			return err
+		},
+		"SaveTemplateContent": func(orgID string) error {
+			return q.SaveTemplateContent(t.Context(), orgID, pool, template, docform.Form{Version: docform.Version})
 		},
 		"CopyTemplate":           func(orgID string) error { _, err := q.CopyTemplate(t.Context(), orgID, template, "Copy"); return err },
 		"AddTemplateFavorite":    func(orgID string) error { return q.AddTemplateFavorite(t.Context(), orgID, template, user) },

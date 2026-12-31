@@ -20,7 +20,7 @@
   let { template, folderName, canCreate, onopen, onfavorite }: Props = $props();
 
   const signers = $derived(template.submitter_count ?? 0);
-  const sendHref = $derived(`/submissions?template=${template.id}`);
+  const sendHref = $derived(`/documents/new?template=${template.id}`);
 </script>
 
 <li draggable={canCreate} ondragstart={(event) => dragTemplate(event, template.id)}>

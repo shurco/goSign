@@ -52,7 +52,7 @@ func TestTransitions_Table(t *testing.T) {
 			return d.service.Remind(t.Context(), user1, doc.ID, []string{d.signer(doc, role).ID}, Meta{})
 		}},
 		{"UpdateSigner", func(doc *Document, role string) error {
-			return d.service.UpdateSigner(t.Context(), user1, d.signer(doc, role).ID, "Eve", "eve@example.com", Meta{})
+			return d.service.UpdateSigner(t.Context(), user1, d.signer(doc, role).ID, "Eve", "eve@example.com", "", Meta{})
 		}},
 		{"Open", func(doc *Document, role string) error {
 			return d.service.Open(t.Context(), d.token(doc, role), Meta{})
@@ -175,7 +175,7 @@ func TestTransitions_Overdue(t *testing.T) {
 		"Void":   func(doc *Document) error { return d.service.Void(t.Context(), user1, doc.ID, "reason", Meta{}) },
 		"Remind": func(doc *Document) error { return d.service.Remind(t.Context(), user1, doc.ID, nil, Meta{}) },
 		"UpdateSigner": func(doc *Document) error {
-			return d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, "Eve", "eve@example.com", Meta{})
+			return d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, "Eve", "eve@example.com", "", Meta{})
 		},
 		"Open":      func(doc *Document) error { return d.service.Open(t.Context(), d.token(doc, "ann"), Meta{}) },
 		"SaveDraft": func(doc *Document) error { return d.service.SaveDraft(t.Context(), d.token(doc, "ann"), nil) },
