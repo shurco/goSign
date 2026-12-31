@@ -1,7 +1,7 @@
 // The ways to put a field on a page. All of them end in one command with one field and one place.
 import { t } from "@/i18n/index.svelte";
 import { addFields } from "./commands/fields";
-import { addPlaces } from "./commands/places";
+import { addPlaces, pressedIndex } from "./commands/places";
 import { DEFAULT_CELLS, newField } from "./commands/factory";
 import type { Field, FieldType, Form, Place } from "./form";
 import {
@@ -64,9 +64,16 @@ export function createPlacing(editor: Editor, screen: Screen) {
     }
   }
 
-  /** A field of the usual size with its middle in the point. */
+  /** The size of the selected place if it is of the same type, else the usual one. */
+  function newSize(type: FieldType, ratio: number): { w: number; h: number } {
+    const chosen = editor.form.fields.find((field) => field.id === editor.selection.join() && field.type === type);
+    const own = chosen?.places[pressedIndex(chosen, screen.pressed)];
+    return own ? { w: own.w, h: own.h } : sizeOf(editor.form, type, ratio);
+  }
+
+  /** A field of that size with its middle in the point. */
   function drop(type: FieldType, page: PageTarget, point: Point, keep = false, fieldId?: string): void {
-    place(type, page.id, centered(point, sizeOf(editor.form, type, page.ratio)), keep, fieldId);
+    place(type, page.id, centered(point, newSize(type, page.ratio)), keep, fieldId);
   }
 
   /** The chosen type, or the field that waits for its place, with its middle in the point. */

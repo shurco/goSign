@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createPlacing } from "./placing";
 import { Screen } from "./screen.svelte";
 import { createEditor } from "./state.svelte";
-import { form } from "./testing";
+import { field, form, place } from "./testing";
 
 const page = { id: "p1", ratio: Math.SQRT2 };
 const at = { x: 0.5, y: 0.5 };
@@ -65,5 +65,30 @@ describe("placing", () => {
     placing.stroke(page, at, at);
     expect(editor.form.fields).toEqual([]);
     expect(editor.canUndo).toBe(false);
+  });
+});
+
+describe("the size of a new field", () => {
+  const sized = () =>
+    form([
+      field("small", "text", { places: [place({ w: 0.1, h: 0.02 })] }),
+      field("big", "text", { places: [place({ w: 0.4, h: 0.06 })] }),
+      field("box", "checkbox")
+    ]);
+  const sizeAfter = (selection: string[]) => {
+    const { editor, placing } = setup();
+    editor.reset(sized());
+    editor.select(selection);
+    placing.drop("text", page, at);
+    const [{ w, h }] = editor.form.fields.at(-1)!.places;
+    return { w, h };
+  };
+
+  it("is that of the selected field of the type", () => {
+    expect(sizeAfter(["small"])).toEqual({ w: 0.1, h: 0.02 });
+  });
+
+  it.each([[["box"]], [[]], [["small", "box"]]])("is that of the last one with %j selected", (selection) => {
+    expect(sizeAfter(selection)).toEqual({ w: 0.4, h: 0.06 });
   });
 });
