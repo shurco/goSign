@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Limits of the form of a template. MaxPages is also the limit of an upload, see internal/files.
@@ -12,6 +13,16 @@ const (
 	MaxPages  = 500
 	MaxFields = 500
 	MaxRoles  = 10
+)
+
+// Limits of one field of a template.
+const (
+	maxName       = 100      // characters
+	maxPlaces     = MaxPages // initials on every page
+	maxOptions    = 500
+	maxRules      = 20
+	maxConditions = 100 // of all the rules
+	maxCells      = 40
 )
 
 // Codes of the problems that only CheckShape finds.
@@ -22,6 +33,7 @@ const (
 	ProblemUnknownPage   = "unknown_page"
 	ProblemUnknownOption = "unknown_option"
 	ProblemInvalidPlace  = "invalid_place"
+	ProblemLongName      = "name_too_long"
 )
 
 // slack lets a place at the edge of a page through after the coordinates were rounded.
@@ -29,11 +41,11 @@ const slack = 1e-6
 
 // CheckShape returns what keeps a form from being stored in a template. Unlike Check, it lets through what an
 // author has not finished yet: a signer without fields, a choice without options, a field without a place. A
-// signature, initials and a stamp are never without a place.
+// signature, initials and a stamp are never without a place. A very wrong form gets only the first maxProblems.
 func (f Form) CheckShape() []Problem {
-	var problems []Problem
+	var problems problemList
 	add := func(code, format string, args ...any) {
-		problems = append(problems, Problem{Code: code, Message: fmt.Sprintf(format, args...)})
+		problems.add(Problem{Code: code, Message: fmt.Sprintf(format, short(args)...)})
 	}
 
 	if f.Version != Version {
@@ -47,6 +59,12 @@ func (f Form) CheckShape() []Problem {
 		if list.length > list.max {
 			add(ProblemTooMany, "The template has more than %d %s", list.max, list.name)
 		}
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+	for _, field := range f.Fields {
+		field.checkSize(&problems)
 	}
 	if len(problems) > 0 {
 		return problems
@@ -75,34 +93,57 @@ func (f Form) CheckShape() []Problem {
 	fields := make(map[string]Field, len(f.Fields))
 	for _, field := range f.Fields {
 		if _, repeated := fields[field.ID]; repeated && field.ID != "" {
-			problems = append(problems, field.problem(ProblemRepeatedField, "repeats the id of another field"))
+			problems.add(field.problem(ProblemRepeatedField, "repeats the id of another field"))
 		}
 		fields[field.ID] = field
 	}
 	deps := dependencies(fields)
 	for _, field := range f.Fields {
 		if field.ID == "" {
-			problems = append(problems, field.problem(ProblemNoID, "has no id"))
+			problems.add(field.problem(ProblemNoID, "has no id"))
 		}
 		if !slices.Contains(types, field.Type) {
-			problems = append(problems, field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
+			problems.add(field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
 		}
 		if !roles[field.RoleID] {
-			problems = append(problems, field.problem(ProblemUnknownRole, "belongs to no signer"))
+			problems.add(field.problem(ProblemUnknownRole, "belongs to no signer"))
 		}
-		problems = append(problems, field.checkPlaces(pages)...)
-		problems = append(problems, field.checkRegexp()...)
-		problems = append(problems, field.checkRuleWords()...)
-		problems = append(problems, checkRules(field, fields, deps, nil)...)
+		field.checkPlaces(pages, &problems)
+		field.checkRegexp(&problems)
+		field.checkWords(&problems)
+		checkRules(field, fields, deps, nil, &problems)
 	}
 	return problems
 }
 
+// checkSize finds what is too long in a field. The other checks take longer the more it has.
+func (f Field) checkSize(problems *problemList) {
+	if utf8.RuneCountInString(f.Name) > maxName {
+		problems.add(f.problem(ProblemLongName, "has a name of more than %d characters", maxName))
+	}
+	conditions := 0
+	for _, rule := range f.Rules {
+		conditions += len(rule.When)
+	}
+	for _, list := range []struct {
+		name        string
+		length, max int
+	}{
+		{"places", len(f.Places), maxPlaces},
+		{"options", len(f.Options), maxOptions},
+		{"rules", len(f.Rules), maxRules},
+		{"conditions", conditions, maxConditions},
+	} {
+		if list.length > list.max {
+			problems.add(f.problem(ProblemTooMany, "has more than %d %s", list.max, list.name))
+		}
+	}
+}
+
 // checkPlaces finds places and options that point at nothing.
-func (f Field) checkPlaces(pages map[string]bool) []Problem {
-	var problems []Problem
+func (f Field) checkPlaces(pages map[string]bool, problems *problemList) {
 	add := func(code, format string, args ...any) {
-		problems = append(problems, f.problem(code, format, args...))
+		problems.add(f.problem(code, format, args...))
 	}
 
 	options := map[string]bool{}
@@ -121,14 +162,16 @@ func (f Field) checkPlaces(pages map[string]bool) []Problem {
 		}
 		inside := place.X >= 0 && place.Y >= 0 && place.W > 0 && place.H > 0 &&
 			place.X+place.W <= 1+slack && place.Y+place.H <= 1+slack
-		if !inside || place.Cells < 0 {
+		if !inside {
 			add(ProblemInvalidPlace, "has a place outside its page")
+		}
+		if place.Cells < 0 || place.Cells > maxCells {
+			add(ProblemInvalidPlace, "has a place with more than %d cells, or less than none", maxCells)
 		}
 	}
 	if len(f.Places) == 0 && (f.IsSignature() || f.Type == TypeStamp) {
 		add(ProblemNoPlace, "has no place on a page")
 	}
-	return problems
 }
 
 // Tidy removes from the form of a template what a template does not keep there: its name is a column of its

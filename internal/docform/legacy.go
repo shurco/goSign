@@ -82,8 +82,10 @@ func toFormat(field Field) string {
 	if field.Type != TypeSignature && field.Type != TypeInitials {
 		return field.Look.Format
 	}
+	// The client chooses the order, and another order must not allow more. The lists of oldMethods are sorted.
+	used := slices.Compact(slices.Sorted(slices.Values(field.Look.Methods)))
 	for format, methods := range oldMethods {
-		if slices.Equal(methods, field.Look.Methods) {
+		if slices.Equal(methods, used) {
 			return format
 		}
 	}

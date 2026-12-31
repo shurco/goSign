@@ -2,6 +2,7 @@ package docform
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -53,4 +54,20 @@ func TestToTemplate_Field(t *testing.T) {
 		Logic: models.LogicAND, Action: models.ActionShow,
 		Conditions: []models.FieldCondition{{FieldID: "other", Operator: models.ConditionEquals, Value: "yes"}},
 	}, old.ConditionGroups[0])
+}
+
+// The order of the methods is the one of the client. Another order must not allow more methods.
+func TestToTemplate_Methods(t *testing.T) {
+	for want, methods := range map[string][]string{
+		"drawn_or_upload": {MethodUpload, MethodDrawn},
+		"drawn_or_typed":  {MethodTyped, MethodDrawn, MethodTyped},
+		"typed":           {MethodTyped, MethodTyped},
+		oldAnyMethod:      nil,
+	} {
+		field := placed("s", "r1", TypeSignature)
+		field.Look.Methods = slices.Clone(methods)
+
+		require.Equal(t, want, ToTemplate(testForm(field)).Fields[0].Preferences.Format, methods)
+		require.Equal(t, methods, field.Look.Methods, "the form stays as it was")
+	}
 }

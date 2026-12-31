@@ -1,6 +1,7 @@
 package docform
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -37,6 +38,17 @@ func TestCheckShape_Problems(t *testing.T) {
 	twice := placed("f", "r1", TypeRadio)
 	twice.Options = []Option{{ID: "o", Label: "A"}, {ID: "o", Label: "B"}}
 
+	cells := at(Place{PageID: "p1", W: 0.1, H: 0.1, Cells: maxCells + 1})
+	method := placed("f", "r1", TypeSignature)
+	method.Look.Methods = []string{MethodDrawn, "fax"}
+	long := placed("f", "r1", TypeText)
+	long.Name = strings.Repeat("я", maxName+1)
+	crowd := func(change func(*Field)) Form {
+		field := placed("f", "r1", TypeText)
+		change(&field)
+		return testForm(field)
+	}
+
 	for name, tt := range map[string]struct {
 		form Form
 		code string
@@ -66,6 +78,15 @@ func TestCheckShape_Problems(t *testing.T) {
 		"too many pages":    {with(func(f *Form) { f.Pages = make([]Page, MaxPages+1) }), ProblemTooMany},
 		"too many fields":   {with(func(f *Form) { f.Fields = make([]Field, MaxFields+1) }), ProblemTooMany},
 		"too many signers":  {with(func(f *Form) { f.Roles = make([]Role, MaxRoles+1) }), ProblemTooMany},
+		"too many places":   {crowd(func(f *Field) { f.Places = make([]Place, maxPlaces+1) }), ProblemTooMany},
+		"too many options":  {crowd(func(f *Field) { f.Options = make([]Option, maxOptions+1) }), ProblemTooMany},
+		"too many rules":    {crowd(func(f *Field) { f.Rules = make([]Rule, maxRules+1) }), ProblemTooMany},
+		"too many conditions": {crowd(func(f *Field) {
+			f.Rules = []Rule{{When: make([]Condition, maxConditions)}, {When: make([]Condition, 1)}}
+		}), ProblemTooMany},
+		"long name":      {testForm(long), ProblemLongName},
+		"too many cells": {cells, ProblemInvalidPlace},
+		"method":         {testForm(method), ProblemUnknownMethod},
 	} {
 		t.Run(name, func(t *testing.T) {
 			problems := tt.form.CheckShape()
