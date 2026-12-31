@@ -177,13 +177,18 @@ func (f Finished) Serve(c fiber.Ctx, store *files.Store) error {
 	}
 	ctx, cancel := context.WithTimeout(c.Context(), readLimit)
 	defer cancel()
-	data, file, err := store.Open(ctx, f.orgID, f.fileID)
+	data, _, err := store.Open(ctx, f.orgID, f.fileID)
 	if err != nil {
 		return err
 	}
+	return ServePDF(c, data, f.title)
+}
+
+// ServePDF answers with a PDF that is a download with the title of the document as its name.
+func ServePDF(c fiber.Ctx, data []byte, title string) error {
 	// A slash in the name of a file would be a folder.
-	name := strings.NewReplacer("/", "_", `\`, "_").Replace(cmp.Or(f.title, "document"))
+	name := strings.NewReplacer("/", "_", `\`, "_").Replace(cmp.Or(title, "document"))
 	// A PDF is packed already, and packing it again would need its size in memory once more.
 	c.Append(fiber.HeaderCacheControl, "no-transform")
-	return files.Serve(c, data, file, name+".pdf")
+	return files.Serve(c, data, files.File{MIME: "application/pdf"}, name+".pdf")
 }

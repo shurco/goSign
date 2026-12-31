@@ -60,7 +60,7 @@ func (b *Sealer) Seal(ctx context.Context, docID string) error {
 	if err != nil {
 		return err
 	}
-	pages, err := b.pages(ctx, evidence.Document.OrganizationID, evidence.Form)
+	pages, err := readPages(ctx, b.store, evidence.Document.OrganizationID, evidence.Form)
 	if err != nil {
 		return err
 	}
@@ -83,12 +83,25 @@ func (b *Sealer) Seal(ctx context.Context, docID string) error {
 	return b.publish(ctx, evidence.Document, sealed, facts)
 }
 
-// pages reads the files of the pages by the id of the page. The hash in the form decides, because the
+// Document is the pages of the form in their order, without answers and signatures. All of it is in memory.
+func Document(ctx context.Context, store *files.Store, e *engine.Engine, orgID string, form docform.Form) ([]byte, error) {
+	pages, err := readPages(ctx, store, orgID, form)
+	if err != nil {
+		return nil, err
+	}
+	inOrder := make([][]byte, len(form.Pages))
+	for i, p := range form.Pages {
+		inOrder[i] = pages[p.ID]
+	}
+	return page.Append(ctx, e, inOrder...)
+}
+
+// readPages reads the files of the pages by the id of the page. The hash in the form decides, because the
 // signers have signed the form: a file could have been changed together with its row.
-func (b *Sealer) pages(ctx context.Context, orgID string, form docform.Form) (map[string][]byte, error) {
+func readPages(ctx context.Context, store *files.Store, orgID string, form docform.Form) (map[string][]byte, error) {
 	pages := make(map[string][]byte, len(form.Pages))
 	for _, p := range form.Pages {
-		data, _, err := b.store.Open(ctx, orgID, p.FileID)
+		data, _, err := store.Open(ctx, orgID, p.FileID)
 		if errors.Is(err, files.ErrCorrupted) {
 			return nil, fmt.Errorf("%w: %w", errPageChanged, err)
 		}

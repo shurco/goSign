@@ -92,3 +92,21 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 	}
 	return view, nil
 }
+
+// Unsigned is what the download of a document before signing needs.
+type Unsigned struct {
+	OrganizationID, Title string
+	Form                  docform.Form
+}
+
+// Unsigned reads the document for the signer with this token. Only in their turn, when View has the pages.
+func (s *Service) Unsigned(ctx context.Context, token string) (*Unsigned, error) {
+	doc, signer, err := readByToken(ctx, s.pool, token, "")
+	if err != nil {
+		return nil, err
+	}
+	if err := doc.checkTurn(signer, s.opts.Now()); err != nil {
+		return nil, err
+	}
+	return &Unsigned{OrganizationID: doc.OrganizationID, Title: doc.Title, Form: *doc.Form}, nil
+}

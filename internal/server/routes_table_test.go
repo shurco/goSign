@@ -192,6 +192,7 @@ var publicRoutes = map[string]string{
 	"POST /v1/sign/{token}/decline":         "a signer has no account, the token is the proof",
 	"GET /v1/sign/{token}/file":             "a signer has no account, the token is the proof",
 	"POST /v1/sign/{token}/files":           "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}/document":         "a signer has no account, the token is the proof",
 	"GET /embed/{slug}":                     "the signing page inside a customer's site",
 	"GET /embed/{slug}/config":              "the signing page inside a customer's site",
 }

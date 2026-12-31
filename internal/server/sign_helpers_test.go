@@ -19,6 +19,7 @@ var signRoutes = []signRoute{
 	{http.MethodPost, "/complete", `{"values":{},"consent":{"version":"x","locale":"en"}}`},
 	{http.MethodPost, "/decline", `{"reason":"no"}`},
 	{http.MethodGet, "/file", ""},
+	{http.MethodGet, "/document", ""},
 }
 
 // signer sends a request of the signer with the token. No cache may keep the answer, whatever it is.

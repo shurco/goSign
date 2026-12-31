@@ -6,6 +6,7 @@ import (
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/geolocation"
+	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -25,11 +26,17 @@ type SignHandler struct {
 	service *signing.Service
 	files   *files.Store
 	geo     GeoLocator
+	engine  *engine.Engine
+	places  chan struct{} // taken by the requests for the document that are here
+	turn    chan struct{} // taken by whoever has a large file in memory
 }
 
-// NewSignHandler creates the handler.
-func NewSignHandler(service *signing.Service, files *files.Store, geo GeoLocator) *SignHandler {
-	return &SignHandler{service: service, files: files, geo: geo}
+// NewSignHandler creates the handler. turn has room for one: whoever has it may have a large file in memory.
+func NewSignHandler(service *signing.Service, files *files.Store, geo GeoLocator, e *engine.Engine, turn chan struct{}) *SignHandler {
+	return &SignHandler{
+		service: service, files: files, geo: geo,
+		engine: e, places: make(chan struct{}, documentPlaces), turn: turn,
+	}
 }
 
 // KeepPrivate keeps the pages of a signer out of every cache, and their address out of the requests
@@ -261,4 +268,5 @@ func (h *SignHandler) RegisterRoutes(router fiber.Router) {
 	router.Post("/:token/decline", h.Decline)
 	router.Get("/:token/file", h.File)
 	router.Post("/:token/files", h.Attach)
+	router.Get("/:token/document", h.Document)
 }
