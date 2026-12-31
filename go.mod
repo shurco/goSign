@@ -87,3 +87,7 @@ replace github.com/go-ini/ini => gopkg.in/ini.v1 v1.67.1
 // Our copy of version 0.8.0 with limits for the work that a file can ask for. Without them a small
 // file keeps a processor busy for years. A new version has to be copied too, a new number is not enough.
 replace software.sslmate.com/src/go-pkcs12 => ./third_party/go-pkcs12
+
+// A copy that also takes an RSA signature whose DigestInfo has no NULL parameters, as some national
+// signing services write it, and that exports BER2DER. A new version has to be copied too.
+replace github.com/digitorus/pkcs7 => ./third_party/pkcs7

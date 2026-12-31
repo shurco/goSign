@@ -36,6 +36,7 @@ them in `/usr/share/licenses/gosign/third-party/`.
 | [wazero](https://github.com/tetratelabs/wazero) | 1.12.0 | Apache-2.0 | `licenses/wazero.txt`, `licenses/wazero-NOTICE.txt` |
 | [pdfsign](https://github.com/digitorus/pdfsign) | 1.0.1 | BSD-2-Clause | `licenses/pdfsign.txt` |
 | [go-pkcs12](https://github.com/SSLMate/go-pkcs12) | 0.8.0, changed | BSD-3-Clause | `licenses/go-pkcs12.txt` |
+| [pkcs7](https://github.com/digitorus/pkcs7) | d678ea5ea03f, changed | MIT | `licenses/pkcs7.txt` |
 
 PDFium is a WebAssembly file that comes with go-pdfium, built from
 https://github.com/jerbob92/pdfium-binaries (branch `wasm-standalone`). It contains further
@@ -67,6 +68,15 @@ Source: https://github.com/SSLMate/go-pkcs12, version 0.8.0, BSD-3-Clause, the t
 The copy is in `third_party/go-pkcs12/`. It differs from the original in two limits for files
 that it reads: `limits.go` for the iterations of the key derivation and `rsa.go` for the size
 of an RSA key, with the calls and tests that belong to them.
+
+## pkcs7, changed copy
+
+Source: https://github.com/digitorus/pkcs7, version v0.0.0-20260914070511-d678ea5ea03f, MIT, the
+text is in `third_party/pkcs7/LICENSE` and in `licenses/pkcs7.txt`.
+
+The copy is in `third_party/pkcs7/`, without the `.github` directory. It differs from the
+original in two points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
+parameters, with the two calls in `verify.go`, and `ber.go` exports `BER2DER`.
 
 ## Tabler Icons
 
