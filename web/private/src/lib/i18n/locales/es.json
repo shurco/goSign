@@ -56,7 +56,18 @@
     "expired": "Expirado",
     "cancelled": "Cancelado"
   },
-  "shell": {},
+  "shell": {
+    "skip": "Ir al contenido",
+    "sections": "Secciones",
+    "documents": "Documentos",
+    "templates": "Plantillas",
+    "verify": "Verificar PDF",
+    "verifyShort": "Verificar",
+    "settings": "Configuración",
+    "send": "Enviar",
+    "sendDocument": "Enviar documento",
+    "organization": "Organización: {name}. Cambiar"
+  },
   "auth": {
     "signin": "Iniciar sesión",
     "signup": "Registrarse",

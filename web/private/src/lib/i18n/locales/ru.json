@@ -56,7 +56,18 @@
     "expired": "Истекло",
     "cancelled": "Отменено"
   },
-  "shell": {},
+  "shell": {
+    "skip": "К содержимому",
+    "sections": "Разделы",
+    "documents": "Документы",
+    "templates": "Шаблоны",
+    "verify": "Проверить PDF",
+    "verifyShort": "Проверить",
+    "settings": "Настройки",
+    "send": "Отправить",
+    "sendDocument": "Отправить документ",
+    "organization": "Организация: {name}. Сменить"
+  },
   "auth": {
     "signin": "Войти",
     "signup": "Регистрация",

@@ -4,6 +4,7 @@
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
   import { openInvitation, pageAfterSignIn } from "@/utils/invitation";
+  import { safeRedirect } from "@/utils/guards";
   import Button from "@/components/ui/Button.svelte";
   import SvgIcon from "@/components/SvgIcon.svelte";
 
@@ -56,7 +57,7 @@
       }
 
       // Redirect to the redirect query parameter if present, to the open invitation or to the dashboard
-      goto(page.url.searchParams.get("redirect") || pageAfterSignIn());
+      goto(safeRedirect(page.url.searchParams.get("redirect")) ?? pageAfterSignIn());
     } catch (err) {
       error = err instanceof Error ? err.message : "An error occurred";
     } finally {
