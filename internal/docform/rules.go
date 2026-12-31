@@ -59,6 +59,9 @@ func (e evaluation) answerOf(id string) any {
 	if text, ok := e.values[id].(string); ok && trim(text) == "" {
 		return ""
 	}
+	if file, ok := AttachmentOf(e.values[id]); ok { // a rule about a file looks at its name
+		return file.Name
+	}
 	return e.values[id]
 }
 

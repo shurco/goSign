@@ -1,4 +1,6 @@
 [
+  {"name": "file: equals its name", "required": false, "rules": [{"action": "require", "match": "all", "when": [{"field_id": "a", "op": "equals", "value": "deed.pdf"}]}], "values": {"a": {"file_id": "f", "name": "deed.pdf"}}, "state": {"visible": true, "required": true, "disabled": false}},
+  {"name": "file: its name contains", "required": false, "rules": [{"action": "require", "match": "all", "when": [{"field_id": "a", "op": "contains", "value": ".pdf"}]}], "values": {"a": {"file_id": "f", "name": "deed.pdf"}}, "state": {"visible": true, "required": true, "disabled": false}},
   {"name": "equals: same text", "required": false, "rules": [{"action": "require", "match": "all", "when": [{"field_id": "a", "op": "equals", "value": "yes"}]}], "values": {"a": "yes"}, "state": {"visible": true, "required": true, "disabled": false}},
   {"name": "equals: other text", "required": false, "rules": [{"action": "require", "match": "all", "when": [{"field_id": "a", "op": "equals", "value": "no"}]}], "values": {"a": "yes"}, "state": {"visible": true, "required": false, "disabled": false}},
   {"name": "equals: letter case counts", "required": false, "rules": [{"action": "require", "match": "all", "when": [{"field_id": "a", "op": "equals", "value": "yes"}]}], "values": {"a": "Yes"}, "state": {"visible": true, "required": false, "disabled": false}},
