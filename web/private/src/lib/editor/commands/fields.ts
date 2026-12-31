@@ -85,7 +85,8 @@ function retypedPlaces(places: Place[], type: FieldType): Place[] {
   return places.map(({ option_id, cells, ...place }) => ({
     ...place,
     ...(hasOptions(type) && option_id ? { option_id } : {}),
-    ...(type === "cells" ? { cells: cells ?? DEFAULT_CELLS } : {})
+    // The server writes 0 for a place without cells
+    ...(type === "cells" ? { cells: cells || DEFAULT_CELLS } : {})
   }));
 }
 
