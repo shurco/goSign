@@ -53,7 +53,7 @@ func (a accessApp) assertJob(t *testing.T, step string, want job) {
 
 // The web app must not say that a link is on its way when the server has put none into the queue.
 func TestAuthMail_UnverifiedSignIn(t *testing.T) {
-	testutil.UseRedis(t)
+	testutil.NewTestRedis(t)
 	app := newAccessApp(t) // without email settings
 	app.exec(t, `UPDATE "user" SET email_verified = false WHERE id = $1`, testutil.User2.ID)
 	signIn := func() answer { return app.trySignIn(t, testutil.User2.Email, "user234", "") }
