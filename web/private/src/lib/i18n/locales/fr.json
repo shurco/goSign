@@ -1169,7 +1169,8 @@
     "menu": {
       "open": "Menu",
       "title": "Menu",
-      "language": "Langue"
+      "language": "Langue",
+      "decline": "Refuser de signer"
     },
     "yes": "Oui",
     "no": "Non",
@@ -1224,7 +1225,9 @@
         "one": "Remplissez {count} case",
         "many": "Remplissez les {count} cases",
         "other": "Remplissez les {count} cases"
-      }
+      },
+      "rejected": "Le serveur n’a pas accepté cette réponse. Vérifiez-la.",
+      "tooLarge": "Les images sont trop lourdes au total. Réduisez l’une d’elles."
     },
     "signature": {
       "way": "Comment signer",
@@ -1238,6 +1241,60 @@
       "dot": "Un point ne suffit pas, signez",
       "short": "La signature est courte. Vous pouvez signer à nouveau",
       "useAnyway": "Utiliser cette signature"
+    },
+    "failed": "Impossible d’ouvrir le document",
+    "tryAgain": "Réessayer",
+    "review": {
+      "title": "Tout est correct ?",
+      "signature": "Signature",
+      "sign": "Signer le document",
+      "tick": "Pour signer, cochez la case ci-dessus",
+      "consentChanged": "Le texte du consentement a changé. Relisez-le.",
+      "uploading": "Attendez la fin de l’envoi du fichier",
+      "restart": "Recommencer",
+      "restartTitle": "Recommencer ?",
+      "restartText": "Vos réponses et signatures seront effacées."
+    },
+    "decline": {
+      "title": "Vous ne signerez pas ?",
+      "consequence": "{sender} recevra votre réponse. Les autres signataires ne pourront plus signer ce document.",
+      "reason": "Motif",
+      "example": "Par exemple : une erreur dans le montant",
+      "return": "Revenir",
+      "confirm": "Refuser"
+    },
+    "end": {
+      "getPdf": "Récupérer le PDF",
+      "preparing": "Préparation du PDF",
+      "checkAgain": "Vérifier à nouveau",
+      "signatureId": "ID de la signature",
+      "document": "Document",
+      "sender": "Expéditeur",
+      "verify": "Vérifier l’authenticité",
+      "reload": "Actualiser la page",
+      "signedAt": "Signé le {time}.",
+      "next": "C’est maintenant à {name} de signer.",
+      "mail": "Nous enverrons le PDF final à {email}.",
+      "keepLink": "Conservez ce lien : le PDF final sera disponible ici.",
+      "doneTitle": "C’est fait !",
+      "allTitle": "Tout le monde a signé",
+      "alreadyTitle": "Vous avez déjà signé",
+      "allSigned": "Toutes les signatures sont là.",
+      "waitOthers": "Le PDF final sera disponible après la dernière signature.",
+      "declinedMineTitle": "Vous avez refusé",
+      "senderTold": "L’expéditeur a été informé.",
+      "reasonSent": "L’expéditeur a reçu le motif : {reason}.",
+      "noReason": "non précisé",
+      "declinedTitle": "La signature a été refusée",
+      "declinedBody": "Un autre signataire a refusé, le document ne peut plus être signé. En cas de question, contactez l’expéditeur.",
+      "turnTitle": "Ce n’est pas encore votre tour",
+      "turnBody": "D’autres signent d’abord. Rouvrez ce lien plus tard ou attendez un e-mail.",
+      "expiredTitle": "Le délai est écoulé",
+      "expiredBody": "Ce document ne peut plus être signé. Demandez-en un nouveau à l’expéditeur.",
+      "voidedTitle": "Document annulé",
+      "voidedBody": "L’expéditeur a annulé la signature. Vous n’avez rien à faire. Si cela vous surprend, contactez l’expéditeur.",
+      "notFoundTitle": "Lien introuvable",
+      "notFoundBody": "Vérifiez que l’adresse a été copiée en entier. Sinon, demandez un nouveau lien à la personne qui vous l’a envoyé."
     }
   }
 }

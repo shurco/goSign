@@ -19,6 +19,12 @@
     replaceState("", { portal: { ...page.state.portal!, over: "document" } });
   }
 
+  const open = $derived(portal.data?.form && portal.data.me.state !== "signed" && portal.data.me.state !== "declined");
+
+  function decline(): void {
+    replaceState("", { portal: { ...page.state.portal!, over: "decline" } });
+  }
+
   function choose(event: Event & { currentTarget: HTMLSelectElement }): void {
     const locale = event.currentTarget.value as Locale;
     keepLocale(portal.token, locale);
@@ -36,6 +42,9 @@
       <Button kind="link" onclick={read}>{t("portal.document.read")}</Button>
     {/if}
     <DraftLink {portal} />
+    {#if open}
+      <Button kind="link" onclick={decline}>{t("portal.menu.decline")}</Button>
+    {/if}
     <label for={id}>{t("portal.menu.language")}</label>
     <select {id} value={getLocale()} onchange={choose}>
       {#each Object.entries(SUPPORTED_LOCALES) as [value, name] (value)}

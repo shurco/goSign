@@ -3,14 +3,18 @@
   import { onMount, untrack } from "svelte";
   import { page } from "$app/state";
   import { getLocale, showLocale, t } from "@/i18n/index.svelte";
-  import { errorText } from "@/services/api-errors";
-  import { ApiError } from "@/services/api";
   import Band from "@/ui/Band.svelte";
+  import Decline from "./Decline.svelte";
+  import Ending from "./Ending.svelte";
+  import { endingOf } from "./endings";
+  import Failure from "./Failure.svelte";
+  import Review from "./Review.svelte";
   import Button from "@/ui/Button.svelte";
   import DocumentScreen from "./DocumentScreen.svelte";
   import { createEvents, type PortalEvent } from "./events";
   import Identify from "./Identify.svelte";
   import Intro from "./Intro.svelte";
+  import { codeOf } from "./requests";
   import { PortalState } from "./state.svelte";
   import PortalMenu from "./PortalMenu.svelte";
   import Question from "./Question.svelte";
@@ -19,7 +23,19 @@
 
   const portal = untrack(() => new PortalState(token, createEvents(onevent)));
   const data = $derived(portal.data);
-  const sender = $derived(data?.sender.name || data?.sender.organization || "");
+  const sender = $derived(data?.sender.name || data?.sender.organization || "goSign");
+  const ending = $derived.by(() => {
+    if (portal.failure) {
+      return codeOf(portal.failure) === "not_found" ? ("not_found" as const) : null;
+    }
+    return data ? endingOf(data) : null;
+  });
+
+  $effect(() => {
+    if (ending === "expired") {
+      untrack(() => portal.events.expired());
+    }
+  });
 
   onMount(() => {
     const before = getLocale();
@@ -38,7 +54,7 @@
 {#snippet menu()}
   <Button
     kind="link"
-    onclick={() => portal.go({ ...page.state.portal, step: portal.step?.key ?? "intro", over: "menu" })}
+    onclick={() => portal.go({ ...page.state.portal, step: portal.step?.key ?? "end", over: "menu" })}
   >
     {t("portal.menu.open")}
   </Button>
@@ -48,22 +64,26 @@
   <Band tone="yellow" role="status">{t("portal.offline")}</Band>
 {/if}
 
-{#if portal.failure}
-  <main class="ui">
-    <p role="alert">{errorText(new ApiError(0, "", portal.failure))}</p>
-  </main>
+{#if page.state.portal?.over === "menu"}
+  <PortalMenu {portal} {sender} />
+{:else if ending}
+  <Ending {portal} {ending} {sender} {menu} />
+{:else if portal.failure}
+  <Failure {portal} {sender} {menu} />
 {:else if !data || !portal.step}
   <main class="ui" aria-busy="true">{t("common.loading")}</main>
-{:else if page.state.portal?.over === "menu"}
-  <PortalMenu {portal} {sender} />
 {:else if page.state.portal?.over === "document"}
   <DocumentScreen {portal} {sender} {menu} />
+{:else if page.state.portal?.over === "decline"}
+  <Decline {portal} {sender} {menu} />
 {:else if portal.step.kind === "identify"}
   <Identify {portal} {sender} {menu} />
 {:else if portal.step.kind === "question"}
   {#key portal.step.key}
     <Question {portal} field={portal.step.field} {sender} {menu} />
   {/key}
+{:else if portal.step.kind === "review"}
+  <Review {portal} {sender} {menu} />
 {:else}
   <Intro {portal} {sender} {menu} />
 {/if}
