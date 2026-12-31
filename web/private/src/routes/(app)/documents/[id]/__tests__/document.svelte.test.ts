@@ -90,7 +90,8 @@ async function open(served: Served = {}): Promise<void> {
   await settle();
 }
 
-const actions = () => [...document.querySelectorAll(".actions > .button")].map((found) => found.textContent!.trim());
+const actions = () =>
+  [...document.querySelectorAll(".bar > .actions > .button")].map((found) => found.textContent!.trim());
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find((found) => found.textContent?.trim() === text)!;
 const reads = () => apiGet.mock.calls.filter(([path]) => path === "/documents/d1").length;
