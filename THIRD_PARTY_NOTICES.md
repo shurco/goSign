@@ -23,6 +23,24 @@ License: SIL Open Font License 1.1. The full text is in `LICENSE-LiberationSans.
 next to the font files. The fonts are built into the server and the worker, and both images
 carry this text in `/usr/share/licenses/gosign/`.
 
+## Fonts of the web app
+
+Files: `web/private/src/lib/assets/fonts/`. License of all three: SIL Open Font License 1.1, the
+texts are the `OFL-*.txt` files next to the fonts. The web app serves the fonts itself, and its
+image carries these texts in `/usr/share/licenses/gosign/`.
+
+| Font | Files | Source |
+| --- | --- | --- |
+| [Golos Text](https://github.com/googlefonts/golos-text) | `golos-text-*.woff2`: Latin, extended Latin, Cyrillic, unmodified | npm package `@fontsource-variable/golos-text` 6.0.1 |
+| [Sofia Sans Extra Condensed](https://github.com/lettersoup/Sofia-Sans) | `sofia-sans-extra-condensed-*.woff2`: the same three sets, unmodified | npm package `@fontsource-variable/sofia-sans-extra-condensed` 6.0.1 |
+| Marck Script | `marck-script.woff2`: the whole font, only compressed to WOFF2 | `ofl/marckscript/MarckScript-Regular.ttf` of https://github.com/google/fonts at `90abd17b4f97671435798b6147b698aa9087612f` |
+
+"Marck Script" is a Reserved Font Name: do not replace the file with a subset under this name.
+
+- SHA-256 of `golos-text-6.0.1.tgz`: `570bf7b6c6ed6f5a87002bee6d03de752b0331040145b7c16b6bd32e6b6e6de0`
+- SHA-256 of `sofia-sans-extra-condensed-6.0.1.tgz`: `8e595db0cfb4de34b75a8714cd9fc800686d4036700a6f7a12ac41c72b26c1cd`
+- SHA-256 of `MarckScript-Regular.ttf`: `504de8cc6f919163bc9afb67b9bc208d258230c5e8d00cb82ec52474f9fafc3b`
+
 ## PDF libraries in the programs
 
 The server and the worker have these libraries compiled into them. The license texts are in

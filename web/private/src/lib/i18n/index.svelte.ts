@@ -72,9 +72,6 @@ export function setLocale(locale: Locale): void {
   if (typeof localStorage !== "undefined") {
     localStorage.setItem("locale", locale);
   }
-  if (typeof document !== "undefined") {
-    document.documentElement.setAttribute("lang", locale);
-  }
 }
 
 function resolveKey(tree: MessageTree | undefined, key: string): string | undefined {

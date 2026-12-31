@@ -1,0 +1,153 @@
+@import "./tokens.css";
+
+/* Latin, extended Latin and Cyrillic. Sources and licenses: THIRD_PARTY_NOTICES.md */
+@font-face {
+  font-family: "Golos Text";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/golos-text-latin.woff2") format("woff2");
+  unicode-range:
+    U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+2009, U+2013-2014, U+2018-201A,
+    U+201C-201E, U+2022, U+2026, U+202F, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: "Golos Text";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/golos-text-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+100-107, U+10A-113, U+116-11B, U+11E-123, U+126-127, U+12A-12B, U+12E-130, U+132-133, U+136-137, U+139-13E,
+    U+141-148, U+14A-14D, U+150-151, U+154-15B, U+15E-161, U+164-165, U+16A-17E, U+192, U+218-21B, U+237, U+2C7,
+    U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+20B4, U+20B8, U+20BD;
+}
+@font-face {
+  font-family: "Golos Text";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/golos-text-cyrillic.woff2") format("woff2");
+  unicode-range: U+301, U+401-40C, U+40E-44F, U+451-45C, U+45E-45F, U+490-491, U+2116;
+}
+
+@font-face {
+  font-family: "Sofia Sans Extra Condensed";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("../assets/fonts/sofia-sans-extra-condensed-latin.woff2") format("woff2");
+  unicode-range:
+    U+20-7E, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: "Sofia Sans Extra Condensed";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("../assets/fonts/sofia-sans-extra-condensed-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+100-107, U+10A-113, U+116-11B, U+11E-123, U+126-127, U+12A-12B, U+12E-130, U+132-133, U+136-13E, U+141-148,
+    U+14A-14D, U+150-151, U+154-15B, U+15E-167, U+16A-16B, U+16E-17E, U+192, U+218-21B, U+237, U+2C7, U+1E80-1E85,
+    U+1E9E, U+1EF2-1EF3;
+}
+@font-face {
+  font-family: "Sofia Sans Extra Condensed";
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("../assets/fonts/sofia-sans-extra-condensed-cyrillic.woff2") format("woff2");
+  unicode-range: U+301, U+400-45F, U+490-491, U+2116;
+}
+
+/* The whole font in one file: its reserved name does not allow a subset */
+@font-face {
+  font-family: "Marck Script";
+  font-display: swap;
+  src: url("../assets/fonts/marck-script.woff2") format("woff2");
+}
+
+/*
+ * Stand-ins until the fonts arrive: Arial (or its metric twins) stretched to the average letter
+ * width of English and Russian text, with the line metrics of the real font.
+ */
+@font-face {
+  font-family: "Golos Text Fallback";
+  font-weight: 400 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 107%;
+  ascent-override: 91%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Golos Text Fallback";
+  font-weight: 600 700;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Roboto Bold");
+  size-adjust: 100%;
+  ascent-override: 98%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sofia Sans Fallback";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Roboto Bold");
+  size-adjust: 61%;
+  ascent-override: 147%;
+  descent-override: 49%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Sofia Sans Fallback";
+  font-weight: 800;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Roboto Bold");
+  size-adjust: 65%;
+  ascent-override: 139%;
+  descent-override: 46%;
+  line-gap-override: 0%;
+}
+
+/*
+ * Element defaults of the new screens, under an element with the class `ui`.
+ * Old screens keep lib/assets until they are replaced. The layer is the one of the old
+ * defaults: these win because they come later, and any class still wins over both.
+ */
+@layer base {
+  :root {
+    /* There is no dark theme: keep native controls light under a dark system scheme */
+    color-scheme: light;
+  }
+
+  .ui {
+    font: 400 15px/1.4 var(--font-text);
+    color: var(--text);
+    background: var(--paper);
+  }
+
+  :where(.ui) :is(h1, h2, h3) {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -0.012em;
+    color: inherit;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.ui) a,
+  :where(.ui) a:hover {
+    color: inherit;
+  }
+
+  :where(.ui) :focus-visible {
+    outline: 3px solid var(--on-band);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
