@@ -31,5 +31,8 @@ export function answerText(field: Field, value: unknown): string {
   if (field.type === "date") {
     return formatDate(text, field.look.format);
   }
-  return field.type === "number" ? formatNumber(text, field.look.format) : text;
+  // The PDF prints a value of the author as it is stored: with a comma it reads no number. The signer's own
+  // number is sent with a point, see sendValues.
+  const stored = field.read_only && text.includes(",");
+  return field.type === "number" && !stored ? formatNumber(text, field.look.format) : text;
 }
