@@ -22,7 +22,7 @@
 Текст задания:
 
 ```
-Ты исполнитель редактора. Рабочий каталог: /Users/shurco/Work/Projects/_startups_/goSign-clean/editor (копия репозитория без истории). Папка брифа: /Users/shurco/Work/Projects/_startups_/goSign-clean/editor-brief.
+Ты исполнитель редактора. Рабочий каталог: <projects>/goSign-clean/editor (копия репозитория без истории). Папка брифа: <projects>/goSign-clean/editor-brief.
 Сначала прочитай rules.md, затем specification.md, contract.md, lib-ui.md и картинки screens/ из папки брифа. Не выходи за пределы копии и папки брифа.
 Выполни задачи 2B-2 … 2B-10 по rules.md. Результат: коммиты в копии и report.md в папке брифа.
 ```
@@ -204,7 +204,7 @@
 - Задание передал координатор через оркестрацию Orca. Текст задания:
 
 ```
-Ты исполнитель, задача: вернуть потерянные функции (редактор). Рабочий каталог: /Users/shurco/Work/Projects/_startups_/goSign-clean/editor (копия репозитория без истории). Папка брифа: /Users/shurco/Work/Projects/_startups_/goSign-clean/editor-brief.
+Ты исполнитель, задача: вернуть потерянные функции (редактор). Рабочий каталог: <projects>/goSign-clean/editor (копия репозитория без истории). Папка брифа: <projects>/goSign-clean/editor-brief.
 Сначала прочитай rules.md, раздел 0 specification.md и restore.md из папки брифа. Не выходи за пределы копии и папки брифа. Код редактор уже есть в копии, дополни его всеми функциями из restore.md, один коммит на функцию или на близкую группу, по rules.md. Отчёт напиши в report-restore.md в папке брифа.
 ```
 

@@ -22,7 +22,7 @@
 Текст задания:
 
 ```
-Ты исполнитель страницы подписания. Рабочий каталог: /Users/shurco/Work/Projects/_startups_/goSign-clean/portal (копия репозитория без истории). Папка брифа: /Users/shurco/Work/Projects/_startups_/goSign-clean/portal-brief.
+Ты исполнитель страницы подписания. Рабочий каталог: <projects>/goSign-clean/portal (копия репозитория без истории). Папка брифа: <projects>/goSign-clean/portal-brief.
 Сначала прочитай rules.md, затем specification.md, server.md, contract.md, lib-ui.md и картинки screens/ из папки брифа. Не выходи за пределы копии и папки брифа.
 Выполни задачи 2C-4 … 2C-8 по rules.md. Результат: коммиты в копии и report.md в папке брифа.
 ```
