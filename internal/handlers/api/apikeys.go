@@ -80,8 +80,9 @@ func (h *APIKeyHandler) Create(c fiber.Ctx) error {
 	var expiresAt *time.Time
 	if req.ExpiresAt != nil {
 		t := time.Unix(*req.ExpiresAt, 0)
-		if !t.After(time.Now()) {
-			return fiber.NewError(fiber.StatusBadRequest, "expires_at is in the past")
+		// A year above 9999 cannot be written as JSON: the list of keys would fail
+		if !t.After(time.Now()) || t.Year() > 9999 {
+			return fiber.NewError(fiber.StatusBadRequest, "expires_at is in the past or after the year 9999")
 		}
 		expiresAt = &t
 	}

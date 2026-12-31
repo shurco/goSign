@@ -1057,6 +1057,7 @@
     "keyExpires": "Valida fino al",
     "keyExpiresHint": "Vuoto: senza scadenza.",
     "keyExpiresPast": "Scegli oggi o un giorno successivo.",
+    "keyExpiresInvalid": "Scegli un anno di quattro cifre.",
     "noKeys": "Ancora nessuna chiave.",
     "keyActive": "Attiva",
     "keyDisabled": "Disattivata",
@@ -1068,7 +1069,7 @@
     "keyTitle": "Copia la chiave adesso",
     "keyText": "Non la mostreremo più.",
     "keyDone": "Chiave salvata",
-    "keyDeleted": "Chiave eliminata. Le richieste che la usano non funzionano più.",
+    "keyDeleted": "Chiave eliminata. Tra pochi secondi le richieste che la usano non funzioneranno più.",
     "templates": {
       "base": "Modello base",
       "invitation": "Invito",

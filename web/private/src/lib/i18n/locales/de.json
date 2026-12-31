@@ -1048,6 +1048,7 @@
     "keyExpires": "Gültig bis",
     "keyExpiresHint": "Leer: ohne Ablauf.",
     "keyExpiresPast": "Wählen Sie heute oder einen späteren Tag.",
+    "keyExpiresInvalid": "Wählen Sie ein Jahr mit vier Ziffern.",
     "noKeys": "Noch keine Schlüssel.",
     "keyActive": "Aktiv",
     "keyDisabled": "Deaktiviert",
@@ -1059,7 +1060,7 @@
     "keyTitle": "Kopieren Sie den Schlüssel jetzt",
     "keyText": "Wir zeigen ihn nicht noch einmal.",
     "keyDone": "Schlüssel gespeichert",
-    "keyDeleted": "Schlüssel gelöscht. Anfragen damit funktionieren nicht mehr.",
+    "keyDeleted": "Schlüssel gelöscht. Anfragen damit funktionieren in wenigen Sekunden nicht mehr.",
     "templates": {
       "base": "Basisvorlage",
       "invitation": "Einladung",

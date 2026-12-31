@@ -267,3 +267,13 @@ func TestAPIKey_ExpiresInThePast(t *testing.T) {
 	}
 	storedAPIKey(t, service) // only the one of the fixture
 }
+
+func TestAPIKey_ExpiresAfterYear9999(t *testing.T) {
+	app, service, _ := apiKeyFixture(t, testutil.User1)
+
+	body := fmt.Sprintf(`{"name":"far","expires_at":%d}`, time.Date(10000, 2, 1, 0, 0, 0, 0, time.UTC).Unix())
+	if got := settingsStatus(t, app, http.MethodPost, "/settings/api", body); got != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", got, http.StatusBadRequest)
+	}
+	storedAPIKey(t, service) // only the one of the fixture
+}

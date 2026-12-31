@@ -1048,6 +1048,7 @@
     "keyExpires": "Valid until",
     "keyExpiresHint": "Empty: no expiry.",
     "keyExpiresPast": "Choose today or a later day.",
+    "keyExpiresInvalid": "Choose a year with four digits.",
     "noKeys": "No keys yet.",
     "keyActive": "Active",
     "keyDisabled": "Turned off",
@@ -1059,7 +1060,7 @@
     "keyTitle": "Copy the key now",
     "keyText": "We will not show it again.",
     "keyDone": "Key saved",
-    "keyDeleted": "Key deleted. Requests with it stop working.",
+    "keyDeleted": "Key deleted. Requests with it stop working in a few seconds.",
     "templates": {
       "base": "Base Template",
       "invitation": "Invitation",

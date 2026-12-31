@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flush, hold, undo } from "@/ui/toast.svelte";
 import Webhooks from "../webhooks/+page.svelte";
@@ -121,6 +121,29 @@ it("does not show a secret that the person has chosen", async () => {
 
   expect(changes[0].body).toMatchObject({ secret: "mine" });
   expect(document.querySelector("code")).toBeNull();
+});
+
+it("keeps a new secret on the screen when another webhook is saved", async () => {
+  await open(hook("w6"));
+  await click("Add webhook");
+  await type("url", "https://example.com/hook");
+  server.answer = ({ method }) => json({ data: method === "POST" ? { secret: "whsec_1" } : { items: [hook("w6")] } });
+  await submit();
+  await click("Edit");
+  await submit();
+
+  expect(changes.map(({ method }) => method)).toEqual(["POST", "PUT"]);
+  expect(document.querySelector("code")?.textContent).toBe("whsec_1");
+});
+
+it("cannot be cancelled while it is being saved", async () => {
+  await open(hook("w7"));
+  await click("Edit");
+  document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  flushSync();
+
+  expect(button("Cancel").disabled).toBe(true);
+  await settle();
 });
 
 it("deletes a webhook after the time to undo it", async () => {

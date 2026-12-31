@@ -1057,6 +1057,7 @@
     "keyExpires": "Valable jusqu’au",
     "keyExpiresHint": "Vide : sans expiration.",
     "keyExpiresPast": "Choisissez aujourd’hui ou un jour suivant.",
+    "keyExpiresInvalid": "Choisissez une année à quatre chiffres.",
     "noKeys": "Aucune clé pour l’instant.",
     "keyActive": "Active",
     "keyDisabled": "Désactivée",
@@ -1068,7 +1069,7 @@
     "keyTitle": "Copiez la clé maintenant",
     "keyText": "Nous ne l’afficherons plus.",
     "keyDone": "Clé enregistrée",
-    "keyDeleted": "Clé supprimée. Les requêtes qui l’utilisent ne fonctionnent plus.",
+    "keyDeleted": "Clé supprimée. Les requêtes qui l’utilisent cesseront de fonctionner dans quelques secondes.",
     "templates": {
       "base": "Modèle de base",
       "invitation": "Invitation",

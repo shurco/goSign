@@ -1057,6 +1057,7 @@
     "keyExpires": "Válida até",
     "keyExpiresHint": "Vazio: sem validade.",
     "keyExpiresPast": "Escolha hoje ou um dia posterior.",
+    "keyExpiresInvalid": "Escolha um ano com quatro dígitos.",
     "noKeys": "Ainda não há chaves.",
     "keyActive": "Ativa",
     "keyDisabled": "Desativada",
@@ -1068,7 +1069,7 @@
     "keyTitle": "Copie a chave agora",
     "keyText": "Não a mostraremos de novo.",
     "keyDone": "Chave salva",
-    "keyDeleted": "Chave excluída. As solicitações com ela deixam de funcionar.",
+    "keyDeleted": "Chave excluída. As solicitações com ela deixam de funcionar em alguns segundos.",
     "templates": {
       "base": "Modelo base",
       "invitation": "Convite",

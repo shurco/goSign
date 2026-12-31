@@ -131,7 +131,7 @@
   {/if}
   <div class="actions">
     <Button type="submit" {busy}>{t("common.save")}</Button>
-    <Button kind="link" onclick={oncancel}>{t("common.cancel")}</Button>
+    <Button kind="link" disabled={busy} onclick={oncancel}>{t("common.cancel")}</Button>
   </div>
 </form>
 
