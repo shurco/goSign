@@ -3,7 +3,10 @@ import { form } from "@/editor/testing";
 import type { Source } from "../send-source";
 import { createSending } from "../sending.svelte";
 
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 /** A draft as it is opened: the server may still have it with links instead of emails. */
 const source: Source = {
@@ -22,6 +25,7 @@ const source: Source = {
 };
 
 it("writes an opened draft as the screen shows it before it is sent", async () => {
+  localStorage.setItem("access_token", "token"); // without a session nothing reaches fetch
   const requests: { line: string; body: string }[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     requests.push({ line: `${init?.method} ${url}`, body: String(init?.body ?? "") });
