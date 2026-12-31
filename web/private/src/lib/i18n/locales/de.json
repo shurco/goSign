@@ -1264,6 +1264,7 @@
     "phone": "Felder lassen sich besser am Computer platzieren. Hier können Sie Dokument, Namen und Unterzeichner prüfen.",
     "copyLink": "Link zum Editor kopieren",
     "linkCopied": "Link kopiert",
-    "valueHint": "Wert"
+    "valueHint": "Wert",
+    "signingDateShown": "Datum der Unterschrift"
   }
 }

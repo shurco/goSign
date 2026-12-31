@@ -1276,6 +1276,7 @@
     "phone": "Placer les champs est plus simple sur un ordinateur. Ici vous pouvez vérifier le document, les noms et les signataires.",
     "copyLink": "Copier le lien vers l’éditeur",
     "linkCopied": "Lien copié",
-    "valueHint": "Valeur"
+    "valueHint": "Valeur",
+    "signingDateShown": "date de signature"
   }
 }
