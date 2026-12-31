@@ -6,6 +6,7 @@
   type Native = Pick<
     HTMLInputAttributes,
     | "name"
+    | "form"
     | "autocomplete"
     | "placeholder"
     | "required"

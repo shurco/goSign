@@ -81,9 +81,15 @@
     selected = id;
   }
 
-  function saved(template: EmailTemplate): void {
-    templates = templates.map((other) => (key(other) === key(template) ? template : other));
-    drafts[key(template)] = start(template);
+  function saved(template: EmailTemplate, sent: Pick<EmailDraft, "subject" | "content">): void {
+    const id = key(template);
+    const draft = drafts[id];
+    templates = templates.map((other) => (key(other) === id ? template : other));
+    drafts[id] = start(template);
+    // What was typed while the request ran is not saved yet
+    if (draft && (draft.subject !== sent.subject || draft.content !== sent.content)) {
+      Object.assign(drafts[id], { subject: draft.subject, content: draft.content });
+    }
   }
 
   function remove(template: EmailTemplate): void {

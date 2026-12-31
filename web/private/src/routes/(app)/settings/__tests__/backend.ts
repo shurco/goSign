@@ -3,7 +3,7 @@
  * real requests and errors of services/api are used. Mock `@/utils/auth` with its fetchWithAuth.
  */
 import { flushSync } from "svelte";
-import { settle } from "./answers";
+import { pageForm, settle } from "./answers";
 
 export interface Call {
   method: string;
@@ -17,7 +17,7 @@ export const changes: Call[] = [];
 export const reads: string[] = [];
 
 export const server = {
-  answer: (_call: Call): Response => json({})
+  answer: (_call: Call): Response | Promise<Response> => json({})
 };
 
 export const json = (body: object, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -55,6 +55,6 @@ export async function type(name: string, value: string): Promise<void> {
 }
 
 export async function submit(): Promise<void> {
-  document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  pageForm()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await settle();
 }

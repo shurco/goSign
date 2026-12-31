@@ -20,6 +20,9 @@ export const answers = (members = 1): Record<string, unknown> => ({
   }
 });
 
+/** The form of a page. The question about unsaved input is a form too, in a window that is closed. */
+export const pageForm = () => document.querySelector<HTMLFormElement>("form:not(dialog form)");
+
 export async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve));
   flushSync();

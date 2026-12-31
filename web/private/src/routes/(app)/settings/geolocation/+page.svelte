@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  // The key is deleted or waits for it. It lives outside of the page: the settings that are loaded
+  // while the countdown runs, also after coming back to the page, still have the key.
+  const deleted = $state({ key: false });
+</script>
+
 <script lang="ts">
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
   import Result, { type Outcome } from "@/components/settings/server/Result.svelte";
@@ -16,7 +22,8 @@
   type Part = "update" | "key" | "url";
 
   let loader = $state<ServerSettings>();
-  let keySaved = $state(false);
+  let onServer = $state(false);
+  const keySaved = $derived(onServer && !deleted.key);
   let savedUrl = $state("");
   let updatedAt = $state("");
   let source = $state("");
@@ -35,7 +42,8 @@
   );
 
   function apply(saved: any): void {
-    keySaved = !!saved.maxmind_license_key_set;
+    onServer = !!saved.maxmind_license_key_set;
+    deleted.key &&= onServer;
     // A link that is being typed stays
     if (url.trim() === savedUrl) {
       url = saved.download_url ?? "";
@@ -98,8 +106,11 @@
 
   function saveKey(event: SubmitEvent): void {
     event.preventDefault();
-    const body = { download_method: "maxmind", ...(key.trim() && { maxmind_license_key: key.trim() }) };
-    void save("key", body, () => (key = ""));
+    const typed = key.trim();
+    void save("key", { download_method: "maxmind", ...(typed && { maxmind_license_key: typed }) }, () => {
+      key = "";
+      deleted.key &&= !typed;
+    });
   }
 
   function saveUrl(event: SubmitEvent): void {
@@ -112,9 +123,10 @@
   function deleteKey(): void {
     deferred({
       message: t("serverPrefs.geolocation.keyDeleted"),
-      apply: () => (keySaved = false),
-      revert: () => (keySaved = true),
-      commit: (init) => apiDelete(`${SETTINGS}/maxmind-key`, init)
+      apply: () => (deleted.key = true),
+      revert: () => (deleted.key = false),
+      commit: (init) => apiDelete(`${SETTINGS}/maxmind-key`, init),
+      sendOnHide: true // a secret must not outlive the tab
     });
   }
 </script>

@@ -89,7 +89,8 @@
     return errorText(error);
   }
 
-  async function sendTest(): Promise<void> {
+  async function sendTest(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
     if (busy) {
       return;
     }
@@ -111,6 +112,8 @@
 <ServerSettings bind:this={loader} group="email" {apply}>
   <section>
     <h2>{t("serverPrefs.smtp.server")}</h2>
+    <!-- A form of its own for the test: Enter in the address must not save the settings -->
+    <form id="smtp-test" onsubmit={sendTest}></form>
     <form class="fields" onsubmit={save}>
       <Field label={t("serverPrefs.smtp.host")} name="host" placeholder="smtp.example.com" bind:value={form.host} />
       <Field
@@ -174,13 +177,14 @@
         label={t("serverPrefs.smtp.testTo")}
         type="email"
         name="test-to"
+        form="smtp-test"
         hint={t("serverPrefs.smtp.testToHint")}
         bind:value={testTo}
       />
       <p class="note">{t("serverPrefs.smtp.testNote")}</p>
       <div class="actions">
         <Button type="submit" busy={busy === "save"}>{t("common.save")}</Button>
-        <Button kind="small" busy={busy === "test"} onclick={sendTest}>{t("serverPrefs.smtp.test")}</Button>
+        <Button type="submit" form="smtp-test" kind="small" busy={busy === "test"}>{t("serverPrefs.smtp.test")}</Button>
       </div>
       <Result {result} />
     </form>

@@ -112,6 +112,21 @@ it("saves an email and tells what the server finds wrong in it", async () => {
   expect(cell("invitation.ru").textContent).toContain("Own");
 });
 
+it("keeps what was typed while the email was being saved", async () => {
+  await choose("invitation.ru");
+  await type("content", "sent {{.SigningLink}}");
+  let answer = (_response: Response): void => {};
+  server.answer = () => new Promise<Response>((resolve) => (answer = resolve));
+  await submit();
+  await type("content", "typed later {{.SigningLink}}");
+
+  answer(json({ data: { template: { ...text("invitation", "ru", true), content: changes[0].body.content } } }));
+  await settle();
+
+  expect(content().value).toBe("typed later {{.SigningLink}}");
+  expect(cell("invitation.ru").getAttribute("aria-label")).toContain("not saved");
+});
+
 it("brings the built-in text back after the time to undo it", async () => {
   await choose("invitation.en");
   await click("Delete");
