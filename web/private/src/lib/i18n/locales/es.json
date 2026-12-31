@@ -1169,7 +1169,8 @@
     "menu": {
       "open": "Menú",
       "title": "Menú",
-      "language": "Idioma"
+      "language": "Idioma",
+      "decline": "Rechazar"
     },
     "yes": "Sí",
     "no": "No",
@@ -1224,7 +1225,9 @@
         "one": "Rellene {count} casilla",
         "many": "Rellene las {count} casillas",
         "other": "Rellene las {count} casillas"
-      }
+      },
+      "rejected": "El servidor no aceptó la respuesta. Revísela.",
+      "tooLarge": "Todas las imágenes juntas son demasiado grandes. Reduzca cualquiera de ellas."
     },
     "signature": {
       "way": "Cómo firmar",
@@ -1238,6 +1241,60 @@
       "dot": "Un punto no basta, firme",
       "short": "La firma es corta. Puede firmar de nuevo",
       "useAnyway": "Usar esta firma"
+    },
+    "failed": "No se pudo abrir el documento",
+    "tryAgain": "Reintentar",
+    "review": {
+      "title": "¿Todo correcto?",
+      "signature": "Firma",
+      "sign": "Firmar el documento",
+      "tick": "Para firmar, marque la casilla de arriba",
+      "consentChanged": "El texto del consentimiento ha cambiado. Vuelva a leerlo.",
+      "uploading": "Espere a que se suba el archivo",
+      "restart": "Empezar de nuevo",
+      "restartTitle": "¿Empezar de nuevo?",
+      "restartText": "Sus respuestas y firmas se borrarán."
+    },
+    "decline": {
+      "title": "¿No va a firmar?",
+      "consequence": "{sender} recibirá su respuesta. Los demás firmantes ya no podrán firmar este documento.",
+      "reason": "Motivo",
+      "example": "Por ejemplo: un error en el importe",
+      "return": "Volver",
+      "confirm": "Rechazar"
+    },
+    "end": {
+      "getPdf": "Obtener el PDF",
+      "preparing": "Preparando el PDF",
+      "checkAgain": "Comprobar de nuevo",
+      "signatureId": "ID de la firma",
+      "document": "Documento",
+      "sender": "Remitente",
+      "verify": "Verificar autenticidad",
+      "reload": "Actualizar la página",
+      "signedAt": "Firmado el {time}.",
+      "next": "Ahora firma {name}.",
+      "mail": "Enviaremos el PDF final a {email}.",
+      "keepLink": "Guarde este enlace: aquí estará el PDF final.",
+      "doneTitle": "¡Listo!",
+      "allTitle": "Todos han firmado",
+      "alreadyTitle": "Usted ya ha firmado",
+      "allSigned": "Están todas las firmas.",
+      "waitOthers": "El PDF final aparecerá tras la última firma.",
+      "declinedMineTitle": "Usted ha rechazado",
+      "senderTold": "El remitente ha recibido su respuesta.",
+      "reasonSent": "El remitente ha recibido el motivo: {reason}.",
+      "noReason": "sin indicar",
+      "declinedTitle": "Se ha rechazado la firma",
+      "declinedBody": "Otro firmante ha rechazado y el documento ya no se puede firmar. Si tiene preguntas, consulte al remitente.",
+      "turnTitle": "Todavía no es su turno",
+      "turnBody": "Primero firman otros. Abra este enlace más tarde o espere un correo.",
+      "expiredTitle": "El plazo ha vencido",
+      "expiredBody": "Este documento ya no se puede firmar. Pida al remitente uno nuevo.",
+      "voidedTitle": "Documento anulado",
+      "voidedBody": "El remitente ha cancelado la firma. No tiene que hacer nada. Si no lo esperaba, pregunte al remitente.",
+      "notFoundTitle": "Enlace no encontrado",
+      "notFoundBody": "Compruebe que ha copiado la dirección completa. Si no funciona, pida un enlace nuevo a quien se lo envió."
     }
   }
 }

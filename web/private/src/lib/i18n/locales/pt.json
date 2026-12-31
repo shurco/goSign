@@ -1169,7 +1169,8 @@
     "menu": {
       "open": "Menu",
       "title": "Menu",
-      "language": "Idioma"
+      "language": "Idioma",
+      "decline": "Recusar"
     },
     "yes": "Sim",
     "no": "Não",
@@ -1224,7 +1225,9 @@
         "one": "Preencha {count} quadrado",
         "many": "Preencha os {count} quadrados",
         "other": "Preencha os {count} quadrados"
-      }
+      },
+      "rejected": "O servidor não aceitou a resposta. Verifique-a.",
+      "tooLarge": "Todas as imagens juntas são grandes demais. Reduza qualquer uma delas."
     },
     "signature": {
       "way": "Como assinar",
@@ -1238,6 +1241,60 @@
       "dot": "Um ponto não basta, assine",
       "short": "A assinatura é curta. Você pode assinar de novo",
       "useAnyway": "Usar esta assinatura"
+    },
+    "failed": "Não foi possível abrir o documento",
+    "tryAgain": "Tentar novamente",
+    "review": {
+      "title": "Tudo certo?",
+      "signature": "Assinatura",
+      "sign": "Assinar o documento",
+      "tick": "Para assinar, marque a caixa acima",
+      "consentChanged": "O texto do consentimento mudou. Leia novamente.",
+      "uploading": "Aguarde o envio do arquivo",
+      "restart": "Recomeçar",
+      "restartTitle": "Recomeçar?",
+      "restartText": "Suas respostas e assinaturas serão apagadas."
+    },
+    "decline": {
+      "title": "Não vai assinar?",
+      "consequence": "{sender} receberá sua resposta. Os outros signatários não poderão mais assinar este documento.",
+      "reason": "Motivo",
+      "example": "Por exemplo: erro no valor",
+      "return": "Voltar",
+      "confirm": "Recusar"
+    },
+    "end": {
+      "getPdf": "Obter o PDF",
+      "preparing": "Preparando o PDF",
+      "checkAgain": "Verificar novamente",
+      "signatureId": "ID da assinatura",
+      "document": "Documento",
+      "sender": "Remetente",
+      "verify": "Verificar autenticidade",
+      "reload": "Atualizar a página",
+      "signedAt": "Assinado em {time}.",
+      "next": "Agora é a vez de {name}.",
+      "mail": "Enviaremos o PDF final para {email}.",
+      "keepLink": "Guarde este link: o PDF final estará aqui.",
+      "doneTitle": "Pronto!",
+      "allTitle": "Todos assinaram",
+      "alreadyTitle": "Você já assinou",
+      "allSigned": "Todas as assinaturas estão no lugar.",
+      "waitOthers": "O PDF final aparecerá depois da última assinatura.",
+      "declinedMineTitle": "Você recusou",
+      "senderTold": "O remetente foi informado.",
+      "reasonSent": "O remetente recebeu o motivo: {reason}.",
+      "noReason": "não informado",
+      "declinedTitle": "A assinatura foi recusada",
+      "declinedBody": "Outro signatário recusou e o documento não pode mais ser assinado. Em caso de dúvida, fale com o remetente.",
+      "turnTitle": "Ainda não é a sua vez",
+      "turnBody": "Outras pessoas assinam primeiro. Abra este link mais tarde ou aguarde um e-mail.",
+      "expiredTitle": "O prazo acabou",
+      "expiredBody": "Este documento não pode mais ser assinado. Peça um novo ao remetente.",
+      "voidedTitle": "Documento cancelado",
+      "voidedBody": "O remetente cancelou a assinatura. Você não precisa fazer nada. Se não esperava isso, pergunte ao remetente.",
+      "notFoundTitle": "Link não encontrado",
+      "notFoundBody": "Verifique se o endereço foi copiado por inteiro. Se não resolver, peça um novo link a quem o enviou."
     }
   }
 }

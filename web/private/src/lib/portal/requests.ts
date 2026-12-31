@@ -1,7 +1,15 @@
 // The routes of a signer. The token in the address is the only proof.
-import { apiError, apiGet, apiPost, apiPut, apiUrl } from "@/services/api";
+import { ApiError, apiError, apiGet, apiPost, apiPut, apiUrl } from "@/services/api";
 import type { Answers } from "@/editor/rules";
 import type { SignData } from "./types";
+
+/** The code of an error of the server, "network" if there was no answer. */
+export function codeOf(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.code ?? "internal";
+  }
+  return error instanceof TypeError ? "network" : "internal";
+}
 
 const route = (token: string, tail = "") => `/sign/${encodeURIComponent(token)}${tail}`;
 
@@ -11,6 +19,26 @@ export async function loadDocument(token: string): Promise<SignData> {
 
 export async function identify(token: string, name: string, email: string): Promise<void> {
   await apiPost(route(token, "/identify"), { name, email });
+}
+
+export interface Receipt {
+  signed_at: string;
+  signature_ids: string[];
+  /** Empty if nobody is next or the name is not known */
+  next_signer: string;
+  completed: boolean;
+}
+
+export async function complete(
+  token: string,
+  values: Answers,
+  consent: { version: string; locale: string }
+): Promise<Receipt> {
+  return (await apiPost<Receipt>(route(token, "/complete"), { values, consent })).data;
+}
+
+export async function decline(token: string, reason: string): Promise<void> {
+  await apiPost(route(token, "/decline"), { reason });
 }
 
 export async function markOpened(token: string): Promise<void> {

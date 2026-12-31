@@ -4,34 +4,28 @@ import { pushState, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import type { Answers } from "@/editor/rules";
 import { showLocale } from "@/i18n/index.svelte";
-import { ApiError } from "@/services/api";
+import { SvelteDate } from "svelte/reactivity";
 import { allAnswers, draftValues, initialValues } from "./answers";
 import type { Field } from "@/editor/form";
 import { Draft } from "./draft.svelte";
 import type { PortalEvents } from "./events";
 import { pickLocale } from "./locale";
-import { identify, loadDocument, markOpened, saveDraft } from "./requests";
+import { codeOf, identify, loadDocument, markOpened, saveDraft, type Receipt } from "./requests";
+import { REACTIONS } from "./endings";
+import { Submission } from "./submission.svelte";
 import { resolveStep, stepsFor, type Step } from "./steps";
 import type { SignData } from "./types";
 import { newSigning, type Signing } from "./signing";
+import type { Strokes } from "./stroke";
 import { Uploads } from "./uploads.svelte";
 
 type Position = NonNullable<App.PageState["portal"]>;
 
-const CLOSING = new Set(["not_found", "not_your_turn", "already_signed", "completed", "declined", "expired", "voided"]);
-
-/** The code of an error of the server, "network" if there was no answer. */
-export function codeOf(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.code ?? "internal";
-  }
-  return error instanceof TypeError ? "network" : "internal";
-}
-
 export class PortalState {
   data = $state.raw<SignData | null>(null);
-  /** The code of the error when there is nothing to show */
-  failure = $state<string | null>(null);
+  /** The error when there is nothing to show */
+  failure = $state.raw<unknown>(null);
+  readonly submission = new Submission(this);
   values = $state<Answers>({});
   draft = $state.raw<Draft | null>(null);
   readonly uploads: Uploads;
@@ -65,8 +59,8 @@ export class PortalState {
       this.events.ready();
     } catch (error) {
       showLocale(pickLocale(this.token));
-      this.failure = codeOf(error);
-      this.events.error(this.failure);
+      this.failure = error;
+      this.events.error(codeOf(error));
     }
   }
 
@@ -103,7 +97,7 @@ export class PortalState {
       collect: () => draftValues(this.data!.form!, this.data!.me.role_id ?? "", this.answers),
       send: (values, leaving) => saveDraft(this.token, values, leaving),
       // Only an answer that closes the document for this signer changes the screen
-      refused: (error) => void (CLOSING.has(codeOf(error)) && this.load())
+      refused: (error) => void (REACTIONS[codeOf(error)]?.kind === "closed" && this.load())
     });
   }
 
@@ -114,6 +108,46 @@ export class PortalState {
       this.signatures[field.id] = made;
     }
     return this.signatures[field.id];
+  }
+
+  signed(receipt: Receipt): void {
+    this.draft?.stop();
+    this.close(this.data!.state, "signed", { signed_at: receipt.signed_at });
+    this.events.signed();
+    if (receipt.completed) {
+      this.events.completed();
+    }
+  }
+
+  declined(): void {
+    this.draft?.stop();
+    this.close("declined", "declined", { declined_at: new SvelteDate().toISOString() });
+    this.events.declined();
+  }
+
+  /** What the server has just done, without asking it again */
+  private close(state: SignData["state"], mine: "signed" | "declined", times: Partial<SignData["me"]>): void {
+    const data = this.data!;
+    const signers = data.signers?.map((signer) => (signer.me ? { ...signer, state: mine } : signer));
+    this.data = { ...data, state, signers, me: { ...data.me, ...times, state: mine } };
+    replaceState("", { portal: { step: "end" } });
+  }
+
+  /** The drawing of the signature that stands in the line of the signers */
+  drawnSignature(): Strokes | undefined {
+    const field = this.data?.form?.fields.find((found) => found.type === "signature" && this.signatures[found.id]);
+    const signing = field && this.signatures[field.id];
+    return signing?.method === "drawn" && signing.strokes.lines.length ? signing.strokes : undefined;
+  }
+
+  /** Clears the own answers and signatures */
+  restart(): void {
+    const { form, me } = this.data!;
+    this.values = initialValues(form!, me.role_id ?? "");
+    this.signatures = {};
+    this.uploads.states = {};
+    void this.draft?.save();
+    this.go({ step: this.questions[0]?.key ?? "review" });
   }
 
   go(position: Position): void {

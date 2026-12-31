@@ -1,6 +1,6 @@
 <!-- One question on a screen. -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { page } from "$app/state";
   import type { Field } from "@/editor/form";
   import { fieldStates } from "@/editor/rules";
@@ -21,7 +21,7 @@
   const title = $derived(questionTitle(field));
   const required = $derived(fieldStates(portal.data!.form!.fields, portal.answers).get(field.id)!.required);
   // Shown after "Next", not while typing
-  let problem = $state.raw<Problem | null>(null);
+  let problem = $state.raw<Problem | null>(untrack(() => portal.submission.problems[field.id] ?? null));
   const at = $derived(portal.questions.findIndex((step) => step.key === field.id));
   const line = $derived(
     portal.questions.map((step, i): InkStep => ({

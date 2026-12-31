@@ -1156,7 +1156,8 @@
     "menu": {
       "open": "Menü",
       "title": "Menü",
-      "language": "Sprache"
+      "language": "Sprache",
+      "decline": "Ablehnen"
     },
     "yes": "Ja",
     "no": "Nein",
@@ -1208,7 +1209,9 @@
       "cells": {
         "one": "Füllen Sie {count} Feld aus",
         "other": "Füllen Sie alle {count} Felder aus"
-      }
+      },
+      "rejected": "Der Server hat diese Antwort nicht angenommen. Prüfen Sie sie.",
+      "tooLarge": "Alle Bilder zusammen sind zu groß. Verkleinern Sie eines davon."
     },
     "signature": {
       "way": "Art der Unterschrift",
@@ -1222,6 +1225,60 @@
       "dot": "Ein Punkt reicht nicht, bitte unterschreiben",
       "short": "Die Unterschrift ist kurz. Sie können erneut unterschreiben",
       "useAnyway": "Diese Unterschrift verwenden"
+    },
+    "failed": "Das Dokument ließ sich nicht öffnen",
+    "tryAgain": "Erneut versuchen",
+    "review": {
+      "title": "Alles richtig?",
+      "signature": "Unterschrift",
+      "sign": "Dokument unterschreiben",
+      "tick": "Setzen Sie zum Unterschreiben das Häkchen oben",
+      "consentChanged": "Der Einwilligungstext hat sich geändert. Lesen Sie ihn erneut.",
+      "uploading": "Warten Sie, bis die Datei hochgeladen ist",
+      "restart": "Neu beginnen",
+      "restartTitle": "Neu beginnen?",
+      "restartText": "Ihre Antworten und Unterschriften werden gelöscht."
+    },
+    "decline": {
+      "title": "Sie unterschreiben nicht?",
+      "consequence": "{sender} erhält Ihre Antwort. Die anderen Unterzeichner können dieses Dokument dann nicht mehr unterschreiben.",
+      "reason": "Grund",
+      "example": "Zum Beispiel: ein Fehler im Betrag",
+      "return": "Zurück",
+      "confirm": "Ablehnen"
+    },
+    "end": {
+      "getPdf": "PDF holen",
+      "preparing": "PDF wird erstellt",
+      "checkAgain": "Erneut prüfen",
+      "signatureId": "Signatur-ID",
+      "document": "Dokument",
+      "sender": "Absender",
+      "verify": "Echtheit prüfen",
+      "reload": "Seite neu laden",
+      "signedAt": "Unterschrieben am {time}.",
+      "next": "Als Nächstes unterschreibt {name}.",
+      "mail": "Das fertige PDF senden wir an {email}.",
+      "keepLink": "Bewahren Sie diesen Link auf: Hier gibt es das fertige PDF.",
+      "doneTitle": "Geschafft!",
+      "allTitle": "Alle haben unterschrieben",
+      "alreadyTitle": "Sie haben bereits unterschrieben",
+      "allSigned": "Alle Unterschriften sind da.",
+      "waitOthers": "Das fertige PDF erscheint nach der letzten Unterschrift.",
+      "declinedMineTitle": "Sie haben abgelehnt",
+      "senderTold": "Der Absender wurde informiert.",
+      "reasonSent": "Der Absender hat den Grund erhalten: {reason}.",
+      "noReason": "nicht angegeben",
+      "declinedTitle": "Die Unterschrift wurde abgelehnt",
+      "declinedBody": "Ein anderer Unterzeichner hat abgelehnt, das Dokument kann nicht mehr unterschrieben werden. Fragen Sie den Absender.",
+      "turnTitle": "Sie sind noch nicht an der Reihe",
+      "turnBody": "Zuerst unterschreiben andere. Öffnen Sie diesen Link später oder warten Sie auf eine E-Mail.",
+      "expiredTitle": "Die Frist ist abgelaufen",
+      "expiredBody": "Dieses Dokument kann nicht mehr unterschrieben werden. Bitten Sie den Absender um ein neues.",
+      "voidedTitle": "Dokument zurückgezogen",
+      "voidedBody": "Der Absender hat die Unterzeichnung abgebrochen. Sie müssen nichts tun. Falls das unerwartet ist, fragen Sie den Absender.",
+      "notFoundTitle": "Link nicht gefunden",
+      "notFoundBody": "Prüfen Sie, ob die Adresse vollständig kopiert wurde. Hilft das nicht, bitten Sie den Absender um einen neuen Link."
     }
   }
 }
