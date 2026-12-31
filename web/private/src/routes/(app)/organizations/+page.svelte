@@ -5,8 +5,7 @@
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { useShell } from "@/composables/useShell.svelte";
   import { apiGet, apiPost, apiPut, loadErrorText } from "@/services/api";
-  import Choice from "@/ui/Choice.svelte";
-  import Field from "@/ui/Field.svelte";
+  import FindLine from "@/ui/FindLine.svelte";
   import { toast, toastError } from "@/ui/toast.svelte";
   import { switchOrganization } from "@/utils/auth";
   import OrganizationForm from "@/components/teams/OrganizationForm.svelte";
@@ -96,15 +95,15 @@
 <div class="ui">
   <div class="head">
     <h1>{t("teams.title")}</h1>
-    <Field type="search" label={t("teams.search")} bind:value={query} />
-    <Choice
-      kind="tags"
-      label={t("teams.order")}
-      options={[
+    <FindLine
+      searchLabel={t("teams.search")}
+      bind:search={query}
+      orderLabel={t("teams.order")}
+      orders={[
         { value: "date", label: t("teams.byDate") },
         { value: "name", label: t("teams.byName") }
       ]}
-      bind:value={order}
+      bind:order
     />
   </div>
 
@@ -141,7 +140,7 @@
   .head {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
+    align-items: center;
     gap: 12px 20px;
     padding: 16px var(--gutter);
   }
