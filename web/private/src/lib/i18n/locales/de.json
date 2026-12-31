@@ -875,14 +875,6 @@
     "textWhite": "Der Text ist weiß: So ist er auf dieser Farbe lesbar.",
     "textDark": "Der Text ist dunkel: So ist er auf dieser Farbe lesbar."
   },
-  "navigation": {
-    "submissions": "Dokumente",
-    "templates": "Vorlagen",
-    "organizations": "Organisationen",
-    "settings": "Einstellungen",
-    "exit": "Beenden",
-    "user": "Benutzer"
-  },
   "serverPrefs": {
     "smtp": {
       "server": "Mailserver",
