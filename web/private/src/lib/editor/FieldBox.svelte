@@ -3,9 +3,9 @@
   import { t } from "@/i18n/index.svelte";
   import Icon from "@/ui/Icon.svelte";
   import FieldText from "./FieldText.svelte";
-  import { hasTextLook } from "./commands/factory";
-  import { SIGNING_DATE, type Field, type Form, type Place } from "./form";
+  import type { Field, Form, Place } from "./form";
   import { displayName } from "./naming";
+  import { shownIn } from "./print";
   import { roleTone } from "./roles";
   import { TYPE_ICONS } from "./types/icons";
 
@@ -33,11 +33,7 @@
     })
   );
   /** The value of the author as it will be printed */
-  const sample = $derived(
-    hasTextLook(field.type) && field.type !== "cells" && field.default !== SIGNING_DATE
-      ? String(field.default || "")
-      : ""
-  );
+  const shown = $derived(shownIn(field, place, t("layout.signingDateShown")));
   const option = $derived(field.options.find((item) => item.id === place.option_id)?.label);
 </script>
 
@@ -58,8 +54,13 @@
 >
   {#if field.type === "cells"}
     <span class="cells" style:--cells={place.cells ?? 1}></span>
-  {:else if sample}
-    <FieldText look={field.look} text={sample} />
+    {#if shown?.kind === "cells"}
+      <FieldText look={field.look} text={shown.text} cells={place.cells ?? 1} />
+    {/if}
+  {:else if shown?.kind === "mark"}
+    <span class="mark">✓</span>
+  {:else if shown?.kind === "text"}
+    <FieldText look={field.look} text={shown.text} />
   {:else}
     <span class="name"><Icon name={TYPE_ICONS[field.type]} size={14} />{option ?? name}</span>
   {/if}
@@ -114,6 +115,12 @@
       transparent 0 calc(100% / var(--cells) - 1px),
       var(--edge) calc(100% / var(--cells) - 1px) calc(100% / var(--cells))
     );
+  }
+  .mark {
+    flex: 1;
+    text-align: center;
+    font-size: calc(var(--point, 1.3px) * 11);
+    line-height: 1;
   }
   .handle {
     position: absolute;

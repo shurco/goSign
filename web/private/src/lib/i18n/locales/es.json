@@ -1276,6 +1276,7 @@
     "phone": "Colocar campos es más cómodo en un ordenador. Aquí puede revisar el documento, los nombres y los firmantes.",
     "copyLink": "Copiar el enlace al editor",
     "linkCopied": "Enlace copiado",
-    "valueHint": "Valor"
+    "valueHint": "Valor",
+    "signingDateShown": "fecha de firma"
   }
 }
