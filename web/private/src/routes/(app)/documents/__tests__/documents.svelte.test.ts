@@ -259,3 +259,19 @@ it("starts an empty cabinet with a PDF or the sample, without zeros or filters",
   expect(document.querySelector('input[type="radio"]')).toBeNull();
   expect(document.querySelectorAll("h1")).toHaveLength(1);
 });
+
+it("searches and orders in one line, named for a screen reader and without labels on the screen", async () => {
+  serve(() => list([item("b"), item("a")]));
+  await open();
+
+  const search = document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Document or person"]')!;
+  const order = document.querySelector<HTMLSelectElement>('select[aria-label="Order"]')!;
+  expect(search.parentElement).toBe(order.parentElement);
+  expect(document.querySelector("label[for]")).toBeNull();
+
+  order.value = "title";
+  order.dispatchEvent(new Event("change", { bubbles: true }));
+  flushSync();
+
+  expect(titles()).toEqual(["Title a", "Title b"]);
+});

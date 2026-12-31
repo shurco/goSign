@@ -81,6 +81,16 @@ describe("list", () => {
     expect(text()).toContain("Nothing found");
   });
 
+  it("searches and orders in one line, named for a screen reader and without labels on the screen", async () => {
+    await open(Organizations);
+
+    const search = document.querySelector('input[type="search"][aria-label="Search organizations"]')!;
+    const order = document.querySelector<HTMLSelectElement>('select[aria-label="Order"]')!;
+    expect(search.parentElement).toBe(order.parentElement);
+    expect(document.querySelector("label[for]")).toBeNull();
+    expect([...order.options].map((option) => option.textContent)).toEqual(["Newest first", "By name"]);
+  });
+
   it("switches to another organization and tells when the server refuses", async () => {
     switchOrganization.mockResolvedValueOnce(false);
     await open(Organizations);

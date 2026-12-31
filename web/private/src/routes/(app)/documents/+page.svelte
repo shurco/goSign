@@ -13,7 +13,7 @@
   import type { Tone } from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import Choice from "@/ui/Choice.svelte";
-  import Field from "@/ui/Field.svelte";
+  import FindLine from "@/ui/FindLine.svelte";
   import { toastError } from "@/ui/toast.svelte";
   import { myTurn, unopenedDays } from "@/utils/status";
 
@@ -181,15 +181,13 @@
         options={GROUPS.map((value) => ({ value, label: `${t(`docs.groups.${value}`)} ${counts[value]}` }))}
         bind:value={() => group, choose}
       />
-      <div class="find">
-        <Field type="search" label={t("docs.search")} bind:value={() => search, type} />
-        <Field
-          type="select"
-          label={t("docs.order")}
-          options={["new", "old", "title", "state"].map((value) => ({ value, label: t(`docs.orders.${value}`) }))}
-          bind:value={order}
-        />
-      </div>
+      <FindLine
+        searchLabel={t("docs.search")}
+        bind:search={() => search, type}
+        orderLabel={t("docs.order")}
+        orders={["new", "old", "title", "state"].map((value) => ({ value, label: t(`docs.orders.${value}`) }))}
+        bind:order
+      />
     </div>
 
     {#if rows.length}
@@ -221,15 +219,10 @@
   .filters {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
+    align-items: center;
     justify-content: space-between;
     gap: 12px 24px;
     padding: 14px var(--gutter);
-  }
-  .find {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
   }
   ul {
     margin: 0;
