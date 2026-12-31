@@ -1,6 +1,7 @@
 // Commands over the places of fields on the pages.
 import type { Field, Form, Place } from "../form";
 import { clampRect, defaultSize } from "../geometry";
+import { canBeUnplaced } from "./factory";
 import { mapFields, updateField, type Command } from "./fields";
 
 export const PLACE_LIMIT = 500;
@@ -47,9 +48,12 @@ export const addPlaces = (fieldId: string, added: Place[]): Command =>
     added.length ? updateField(fieldId, { places: [...field.places, ...added].slice(0, PLACE_LIMIT) })(form) : form
   );
 
+/** The only place of a signature, initials or a stamp stays: such a field is removed as a whole. */
+export const canLosePlace = (field: Field): boolean => canBeUnplaced(field.type) || field.places.length > 1;
+
 export const removePlace = (fieldId: string, index: number): Command =>
   withField(fieldId, (form, field) =>
-    updateField(fieldId, { places: field.places.filter((_, i) => i !== index) })(form)
+    canLosePlace(field) ? updateField(fieldId, { places: field.places.filter((_, i) => i !== index) })(form) : form
   );
 
 /** Repeats the first place on every page where the field does not stand yet. */

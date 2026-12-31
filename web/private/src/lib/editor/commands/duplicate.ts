@@ -3,7 +3,7 @@
 import type { Field, Form, Place } from "../form";
 import { boundsOf, clampRect } from "../geometry";
 import { copyName } from "../naming";
-import { newId } from "./factory";
+import { canBeUnplaced, newId } from "./factory";
 
 /** How far a copy stands from the field that it would cover. */
 const SHIFT = 0.02;
@@ -45,15 +45,18 @@ export interface CopyTarget {
 
 /** Copies of `sources` that the form does not have yet. */
 export function copiesOf(form: Form, sources: readonly Field[], target: CopyTarget): Field[] {
-  const ids = new Map(sources.map((field) => [field.id, newId()]));
   const known = new Set(form.fields.map((field) => field.id));
   const pages = new Set(form.pages.map((page) => page.id));
-  const moved = sources.map((field) => ({
-    ...field,
-    places: field.places
-      .map((place) => ({ ...place, page_id: target.pageId ?? place.page_id }))
-      .filter((place) => pages.has(place.page_id))
-  }));
+  const moved = sources
+    .map((field) => ({
+      ...field,
+      places: field.places
+        .map((place) => ({ ...place, page_id: target.pageId ?? place.page_id }))
+        .filter((place) => pages.has(place.page_id))
+    }))
+    // In a template without pages there is no place for a signature, so none is pasted
+    .filter((field) => field.places.length || canBeUnplaced(field.type));
+  const ids = new Map(moved.map((field) => [field.id, newId()]));
   const shift = freeShift(
     moved.flatMap((field) => field.places),
     form.fields.flatMap((field) => field.places)
