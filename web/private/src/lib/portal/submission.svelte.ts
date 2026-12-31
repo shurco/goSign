@@ -10,6 +10,8 @@ import type { PortalState } from "./state.svelte";
 import { validate, type Problem } from "./validate";
 
 const MAX_ANSWERS = 5 << 20;
+/** The text of internal/docform/image.go. The server puts it on whichever picture comes last. */
+const TOO_MANY_PIXELS = "The images have too many pixels together";
 
 /** The number printed below a signature, made by the page. */
 function signatureId(stamp: boolean): string {
@@ -129,14 +131,15 @@ export class Submission {
 
   /** The words of the server are in English: the signer gets ours. */
   private rejected(fields: Record<string, string>): void {
+    // All pictures together are not the fault of one field: said above the button
+    if (fields["*"] || Object.values(fields).includes(TOO_MANY_PIXELS)) {
+      this.message = t("portal.errors.tooLarge");
+      return;
+    }
     const own = this.check();
     this.problems = Object.fromEntries(
       Object.keys(fields).map((id) => [id, own[id] ?? { key: "portal.errors.rejected" }])
     );
-    if (fields["*"]) {
-      this.message = t("portal.errors.tooLarge");
-    } else {
-      this.showFirstProblem();
-    }
+    this.showFirstProblem();
   }
 }

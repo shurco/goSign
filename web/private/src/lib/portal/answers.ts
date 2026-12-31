@@ -35,7 +35,8 @@ const ownFields = (form: Form, roleId: string) => form.fields.filter((field) => 
 export function initialValues(form: Form, roleId: string, draft: Answers = {}, now = new Date()): Answers {
   const values: Answers = {};
   for (const field of ownFields(form, roleId)) {
-    const kept = !field.read_only && !isSignature(field.type) && field.id in draft;
+    const typed = !field.read_only && !isSignature(field.type) && field.default !== SIGNING_DATE;
+    const kept = typed && field.id in draft;
     values[field.id] = kept ? draft[field.id] : startOf(field, form, now);
   }
   return values;
@@ -78,10 +79,11 @@ export function isAnswer(value: unknown): boolean {
 }
 
 /** The values to sign: nothing hidden, and numbers written as the server reads them. */
-export function sendValues(form: Form, roleId: string, answers: Answers): Answers {
+export function sendValues(form: Form, roleId: string, answers: Answers, now = new Date()): Answers {
   return Object.fromEntries(
     fillable(form, roleId, answers).map((field) => {
-      const value = answers[field.id];
+      // Nobody is asked for the date of signing: it is the one of now, not of the day the page was opened
+      const value = field.default === SIGNING_DATE ? dateIn(form.timezone, now) : answers[field.id];
       const number = field.type === "number" && isAnswer(value);
       return [field.id, number ? String(value).trim().replace(",", ".") : value];
     })

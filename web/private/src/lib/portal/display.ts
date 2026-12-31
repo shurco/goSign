@@ -3,9 +3,9 @@ import type { Field } from "@/editor/form";
 import { getLocale, t } from "@/i18n/index.svelte";
 import { isAnswer } from "./answers";
 
-/** The question in the language of the signer, else the name of the field. */
+/** The question in the language of the signer, else the name of the field, which the server allows to be empty. */
 export function questionTitle(field: Field): string {
-  return field.translations[getLocale()] || field.name;
+  return field.translations[getLocale()] || field.name || t("portal.unnamed");
 }
 
 function dateText(value: string): string {

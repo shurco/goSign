@@ -1184,7 +1184,8 @@
       "replace": "Replace",
       "sending": "Uploading",
       "tooLarge": "The file is larger than 10 MB",
-      "unreadable": "This picture cannot be read. Save it as JPEG or PNG and choose it again."
+      "unreadable": "This picture cannot be read. Save it as JPEG or PNG and choose it again.",
+      "type": "Only PDF, JPEG and PNG files are accepted"
     },
     "errors": {
       "required": "Answer this question",
@@ -1280,6 +1281,7 @@
       "voidedBody": "The sender cancelled the signing. You do not need to do anything. If this is unexpected, ask the sender.",
       "notFoundTitle": "Link not found",
       "notFoundBody": "Check that the whole address was copied. If that does not help, ask whoever sent it for a new link."
-    }
+    },
+    "unnamed": "Fill in this field"
   }
 }

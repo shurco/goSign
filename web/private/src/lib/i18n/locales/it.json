@@ -1197,7 +1197,8 @@
       "replace": "Sostituisci",
       "sending": "Caricamento",
       "tooLarge": "Il file supera i 10 MB",
-      "unreadable": "Impossibile leggere questa immagine. La salvi come JPEG o PNG e la scelga di nuovo."
+      "unreadable": "Impossibile leggere questa immagine. La salvi come JPEG o PNG e la scelga di nuovo.",
+      "type": "Sono accettati solo file PDF, JPEG e PNG"
     },
     "errors": {
       "required": "Risponda a questa domanda",
@@ -1296,6 +1297,7 @@
       "voidedBody": "Il mittente ha annullato la firma. Non deve fare nulla. Se non se l’aspettava, chieda al mittente.",
       "notFoundTitle": "Link non trovato",
       "notFoundBody": "Controlli di aver copiato l’indirizzo per intero. Se non basta, chieda un nuovo link a chi glielo ha inviato."
-    }
+    },
+    "unnamed": "Compila questo campo"
   }
 }

@@ -1197,7 +1197,8 @@
       "replace": "Substituir",
       "sending": "Enviando",
       "tooLarge": "O arquivo tem mais de 10 MB",
-      "unreadable": "Não foi possível ler esta imagem. Salve-a como JPEG ou PNG e escolha novamente."
+      "unreadable": "Não foi possível ler esta imagem. Salve-a como JPEG ou PNG e escolha novamente.",
+      "type": "Apenas são aceites ficheiros PDF, JPEG e PNG"
     },
     "errors": {
       "required": "Responda a esta pergunta",
@@ -1296,6 +1297,7 @@
       "voidedBody": "O remetente cancelou a assinatura. Você não precisa fazer nada. Se não esperava isso, pergunte ao remetente.",
       "notFoundTitle": "Link não encontrado",
       "notFoundBody": "Verifique se o endereço foi copiado por inteiro. Se não resolver, peça um novo link a quem o enviou."
-    }
+    },
+    "unnamed": "Preencha este campo"
   }
 }

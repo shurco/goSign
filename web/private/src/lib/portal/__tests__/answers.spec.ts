@@ -74,6 +74,12 @@ describe("values and places", () => {
     expect(initialValues(document, "r1", { a: "y" }, now).a).toBe("y");
   });
 
+  it("signs with the date of now, not with the one of the draft", () => {
+    const document = form(field("d", "date", { default: "{{date}}" }));
+    expect(initialValues(document, "r1", { d: "2026-05-01" }, new Date("2026-05-04T10:00:00Z")).d).toBe("2026-05-04");
+    expect(sendValues(document, "r1", { d: "2026-05-04" }, new Date("2026-05-05T10:00:00Z")).d).toBe("2026-05-05");
+  });
+
   it("shows no answer of a hidden field", () => {
     const when = [{ field_id: "v", op: "equals" as const, value: true }];
     const hidden = field("a", "text", { rules: [{ action: "show", match: "all", when }] });
