@@ -1311,6 +1311,12 @@
       "openNew": "Abrir la versión nueva",
       "keepMine": "Guardar la mía como copia",
       "copyFailed": "No se guardó la copia. Inténtelo de nuevo."
-    }
+    },
+    "viewOnly": "Solo vista, no cambiará nada",
+    "noPages": "Esta plantilla aún no tiene páginas.",
+    "whoFillsWhat": "Quién rellena qué",
+    "phone": "Colocar campos es más cómodo en un ordenador. Aquí puede revisar el documento, los nombres y los firmantes.",
+    "copyLink": "Copiar el enlace al editor",
+    "linkCopied": "Enlace copiado"
   }
 }

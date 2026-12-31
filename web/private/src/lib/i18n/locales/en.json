@@ -1299,6 +1299,12 @@
       "openNew": "Open the new version",
       "keepMine": "Save mine as a copy",
       "copyFailed": "The copy was not saved. Try again."
-    }
+    },
+    "viewOnly": "View only, nothing will change",
+    "noPages": "This template has no pages yet.",
+    "whoFillsWhat": "Who fills in what",
+    "phone": "Placing fields is easier on a computer. Here you can check the document, the names and the signers.",
+    "copyLink": "Copy the link to the editor",
+    "linkCopied": "The link is copied"
   }
 }

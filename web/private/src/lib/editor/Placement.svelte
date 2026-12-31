@@ -45,6 +45,17 @@
     }
   }
 
+  // A finger scrolls the pages, a pen of a tablet draws like a mouse
+  function pen(node: HTMLElement) {
+    const hold = (event: TouchEvent) => {
+      if ([...event.touches].some((touch) => (touch as Touch & { touchType?: string }).touchType === "stylus")) {
+        event.preventDefault();
+      }
+    };
+    node.addEventListener("touchmove", hold, { passive: false });
+    return () => node.removeEventListener("touchmove", hold);
+  }
+
   function ondrop(event: DragEvent): void {
     const type = event.dataTransfer?.getData(TYPE_DATA) as FieldType | "" | undefined;
     const page = pageElement(event.target);
@@ -63,6 +74,7 @@
 <div
   class={["placement", { armed: screen.armed }]}
   role="presentation"
+  {@attach pen}
   {onpointerdown}
   onpointermove={(event) => event.pointerId === pointerId && press?.move(event)}
   {onpointerup}

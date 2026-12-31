@@ -35,6 +35,9 @@ export class Screen {
   trying = $state(false);
   /** The list of keys is open */
   help = $state(false);
+  /** A window too narrow to place fields in */
+  narrow = $state(false);
+  printing = $state(false);
   zoom = $state<Zoom>(storedZoom());
   /** Width of a page that fits the window */
   fitWidth = $state(BASE_WIDTH);
@@ -42,7 +45,11 @@ export class Screen {
   spoken = $state("");
 
   get pageWidth(): number {
-    return this.zoom === "fit" ? this.fitWidth : (BASE_WIDTH * this.zoom) / 100;
+    // A sheet of paper, and a phone always shows the whole width
+    if (this.printing) {
+      return 700;
+    }
+    return this.zoom === "fit" || this.narrow ? this.fitWidth : (BASE_WIDTH * this.zoom) / 100;
   }
 
   get percent(): number {

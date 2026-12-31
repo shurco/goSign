@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
+  import { MediaQuery } from "svelte/reactivity";
   import { t } from "@/i18n/index.svelte";
   import PdfDrop from "@/components/templates/PdfDrop.svelte";
   import Band from "@/ui/Band.svelte";
@@ -22,6 +23,7 @@
   import PageRail from "./PageRail.svelte";
   import PageSheet from "./PageSheet.svelte";
   import PeoplePanel from "./PeoplePanel.svelte";
+  import PhoneNotice from "./PhoneNotice.svelte";
   import Placement from "./Placement.svelte";
   import { createPlacing } from "./placing";
   import Recovery from "./Recovery.svelte";
@@ -51,6 +53,23 @@
   const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
   const context = { editor, screen, placing, ratio };
   const settings = $derived(form.fields.find((field) => field.id === screen.settings));
+
+  const phone = new MediaQuery("max-width: 767.98px");
+  $effect.pre(() => {
+    screen.narrow = phone.current;
+    if (screen.narrow) {
+      screen.armed = null;
+    }
+  });
+
+  /** On a phone a tap on a field opens what can be changed there. */
+  function tap(event: MouseEvent): void {
+    const field = (event.target as Element).closest<HTMLElement>("[data-field]")?.dataset.field;
+    if (screen.narrow && field) {
+      editor.select([field]);
+      screen.settings = field;
+    }
+  }
 
   $effect(() => {
     void editor.form;
@@ -83,6 +102,9 @@
 <div class="editor ui">
   <EditorBar {editor} {screen} templateId={id} {autosave} onsend={send} />
   <Recovery {session} />
+  {#if screen.narrow}
+    <PhoneNotice onsend={send} />
+  {/if}
 
   {#if upload.error}
     <Band tone="yellow">
@@ -95,22 +117,22 @@
 
   <div class="body" inert={!!session.offer}>
     {#if form.pages.length}
-      <PageRail
-        {editor}
-        {screen}
-        {files}
-        uploading={upload.busy}
-        onfile={upload.take}
-        onremove={(pageId) => removePageWithNotice(editor, screen, pageId)}
-      />
+      {#if !screen.narrow}
+        <PageRail
+          {editor}
+          {screen}
+          {files}
+          uploading={upload.busy}
+          onfile={upload.take}
+          onremove={(pageId) => removePageWithNotice(editor, screen, pageId)}
+        />
+      {/if}
       <Canvas {editor} {screen}>
-        <Placement {context}>
-          {#each form.pages as page, index (page.id)}
-            <PageSheet {page} number={index + 1} width={screen.pageWidth} {files}>
-              <PageFields {editor} {screen} {page} />
-            </PageSheet>
-          {/each}
-        </Placement>
+        {#if screen.narrow}
+          <div class="pages" role="presentation" onclick={tap}>{@render sheets()}</div>
+        {:else}
+          <Placement {context}>{@render sheets()}</Placement>
+        {/if}
       </Canvas>
     {:else}
       <div class="empty">
@@ -125,7 +147,9 @@
     <aside class="panel" inert={!form.pages.length}>
       <PeoplePanel {editor} {screen} />
       <FieldLines {editor} {screen} />
-      <TypeGrid {screen} {placing} />
+      {#if !screen.narrow}
+        <TypeGrid {screen} {placing} />
+      {/if}
       {#if screen.settings === "" && editor.selection.length > 1}
         <GroupSettings {editor} {screen} />
       {:else if settings}
@@ -155,7 +179,20 @@
   <div class="unseen" aria-live="polite">{screen.spoken}</div>
 </div>
 
+{#snippet sheets()}
+  {#each form.pages as page, index (page.id)}
+    <PageSheet {page} number={index + 1} width={screen.pageWidth} {files}>
+      <PageFields {editor} {screen} {page} />
+    </PageSheet>
+  {/each}
+{/snippet}
+
 <style>
+  .pages {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
   .editor {
     display: flex;
     flex-direction: column;
@@ -179,6 +216,16 @@
     flex-direction: column;
     width: clamp(288px, 23vw, 336px);
     min-height: 0;
+  }
+  @media (max-width: 767.98px) {
+    .body {
+      flex-direction: column;
+    }
+    .panel {
+      width: 100%;
+      height: 45%;
+      overflow-y: auto;
+    }
   }
   .refused {
     display: flex;

@@ -52,7 +52,7 @@
     style:height="{frame.h * 100}%"
   ></span>
 {/if}
-{#if !screen.preview}
+{#if !screen.preview && !screen.narrow}
   <SelectionBar {editor} {screen} {page} {boxes} />
 {/if}
 
