@@ -1,7 +1,7 @@
 // One press of a pointer on the pages, from the press to the release.
-import { setPlaces, type PlaceRef } from "./commands/places";
+import { setCells, setPlaces, type PlaceRef } from "./commands/places";
 import { overlaps, rectBetween, toFraction, type Point, type Rect } from "./geometry";
-import { grabbed, moved, resized, standing, type Grab } from "./gestures";
+import { cellsAt, grabbed, moved, recelled, resized, standing, type Grab } from "./gestures";
 import type { PageTarget, Placing } from "./placing";
 import type { Screen } from "./screen.svelte";
 import type { Editor } from "./state.svelte";
@@ -104,7 +104,32 @@ function dragPress(context: Context, down: PointerEvent, grabs: Grab[], resize: 
   };
 }
 
-function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef, resize: boolean): Press | null {
+/** A drag of the line of the first cell: the cells are redrawn, the field stays as it is. */
+function cellsPress({ editor, screen }: Context, down: PointerEvent, ref: PlaceRef): Press {
+  const { places } = editor.form.fields.find((field) => field.id === ref.fieldId)!;
+  const own = places[ref.index];
+  const from = { x: down.clientX, y: down.clientY };
+  const page = pageElement(down.target)!;
+  let cells = own.cells;
+  let dragging = false;
+  return {
+    move(event) {
+      dragging ||= travelled(from, event) >= DRAG_PX;
+      const next = dragging ? cellsAt(own, pointOf(event, page).x) : null;
+      if (next !== null) {
+        cells = next;
+        screen.preview = recelled(ref.fieldId, places, next, own.page_id);
+      }
+    },
+    end() {
+      if (cells !== own.cells) {
+        editor.run(setCells(ref.fieldId, cells!));
+      }
+    }
+  };
+}
+
+function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef): Press | null {
   const { editor } = context;
   const selected = editor.selection.includes(ref.fieldId);
   if (down.shiftKey) {
@@ -120,7 +145,11 @@ function fieldPress(context: Context, down: PointerEvent, ref: PlaceRef, resize:
   if (!selected) {
     editor.select([ref.fieldId]);
   }
-  return dragPress(context, down, grabbed(editor.form, editor.selection, ref), resize);
+  const node = down.target as Element;
+  if (node.closest("[data-cells]")) {
+    return cellsPress(context, down, ref);
+  }
+  return dragPress(context, down, grabbed(editor.form, editor.selection, ref), !!node.closest("[data-resize]"));
 }
 
 /** What a press on the pages starts, null for a press that is not about them. */
@@ -135,5 +164,5 @@ export function startPress(context: Context, down: PointerEvent): Press | null {
     return pagePress(context, down, page);
   }
   const ref = { fieldId: box.dataset.field!, index: Number(box.dataset.place) };
-  return fieldPress(context, down, ref, !!node.closest("[data-resize]"));
+  return fieldPress(context, down, ref);
 }

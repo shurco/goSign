@@ -64,6 +64,9 @@
     <span class="name"><Icon name={TYPE_ICONS[field.type]} size={14} />{option ?? name}</span>
   {/if}
   {#if selected && editable}
+    {#if field.type === "cells"}
+      <span class="handle divider" style:--cells={place.cells ?? 1} data-cells aria-hidden="true"></span>
+    {/if}
     <span class="handle" data-resize aria-hidden="true"></span>
   {/if}
 </div>
@@ -123,6 +126,13 @@
     background: var(--paper);
     cursor: nwse-resize;
     touch-action: none;
+  }
+  /* Under the line of the first cell, and never where the handle of the size is */
+  .divider {
+    right: auto;
+    left: min(100% / var(--cells), 100% - 48px);
+    margin-left: -8px;
+    cursor: ew-resize;
   }
   @media (max-width: 767.98px) {
     .handle {
