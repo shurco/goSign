@@ -154,3 +154,15 @@ it("says above the button that all pictures together are too large", async () =>
   expect(document.body.textContent).toContain("All pictures together are too large");
   expect(document.body.textContent).toContain("All correct?");
 });
+
+it.each([
+  [true, "We will send the finished PDF to mira@example.test."],
+  [false, "Keep this link"]
+])("promises an email only where the server sends it: %s", async (mailed, words) => {
+  const receipt = { signed_at: "2026-01-01T10:00:00Z", signature_ids: [], next_signer: "", completed: false, mailed };
+  serve(() => Promise.resolve(new Response(JSON.stringify({ data: receipt }))));
+  await toReview();
+  tick();
+  await tap("Sign the document");
+  expect(document.body.textContent).toContain(words);
+});

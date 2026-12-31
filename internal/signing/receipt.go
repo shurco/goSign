@@ -15,6 +15,7 @@ type Receipt struct {
 	SignatureIDs []string  `json:"signature_ids"` // the numbers of the signatures, in the order of the fields
 	NextSigner   string    `json:"next_signer"`   // whose turn it is now; empty if nobody's, or the name is unknown
 	Completed    bool      `json:"completed"`
+	Mailed       bool      `json:"mailed"` // the signer gets the finished document by email
 }
 
 // Receipt reads what the signer with the token has signed. It is for right after Complete.
@@ -31,6 +32,7 @@ func (s *Service) Receipt(ctx context.Context, token string) (*Receipt, error) {
 		return nil, err
 	}
 	receipt := &Receipt{SignedAt: *signer.SignedAt, SignatureIDs: []string{}, Completed: doc.Status == DocumentCompleted}
+	receipt.Mailed = signer.Email != "" && readChannels(ctx).mail // as announce decides it
 	for _, field := range doc.Form.Fields {
 		if number, ok := values[field.ID+docform.SignatureIDSuffix].(string); ok && field.RoleID == signer.RoleID {
 			receipt.SignatureIDs = append(receipt.SignatureIDs, number)
