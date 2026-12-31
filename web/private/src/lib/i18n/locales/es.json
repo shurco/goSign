@@ -461,9 +461,6 @@
     "apiKeys": "Claves API",
     "security": "Seguridad",
     "notifications": "Notificaciones",
-    "general": "General",
-    "generalSettings": "Configuración general",
-    "generalDescription": "Configure las preferencias de su cuenta",
     "language": "Idioma",
     "smtp": "SMTP",
     "smtpConfiguration": "Configuración SMTP",
@@ -613,17 +610,96 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Fecha de expiración",
     "variableRecipientName": "{{.RecipientName}} - Nombre del destinatario",
     "variableSenderName": "{{.SenderName}} - Nombre del remitente",
-    "variableSigningLink": "{{.SigningLink}} - Enlace para firmar el documento",
-    "changeEmail": "Cambiar el correo electrónico",
-    "currentEmail": "Su correo actual: {email}",
-    "newEmail": "Nuevo correo electrónico",
-    "changeEmailSent": "Si ninguna otra cuenta usa {email}, hemos enviado allí un enlace. Es válido durante 24 horas. Su correo no cambia hasta que confirme el nuevo.",
-    "changeEmailInvalid": "Introduzca un correo válido distinto del actual.",
-    "changeEmailNotConfigured": "No se puede cambiar la dirección: el correo no está configurado en el servidor. Contacte con el administrador.",
-    "changeEmailWrongPassword": "La contraseña es incorrecta.",
-    "changeEmailNoPassword": "Su cuenta aún no tiene contraseña. Cierre la sesión y cree una con «¿Olvidaste tu contraseña?» en la página de inicio de sesión."
+    "variableSigningLink": "{{.SigningLink}} - Enlace para firmar el documento"
   },
-  "prefs": {},
+  "prefs": {
+    "all": "Todos los ajustes",
+    "nav": "Secciones de ajustes",
+    "groups": {
+      "account": "Cuenta",
+      "org": "Organización",
+      "server": "Servidor"
+    },
+    "sections": {
+      "profile": "Perfil e idioma",
+      "security": "Acceso y seguridad",
+      "team": "Miembros",
+      "brand": "Marca",
+      "emails": "Correos",
+      "webhooks": "Webhooks",
+      "api-keys": "Claves API",
+      "smtp": "Correo, SMTP",
+      "sms": "SMS, Twilio",
+      "storage": "Almacenamiento",
+      "geolocation": "Geolocalización"
+    },
+    "noAccess": "Sin acceso",
+    "noAccessText": "Su rol no abre esta sección.",
+    "retry": "Reintentar",
+    "loadFailed": "No se pudo cargar.",
+    "signOut": "Cerrar la sesión",
+    "allSet": "Todo listo",
+    "next": {
+      "smtp": {
+        "title": "Los correos no salen",
+        "action": "Configurar el correo"
+      },
+      "storage": {
+        "title": "Revise el almacenamiento",
+        "action": "Revisar"
+      },
+      "brand": {
+        "title": "Falta el logotipo",
+        "action": "Añadir logotipo"
+      },
+      "team": {
+        "title": "Todavía está solo",
+        "action": "Invitar personas"
+      }
+    },
+    "stepsDone": "Configurado: {done} de {total}",
+    "status": {
+      "password": "Acceso con contraseña",
+      "people": {
+        "one": "{count} persona",
+        "many": "{count} de personas",
+        "other": "{count} personas"
+      },
+      "ownTexts": {
+        "one": "{count} texto propio",
+        "many": "{count} de textos propios",
+        "other": "{count} textos propios"
+      },
+      "active": "Activos: {active} de {total}",
+      "none": "Todavía ninguno",
+      "notConfigured": "Sin configurar",
+      "off": "Desactivados",
+      "noNumber": "Sin número",
+      "disk": "Disco de este servidor",
+      "s3Incomplete": "Amazon S3 está incompleto",
+      "logoSet": "Logotipo definido",
+      "noLogo": "Sin logotipo",
+      "geoUpdated": "Base del {date}",
+      "geoNever": "Aún sin actualizar"
+    },
+    "name": "Nombre",
+    "language": "Idioma",
+    "email": "Correo",
+    "currentEmail": "Su correo: {email}",
+    "newEmail": "Nuevo correo",
+    "changeEmail": "Cambiar correo",
+    "emailPending": "Pendiente de confirmación: {email}. Abra el enlace del correo. El enlace funciona durante 24 horas. Hasta entonces inicia sesión con {current}. Si la dirección está ocupada, no llega ningún correo.",
+    "emailInvalid": "Escriba una dirección válida distinta de la actual.",
+    "currentPassword": "Contraseña actual",
+    "repeatPassword": "Repita la contraseña nueva",
+    "changePassword": "Cambiar contraseña",
+    "endsSessions": "Al cambiar la contraseña se cierran sus otras sesiones. Esta sigue abierta.",
+    "passwordChanged": "Contraseña cambiada",
+    "setPassword": "Crear una contraseña por correo",
+    "leaveTitle": "¿Salir sin guardar?",
+    "leaveText": "Lo que ha escrito en esta página no está guardado.",
+    "leave": "Salir"
+  },
   "errors": {
     "generic": "Ocurrió un error",
     "network": "Error de red",

@@ -460,9 +460,6 @@
     "apiKeys": "API-Schlüssel",
     "security": "Sicherheit",
     "notifications": "Benachrichtigungen",
-    "general": "Allgemein",
-    "generalSettings": "Allgemeine Einstellungen",
-    "generalDescription": "Konfigurieren Sie Ihre Kontoeinstellungen",
     "language": "Sprache",
     "smtp": "SMTP",
     "smtpConfiguration": "SMTP-Konfiguration",
@@ -612,17 +609,94 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Ablaufdatum",
     "variableRecipientName": "{{.RecipientName}} - Name des Empfängers",
     "variableSenderName": "{{.SenderName}} - Name des Absenders",
-    "variableSigningLink": "{{.SigningLink}} - Link zum Signieren des Dokuments",
-    "changeEmail": "E-Mail-Adresse ändern",
-    "currentEmail": "Ihre jetzige Adresse: {email}",
-    "newEmail": "Neue E-Mail-Adresse",
-    "changeEmailSent": "Wenn kein anderes Konto {email} verwendet, haben wir einen Link dorthin gesendet. Er gilt 24 Stunden. Ihre Adresse bleibt gleich, bis Sie die neue bestätigen.",
-    "changeEmailInvalid": "Geben Sie eine gültige Adresse ein, die nicht Ihre jetzige ist.",
-    "changeEmailNotConfigured": "Die Adresse kann nicht geändert werden: Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator.",
-    "changeEmailWrongPassword": "Das Passwort ist falsch.",
-    "changeEmailNoPassword": "Ihr Konto hat noch kein Passwort. Melden Sie sich ab und legen Sie auf der Anmeldeseite mit „Passwort vergessen?“ eines fest."
+    "variableSigningLink": "{{.SigningLink}} - Link zum Signieren des Dokuments"
   },
-  "prefs": {},
+  "prefs": {
+    "all": "Alle Einstellungen",
+    "nav": "Bereiche der Einstellungen",
+    "groups": {
+      "account": "Konto",
+      "org": "Organisation",
+      "server": "Server"
+    },
+    "sections": {
+      "profile": "Profil und Sprache",
+      "security": "Anmeldung und Sicherheit",
+      "team": "Mitglieder",
+      "brand": "Marke",
+      "emails": "E-Mails",
+      "webhooks": "Webhooks",
+      "api-keys": "API-Schlüssel",
+      "smtp": "E-Mail-Versand, SMTP",
+      "sms": "SMS, Twilio",
+      "storage": "Speicher",
+      "geolocation": "Geolokalisierung"
+    },
+    "noAccess": "Kein Zugriff",
+    "noAccessText": "Ihre Rolle öffnet diesen Bereich nicht.",
+    "retry": "Erneut versuchen",
+    "loadFailed": "Nicht geladen.",
+    "signOut": "Vom Konto abmelden",
+    "allSet": "Alles eingerichtet",
+    "next": {
+      "smtp": {
+        "title": "E-Mails gehen nicht raus",
+        "action": "Versand einrichten"
+      },
+      "storage": {
+        "title": "Speicher prüfen",
+        "action": "Prüfen"
+      },
+      "brand": {
+        "title": "Noch kein Logo",
+        "action": "Logo hinzufügen"
+      },
+      "team": {
+        "title": "Sie sind noch allein",
+        "action": "Personen einladen"
+      }
+    },
+    "stepsDone": "Eingerichtet: {done} von {total}",
+    "status": {
+      "password": "Anmeldung mit Passwort",
+      "people": {
+        "one": "{count} Person",
+        "other": "{count} Personen"
+      },
+      "ownTexts": {
+        "one": "{count} eigener Text",
+        "other": "{count} eigene Texte"
+      },
+      "active": "Aktiv: {active} von {total}",
+      "none": "Noch keine",
+      "notConfigured": "Nicht eingerichtet",
+      "off": "Ausgeschaltet",
+      "noNumber": "Keine Nummer",
+      "disk": "Festplatte dieses Servers",
+      "s3Incomplete": "Amazon S3 ist unvollständig",
+      "logoSet": "Logo festgelegt",
+      "noLogo": "Kein Logo",
+      "geoUpdated": "Datenbank vom {date}",
+      "geoNever": "Noch nicht aktualisiert"
+    },
+    "name": "Name",
+    "language": "Sprache",
+    "email": "E-Mail",
+    "currentEmail": "Ihre E-Mail: {email}",
+    "newEmail": "Neue E-Mail",
+    "changeEmail": "E-Mail ändern",
+    "emailPending": "Wartet auf Bestätigung: {email}. Öffnen Sie den Link in der E-Mail. Der Link gilt 24 Stunden. Bis dahin melden Sie sich mit {current} an. Ist die Adresse vergeben, kommt keine E-Mail.",
+    "emailInvalid": "Geben Sie eine gültige Adresse ein, die nicht Ihre jetzige ist.",
+    "currentPassword": "Aktuelles Passwort",
+    "repeatPassword": "Neues Passwort wiederholen",
+    "changePassword": "Passwort ändern",
+    "endsSessions": "Ein neues Passwort beendet Ihre anderen Sitzungen. Diese bleibt.",
+    "passwordChanged": "Passwort geändert",
+    "setPassword": "Passwort per E-Mail festlegen",
+    "leaveTitle": "Ohne Speichern verlassen?",
+    "leaveText": "Ihre Eingaben auf dieser Seite sind nicht gespeichert.",
+    "leave": "Verlassen"
+  },
   "errors": {
     "generic": "Ein Fehler ist aufgetreten",
     "network": "Netzwerkfehler",

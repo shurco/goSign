@@ -456,9 +456,6 @@
     "apiKeys": "Clés API",
     "security": "Sécurité",
     "notifications": "Notifications",
-    "general": "Général",
-    "generalSettings": "Paramètres généraux",
-    "generalDescription": "Configurez les préférences de votre compte",
     "adminSettings": "Paramètres Globaux",
     "adminSettingsDescription": "Configurer les paramètres système globaux (administrateurs uniquement)",
     "organizationSettings": "Paramètres de l'Organisation",
@@ -613,17 +610,96 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Date d'expiration",
     "variableRecipientName": "{{.RecipientName}} - Nom du destinataire",
     "variableSenderName": "{{.SenderName}} - Nom de l'expéditeur",
-    "variableSigningLink": "{{.SigningLink}} - Lien pour signer le document",
-    "changeEmail": "Changer d'adresse e-mail",
-    "currentEmail": "Votre adresse actuelle : {email}",
-    "newEmail": "Nouvelle adresse e-mail",
-    "changeEmailSent": "Si aucun autre compte n'utilise {email}, nous y avons envoyé un lien. Il est valable 24 heures. Votre adresse reste la même jusqu'à ce que vous confirmiez la nouvelle.",
-    "changeEmailInvalid": "Saisissez une adresse valide, différente de l'actuelle.",
-    "changeEmailNotConfigured": "L'adresse ne peut pas être changée : l'e-mail n'est pas configuré sur le serveur. Contactez l'administrateur.",
-    "changeEmailWrongPassword": "Le mot de passe est incorrect.",
-    "changeEmailNoPassword": "Votre compte n'a pas encore de mot de passe. Déconnectez-vous et créez-en un avec « Mot de passe oublié ? » sur la page de connexion."
+    "variableSigningLink": "{{.SigningLink}} - Lien pour signer le document"
   },
-  "prefs": {},
+  "prefs": {
+    "all": "Tous les réglages",
+    "nav": "Sections des réglages",
+    "groups": {
+      "account": "Compte",
+      "org": "Organisation",
+      "server": "Serveur"
+    },
+    "sections": {
+      "profile": "Profil et langue",
+      "security": "Connexion et sécurité",
+      "team": "Membres",
+      "brand": "Marque",
+      "emails": "E-mails",
+      "webhooks": "Webhooks",
+      "api-keys": "Clés API",
+      "smtp": "Messagerie, SMTP",
+      "sms": "SMS, Twilio",
+      "storage": "Stockage",
+      "geolocation": "Géolocalisation"
+    },
+    "noAccess": "Accès refusé",
+    "noAccessText": "Votre rôle n’ouvre pas cette section.",
+    "retry": "Réessayer",
+    "loadFailed": "Chargement impossible.",
+    "signOut": "Se déconnecter du compte",
+    "allSet": "Tout est prêt",
+    "next": {
+      "smtp": {
+        "title": "Les e-mails ne partent pas",
+        "action": "Configurer l’envoi"
+      },
+      "storage": {
+        "title": "Vérifiez le stockage",
+        "action": "Vérifier"
+      },
+      "brand": {
+        "title": "Pas encore de logo",
+        "action": "Ajouter un logo"
+      },
+      "team": {
+        "title": "Vous êtes seul ici",
+        "action": "Inviter des personnes"
+      }
+    },
+    "stepsDone": "Configuré : {done} sur {total}",
+    "status": {
+      "password": "Connexion par mot de passe",
+      "people": {
+        "one": "{count} personne",
+        "many": "{count} de personnes",
+        "other": "{count} personnes"
+      },
+      "ownTexts": {
+        "one": "{count} texte personnalisé",
+        "many": "{count} de textes personnalisés",
+        "other": "{count} textes personnalisés"
+      },
+      "active": "Actifs : {active} sur {total}",
+      "none": "Aucun pour l’instant",
+      "notConfigured": "Non configurée",
+      "off": "Désactivés",
+      "noNumber": "Aucun numéro",
+      "disk": "Disque de ce serveur",
+      "s3Incomplete": "Amazon S3 est incomplet",
+      "logoSet": "Logo défini",
+      "noLogo": "Pas de logo",
+      "geoUpdated": "Base du {date}",
+      "geoNever": "Pas encore mise à jour"
+    },
+    "name": "Nom",
+    "language": "Langue",
+    "email": "E-mail",
+    "currentEmail": "Votre e-mail : {email}",
+    "newEmail": "Nouvel e-mail",
+    "changeEmail": "Changer d’e-mail",
+    "emailPending": "En attente de confirmation : {email}. Ouvrez le lien reçu par e-mail. Le lien est valable 24 heures. D’ici là, vous vous connectez avec {current}. Aucun e-mail n’arrive si l’adresse est prise.",
+    "emailInvalid": "Saisissez une adresse valide différente de l’actuelle.",
+    "currentPassword": "Mot de passe actuel",
+    "repeatPassword": "Répétez le nouveau mot de passe",
+    "changePassword": "Changer de mot de passe",
+    "endsSessions": "Un nouveau mot de passe ferme vos autres sessions. Celle-ci reste ouverte.",
+    "passwordChanged": "Mot de passe changé",
+    "setPassword": "Définir un mot de passe par e-mail",
+    "leaveTitle": "Quitter sans enregistrer ?",
+    "leaveText": "Ce que vous avez saisi sur cette page n’est pas enregistré.",
+    "leave": "Quitter"
+  },
   "errors": {
     "generic": "Une erreur s'est produite",
     "network": "Erreur réseau",

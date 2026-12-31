@@ -14,8 +14,10 @@
   // Let auth utilities redirect via the SPA router instead of full reloads
   setAuthNavigate((path) => goto(path));
 
-  beforeNavigate(() => {
+  beforeNavigate(({ complete }) => {
     NProgress.start();
+    // A page may refuse to be left, then nothing comes after
+    complete.catch(() => NProgress.done());
   });
 
   afterNavigate(() => {

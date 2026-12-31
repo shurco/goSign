@@ -460,9 +460,6 @@
     "apiKeys": "API Keys",
     "security": "Security",
     "notifications": "Notifications",
-    "general": "General",
-    "generalSettings": "General Settings",
-    "generalDescription": "Configure your account preferences",
     "language": "Language",
     "smtp": "SMTP",
     "smtpConfiguration": "SMTP Configuration",
@@ -612,17 +609,94 @@
     "sourceUrl": "URL",
     "unknownSource": "Unknown",
     "savedKeyLabel": "Saved key",
-    "deleteKey": "Delete key",
-    "changeEmail": "Change email address",
-    "currentEmail": "Your address now: {email}",
-    "newEmail": "New email address",
-    "changeEmailSent": "If no other account uses {email}, we have sent a link there. It works for 24 hours. Your address stays the same until you confirm the new one.",
-    "changeEmailInvalid": "Enter a valid address that is not your present one.",
-    "changeEmailNotConfigured": "The address cannot be changed: email is not configured on the server. Contact the administrator.",
-    "changeEmailWrongPassword": "The password is wrong.",
-    "changeEmailNoPassword": "Your account has no password yet. Sign out and set one with \"Forgot Password?\" on the sign-in page."
+    "deleteKey": "Delete key"
   },
-  "prefs": {},
+  "prefs": {
+    "all": "All settings",
+    "nav": "Settings sections",
+    "groups": {
+      "account": "Account",
+      "org": "Organization",
+      "server": "Server"
+    },
+    "sections": {
+      "profile": "Profile and language",
+      "security": "Sign-in and security",
+      "team": "Members",
+      "brand": "Brand",
+      "emails": "Emails",
+      "webhooks": "Webhooks",
+      "api-keys": "API keys",
+      "smtp": "Mail, SMTP",
+      "sms": "SMS, Twilio",
+      "storage": "Storage",
+      "geolocation": "Geolocation"
+    },
+    "noAccess": "No access",
+    "noAccessText": "Your role does not open this section.",
+    "retry": "Retry",
+    "loadFailed": "Could not load.",
+    "signOut": "Sign out of the account",
+    "allSet": "All set",
+    "next": {
+      "smtp": {
+        "title": "Emails are not going out",
+        "action": "Set up mail"
+      },
+      "storage": {
+        "title": "Check the storage",
+        "action": "Check"
+      },
+      "brand": {
+        "title": "No logo yet",
+        "action": "Add a logo"
+      },
+      "team": {
+        "title": "You are alone here",
+        "action": "Invite people"
+      }
+    },
+    "stepsDone": "Set up {done} of {total}",
+    "status": {
+      "password": "Sign-in with a password",
+      "people": {
+        "one": "{count} person",
+        "other": "{count} people"
+      },
+      "ownTexts": {
+        "one": "{count} own text",
+        "other": "{count} own texts"
+      },
+      "active": "Active: {active} of {total}",
+      "none": "None yet",
+      "notConfigured": "Not configured",
+      "off": "Turned off",
+      "noNumber": "No number",
+      "disk": "Disk of this server",
+      "s3Incomplete": "Amazon S3 is not complete",
+      "logoSet": "Logo set",
+      "noLogo": "No logo",
+      "geoUpdated": "Database of {date}",
+      "geoNever": "Not updated yet"
+    },
+    "name": "Name",
+    "language": "Language",
+    "email": "Email",
+    "currentEmail": "Your email: {email}",
+    "newEmail": "New email",
+    "changeEmail": "Change email",
+    "emailPending": "Waiting for confirmation: {email}. Open the link in the email. The link works for 24 hours. Until then you sign in with {current}. No email arrives if the address is taken.",
+    "emailInvalid": "Enter a valid address that is not your present one.",
+    "currentPassword": "Current password",
+    "repeatPassword": "New password again",
+    "changePassword": "Change password",
+    "endsSessions": "A new password ends your other sessions. This one stays.",
+    "passwordChanged": "Password changed",
+    "setPassword": "Set a password by email",
+    "leaveTitle": "Leave without saving?",
+    "leaveText": "What you have entered on this page is not saved.",
+    "leave": "Leave"
+  },
   "errors": {
     "generic": "An error occurred",
     "network": "Network error",

@@ -462,9 +462,6 @@
     "apiKeys": "API ключи",
     "security": "Безопасность",
     "notifications": "Уведомления",
-    "general": "Общие",
-    "generalSettings": "Общие настройки",
-    "generalDescription": "Настройте предпочтения вашего аккаунта",
     "language": "Язык",
     "smtp": "SMTP",
     "smtpConfiguration": "Настройка SMTP",
@@ -614,17 +611,98 @@
     "licenseKeyRequiredForMaxMind": "Требуется лицензионный ключ. Сначала настройте его выше.",
     "licenseKeySaved": "Лицензионный ключ сохранён",
     "maxmindLicenseKeyDescription": "Получите лицензионный ключ на https://www.maxmind.com/en/accounts/current/license-key. Ключ будет сохранён в базе данных и использоваться для автоматических загрузок при запуске.",
-    "saving": "Сохранение",
-    "changeEmail": "Сменить адрес почты",
-    "currentEmail": "Ваш адрес сейчас: {email}",
-    "newEmail": "Новый адрес почты",
-    "changeEmailSent": "Если {email} не занят другой учётной записью, мы отправили туда ссылку. Она действует 24 часа. Ваш адрес не изменится, пока вы не подтвердите новый.",
-    "changeEmailInvalid": "Введите правильный адрес, который отличается от нынешнего.",
-    "changeEmailNotConfigured": "Сменить адрес нельзя: на сервере не настроена почта. Обратитесь к администратору.",
-    "changeEmailWrongPassword": "Неверный пароль.",
-    "changeEmailNoPassword": "У вашей учётной записи ещё нет пароля. Выйдите и задайте его по ссылке «Забыли пароль?» на странице входа."
+    "saving": "Сохранение"
   },
-  "prefs": {},
+  "prefs": {
+    "all": "Все настройки",
+    "nav": "Разделы настроек",
+    "groups": {
+      "account": "Аккаунт",
+      "org": "Организация",
+      "server": "Сервер"
+    },
+    "sections": {
+      "profile": "Профиль и язык",
+      "security": "Вход и защита",
+      "team": "Участники",
+      "brand": "Бренд",
+      "emails": "Письма",
+      "webhooks": "Webhooks",
+      "api-keys": "API-ключи",
+      "smtp": "Почта, SMTP",
+      "sms": "SMS, Twilio",
+      "storage": "Хранилище",
+      "geolocation": "Геолокация"
+    },
+    "noAccess": "Нет доступа",
+    "noAccessText": "Ваша роль не открывает этот раздел.",
+    "retry": "Повторить",
+    "loadFailed": "Не загрузилось.",
+    "signOut": "Выйти из аккаунта",
+    "allSet": "Всё настроено",
+    "next": {
+      "smtp": {
+        "title": "Письма не уходят",
+        "action": "Настроить почту"
+      },
+      "storage": {
+        "title": "Проверьте хранилище",
+        "action": "Проверить"
+      },
+      "brand": {
+        "title": "Нет логотипа",
+        "action": "Добавить логотип"
+      },
+      "team": {
+        "title": "Вы пока одни",
+        "action": "Пригласить людей"
+      }
+    },
+    "stepsDone": "Настроено {done} из {total}",
+    "status": {
+      "password": "Вход по паролю",
+      "people": {
+        "one": "{count} человек",
+        "few": "{count} человека",
+        "many": "{count} человек",
+        "other": "{count} человека"
+      },
+      "ownTexts": {
+        "one": "{count} свой текст",
+        "few": "{count} своих текста",
+        "many": "{count} своих текстов",
+        "other": "{count} своего текста"
+      },
+      "active": "Активны: {active} из {total}",
+      "none": "Пока нет",
+      "notConfigured": "Не настроена",
+      "off": "Выключены",
+      "noNumber": "Нет номера",
+      "disk": "Диск этого сервера",
+      "s3Incomplete": "Amazon S3 настроен не до конца",
+      "logoSet": "Логотип задан",
+      "noLogo": "Нет логотипа",
+      "geoUpdated": "База от {date}",
+      "geoNever": "Ещё не обновлялась"
+    },
+    "name": "Имя",
+    "language": "Язык",
+    "email": "Почта",
+    "currentEmail": "Ваша почта: {email}",
+    "newEmail": "Новая почта",
+    "changeEmail": "Сменить почту",
+    "emailPending": "Ждёт подтверждения: {email}. Откройте ссылку из письма. Ссылка работает 24 часа. Пока вы входите с адресом {current}. Письмо не придёт, если адрес занят.",
+    "emailInvalid": "Введите правильный адрес, отличный от нынешнего.",
+    "currentPassword": "Текущий пароль",
+    "repeatPassword": "Новый пароль ещё раз",
+    "changePassword": "Сменить пароль",
+    "endsSessions": "Смена пароля завершает остальные ваши сеансы. Этот останется.",
+    "passwordChanged": "Пароль сменён",
+    "setPassword": "Задать пароль по письму",
+    "leaveTitle": "Уйти без сохранения?",
+    "leaveText": "Введённое на этой странице не сохранено.",
+    "leave": "Уйти"
+  },
   "errors": {
     "generic": "Произошла ошибка",
     "network": "Ошибка сети",

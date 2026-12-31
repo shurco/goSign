@@ -456,9 +456,6 @@
     "apiKeys": "Chiavi API",
     "security": "Sicurezza",
     "notifications": "Notifiche",
-    "general": "Generale",
-    "generalSettings": "Impostazioni generali",
-    "generalDescription": "Configura le preferenze del tuo account",
     "adminSettings": "Impostazioni Globali",
     "adminSettingsDescription": "Configura le impostazioni di sistema globali (solo amministratori)",
     "organizationSettings": "Impostazioni Organizzazione",
@@ -613,17 +610,96 @@
     "variableExpiresAt": "{{.ExpiresAt}} - Data di scadenza",
     "variableRecipientName": "{{.RecipientName}} - Nome del destinatario",
     "variableSenderName": "{{.SenderName}} - Nome del mittente",
-    "variableSigningLink": "{{.SigningLink}} - Link per firmare il documento",
-    "changeEmail": "Cambia indirizzo email",
-    "currentEmail": "Il suo indirizzo attuale: {email}",
-    "newEmail": "Nuovo indirizzo email",
-    "changeEmailSent": "Se nessun altro account usa {email}, abbiamo inviato lì un link. È valido per 24 ore. Il suo indirizzo resta lo stesso finché non conferma quello nuovo.",
-    "changeEmailInvalid": "Inserisca un indirizzo valido, diverso da quello attuale.",
-    "changeEmailNotConfigured": "L'indirizzo non può essere cambiato: l'e-mail non è configurata sul server. Contatti l'amministratore.",
-    "changeEmailWrongPassword": "La password è errata.",
-    "changeEmailNoPassword": "Il suo account non ha ancora una password. Esca e ne imposti una con \"Password dimenticata?\" nella pagina di accesso."
+    "variableSigningLink": "{{.SigningLink}} - Link per firmare il documento"
   },
-  "prefs": {},
+  "prefs": {
+    "all": "Tutte le impostazioni",
+    "nav": "Sezioni delle impostazioni",
+    "groups": {
+      "account": "Account",
+      "org": "Organizzazione",
+      "server": "Server"
+    },
+    "sections": {
+      "profile": "Profilo e lingua",
+      "security": "Accesso e sicurezza",
+      "team": "Membri",
+      "brand": "Marchio",
+      "emails": "Email",
+      "webhooks": "Webhooks",
+      "api-keys": "Chiavi API",
+      "smtp": "Posta, SMTP",
+      "sms": "SMS, Twilio",
+      "storage": "Archiviazione",
+      "geolocation": "Geolocalizzazione"
+    },
+    "noAccess": "Accesso negato",
+    "noAccessText": "Il suo ruolo non apre questa sezione.",
+    "retry": "Riprova",
+    "loadFailed": "Caricamento non riuscito.",
+    "signOut": "Esci dall’account",
+    "allSet": "Tutto configurato",
+    "next": {
+      "smtp": {
+        "title": "Le email non partono",
+        "action": "Configura la posta"
+      },
+      "storage": {
+        "title": "Controlli l’archiviazione",
+        "action": "Controlla"
+      },
+      "brand": {
+        "title": "Manca il logo",
+        "action": "Aggiungi un logo"
+      },
+      "team": {
+        "title": "Per ora è solo",
+        "action": "Invita persone"
+      }
+    },
+    "stepsDone": "Configurati: {done} di {total}",
+    "status": {
+      "password": "Accesso con password",
+      "people": {
+        "one": "{count} persona",
+        "many": "{count} di persone",
+        "other": "{count} persone"
+      },
+      "ownTexts": {
+        "one": "{count} testo proprio",
+        "many": "{count} di testi propri",
+        "other": "{count} testi propri"
+      },
+      "active": "Attivi: {active} di {total}",
+      "none": "Ancora nessuno",
+      "notConfigured": "Non configurata",
+      "off": "Disattivati",
+      "noNumber": "Nessun numero",
+      "disk": "Disco di questo server",
+      "s3Incomplete": "Amazon S3 non è completo",
+      "logoSet": "Logo impostato",
+      "noLogo": "Nessun logo",
+      "geoUpdated": "Database del {date}",
+      "geoNever": "Non ancora aggiornato"
+    },
+    "name": "Nome",
+    "language": "Lingua",
+    "email": "Email",
+    "currentEmail": "La sua email: {email}",
+    "newEmail": "Nuova email",
+    "changeEmail": "Cambia email",
+    "emailPending": "In attesa di conferma: {email}. Apra il link nell’email. Il link è valido per 24 ore. Fino ad allora accede con {current}. Se l’indirizzo è occupato, non arriva nessuna email.",
+    "emailInvalid": "Inserisca un indirizzo valido diverso da quello attuale.",
+    "currentPassword": "Password attuale",
+    "repeatPassword": "Ripeta la nuova password",
+    "changePassword": "Cambia password",
+    "endsSessions": "Una nuova password chiude le altre sessioni. Questa resta aperta.",
+    "passwordChanged": "Password cambiata",
+    "setPassword": "Imposta una password via email",
+    "leaveTitle": "Uscire senza salvare?",
+    "leaveText": "Ciò che ha inserito in questa pagina non è salvato.",
+    "leave": "Esci"
+  },
   "errors": {
     "generic": "Si è verificato un errore",
     "network": "Errore di rete",

@@ -139,6 +139,21 @@ function replacePair(oldRefreshToken: string, accessToken: string, refreshToken?
 }
 
 /**
+ * Keep the pair that comes with a new password of the own account: the server has ended every
+ * other session, also the one of the stored pair. If the user has signed out or another one has
+ * signed in while the server was answering, the pair is revoked instead.
+ */
+export function keepOwnPair(accessToken: string, refreshToken: string): void {
+  const stored = localStorage.getItem("refresh_token");
+  if (stored && isSameUser(stored, accessToken)) {
+    localStorage.setItem("access_token", accessToken);
+    localStorage.setItem("refresh_token", refreshToken);
+  } else {
+    revokeRefreshToken(refreshToken);
+  }
+}
+
+/**
  * Notify listeners (admin guard, current user) that what they know about the user is outdated
  */
 export function clearAdminCache(): void {

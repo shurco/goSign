@@ -12,7 +12,7 @@
 
   // Organization settings tabs (available to all users; templates are per-organization)
   const organizationTabs = $derived([
-    { href: "/settings/general", label: t("settings.general") },
+    { href: "/settings", label: t("settings.title") },
     { href: "/settings/email/templates", label: t("settings.emailTemplates") },
     { href: "/settings/webhooks", label: t("settings.webhooks") },
     { href: "/settings/api-keys", label: t("settings.apiKeys") }
