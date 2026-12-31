@@ -110,7 +110,7 @@
 </script>
 
 <svelte:head>
-  <title>{t("templates.title")}</title>
+  <title>{t("templates.title")} · goSign</title>
 </svelte:head>
 
 <PdfDrop enabled={currentUser.canCreate} onfile={take} />

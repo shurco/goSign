@@ -1,5 +1,6 @@
 import type { DocumentItem, DocumentSigner } from "@/components/documents/documents";
 import { t, te } from "@/i18n/index.svelte";
+import type { Tone } from "@/ui/Band.svelte";
 
 export type BadgeVariant = "ghost" | "primary" | "success" | "warning" | "error" | "info";
 
@@ -61,7 +62,6 @@ export function getBadgeVariantForSubmitterStatus(status: unknown): BadgeVariant
 
 // The documents of /v1/documents. The colour of a band has a meaning, see lib/ui/tokens.css.
 
-export type DocumentTone = "red" | "yellow" | "lilac" | "mint" | "ink" | "plain";
 export type DocumentAction = "sign" | "remind" | "send" | "download" | "repeat";
 
 const DAY_MS = 86_400_000;
@@ -86,7 +86,7 @@ export function unopenedDays(doc: DocumentItem, now: number): number {
   return days >= UNOPENED_DAYS ? days : 0;
 }
 
-export function documentTone(doc: DocumentItem, now: number): DocumentTone {
+export function documentTone(doc: DocumentItem, now: number): Tone {
   switch (doc.status) {
     case "draft":
       return "plain";

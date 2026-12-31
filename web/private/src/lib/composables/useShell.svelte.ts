@@ -1,5 +1,4 @@
-import type { ComponentProps } from "svelte";
-import type Band from "@/ui/Band.svelte";
+import type { Tone } from "@/ui/Band.svelte";
 
 /** The main button of a screen: a link with `href`, a button with `onclick`. */
 export interface ShellAction {
@@ -13,7 +12,7 @@ export interface ShellAction {
 /** What a screen asks of the shell around it. */
 export interface ShellScreen {
   /** Colour of the band under the top bar, which takes the same */
-  tone?: ComponentProps<typeof Band>["tone"];
+  tone?: Tone;
   /** Not set: "Send document" on the screens of documents. Null: no button. */
   action?: ShellAction | null;
   /** On a phone it stands in place of the organization */

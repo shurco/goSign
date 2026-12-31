@@ -9,22 +9,11 @@
     /** Makes it a link that looks like a button. `busy` and `disabled` do nothing then. */
     href?: string;
     target?: HTMLAnchorAttributes["target"];
-    download?: HTMLAnchorAttributes["download"];
     onclick?: (event: MouseEvent) => void;
     children: Snippet;
   }
 
-  let {
-    kind = "main",
-    busy = false,
-    href,
-    target,
-    download,
-    type = "button",
-    onclick,
-    children,
-    ...rest
-  }: Props = $props();
+  let { kind = "main", busy = false, href, target, type = "button", onclick, children, ...rest }: Props = $props();
 
   function press(event: MouseEvent): void {
     if (busy) {
@@ -36,7 +25,7 @@
 </script>
 
 {#if href}
-  <a {...rest as HTMLAnchorAttributes} {href} {target} {download} class={["button", kind]} {onclick}>
+  <a {...rest as HTMLAnchorAttributes} {href} {target} class={["button", kind]} {onclick}>
     {@render children()}
   </a>
 {:else}

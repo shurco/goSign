@@ -90,7 +90,7 @@
 </script>
 
 <svelte:head>
-  <title>{t("teams.title")} - goSign</title>
+  <title>{t("teams.title")} · goSign</title>
 </svelte:head>
 
 <div class="ui">
