@@ -33,7 +33,7 @@ func (s *Service) Notify(ctx context.Context, jobID string, p jobs.SigningNotify
 			return err
 		}
 		if p.SignerID == "" {
-			l, err = authorLetter(ctx, tx, doc, p.Template)
+			l, err = s.authorLetter(ctx, tx, doc, p.Template)
 		} else {
 			l, err = s.signerLetter(ctx, tx, doc, p)
 		}
@@ -99,10 +99,11 @@ func (s *Service) signerLetter(ctx context.Context, tx pgx.Tx, doc *Document, p 
 	return l, nil
 }
 
-// authorLetter has no link to the document: the author opens it in the app. It is nil if nobody has
+// authorLetter has no link that opens the document by itself: the finished file is behind the sign-in,
+// on the page of the document. It is nil if nobody has
 // to be told: an API key has no email address, who has left the organization must not hear about its
 // documents, and an author who has signed too gets the email of a signer.
-func authorLetter(ctx context.Context, tx pgx.Tx, doc *Document, template string) (*letter, error) {
+func (s *Service) authorLetter(ctx context.Context, tx pgx.Tx, doc *Document, template string) (*letter, error) {
 	var name, email string
 	err := tx.QueryRow(ctx, `
 		SELECT concat_ws(' ', u.first_name, u.last_name), u.email
@@ -117,6 +118,9 @@ func authorLetter(ctx context.Context, tx pgx.Tx, doc *Document, template string
 		return nil, nil
 	}
 	l := doc.letter(email, name)
+	if template == templateCompleted {
+		l.data["SigningLink"] = s.opts.AppURL + "/documents/" + doc.ID // the name of the templates for "the link"
+	}
 	for _, signer := range doc.Signers {
 		if signer.Status == SignerDeclined {
 			l.data["SignerName"], l.data["Reason"] = cmp.Or(signer.Name, signer.Email), signer.DeclineReason

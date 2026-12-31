@@ -1404,7 +1404,7 @@
       "reload": "Refresh the page",
       "signedAt": "Signed {time}.",
       "next": "Next to sign: {name}.",
-      "mail": "We will send the finished PDF to {email}.",
+      "mail": "We will email a link to the finished PDF to {email}.",
       "keepLink": "Keep this link: the finished PDF will be here.",
       "doneTitle": "Signed!",
       "allTitle": "Everyone has signed",

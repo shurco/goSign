@@ -156,7 +156,7 @@ it("says above the button that all pictures together are too large", async () =>
 });
 
 it.each([
-  [true, "We will send the finished PDF to mira@example.test."],
+  [true, "We will email a link to the finished PDF to mira@example.test."],
   [false, "Keep this link"]
 ])("promises an email only where the server sends it: %s", async (mailed, words) => {
   const receipt = { signed_at: "2026-01-01T10:00:00Z", signature_ids: [], next_signer: "", completed: false, mailed };

@@ -18,7 +18,6 @@
   "completed.intro": "Das Dokument <strong>{{.DocumentName}}</strong> wurde von allen Parteien abgeschlossen und unterschrieben.",
   "completed.action": "Sie können das abgeschlossene Dokument hier herunterladen:",
   "completed.button": "Dokument herunterladen",
-  "completed.dashboard": "Sie können das abgeschlossene Dokument von Ihrem Dashboard herunterladen.",
   "completed.thanks": "Vielen Dank für die Nutzung unseres Dienstes.",
   "declined.subject": "Ein Unterzeichner hat Ihr Dokument abgelehnt",
   "declined.intro": "Das Dokument <strong>{{.DocumentName}}</strong> wurde abgelehnt.",

@@ -1421,7 +1421,7 @@
       "reload": "Aggiorna la pagina",
       "signedAt": "Firmato il {time}.",
       "next": "Ora tocca a {name}.",
-      "mail": "Invieremo il PDF finale a {email}.",
+      "mail": "Invieremo a {email} un link al PDF finale.",
       "keepLink": "Conservi questo link: qui troverà il PDF finale.",
       "doneTitle": "Fatto!",
       "allTitle": "Hanno firmato tutti",
