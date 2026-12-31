@@ -3,6 +3,7 @@ package verify
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"regexp"
 
 	"github.com/digitorus/pdf"
@@ -99,20 +100,24 @@ func isSignature(v pdf.Value) bool {
 // lost are the signatures that the form of the file no longer has: a later revision removed them, or
 // they are only in the permissions of the catalog. Without them such a file would look unsigned.
 func (s *source) lost(current *pdf.Reader, present []pdf.Value, check func(pdf.Value) Signature) ([]Signature, error) {
+	// A signature without its range is not the one with it: a later revision can have taken the range away.
+	identity := func(signature pdf.Value) string {
+		return fmt.Sprint(hasRange(signature), signature.Key("Contents").RawString())
+	}
 	known := map[string]bool{}
 	for _, signature := range present {
-		known[signature.Key("Contents").RawString()] = true
+		known[identity(signature)] = true
 	}
 	var found []Signature
 	add := func(signature pdf.Value) error {
-		contents := signature.Key("Contents").RawString()
-		if known[contents] {
+		id := identity(signature)
+		if known[id] {
 			return nil
 		}
 		if len(known) == maxSignatures {
 			return ErrTooLarge
 		}
-		known[contents] = true
+		known[id] = true
 		found = append(found, check(signature))
 		return nil
 	}
