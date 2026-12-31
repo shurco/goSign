@@ -1102,7 +1102,8 @@
     "view": {
       "look": "Text appearance",
       "hint": "Hint for the signer",
-      "places": "Places on the pages"
+      "places": "Places on the pages",
+      "rules": "Conditions"
     },
     "hintTitle": "Title",
     "hintTitlePlaceholder": "Optional",
@@ -1205,6 +1206,51 @@
       "invalid_default": "the default value does not pass the check",
       "read_only_without_value": "read only and without a value: the signer cannot fill it in"
     },
-    "textCut": "The text does not fit"
+    "textCut": "The text does not fit",
+    "rule": {
+      "number": "Rule {number}",
+      "action": "What to do",
+      "actions": {
+        "show": "Show this field",
+        "hide": "Hide this field",
+        "require": "Make it required",
+        "disable": "Lock it"
+      },
+      "match": "If these conditions hold",
+      "matches": {
+        "all": "all of the conditions",
+        "any": "any of the conditions"
+      },
+      "ifField": "Field",
+      "operator": "Condition",
+      "value": "Value",
+      "op": {
+        "equals": "equals",
+        "not_equals": "does not equal",
+        "contains": "contains",
+        "not_contains": "does not contain",
+        "greater_than": "greater than",
+        "less_than": "less than",
+        "is_empty": "is empty",
+        "is_not_empty": "is not empty"
+      },
+      "box": {
+        "is_empty": "is not ticked",
+        "is_not_empty": "is ticked"
+      },
+      "addCondition": "And another condition",
+      "removeCondition": "Remove the condition",
+      "addRule": "Another rule",
+      "try": "Try it",
+      "tryHint": "Answer here to see what the signer would see. Nothing is saved.",
+      "argue": "Several rules decide whether the field is seen. Each later “Show” overrides the earlier ones.",
+      "noSources": "There is no field that this one can depend on.",
+      "blocked": {
+        "itself": "this field",
+        "cycle": "depends on this field",
+        "later": "its signer signs later"
+      },
+      "datesNotCompared": "The server does not compare dates yet: this condition never holds."
+    }
   }
 }

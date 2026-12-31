@@ -1,6 +1,6 @@
 // The rules of fields, evaluated as internal/docform/rules.go does it.
 // fixtures/conditions.json runs on both sides and holds them together.
-import type { Condition, Field, Rule } from "./form";
+import type { Condition, Field, FieldType, Form, Operator, Rule } from "./form";
 
 export interface FieldState {
   visible: boolean;
@@ -153,4 +153,62 @@ export function fieldStates(fields: readonly RuledField[], values: Answers): Map
 
   fields.forEach(visit);
   return states;
+}
+
+/** The operators that can say something about an answer of the type. */
+export function operatorsFor(type: FieldType): Operator[] {
+  const presence: Operator[] = ["is_empty", "is_not_empty"];
+  switch (type) {
+    case "checkbox":
+      return ["is_not_empty", "is_empty"];
+    case "number":
+    case "date":
+      return ["equals", "not_equals", "greater_than", "less_than", ...presence];
+    case "radio":
+    case "select":
+      return ["equals", "not_equals", ...presence];
+    case "multiple":
+      return ["contains", "not_contains", ...presence];
+    case "text":
+    case "cells":
+    case "phone":
+      return ["equals", "not_equals", "contains", "not_contains", ...presence];
+    default:
+      return presence;
+  }
+}
+
+/** Whether the rules of the field lead to the target, directly or over other fields. */
+export function reaches(fields: readonly Field[], fromId: string, targetId: string): boolean {
+  const byId = new Map(fields.map((field) => [field.id, field]));
+  const seen = new Set<string>();
+  const visit = (id: string): boolean =>
+    dependsOn(byId.get(id) ?? {}).some((next) => {
+      if (next === targetId) {
+        return true;
+      }
+      const fresh = !seen.has(next);
+      seen.add(next);
+      return fresh && visit(next);
+    });
+  return visit(fromId);
+}
+
+export type Blocked = "itself" | "cycle" | "later";
+
+/** Why a field cannot be a source of the rules of another one, null if it can. */
+export function blockedSource(form: Form, field: Field, source: Field): Blocked | null {
+  if (source.id === field.id) {
+    return "itself";
+  }
+  if (reaches(form.fields, source.id, field.id)) {
+    return "cycle";
+  }
+  const turn = (roleId: string) => form.roles.findIndex((role) => role.id === roleId);
+  return turn(source.role_id) > turn(field.role_id) ? "later" : null;
+}
+
+/** Several rules about what is seen argue: each later "show" takes the decision of the earlier ones. */
+export function rulesArgue(rules: readonly Rule[]): boolean {
+  return rules.filter((rule) => rule.action === "show" || rule.action === "hide").length > 1;
 }
