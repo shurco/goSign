@@ -146,7 +146,7 @@ it("accepts for the invited address and opens the organization", async () => {
   await click("Accept the invitation");
 
   expect(acceptInvitation).toHaveBeenCalledExactlyOnceWith("abc");
-  expect(assign).toHaveBeenCalledExactlyOnceWith("/dashboard");
+  expect(assign).toHaveBeenCalledExactlyOnceWith("/documents");
 });
 
 it("tells a member that nothing has changed", async () => {
@@ -157,7 +157,7 @@ it("tells a member that nothing has changed", async () => {
   expect(document.body.textContent).toContain("You are already a member of Acme");
   expect(assign).not.toHaveBeenCalled();
   await click("Open goSign");
-  expect(assign).toHaveBeenCalledExactlyOnceWith("/dashboard");
+  expect(assign).toHaveBeenCalledExactlyOnceWith("/documents");
 });
 
 it("asks a new member to sign in again when the organization was not opened", async () => {

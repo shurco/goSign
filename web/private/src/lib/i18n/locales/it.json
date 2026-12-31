@@ -283,7 +283,71 @@
     "sendEachLinkHint": "Invia ogni link al firmatario corrispondente tramite qualsiasi canale.",
     "signing_date": "Data di firma"
   },
-  "docs": {},
+  "docs": {
+    "title": "Documenti",
+    "groupsLabel": "Quali documenti",
+    "groups": {
+      "all": "Tutti",
+      "mine": "Aspettano me",
+      "others": "Aspettano altri",
+      "draft": "Bozze",
+      "archive": "Archivio"
+    },
+    "search": "Documento o persona",
+    "order": "Ordine",
+    "orders": {
+      "new": "Prima i più recenti",
+      "old": "Prima i più vecchi",
+      "title": "Per titolo",
+      "state": "Per stato"
+    },
+    "more": "Mostra altri",
+    "retry": "Riprova",
+    "empty": "Ancora nessun documento.",
+    "upload": "Carica un PDF",
+    "nothingFound": "Nessun risultato. Prova con il nome di un firmatario.",
+    "nothingHere": "Qui non ci sono documenti.",
+    "activity": "Numeri ed eventi",
+    "you": "Lei",
+    "due": "Scadenza: {date}",
+    "state": {
+      "mine": "Aspetta Lei",
+      "sent": "Aspetta altri",
+      "draft": "Bozza",
+      "completed": "Firmato",
+      "declined": "Rifiutato",
+      "expired": "Scaduto",
+      "voided": "Revocato"
+    },
+    "unopened": {
+      "one": "Non aperto da {count} giorno",
+      "many": "Non aperto da {count} di giorni",
+      "other": "Non aperto da {count} giorni"
+    },
+    "event": {
+      "sent": "Inviato",
+      "invited": "Invitato",
+      "notified": "E-mail consegnata",
+      "reminded": "Promemoria inviato",
+      "opened": "Aperto",
+      "signed": "Firmato",
+      "changed": "Firmatario modificato",
+      "link_issued": "Link richiesto"
+    },
+    "sign": "Firma",
+    "yourSignature": "La Sua firma",
+    "remind": "Ricorda",
+    "reminded": "Ricordato",
+    "links": "Link",
+    "send": "Invia",
+    "sendTitle": "Inviare il documento?",
+    "download": "Scarica",
+    "repeat": "Ripeti",
+    "linksCopied": "Link di firma copiati",
+    "reminderSent": "Promemoria inviato",
+    "documentSent": "Documento inviato",
+    "repeated": "Una copia è nelle bozze"
+  },
   "signingMode": {
     "title": "Modalità di firma",
     "parallel": "Parallelo",

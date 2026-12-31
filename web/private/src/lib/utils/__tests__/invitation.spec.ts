@@ -17,7 +17,7 @@ describe("pageAfterSignIn", () => {
   it.each(["https://x.test", "//x.test", "/\\x.test", "/\t/x.test", "documents", "javascript:alert(1)", "", null])(
     "does not follow %j",
     (path) => {
-      expect(pageAfterSignIn(path)).toBe("/dashboard");
+      expect(pageAfterSignIn(path)).toBe("/documents");
     }
   );
 });

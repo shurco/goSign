@@ -45,7 +45,7 @@ export async function requireAdmin(fullPath: string): Promise<void> {
     }
   }
   if (!cachedAdmin.isAdmin) {
-    redirect(307, "/dashboard");
+    redirect(307, "/documents");
   }
 }
 
@@ -53,6 +53,6 @@ export async function requireAdmin(fullPath: string): Promise<void> {
 export function redirectIfAuthenticated(): void {
   const token = localStorage.getItem("access_token");
   if (token) {
-    redirect(307, "/dashboard");
+    redirect(307, "/documents");
   }
 }

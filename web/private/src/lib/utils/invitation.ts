@@ -25,7 +25,7 @@ export function forgetInvitation(): void {
  * else back to the open invitation if there is one.
  */
 export function pageAfterSignIn(requested: string | null = null): string {
-  return safeRedirect(requested) ?? (openInvitation() ? "/invite" : "/dashboard");
+  return safeRedirect(requested) ?? (openInvitation() ? "/invite" : "/documents");
 }
 
 export function openInvitation(): OpenInvitation | null {

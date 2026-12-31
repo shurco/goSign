@@ -283,7 +283,71 @@
     "numberMin": "El valor debe ser al menos {min}",
     "signing_date": "Fecha de firma"
   },
-  "docs": {},
+  "docs": {
+    "title": "Documentos",
+    "groupsLabel": "Qué documentos",
+    "groups": {
+      "all": "Todos",
+      "mine": "Me esperan",
+      "others": "Esperan a otros",
+      "draft": "Borradores",
+      "archive": "Archivo"
+    },
+    "search": "Documento o persona",
+    "order": "Orden",
+    "orders": {
+      "new": "Más recientes primero",
+      "old": "Más antiguos primero",
+      "title": "Por título",
+      "state": "Por estado"
+    },
+    "more": "Mostrar más",
+    "retry": "Reintentar",
+    "empty": "Todavía no hay documentos.",
+    "upload": "Subir un PDF",
+    "nothingFound": "No se ha encontrado nada. Pruebe con el nombre de un firmante.",
+    "nothingHere": "Aquí no hay documentos.",
+    "activity": "Cifras y actividad",
+    "you": "Usted",
+    "due": "Plazo: {date}",
+    "state": {
+      "mine": "Le espera",
+      "sent": "Espera a otros",
+      "draft": "Borrador",
+      "completed": "Firmado",
+      "declined": "Rechazado",
+      "expired": "Caducado",
+      "voided": "Revocado"
+    },
+    "unopened": {
+      "one": "Sin abrir desde hace {count} día",
+      "many": "Sin abrir desde hace {count} de días",
+      "other": "Sin abrir desde hace {count} días"
+    },
+    "event": {
+      "sent": "Enviado",
+      "invited": "Invitado",
+      "notified": "Correo entregado",
+      "reminded": "Recordatorio enviado",
+      "opened": "Abierto",
+      "signed": "Firmado",
+      "changed": "Firmante cambiado",
+      "link_issued": "Enlace obtenido"
+    },
+    "sign": "Firmar",
+    "yourSignature": "Su firma",
+    "remind": "Recordar",
+    "reminded": "Recordado",
+    "links": "Enlaces",
+    "send": "Enviar",
+    "sendTitle": "¿Enviar el documento?",
+    "download": "Descargar",
+    "repeat": "Repetir",
+    "linksCopied": "Enlaces de firma copiados",
+    "reminderSent": "Recordatorio enviado",
+    "documentSent": "Documento enviado",
+    "repeated": "Hay una copia en Borradores"
+  },
   "signingMode": {
     "title": "Modo de firma",
     "parallel": "Paralelo",

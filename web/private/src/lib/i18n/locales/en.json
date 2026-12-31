@@ -283,7 +283,70 @@
     "copyAllLinks": "Copy all links",
     "sendEachLinkHint": "Send each link to the corresponding signer via any channel."
   },
-  "docs": {},
+  "docs": {
+    "title": "Documents",
+    "groupsLabel": "Which documents",
+    "groups": {
+      "all": "All",
+      "mine": "Waiting for me",
+      "others": "Waiting for others",
+      "draft": "Drafts",
+      "archive": "Archive"
+    },
+    "search": "Document or person",
+    "order": "Order",
+    "orders": {
+      "new": "Newest first",
+      "old": "Oldest first",
+      "title": "By title",
+      "state": "By state"
+    },
+    "more": "Show more",
+    "retry": "Try again",
+    "empty": "No documents yet.",
+    "upload": "Upload a PDF",
+    "nothingFound": "Nothing found. Try the name of a signer.",
+    "nothingHere": "No documents here.",
+    "activity": "Numbers and events",
+    "you": "You",
+    "due": "Due {date}",
+    "state": {
+      "mine": "Waiting for you",
+      "sent": "Waiting for others",
+      "draft": "Draft",
+      "completed": "Completed",
+      "declined": "Declined",
+      "expired": "Expired",
+      "voided": "Revoked"
+    },
+    "unopened": {
+      "one": "Not opened for {count} day",
+      "other": "Not opened for {count} days"
+    },
+    "event": {
+      "sent": "Sent",
+      "invited": "Invited",
+      "notified": "Email delivered",
+      "reminded": "Reminder sent",
+      "opened": "Opened",
+      "signed": "Signed",
+      "changed": "Signer changed",
+      "link_issued": "Link taken"
+    },
+    "sign": "Sign",
+    "yourSignature": "Your signature",
+    "remind": "Remind",
+    "reminded": "Reminded",
+    "links": "Links",
+    "send": "Send",
+    "sendTitle": "Send the document?",
+    "download": "Download",
+    "repeat": "Repeat",
+    "linksCopied": "Signing links copied",
+    "reminderSent": "Reminder sent",
+    "documentSent": "Document sent",
+    "repeated": "A copy is in Drafts"
+  },
   "signingMode": {
     "title": "Signing Mode",
     "parallel": "Parallel",

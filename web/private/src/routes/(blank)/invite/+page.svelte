@@ -107,7 +107,7 @@
 
   /** Loads the app anew: this tab may have worked in another organization. */
   function openApp(): void {
-    window.location.assign("/dashboard");
+    window.location.assign("/documents");
   }
 
   async function signOut(): Promise<void> {
