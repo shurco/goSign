@@ -189,7 +189,7 @@ Content-Type: application/json
 
 {
   "name": "Production Integration",
-  "expires_at": 1735689600  // Unix timestamp (optional)
+  "expires_at": 1893456000  // Unix timestamp in the future (optional)
 }
 ```
 
@@ -205,7 +205,7 @@ Content-Type: application/json
       "organization_id": "uuid",
       "name": "Production Integration",
       "enabled": true,
-      "expires_at": "2025-01-01T00:00:00Z",
+      "expires_at": "2030-01-01T00:00:00Z",
       "created_at": "2024-12-01T00:00:00Z"
     }
   }

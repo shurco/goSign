@@ -118,7 +118,7 @@ An administrator enters the SMTP settings at `/admin/settings/smtp`: host, port,
 
 With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
 
-The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the notices about a completed, declined or expired document and their common frame at `/settings/email/templates`. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
+The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the notices about a completed, declined or expired document and their common frame at `/settings/emails`. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
 
 **Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server.
 
@@ -145,7 +145,7 @@ An event is a `POST` with a JSON body:
 
 Answer with a 2xx status within 10 seconds. After any other answer, or none, the worker tries again as often as for an [email](#email). Two answers end the delivery at once: a redirect, which goSign does not follow, and `410`, which also disables the webhook. After ten failed deliveries in a row the webhook is disabled too.
 
-The settings page cannot change a webhook. To enable a disabled one or give it another secret, delete it and create it again, or send `PUT /v1/settings/webhooks/:id` with `url`, `events`, `"enabled": true` and, for a new secret, `secret`.
+At `/settings/webhooks` you can change a webhook and switch it off or on. An empty secret field keeps the stored secret. The API does the same with `PUT /v1/settings/webhooks/:id`: send `url`, `events`, `enabled` and, for a new secret, `secret`.
 
 A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
 
