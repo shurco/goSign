@@ -15,7 +15,7 @@ web/private/src/lib/components/
 ├── field/                 # Field-specific components
 ├── signing/               # Signing portal components
 ├── template/              # Document template components
-├── organization/          # Organization modals
+├── teams/                 # Organizations and members
 └── SvgIcon.svelte         # Inline SVG icon loader
 ```
 
@@ -126,10 +126,15 @@ Components for the public signing portal (`/s/:slug`):
 - **Area** - Field placement area with drag-and-drop
 - **Preview** - Document preview mode
 
-### Organization Components (`components/organization/`)
+### Team Components (`components/teams/`)
 
-- **CreateOrganizationModal / EditOrganizationModal** - Organization CRUD
-- **Invitations** - Pending invitations of the current organization and the window to send one
+The screens `/organizations` and `/organizations/:id`.
+
+- **OrganizationRow / OrganizationForm** - One organization of the list, and the form that creates it or changes it in its place
+- **MemberRow / InvitationRow / PeopleList** - Rows of members and invitations with what the role of the reader allows
+- **InviteForm** - Invitations to several addresses with one role; refused addresses stay in the field
+- **QuitOrganization** - Leaving and deleting the organization
+- `rights.ts` - What each role is offered; `removals.ts` - Removed rows stay hidden while the undo bar counts down
 
 ## Design Principles
 
