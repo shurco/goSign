@@ -44,6 +44,21 @@ func chainOf(signer *pdfsign.Signer, o Options, confirmed *time.Time) []*x509.Ce
 	return chains[0]
 }
 
+// expiredSince tells why there is no chain now, if a certificate of the chain has expired since the time that
+// the signer claims: the end of the first one of them. It is nil if there was no chain then either.
+func expiredSince(signer *pdfsign.Signer, o Options, claimed *time.Time) *time.Time {
+	var end *time.Time
+	if claimed == nil {
+		return nil
+	}
+	for _, cert := range chainOf(signer, o, claimed) {
+		if cert.NotAfter.Before(o.Now) && (end == nil || cert.NotAfter.Before(*end)) {
+			end = &cert.NotAfter
+		}
+	}
+	return end
+}
+
 // revocation is the worst answer for a certificate of the chain. A root answers to nobody. confirmed is
 // the time of the signature, if a time service tells it.
 func (s *source) revocation(signer *pdfsign.Signer, chain []*x509.Certificate, o Options, confirmed *time.Time) Check {

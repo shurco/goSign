@@ -34,6 +34,7 @@ require (
 )
 
 require (
+	github.com/ProtonMail/go-crypto v1.5.2 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/boombuler/barcode v1.1.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
@@ -87,3 +88,8 @@ replace github.com/go-ini/ini => gopkg.in/ini.v1 v1.67.1
 // Our copy of version 0.8.0 with limits for the work that a file can ask for. Without them a small
 // file keeps a processor busy for years. A new version has to be copied too, a new number is not enough.
 replace software.sslmate.com/src/go-pkcs12 => ./third_party/go-pkcs12
+
+// A copy that also takes an RSA signature whose DigestInfo has no NULL parameters, as some national
+// signing services write it, RSASSA-PSS and certificates with brainpool keys, and that exports BER2DER,
+// Algorithms and ParseCertificate. A new version has to be copied too.
+replace github.com/digitorus/pkcs7 => ./third_party/pkcs7

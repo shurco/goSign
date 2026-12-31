@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/digitorus/pkcs7"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -31,7 +32,7 @@ func (q *TrustQueries) Roots(ctx context.Context) (*x509.CertPool, error) {
 	}
 	roots := x509.NewCertPool()
 	for _, der := range all {
-		cert, err := x509.ParseCertificate(der)
+		cert, err := pkcs7.ParseCertificate(der)
 		if err != nil {
 			return nil, fmt.Errorf("read a certificate of the trust lists: %w", err)
 		}

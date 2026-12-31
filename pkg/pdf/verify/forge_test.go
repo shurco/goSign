@@ -2,6 +2,7 @@ package verify
 
 import (
 	"bytes"
+	"cmp"
 	"crypto"
 	"crypto/sha256"
 	"encoding/asn1"
@@ -67,6 +68,9 @@ func timeService(cert *testutil.Cert) signer {
 type field struct {
 	rect  string // the whole page without it; ZERO, WIDTH and HEIGHT are the numbers of objects with these values
 	pages int    // that show the field, 1 without it
+	form  string // further entries of /AcroForm
+	more  string // further entries of the signature dictionary
+	room  int    // for /Contents, in hex digits; 12,000 without it
 }
 
 // signWith adds the field and its signature in one update. The field shows a red page.
@@ -85,16 +89,19 @@ func signWith(t *testing.T, file []byte, by signer, f field) []byte {
 	zero, width, height := first+3, first+4, first+5
 	f.rect = strings.NewReplacer("ZERO", fmt.Sprint(zero), "WIDTH", fmt.Sprint(width), "HEIGHT", fmt.Sprint(height)).Replace(f.rect)
 	root := reader.Trailer().Key("Root")
-	old := root.Key("AcroForm").Key("Fields").Index(0).GetPtr().GetID()
-	const room = 12_000
+	fields := fmt.Sprintf("%d 0 R", number)
+	if old := root.Key("AcroForm").Key("Fields").Index(0).GetPtr().GetID(); old != 0 { // none in a file without a signature
+		fields = fmt.Sprintf("%d 0 R %s", old, fields)
+	}
+	room := cmp.Or(f.room, 12_000)
 	objects := map[uint32]string{
 		number: fmt.Sprintf("<< /Type /Annot /Subtype /Widget /FT /Sig /T (Cover) /F 4 /Rect %s /AP << /N %d 0 R >> /V %d 0 R >>", f.rect, look, signature),
 		look:   testpdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 612 792]", "1 0 0 rg 0 0 612 792 re f"),
-		signature: fmt.Sprintf("<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /%s /ByteRange [0 1111111111 2222222222 3333333333] /Contents <%s> >>",
-			by.subFilter, strings.Repeat("0", room)),
+		signature: fmt.Sprintf("<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /%s /ByteRange [0 1111111111 2222222222 3333333333] /Contents <%s> %s >>",
+			by.subFilter, strings.Repeat("0", room), f.more),
 		zero: "0", width: "612", height: "792",
 		root.GetPtr().GetID(): strings.TrimSuffix(testpdf.Dictionary(root, "AcroForm"), ">>") +
-			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%d 0 R %d 0 R] >> >>", old, number),
+			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%s] %s >> >>", fields, f.form),
 	}
 	kids := root.Key("Pages").Key("Kids")
 	for i := range max(f.pages, 1) {

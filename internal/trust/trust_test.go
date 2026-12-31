@@ -2,18 +2,22 @@ package trust
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/digitorus/pkcs7"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/pkg/netguard"
@@ -36,17 +40,28 @@ func list(name string, identities ...string) []byte {
 	}.Build()
 }
 
+// brainpool is a certificate with a key of RFC 5639, which OpenSSL has made: crypto/x509 makes none.
+func brainpool(t *testing.T) []byte {
+	t.Helper()
+
+	der, err := os.ReadFile("../../pkg/pdf/verify/testdata/brainpoolP256r1.ca.der")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der
+}
+
 func TestParse(t *testing.T) {
 	ca := func(name string) []byte { return testutil.NewCA(name, nil).Raw }
 	certs, err := parse(list(settingsFile,
 		identity(1, 1, ca("Added")), identity(2, 1, ca("Changed")), identity(3, 1, ca("Withdrawn")),
-		identity(1, 0, ca("Not for signatures")), identity(1, 1, []byte("a curve that Go does not know")),
+		identity(1, 0, ca("Not for signatures")), identity(1, 1, []byte("not a certificate")), identity(1, 1, brainpool(t)),
 	))
 	var names []string
 	for _, cert := range certs {
 		names = append(names, cert.Name)
 	}
-	if err != nil || !slices.Equal(names, []string{"Added", "Changed"}) {
+	if err != nil || !slices.Equal(names, []string{"Added", "Changed", "Authority of OpenSSL"}) {
 		t.Errorf("names = %v, %v", names, err)
 	}
 
@@ -93,6 +108,24 @@ func TestDownload_Refused(t *testing.T) {
 	}
 	if _, err := download(t.Context(), netguard.Client(netguard.Public, downloadTimeout), server.URL); !errors.Is(err, netguard.ErrForbidden) {
 		t.Errorf("local address: %v, want ErrForbidden", err)
+	}
+}
+
+func TestTrust_BrainpoolRoot(t *testing.T) {
+	q := &queries.TrustQueries{Pool: testutil.NewTestDB(t)}
+	if err := q.ReplaceList(t.Context(), "a", []models.TrustCert{{Name: "Brainpool", DER: brainpool(t)}}); err != nil {
+		t.Fatal(err)
+	}
+	roots, err := q.Roots(t.Context())
+	if err != nil {
+		t.Fatalf("roots: %v", err)
+	}
+	cert, err := pkcs7.ParseCertificate(brainpool(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cert.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil {
+		t.Errorf("the authority is not a root: %v", err)
 	}
 }
 

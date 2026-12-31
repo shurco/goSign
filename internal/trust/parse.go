@@ -2,7 +2,6 @@ package trust
 
 import (
 	"bytes"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
@@ -11,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/digitorus/pdf"
+	"github.com/digitorus/pkcs7"
 
 	"github.com/shurco/gosign/internal/models"
 )
@@ -57,9 +57,9 @@ func parse(file []byte) (certs []models.TrustCert, err error) {
 		if err != nil {
 			return nil, errors.New("a certificate is not base64")
 		}
-		cert, err := x509.ParseCertificate(der)
+		cert, err := pkcs7.ParseCertificate(der)
 		if err != nil {
-			continue // some have curves that Go does not know
+			continue // some have curves that neither Go nor the shim knows
 		}
 		certs = append(certs, models.TrustCert{Name: cert.Subject.CommonName, DER: cert.Raw})
 	}

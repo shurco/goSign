@@ -3,12 +3,16 @@ package verify
 import (
 	"bytes"
 	"crypto/elliptic"
+	"encoding/asn1"
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/digitorus/pkcs7"
 
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -64,7 +68,8 @@ func TestCoverage_ByteRange(t *testing.T) {
 }
 
 // Every change of a file is seen, wherever it is. A few bytes of a signature are signed by nobody: its
-// padding, its header before the certificate, and the version before the signer.
+// padding, its header before the certificate, and the version before the signer. Another name of an
+// algorithm there makes the signature one that cannot be checked, which is no good answer either.
 func TestVerify_AnyByte(t *testing.T) {
 	cert := testutil.NewCert("Alice", testutil.ECKey(elliptic.P256()), nil, nil)
 	sealed := seal(t, contract(), cert)
@@ -81,6 +86,25 @@ func TestVerify_AnyByte(t *testing.T) {
 		return i > start && i < certificate || i == version || i == version+1 || i >= padding && i < end-1
 	}
 
+	// algorithm tells whether the byte is in the name of an algorithm or of a curve.
+	algorithm := func(i int) bool {
+		return slices.ContainsFunc([]asn1.ObjectIdentifier{
+			pkcs7.OIDDigestAlgorithmSHA256, ecdsaWithSHA256, {1, 2, 840, 10045, 2, 1}, p256,
+		}, func(id asn1.ObjectIdentifier) bool {
+			der, _ := asn1.Marshal(id)
+			name := []byte(hex.EncodeToString(der))
+			for from := start; ; from += len(name) {
+				at := bytes.Index(sealed[from:end], name)
+				if at < 0 {
+					return false
+				}
+				if from += at; i >= from && i < from+len(name) {
+					return true
+				}
+			}
+		})
+	}
+
 	tried := 0
 	for i := 0; i < len(sealed); i += 17 {
 		if nobody(i) {
@@ -93,7 +117,7 @@ func TestVerify_AnyByte(t *testing.T) {
 		} else {
 			changed[i] ^= 1
 		}
-		if report, err := Document(t.Context(), changed, o); err == nil && report.Status != StatusModified && report.Status != StatusUnsigned {
+		if report, err := Document(t.Context(), changed, o); err == nil && report.Status != StatusModified && report.Status != StatusUnsigned && !(report.Status == StatusUnverified && algorithm(i)) {
 			t.Errorf("byte %d changed from %q to %q: %+v", i, sealed[i], changed[i], report)
 		}
 	}

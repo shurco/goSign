@@ -3,11 +3,9 @@ package verify
 import (
 	"bytes"
 	"crypto"
-	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
-	"encoding/hex"
 	"slices"
 
 	"github.com/digitorus/pdf"
@@ -22,12 +20,43 @@ const timestampFilter = "ETSI.RFC3161"
 
 const levelTimestamp = "timestamp"
 
+// timeStampToken is the attribute with a time stamp of a signature (RFC 3161, appendix A).
+var timeStampToken = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 16, 2, 14}
+
+// unconfirmed is a signature of which nothing is confirmed.
+func unconfirmed() Signature {
+	return Signature{Integrity: CheckFailed, Trust: CheckUnknown, Revocation: CheckUnknown}
+}
+
 // signature checks everything but the coverage.
 func (s *source) signature(v pdf.Value, o Options) Signature {
-	result := Signature{Integrity: CheckFailed, Trust: CheckUnknown, Revocation: CheckUnknown}
+	// Before the parser of the library and ours: both copy a value at every level of its nesting.
+	if len(v.Key("Contents").RawString()) > maxCMS {
+		return unconfirmed()
+	}
+	if result, ok := s.verified(v, o); ok {
+		return result
+	}
+	return s.claimed(v)
+}
+
+// verified checks a signature with the library. It is false if the library cannot confirm that the
+// signature belongs to the bytes that it covers.
+func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
+	result := unconfirmed()
 	end, err := covered(s.data, v)
 	if err != nil {
-		return result
+		return result, false
+	}
+	contents := []byte(v.Key("Contents").RawString())
+	message, err := pkcs7.Parse(contents) // the library reads it with the same parser
+	if err != nil {
+		return result, false
+	}
+	// Before the library builds the chains.
+	if s.certificates += countCertificates(message); s.certificates > maxDocumentCertificates {
+		s.refused = true // there is no report, so nothing is left to check
+		return result, true
 	}
 	// Without requests: the library makes them for untrusted certificates too, and none if the signature
 	// brings an answer of its own. Only the bytes that it covers: whether the later ones were allowed is
@@ -35,19 +64,17 @@ func (s *source) signature(v pdf.Value, o Options) Signature {
 	options := pdfsign.VerifyOptions{TrustedRoots: o.Roots, AtTime: o.Now, ValidateTimestampCertificates: true}
 	signer, err := pdfsign.VerifySignature(v, s.meter(end), int64(end), &options)
 	if err != nil || !signer.ValidSignature || len(signer.Certificates) == 0 {
-		return result
+		return result, false
 	}
-	contents := []byte(v.Key("Contents").RawString())
 	cert := signer.Certificates[0].Certificate
-	message, err := pkcs7.Parse(contents)
-	if err != nil || !names(message, cert) {
-		return result
+	if !names(message, cert) {
+		return result, false
 	}
 
 	result.Integrity = CheckPassed
-	result.Signer, result.Issuer = displayName(cert.Subject), displayName(cert.Issuer)
-	fingerprint := sha256.Sum256(cert.Raw)
-	result.Fingerprint = hex.EncodeToString(fingerprint[:])
+	if read, ok := readCertificate(cert.Raw); ok {
+		result.describe(read, signer.Name) // of the dictionary as it was signed
+	}
 	result.SignedAt = signer.SignatureTime
 	if signer.TimestampTrusted {
 		result.TimestampAt = &signer.TimeStamp.Time
@@ -66,20 +93,39 @@ func (s *source) signature(v pdf.Value, o Options) Signature {
 	}
 	result.Trust = CheckFailed
 	chain := chainOf(signer, o, result.TimestampAt)
-	if len(chain) == 0 || !mayDoThis || isWeak(message, signer, result.Level == levelTimestamp) {
-		return result
+	if !mayDoThis || isWeak(message, signer, result.Level == levelTimestamp) {
+		return result, true
+	}
+	if len(chain) == 0 {
+		if result.TimestampAt == nil {
+			claimed := result.SignedAt
+			if m, ok := readMessage(contents); ok && claimed == nil {
+				claimed = m.signingTime()
+			}
+			result.ExpiredAt = expiredSince(signer, o, claimed)
+		}
+		return result, true
 	}
 	result.Trust = CheckPassed
 	// Only now: the certificate tells the addresses, and anybody can write a certificate.
 	result.Revocation = s.revocation(signer, chain, o, result.TimestampAt)
-	return result
+	return result, true
 }
 
-func displayName(name pkix.Name) string {
-	if name.CommonName != "" || len(name.Organization) == 0 {
-		return name.CommonName
+// countCertificates counts those of a signature and of its time stamps.
+func countCertificates(message *pkcs7.PKCS7) int {
+	count := len(message.Certificates)
+	for _, signer := range message.Signers {
+		for _, attribute := range signer.UnauthenticatedAttributes {
+			if !attribute.Type.Equal(timeStampToken) {
+				continue
+			}
+			if stamp, err := pkcs7.Parse(attribute.Value.Bytes); err == nil {
+				count += len(stamp.Certificates)
+			}
+		}
 	}
-	return name.Organization[0]
+	return count
 }
 
 // The attributes of a signature that name its certificate (RFC 5035).
