@@ -161,16 +161,18 @@
     overflow-y: auto;
     list-style: none;
   }
-  li {
-    border-top: 1px solid var(--line);
+  li + li {
+    margin-top: 6px;
   }
+  /* A template is something to press, not a line of text */
   li button {
     display: block;
     box-sizing: border-box;
     width: 100%;
     min-height: 44px;
-    padding: 6px 4px;
-    border: 0;
+    padding: 6px 12px;
+    border: 2px solid var(--field-border);
+    border-radius: 10px;
     font: inherit;
     text-align: left;
     color: inherit;
@@ -189,6 +191,11 @@
     display: block;
     font-size: 13px;
     color: var(--text-2);
+  }
+  .title::after {
+    content: "›";
+    float: right;
+    margin-left: 8px;
   }
   .none {
     padding: 10px 4px;

@@ -1427,6 +1427,7 @@
     }
   },
   "send": {
+    "chooseTitle": "Was senden wir?",
     "title": "An wen senden wir?",
     "signer": "Unterzeichner {n}",
     "me": "Das bin ich",
@@ -1445,7 +1446,7 @@
     "parallel": "Alle gleichzeitig",
     "sequentialHint": "Die E-Mail kommt an, sobald die Person davor unterschrieben hat",
     "parallelHint": "Alle erhalten die E-Mail gleichzeitig",
-    "moreSigners": "Weiterer Unterzeichner",
+    "moreSigners": "Unterzeichner im Editor hinzufügen",
     "deadline": "Unterschreiben bis",
     "zone": "Bis zum Ende des Tages, Zeitzone {zone}",
     "message": "Nachricht",

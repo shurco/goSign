@@ -1444,6 +1444,7 @@
     }
   },
   "send": {
+    "chooseTitle": "Cosa inviamo?",
     "title": "A chi lo inviamo?",
     "signer": "Firmatario {n}",
     "me": "Sono io",
@@ -1462,7 +1463,7 @@
     "parallel": "Tutti insieme",
     "sequentialHint": "Ognuno riceve l’email dopo la firma del precedente",
     "parallelHint": "Tutti ricevono l’email nello stesso momento",
-    "moreSigners": "Un altro firmatario",
+    "moreSigners": "Aggiungi un firmatario nell’editor",
     "deadline": "Firmare entro",
     "zone": "Fino alla fine della giornata, fuso orario {zone}",
     "message": "Messaggio",

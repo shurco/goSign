@@ -1427,6 +1427,7 @@
     }
   },
   "send": {
+    "chooseTitle": "What are we sending?",
     "title": "Who are we sending to?",
     "signer": "Signer {n}",
     "me": "This is me",
@@ -1445,7 +1446,7 @@
     "parallel": "All at once",
     "sequentialHint": "Each one gets the email after the one before has signed",
     "parallelHint": "Everybody gets the email at the same time",
-    "moreSigners": "Another signer",
+    "moreSigners": "Add a signer in the editor",
     "deadline": "Sign by",
     "zone": "Until the end of the day, time zone {zone}",
     "message": "Message",
