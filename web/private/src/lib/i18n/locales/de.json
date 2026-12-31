@@ -803,7 +803,9 @@
       "unconfirmed": "Nicht bestätigt",
       "unconfirmedHint": "Dem Unterzeichner wird vertraut, aber ob das Zertifikat widerrufen wurde, ließ sich nicht klären.",
       "valid": "Gültig",
-      "validHint": "Die Datei ist unverändert und alle Unterzeichner sind vertrauenswürdig."
+      "validHint": "Die Datei ist unverändert und alle Unterzeichner sind vertrauenswürdig.",
+      "expired": "Zertifikat abgelaufen",
+      "expiredHint": "Die Datei ist unverändert, aber ein Zertifikat einer Signatur ist abgelaufen, und nichts belegt, dass die Datei davor signiert wurde."
     },
     "state": {
       "sent": "Zur Unterschrift gesendet, noch nicht abgeschlossen",

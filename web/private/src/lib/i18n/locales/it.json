@@ -803,7 +803,9 @@
       "unconfirmed": "Non confermato",
       "unconfirmedHint": "Il firmatario è attendibile, ma non è stato possibile sapere se il certificato è stato revocato.",
       "valid": "Valido",
-      "validHint": "Il file non è stato modificato e tutti i firmatari sono attendibili."
+      "validHint": "Il file non è stato modificato e tutti i firmatari sono attendibili.",
+      "expired": "Certificato scaduto",
+      "expiredHint": "Il file non è stato modificato, ma un certificato di una firma è scaduto, e nulla dimostra che il file sia stato firmato prima."
     },
     "state": {
       "sent": "Inviato per la firma, non ancora completato",
