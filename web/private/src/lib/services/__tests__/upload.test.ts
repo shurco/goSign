@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { apiPost, ApiError } from "@/services/api";
 import { t } from "@/i18n/index.svelte";
-import { alertUploadWarnings, openCompletedDocument, pdfForm, uploadErrorText } from "@/utils/file";
+import { alertUploadWarnings, openCompletedDocument, pdfForm, pdfRefusal, uploadErrorText } from "@/utils/file";
 import { bar, dismiss } from "@/ui/toast.svelte";
 
 const sent: RequestInit[] = [];
@@ -36,6 +36,15 @@ it("still sends other data as JSON", async () => {
 
   expect(sent[0].body).toBe('{"name":"Contract"}');
   expect(sent[0].headers).toHaveProperty("Content-Type", "application/json");
+});
+
+it("does not send a file that is no PDF or is over the limit of the server", () => {
+  const sized = (size: number) => Object.defineProperty(file(), "size", { value: size });
+
+  expect(pdfRefusal(sized(50 * 1024 * 1024))).toBeNull();
+  expect(pdfRefusal(sized(50 * 1024 * 1024 + 1))).toBe(t("templates.pdfErrors.pdf_too_large"));
+  expect(pdfRefusal(new File([], "a.png", { type: "image/png" }))).toBe(t("templates.invalidFileType"));
+  expect(pdfRefusal(new File([], "A.PDF"))).toBeNull();
 });
 
 it("says why a file is refused", () => {

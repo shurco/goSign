@@ -1,0 +1,94 @@
+import { flushSync } from "svelte";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { address } from "./address.svelte";
+import { click, close, open, reset, settle, stored, text, type } from "./screen";
+import { server } from "./backend";
+
+vi.mock("$app/state", async () => ({ page: (await import("./address.svelte")).address }));
+vi.mock("$app/navigation", async () => (await import("./backend")).navigation);
+vi.mock("@/services/api", async (original) => (await import("./backend")).api(await original<object>()));
+
+beforeEach(() => {
+  reset();
+  server.folders = [{ id: "f1", name: "Contracts" }];
+  server.templates = [
+    stored("Lease", { folder_id: "f1", category: "legal" }),
+    stored("Offer", { category: "business" }),
+    stored("Act", { category: "legal" })
+  ];
+});
+
+afterEach(close);
+
+const names = () => [...document.querySelectorAll("li h2")].map((heading) => heading.textContent?.trim());
+
+it("restores the folder and the filter from the address, also after a step back", async () => {
+  await open("?folder=f1&category=legal");
+
+  expect(document.querySelector("h1")?.textContent).toBe("Contracts");
+  expect(names()).toEqual(["Lease"]);
+  expect(document.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value).toBe("legal");
+
+  address.url.href = "http://localhost/templates";
+  flushSync();
+
+  expect(names()).toEqual(["Contracts", "Act", "Offer"]);
+});
+
+it("writes the filter and the search into the address", async () => {
+  await open();
+
+  document.querySelector<HTMLInputElement>('input[type="radio"][value="legal"]')!.click();
+  await settle();
+  type("Search templates...", "lea");
+
+  expect(address.url.search).toBe("?category=legal&q=lea");
+});
+
+it("searches every folder and tells where a template lies", async () => {
+  await open("?q=lease");
+
+  expect(names()).toEqual(["Lease"]);
+  expect(text()).toContain("Legal · Contracts");
+});
+
+it("tells that the folder of the address is not there", async () => {
+  await open("?folder=other");
+
+  expect(text()).toContain("Not found");
+  expect(names()).toEqual([]);
+});
+
+it("moves the templates of a deleted folder to the root before the server does", async () => {
+  await open();
+
+  click("Delete");
+
+  expect(names()).toEqual(["Act", "Lease", "Offer"]);
+  expect(server.send).not.toHaveBeenCalled();
+});
+
+it("offers to add the first template to an empty library", async () => {
+  server.folders = [];
+  server.templates = [];
+  await open();
+
+  expect(text()).toContain("No templates yet");
+  expect(document.querySelector('input[type="file"]')).not.toBeNull();
+  expect(text()).toContain("New Folder");
+});
+
+it("gives a viewer nothing that changes templates, except favorites", async () => {
+  server.role = "viewer";
+  await open();
+
+  for (const label of ["Send", "Editor", "New Folder", "Rename", "Delete"]) {
+    expect(text()).not.toContain(label);
+  }
+  click("Act");
+  await settle();
+
+  expect(text()).toContain("View");
+  expect(text()).not.toContain("Make a copy");
+  expect(document.querySelector<HTMLInputElement>('input[aria-label="Name"]')?.readOnly).toBe(true);
+});

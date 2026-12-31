@@ -6,6 +6,17 @@ import { apiUrl } from "@/services/api-base";
 import { toast, toastError } from "@/ui/toast.svelte";
 import { fetchWithAuth } from "@/utils/auth";
 
+/** The largest PDF file that the server takes, see pkg/pdf/engine. */
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
+
+/** Why a file is not sent to the server at all, null if it may be a PDF that the server takes. */
+export function pdfRefusal(file: File): string | null {
+  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+    return t("templates.invalidFileType");
+  }
+  return file.size > MAX_PDF_BYTES ? t("templates.pdfErrors.pdf_too_large") : null;
+}
+
 /** The body of an upload of a PDF file. */
 export function pdfForm(file: File, fields: Record<string, string>): FormData {
   const form = new FormData();
