@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import { d, t } from "@/i18n/index.svelte";
   import type { Template } from "@/models";
   import Button from "@/ui/Button.svelte";
   import InkLine from "@/ui/InkLine.svelte";
+  import Swipe from "@/ui/Swipe.svelte";
   import { dragTemplate } from "./drag";
   import { categoryName, signerSteps, toneOf } from "./view";
 
@@ -18,6 +20,7 @@
   let { template, folderName, canCreate, onopen, onfavorite }: Props = $props();
 
   const signers = $derived(template.submitter_count ?? 0);
+  const sendHref = $derived(`/submissions?template=${template.id}`);
 </script>
 
 <li draggable={canCreate} ondragstart={(event) => dragTemplate(event, template.id)}>
@@ -46,12 +49,13 @@
   <small class="date">{d(template.created_at)}</small>
   {#if canCreate}
     <div class="actions">
-      <Button kind="small" href="/submissions?template={template.id}">{t("library.send")}</Button>
+      <Button kind="small" href={sendHref}>{t("library.send")}</Button>
       <span class="editor">
         <Button kind="small" href="/templates/{template.id}/edit">{t("library.editorShort")}</Button>
       </span>
     </div>
   {/if}
+  <Swipe label={canCreate ? t("library.send") : undefined} onswipe={() => void goto(sendHref)} />
 </li>
 
 <style>

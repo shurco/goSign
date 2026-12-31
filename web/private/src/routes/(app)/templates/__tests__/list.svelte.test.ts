@@ -119,3 +119,18 @@ it("gives a viewer nothing that changes templates, except favorites", async () =
   expect(text()).not.toContain("Make a copy");
   expect(document.querySelector<HTMLInputElement>('input[aria-label="Name"]')?.readOnly).toBe(true);
 });
+
+it("sends a template by a swipe along its row", async () => {
+  await open("?q=offer");
+  const row = document.querySelector("li")!;
+
+  for (const [type, clientX] of [
+    ["pointerdown", 100],
+    ["pointermove", 300],
+    ["pointerup", 300]
+  ] as const) {
+    row.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch", isPrimary: true, clientX }));
+  }
+
+  expect(address.url.pathname + address.url.search).toBe(`/submissions?template=${server.templates[1].id}`);
+});

@@ -96,8 +96,9 @@ export async function apiGet<T = any>(endpoint: string): Promise<ApiResponse<T>>
 }
 
 /** data is sent as JSON, a FormData as it is. */
-export async function apiPost<T = any>(endpoint: string, data?: any): Promise<ApiResponse<T>> {
+export async function apiPost<T = any>(endpoint: string, data?: any, init?: RequestInit): Promise<ApiResponse<T>> {
   return apiRequest(endpoint, {
+    ...init,
     method: "POST",
     body: data instanceof FormData ? data : data ? JSON.stringify(data) : undefined
   });
