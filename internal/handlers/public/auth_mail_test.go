@@ -125,7 +125,7 @@ func TestSignIn_EmailNotConfigured(t *testing.T) {
 	}
 
 	status, body := postJSON(t, SignIn, signInBody)
-	assertResponse(t, status, body, http.StatusBadRequest, "Please verify your email before logging in. The email could not be sent. Try again later.")
+	assertResponse(t, status, body, http.StatusServiceUnavailable, "Email is not configured. Contact the administrator.")
 	mail.Up(t)
 	assertSent(t, mail, 0)
 }
