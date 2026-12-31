@@ -20,6 +20,9 @@ const timestampFilter = "ETSI.RFC3161"
 
 const levelTimestamp = "timestamp"
 
+// timeStampToken is the attribute with a time stamp of a signature (RFC 3161, appendix A).
+var timeStampToken = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 16, 2, 14}
+
 // unconfirmed is a signature of which nothing is confirmed.
 func unconfirmed() Signature {
 	return Signature{Integrity: CheckFailed, Trust: CheckUnknown, Revocation: CheckUnknown}
@@ -45,6 +48,16 @@ func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
 	if err != nil {
 		return result, false
 	}
+	contents := []byte(v.Key("Contents").RawString())
+	message, err := pkcs7.Parse(contents) // the library reads it with the same parser
+	if err != nil {
+		return result, false
+	}
+	// Before the library builds the chains.
+	if s.certificates += countCertificates(message); s.certificates > maxDocumentCertificates {
+		s.refused = true // there is no report, so nothing is left to check
+		return result, true
+	}
 	// Without requests: the library makes them for untrusted certificates too, and none if the signature
 	// brings an answer of its own. Only the bytes that it covers: whether the later ones were allowed is
 	// the question of unchanged.
@@ -53,10 +66,8 @@ func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
 	if err != nil || !signer.ValidSignature || len(signer.Certificates) == 0 {
 		return result, false
 	}
-	contents := []byte(v.Key("Contents").RawString())
 	cert := signer.Certificates[0].Certificate
-	message, err := pkcs7.Parse(contents)
-	if err != nil || !names(message, cert) {
+	if !names(message, cert) {
 		return result, false
 	}
 
@@ -99,6 +110,22 @@ func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
 	// Only now: the certificate tells the addresses, and anybody can write a certificate.
 	result.Revocation = s.revocation(signer, chain, o, result.TimestampAt)
 	return result, true
+}
+
+// countCertificates counts those of a signature and of its time stamps.
+func countCertificates(message *pkcs7.PKCS7) int {
+	count := len(message.Certificates)
+	for _, signer := range message.Signers {
+		for _, attribute := range signer.UnauthenticatedAttributes {
+			if !attribute.Type.Equal(timeStampToken) {
+				continue
+			}
+			if stamp, err := pkcs7.Parse(attribute.Value.Bytes); err == nil {
+				count += len(stamp.Certificates)
+			}
+		}
+	}
+	return count
 }
 
 // The attributes of a signature that name its certificate (RFC 5035).
