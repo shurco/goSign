@@ -17,23 +17,26 @@ const (
 	maxReferences = 1_000_000 // highest number of an object: the library makes 32 bytes for each
 	maxSignatures = 50        // each one hashes the file again
 	maxRevisions  = 100
+	// Of all signatures and time stamps: the library builds a chain for each one of a signature.
+	maxDocumentCertificates = 128
 )
 
 // source is a file in memory. What the library reads from it goes through a meter. That stops when the
 // time is over, because the library knows no context, or when the file asks for too much. What the
 // library returns after that is not a result.
 type source struct {
-	ctx      context.Context
-	data     []byte
-	refused  bool
-	left     int                 // of maxParsed
-	readers  map[int]*pdf.Reader // of the revisions, by their end
-	packed   map[int]int         // the weight of the objects in a stream, by the place of its dictionary
-	unpacked int                 // bytes of all these streams
-	inflated int64               // bytes of all streams, which nothing keeps
-	looks    map[int]engine.Look // of the pages as they are now
-	whole    *whole
-	unsound  error // why there is no whole
+	ctx          context.Context
+	data         []byte
+	refused      bool
+	left         int                 // of maxParsed
+	certificates int                 // of the signatures that the library got
+	readers      map[int]*pdf.Reader // of the revisions, by their end
+	packed       map[int]int         // the weight of the objects in a stream, by the place of its dictionary
+	unpacked     int                 // bytes of all these streams
+	inflated     int64               // bytes of all streams, which nothing keeps
+	looks        map[int]engine.Look // of the pages as they are now
+	whole        *whole
+	unsound      error // why there is no whole
 }
 
 func newSource(ctx context.Context, data []byte) *source {
