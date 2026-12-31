@@ -20,8 +20,10 @@
   });
 
   // The content scrolls, not the window, so the router does not move a new page to its top
-  afterNavigate(({ from, to }) => {
-    if (from?.url.pathname !== to?.url.pathname) {
+  afterNavigate(({ from, to, type }) => {
+    // The first page has no address before it: `from.url` is null there, whatever its type says.
+    // An error thrown here stops the router, and every link loads the application again.
+    if (type !== "enter" && from?.url.pathname !== to?.url.pathname) {
       main.scrollTop = 0;
     }
   });
