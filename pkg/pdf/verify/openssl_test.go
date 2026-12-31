@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/digitorus/pkcs7"
+
 	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
@@ -29,7 +31,14 @@ type opensslCase struct {
 
 var opensslCases = map[string]opensslCase{
 	// The salt of OpenSSL is as long as the key allows, not as long as the hash.
-	"pss": {key: []string{"-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"}, sign: []string{"-keyopt", "rsa_padding_mode:pss"}},
+	"pss":             {key: []string{"-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"}, sign: []string{"-keyopt", "rsa_padding_mode:pss"}},
+	"brainpoolP256r1": {key: curveKey("brainpoolP256r1")},
+	"brainpoolP384r1": {key: curveKey("brainpoolP384r1"), sign: []string{"-md", "sha384"}},
+	"brainpoolP512r1": {key: curveKey("brainpoolP512r1"), sign: []string{"-md", "sha512"}},
+}
+
+func curveKey(curve string) []string {
+	return []string{"-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:" + curve}
 }
 
 func TestVerify_OpenSSL(t *testing.T) {
@@ -39,7 +48,7 @@ func TestVerify_OpenSSL(t *testing.T) {
 				makeFixture(t, name, c)
 			}
 			signed, ca := readFixture(t, name+".pdf"), readFixture(t, name+".ca.der")
-			root, err := x509.ParseCertificate(ca)
+			root, err := pkcs7.ParseCertificate(ca)
 			if err != nil {
 				t.Fatal(err)
 			}

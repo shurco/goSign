@@ -37,6 +37,7 @@ them in `/usr/share/licenses/gosign/third-party/`.
 | [pdfsign](https://github.com/digitorus/pdfsign) | 1.0.1 | BSD-2-Clause | `licenses/pdfsign.txt` |
 | [go-pkcs12](https://github.com/SSLMate/go-pkcs12) | 0.8.0, changed | BSD-3-Clause | `licenses/go-pkcs12.txt` |
 | [pkcs7](https://github.com/digitorus/pkcs7) | d678ea5ea03f, changed | MIT | `licenses/pkcs7.txt` |
+| [go-crypto](https://github.com/ProtonMail/go-crypto), its `brainpool` package | 1.5.2 | BSD-3-Clause | `licenses/go-crypto.txt` |
 
 PDFium is a WebAssembly file that comes with go-pdfium, built from
 https://github.com/jerbob92/pdfium-binaries (branch `wasm-standalone`). It contains further
@@ -75,10 +76,11 @@ Source: https://github.com/digitorus/pkcs7, version v0.0.0-20260914070511-d678ea
 text is in `third_party/pkcs7/LICENSE` and in `licenses/pkcs7.txt`.
 
 The copy is in `third_party/pkcs7/`, without the `.github` directory. It differs from the
-original in four points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
+original in five points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
 parameters, with the two calls in `verify.go`, and tells with `Algorithms` which ones it can
-check; `pss.go` checks RSASSA-PSS signatures; `ber.go` exports `BER2DER`; and `ber.go` reads no
-more than 32 levels of nesting, where the original reads 500.
+check; `pss.go` checks RSASSA-PSS signatures; `brainpool.go` reads certificates with brainpool
+keys, for `pkcs7.go` and for others with `ParseCertificate`; `ber.go` exports `BER2DER`; and
+`ber.go` reads no more than 32 levels of nesting, where the original reads 500.
 
 ## Tabler Icons
 

@@ -23,7 +23,8 @@ const (
 	maxRSABits = 16384
 )
 
-// The algorithms of the keys, and the curves of an elliptic one, that crypto/x509 has.
+// The algorithms of the keys, and the curves of an elliptic one, that crypto/x509 has. pkcs7 adds the
+// curves of RFC 5639.
 var (
 	ellipticKey   = asn1.ObjectIdentifier{1, 2, 840, 10045, 2, 1}
 	keyAlgorithms = []asn1.ObjectIdentifier{
@@ -129,7 +130,7 @@ func knownKey(c *certificate) bool {
 	}
 	var curve asn1.ObjectIdentifier
 	_, err := asn1.Unmarshal(key.Algorithm.Parameters.FullBytes, &curve)
-	return err != nil || slices.ContainsFunc(curves, curve.Equal)
+	return err != nil || slices.ContainsFunc(curves, curve.Equal) || pkcs7.BrainpoolCurve(curve) != nil
 }
 
 // digestMayMatch compares with the signed bytes what can be compared: the hash inside of adbe.pkcs7.sha1
