@@ -189,7 +189,8 @@ func TestSign_BodyLimit(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	got := o.signer(t, token, http.MethodPut, "/draft", packed.String(), "Content-Encoding", "gzip")
+	// Refused before the routes, so without the headers of the signer pages: nothing is read, and a 415 is not cached.
+	got := o.send(t, auth{}, http.MethodPut, "/v1/sign/"+token+"/draft", packed.String(), "Content-Encoding", "gzip")
 	assertAnswer(t, "over 6 MB, compressed", got, http.StatusUnsupportedMediaType, "validation_failed")
 	answers := `{"values":{"field-ann":"` + strings.Repeat("a", 5<<20) + `"}}`
 	o.assertSigner(t, "answers over 5 MB", token, http.MethodPut, "/draft", answers, http.StatusUnprocessableEntity, "fields_invalid")
