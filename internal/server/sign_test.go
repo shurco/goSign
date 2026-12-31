@@ -173,6 +173,30 @@ func TestSign_ErrorCodes(t *testing.T) {
 	o.assert(t, o.owner, http.MethodPost, "/v1/documents/"+p.ID+"/remind", "", http.StatusTooManyRequests, "too_soon")
 }
 
+// The page of the signer promises the finished PDF by email only if the server can send it.
+func TestSignView_MailReady(t *testing.T) {
+	useDataDir(t)
+	o := newOffice(t, newAccessApp(t), "ann")
+	token := o.token(t, o.owner, o.newPaper(t, o.owner, o.template, true, linkSigner("ann", "ann@example.com")), 0)
+	ready := func() bool {
+		var page struct {
+			MailReady bool `json:"mail_ready"`
+		}
+		got := o.signer(t, token, http.MethodGet, "", "")
+		if err := json.Unmarshal(got.Data, &page); err != nil {
+			t.Fatalf("page: %d %s", got.status, got.body)
+		}
+		return page.MailReady
+	}
+	if ready() {
+		t.Error("mail_ready without a mail server")
+	}
+	o.useMail(t)
+	if !ready() {
+		t.Error("no mail_ready with a mail server")
+	}
+}
+
 func TestSign_BodyLimit(t *testing.T) {
 	useDataDir(t)
 	o := newOffice(t, newAccessApp(t), "ann")

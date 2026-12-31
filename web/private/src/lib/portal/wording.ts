@@ -21,11 +21,11 @@ export function momentText(at: string | undefined, timezone: string | undefined)
 
 function justSigned(portal: PortalState): string {
   const { receipt } = portal.submission;
-  const { me, timezone } = portal.data!;
+  const { me, timezone, mail_ready } = portal.data!;
   return [
     t("portal.end.signedAt", { time: momentText(receipt!.signed_at, timezone) }),
     receipt!.next_signer ? t("portal.end.next", { name: receipt!.next_signer }) : "",
-    me.email ? t("portal.end.mail", { email: me.email }) : t("portal.end.keepLink")
+    me.email && mail_ready ? t("portal.end.mail", { email: me.email }) : t("portal.end.keepLink")
   ]
     .filter(Boolean)
     .join(" ");
