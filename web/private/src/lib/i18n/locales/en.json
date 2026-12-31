@@ -43,6 +43,7 @@
     "declined": "Declined",
     "noName": "No name"
   },
+  "toast": {},
   "status": {
     "draft": "Draft",
     "pending": "Pending",
@@ -53,6 +54,7 @@
     "expired": "Expired",
     "cancelled": "Cancelled"
   },
+  "shell": {},
   "auth": {
     "signin": "Sign In",
     "signup": "Sign Up",
@@ -83,6 +85,7 @@
     "callbackLoading": "Signing in...",
     "callbackFailed": "The sign-in has failed. Please try again."
   },
+  "account": {},
   "template": {
     "create": "Create Template",
     "edit": "Edit Template",
@@ -218,6 +221,7 @@
     "copyAllLinks": "Copy all links",
     "sendEachLinkHint": "Send each link to the corresponding signer via any channel."
   },
+  "docs": {},
   "signingMode": {
     "title": "Signing Mode",
     "parallel": "Parallel",
@@ -265,6 +269,7 @@
     "signersHint": "Signers count is enforced by the selected template.",
     "signersOrderDragHint": "In sequential mode you can drag the signer cards to set the signing order."
   },
+  "library": {},
   "dashboard": {
     "title": "Dashboard",
     "description": "Overview of your documents, submissions, and activity",
@@ -495,6 +500,7 @@
     "changeEmailWrongPassword": "The password is wrong.",
     "changeEmailNoPassword": "Your account has no password yet. Sign out and set one with \"Forgot Password?\" on the sign-in page."
   },
+  "prefs": {},
   "errors": {
     "generic": "An error occurred",
     "network": "Network error",
@@ -506,6 +512,7 @@
     "serverError": "Server error",
     "validation": "Validation error"
   },
+  "apiErrors": {},
   "success": {
     "saved": "Saved successfully",
     "created": "Created successfully",
@@ -672,6 +679,7 @@
     "alreadyMember": "This person is already a member of the organization",
     "emailNotConfigured": "Nobody was invited: email is not configured on the server. Contact the administrator."
   },
+  "teams": {},
   "invite": {
     "title": "Invitation",
     "loading": "Loading the invitation...",
@@ -723,6 +731,7 @@
     "deleteConfirm": "Are you sure you want to delete this webhook?",
     "deleteError": "Failed to delete webhook"
   },
+  "orgPrefs": {},
   "apikeys": {
     "title": "API Keys",
     "createApiKey": "Create API Key",
@@ -773,6 +782,7 @@
     "organization": "Organization",
     "noOrganization": "No Organization"
   },
+  "serverPrefs": {},
   "verify": {
     "title": "Verify a signed PDF",
     "click": "Click to upload",

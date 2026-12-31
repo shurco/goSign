@@ -97,6 +97,40 @@ describe("i18n Translation Loading and Fallback", () => {
     });
   });
 
+  describe("Plural Forms", () => {
+    const files = { one: "{count} файл", few: "{count} файла", many: "{count} файлов", other: "{count} файла" };
+
+    it.each([
+      [1, "1 файл"],
+      [3, "3 файла"],
+      [5, "5 файлов"],
+      [11, "11 файлов"],
+      [21, "21 файл"],
+      [1.5, "1,5 файла"]
+    ])("should choose the Russian form for %d", (count, text) => {
+      messages.ru.testFiles = files;
+      setLocale("ru");
+      expect(t("testFiles", { count })).toBe(text);
+      delete messages.ru.testFiles;
+    });
+
+    it("should write a large number by the rules of the language", () => {
+      messages.en.testFiles = { one: "One file of {name}", other: "{count} files of {name}" };
+      expect(t("testFiles", { count: 12000, name: "Anna" })).toBe("12,000 files of Anna");
+      expect(t("testFiles", { count: 1, name: "Anna" })).toBe("One file of Anna");
+      expect(te("testFiles")).toBe(true);
+
+      setLocale("ru"); // no such key in Russian: English text with the English form
+      expect(t("testFiles", { count: 21, name: "Anna" })).toBe("21 files of Anna");
+      delete messages.en.testFiles;
+    });
+
+    it("should not take a namespace for a message", () => {
+      expect(t("common", { count: 1 })).toBe("common");
+      expect(te("common")).toBe(false);
+    });
+  });
+
   describe("Supported Locales", () => {
     it("should include all 7 UI locales in SUPPORTED_LOCALES", () => {
       const expectedLocales = ["en", "ru", "es", "fr", "de", "it", "pt"];
