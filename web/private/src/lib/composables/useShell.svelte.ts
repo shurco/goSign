@@ -19,6 +19,8 @@ export interface ShellScreen {
   back?: { href: string; label: string };
   /** False on a screen with its own bar of actions at the bottom */
   dock?: boolean;
+  /** The screen takes the whole window: no top bar and no Dock */
+  bare?: boolean;
 }
 
 const nothing = (): ShellScreen => ({});

@@ -1051,6 +1051,27 @@
     "options": {
       "yes": "Oui",
       "no": "Non"
-    }
+    },
+    "templateName": "Nom du modèle",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "preview": "Aperçu",
+    "zoom": {
+      "label": "Zoom",
+      "in": "Agrandir",
+      "out": "Réduire",
+      "fit": "Pleine largeur"
+    },
+    "pages": "Pages",
+    "page": "Page {number}",
+    "pageName": "Nom de la page {number}",
+    "removePage": "Supprimer la page {number}",
+    "pageUp": "Monter la page {number}",
+    "pageDown": "Descendre la page {number}",
+    "addPages": "Ajouter des pages",
+    "pageNotLoaded": "La page {number} n’a pas été chargée",
+    "pageRemoved": "Page supprimée, champs : {count}",
+    "bringBack": "Rétablir",
+    "fieldSpoken": "{name}, {type}, rempli par {signer}, page {page}"
   }
 }

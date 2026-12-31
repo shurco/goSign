@@ -1039,6 +1039,27 @@
     "options": {
       "yes": "Ja",
       "no": "Nein"
-    }
+    },
+    "templateName": "Name der Vorlage",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "preview": "Ansehen",
+    "zoom": {
+      "label": "Zoom",
+      "in": "Vergrößern",
+      "out": "Verkleinern",
+      "fit": "Seitenbreite"
+    },
+    "pages": "Seiten",
+    "page": "Seite {number}",
+    "pageName": "Name der Seite {number}",
+    "removePage": "Seite {number} löschen",
+    "pageUp": "Seite {number} nach oben",
+    "pageDown": "Seite {number} nach unten",
+    "addPages": "Seiten hinzufügen",
+    "pageNotLoaded": "Seite {number} wurde nicht geladen",
+    "pageRemoved": "Seite gelöscht, Felder: {count}",
+    "bringBack": "Wiederherstellen",
+    "fieldSpoken": "{name}, {type}, ausgefüllt von {signer}, Seite {page}"
   }
 }

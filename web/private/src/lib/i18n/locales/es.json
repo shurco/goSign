@@ -1051,6 +1051,27 @@
     "options": {
       "yes": "Sí",
       "no": "No"
-    }
+    },
+    "templateName": "Nombre de la plantilla",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "preview": "Ver",
+    "zoom": {
+      "label": "Zoom",
+      "in": "Ampliar",
+      "out": "Reducir",
+      "fit": "Ajustar al ancho"
+    },
+    "pages": "Páginas",
+    "page": "Página {number}",
+    "pageName": "Nombre de la página {number}",
+    "removePage": "Eliminar la página {number}",
+    "pageUp": "Subir la página {number}",
+    "pageDown": "Bajar la página {number}",
+    "addPages": "Añadir páginas",
+    "pageNotLoaded": "La página {number} no se cargó",
+    "pageRemoved": "Página eliminada, campos: {count}",
+    "bringBack": "Recuperar",
+    "fieldSpoken": "{name}, {type}, lo rellena {signer}, página {page}"
   }
 }
