@@ -16,6 +16,7 @@ export interface FileSignature {
   issuer: string;
   signed_at: string | null; // what the signer claims
   timestamp_at: string | null; // what a trusted time service confirms
+  expired_at: string | null; // since when trust fails only because a certificate expired, without a time stamp
   added_to_page: number; // the page on which a later signature shows something, or 0
 }
 
