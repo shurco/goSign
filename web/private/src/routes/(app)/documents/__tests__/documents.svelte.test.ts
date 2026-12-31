@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DocumentItem, DocumentList } from "@/components/documents/documents";
 import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
 import { setLocale } from "@/i18n/index.svelte";
+import { dismiss, flush, undo } from "@/ui/toast.svelte";
 import Page from "../+page.svelte";
 
 const address = vi.hoisted(() => ({ url: new URL("http://localhost/documents") }));
@@ -72,13 +73,16 @@ beforeEach(() => {
   setLocale("en");
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await flush();
+  dismiss();
   if (shown) {
     unmount(shown);
   }
   shown = undefined;
   document.body.innerHTML = "";
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 it("does not let the answer to an older search replace the newer one", async () => {
@@ -124,7 +128,7 @@ it("puts the document that waits for the user with the nearest deadline at the t
   expect(titles()).toEqual(["Title later"]);
 });
 
-it("switches a reminder off after a press", async () => {
+it("sends a reminder 8 seconds after a press, with the button switched off at once", async () => {
   serve(() => list([item("a")]));
   apiPost.mockResolvedValue({ data: {} });
   await open();
@@ -132,8 +136,65 @@ it("switches a reminder off after a press", async () => {
   button("Remind").click();
   await settle();
 
-  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/documents/a/remind");
   expect(button("Reminded").disabled).toBe(true);
+  expect(apiPost).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/documents/a/remind", undefined, { keepalive: true });
+});
+
+/** A finger that pulls the first row to the right, past the threshold of a row without a layout */
+async function swipe(): Promise<void> {
+  const row = document.querySelector("li")!;
+  for (const [type, clientX] of [
+    ["pointerdown", 100],
+    ["pointermove", 300],
+    ["pointerup", 300]
+  ] as const) {
+    row.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch", isPrimary: true, clientX }));
+  }
+  await settle();
+}
+
+it("reminds by a swipe, and takes it back before anything is sent", async () => {
+  serve(() => list([item("a")]));
+  await open();
+
+  await swipe();
+  expect(button("Reminded").disabled).toBe(true);
+  undo();
+  await vi.advanceTimersByTimeAsync(8000);
+  flushSync();
+
+  expect(apiPost).not.toHaveBeenCalled();
+  expect(button("Remind").disabled).toBe(false);
+});
+
+it("only asks by a swipe along a draft, and sends nothing", async () => {
+  serve(() => list([item("a", { status: "draft" })]));
+  await open();
+
+  await swipe();
+
+  expect(document.querySelector("dialog")?.open).toBe(true);
+  expect(apiPost).not.toHaveBeenCalled();
+});
+
+it("opens the document by a swipe when it waits for the user, and signs nothing", async () => {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
+  const me = (id: string) => ({ id, name: "", state: "invited" as const, is_me: true });
+  const both = [
+    item("top", { expires_at: "2027-01-01T00:00:00Z", signers: [me("s1")] }),
+    item("row", { expires_at: "2027-02-01T00:00:00Z", signers: [me("s2")] })
+  ];
+  serve(() => list(both));
+  apiPost.mockResolvedValue({ data: { link: "/s/abc" } });
+  await open();
+
+  await swipe();
+
+  expect(apiPost).toHaveBeenCalledExactlyOnceWith("/documents/row/signers/s2/link");
+  expect(assign).toHaveBeenCalledExactlyOnceWith("/s/abc");
 });
 
 it("repeats a declined document as a new draft with the same people", async () => {

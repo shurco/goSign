@@ -79,9 +79,9 @@ export async function copyLinks(doc: DocumentItem): Promise<void> {
   }
 }
 
-export async function remind(doc: DocumentItem): Promise<void> {
-  await apiPost(`/documents/${doc.id}/remind`);
-  toast(t("docs.reminderSent"));
+/** The caller has told about it before, while it could still be taken back: `init` comes from there. */
+export async function remind(doc: DocumentItem, init: RequestInit): Promise<void> {
+  await apiPost(`/documents/${doc.id}/remind`, undefined, init);
 }
 
 export async function send(doc: DocumentItem): Promise<void> {

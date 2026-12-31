@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, te } from "@/i18n/index.svelte";
   import InkLine from "@/ui/InkLine.svelte";
+  import Swipe from "@/ui/Swipe.svelte";
   import { documentTone, myTurn, unopenedDays } from "@/utils/status";
   import { formatDay, formatMoment } from "@/utils/time";
   import DocumentActions from "./DocumentActions.svelte";
@@ -13,8 +14,10 @@
 
   let { doc, onchange }: Props = $props();
 
+  let actions = $state<DocumentActions>();
+
   // The words say what the colour says
-  const state = $derived.by(() => {
+  const words = $derived.by(() => {
     if (myTurn(doc)) {
       return t("docs.state.mine");
     }
@@ -49,7 +52,7 @@
     {/if}
   </div>
   <p>
-    <strong>{state}</strong>
+    <strong>{words}</strong>
     {#if last}<span>{last}</span>{/if}
     <small>{signerNames(doc)}</small>
   </p>
@@ -57,8 +60,9 @@
     {#if doc.expires_at && doc.status === "sent"}{t("docs.due", { date: formatDay(doc.expires_at) })}{/if}
   </small>
   <div class="actions">
-    <DocumentActions {doc} {onchange} />
+    <DocumentActions bind:this={actions} {doc} {onchange} />
   </div>
+  <Swipe label={actions?.label()} onswipe={() => actions?.act()} />
 </li>
 
 <style>
