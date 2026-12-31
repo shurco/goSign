@@ -24,7 +24,7 @@ const link = (href: string) => document.querySelector(`.error a[href="${href}"]`
 beforeEach(() => {
   setLocale("en");
   localStorage.clear();
-  apiGet.mockResolvedValue({ data: { user: {}, organization: { name: "Studio", role: "member" } } });
+  apiGet.mockReset().mockResolvedValue({ data: { user: {}, organization: { name: "Studio", role: "member" } } });
 });
 
 afterEach(() => {
