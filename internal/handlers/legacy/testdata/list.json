@@ -1,8 +1,0 @@
-{
-  "page": 1, "page_size": 20,
-  "items": [{
-    "submission_id": "", "template_id": "", "template_name": "", "created_at": "", "status": "", "completed_count": 0, "total_count": 1,
-    "submitters": [{"id": "", "name": "", "email": "", "phone": "", "slug": "", "status": "", "completed_at": null}],
-    "links": [{"submitter_id": "", "slug": "", "direct_url": ""}]
-  }]
-}

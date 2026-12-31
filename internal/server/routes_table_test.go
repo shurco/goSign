@@ -98,10 +98,6 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/documents/{document}/signers", authz.DocumentRead, ""},
 	{http.MethodPatch, "/v1/documents/{document}/signers/{signer}", authz.DocumentWrite, `{"name":"New","email":"new@example.com"}`},
 	{http.MethodPost, "/v1/documents/{document}/signers/{signer}/link", authz.DocumentWrite, ""},
-	{http.MethodGet, "/v1/signing-links", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/signing-links", authz.DocumentWrite, `{"template_id":"{template}","submitters":[{"name":"New"}]}`},
-	{http.MethodGet, "/v1/signing-links/{document}", authz.DocumentRead, ""},
-	{http.MethodGet, "/v1/signing-links/{document}/document", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/stats", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/events", authz.DocumentRead, ""},
 
@@ -150,7 +146,6 @@ var privateRoutes = []route{
 var refusedByEnvironment = map[string]string{
 	"GET /v1/documents/{document}/file":             "file_not_ready",                 // TestDocuments_File has a finished one
 	"POST /v1/documents/{document}/seal":            "file_not_ready",                 // TestSeal_OneFile has a completed one
-	"GET /v1/signing-links/{document}/document":     "file_not_ready",                 // the same file
 	"POST /v1/server/settings/email/test":           "Failed to send test email",      // no mail server
 	"POST /v1/server/settings/sms/test":             "SMS provider is not configured", // no account
 	"POST /v1/server/settings/geolocation/download": "Worker is not available",
@@ -179,21 +174,15 @@ var publicRoutes = map[string]string{
 
 	"GET /v1/verify/documents/{document}": "the QR code on paper has no sign-in, the answer has no names",
 
-	"GET /v1/public/sign/{token}":           "a signer has no account, the token is the proof",
-	"POST /v1/public/sign/{token}/open":     "a signer has no account, the token is the proof",
-	"POST /v1/public/sign/{token}/update":   "a signer has no account, the token is the proof",
-	"POST /v1/public/sign/{token}/complete": "a signer has no account, the token is the proof",
-	"POST /v1/public/sign/{token}/decline":  "a signer has no account, the token is the proof",
-	"GET /v1/public/sign/{token}/document":  "a signer has no account, the token is the proof",
-	"GET /v1/sign/{token}":                  "a signer has no account, the token is the proof",
-	"PUT /v1/sign/{token}/draft":            "a signer has no account, the token is the proof",
-	"POST /v1/sign/{token}/identify":        "a signer has no account, the token is the proof",
-	"POST /v1/sign/{token}/open":            "a signer has no account, the token is the proof",
-	"POST /v1/sign/{token}/complete":        "a signer has no account, the token is the proof",
-	"POST /v1/sign/{token}/decline":         "a signer has no account, the token is the proof",
-	"GET /v1/sign/{token}/file":             "a signer has no account, the token is the proof",
-	"POST /v1/sign/{token}/files":           "a signer has no account, the token is the proof",
-	"GET /v1/sign/{token}/document":         "a signer has no account, the token is the proof",
-	"GET /embed/{slug}":                     "the signing page inside a customer's site",
-	"GET /embed/{slug}/config":              "the signing page inside a customer's site",
+	"GET /v1/sign/{token}":           "a signer has no account, the token is the proof",
+	"PUT /v1/sign/{token}/draft":     "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/identify": "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/open":     "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/complete": "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/decline":  "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}/file":      "a signer has no account, the token is the proof",
+	"POST /v1/sign/{token}/files":    "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}/document":  "a signer has no account, the token is the proof",
+	"GET /embed/{slug}":              "the signing page inside a customer's site",
+	"GET /embed/{slug}/config":       "the signing page inside a customer's site",
 }

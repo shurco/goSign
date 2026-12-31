@@ -15,8 +15,7 @@ type TemplateQueries struct {
 	*pgxpool.Pool
 }
 
-// StoredTemplate is a template with its form. Submitters, Fields and Schema of the template are the form in the
-// shape that the old pages read.
+// StoredTemplate is a template with its form.
 type StoredTemplate struct {
 	*models.Template
 	Content  docform.Form `json:"content"`
@@ -68,12 +67,9 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*Stor
 	}
 
 	stored.Content.Title = template.Name // the column has the name
-	old := docform.ToTemplate(stored.Content)
-	template.Submitters, template.Fields, template.Schema = old.Submitters, old.Fields, old.Schema
-
-	pages := make([]string, len(template.Schema))
-	for i, page := range template.Schema {
-		pages[i] = page.AttachmentID
+	pages := make([]string, len(stored.Content.Pages))
+	for i, page := range stored.Content.Pages {
+		pages[i] = page.FileID
 	}
 	if template.Documents, err = NewFileQueries(q.Pool).PageDocuments(ctx, orgID, pages); err != nil {
 		return nil, err
@@ -82,8 +78,7 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*Stor
 	return stored, nil
 }
 
-// CreateTemplate creates a new template with the form in the organization. Submitters, Fields and Schema of
-// the template are not stored: the form has them.
+// CreateTemplate creates a new template with the form in the organization.
 func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, template *models.Template, content docform.Form) error {
 	return q.InsertTemplate(ctx, orgID, q.Pool, template, content)
 }

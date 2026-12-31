@@ -1,6 +1,6 @@
 import type { FieldType } from "../form";
 
-/** Names of icons in lib/assets/svg */
+/** Names of icons in lib/ui/icons */
 export const TYPE_ICONS: Record<FieldType, string> = {
   text: "text-size",
   number: "number",

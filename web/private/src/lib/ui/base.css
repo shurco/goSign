@@ -1,4 +1,5 @@
 @import "./tokens.css";
+@import "./reset.css";
 
 /* Latin, extended Latin and Cyrillic. Sources and licenses: THIRD_PARTY_NOTICES.md */
 @font-face {
@@ -104,9 +105,8 @@
 }
 
 /*
- * Element defaults of the new screens, under an element with the class `ui`.
- * Old screens keep lib/assets until they are replaced. The layer is the one of the old
- * defaults: these win because they come later, and any class still wins over both.
+ * Element defaults of the screens, under an element with the class `ui`. The layer is the one of
+ * reset.css: these win because they come later, and any class still wins over both.
  */
 @layer base {
   :root {
@@ -117,6 +117,14 @@
   /* The page under an open window does not scroll */
   :root:has(dialog:modal) {
     overflow: hidden;
+  }
+
+  body {
+    font: 400 15px/1.4 var(--font-text);
+    color: var(--ink);
+    background: var(--paper);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   .ui {
@@ -164,7 +172,16 @@
   :where(.ui) :focus-visible {
     outline: 3px solid var(--on-band);
     outline-offset: 2px;
-    box-shadow: none;
+  }
+
+  /* The bar of a change of page, of the package nprogress */
+  #nprogress .bar {
+    background: var(--ink);
+  }
+  #nprogress .peg {
+    box-shadow:
+      0 0 10px var(--ink),
+      0 0 5px var(--ink);
   }
 }
 

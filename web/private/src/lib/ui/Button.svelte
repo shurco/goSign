@@ -88,7 +88,6 @@
     inset: -6px 0;
   }
 
-  /* Two classes: a rule for .link:hover of the old screens has the weight of one */
   .button.link {
     min-height: 44px;
     padding: 0;

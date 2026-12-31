@@ -71,7 +71,7 @@ type draftAnswersRequest struct {
 // @Router /v1/sign/{token}/draft [put]
 func (h *SignHandler) SaveDraft(c fiber.Ctx) error {
 	var req draftAnswersRequest
-	if err := h.Read(c, &req); err != nil {
+	if err := h.read(c, &req); err != nil {
 		return err
 	}
 	if err := h.service.SaveDraft(c.Context(), c.Params("token"), req.Values); err != nil {
@@ -103,7 +103,7 @@ type identifyRequest struct {
 // @Router /v1/sign/{token}/identify [post]
 func (h *SignHandler) Identify(c fiber.Ctx) error {
 	var req identifyRequest
-	if err := h.Read(c, &req); err != nil {
+	if err := h.read(c, &req); err != nil {
 		return err
 	}
 	if err := h.service.Identify(c.Context(), c.Params("token"), req.Name, req.Email, signing.MetaOf(c)); err != nil {
@@ -153,10 +153,10 @@ type signRequest struct {
 // @Router /v1/sign/{token}/complete [post]
 func (h *SignHandler) Complete(c fiber.Ctx) error {
 	var req signRequest
-	if err := h.Read(c, &req); err != nil {
+	if err := h.read(c, &req); err != nil {
 		return err
 	}
-	meta, err := h.Locate(c)
+	meta, err := h.locate(c)
 	if err != nil {
 		return err
 	}
@@ -193,11 +193,11 @@ type declineRequest struct {
 func (h *SignHandler) Decline(c fiber.Ctx) error {
 	var req declineRequest
 	if len(c.Body()) > 0 {
-		if err := h.Read(c, &req); err != nil {
+		if err := h.read(c, &req); err != nil {
 			return err
 		}
 	}
-	meta, err := h.Locate(c)
+	meta, err := h.locate(c)
 	if err != nil {
 		return err
 	}
@@ -229,8 +229,8 @@ func (h *SignHandler) view(c fiber.Ctx) (*signing.View, error) {
 	return h.service.View(c.Context(), c.Params("token"))
 }
 
-// Read decodes the body. Only who has a known token learns what is wrong with it.
-func (h *SignHandler) Read(c fiber.Ctx, body any) error {
+// read decodes the body. Only who has a known token learns what is wrong with it.
+func (h *SignHandler) read(c fiber.Ctx, body any) error {
 	err := bindSmall(c, body)
 	if err == nil {
 		return nil
@@ -249,8 +249,8 @@ func bindSmall(c fiber.Ctx, body any) error {
 	return webutil.BindJSON(c, body)
 }
 
-// Locate is where the request came from, with the place. It asks the worker only for a known token.
-func (h *SignHandler) Locate(c fiber.Ctx) (signing.Meta, error) {
+// locate is where the request came from, with the place. It asks the worker only for a known token.
+func (h *SignHandler) locate(c fiber.Ctx) (signing.Meta, error) {
 	if _, err := h.view(c); err != nil {
 		return signing.Meta{}, err
 	}

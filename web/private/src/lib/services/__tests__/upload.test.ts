@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { apiPost, ApiError } from "@/services/api";
 import { t } from "@/i18n/index.svelte";
-import { alertUploadWarnings, openCompletedDocument, pdfForm, pdfRefusal, uploadErrorText } from "@/utils/file";
+import { alertUploadWarnings, downloadDocument, pdfForm, pdfRefusal, uploadErrorText } from "@/utils/file";
 import { bar, dismiss } from "@/ui/toast.svelte";
 
 const sent: RequestInit[] = [];
@@ -67,7 +67,7 @@ it("warns only if there is something to warn about, until the warning is closed"
 it.each(["file_not_ready", "seal_failed"])("says why there is no finished file: %s", async (code) => {
   answer = () => new Response(JSON.stringify({ code }), { status: 409 });
 
-  await openCompletedDocument("7c1e");
+  await downloadDocument("7c1e", "Contract");
 
   expect(bar.notice).toEqual({ message: t(`apiErrors.${code}`), error: true });
 });

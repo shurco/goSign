@@ -8,8 +8,7 @@
     "loading": "Loading...",
     "close": "Close",
     "back": "Back",
-    "optional": "Optional",
-    "download": "Download"
+    "optional": "Optional"
   },
   "ui": {
     "show": "Show",
@@ -25,16 +24,6 @@
   },
   "toast": {
     "undo": "Undo"
-  },
-  "status": {
-    "draft": "Draft",
-    "pending": "Pending",
-    "in_progress": "In Progress",
-    "opened": "Opened",
-    "completed": "Signed",
-    "declined": "Declined",
-    "expired": "Expired",
-    "cancelled": "Cancelled"
   },
   "shell": {
     "skip": "Skip to content",
@@ -138,15 +127,6 @@
     "emailTaken": "An account with this address already exists."
   },
   "fields": {},
-  "signing": {
-    "progress": "Progress",
-    "signer": "Signer",
-    "links": "Signing links",
-    "linksTitleWithTemplate": "Signing links — {template}",
-    "copyLink": "Copy link",
-    "copyAllLinks": "Copy all links",
-    "sendEachLinkHint": "Send each link to the corresponding signer via any channel."
-  },
   "docs": {
     "title": "Documents",
     "groupsLabel": "Which documents",
@@ -271,39 +251,6 @@
       "viewer": "You are a viewer in {organization}. When your colleagues send the first document, it appears here."
     }
   },
-  "signingMode": {
-    "title": "Signing Mode",
-    "parallel": "Parallel",
-    "parallelTitle": "Parallel Signing",
-    "parallelDescription": "All signers receive signing invitations simultaneously. They can sign in any order.",
-    "sequential": "Sequential",
-    "sequentialTitle": "Sequential Signing",
-    "sequentialDescription": "Signers sign one after another in order. Each person receives an invitation only after the previous person has signed.",
-    "orderTitle": "Sequential Signing Order",
-    "orderHint": "Signers will sign in the order shown below. Drag and drop to reorder.",
-    "signingOrder": "Signing Order"
-  },
-  "submissions": {
-    "title": "Documents",
-    "description": "Manage and track all your documents",
-    "create": "Create Document",
-    "createDescription": "Choose a template and enter signer details to create signing links.",
-    "status": "Status",
-    "created": "Created",
-    "newSubmission": "New Document",
-    "searchSubmissions": "Search documents...",
-    "template": "Template",
-    "selectTemplate": "Select a template",
-    "selectTemplateRequired": "Please select a template",
-    "invalidTemplateSubmitters": "The signers of the template are not configured correctly",
-    "saveFailed": "Failed to save the document",
-    "signers": "Signers",
-    "signerName": "Name",
-    "signerEmail": "Email",
-    "signerPhone": "Phone",
-    "signersHint": "Signers count is enforced by the selected template.",
-    "signersOrderDragHint": "In sequential mode you can drag the signer cards to set the signing order."
-  },
   "library": {
     "new": "New template",
     "newShort": "New",
@@ -345,11 +292,6 @@
     "emptyFolder": "Open a template and choose this folder.",
     "emptyAll": "No templates yet",
     "emptyAllHint": "Upload a PDF, and it becomes your first template."
-  },
-  "submissionStatus": {
-    "signers": {
-      "openLink": "Open"
-    }
   },
   "settings": {},
   "prefs": {

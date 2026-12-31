@@ -275,11 +275,11 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	}
 
 	for _, signer := range doc.Links {
-		app.assert(t, auth{}, http.MethodGet, "/v1/public/sign/"+signer.Slug, "", http.StatusOK, "")
+		app.assert(t, auth{}, http.MethodGet, "/v1/sign/"+signer.Slug, "", http.StatusOK, "")
 	}
 	app.signAll(t, doc)
 	app.runJobs(t)
-	if got := app.send(t, auth{}, http.MethodGet, "/v1/public/sign/"+doc.Links[0].Slug+"/document", ""); got.status != http.StatusOK || !strings.HasPrefix(got.body, "%PDF") {
+	if got := app.send(t, auth{}, http.MethodGet, "/v1/sign/"+doc.Links[0].Slug+"/file", ""); got.status != http.StatusOK || !strings.HasPrefix(got.body, "%PDF") {
 		t.Errorf("finished PDF: %d %.200s", got.status, got.body)
 	}
 

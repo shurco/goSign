@@ -267,31 +267,30 @@ func TestTemplatePages_Append(t *testing.T) {
 	form := stored.Content
 	form.Pages = added.Pages
 	app.assert(t, user, http.MethodPut, path, saveBody(t, form, stored.Revision), http.StatusOK, "")
-	if got := app.template(t, user, id); len(got.Schema) != 3 || len(got.Documents) != 3 {
+	if got := app.template(t, user, id); len(got.Content.Pages) != 3 || len(got.Documents) != 3 {
 		t.Errorf("saved template = %+v, want the 3 pages", got)
 	}
 
 	assertAnswer(t, "no file", app.send(t, user, http.MethodPost, path+"/pages", ""), http.StatusBadRequest, "validation_failed")
 }
 
-// The old page of sending reads schema, fields and submitters.
-func TestTemplateResponse_OldKeys(t *testing.T) {
+// The form of a template is in content only.
+func TestTemplateResponse_OneShape(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	id := app.newTemplate(t, user)
 	page := app.addPage(t, testutil.User1.OrganizationID)
 	app.assert(t, user, http.MethodPut, "/v1/templates/"+id, saveBody(t, oneField(page), 1), http.StatusOK, "")
 
-	got := app.template(t, user, id)
-
-	if len(got.Submitters) != 1 || got.Submitters[0].ID != "r1" || got.Submitters[0].Name != "Tenant" {
-		t.Errorf("submitters = %+v, want the signer of the form", got.Submitters)
+	var keys map[string]any
+	got := app.send(t, user, http.MethodGet, "/v1/templates/"+id, "")
+	if err := json.Unmarshal(got.Data, &keys); err != nil || keys["content"] == nil {
+		t.Fatalf("get template: %d %s, %v", got.status, got.body, err)
 	}
-	if len(got.Schema) != 1 || got.Schema[0].AttachmentID != page {
-		t.Errorf("schema = %+v, want the page", got.Schema)
-	}
-	if len(got.Fields) != 1 || got.Fields[0].SubmitterID != "r1" || got.Fields[0].Areas[0].AttachmentID != page {
-		t.Errorf("fields = %+v, want the field on the page", got.Fields)
+	for _, old := range []string{"schema", "fields", "submitters"} {
+		if _, found := keys[old]; found {
+			t.Errorf("the answer has %q beside content", old)
+		}
 	}
 	if list := app.send(t, user, http.MethodGet, "/v1/templates", ""); !strings.Contains(list.body, `"submitter_count":1`) {
 		t.Errorf("list = %s, want one signer", list.body)

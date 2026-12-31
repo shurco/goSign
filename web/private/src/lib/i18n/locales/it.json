@@ -8,8 +8,7 @@
     "loading": "Caricamento...",
     "close": "Chiudi",
     "back": "Indietro",
-    "optional": "Opzionale",
-    "download": "Scarica"
+    "optional": "Opzionale"
   },
   "ui": {
     "show": "Mostra",
@@ -25,16 +24,6 @@
   },
   "toast": {
     "undo": "Annulla"
-  },
-  "status": {
-    "draft": "Bozza",
-    "pending": "In attesa",
-    "in_progress": "In corso",
-    "opened": "Aperto",
-    "completed": "Firmato",
-    "declined": "Rifiutato",
-    "expired": "Scaduto",
-    "cancelled": "Annullato"
   },
   "shell": {
     "skip": "Vai al contenuto",
@@ -138,15 +127,6 @@
     "emailTaken": "Esiste già un account con questo indirizzo."
   },
   "fields": {},
-  "signing": {
-    "progress": "Avanzamento",
-    "signer": "Firmatario",
-    "copyAllLinks": "Copia tutti i link",
-    "copyLink": "Copia link",
-    "links": "Link di firma",
-    "linksTitleWithTemplate": "Link di firma — {template}",
-    "sendEachLinkHint": "Invia ogni link al firmatario corrispondente tramite qualsiasi canale."
-  },
   "docs": {
     "title": "Documenti",
     "groupsLabel": "Quali documenti",
@@ -275,39 +255,6 @@
       "viewer": "In {organization} Lei è un osservatore. Il primo documento inviato dai colleghi comparirà qui."
     }
   },
-  "signingMode": {
-    "title": "Modalità di firma",
-    "parallel": "Parallelo",
-    "parallelTitle": "Firma parallela",
-    "parallelDescription": "Tutti i firmatari ricevono l'invito contemporaneamente e possono firmare in qualsiasi ordine.",
-    "sequential": "Sequenziale",
-    "sequentialTitle": "Firma sequenziale",
-    "sequentialDescription": "I firmatari firmano uno dopo l'altro. Ogni persona riceve l'invito solo dopo la firma della precedente.",
-    "orderTitle": "Ordine di firma sequenziale",
-    "orderHint": "I firmatari firmeranno nell'ordine mostrato sotto. Trascina per riordinare.",
-    "signingOrder": "Ordine di firma"
-  },
-  "submissions": {
-    "title": "Documenti",
-    "description": "Gestisci e monitora tutti i tuoi documenti",
-    "create": "Crea documento",
-    "status": "Stato",
-    "created": "Creato",
-    "newSubmission": "Nuovo documento",
-    "searchSubmissions": "Cerca documenti...",
-    "template": "Modello",
-    "selectTemplate": "Seleziona un modello",
-    "createDescription": "Scegli un modello e inserisci i dati dei firmatari per creare i link di firma.",
-    "invalidTemplateSubmitters": "I firmatari del modello non sono configurati correttamente",
-    "saveFailed": "Impossibile salvare il documento",
-    "selectTemplateRequired": "Seleziona un modello",
-    "signerEmail": "Email",
-    "signerName": "Nome",
-    "signerPhone": "Telefono",
-    "signers": "Firmatari",
-    "signersHint": "Il numero di firmatari è determinato dal modello selezionato.",
-    "signersOrderDragHint": "In modalità sequenziale puoi trascinare le schede dei firmatari per impostare l'ordine di firma."
-  },
   "library": {
     "new": "Nuovo modello",
     "newShort": "Nuovo",
@@ -352,11 +299,6 @@
     "emptyFolder": "Apri un modello e scegli questa cartella.",
     "emptyAll": "Ancora nessun modello",
     "emptyAllHint": "Carica un PDF: diventerà il tuo primo modello."
-  },
-  "submissionStatus": {
-    "signers": {
-      "openLink": "Apri"
-    }
   },
   "settings": {},
   "prefs": {

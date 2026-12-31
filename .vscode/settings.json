@@ -1,8 +1,4 @@
 {
-  "files.associations": {
-    "*.css": "tailwindcss"
-  },
-
   "editor.formatOnSave": true,
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.codeActionsOnSave": {
@@ -57,7 +53,6 @@
   },
 
   "scss.lint.unknownAtRules": "ignore",
-  "tailwindCSS.experimental.configFile": "web/private/src/lib/assets/app.css",
 
   "search.exclude": {
     "**/bin": true,

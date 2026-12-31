@@ -139,10 +139,8 @@ func storedFiles(t *testing.T) (found int) {
 func TestFile_NotReady(t *testing.T) {
 	o, p, ann := signedOffice(t)
 	routes := map[string]auth{
-		"/v1/documents/" + p.ID + "/file":         o.viewer,
-		"/v1/signing-links/" + p.ID + "/document": o.key,
-		"/v1/sign/" + ann + "/file":               {},
-		"/v1/public/sign/" + ann + "/document":    {},
+		"/v1/documents/" + p.ID + "/file": o.viewer,
+		"/v1/sign/" + ann + "/file":       {},
 	}
 	for path, sender := range routes {
 		got := o.send(t, sender, http.MethodGet, path, "")
@@ -190,7 +188,6 @@ func TestFile_ReplacedSigner(t *testing.T) {
 	o.runJobs(t)
 
 	o.assertSigner(t, "replaced", old, http.MethodGet, "/file", "", http.StatusNotFound, "not_found")
-	o.assert(t, auth{}, http.MethodGet, "/v1/public/sign/"+old+"/document", "", http.StatusNotFound, "not_found")
 	assertQR(t, "eve", o.signer(t, eve, http.MethodGet, "/file", ""), p.ID)
 	o.assert(t, as(t, testutil.User2, ""), http.MethodGet, "/v1/documents/"+p.ID+"/file", "", http.StatusNotFound, "not_found")
 }

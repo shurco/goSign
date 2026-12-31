@@ -4,96 +4,57 @@
 
 ## Overview
 
-The goSign frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit 2 (static SPA, `ssr = false`), TypeScript, and Tailwind CSS v4. The component library follows three layers: UI primitives, common composites, and domain-specific components.
+The goSign frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit 2 (static SPA, `ssr = false`), TypeScript and Vite. It has no CSS framework and no component library: every component styles itself.
 
-## Component Structure
+## Structure
 
 ```
-web/private/src/lib/components/
-├── ui/                    # 16 primitive UI components
-├── common/                # 4 generic composite components
-├── documents/             # The cabinet, one document and its signers
-├── field/                 # SigningModeSelector and field constants
-├── teams/                 # Organizations and members
-└── SvgIcon.svelte         # Inline SVG icon loader
+web/private/src/
+├── routes/        # Pages: (app) is the cabinet, (blank) sign-in, invitation and signing, (main) redirects /
+└── lib/
+    ├── ui/            # Primitives, design tokens and icons
+    ├── components/    # auth, documents, settings, shell, teams, templates, verify
+    ├── editor/        # The template editor
+    ├── portal/        # The signing page
+    ├── composables/   # Shared state in .svelte.ts modules
+    ├── services/      # Calls of the API
+    ├── i18n/          # Interface texts, one file per language
+    ├── models/        # Types generated from the Go models by scripts/models
+    └── utils/
 ```
 
-## UI Layer (Primitives)
+## UI primitives (`lib/ui/`)
 
-Located in `web/private/src/lib/components/ui/`.
+- **Button** - `main`, `small` or `link`; with `href` it is a link that looks like a button, `busy` blocks a second press
+- **Field** - A label with its input, select or textarea and the error
+- **Choice** - Segments for a setting, tags for a filter of a list
+- **FileDrop** - A zone that takes a file by drop or click
+- **Dialog** - A modal window with a confirm and a cancel button
+- **FindLine** - Search and order of a list in one line
+- **Band** - A band of colour for a state; words next to it say the same
+- **InkLine** - The line of signatures of a document; `ink.ts` draws it
+- **Swipe** - A pull to the right along a row that runs its main action on a phone
+- **Dock** - The sections of the application at the bottom of a phone
+- **ToastBar** - Messages and changes that can still be undone, with `toast.svelte.ts`
+- **Icon** - An SVG of `ui/icons/` by its file name: `<Icon name="copy" size={20} />`
 
-### Form Components
-- **Input** - Text input with type support, error state, and optional password visibility toggle
-- **Checkbox** - Selection with consistent styling
-- **Select** - Dropdown with options
-- **FormControl** - Form field wrapper with label and validation
+## Styles
 
-### Action Components
-- **Button** - Primary action component with variants and loading state
-- **ButtonGroup** - Grouped buttons
-- **Badge** - Status indicators and labels
+`ui/base.css` is imported once by the root layout. It loads `tokens.css` (colours, type and space), `reset.css` (the browser defaults) and the fonts. A component takes its values from the tokens and keeps its rules in its own `<style>` block. There are no utility classes.
 
-### Layout Components
-- **Card** - Content container with header/footer
-- **Modal** - Dialog with overlay
-- **Table** - Data table with sorting
-- **Pagination** - Navigation between pages
-
-### Feedback Components
-- **Alert** - Notifications and messages
-- **LoadingSpinner** - Loading state indicator
-
-### Data Display
-- **Label** - Text labels with consistent styling
-
-All UI components follow consistent design principles:
-- **Variants**: `primary`, `success`, `warning`, `error`, `ghost`, `info`
-- **Sizes**: `sm`, `md` (default), `lg`
-- **TypeScript**: Full type safety with typed props
-- **Accessibility**: ARIA labels and keyboard navigation
-
-## Common Layer (Composites)
-
-Located in `web/private/src/lib/components/common/`.
-
-### ResourceTable
-
-Universal table with search, sorting, pagination, bulk selection, and custom cell rendering via snippets.
-
-**Usage**:
-```svelte
-<ResourceTable data={submissions} {columns} searchable selectable onEdit={handleEdit}>
-  {#snippet cellStatus({ value })}
-    <Badge variant={getStatusVariant(value)}>{value}</Badge>
-  {/snippet}
-</ResourceTable>
-```
-
-### FormModal
-
-Universal modal for forms: built-in state management, validation, close on outside click/ESC, loading state during submission.
-
-## Composables
-
-Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes).
+## Composables (`lib/composables/`)
 
 - **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `canCreate`, `loadUserData`, `keep`.
-- **ui** - Shared UI actions (Escape, focus trap, portal).
+- **useShell** - What a screen asks of the frame around it, for example the colour of the band and the main button.
 
-## Domain Layer
-
-### Field Components (`components/field/`)
-
-- **SigningModeSelector** - Signing mode (Parallel / Sequential) with i18n; optional `hideOrderList` to control order via parent
-
-### Send Page (`components/documents/`)
+## Send Page (`components/documents/`)
 
 `/documents/new` starts from `?template=`, `?draft=` or `?from=<document>`.
 - **SendForm** - The page: signers, order, document, deadline; it saves the draft by itself with `lib/editor/autosave.svelte.ts`
 - **SignerCard / DocumentPicker / SendActions** - One signer, the choice of a document, the errors and the buttons
 - `send.ts` - What stops the sending and what the server gets; `send-source.ts` - Where the page starts from; `sending.svelte.ts` - The draft and the sending
 
-### Signing Page (`lib/portal/`)
+## Signing Page (`lib/portal/`)
 
 The public page of one signer, `/s/:token`: one question per screen.
 - **Portal** - The page; it takes `token` and `onevent`
@@ -102,11 +63,11 @@ The public page of one signer, `/s/:token`: one question per screen.
 - **Review / Decline / Ending** - "All correct?" with the consent, the refusal, the last screens
 - `lib/editor/rules.ts` - The rules of fields, the same as `internal/docform/rules.go`
 
-### Template editor (`lib/editor/`)
+## Template editor (`lib/editor/`)
 
 The screens `/templates/:id/edit` and `/templates/:id/view`. `TemplateEditor.svelte` and `TemplateView.svelte` are the screens; `state.svelte.ts` runs every change as a command from `commands/`; `autosave.svelte.ts` writes the form; `types/` has the settings of the field types.
 
-### Team Components (`components/teams/`)
+## Team Components (`components/teams/`)
 
 The screens `/organizations` and `/organizations/:id`.
 
@@ -116,41 +77,10 @@ The screens `/organizations` and `/organizations/:id`.
 - **QuitOrganization** - Leaving and deleting the organization
 - `rights.ts` - What each role is offered; `removals.ts` - Removed rows stay hidden while the undo bar counts down
 
-## Design Principles
-
-### KISS (Keep It Simple, Stupid)
-- Simple API with reasonable defaults, minimal required props
-- One component = one purpose
-
-### DRY (Don't Repeat Yourself)
-- Unified search/sort/pagination logic in ResourceTable
-- Consistent variant/size system
-
-### Composition Over Configuration
-- Customization through snippets (Svelte 5), not prop explosions
-
-### Type Safety
-- Typed props for all components, discriminated unions for variants
-
-## Usage Examples
-
-### Settings Page
-```svelte
-<Card>
-  <FormControl label={t("settings.emailProvider")}>
-    <Select bind:value={config.provider} options={providers} />
-  </FormControl>
-</Card>
-```
-
-### Routing
-
-Pages live in `web/private/src/lib/pages/` as plain components; `web/private/src/routes/` contains thin SvelteKit wrappers that import them. Route params come from `$app/state`.
-
 ## Testing
 
 Unit tests live next to the code in `__tests__/` directories and run with Vitest (`bun run test`):
-- `editor/rules.spec.ts`
-- `i18n/__tests__/i18n.spec.ts`
+- `lib/editor/rules.spec.ts`
+- `lib/i18n/__tests__/i18n.spec.ts`
 
 Type checking: `bun run check` (svelte-check). Linting: `bun run lint` (Prettier + ESLint).

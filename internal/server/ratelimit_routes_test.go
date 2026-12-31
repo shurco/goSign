@@ -28,7 +28,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"oauth:" + client, 20, []string{"GET /v1/auth/oauth/google", "GET /v1/auth/oauth/github"}},
 		{"verify:" + client, 10, []string{"POST /v1/verify/pdf"}},
 		{"verify_document:" + client, 60, []string{"GET /v1/verify/documents/x"}},
-		{"signer:" + client, 60, []string{"GET /v1/public/sign/x", "GET /v1/sign/x", "GET /embed/x"}},
+		{"signer:" + client, 60, []string{"GET /v1/sign/x", "GET /embed/x"}},
 		{"invitation:" + client, 60, []string{"POST /v1/invitations/preview"}},
 		{"own_secret:" + user, 10, []string{
 			"POST /v1/auth/2fa/enable", "POST /v1/auth/2fa/verify", "POST /v1/auth/2fa/disable",
@@ -38,7 +38,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"write:/server/settings:" + user, 10, []string{"PUT /v1/server/settings/smtp"}},
 	}
 	for _, prefix := range []string{
-		"/invitations/accept", "/files", "/documents", "/signing-links", "/templates", "/organizations", "/members",
+		"/invitations/accept", "/files", "/documents", "/templates", "/organizations", "/members",
 		"/server/settings", "/server/jobs", "/settings", "/stats", "/events", "/users",
 	} {
 		limits = append(limits, struct {

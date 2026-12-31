@@ -8,8 +8,7 @@
     "loading": "Lädt...",
     "close": "Schließen",
     "back": "Zurück",
-    "optional": "Optional",
-    "download": "Herunterladen"
+    "optional": "Optional"
   },
   "ui": {
     "show": "Anzeigen",
@@ -25,16 +24,6 @@
   },
   "toast": {
     "undo": "Rückgängig"
-  },
-  "status": {
-    "draft": "Entwurf",
-    "pending": "Ausstehend",
-    "in_progress": "In Bearbeitung",
-    "opened": "Geöffnet",
-    "completed": "Unterschrieben",
-    "declined": "Abgelehnt",
-    "expired": "Abgelaufen",
-    "cancelled": "Abgebrochen"
   },
   "shell": {
     "skip": "Zum Inhalt",
@@ -138,15 +127,6 @@
     "emailTaken": "Ein Konto mit dieser Adresse gibt es bereits."
   },
   "fields": {},
-  "signing": {
-    "progress": "Fortschritt",
-    "signer": "Unterzeichner",
-    "links": "Unterschriftslinks",
-    "linksTitleWithTemplate": "Unterschriftslinks — {template}",
-    "copyLink": "Link kopieren",
-    "copyAllLinks": "Alle Links kopieren",
-    "sendEachLinkHint": "Senden Sie jeden Link über einen beliebigen Kanal an den jeweiligen Unterzeichner."
-  },
   "docs": {
     "title": "Dokumente",
     "groupsLabel": "Welche Dokumente",
@@ -271,39 +251,6 @@
       "viewer": "Sie haben in {organization} nur Leserechte. Das erste Dokument Ihrer Kollegen erscheint hier."
     }
   },
-  "signingMode": {
-    "title": "Unterschriftsmodus",
-    "parallel": "Parallel",
-    "parallelTitle": "Parallele Unterzeichnung",
-    "parallelDescription": "Alle Unterzeichner erhalten gleichzeitig eine Einladung und können in beliebiger Reihenfolge unterschreiben.",
-    "sequential": "Sequenziell",
-    "sequentialTitle": "Sequenzielle Unterzeichnung",
-    "sequentialDescription": "Unterzeichner unterschreiben nacheinander. Jede Person erhält die Einladung erst nach der Unterzeichnung durch die vorherige Person.",
-    "orderTitle": "Reihenfolge der sequenziellen Unterzeichnung",
-    "orderHint": "Unterzeichner unterschreiben in der unten angezeigten Reihenfolge. Zum Ändern per Drag & Drop ziehen.",
-    "signingOrder": "Unterzeichnungsreihenfolge"
-  },
-  "submissions": {
-    "title": "Dokumente",
-    "description": "Verwalten und verfolgen Sie alle Ihre Dokumente",
-    "create": "Dokument erstellen",
-    "status": "Status",
-    "created": "Erstellt",
-    "newSubmission": "Neues Dokument",
-    "searchSubmissions": "Dokumente suchen...",
-    "template": "Vorlage",
-    "selectTemplate": "Vorlage auswählen",
-    "createDescription": "Wählen Sie eine Vorlage und geben Sie die Daten der Unterzeichner ein, um Signaturlinks zu erstellen.",
-    "invalidTemplateSubmitters": "Die Unterzeichner der Vorlage sind nicht korrekt konfiguriert",
-    "saveFailed": "Dokument konnte nicht gespeichert werden",
-    "selectTemplateRequired": "Bitte wählen Sie eine Vorlage",
-    "signerEmail": "E-Mail",
-    "signerName": "Name",
-    "signerPhone": "Telefon",
-    "signers": "Unterzeichner",
-    "signersHint": "Die Anzahl der Unterzeichner wird durch die gewählte Vorlage vorgegeben.",
-    "signersOrderDragHint": "Im sequenziellen Modus können Sie die Karten der Unterzeichner per Drag-and-drop anordnen, um die Reihenfolge festzulegen."
-  },
   "library": {
     "new": "Neue Vorlage",
     "newShort": "Neu",
@@ -345,11 +292,6 @@
     "emptyFolder": "Öffnen Sie eine Vorlage und wählen Sie diesen Ordner.",
     "emptyAll": "Noch keine Vorlagen",
     "emptyAllHint": "Laden Sie ein PDF hoch, daraus wird Ihre erste Vorlage."
-  },
-  "submissionStatus": {
-    "signers": {
-      "openLink": "Öffnen"
-    }
   },
   "settings": {},
   "prefs": {
