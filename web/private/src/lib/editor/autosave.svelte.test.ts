@@ -5,7 +5,10 @@ import type { Form } from "./form";
 import { form } from "./testing";
 
 beforeEach(() => void vi.useFakeTimers());
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 /** A server whose writes wait until the test answers them. */
 function setup() {
@@ -93,5 +96,52 @@ describe("autosave", () => {
     writes[0].done(2);
     await vi.advanceTimersByTimeAsync(0);
     expect(autosave.revision).toBe(9);
+  });
+});
+
+describe("saving at once", () => {
+  it("writes once on a press before the quiet is over", async () => {
+    const { autosave, writes, edit } = setup();
+    edit();
+    autosave.save();
+    expect(autosave.writing).toBe(true);
+    autosave.save();
+    writes[0].done(2);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(writes).toHaveLength(1);
+    expect(autosave.writing).toBe(false);
+    expect(autosave.state).toBe("saved");
+  });
+
+  it("writes nothing without changes", () => {
+    const { autosave, writes } = setup();
+    autosave.save();
+    expect(writes).toEqual([]);
+  });
+
+  it("writes what was changed during a write as soon as a hidden tab can", async () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const { autosave, writes, edit, now } = setup();
+    edit();
+    autosave.save();
+    edit();
+    autosave.save();
+    expect(writes).toHaveLength(1);
+    writes[0].done(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writes).toHaveLength(2);
+    expect(writes[1].sent).toBe(now());
+  });
+
+  it("writes nothing into a conflict", async () => {
+    const { autosave, writes, edit } = setup();
+    edit();
+    autosave.save();
+    writes[0].fail(new ApiError(409, "changed"));
+    await vi.advanceTimersByTimeAsync(0);
+    edit();
+    autosave.save();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(writes).toHaveLength(1);
   });
 });

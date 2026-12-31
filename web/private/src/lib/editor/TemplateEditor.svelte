@@ -107,7 +107,9 @@
   onpaste={clipboard}
   ononline={autosave.online}
   onbeforeunload={(event) => autosave.dirty && event.preventDefault()}
+  onpagehide={autosave.save}
 />
+<svelte:document onvisibilitychange={() => document.visibilityState === "hidden" && autosave.save()} />
 
 <div class="editor ui">
   <EditorBar {editor} {screen} templateId={id} {autosave} onsend={send} />
