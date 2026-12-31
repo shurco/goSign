@@ -66,7 +66,7 @@ it("names the section and lists the others beside it", async () => {
 
   expect(document.querySelector("h1")?.textContent).toBe("Webhooks");
   expect(document.querySelector('nav a[aria-current="page"]')?.getAttribute("href")).toBe("/settings/webhooks");
-  expect(document.querySelector('nav a[href="/admin/settings/smtp"]')).toBeNull();
+  expect(document.querySelector('nav a[href="/settings/smtp"]')).toBeNull();
 });
 
 it("lets the user sign out when the profile does not load", async () => {

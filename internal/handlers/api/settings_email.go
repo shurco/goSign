@@ -16,30 +16,34 @@ import (
 type UpdateEmailRequest struct {
 	Provider string `json:"provider"`
 
-	SMTPHost string `json:"smtp_host"`
-	SMTPPort string `json:"smtp_port"`
-	SMTPUser string `json:"smtp_user"`
-	SMTPPass string `json:"smtp_pass,omitempty"` // optional - only if changing
-	SMTPTLS  string `json:"smtp_tls"`            // starttls, tls or none
-	SMTPAuth string `json:"smtp_auth"`           // auto, plain, login or none, which deletes the password
+	SMTPHost *string `json:"smtp_host"` // empty: none
+	SMTPPort string  `json:"smtp_port"`
+	SMTPUser *string `json:"smtp_user"`           // empty: none
+	SMTPPass string  `json:"smtp_pass,omitempty"` // optional - only if changing
+	SMTPTLS  string  `json:"smtp_tls"`            // starttls, tls or none
+	SMTPAuth string  `json:"smtp_auth"`           // auto, plain, login or none, which deletes the password
 
-	FromEmail string `json:"from_email"`
-	FromName  string `json:"from_name"`
+	FromEmail *string `json:"from_email"` // empty: none
+	FromName  *string `json:"from_name"`  // empty: none
 }
 
-// patch returns the fields of the setting that the request changes: the other fields stay.
+// patch returns the fields of the setting that the request changes: the other fields stay. The
+// port, the encryption and the sign-in cannot be empty, so an empty one keeps the saved value.
 func (req UpdateEmailRequest) patch() map[string]any {
 	patch := map[string]any{}
 	for name, value := range map[string]string{
 		"provider":  req.Provider,
-		"smtp_host": req.SMTPHost, "smtp_port": req.SMTPPort, "smtp_user": req.SMTPUser,
-		"smtp_tls": req.SMTPTLS, "smtp_auth": req.SMTPAuth,
-		"from_email": req.FromEmail, "from_name": req.FromName,
+		"smtp_port": req.SMTPPort,
+		"smtp_tls":  req.SMTPTLS, "smtp_auth": req.SMTPAuth,
 	} {
 		if value = strings.TrimSpace(value); value != "" {
 			patch[name] = value
 		}
 	}
+	putGiven(patch, map[string]*string{
+		"smtp_host": req.SMTPHost, "smtp_user": req.SMTPUser,
+		"from_email": req.FromEmail, "from_name": req.FromName,
+	})
 	switch {
 	case patch["smtp_auth"] == mail.AuthNone:
 		patch["smtp_pass"] = ""
@@ -50,7 +54,8 @@ func (req UpdateEmailRequest) patch() map[string]any {
 }
 
 // checkEmailPatch refuses settings that cannot work, and to take the saved password along to
-// another server: whoever changes the server could read it there.
+// another server: whoever changes the server could read it there. Without a server it goes nowhere,
+// and the next server is another one again.
 func checkEmailPatch(saved, patch map[string]any, hasPassword bool) error {
 	merged := map[string]any{}
 	maps.Copy(merged, saved)
@@ -61,7 +66,7 @@ func checkEmailPatch(saved, patch map[string]any, hasPassword bool) error {
 	}
 
 	_, passwordChanges := patch["smtp_pass"]
-	if hasPassword && !passwordChanges && !next.SameServer(mail.SMTPFromSettings(saved)) {
+	if hasPassword && !passwordChanges && next.Host != "" && !next.SameServer(mail.SMTPFromSettings(saved)) {
 		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeSMTPPasswordRequired,
 			"The saved password is only for the saved server and port: enter the password again")
 	}
@@ -70,7 +75,7 @@ func checkEmailPatch(saved, patch map[string]any, hasPassword bool) error {
 
 // UpdateEmail updates email settings (global settings in DB)
 // @Summary Update email settings
-// @Description Updates email/SMTP configuration (global settings)
+// @Description Updates email/SMTP configuration (global settings). A field that is missing keeps its value. An empty server, user, sender address or sender name clears it. An empty password keeps the saved one
 // @Tags settings
 // @Accept json
 // @Produce json

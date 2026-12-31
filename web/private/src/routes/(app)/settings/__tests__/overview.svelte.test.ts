@@ -64,7 +64,7 @@ it("asks the administrator of the server for the mail first", async () => {
   await settle();
 
   expect(title()).toBe("Emails are not going out");
-  expect(step()).toBe("/admin/settings/smtp");
+  expect(step()).toBe("/settings/smtp");
   expect(section("smtp")?.textContent).toContain("Not configured");
 });
 

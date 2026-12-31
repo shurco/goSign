@@ -30,7 +30,7 @@
     { href: "/documents", roots: ["/documents", "/submissions"], label: t("shell.documents") },
     { href: "/templates", roots: ["/templates"], label: t("shell.templates") },
     { href: "/verify", roots: ["/verify"], label: t("shell.verify"), short: t("shell.verifyShort") },
-    { href: "/settings", roots: ["/settings", "/admin/settings"], label: t("shell.settings") }
+    { href: "/settings", roots: ["/settings"], label: t("shell.settings") }
   ]);
 
   const isUnder = (root: string): boolean => page.url.pathname === root || page.url.pathname.startsWith(`${root}/`);

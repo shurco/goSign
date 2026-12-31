@@ -33,16 +33,7 @@
       path: "/settings",
       icon: "settings",
       label: t("navigation.settings"),
-      active: isActive("/settings") && !isActive("/admin/settings")
-    }
-  ]);
-
-  const adminNavItems = $derived([
-    {
-      path: "/admin/settings",
-      icon: "settings",
-      label: `${t("navigation.administrator")}: ${t("navigation.settings")}`,
-      active: isActive("/admin/settings")
+      active: isActive("/settings")
     }
   ]);
 
@@ -74,15 +65,6 @@
         <SvgIcon name={item.icon} class="sb-icon" />
       </a>
     {/each}
-
-    {#if currentUser.isAdmin}
-      <div class="sb-divider" role="separator" title={t("navigation.administrator")}></div>
-      {#each adminNavItems as item (item.path)}
-        <a href={item.path} class="sb-item" class:active={item.active} title={item.label} aria-label={item.label}>
-          <SvgIcon name={item.icon} class="sb-icon" />
-        </a>
-      {/each}
-    {/if}
   </nav>
 
   <div class="sb-footer">
@@ -134,14 +116,6 @@
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: none;
-  }
-
-  .sb-divider {
-    width: 28px;
-    height: 1px;
-    margin: var(--space-4) 0;
-    background: var(--color-graphite-alpha-d-200);
-    flex-shrink: 0;
   }
 
   .sb-item {

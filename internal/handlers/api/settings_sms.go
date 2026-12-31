@@ -11,15 +11,15 @@ import (
 )
 
 type UpdateSMSRequest struct {
-	TwilioEnabled    bool   `json:"twilio_enabled"`
-	TwilioAccountSID string `json:"twilio_account_sid,omitempty"`
-	TwilioAuthToken  string `json:"twilio_auth_token,omitempty"` // write-only
-	TwilioFromNumber string `json:"twilio_from_number,omitempty"`
+	TwilioEnabled    bool    `json:"twilio_enabled"`
+	TwilioAccountSID *string `json:"twilio_account_sid,omitempty"` // empty: none
+	TwilioAuthToken  string  `json:"twilio_auth_token,omitempty"`  // write-only
+	TwilioFromNumber *string `json:"twilio_from_number,omitempty"` // empty: none
 }
 
 // UpdateSMS changes the SMS settings of the server
 // @Summary Update SMS settings
-// @Description Updates the Twilio settings of the server. A field that is missing or empty keeps its value. The token is write-only
+// @Description Updates the Twilio settings of the server. A field that is missing keeps its value. An empty account SID or number clears it. The token is write-only, an empty one keeps the saved one
 // @Tags settings
 // @Accept json
 // @Produce json
@@ -41,12 +41,9 @@ func (h *SettingsHandler) UpdateSMS(c fiber.Ctx) error {
 
 	// Only what the request has: the other fields stay
 	patch := map[string]any{"twilio_enabled": req.TwilioEnabled}
-	if strings.TrimSpace(req.TwilioAccountSID) != "" {
-		patch["twilio_account_sid"] = strings.TrimSpace(req.TwilioAccountSID)
-	}
-	if strings.TrimSpace(req.TwilioFromNumber) != "" {
-		patch["twilio_from_number"] = strings.TrimSpace(req.TwilioFromNumber)
-	}
+	putGiven(patch, map[string]*string{
+		"twilio_account_sid": req.TwilioAccountSID, "twilio_from_number": req.TwilioFromNumber,
+	})
 	// Only overwrite token if provided
 	if strings.TrimSpace(req.TwilioAuthToken) != "" {
 		patch["twilio_auth_token"] = req.TwilioAuthToken

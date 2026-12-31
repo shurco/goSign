@@ -59,7 +59,7 @@ it.each([
   ["/documents", "/documents"],
   ["/submissions/s1/status", "/documents"],
   ["/templates/t1/edit", "/templates"],
-  ["/admin/settings/smtp", "/settings"],
+  ["/settings/smtp", "/settings"],
   ["/organizations/o1", "/organizations"]
 ])("marks the section of %s", async (path, section) => {
   await open(path);
