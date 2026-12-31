@@ -2,13 +2,11 @@ package verify
 
 import (
 	"bytes"
-	"cmp"
 	"crypto"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"slices"
-	"time"
 
 	"github.com/digitorus/pdf"
 	pdfsign "github.com/digitorus/pdfsign/verify"
@@ -89,7 +87,11 @@ func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
 	}
 	if len(chain) == 0 {
 		if result.TimestampAt == nil {
-			result.ExpiredAt = expiredSince(signer, o, cmp.Or(result.SignedAt, signingTime(message)))
+			claimed := result.SignedAt
+			if m, ok := readMessage(contents); ok && claimed == nil {
+				claimed = m.signingTime()
+			}
+			result.ExpiredAt = expiredSince(signer, o, claimed)
 		}
 		return result, true
 	}
@@ -97,15 +99,6 @@ func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
 	// Only now: the certificate tells the addresses, and anybody can write a certificate.
 	result.Revocation = s.revocation(signer, chain, o, result.TimestampAt)
 	return result, true
-}
-
-// signingTime is the time in the signature that the library verified, nil without one.
-func signingTime(message *pkcs7.PKCS7) *time.Time {
-	var at time.Time
-	if message.UnmarshalSignedAttribute(pkcs7.OIDAttributeSigningTime, &at) != nil {
-		return nil
-	}
-	return &at
 }
 
 // The attributes of a signature that name its certificate (RFC 5035).
