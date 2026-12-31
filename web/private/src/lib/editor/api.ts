@@ -1,5 +1,5 @@
 // What the editor asks the server.
-import { apiGet, apiPost, apiPut } from "@/services/api";
+import { apiDelete, apiGet, apiPost, apiPut } from "@/services/api";
 import { pdfForm } from "@/utils/file";
 import type { Form, Page } from "./form";
 
@@ -54,7 +54,13 @@ export async function saveTemplate(id: string, content: Form, revision: number):
 /** A copy of the template that gets the given form. Resolves with its id. */
 export async function saveAsCopy(id: string, name: string, content: Form): Promise<string> {
   const copy = (await apiPost<{ id: string }>(`/templates/${encodeURIComponent(id)}/copy`, { name })).data.id;
-  const { revision } = await loadTemplate(copy);
-  await saveTemplate(copy, { ...content, title: name }, revision);
+  try {
+    const { revision } = await loadTemplate(copy);
+    await saveTemplate(copy, { ...content, title: name }, revision);
+  } catch (error) {
+    // Without the changes it is not the copy that was asked for, and each new press would leave one more
+    await apiDelete(`/templates/${encodeURIComponent(copy)}`).catch(() => {});
+    throw error;
+  }
   return copy;
 }
