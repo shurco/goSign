@@ -29,11 +29,17 @@ const (
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any
 // @Failure 410 {object} map[string]any
-// @Failure 429 {object} map[string]any "rate_limited: too many requests, or the server is busy with other files"
+// @Failure 429 {object} map[string]any "rate_limited: too many requests, another request with this token is still running, or the server is busy with other files"
 // @Router /v1/sign/{token}/document [get]
 func (h *SignHandler) Document(c fiber.Ctx) error {
-	document, err := h.service.Unsigned(c.Context(), c.Params("token"))
-	if err != nil {
+	token := c.Params("token")
+	leave, ok := h.signers.enter(token)
+	if !ok {
+		return busy(c)
+	}
+	defer leave()
+	// Only a signer whose turn it is takes a place.
+	if _, err := h.service.Unsigned(c.Context(), token); err != nil {
 		return err
 	}
 	// The context of Fiber never ends, so the wait needs a limit of its own.
@@ -44,6 +50,11 @@ func (h *SignHandler) Document(c fiber.Ctx) error {
 		return busy(c)
 	}
 	defer done()
+	// The wait can be long: the document may be voided, or the link replaced, by now.
+	document, err := h.service.Unsigned(c.Context(), token)
+	if err != nil {
+		return err
+	}
 	data, err := sealing.Document(ctx, h.files, h.engine, document.OrganizationID, document.Form, document.Values)
 	if errors.Is(err, context.DeadlineExceeded) {
 		return busy(c)

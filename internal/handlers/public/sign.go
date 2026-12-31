@@ -28,6 +28,7 @@ type SignHandler struct {
 	geo     GeoLocator
 	engine  *engine.Engine
 	places  chan struct{} // taken by the requests for the document that are here
+	signers onePerKey     // the tokens that ask for the document, each at most once
 	turn    chan struct{} // taken by whoever has a large file in memory
 }
 
