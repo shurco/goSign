@@ -67,8 +67,48 @@ func TestNormalize_Boxes(t *testing.T) {
 	}
 }
 
+// PDFium takes letter size for a page with an empty CropBox when it flattens the annotations, and cuts off those
+// outside of it.
+func TestNormalize_AnnotationsBeyondLetter(t *testing.T) {
+	const entries = "/MediaBox [-300 -100 900 842] /CropBox [0 0 0 0]"
+	form := testpdf.Form(
+		testpdf.Field{Entries: "/Subtype /FreeText", Appearance: "BT /F1 12 Tf 2 5 Td (NOTE) Tj ET"},
+		testpdf.Field{Entries: "/FT /Tx /T (name) /V (JOHN)", Appearance: "BT /F1 12 Tf 2 5 Td (JOHN) Tj ET"},
+	)
+	for name, corner := range map[string][2]float64{"above": {72, 800}, "below": {72, -80}, "left": {-250, 300}, "right": {650, 300}} {
+		for _, rotate := range []int{0, 90, 180, 270} {
+			t.Run(fmt.Sprintf("%s, rotation %d", name, rotate), func(t *testing.T) {
+				x, y := corner[0], corner[1]
+				form.Pages[0].Rotate = rotate
+				data := bytes.Replace(form.Build(), []byte(letterBox), []byte(entries), 1)
+				for i, field := range []string{"/Rect [72 700 272 720]", "/Rect [72 670 272 690]"} {
+					bottom := y + 20*float64(i)
+					data = bytes.Replace(data, []byte(field), fmt.Appendf(nil, "/Rect [%g %g %g %g]", x, bottom, x+200, bottom+20), 1)
+				}
+				simple := testpdf.Build(testpdf.Page{W: 1200, H: 942, Rotate: rotate, Content: testpdf.Line(x+302, y+105, "NOTE") + testpdf.Line(x+302, y+125, "JOHN")})
+				if look(t, normalize(t, data)) != look(t, simple) {
+					t.Error("the new file does not look like a simple one with the same words")
+				}
+			})
+		}
+	}
+}
+
+// look is what the first page looks like. The words of poppler do not tell that: it gives those outside of a box too.
+func look(t *testing.T, data []byte) (seen engine.Look) {
+	t.Helper()
+	err := testpdf.Engine(t).Do(t.Context(), data, func(d *engine.Doc) (err error) {
+		seen, err = d.Look(0, 72)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return seen
+}
+
 // Nothing of such a page is visible: the new file would have a blank page of letter size in its place.
-func TestInspect_NothingVisible(t *testing.T) {
+func TestPages_NothingVisible(t *testing.T) {
 	for name, entries := range map[string]string{
 		"no MediaBox, CropBox beside the page": "/CropBox [1000 1000 1100 1100]",
 		"CropBox beside the MediaBox":          letterBox + " /CropBox [1000 1000 1100 1100]",
@@ -78,6 +118,12 @@ func TestInspect_NothingVisible(t *testing.T) {
 			data := bytes.Replace(shape(testpdf.Page{W: 612, H: 792}), []byte(letterBox), []byte(entries), 1)
 			if info, err := page.Inspect(t.Context(), testpdf.Engine(t), data); !errors.Is(err, engine.ErrDamaged) {
 				t.Errorf("pages = %v, error = %v, want ErrDamaged", info.Pages, err)
+			}
+			if _, err := page.Normalize(t.Context(), testpdf.Engine(t), data); !errors.Is(err, engine.ErrDamaged) {
+				t.Errorf("Normalize: error = %v, want ErrDamaged", err)
+			}
+			if _, err := page.Append(t.Context(), testpdf.Engine(t), letters("ONE"), data); !errors.Is(err, engine.ErrDamaged) {
+				t.Errorf("Append: error = %v, want ErrDamaged", err)
 			}
 		})
 	}
