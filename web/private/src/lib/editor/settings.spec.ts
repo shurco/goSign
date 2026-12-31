@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CELLS } from "./commands/factory";
+import { changeType } from "./commands/fields";
 import { addOptions } from "./commands/options";
 import { checkFor, patternError, PRESETS } from "./checks";
 import type { Field } from "./form";
 import { problemsOf } from "./problems";
 import { createEditor } from "./state.svelte";
-import { field, form } from "./testing";
+import { field, form, place } from "./testing";
 
 /** One field of every type with its settings, as the editor writes it. The server can read the same file. */
 const file = resolve(import.meta.dirname, "../../../../../fixtures/editor-fields.json");
@@ -25,6 +27,12 @@ describe("settings", () => {
     const editor = createEditor(form([field("a", "select", { options: [] })]));
     editor.run(addOptions("a", ["1", "2", "3", "4", "5"]));
     expect(editor.form.fields[0].options.map((option) => option.label)).toEqual(["1", "2", "3", "4", "5"]);
+  });
+
+  it("gives cells to a place that came from the server without them", () => {
+    const editor = createEditor(form([field("a", "text", { places: [place({ option_id: "", cells: 0 })] })]));
+    editor.run(changeType("a", "cells"));
+    expect(editor.form.fields[0].places[0].cells).toBe(DEFAULT_CELLS);
   });
 
   it("refuses what RE2 cannot read", () => {
