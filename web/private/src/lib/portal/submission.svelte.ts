@@ -1,5 +1,6 @@
 // The two things that close the way of the signer: signing and declining.
 import { isSignature, isAnswer, sendValues } from "./answers";
+import type { Field } from "@/editor/form";
 import { fieldStates, type Answers } from "@/editor/rules";
 import { getLocale, t } from "@/i18n/index.svelte";
 import { errorText } from "@/services/api-errors";
@@ -13,13 +14,6 @@ const MAX_ANSWERS = 5 << 20;
 /** The text of internal/docform/image.go. The server puts it on whichever picture comes last. */
 const TOO_MANY_PIXELS = "The images have too many pixels together";
 
-/** The number printed below a signature, made by the page. */
-function signatureId(stamp: boolean): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(4));
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${stamp ? "STMP" : "SIG"}-${hex.toUpperCase()}`;
-}
-
 export class Submission {
   busy = $state(false);
   /** Said above the button */
@@ -29,18 +23,27 @@ export class Submission {
   problems = $state<Record<string, Problem>>({});
   receipt = $state.raw<Receipt | null>(null);
   declineReason = $state<string | null>(null);
-  /** A repeated request has the same numbers, so the server sees the same answers */
+  /** Kept while the tab lives, so the signer sees, sends and repeats the same number */
   private ids: Record<string, string> = {};
 
   constructor(private portal: PortalState) {}
+
+  /** The number printed below a signature, made by the page at the first look. */
+  signatureId(field: Field): string {
+    if (!this.ids[field.id]) {
+      const bytes = crypto.getRandomValues(new Uint8Array(4));
+      const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      this.ids[field.id] = `${field.type === "stamp" ? "STMP" : "SIG"}-${hex.toUpperCase()}`;
+    }
+    return this.ids[field.id];
+  }
 
   private values(): Answers {
     const { form, me } = this.portal.data!;
     const values = sendValues(form!, me.role_id ?? "", this.portal.answers);
     for (const field of form!.fields) {
       if (isSignature(field.type) && isAnswer(values[field.id])) {
-        this.ids[field.id] ??= signatureId(field.type === "stamp");
-        values[`${field.id}_signature_id`] = this.ids[field.id];
+        values[`${field.id}_signature_id`] = this.signatureId(field);
         values[`${field.id}_method`] = field.type === "stamp" ? "upload" : this.portal.signingOf(field).method;
       }
     }
@@ -59,7 +62,7 @@ export class Submission {
   private showFirstProblem(): void {
     const first = this.portal.questions.find(({ field }) => this.problems[field.id]);
     if (first) {
-      this.portal.go({ step: first.key, review: true });
+      this.portal.go({ step: first.key });
     } else {
       this.message = t("portal.errors.rejected");
     }

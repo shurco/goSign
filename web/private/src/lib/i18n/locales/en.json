@@ -1354,6 +1354,14 @@
       "done": "Got it",
       "region": "Document"
     },
+    "dots": {
+      "region": "All questions",
+      "question": "Question {n}",
+      "answered": "Question {n}, answered"
+    },
+    "date": {
+      "today": "Today"
+    },
     "number": {
       "min": "from {min}",
       "max": "up to {max}",
@@ -1402,6 +1410,8 @@
       "tooLarge": "All pictures together are too large. Make any of them smaller."
     },
     "signature": {
+      "id": "Signature ID: {id}",
+      "stampId": "Stamp ID: {id}",
       "way": "How to sign",
       "drawn": "Draw",
       "typed": "Type",
@@ -1467,8 +1477,7 @@
       "voidedBody": "The sender cancelled the signing. You do not need to do anything. If this is unexpected, ask the sender.",
       "notFoundTitle": "Link not found",
       "notFoundBody": "Check that the whole address was copied. If that does not help, ask whoever sent it for a new link."
-    },
-    "unnamed": "Fill in this field"
+    }
   },
   "send": {
     "title": "Who are we sending to?",

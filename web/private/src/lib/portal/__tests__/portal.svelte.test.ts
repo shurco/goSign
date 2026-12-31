@@ -1,9 +1,9 @@
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
-import Portal from "../Portal.svelte";
 import * as router from "./history.svelte";
 import { field, form } from "./form";
+import { button, close, open, tap, type } from "./page";
 
 vi.mock("$app/navigation", () => import("./history.svelte"));
 vi.mock("$app/state", async () => ({ page: (await import("./history.svelte")).screen }));
@@ -16,31 +16,12 @@ const data = {
   form: form(field("city"), field("street"))
 };
 
-let component: ReturnType<typeof mount> | undefined;
 const requests: string[] = [];
 
 function answer(url: string, init?: RequestInit): Promise<Response> {
   requests.push(`${init?.method} ${url}`);
   return Promise.resolve(new Response(JSON.stringify({ success: true, data })));
 }
-
-const button = (text: string) =>
-  [...document.querySelectorAll("button")].find((found) => found.textContent?.trim() === text)!;
-
-/** A screen takes no taps in its first moments */
-async function tap(text: string): Promise<void> {
-  await vi.advanceTimersByTimeAsync(700);
-  button(text).click();
-  await vi.advanceTimersByTimeAsync(0);
-  flushSync();
-}
-
-const type = (value: string) => {
-  const input = document.querySelector("input")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  flushSync();
-};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -57,21 +38,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (component) {
-    unmount(component);
-    component = undefined;
-  }
+  close();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   setLocale("en");
 });
-
-async function open(): Promise<void> {
-  component = mount(Portal, { target: document.body, props: { token: "secret" } });
-  await vi.advanceTimersByTimeAsync(0);
-  flushSync();
-}
 
 it("keeps every answer on the way back and forth, with a storage that throws", async () => {
   await open();

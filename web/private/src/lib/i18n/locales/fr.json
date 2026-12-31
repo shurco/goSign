@@ -1367,6 +1367,14 @@
       "done": "Compris",
       "region": "Document"
     },
+    "dots": {
+      "region": "Toutes les questions",
+      "question": "Question {n}",
+      "answered": "Question {n}, avec réponse"
+    },
+    "date": {
+      "today": "Aujourd’hui"
+    },
     "number": {
       "min": "à partir de {min}",
       "max": "jusqu’à {max}",
@@ -1418,6 +1426,8 @@
       "tooLarge": "Les images sont trop lourdes au total. Réduisez l’une d’elles."
     },
     "signature": {
+      "id": "ID de signature : {id}",
+      "stampId": "ID du tampon : {id}",
       "way": "Comment signer",
       "drawn": "Dessiner",
       "typed": "Écrire",
@@ -1483,8 +1493,7 @@
       "voidedBody": "L’expéditeur a annulé la signature. Vous n’avez rien à faire. Si cela vous surprend, contactez l’expéditeur.",
       "notFoundTitle": "Lien introuvable",
       "notFoundBody": "Vérifiez que l’adresse a été copiée en entier. Sinon, demandez un nouveau lien à la personne qui vous l’a envoyé."
-    },
-    "unnamed": "Remplissez ce champ"
+    }
   },
   "send": {
     "title": "À qui l’envoyons-nous ?",

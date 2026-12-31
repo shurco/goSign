@@ -1,20 +1,13 @@
 // How a field and its answer are written for a person.
-import type { Field } from "@/editor/form";
+import type { Field, Form } from "@/editor/form";
+import { displayName } from "@/editor/naming";
 import { getLocale, t } from "@/i18n/index.svelte";
 import { isAnswer } from "./answers";
+import { formatDate, formatNumber } from "./format";
 
-/** The question in the language of the signer, else the name of the field, which the server allows to be empty. */
-export function questionTitle(field: Field): string {
-  return field.translations[getLocale()] || field.name || t("portal.unnamed");
-}
-
-function dateText(value: string): string {
-  const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  const format: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" };
-  return new Intl.DateTimeFormat(getLocale(), format).format(date);
+/** The question in the language of the signer, else the name of the field as the author sees it. */
+export function questionTitle(field: Field, form: Form): string {
+  return field.translations[getLocale()]?.trim() || displayName(field, form);
 }
 
 /** A picture has no text: the caller shows it. */
@@ -35,5 +28,8 @@ export function answerText(field: Field, value: unknown): string {
   if (text.startsWith("data:image/")) {
     return "";
   }
-  return field.type === "date" ? dateText(text) : text;
+  if (field.type === "date") {
+    return formatDate(text, field.look.format);
+  }
+  return field.type === "number" ? formatNumber(text, field.look.format) : text;
 }

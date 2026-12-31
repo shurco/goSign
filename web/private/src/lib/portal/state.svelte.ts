@@ -150,18 +150,37 @@ export class PortalState {
     this.signatures = {};
     this.uploads.states = {};
     void this.draft?.save();
-    this.go({ step: this.questions[0]?.key ?? "review" });
+    // Not by go(): the signer starts over and does not return to the review from here
+    pushState("", { portal: { step: this.questions[0]?.key ?? "review" } });
   }
 
-  go(position: Position): void {
-    pushState("", { portal: position });
+  /** A new entry of the history, which remembers how far behind the review lies. */
+  go(position: Omit<Position, "review">): void {
+    const at = page.state.portal;
+    const fromReview = this.step?.kind === "review" && !at?.over;
+    const review = at?.review ? at.review + 1 : fromReview ? 1 : undefined;
+    pushState("", { portal: { ...position, review } });
+  }
+
+  /** From a place in the document: to its question, wherever the signer stands. */
+  openQuestion(id: string): void {
+    const there = this.step?.key === id && !page.state.portal?.over;
+    if (there || this.steps[0].kind === "identify") {
+      return;
+    }
+    void this.draft?.save();
+    if (this.step?.kind === "intro") {
+      this.open(); // the same as "Start"
+    }
+    this.go({ step: id });
   }
 
   /** From a question: to the next step, or back to the review that opened it. */
   next(): void {
     void this.draft?.save();
-    if (page.state.portal?.review) {
-      history.back();
+    const review = page.state.portal?.review;
+    if (review) {
+      history.go(-review);
       return;
     }
     const at = this.steps.findIndex((step) => step.key === this.step?.key);

@@ -1367,6 +1367,14 @@
       "done": "Entendido",
       "region": "Documento"
     },
+    "dots": {
+      "region": "Todas las preguntas",
+      "question": "Pregunta {n}",
+      "answered": "Pregunta {n}, respondida"
+    },
+    "date": {
+      "today": "Hoy"
+    },
     "number": {
       "min": "desde {min}",
       "max": "hasta {max}",
@@ -1418,6 +1426,8 @@
       "tooLarge": "Todas las imágenes juntas son demasiado grandes. Reduzca cualquiera de ellas."
     },
     "signature": {
+      "id": "ID de firma: {id}",
+      "stampId": "ID del sello: {id}",
       "way": "Cómo firmar",
       "drawn": "Dibujar",
       "typed": "Escribir",
@@ -1483,8 +1493,7 @@
       "voidedBody": "El remitente ha cancelado la firma. No tiene que hacer nada. Si no lo esperaba, pregunte al remitente.",
       "notFoundTitle": "Enlace no encontrado",
       "notFoundBody": "Compruebe que ha copiado la dirección completa. Si no funciona, pida un enlace nuevo a quien se lo envió."
-    },
-    "unnamed": "Rellene este campo"
+    }
   },
   "send": {
     "title": "¿A quién se lo enviamos?",

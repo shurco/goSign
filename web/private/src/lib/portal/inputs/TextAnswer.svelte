@@ -4,6 +4,8 @@
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import TextField from "@/ui/Field.svelte";
+  import { dateIn } from "../answers";
+  import { formatDate } from "../format";
   import { keyboardFor } from "./keyboard";
 
   let { field, label, value, onvalue }: { field: Field; label: string; value: unknown; onvalue: (v: string) => void } =
@@ -11,6 +13,7 @@
 
   const text = $derived(String(value ?? ""));
   const number = $derived(field.type === "number");
+  const date = $derived(field.type === "date");
   const keyboard = $derived(number ? { inputmode: "decimal" as const } : keyboardFor(field));
   const limits = $derived.by(() => {
     const { min, max, step } = field.check;
@@ -23,6 +26,9 @@
       .join(", ");
   });
 
+  /** By the clock and the time zone of the device of the signer */
+  const today = () => onvalue(dateIn(Intl.DateTimeFormat().resolvedOptions().timeZone, new Date()));
+
   /** A decimal keyboard of a phone has no minus */
   const negate = () => onvalue(text.startsWith("-") ? text.slice(1) : `-${text}`);
 </script>
@@ -30,7 +36,7 @@
 <div class="answer">
   <TextField
     {label}
-    type={field.type === "date" ? "date" : field.type === "phone" ? "tel" : "text"}
+    type={date ? "date" : field.type === "phone" ? "tel" : "text"}
     hint={number ? limits : ""}
     {...keyboard}
     bind:value={() => text, onvalue}
@@ -38,6 +44,13 @@
   />
   {#if number}
     <Button kind="small" aria-label={t("portal.number.sign")} onclick={negate}>±</Button>
+  {/if}
+  {#if date}
+    <Button kind="small" onclick={today}>{t("portal.date.today")}</Button>
+  {/if}
+  <!-- How the date of the browser's own input will stand in the document -->
+  {#if date && text}
+    <p>{formatDate(text, field.look.format)}</p>
   {/if}
 </div>
 

@@ -1,7 +1,6 @@
 <!-- One question on a screen. -->
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
-  import { page } from "$app/state";
   import type { Field } from "@/editor/form";
   import { fieldStates } from "@/editor/rules";
   import { t } from "@/i18n/index.svelte";
@@ -11,14 +10,16 @@
   import Answer from "./Answer.svelte";
   import { questionTitle } from "./display";
   import DocumentView from "./DocumentView.svelte";
+  import QuestionDots from "./QuestionDots.svelte";
   import type { PortalState } from "./state.svelte";
   import Screen from "./Screen.svelte";
+  import Who from "./Who.svelte";
   import { validate, type Problem } from "./validate";
   import { isSignature } from "./answers";
 
   let { portal, field, sender, menu }: { portal: PortalState; field: Field; sender: string; menu: Snippet } = $props();
 
-  const title = $derived(questionTitle(field));
+  const title = $derived(questionTitle(field, portal.data!.form!));
   const required = $derived(fieldStates(portal.data!.form!.fields, portal.answers).get(field.id)!.required);
   // Shown after "Next", not while typing
   let problem = $state.raw<Problem | null>(untrack(() => portal.submission.problems[field.id] ?? null));
@@ -68,7 +69,7 @@
 
   function readDocument(): void {
     portal.open();
-    portal.go({ step: field.id, over: "document", review: page.state.portal?.review });
+    portal.go({ step: field.id, over: "document" });
   }
 </script>
 
@@ -82,6 +83,7 @@
     </button>
   {/if}
   <h1>{title}</h1>
+  <Who me={portal.data!.me} />
   <form id="question" onsubmit={submit} novalidate>
     <Answer {portal} {field} label={title} onvalue={change} />
   </form>
@@ -89,6 +91,7 @@
   {#if field.hint.title || field.hint.text}
     <p><strong>{field.hint.title}</strong> {field.hint.text}</p>
   {/if}
+  <QuestionDots {portal} current={field.id} />
   {#snippet footer()}
     <Button kind="link" onclick={() => portal.back()}>{t("common.back")}</Button>
     {#if !required}

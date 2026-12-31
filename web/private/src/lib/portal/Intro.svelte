@@ -6,6 +6,7 @@
   import InkLine from "@/ui/InkLine.svelte";
   import type { PortalState } from "./state.svelte";
   import Screen from "./Screen.svelte";
+  import Who from "./Who.svelte";
   import { signerLine } from "./line";
 
   let { portal, sender, menu }: { portal: PortalState; sender: string; menu: Snippet } = $props();
@@ -29,6 +30,7 @@
 
 <Screen tone="red" {sender} {menu}>
   <h1>{data.title}</h1>
+  <Who me={data.me} />
   <p>{t("portal.intro.asks", { sender })}</p>
   {#if data.message}<p>{data.message}</p>{/if}
   <p>

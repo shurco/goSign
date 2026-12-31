@@ -1354,6 +1354,14 @@
       "done": "Verstanden",
       "region": "Dokument"
     },
+    "dots": {
+      "region": "Alle Fragen",
+      "question": "Frage {n}",
+      "answered": "Frage {n}, beantwortet"
+    },
+    "date": {
+      "today": "Heute"
+    },
     "number": {
       "min": "ab {min}",
       "max": "bis {max}",
@@ -1402,6 +1410,8 @@
       "tooLarge": "Alle Bilder zusammen sind zu groß. Verkleinern Sie eines davon."
     },
     "signature": {
+      "id": "Unterschrift-ID: {id}",
+      "stampId": "Stempel-ID: {id}",
       "way": "Art der Unterschrift",
       "drawn": "Zeichnen",
       "typed": "Tippen",
@@ -1467,8 +1477,7 @@
       "voidedBody": "Der Absender hat die Unterzeichnung abgebrochen. Sie müssen nichts tun. Falls das unerwartet ist, fragen Sie den Absender.",
       "notFoundTitle": "Link nicht gefunden",
       "notFoundBody": "Prüfen Sie, ob die Adresse vollständig kopiert wurde. Hilft das nicht, bitten Sie den Absender um einen neuen Link."
-    },
-    "unnamed": "Füllen Sie dieses Feld aus"
+    }
   },
   "send": {
     "title": "An wen senden wir?",
