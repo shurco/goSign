@@ -789,7 +789,8 @@
     "notChecked": "Taken from the file and not checked.",
     "ownName": "Name written by whoever signed. The certificate does not confirm it.",
     "trustedTime": "Time confirmed by a time service",
-    "claimedTime": "Time claimed by the signer",
+    "sealName": "The seal of this server in the name of the organization. It is not the signature of a person.",
+    "claimedTime": "Time written in the signature",
     "level": "Format",
     "timestamp": "Time stamp of the document",
     "expired": "A certificate of this signature expired on {date}, and no time stamp proves when it was signed.",
@@ -872,7 +873,7 @@
         "passed": "There is a time stamp",
         "passedHint": "{date}",
         "claimed": "The time is not confirmed",
-        "claimedHint": "{date}, claimed by the signer",
+        "claimedHint": "{date}, as the signature itself says",
         "none": "The time is not confirmed",
         "noneHint": "The file names no time"
       }

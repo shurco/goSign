@@ -800,7 +800,8 @@
     "notChecked": "Preso dal file e non verificato.",
     "ownName": "Nome scritto da chi ha firmato. Il certificato non lo conferma.",
     "trustedTime": "Ora confermata da un servizio di marcatura temporale",
-    "claimedTime": "Ora dichiarata dal firmatario",
+    "sealName": "Il sigillo di questo server a nome dell’organizzazione. Non è la firma di una persona.",
+    "claimedTime": "Ora scritta nella firma",
     "level": "Formato",
     "timestamp": "Marca temporale del documento",
     "expired": "Un certificato di questa firma è scaduto il {date}, e nessuna marca temporale dimostra quando è stata apposta.",
@@ -883,7 +884,7 @@
         "passed": "C'è una marca temporale",
         "passedHint": "{date}",
         "claimed": "Ora non confermata",
-        "claimedHint": "{date}, dichiarata dal firmatario",
+        "claimedHint": "{date}, secondo la firma stessa",
         "none": "Ora non confermata",
         "noneHint": "Il file non indica l'ora"
       }
