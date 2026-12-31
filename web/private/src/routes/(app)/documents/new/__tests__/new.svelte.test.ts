@@ -185,6 +185,19 @@ it("offers only links while the server cannot send emails", async () => {
   expect(goto).not.toHaveBeenCalled();
 });
 
+it("gives the signers the colours of the editor, which stay with them when the order changes", async () => {
+  server.template = signed(["Tenant", "Owner"]);
+  await open();
+  const tones = () =>
+    [...document.querySelectorAll<HTMLElement>("fieldset[data-tone]")].map((card) => card.dataset.tone);
+  expect(tones()).toEqual(["red", "lilac"]);
+
+  document.querySelector<HTMLButtonElement>('button[aria-label="Down"]')!.click();
+  flushSync();
+
+  expect(tones()).toEqual(["lilac", "red"]);
+});
+
 it("repeats the form that was sent, not its template", async () => {
   const sent = signed(["Tenant"]);
   const ann = { id: "x", role_id: "r1", name: "Ann", email: "a@x.test", phone: "", position: 1 };
