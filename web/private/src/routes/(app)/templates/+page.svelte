@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import SampleBand from "@/components/documents/SampleBand.svelte";
   import { t } from "@/i18n/index.svelte";
   import type { Template } from "@/models";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
@@ -211,13 +212,15 @@
 
     {#if nothing}
       <div class="empty">
-        <!-- The sample of the mockup waits for the choice of its design -->
         <h2>{t("library.emptyAll")}</h2>
         {#if currentUser.canCreate}
           <p>{t("library.emptyAllHint")}</p>
           <FileDrop accept=".pdf" label={t("library.chooseFile")} onfile={take} />
         {/if}
       </div>
+      {#if currentUser.canCreate}
+        <SampleBand />
+      {/if}
     {:else if !rows.length && !folderRows.length}
       <div class="empty">
         <h2>{t("library.empty")}</h2>
