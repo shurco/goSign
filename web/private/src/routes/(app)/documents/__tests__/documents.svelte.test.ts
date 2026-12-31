@@ -55,7 +55,7 @@ async function open(path = "/documents"): Promise<void> {
   await settle();
 }
 
-const titles = () => [...document.querySelectorAll("li h3")].map((title) => title.textContent?.trim());
+const titles = () => [...document.querySelectorAll("li h2")].map((title) => title.textContent?.trim());
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find((found) => found.textContent?.trim() === text)!;
 

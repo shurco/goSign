@@ -3,12 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flush, hold } from "@/ui/toast.svelte";
 import ApiKeys from "../api-keys/+page.svelte";
 import { settle } from "./answers";
-import { button, changes, click, json, reads, reset, server, submit, type } from "./server";
+import { button, changes, click, json, reads, reset, server, submit, type } from "./backend";
 
 vi.mock("$app/navigation", () => ({ beforeNavigate: () => {}, goto: vi.fn() }));
 vi.mock("@/utils/auth", async (original) => ({
   ...(await original<object>()),
-  fetchWithAuth: (await import("./server")).fetchWithAuth
+  fetchWithAuth: (await import("./backend")).fetchWithAuth
 }));
 
 let page: ReturnType<typeof mount>;

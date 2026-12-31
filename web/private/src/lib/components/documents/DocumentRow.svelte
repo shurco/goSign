@@ -38,14 +38,14 @@
 
 <li>
   <span class="mark" data-tone={documentTone(doc, Date.now())}></span>
-  <h3>
+  <h2>
     <!-- The old status page knows only documents that were sent -->
     {#if doc.status === "draft"}
       {doc.title}
     {:else}
       <a href="/submissions/{encodeURIComponent(doc.id)}/status">{doc.title}</a>
     {/if}
-  </h3>
+  </h2>
   <div class="line">
     {#if doc.signers.length}
       <InkLine steps={inkSteps(doc)} size="row" />
@@ -85,14 +85,14 @@
     width: 8px;
     background: var(--band);
   }
-  h3 {
+  h2 {
     min-width: 0;
     font-size: 25px;
   }
-  h3 a {
+  h2 a {
     text-decoration: none;
   }
-  h3 a:hover {
+  h2 a:hover {
     text-decoration: underline;
   }
   p {

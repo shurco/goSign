@@ -131,6 +131,7 @@
 <LeaveGuard {dirty} />
 
 <section>
+  <h2 class="unseen">{t("prefs.sections.emails")}</h2>
   <p>{t("orgPrefs.emailsHint")}</p>
   <Loaded bind:this={loader} {load}>
     <div class="matrix">

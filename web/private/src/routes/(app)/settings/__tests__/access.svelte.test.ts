@@ -77,7 +77,9 @@ it("lets the user sign out when the profile does not load", async () => {
   page = mount(Layout, { target: document.body, props: { children } });
   await settle();
 
-  [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Sign out")!.click();
+  [...document.querySelectorAll("button")]
+    .find((button) => button.textContent?.trim() === "Sign out of the account")!
+    .click();
 
   expect(logout).toHaveBeenCalledOnce();
 });
