@@ -3,8 +3,9 @@ import { sections, shownSections } from "../sections";
 
 const user = (role: string, server_admin = false) => ({
   user: { id: "u1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", locale: "en" },
-  organization: { id: "o1", name: "Studio", role, personal: false },
-  server_admin
+  organization: { id: "o1", name: "Studio", role, personal: false, timezone: "UTC" },
+  server_admin,
+  mail_ready: true
 });
 
 const ids = (role: string, serverAdmin = false) =>

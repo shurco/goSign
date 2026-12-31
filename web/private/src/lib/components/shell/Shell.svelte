@@ -39,10 +39,10 @@
   const current = $derived(sections.find((section) => section.roots.some(isUnder))?.href);
   const screen = $derived(shellScreen());
 
-  // The old send page is /submissions: it has its own button and nowhere else to send from
+  // The send page has no button that leads to itself
   const send = $derived(
-    current === "/documents" && page.url.pathname !== "/submissions" && currentUser.canCreate
-      ? { label: t("shell.sendDocument"), short: t("shell.send"), href: "/submissions" }
+    current === "/documents" && page.url.pathname !== "/documents/new" && currentUser.canCreate
+      ? { label: t("shell.sendDocument"), short: t("shell.send"), href: "/documents/new" }
       : null
   );
 </script>

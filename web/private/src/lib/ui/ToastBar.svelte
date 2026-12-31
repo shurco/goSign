@@ -37,6 +37,9 @@
   {#if bar.notice}
     <div class="ui toast" data-tone={bar.notice.error ? "red" : "ink"}>
       <span class="message">{bar.notice.message}</span>
+      {#if bar.notice.link}
+        <Button kind="small" href={bar.notice.link.href} onclick={dismiss}>{bar.notice.link.label}</Button>
+      {/if}
       <Button kind="link" aria-label={t("common.close")} onclick={dismiss}>
         <Icon name="x" size={20} />
       </Button>

@@ -99,30 +99,3 @@ export async function copyLinks(doc: DocumentItem): Promise<void> {
 export async function remind(doc: DocumentItem, init: RequestInit): Promise<void> {
   await apiPost(`/documents/${doc.id}/remind`, undefined, init);
 }
-
-export async function send(doc: DocumentItem): Promise<void> {
-  await apiPost(`/documents/${doc.id}/send`);
-  toast(t("docs.documentSent"));
-}
-
-/** A new draft with the same content and people. The old document stays as it is. */
-export async function repeat(doc: DocumentItem): Promise<void> {
-  const { data } = await apiGet(`/documents/${doc.id}`);
-  await apiPost("/documents", {
-    // The server takes a template or a form, not both. A sent document has a form of its own, and its
-    // template may have been changed or deleted since.
-    ...(data.form ? { form: data.form } : { template_id: data.template_id }),
-    title: data.title,
-    message: data.message,
-    locale: data.locale,
-    signers: data.signers.map((s: Record<string, unknown>) => ({
-      role_id: s.role_id,
-      name: s.name,
-      email: s.email,
-      phone: s.phone,
-      delivery: s.delivery,
-      position: s.position
-    }))
-  });
-  toast(t("docs.repeated"));
-}

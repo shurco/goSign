@@ -81,6 +81,9 @@ func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
 	if err != nil {
 		return queryFailure(c, err, "User not found", "Failed to get user")
 	}
+	// If nobody knows, the send page tries, and the refusal says the rest.
+	ready, err := mail.Ready(c.Context())
+	profile.MailReady = ready || (err != nil && !errors.Is(err, queries.ErrSecretUnreadable))
 	return webutil.Response(c, fiber.StatusOK, message, profile)
 }
 

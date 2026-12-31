@@ -86,6 +86,13 @@ Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes)
 
 - **SigningModeSelector** - Signing mode (Parallel / Sequential) with i18n; optional `hideOrderList` to control order via parent
 
+### Send Page (`components/documents/`)
+
+`/documents/new` starts from `?template=`, `?draft=` or `?from=<document>`.
+- **SendForm** - The page: signers, order, document, deadline; it saves the draft by itself with `lib/editor/autosave.svelte.ts`
+- **SignerCard / DocumentPicker / SendActions** - One signer, the choice of a document, the errors and the buttons
+- `send.ts` - What stops the sending and what the server gets; `send-source.ts` - Where the page starts from; `sending.svelte.ts` - The draft and the sending
+
 ### Signing Page (`lib/portal/`)
 
 The public page of one signer, `/s/:token`: one question per screen.

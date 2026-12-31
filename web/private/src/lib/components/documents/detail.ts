@@ -14,6 +14,8 @@ export interface AttachedFile {
 export interface SignerDetail {
   id: string;
   role_id: string;
+  /** 1, 2, 3 one after another, the same number for those who sign at once */
+  position: number;
   name: string;
   email: string;
   phone: string;
