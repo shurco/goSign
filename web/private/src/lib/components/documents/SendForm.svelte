@@ -25,6 +25,7 @@
 
   const currentUser = useCurrentUser();
   const zone = () => currentUser.organization?.timezone || "UTC";
+  const mail = $derived(currentUser.profile?.mail_ready !== false);
   let gone = false;
   // svelte-ignore state_referenced_locally
   const sending = createSending(source, {
@@ -148,7 +149,10 @@
           ]}
           bind:value={values.mode}
         />
-        <p>{t(values.mode === "sequential" ? "send.sequentialHint" : "send.parallelHint")}</p>
+        {#if mail}
+          <!-- Both say when the emails go out -->
+          <p>{t(values.mode === "sequential" ? "send.sequentialHint" : "send.parallelHint")}</p>
+        {/if}
       </div>
     {/if}
     {#each values.people as person, i (person.role_id)}
@@ -184,7 +188,7 @@
     <Field label={t("send.message")} type="textarea" maxlength={1000} bind:value={values.message} />
     <SendActions
       {sending}
-      mail={currentUser.profile?.mail_ready !== false}
+      {mail}
       serverAdmin={!!currentUser.profile?.server_admin}
       onsend={send}
       onfix={(fieldId) => edit(sending.templateId, fieldId)}
