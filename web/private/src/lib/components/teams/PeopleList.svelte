@@ -50,7 +50,7 @@
     gap: 12px 6px;
   }
 
-  @media (max-width: 767.98px) {
+  @media (max-width: 959.98px) {
     ul :global(.person) {
       grid-template-columns: 64px minmax(0, 1fr);
       gap: 6px 12px;

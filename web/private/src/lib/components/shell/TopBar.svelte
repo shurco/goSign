@@ -24,7 +24,7 @@
 
 <header class="topbar ui" data-tone={tone}>
   {#if back}
-    <a class="back" href={back.href}><span aria-hidden="true">← </span>{back.label}</a>
+    <a class="back" href={back.href}><span class="arrow" aria-hidden="true">←</span>{back.label}</a>
   {/if}
   <a class="brand" href="/documents">goSign</a>
   <nav class="sections" aria-label={t("shell.sections")}>

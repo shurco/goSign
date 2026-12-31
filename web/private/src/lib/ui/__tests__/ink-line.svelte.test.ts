@@ -55,6 +55,11 @@ it.each(["row", "band"] as const)("says a refusal in words in a %s", (size) => {
   expect(line.getAttribute("aria-label")).toContain("Отказ: Олег");
 });
 
+it("puts no words under a decoration", () => {
+  const steps: InkStep[] = [...crowd, { label: "", state: "declined" }];
+  expect(show({ steps, size: "band", names: false, label: "" }).textContent?.trim()).toBe("");
+});
+
 it("animates only the fresh step", () => {
   const line = show({ steps: people, size: "band", fresh: 0 });
   expect([...line.querySelectorAll("path")].map((path) => path.classList.contains("fresh"))).toEqual([

@@ -140,6 +140,16 @@
   :where(.ui) a:hover {
     color: inherit;
   }
+  :where(.ui) p a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* The display font has no arrow, and its stand-in draws a tiny one */
+  .arrow {
+    margin-right: 0.25em;
+    font-family: var(--font-text);
+  }
 
   /* Said by a screen reader, not shown */
   .unseen {
@@ -156,6 +166,15 @@
     outline-offset: 2px;
     box-shadow: none;
   }
+}
+
+/*
+ * The display font draws Bulgarian letters when the page is not in Russian, so a Russian name looked
+ * like another alphabet. "!important": the shorthand `font` resets this. Safari does not know it.
+ */
+.ui,
+.ui * {
+  font-language-override: "RUS" !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
