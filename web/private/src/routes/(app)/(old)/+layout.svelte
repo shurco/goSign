@@ -1,6 +1,6 @@
 <!--
   The pages carried over from the old shell without changes. It gives them what the old shell did:
-  the padding, the grey page and a parent of a fixed height (the template editor needs it).
+  the padding, the grey page and a parent of a fixed height.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";

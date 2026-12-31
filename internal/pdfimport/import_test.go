@@ -316,8 +316,9 @@ func TestImport_TemplateLimit(t *testing.T) {
 	b.exec(`UPDATE file SET size = $2 WHERE id = $1`, template.Schema[0].AttachmentID, files.MaxPagesSize)
 	refused("size", "pdf_too_large")
 
-	full := slices.Repeat(template.Schema, files.MaxPages)
-	if err := b.templates.UpdateTemplateSchema(t.Context(), org, b.pool, template.ID, full); err != nil {
+	full := template.Content
+	full.Pages = slices.Repeat(full.Pages, files.MaxPages)
+	if err := b.templates.SaveTemplateContent(t.Context(), org, b.pool, template.ID, full); err != nil {
 		t.Fatal(err)
 	}
 	refused("pages", "pdf_too_many_pages")

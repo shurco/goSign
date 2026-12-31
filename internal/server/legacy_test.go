@@ -225,7 +225,7 @@ func TestLegacy_Create(t *testing.T) {
 	} {
 		assertAnswer(t, name, app.send(t, user, http.MethodPost, "/v1/signing-links", r.body), r.status, r.code)
 	}
-	app.exec(t, `UPDATE template SET fields = '[]' WHERE id = $1`, template)
+	app.exec(t, `UPDATE template SET content = jsonb_set(content, '{fields}', '[]') WHERE id = $1`, template)
 	assertAnswer(t, "no fields", app.send(t, user, http.MethodPost, "/v1/signing-links", `{"template_id":"`+template+`","submitters":[{},{}]}`), http.StatusUnprocessableEntity, "fields_invalid")
 	if app.documentData(t) != before {
 		t.Error("a refused request has stored something")

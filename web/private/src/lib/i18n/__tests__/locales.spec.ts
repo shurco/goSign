@@ -77,7 +77,10 @@ describe("the keys the code reads", () => {
     "templates.${value}": categories,
     "templates.${found.value}": categories,
     "invite.${view}": ["alreadyMember", "signInAgain"],
-    "orgPrefs.events.${event}": ["\\w+\\.\\w+"] // the name of an event has a dot
+    "orgPrefs.events.${event}": ["\\w+\\.\\w+"], // the name of an event has a dot
+    "verify.rows.${row.key}": ["\\w+\\.\\w+"], // the key of a row is "group.state"
+    "verify.rows.${row.key}Hint": ["\\w+\\.\\w+"],
+    "portal.locale.${(hash >>> 0).toString(36)}": [] // a name in localStorage, not a message
   };
 
   // The argument of t() and te(), and every other text that starts like a key: many wait in tables

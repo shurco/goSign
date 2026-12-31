@@ -156,7 +156,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 			"template"."created_at",
 			"template"."updated_at",
 			CASE
-				WHEN jsonb_typeof("template"."submitters") = 'array' THEN jsonb_array_length("template"."submitters")
+				WHEN jsonb_typeof("template"."content"->'roles') = 'array' THEN jsonb_array_length("template"."content"->'roles')
 				ELSE 0
 			END as submitter_count,
 			(SELECT count(*)::int FROM document WHERE document.template_id = "template"."id") as usage_count,

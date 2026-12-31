@@ -64,7 +64,7 @@ server {
 
     # The import of a large PDF takes minutes. The server gives up after 280 seconds, so that it is the one who
     # answers: see importTimeLimit in internal/handlers/api/template_files.go.
-    location ~ ^/v1/templates/([^/]+/)?from-file/?$ {
+    location ~ ^/v1/templates/(from-file|[^/]+/(from-file|pages))/?$ {
         proxy_read_timeout 300s;
         proxy_pass http://gosign_backend;
     }

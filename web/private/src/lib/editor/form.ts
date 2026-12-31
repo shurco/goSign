@@ -2,6 +2,9 @@
 
 export const FORM_VERSION = 1;
 
+/** The kind of data of a field type that is dragged onto a page. */
+export const TYPE_DATA = "application/x-gosign-type";
+
 /** The default value that becomes the date of signing. */
 export const SIGNING_DATE = "{{date}}";
 

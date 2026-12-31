@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { createPlacing } from "./placing";
+import { Screen } from "./screen.svelte";
+import { createEditor } from "./state.svelte";
+import { form } from "./testing";
+
+const page = { id: "p1", ratio: Math.SQRT2 };
+const at = { x: 0.5, y: 0.5 };
+
+function setup() {
+  const editor = createEditor(form());
+  const screen = new Screen();
+  return { editor, screen, placing: createPlacing(editor, screen) };
+}
+
+type Setup = ReturnType<typeof setup>;
+
+const ways: [string, (s: Setup) => void][] = [
+  ["a type dragged onto the page", ({ placing }) => placing.drop("text", page, at)],
+  [
+    "a type and a click",
+    ({ screen, placing }) => {
+      screen.armed = "signature";
+      placing.stroke(page, at, at);
+    }
+  ],
+  [
+    "a type and a frame",
+    ({ screen, placing }) => {
+      screen.armed = "date";
+      placing.stroke(page, { x: 0.1, y: 0.1 }, { x: 0.4, y: 0.2 });
+    }
+  ],
+  ["a frame without a type", ({ placing }) => placing.stroke(page, { x: 0.1, y: 0.1 }, { x: 0.4, y: 0.2 })],
+  [
+    "the keyboard",
+    ({ screen, placing }) => {
+      screen.armed = "number";
+      placing.drop(screen.armed, page, at);
+    }
+  ]
+];
+
+describe("placing", () => {
+  it.each(ways)("makes one field with one place: %s", (_, way) => {
+    const made = setup();
+    way(made);
+    expect(made.editor.form.fields).toHaveLength(1);
+    expect(made.editor.form.fields[0].places).toHaveLength(1);
+    expect(made.editor.selection).toEqual([made.editor.form.fields[0].id]);
+    expect(made.screen.armed).toBeNull();
+  });
+
+  it("takes a narrow frame for a checkbox and keeps the type with Shift", () => {
+    const { editor, screen, placing } = setup();
+    placing.stroke(page, { x: 0.1, y: 0.1 }, { x: 0.13, y: 0.13 });
+    expect(editor.form.fields[0].type).toBe("checkbox");
+    screen.armed = "text";
+    placing.stroke(page, at, at, true);
+    expect(screen.armed).toBe("text");
+  });
+
+  it("only deselects on a click without a type", () => {
+    const { editor, placing } = setup();
+    placing.stroke(page, at, at);
+    expect(editor.form.fields).toEqual([]);
+    expect(editor.canUndo).toBe(false);
+  });
+});
