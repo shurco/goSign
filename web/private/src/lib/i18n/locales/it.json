@@ -14,7 +14,6 @@
     "reset": "Reimposta",
     "optional": "Opzionale",
     "download": "Scarica",
-    "reasonLabel": "Motivo:",
     "continue": "Continua"
   },
   "ui": {
@@ -276,7 +275,7 @@
     "event": {
       "sent": "Inviato",
       "invited": "Invitato",
-      "notified": "E-mail consegnata",
+      "notified": "E-mail accettata dal server",
       "reminded": "Promemoria inviato",
       "opened": "Aperto",
       "signed": "Firmato",
@@ -440,34 +439,8 @@
     "emptyAllHint": "Carica un PDF: diventerà il tuo primo modello."
   },
   "submissionStatus": {
-    "createdAt": "Creato: {date}",
-    "progressCompleted": "{completed}/{total} firmato",
-    "signerFallback": "Firmatario",
-    "timeline": {
-      "title": "Cronologia",
-      "empty": "Nessuna attività per ora.",
-      "events": {
-        "created": "Firma creata",
-        "opened": "Aperto",
-        "completed": "Firmato",
-        "declined": "Rifiutato"
-      }
-    },
     "signers": {
-      "title": "Firmatari",
-      "empty": "Nessun firmatario",
-      "openLink": "Apri",
-      "columns": {
-        "signer": "Firmatario",
-        "status": "Stato",
-        "opened": "Aperto",
-        "completed": "Firmato",
-        "declined": "Rifiutato"
-      }
-    },
-    "errors": {
-      "missingSubmissionId": "ID documento mancante",
-      "failedToLoad": "Impossibile caricare i dettagli del documento"
+      "openLink": "Apri"
     }
   },
   "settings": {
@@ -1078,5 +1051,93 @@
         "noneHint": "Il file non indica l'ora"
       }
     }
+  },
+  "history": {
+    "title": "Cosa è successo",
+    "signers": "Firmatari",
+    "signer": "Firmatario",
+    "progress": "Firme: {done} di {total}",
+    "state": {
+      "waiting": "In attesa del suo turno",
+      "invited": "Ora tocca a questo firmatario",
+      "opened": "Ha aperto il documento",
+      "signed": "Firmato",
+      "declined": "Rifiutato",
+      "notSent": "Non ancora inviato",
+      "unsigned": "Non firmato"
+    },
+    "invitedAt": "Turno dal: {time}",
+    "openedAt": "Aperto: {time}",
+    "signedAt": "Firmato: {time}",
+    "declinedAt": "Rifiutato: {time}",
+    "method": {
+      "drawn": "Disegnata",
+      "typed": "Digitata",
+      "upload": "Caricata come immagine"
+    },
+    "files": "File allegati",
+    "fixAddress": "Correggi l’indirizzo",
+    "fixWarning": "Il vecchio link smetterà di funzionare e le risposte già inserite saranno cancellate.",
+    "name": "Nome",
+    "email": "Email",
+    "newPhone": "Nuovo numero di telefono",
+    "phoneHint": "Se resta vuoto, il vecchio numero viene cancellato quando cambiano nome o email.",
+    "save": "Salva",
+    "contactRequired": "Inserisci il nome e l’email.",
+    "contactSaved": "Modificato.",
+    "contactSavedLink": "Modificato. Invia tu il nuovo link.",
+    "links": "Link",
+    "linksTitle": "Link per la firma",
+    "linksWarning": "Chi ha il link può firmare.",
+    "copy": "Copia",
+    "copyAll": "Copia tutti",
+    "open": "Apri",
+    "close": "Chiudi",
+    "copyByHand": "Copia a mano",
+    "verify": "Verifica",
+    "void": "Annulla",
+    "voidTitle": "Annullare il documento?",
+    "voidWarning": "Non si può tornare indietro. Nessuno potrà più firmare il documento.",
+    "reason": "Motivo",
+    "reasonRequired": "Indica il motivo.",
+    "voided": "Documento annullato",
+    "download": "Scarica PDF",
+    "preparing": "Preparazione del PDF",
+    "checkAgain": "Controlla di nuovo",
+    "sealFailed": "Non è stato possibile creare il PDF.",
+    "sealAgain": "Crea di nuovo",
+    "sealReason": {
+      "page_changed": "Una pagina del documento è stata modificata.",
+      "journal_broken": "Il registro è stato modificato.",
+      "signing_key_expired": "La chiave di firma del server è scaduta.",
+      "timestamp_failed": "Il servizio di marcatura temporale non ha risposto.",
+      "too_large": "Il documento è troppo grande.",
+      "failed": "L’amministratore trova il motivo nel log del server."
+    },
+    "event": {
+      "created": "Documento creato",
+      "sent": "Documento inviato",
+      "completed": "Tutti hanno firmato",
+      "declined": "Documento rifiutato",
+      "expired": "La scadenza è passata",
+      "voided": "Documento annullato",
+      "sealed": "PDF finale creato",
+      "sealFailed": "Impossibile creare il PDF",
+      "signerOpened": "{name}: documento aperto",
+      "signerSigned": "{name}: firma apposta",
+      "signerDeclined": "{name}: rifiuto",
+      "invited": "{name}: tocca a questo firmatario",
+      "notified": "{name}: email accettata dal server di posta",
+      "reminded": "{name}: promemoria inviato",
+      "changed": "{name}: dati modificati",
+      "linkIssued": "{name}: link richiesto",
+      "unknown": "Evento: {type}"
+    },
+    "changedFrom": "Prima: {before}. Ora: {after}.",
+    "by": "Da: {name}",
+    "byApi": "Tramite API",
+    "chainOk": "Il registro è integro",
+    "chainBroken": "Registro modificato, evento {seq}",
+    "remindAfter": "Potrai ricordare di nuovo: {time}"
   }
 }

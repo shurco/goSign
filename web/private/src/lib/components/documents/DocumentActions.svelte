@@ -18,11 +18,14 @@
     doc: DocumentItem;
     kind?: "main" | "small";
     signLabel?: string;
+    downloadLabel?: string;
+    /** False where the links have a window of their own */
+    links?: boolean;
     /** The list has to be read again */
     onchange: () => void;
   }
 
-  let { doc, kind = "small", signLabel, onchange }: Props = $props();
+  let { doc, kind = "small", signLabel, downloadLabel, links = true, onchange }: Props = $props();
 
   const currentUser = useCurrentUser();
   const action = $derived(documentAction(doc, currentUser.canCreate));
@@ -75,7 +78,7 @@
       message: t("docs.reminderSent"),
       apply: () => (reminded = true),
       revert: () => (reminded = false),
-      commit: (init) => remind(asked, init),
+      commit: (init) => remind(asked, init).finally(onchange),
       sendOnHide: true
     });
   }
@@ -112,9 +115,11 @@
   <Button {kind} busy={running === "sign"} onclick={act}>{signLabel ?? t("docs.sign")}</Button>
 {:else if action === "remind"}
   <Button {kind} disabled={reminded} onclick={act}>{reminded ? t("docs.reminded") : t("docs.remind")}</Button>
-  <Button {kind} busy={running === "links"} onclick={() => run("links", () => copyLinks(doc))}>
-    {t("docs.links")}
-  </Button>
+  {#if links}
+    <Button {kind} busy={running === "links"} onclick={() => run("links", () => copyLinks(doc))}>
+      {t("docs.links")}
+    </Button>
+  {/if}
 {:else if action === "send"}
   <Button {kind} onclick={act}>{t("docs.send")}</Button>
   <Dialog bind:open={asking} title={t("docs.sendTitle")} confirm={t("docs.send")} onconfirm={confirmSend}>
@@ -122,7 +127,7 @@
     <p class="refusal" role="alert">{refusal}</p>
   </Dialog>
 {:else if action === "download"}
-  <Button {kind} busy={running === "download"} onclick={act}>{t("docs.download")}</Button>
+  <Button {kind} busy={running === "download"} onclick={act}>{downloadLabel ?? t("docs.download")}</Button>
 {:else if action === "repeat"}
   <Button {kind} busy={running === "repeat"} onclick={act}>{t("docs.repeat")}</Button>
 {/if}

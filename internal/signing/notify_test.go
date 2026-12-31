@@ -108,8 +108,8 @@ func TestNotify_RemindAndUpdate(t *testing.T) {
 	ok(t, d.service.Remind(t.Context(), user1, doc.ID, nil, Meta{}))
 	d.wantText(post.one("ann@example.com"+reminded), "https://app.example.com/s/"+d.token(doc, "ann"))
 
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Eve", "eve@example.com", Meta{})) // waits
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Ann", "new@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Eve", "eve@example.com", "", Meta{})) // waits
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Ann", "new@example.com", "", Meta{}))
 	d.wantText(post.one("new@example.com"+invited), "https://app.example.com/s/"+d.token(d.load(doc.ID), "ann"))
 	d.wantIntact(doc.ID)
 }
@@ -165,7 +165,7 @@ func TestNotify_OutdatedInvitation(t *testing.T) {
 	d := newDesk(t, "ann")
 	post := d.usePost()
 	doc := d.send(d.create(d.mailInput("ann")).ID)
-	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, "Ann", "new@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, doc.Signers[0].ID, "Ann", "new@example.com", "", Meta{}))
 	post.want(0, "new@example.com"+invited)
 	d.wantIntact(doc.ID)
 }

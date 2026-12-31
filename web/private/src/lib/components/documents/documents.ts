@@ -4,7 +4,7 @@ import { t } from "@/i18n/index.svelte";
 import { apiGet, apiPost } from "@/services/api";
 import { toast } from "@/ui/toast.svelte";
 import type { InkStep } from "@/ui/ink";
-import { currentSigners, myTurn } from "@/utils/status";
+import { currentSigners, myTurn, unopenedDays } from "@/utils/status";
 
 export interface DocumentSigner {
   id: string;
@@ -49,6 +49,15 @@ const signerName = (signer: DocumentSigner): string =>
 export function inkSteps(doc: DocumentItem): InkStep[] {
   const states = { signed: "done", declined: "declined", invited: "next", opened: "next", waiting: "waiting" } as const;
   return doc.signers.map((signer) => ({ label: signerName(signer), state: states[signer.state] }));
+}
+
+/** The state of a document in words: they say what its colour says. */
+export function stateWords(doc: DocumentItem, now: number): string {
+  if (myTurn(doc)) {
+    return t("docs.state.mine");
+  }
+  const days = unopenedDays(doc, now);
+  return days ? t("docs.unopened", { count: days }) : t(`docs.state.${doc.status}`);
 }
 
 export const signerNames = (doc: DocumentItem): string => doc.signers.map(signerName).join(", ");

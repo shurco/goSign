@@ -118,8 +118,8 @@ func TestEvidence_ReplacedSigner(t *testing.T) {
 	doc := d.sent("ann", "bob")
 	ok(t, d.service.Open(t.Context(), d.token(doc, "ann"), Meta{}))
 	d.now = d.now.Add(time.Hour)
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Eve", "eve@example.com", Meta{}))
-	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Bob", "bob@example.com", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "ann").ID, "Eve", "eve@example.com", "", Meta{}))
+	ok(t, d.service.UpdateSigner(t.Context(), user1, d.signer(doc, "bob").ID, "Bob", "bob@example.com", "", Meta{}))
 	replaced := d.now
 	doc = d.load(doc.ID)
 	d.now = d.now.Add(time.Hour)

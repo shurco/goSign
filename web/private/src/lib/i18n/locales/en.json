@@ -14,8 +14,7 @@
     "reset": "Reset",
     "optional": "Optional",
     "download": "Download",
-    "continue": "Continue",
-    "reasonLabel": "Reason:"
+    "continue": "Continue"
   },
   "ui": {
     "show": "Show",
@@ -274,7 +273,7 @@
     "event": {
       "sent": "Sent",
       "invited": "Invited",
-      "notified": "Email delivered",
+      "notified": "Email accepted by server",
       "reminded": "Reminder sent",
       "opened": "Opened",
       "signed": "Signed",
@@ -433,34 +432,8 @@
     "emptyAllHint": "Upload a PDF, and it becomes your first template."
   },
   "submissionStatus": {
-    "createdAt": "Created: {date}",
-    "progressCompleted": "{completed}/{total} signed",
-    "signerFallback": "Signer",
-    "timeline": {
-      "title": "Timeline",
-      "empty": "No activity yet.",
-      "events": {
-        "created": "Signing created",
-        "opened": "Opened",
-        "completed": "Signed",
-        "declined": "Declined"
-      }
-    },
     "signers": {
-      "title": "Signers",
-      "empty": "No signers",
-      "openLink": "Open",
-      "columns": {
-        "signer": "Signer",
-        "status": "Status",
-        "opened": "Opened",
-        "completed": "Signed",
-        "declined": "Declined"
-      }
-    },
-    "errors": {
-      "missingSubmissionId": "Missing document id",
-      "failedToLoad": "Failed to load document details"
+      "openLink": "Open"
     }
   },
   "settings": {
@@ -1066,5 +1039,93 @@
         "noneHint": "The file names no time"
       }
     }
+  },
+  "history": {
+    "title": "What happened",
+    "signers": "Signers",
+    "signer": "Signer",
+    "progress": "Signed: {done} of {total}",
+    "state": {
+      "waiting": "Waiting for their turn",
+      "invited": "Their turn now",
+      "opened": "Opened the document",
+      "signed": "Signed",
+      "declined": "Declined",
+      "notSent": "Not sent yet",
+      "unsigned": "Not signed"
+    },
+    "invitedAt": "Turn started: {time}",
+    "openedAt": "Opened: {time}",
+    "signedAt": "Signed: {time}",
+    "declinedAt": "Declined: {time}",
+    "method": {
+      "drawn": "Drawn",
+      "typed": "Typed",
+      "upload": "Uploaded as a picture"
+    },
+    "files": "Attached files",
+    "fixAddress": "Correct the address",
+    "fixWarning": "The old link will stop working, and the answers typed so far will be erased.",
+    "name": "Name",
+    "email": "Email",
+    "newPhone": "New phone number",
+    "phoneHint": "If left empty, the old number is erased when the name or the email changes.",
+    "save": "Save",
+    "contactRequired": "Enter the name and the email address.",
+    "contactSaved": "Changed.",
+    "contactSavedLink": "Changed. Pass the new link on.",
+    "links": "Link",
+    "linksTitle": "Signing links",
+    "linksWarning": "Whoever has a link can sign.",
+    "copy": "Copy",
+    "copyAll": "Copy all",
+    "open": "Open",
+    "close": "Close",
+    "copyByHand": "Copy by hand",
+    "verify": "Verify",
+    "void": "Revoke",
+    "voidTitle": "Revoke the document?",
+    "voidWarning": "This cannot be undone. Nobody will be able to sign the document.",
+    "reason": "Reason",
+    "reasonRequired": "Give the reason.",
+    "voided": "Document revoked",
+    "download": "Download PDF",
+    "preparing": "Preparing the PDF",
+    "checkAgain": "Check again",
+    "sealFailed": "The PDF could not be made.",
+    "sealAgain": "Make it again",
+    "sealReason": {
+      "page_changed": "A page of the document has been changed.",
+      "journal_broken": "The journal has been changed.",
+      "signing_key_expired": "The signing key of the server has expired.",
+      "timestamp_failed": "The time-stamp service did not answer.",
+      "too_large": "The document is too large.",
+      "failed": "The administrator finds the reason in the server log."
+    },
+    "event": {
+      "created": "Document created",
+      "sent": "Document sent",
+      "completed": "Everyone signed",
+      "declined": "Document declined",
+      "expired": "The deadline passed",
+      "voided": "Document revoked",
+      "sealed": "Finished PDF made",
+      "sealFailed": "The PDF could not be made",
+      "signerOpened": "{name}: opened the document",
+      "signerSigned": "{name}: signed",
+      "signerDeclined": "{name}: declined",
+      "invited": "{name}: their turn now",
+      "notified": "{name}: the mail server accepted the email",
+      "reminded": "{name}: reminder sent",
+      "changed": "{name}: details changed",
+      "linkIssued": "{name}: link taken",
+      "unknown": "Event: {type}"
+    },
+    "changedFrom": "Before: {before}. Now: {after}.",
+    "by": "By: {name}",
+    "byApi": "Through the API",
+    "chainOk": "The journal is intact",
+    "chainBroken": "The journal was changed, event {seq}",
+    "remindAfter": "You can remind again: {time}"
   }
 }

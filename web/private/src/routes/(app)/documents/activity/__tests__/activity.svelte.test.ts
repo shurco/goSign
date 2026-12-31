@@ -74,13 +74,13 @@ it("tells of an event the signer, the place, the address and the reason", () => 
   expect(text).toContain("Ann: declined");
   expect(text).toContain("Paris, IP 192.0.2.7");
   expect(text).toContain("Reason: wrong sum");
-  expect(document.querySelector('a[href="/submissions/d1/status"]')?.textContent).toBe("Lease");
+  expect(document.querySelector('a[href="/documents/d1"]')?.textContent).toBe("Lease");
 });
 
-it("adds the next part of the feed, and does not link a document that may be a draft", async () => {
+it("adds the next part of the feed, and links a draft too", async () => {
   [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Show more")!.click();
 
   await vi.waitFor(() => expect(document.body.textContent).toContain("Document created"));
   expect(apiGet).toHaveBeenCalledWith("/events?limit=20&cursor=next");
-  expect(document.querySelector('a[href="/submissions/d2/status"]')).toBeNull();
+  expect(document.querySelector('a[href="/documents/d2"]')).not.toBeNull();
 });
