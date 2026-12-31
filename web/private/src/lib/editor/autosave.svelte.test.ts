@@ -145,3 +145,14 @@ describe("saving at once", () => {
     expect(writes).toHaveLength(1);
   });
 });
+
+describe("leaving the screen", () => {
+  it("writes the last changes once and does not try again", async () => {
+    const { autosave, writes, edit } = setup();
+    edit();
+    autosave.close();
+    writes[0].fail(new TypeError("offline"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(writes).toHaveLength(1);
+  });
+});

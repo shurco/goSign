@@ -67,7 +67,6 @@ describe("a write whose answer was lost", () => {
     session.autosave.change();
     await expect(session.autosave.flush()).resolves.toBe(true);
     expect(vi.mocked(saveTemplate).mock.lastCall?.[2]).toBe(2);
-    session.autosave.stop();
   });
 
   it("stays a conflict when somebody else has changed the template", async () => {
