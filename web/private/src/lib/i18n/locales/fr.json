@@ -978,13 +978,10 @@
   },
   "verify": {
     "title": "Vérifier un PDF signé",
-    "click": "Cliquez pour envoyer",
-    "drop": "ou glissez-déposez",
     "checking": "Vérification…",
     "damaged": "Ce fichier n’est pas un PDF, est endommagé ou protégé par un mot de passe.",
     "tooLarge": "Ce fichier est trop volumineux ou trop complexe pour être vérifié. La limite est de 50 Mo.",
     "failed": "La vérification a échoué. Réessayez.",
-    "issuedHere": "Le fichier n’a pas été modifié et a été signé par ce serveur. L’émetteur de son certificat n’est pas dans les listes publiques.",
     "issuer": "Délivré par",
     "holder": "Titulaire du certificat",
     "organization": "Organisation",
@@ -994,7 +991,7 @@
     "ownName": "Nom écrit par la personne qui a signé. Le certificat ne le confirme pas.",
     "trustedTime": "Heure confirmée par un service d’horodatage",
     "claimedTime": "Heure déclarée par le signataire",
-    "level": "Niveau",
+    "level": "Format",
     "timestamp": "Horodatage du document",
     "expired": "Un certificat de cette signature a expiré le {date}, et aucun horodatage ne prouve quand elle a été apposée.",
     "addedToPage": "Cette signature ajoute quelque chose à la page {page}. Les signataires précédents ne l’ont pas vu, et cela peut masquer ce qu’ils ont signé.",
@@ -1006,21 +1003,23 @@
     "sha256": "SHA-256 du fichier final",
     "status": {
       "unsigned": "Aucune signature",
-      "unsignedHint": "Personne n’a signé ce fichier.",
-      "modified": "Modifié",
-      "modifiedHint": "Le fichier a été modifié après sa signature, ou une signature ne lui correspond pas. Ne vous y fiez pas.",
+      "unsignedHint": "Ce PDF n'a pas de signature numérique. L'image d'une signature sur une page ne prouve rien.",
+      "modified": "Le document a été modifié",
+      "modifiedHint": "Le fichier a été modifié après la signature, ou une signature ne lui correspond pas. Ne vous y fiez pas.",
       "revoked": "Certificat révoqué",
       "revokedHint": "Le certificat d’un signataire a été révoqué, la signature n’est donc pas fiable.",
       "unverified": "Signature non vérifiée",
       "unverifiedHint": "Le serveur ne peut pas vérifier ce type de signature, il ne peut donc pas dire si le fichier a été modifié.",
-      "untrusted": "Signataire non reconnu",
-      "untrustedHint": "Le fichier n’a pas été modifié, mais aucune autorité de confiance ne sait qui l’a signé.",
-      "unconfirmed": "Non confirmé",
-      "unconfirmedHint": "Le signataire est reconnu, mais il a été impossible de savoir si le certificat a été révoqué.",
-      "valid": "Valide",
-      "validHint": "Le fichier n’a pas été modifié et tous les signataires sont reconnus.",
+      "untrusted": "Émetteur inconnu",
+      "untrustedHint": "Le fichier n'a pas changé, mais aucune autorité de confiance ne sait qui l'a signé.",
+      "unconfirmed": "Révocation non vérifiable",
+      "unconfirmedHint": "Le signataire est reconnu, mais impossible de savoir si le certificat a été révoqué.",
+      "valid": "Les signatures sont authentiques",
+      "validHint": "Le fichier n'a pas changé et tous les signataires sont reconnus.",
       "expired": "Certificat expiré",
-      "expiredHint": "Le fichier n’a pas été modifié, mais un certificat d’une signature a expiré, et rien ne prouve que le fichier a été signé avant cette date."
+      "expiredHint": "Le fichier n’a pas été modifié, mais un certificat d’une signature a expiré, et rien ne prouve que le fichier a été signé avant cette date.",
+      "ownSeal": "Le fichier n'a pas changé et a été signé par ce serveur",
+      "ownSealHint": "L'émetteur du certificat du serveur n'est pas dans les listes publiques."
     },
     "state": {
       "sent": "Envoyé à la signature, pas encore terminé",
@@ -1028,6 +1027,56 @@
       "declined": "Un signataire a refusé",
       "expired": "Expiré",
       "voided": "Retiré par l’expéditeur"
+    },
+    "choose": "Choisissez un PDF ou déposez-le ici",
+    "another": "Vérifier un autre PDF",
+    "notStored": "Le serveur ne conserve pas le fichier.",
+    "again": "Vérifier à nouveau",
+    "technical": "Détails techniques",
+    "fileSha256": "SHA-256 de ce fichier",
+    "uploadOwn": "Voici ce que le serveur a enregistré. Cela ne dit rien du papier ou du fichier que vous avez : vérifiez le fichier lui-même.",
+    "advice": {
+      "revoked": "Demandez au signataire pourquoi le certificat a été révoqué et faites signer à nouveau.",
+      "unconfirmed": "Le plus souvent, le serveur de l'émetteur ne répond pas pendant un moment. Revérifiez le fichier plus tard.",
+      "unverified": "Ouvrez le fichier avec le programme qui l'a signé, ou demandez une copie avec une signature ordinaire."
+    },
+    "rows": {
+      "content": {
+        "passed": "Le document n'a pas changé",
+        "passedHint": "Le contenu est le même qu'à la signature",
+        "failed": "Le contenu est différent",
+        "failedHint": "Il a été modifié après la signature, ou une signature ne lui correspond pas",
+        "unknown": "Contenu non vérifié",
+        "unknownHint": "Le serveur ne sait pas vérifier ce type de signature",
+        "added": "Quelque chose a été ajouté à une page",
+        "addedHint": "Une signature ultérieure l'a ajouté après que d'autres avaient signé"
+      },
+      "issuer": {
+        "passed": "L'émetteur est dans la liste de confiance",
+        "passedHint": "{name}",
+        "failed": "L'émetteur n'est pas dans la liste de confiance",
+        "failedHint": "{name}",
+        "unknown": "Émetteur non vérifié",
+        "unknownHint": "Les noms viennent du fichier"
+      },
+      "certificate": {
+        "passed": "Le certificat est valide",
+        "passedHint": "Non révoqué",
+        "revoked": "Le certificat de {name} est révoqué",
+        "revokedHint": "L'émetteur l'a annulé. On ne peut pas se fier à cette signature",
+        "expired": "Le certificat de {name} a expiré",
+        "expiredHint": "Il a pris fin {date}, et aucun horodatage ne prouve une signature antérieure",
+        "unknown": "Révocation non vérifiée",
+        "unknownHint": "Impossible de savoir si le certificat de {name} est valide"
+      },
+      "time": {
+        "passed": "Horodatage présent",
+        "passedHint": "{date}",
+        "claimed": "Heure non confirmée",
+        "claimedHint": "{date}, déclarée par le signataire",
+        "none": "Heure non confirmée",
+        "noneHint": "Le fichier n'indique pas d'heure"
+      }
     }
   }
 }

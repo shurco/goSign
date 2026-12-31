@@ -966,13 +966,10 @@
   },
   "verify": {
     "title": "Signiertes PDF prüfen",
-    "click": "Zum Hochladen klicken",
-    "drop": "oder Datei hierher ziehen",
     "checking": "Wird geprüft…",
     "damaged": "Diese Datei ist kein PDF, ist beschädigt oder hat ein Passwort.",
     "tooLarge": "Diese Datei ist zu groß oder zu komplex, um sie zu prüfen. Die Grenze liegt bei 50 MB.",
     "failed": "Die Prüfung ist fehlgeschlagen. Versuchen Sie es noch einmal.",
-    "issuedHere": "Die Datei ist unverändert und wurde von diesem Server signiert. Der Aussteller ihres Zertifikats steht nicht in den öffentlichen Listen.",
     "issuer": "Ausgestellt von",
     "holder": "Zertifikatsinhaber",
     "organization": "Organisation",
@@ -982,7 +979,7 @@
     "ownName": "Den Namen hat die unterzeichnende Person selbst angegeben. Das Zertifikat bestätigt ihn nicht.",
     "trustedTime": "Von einem Zeitstempeldienst bestätigte Zeit",
     "claimedTime": "Vom Unterzeichner angegebene Zeit",
-    "level": "Niveau",
+    "level": "Format",
     "timestamp": "Zeitstempel des Dokuments",
     "expired": "Ein Zertifikat dieser Signatur ist am {date} abgelaufen, und kein Zeitstempel belegt, wann signiert wurde.",
     "addedToPage": "Diese Signatur fügt auf Seite {page} etwas hinzu. Frühere Unterzeichner haben es nicht gesehen, und es kann verdecken, was sie unterschrieben haben.",
@@ -994,21 +991,23 @@
     "sha256": "SHA-256 der fertigen Datei",
     "status": {
       "unsigned": "Keine Signatur",
-      "unsignedHint": "Niemand hat diese Datei signiert.",
-      "modified": "Verändert",
+      "unsignedHint": "Dieses PDF hat keine digitale Signatur. Das Bild einer Unterschrift auf einer Seite beweist nichts.",
+      "modified": "Das Dokument wurde geändert",
       "modifiedHint": "Die Datei wurde nach dem Signieren geändert, oder eine Signatur passt nicht zu ihr. Verlassen Sie sich nicht darauf.",
       "revoked": "Zertifikat widerrufen",
       "revokedHint": "Das Zertifikat eines Unterzeichners wurde widerrufen, auf die Signatur ist daher kein Verlass.",
       "unverified": "Signatur nicht geprüft",
       "unverifiedHint": "Der Server kann diese Art von Signatur nicht prüfen und daher nicht feststellen, ob die Datei geändert wurde.",
-      "untrusted": "Unterzeichner nicht vertrauenswürdig",
+      "untrusted": "Aussteller unbekannt",
       "untrustedHint": "Die Datei ist unverändert, aber keine vertrauenswürdige Stelle weiß, wer sie signiert hat.",
-      "unconfirmed": "Nicht bestätigt",
-      "unconfirmedHint": "Dem Unterzeichner wird vertraut, aber ob das Zertifikat widerrufen wurde, ließ sich nicht klären.",
-      "valid": "Gültig",
-      "validHint": "Die Datei ist unverändert und alle Unterzeichner sind vertrauenswürdig.",
+      "unconfirmed": "Sperrung nicht prüfbar",
+      "unconfirmedHint": "Dem Unterzeichner wird vertraut, aber ob das Zertifikat gesperrt ist, ließ sich nicht klären.",
+      "valid": "Die Signaturen sind echt",
+      "validHint": "Die Datei ist unverändert und allen Unterzeichnern wird vertraut.",
       "expired": "Zertifikat abgelaufen",
-      "expiredHint": "Die Datei ist unverändert, aber ein Zertifikat einer Signatur ist abgelaufen, und nichts belegt, dass die Datei davor signiert wurde."
+      "expiredHint": "Die Datei ist unverändert, aber ein Zertifikat einer Signatur ist abgelaufen, und nichts belegt, dass die Datei davor signiert wurde.",
+      "ownSeal": "Die Datei ist unverändert und von diesem Server signiert",
+      "ownSealHint": "Der Aussteller des Serverzertifikats steht nicht in den öffentlichen Listen."
     },
     "state": {
       "sent": "Zur Unterschrift gesendet, noch nicht abgeschlossen",
@@ -1016,6 +1015,56 @@
       "declined": "Ein Unterzeichner hat abgelehnt",
       "expired": "Abgelaufen",
       "voided": "Vom Absender zurückgezogen"
+    },
+    "choose": "PDF wählen oder hierher ziehen",
+    "another": "Anderes PDF prüfen",
+    "notStored": "Der Server speichert die Datei nicht.",
+    "again": "Erneut prüfen",
+    "technical": "Technische Details",
+    "fileSha256": "SHA-256 dieser Datei",
+    "uploadOwn": "Das ist der Eintrag auf dem Server. Über das Papier oder die Datei in Ihrer Hand sagt er nichts: Prüfen Sie die Datei selbst.",
+    "advice": {
+      "revoked": "Fragen Sie die unterzeichnende Person, warum das Zertifikat gesperrt ist, und bitten Sie um eine neue Signatur.",
+      "unconfirmed": "Meist ist der Server des Ausstellers nur kurz nicht erreichbar. Prüfen Sie die Datei später erneut.",
+      "unverified": "Öffnen Sie die Datei mit dem Programm, mit dem sie signiert wurde, oder bitten Sie um eine Kopie mit gewöhnlicher Signatur."
+    },
+    "rows": {
+      "content": {
+        "passed": "Das Dokument ist unverändert",
+        "passedHint": "Der Inhalt ist derselbe wie beim Signieren",
+        "failed": "Der Inhalt ist anders",
+        "failedHint": "Er wurde nach dem Signieren geändert, oder eine Signatur passt nicht zu ihm",
+        "unknown": "Inhalt nicht geprüft",
+        "unknownHint": "Der Server kann diese Art von Signatur nicht prüfen",
+        "added": "Auf einer Seite wurde etwas ergänzt",
+        "addedHint": "Eine spätere Signatur hat es hinzugefügt, nachdem andere schon signiert hatten"
+      },
+      "issuer": {
+        "passed": "Aussteller steht in der Vertrauensliste",
+        "passedHint": "{name}",
+        "failed": "Aussteller steht nicht in der Vertrauensliste",
+        "failedHint": "{name}",
+        "unknown": "Aussteller nicht geprüft",
+        "unknownHint": "Die Namen stammen aus der Datei"
+      },
+      "certificate": {
+        "passed": "Das Zertifikat ist gültig",
+        "passedHint": "Nicht gesperrt",
+        "revoked": "Das Zertifikat von {name} ist gesperrt",
+        "revokedHint": "Der Aussteller hat es zurückgezogen. Auf diese Signatur kann man sich nicht verlassen",
+        "expired": "Das Zertifikat von {name} ist abgelaufen",
+        "expiredHint": "Es endete {date}, und kein Zeitstempel belegt eine frühere Signatur",
+        "unknown": "Sperrung nicht geprüft",
+        "unknownHint": "Ob das Zertifikat von {name} gültig ist, ließ sich nicht klären"
+      },
+      "time": {
+        "passed": "Zeitstempel vorhanden",
+        "passedHint": "{date}",
+        "claimed": "Zeit nicht bestätigt",
+        "claimedHint": "{date}, Angabe der unterzeichnenden Person",
+        "none": "Zeit nicht bestätigt",
+        "noneHint": "Die Datei nennt keine Zeit"
+      }
     }
   }
 }

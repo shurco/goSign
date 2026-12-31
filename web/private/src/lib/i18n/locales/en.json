@@ -966,13 +966,10 @@
   },
   "verify": {
     "title": "Verify a signed PDF",
-    "click": "Click to upload",
-    "drop": "or drag and drop",
     "checking": "Checking…",
     "damaged": "This file is not a PDF, is damaged or has a password.",
     "tooLarge": "This file is too large or too complex to check. The limit is 50 MB.",
     "failed": "The check has failed. Try again.",
-    "issuedHere": "The file is unchanged and was signed by this server. The issuer of its certificate is not in the public lists.",
     "issuer": "Issued by",
     "holder": "Certificate holder",
     "organization": "Organization",
@@ -982,7 +979,7 @@
     "ownName": "Name written by whoever signed. The certificate does not confirm it.",
     "trustedTime": "Time confirmed by a time service",
     "claimedTime": "Time claimed by the signer",
-    "level": "Level",
+    "level": "Format",
     "timestamp": "Time stamp of the document",
     "expired": "A certificate of this signature expired on {date}, and no time stamp proves when it was signed.",
     "addedToPage": "This signature adds something to page {page}. Earlier signers have not seen it, and it can cover what they signed.",
@@ -994,21 +991,23 @@
     "sha256": "SHA-256 of the finished file",
     "status": {
       "unsigned": "No signature",
-      "unsignedHint": "Nobody has signed this file.",
-      "modified": "Modified",
+      "unsignedHint": "This PDF has no digital signature. A picture of a signature on a page proves nothing.",
+      "modified": "The document was changed",
       "modifiedHint": "The file was changed after it was signed, or a signature does not match it. Do not rely on it.",
       "revoked": "Certificate revoked",
       "revokedHint": "The certificate of a signer was revoked, so the signature cannot be relied on.",
       "unverified": "Signature not checked",
       "unverifiedHint": "The server cannot check this kind of signature, so it cannot tell whether the file was changed.",
-      "untrusted": "Signer not trusted",
+      "untrusted": "Unknown issuer",
       "untrustedHint": "The file is unchanged, but no trusted authority knows who signed it.",
-      "unconfirmed": "Not confirmed",
+      "unconfirmed": "Revocation could not be checked",
       "unconfirmedHint": "The signer is trusted, but nobody could tell whether the certificate was revoked.",
-      "valid": "Valid",
+      "valid": "The signatures are genuine",
       "validHint": "The file is unchanged and every signer is trusted.",
       "expired": "Certificate expired",
-      "expiredHint": "The file is unchanged, but a certificate of a signature has expired, and nothing proves that the file was signed before that."
+      "expiredHint": "The file is unchanged, but a certificate of a signature has expired, and nothing proves that the file was signed before that.",
+      "ownSeal": "The file is unchanged and signed by this server",
+      "ownSealHint": "The issuer of the server's certificate is not in the public lists."
     },
     "state": {
       "sent": "Sent for signing, not completed yet",
@@ -1016,6 +1015,56 @@
       "declined": "A signer has declined",
       "expired": "Expired",
       "voided": "Withdrawn by the sender"
+    },
+    "choose": "Choose a PDF or drop it here",
+    "another": "Verify another PDF",
+    "notStored": "The server does not keep the file.",
+    "again": "Check again",
+    "technical": "Technical details",
+    "fileSha256": "SHA-256 of this file",
+    "uploadOwn": "This is what the server has on record. It says nothing about the paper or file in your hands: check the file itself.",
+    "advice": {
+      "revoked": "Ask the signer why the certificate was revoked, and ask them to sign again.",
+      "unconfirmed": "Usually the issuer's server is only away for a short while. Check the file again later.",
+      "unverified": "Open the file in the program that signed it, or ask for a copy with an ordinary signature."
+    },
+    "rows": {
+      "content": {
+        "passed": "The document has not changed",
+        "passedHint": "The content is the same as when it was signed",
+        "failed": "The content is different",
+        "failedHint": "It was changed after signing, or a signature does not match it",
+        "unknown": "The content is not checked",
+        "unknownHint": "The server cannot check this kind of signature",
+        "added": "Something was added to a page",
+        "addedHint": "A later signature added it after others had signed"
+      },
+      "issuer": {
+        "passed": "The issuer is in the trusted list",
+        "passedHint": "{name}",
+        "failed": "The issuer is not in the trusted list",
+        "failedHint": "{name}",
+        "unknown": "The issuer is not checked",
+        "unknownHint": "The names are taken from the file"
+      },
+      "certificate": {
+        "passed": "The certificate is in force",
+        "passedHint": "Not revoked",
+        "revoked": "The certificate of {name} is revoked",
+        "revokedHint": "The issuer has cancelled it. This signature cannot be relied on",
+        "expired": "The certificate of {name} has expired",
+        "expiredHint": "It ended {date}, and no time stamp proves an earlier signature",
+        "unknown": "Revocation is not checked",
+        "unknownHint": "Nobody could tell whether the certificate of {name} is in force"
+      },
+      "time": {
+        "passed": "There is a time stamp",
+        "passedHint": "{date}",
+        "claimed": "The time is not confirmed",
+        "claimedHint": "{date}, claimed by the signer",
+        "none": "The time is not confirmed",
+        "noneHint": "The file names no time"
+      }
     }
   }
 }

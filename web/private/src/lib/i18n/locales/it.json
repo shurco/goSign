@@ -978,13 +978,10 @@
   },
   "verify": {
     "title": "Verifica un PDF firmato",
-    "click": "Fai clic per caricare",
-    "drop": "o trascina il file",
     "checking": "Verifica in corso…",
     "damaged": "Questo file non è un PDF, è danneggiato o ha una password.",
     "tooLarge": "Il file è troppo grande o complesso per essere verificato. Il limite è 50 MB.",
     "failed": "La verifica non è riuscita. Riprova.",
-    "issuedHere": "Il file non è stato modificato ed è stato firmato da questo server. L’emittente del suo certificato non è negli elenchi pubblici.",
     "issuer": "Rilasciato da",
     "holder": "Titolare del certificato",
     "organization": "Organizzazione",
@@ -994,7 +991,7 @@
     "ownName": "Nome scritto da chi ha firmato. Il certificato non lo conferma.",
     "trustedTime": "Ora confermata da un servizio di marcatura temporale",
     "claimedTime": "Ora dichiarata dal firmatario",
-    "level": "Livello",
+    "level": "Formato",
     "timestamp": "Marca temporale del documento",
     "expired": "Un certificato di questa firma è scaduto il {date}, e nessuna marca temporale dimostra quando è stata apposta.",
     "addedToPage": "Questa firma aggiunge qualcosa alla pagina {page}. I firmatari precedenti non l’hanno visto, e può coprire ciò che hanno firmato.",
@@ -1006,21 +1003,23 @@
     "sha256": "SHA-256 del file finale",
     "status": {
       "unsigned": "Nessuna firma",
-      "unsignedHint": "Nessuno ha firmato questo file.",
-      "modified": "Modificato",
-      "modifiedHint": "Il file è stato cambiato dopo la firma, oppure una firma non gli corrisponde. Non fare affidamento su di esso.",
+      "unsignedHint": "Questo PDF non ha una firma digitale. L'immagine di una firma su una pagina non prova nulla.",
+      "modified": "Il documento è stato modificato",
+      "modifiedHint": "Il file è stato modificato dopo la firma, oppure una firma non gli corrisponde. Non fidarti.",
       "revoked": "Certificato revocato",
       "revokedHint": "Il certificato di un firmatario è stato revocato, quindi la firma non è affidabile.",
       "unverified": "Firma non verificata",
       "unverifiedHint": "Il server non può verificare questo tipo di firma, quindi non può dire se il file è stato modificato.",
-      "untrusted": "Firmatario non attendibile",
-      "untrustedHint": "Il file non è stato modificato, ma nessuna autorità attendibile sa chi lo ha firmato.",
-      "unconfirmed": "Non confermato",
-      "unconfirmedHint": "Il firmatario è attendibile, ma non è stato possibile sapere se il certificato è stato revocato.",
-      "valid": "Valido",
-      "validHint": "Il file non è stato modificato e tutti i firmatari sono attendibili.",
+      "untrusted": "Emittente sconosciuto",
+      "untrustedHint": "Il file non è cambiato, ma nessuna autorità attendibile sa chi l'ha firmato.",
+      "unconfirmed": "Revoca non verificabile",
+      "unconfirmedHint": "Il firmatario è attendibile, ma non si è potuto sapere se il certificato è stato revocato.",
+      "valid": "Le firme sono autentiche",
+      "validHint": "Il file non è cambiato e tutti i firmatari sono attendibili.",
       "expired": "Certificato scaduto",
-      "expiredHint": "Il file non è stato modificato, ma un certificato di una firma è scaduto, e nulla dimostra che il file sia stato firmato prima."
+      "expiredHint": "Il file non è stato modificato, ma un certificato di una firma è scaduto, e nulla dimostra che il file sia stato firmato prima.",
+      "ownSeal": "Il file non è cambiato ed è firmato da questo server",
+      "ownSealHint": "L'emittente del certificato del server non è negli elenchi pubblici."
     },
     "state": {
       "sent": "Inviato per la firma, non ancora completato",
@@ -1028,6 +1027,56 @@
       "declined": "Un firmatario ha rifiutato",
       "expired": "Scaduto",
       "voided": "Ritirato dal mittente"
+    },
+    "choose": "Scegli un PDF o trascinalo qui",
+    "another": "Verifica un altro PDF",
+    "notStored": "Il server non conserva il file.",
+    "again": "Verifica di nuovo",
+    "technical": "Dettagli tecnici",
+    "fileSha256": "SHA-256 di questo file",
+    "uploadOwn": "Questo è ciò che risulta al server. Non dice nulla della carta o del file che hai: verifica il file stesso.",
+    "advice": {
+      "revoked": "Chiedi al firmatario perché il certificato è stato revocato e chiedi di firmare di nuovo.",
+      "unconfirmed": "Di solito il server dell'emittente non risponde solo per poco. Verifica di nuovo il file più tardi.",
+      "unverified": "Apri il file con il programma che l'ha firmato o chiedi una copia con una firma ordinaria."
+    },
+    "rows": {
+      "content": {
+        "passed": "Il documento non è cambiato",
+        "passedHint": "Il contenuto è lo stesso della firma",
+        "failed": "Il contenuto è diverso",
+        "failedHint": "È stato modificato dopo la firma, oppure una firma non gli corrisponde",
+        "unknown": "Contenuto non verificato",
+        "unknownHint": "Il server non sa verificare questo tipo di firma",
+        "added": "È stato aggiunto qualcosa a una pagina",
+        "addedHint": "Lo ha aggiunto una firma successiva, quando altri avevano già firmato"
+      },
+      "issuer": {
+        "passed": "L'emittente è nell'elenco attendibile",
+        "passedHint": "{name}",
+        "failed": "L'emittente non è nell'elenco attendibile",
+        "failedHint": "{name}",
+        "unknown": "Emittente non verificato",
+        "unknownHint": "I nomi sono presi dal file"
+      },
+      "certificate": {
+        "passed": "Il certificato è valido",
+        "passedHint": "Non revocato",
+        "revoked": "Il certificato di {name} è revocato",
+        "revokedHint": "L'emittente l'ha annullato. Non ci si può fidare di questa firma",
+        "expired": "Il certificato di {name} è scaduto",
+        "expiredHint": "È terminato {date} e nessuna marca temporale prova una firma precedente",
+        "unknown": "Revoca non verificata",
+        "unknownHint": "Non si è potuto sapere se il certificato di {name} è valido"
+      },
+      "time": {
+        "passed": "C'è una marca temporale",
+        "passedHint": "{date}",
+        "claimed": "Ora non confermata",
+        "claimedHint": "{date}, dichiarata dal firmatario",
+        "none": "Ora non confermata",
+        "noneHint": "Il file non indica l'ora"
+      }
     }
   }
 }
