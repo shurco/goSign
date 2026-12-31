@@ -13,6 +13,7 @@ import (
 func TestConsents_NeverChange(t *testing.T) {
 	hashes := map[string]string{ // of the texts as JSON
 		"draft-1": "ec28ae3d91134da650b4570b62071fc55464f97a83e3ca180efe7859ad4e6222",
+		"draft-2": "b6dba19faa2220bf525320d61f6593e1e20e7ee476962457e8e6f000613ca302",
 	}
 	for _, consent := range consents {
 		texts, err := json.Marshal(consent.Texts)
