@@ -158,6 +158,7 @@ func TestSign_ErrorCodes(t *testing.T) {
 			for _, r := range signRoutes[1:6] {
 				o.assertSigner(t, code+", "+name+" "+r.action, token, r.method, r.action, r.body, status, code)
 			}
+			o.assertSigner(t, code+", "+name+" /document", token, http.MethodGet, "/document", "", status, code)
 			o.assertSigner(t, code+", "+name+" /file", token, http.MethodGet, "/file", "", http.StatusConflict, "file_not_ready")
 			if page := o.signPage(t, token); page.State != code || page.Form != nil {
 				t.Errorf("%s: page = %+v, want the state and no content", code, page)

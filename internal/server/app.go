@@ -79,10 +79,10 @@ func newApp(d deps) *fiber.App {
 	// Initialize email template queries
 	emailTemplateQueries := &queries.EmailTemplateQueries{Pool: d.pool}
 
-	signHandler := public.NewSignHandler(signingService, d.files, geoLocator)
-	signingKeys := sealing.NewKeys(d.pool, nil)
 	// The server has memory for the work on one large file, whoever has sent it.
 	largeFile := make(chan struct{}, 1)
+	signHandler := public.NewSignHandler(signingService, d.files, geoLocator, d.engine, largeFile)
+	signingKeys := sealing.NewKeys(d.pool, nil)
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
