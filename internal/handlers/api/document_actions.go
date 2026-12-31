@@ -81,10 +81,14 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 // @Success 201 {object} documentAnswer
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any "The organization has no such template"
+// @Failure 413 {object} map[string]any "The request is larger than 4 MB"
 // @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key"
 // @Failure 503 {object} map[string]any "Email is not configured"
 // @Router /v1/documents [post]
 func (h *DocumentHandler) Create(c fiber.Ctx) error {
+	if err := checkFormBody(c); err != nil {
+		return err
+	}
 	var request createDocumentRequest
 	if err := webutil.BindJSON(c, &request); err != nil {
 		return err
@@ -110,8 +114,13 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any "already_sent, or draft_changed: somebody has changed the draft at the same moment"
+// @Failure 413 {object} map[string]any "The request is larger than 4 MB"
+// @Failure 422 {object} map[string]any "fields_invalid: the form is over a limit"
 // @Router /v1/documents/{id} [patch]
 func (h *DocumentHandler) Update(c fiber.Ctx) error {
+	if err := checkFormBody(c); err != nil {
+		return err
+	}
 	draft, err := h.document(c)
 	if err != nil {
 		return err

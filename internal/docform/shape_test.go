@@ -53,6 +53,10 @@ func TestCheckShape_Problems(t *testing.T) {
 		form Form
 		code string
 	}{
+		"a flag for a text": {crowd(func(f *Field) { f.Default = true }), ProblemDefault},
+		"a list for a text": {crowd(func(f *Field) { f.Default = []any{"a"} }), ProblemDefault},
+		"a text for a flag": {crowd(func(f *Field) { f.Type, f.Default = TypeCheckbox, "false" }), ProblemDefault},
+		"an object":         {crowd(func(f *Field) { f.Default = map[string]any{} }), ProblemDefault},
 		"version":           {with(func(f *Form) { f.Version = 2 }), ProblemVersion},
 		"type":              {testForm(placed("f", "r1", "payment")), ProblemUnknownType},
 		"field without id":  {testForm(placed("", "r1", TypeText)), ProblemNoID},
@@ -96,6 +100,19 @@ func TestCheckShape_Problems(t *testing.T) {
 				require.Equal(t, tt.code, problem.Code, problem.Message)
 			}
 		})
+	}
+}
+
+// The limits hold for every form. The rest of CheckShape is about a template.
+func TestCheckLimits(t *testing.T) {
+	require.Empty(t, Form{Fields: []Field{{}, {}}}.CheckLimits(), "no version, no id, no type")
+
+	for name, form := range map[string]Form{
+		"fields": {Fields: make([]Field, MaxFields+1)},
+		"name":   {Fields: []Field{{Name: strings.Repeat("a", maxName+1)}}},
+		"cells":  {Fields: []Field{{Places: []Place{{Cells: maxCells + 1}}}}},
+	} {
+		require.Len(t, form.CheckLimits(), 1, name)
 	}
 }
 

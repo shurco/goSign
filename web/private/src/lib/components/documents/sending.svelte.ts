@@ -213,10 +213,10 @@ export function createSending(source: Source, { zone, onstored }: SendingOptions
       way = how;
       try {
         autosave.change();
-        // The direct write tells why it cannot be written, the autosave does not
-        if (!(await autosave.flush()) || !stored) {
-          await write(data, 0);
-        }
+        await autosave.flush();
+        // Always written before it is sent: a draft that was just opened still has on the server what an
+        // earlier visit stored. The direct write also tells why it cannot be written.
+        await write(data, 0);
         return finished((await apiPost<SentDocument>(`/documents/${id}/send`)).data);
       } catch (error) {
         console.error("Failed to send the document:", error);

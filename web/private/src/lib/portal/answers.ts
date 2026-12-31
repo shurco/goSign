@@ -1,6 +1,7 @@
 // The answers of the signer: what they start with, what the rules see and what is sent.
+import { isAnswer } from "@/editor/checks";
 import { SIGNING_DATE, type Field, type FieldType, type Form } from "@/editor/form";
-import { fieldStates, type Answers } from "@/editor/rules";
+import { DECIMAL, fieldStates, type Answers } from "@/editor/rules";
 
 /** Pictures that stand for the signer. They stay in the memory of the tab until the signing. */
 export function isSignature(type: FieldType): boolean {
@@ -42,11 +43,6 @@ export function initialValues(form: Form, roleId: string, draft: Answers = {}, n
   return values;
 }
 
-/** Every answer that the rules see: the ones of the signers before and the own ones. */
-export function allAnswers(others: Answers, own: Answers): Answers {
-  return { ...others, ...own };
-}
-
 /** The fields the signer fills that the rules show and leave open. */
 export function fillable(form: Form, roleId: string, answers: Answers): Field[] {
   const states = fieldStates(form.fields, answers);
@@ -62,20 +58,10 @@ export function draftValues(form: Form, roleId: string, answers: Answers): Answe
   return Object.fromEntries(kept.map((field) => [field.id, answers[field.id]]));
 }
 
-const decimal = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
-
 /** A comma and a point are the same. NaN if the text is not a number. */
 export function numberFrom(value: unknown): number {
   const text = String(value).trim().replace(",", ".");
-  return decimal.test(text) ? Number(text) : NaN;
-}
-
-/** Whether the value fills a required field, as the server counts it. */
-export function isAnswer(value: unknown): boolean {
-  if (value === null || value === undefined || value === false) {
-    return false;
-  }
-  return Array.isArray(value) ? value.length > 0 : typeof value !== "string" || value.trim() !== "";
+  return DECIMAL.test(text) ? Number(text) : NaN;
 }
 
 /** The values to sign: nothing hidden, and numbers written as the server reads them. */

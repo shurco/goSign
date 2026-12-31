@@ -20,6 +20,8 @@ describe("a number", () => {
   it("has the minus after the currency, and stays as typed when it is none", () => {
     expect(formatNumber("-1234.5", "usd")).toBe("$-1,234.50");
     expect(formatNumber("-1234.5", "comma")).toBe("-1,234.5");
+    expect(formatNumber("-1234567", "comma")).toBe("-1,234,567");
+    expect(formatNumber("about 5", "comma")).toBe("about 5");
     expect(formatNumber("12 pcs", "usd")).toBe("12 pcs");
     expect(formatNumber("0.0000001", "comma")).toBe("0.0000001");
   });
@@ -41,7 +43,8 @@ describe("a date", () => {
     ["YYYY-MM-DD", "2026-03-05"],
     ["D.M.YY", "5.3.26"],
     ["MMMM D, YYYY", "March 5, 2026"],
-    ["D MMM YYYY", "5 Mar 2026"]
+    ["D MMM YYYY", "5 Mar 2026"],
+    ["MMM D, YYYY", "Mar 5, 2026"]
   ])("in the format %s is %s", (format, printed) => {
     expect(formatDate("2026-03-05", format)).toBe(printed);
   });
@@ -50,6 +53,8 @@ describe("a date", () => {
     expect(formatDate("soon", "")).toBe("soon");
     expect(formatDate("2026-02-30", "")).toBe("2026-02-30");
     expect(formatDate("2026-03-05", "DD hh")).toBe("2026-03-05");
+    expect(formatDate("2026-03-05", "Monday")).toBe("2026-03-05");
+    expect(formatDate("2026-13-01", "DD/MM/YYYY")).toBe("2026-13-01");
   });
 });
 

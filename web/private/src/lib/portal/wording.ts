@@ -25,7 +25,7 @@ function justSigned(portal: PortalState): string {
   return [
     t("portal.end.signedAt", { time: momentText(receipt!.signed_at, timezone) }),
     receipt!.next_signer ? t("portal.end.next", { name: receipt!.next_signer }) : "",
-    me.email ? t("portal.end.mail", { email: me.email }) : t("portal.end.keepLink")
+    receipt!.mailed ? t("portal.end.mail", { email: me.email! }) : t("portal.end.keepLink")
   ]
     .filter(Boolean)
     .join(" ");
@@ -44,11 +44,9 @@ function signedText(portal: PortalState): { title: string; body: string } {
 function declinedMine(portal: PortalState): string {
   const reason = portal.submission.declineReason;
   const time = momentText(portal.data?.me.declined_at, portal.data?.timezone);
-  const told =
-    reason === null
-      ? t("portal.end.senderTold")
-      : t("portal.end.reasonSent", { reason: reason || t("portal.end.noReason") });
-  return [time && `${time}.`, told].filter(Boolean).join(" ");
+  // Not "the sender has been told": only an email tells, and a server may have none
+  const why = reason === null ? "" : t("portal.end.reasonSent", { reason: reason || t("portal.end.noReason") });
+  return [time && `${time}.`, why].filter(Boolean).join(" ");
 }
 
 export function endingText(portal: PortalState, ending: Ending): { title: string; body: string } {

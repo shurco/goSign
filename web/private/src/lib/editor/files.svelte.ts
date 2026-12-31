@@ -30,6 +30,9 @@ export function createFiles(initial: PageDocument[], reload: () => Promise<PageD
       const size = byId[fileId]?.metadata;
       return size?.width && size.height ? size.height / size.width : Math.SQRT2;
     },
+    replace(all: PageDocument[]): void {
+      documents = all;
+    },
     add(added: PageDocument[]): void {
       documents = [...documents, ...added];
     },

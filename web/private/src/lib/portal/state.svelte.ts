@@ -5,10 +5,10 @@ import { page } from "$app/state";
 import type { Answers } from "@/editor/rules";
 import { showLocale } from "@/i18n/index.svelte";
 import { SvelteDate } from "svelte/reactivity";
-import { allAnswers, draftValues, initialValues } from "./answers";
+import { draftValues, initialValues } from "./answers";
 import type { Field } from "@/editor/form";
 import { Draft } from "./draft.svelte";
-import type { PortalEvents } from "./events";
+import type { PortalEvent } from "./events";
 import { pickLocale } from "./locale";
 import { codeOf, identify, loadDocument, markOpened, saveDraft, type Receipt } from "./requests";
 import { REACTIONS } from "./endings";
@@ -34,7 +34,7 @@ export class PortalState {
 
   constructor(
     readonly token: string,
-    readonly events: PortalEvents
+    readonly emit: (event: PortalEvent) => void
   ) {
     this.uploads = new Uploads(token, (fieldId, file) => {
       this.values[fieldId] = file;
@@ -42,7 +42,8 @@ export class PortalState {
     });
   }
 
-  answers = $derived.by(() => allAnswers(this.data?.answers ?? {}, this.values));
+  /** Every answer that the rules see: the ones of the signers before and the own ones */
+  answers = $derived.by((): Answers => ({ ...this.data?.answers, ...this.values }));
   steps = $derived.by((): Step[] => {
     const { form, me } = this.data ?? {};
     return form && me ? stepsFor(form, this.answers, me) : [];
@@ -58,12 +59,12 @@ export class PortalState {
       this.take(await loadDocument(this.token));
       this.failure = null;
       if (first) {
-        this.events.ready();
+        this.emit({ type: "ready" });
       }
     } catch (error) {
       showLocale(pickLocale(this.token));
       this.failure = error;
-      this.events.error(codeOf(error));
+      this.emit({ type: "error", code: codeOf(error) });
     }
   }
 
@@ -92,11 +93,14 @@ export class PortalState {
     this.data = data;
     showLocale(pickLocale(this.token, data.locale ?? form?.locale));
     this.draft?.stop();
-    this.draft = form ? this.newDraft() : null;
+    this.draft = form ? this.newDraft(data) : null;
   }
 
-  private newDraft(): Draft {
+  private newDraft({ form, me, answers, draft }: SignData): Draft {
+    const role = me.role_id ?? "";
     return new Draft({
+      // Answers typed in this tab that have not reached the server yet are not counted as saved
+      stored: draftValues(form!, role, { ...answers, ...initialValues(form!, role, draft) }),
       collect: () => draftValues(this.data!.form!, this.data!.me.role_id ?? "", this.answers),
       send: (values, leaving) => saveDraft(this.token, values, leaving),
       // Only an answer that closes the document for this signer changes the screen
@@ -116,16 +120,16 @@ export class PortalState {
   signed(receipt: Receipt): void {
     this.draft?.stop();
     this.close(this.data!.state, "signed", { signed_at: receipt.signed_at });
-    this.events.signed();
+    this.emit({ type: "signed" });
     if (receipt.completed) {
-      this.events.completed();
+      this.emit({ type: "completed" });
     }
   }
 
   declined(): void {
     this.draft?.stop();
     this.close("declined", "declined", { declined_at: new SvelteDate().toISOString() });
-    this.events.declined();
+    this.emit({ type: "declined" });
   }
 
   /** What the server has just done, without asking it again */

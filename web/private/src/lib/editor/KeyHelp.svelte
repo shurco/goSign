@@ -1,6 +1,7 @@
 <!-- The list of keys, opened with "?" -->
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
+  import { openModal } from "./dialog";
   import Button from "@/ui/Button.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -19,14 +20,9 @@
     ["Esc", "escape"],
     ["?", "help"]
   ];
-
-  function open(dialog: HTMLDialogElement) {
-    dialog.showModal();
-    return () => dialog.close();
-  }
 </script>
 
-<dialog class="ui" {@attach open} {onclose} aria-label={t("layout.keys.title")}>
+<dialog class="ui" {@attach openModal} {onclose} aria-label={t("layout.keys.title")}>
   <h2>{t("layout.keys.title")}</h2>
   <dl>
     {#each KEYS as [keys, what] (what)}

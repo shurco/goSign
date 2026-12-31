@@ -3,7 +3,9 @@ import type { Form } from "./form";
 
 export const ROLE_TONES = ["red", "lilac", "yellow", "mint"] as const;
 
-export function roleTone(form: Form, roleId: string): (typeof ROLE_TONES)[number] {
+export type RoleTone = (typeof ROLE_TONES)[number];
+
+export function roleTone(form: Pick<Form, "roles">, roleId: string): RoleTone {
   const index = form.roles.findIndex((role) => role.id === roleId);
   return ROLE_TONES[Math.max(index, 0) % ROLE_TONES.length];
 }

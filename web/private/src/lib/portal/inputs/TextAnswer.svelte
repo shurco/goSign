@@ -1,11 +1,11 @@
 <!-- Text, phone, number and date. -->
 <script lang="ts">
   import type { Field } from "@/editor/form";
+  import { formatDate } from "@/editor/print";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import TextField from "@/ui/Field.svelte";
   import { dateIn } from "../answers";
-  import { formatDate } from "../format";
   import { keyboardFor } from "./keyboard";
 
   let { field, label, value, onvalue }: { field: Field; label: string; value: unknown; onvalue: (v: string) => void } =

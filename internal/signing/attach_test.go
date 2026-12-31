@@ -240,3 +240,31 @@ func TestSend_FilePlaceTooSmall(t *testing.T) {
 		t.Errorf("fields = %q, want a text for the field", fields)
 	}
 }
+
+// Nothing more is uploaded by one who has signed, and by nobody after the deadline.
+func TestSignFile_Late(t *testing.T) {
+	f := newFiling(t)
+	stored := f.attached("ann")
+	ok(t, f.complete("ann", map[string]any{"file_id": stored.ID}))
+	_, err := f.attach("ann", "file-ann", "scan.pdf", pdfBytes)
+	wantRefusal(t, err, 409, webutil.CodeAlreadySigned)
+
+	in := f.input("ann", "bob")
+	deadline := f.now.Add(time.Hour)
+	in.TemplateID, in.Form, in.ExpiresAt = "", fileForm(f.page, 0.9, 0.2, "ann", "bob"), &deadline
+	f.doc = f.send(f.create(in).ID)
+	f.now = deadline
+	_, err = f.attach("ann", "file-ann", "scan.pdf", pdfBytes)
+	wantRefusal(t, err, 410, webutil.CodeExpired)
+}
+
+// The way of the first signature of the role that says it.
+func TestMethodOf(t *testing.T) {
+	form := docform.Form{Fields: []docform.Field{{ID: "other", RoleID: "bob"}, {ID: "first", RoleID: "ann"}, {ID: "second", RoleID: "ann"}}}
+	values := map[string]any{
+		"other" + docform.MethodSuffix: docform.MethodUpload, "second" + docform.MethodSuffix: docform.MethodTyped,
+	}
+	if got := methodOf(form, "ann", values); got != docform.MethodTyped {
+		t.Errorf("methodOf = %q, want %q", got, docform.MethodTyped)
+	}
+}

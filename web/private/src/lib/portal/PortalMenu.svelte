@@ -45,11 +45,12 @@
     <Button kind="link" onclick={() => history.back()}>{t("common.close")}</Button>
   </header>
   <nav aria-label={t("portal.menu.title")}>
-    {#if portal.data?.pages?.length}
-      <Button kind="link" onclick={read}>{t("portal.document.read")}</Button>
-    {/if}
-    <DraftLink {portal} />
+    <!-- After signing or declining the ending covers the document, and the server refuses its draft -->
     {#if open}
+      {#if portal.data?.pages?.length}
+        <Button kind="link" onclick={read}>{t("portal.document.read")}</Button>
+      {/if}
+      <DraftLink {portal} />
       <Button kind="link" onclick={decline}>{t("portal.menu.decline")}</Button>
     {/if}
     <label for={id}>{t("portal.menu.language")}</label>

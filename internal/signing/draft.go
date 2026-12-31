@@ -171,6 +171,12 @@ func (s *Service) newDraft(ctx context.Context, orgID string, in CreateInput) (*
 	if (in.TemplateID == "") == (in.Form == nil) {
 		return fail(fiber.NewError(fiber.StatusBadRequest, "A document needs a template or a form, and not both"))
 	}
+	// A form of the document itself has the limits of the form of a template.
+	if in.Form != nil {
+		if problems := in.Form.CheckLimits(); len(problems) > 0 {
+			return fail(fieldsInvalid("The document cannot be saved", docform.ByField(problems)))
+		}
+	}
 	signers, err := newSigners(in.Signers)
 	if err != nil {
 		return fail(err)

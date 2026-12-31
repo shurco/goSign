@@ -33,11 +33,10 @@ const (
 // @Router /v1/sign/{token}/document [get]
 func (h *SignHandler) Document(c fiber.Ctx) error {
 	token := c.Params("token")
-	leave, ok := h.signers.enter(token)
-	if !ok {
+	if _, running := h.signers.LoadOrStore(token, nil); running {
 		return busy(c)
 	}
-	defer leave()
+	defer h.signers.Delete(token)
 	// Only a signer whose turn it is takes a place.
 	if _, err := h.service.Unsigned(c.Context(), token); err != nil {
 		return err

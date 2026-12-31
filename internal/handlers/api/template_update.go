@@ -16,8 +16,16 @@ import (
 const (
 	maxTemplateName = 255     // characters, the column
 	maxCategory     = 100     // characters, the column
-	maxTemplateBody = 4 << 20 // bytes of an update, before it is read as JSON. 500 fields take far less.
+	maxFormBody     = 4 << 20 // bytes of a request with a form. 500 fields take far less.
 )
+
+// checkFormBody refuses a request that may have a form and is too large, before it is read as JSON.
+func checkFormBody(c fiber.Ctx) error {
+	if len(c.Body()) > maxFormBody { // the size is the one after decompression
+		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 4 MB")
+	}
+	return nil
+}
 
 // templateChange is the body of an update. A key that is not there stays nil and changes nothing.
 type templateChange struct {
@@ -96,11 +104,10 @@ func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	body := c.Body() // the size is the one after decompression
-	if len(body) > maxTemplateBody {
-		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 4 MB")
+	if err := checkFormBody(c); err != nil {
+		return err
 	}
-	change, categoryGiven, err := readTemplateChange(body)
+	change, categoryGiven, err := readTemplateChange(c.Body())
 	if err != nil {
 		return err
 	}
