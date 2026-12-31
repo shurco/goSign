@@ -19,11 +19,13 @@
     downloadLabel?: string;
     /** False where the links have a window of their own */
     links?: boolean;
+    /** The server would refuse a reminder now */
+    tooSoon?: boolean;
     /** The list has to be read again */
     onchange: () => void;
   }
 
-  let { doc, kind = "small", signLabel, downloadLabel, links = true, onchange }: Props = $props();
+  let { doc, kind = "small", signLabel, downloadLabel, links = true, tooSoon = false, onchange }: Props = $props();
 
   const currentUser = useCurrentUser();
   const action = $derived(documentAction(doc, currentUser.canCreate));
@@ -95,7 +97,9 @@
 {#if action === "sign"}
   <Button {kind} busy={running === "sign"} onclick={act}>{signLabel ?? t("docs.sign")}</Button>
 {:else if action === "remind"}
-  <Button {kind} disabled={reminded} onclick={act}>{reminded ? t("docs.reminded") : t("docs.remind")}</Button>
+  <Button {kind} disabled={reminded || tooSoon} onclick={act}>
+    {reminded ? t("docs.reminded") : t("docs.remind")}
+  </Button>
   {#if links}
     <Button {kind} busy={running === "links"} onclick={() => run("links", () => copyLinks(doc))}>
       {t("docs.links")}

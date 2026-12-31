@@ -172,7 +172,14 @@
         {#if remindAt}
           <p class="small">{t("history.remindAfter", { time: formatMoment(remindAt.toISOString()) })}</p>
         {/if}
-        <DetailActions {doc} {item} journal={journal.items} canWrite={currentUser.canCreate} onchange={load} />
+        <DetailActions
+          {doc}
+          {item}
+          journal={journal.items}
+          canWrite={currentUser.canCreate}
+          tooSoon={!!remindAt}
+          onchange={load}
+        />
       </div>
     {/if}
   {/if}
