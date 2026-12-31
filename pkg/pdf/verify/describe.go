@@ -194,7 +194,11 @@ func (s *Signature) describe(c *certificate, name string) {
 	subject, issuer := c.TBS.Subject.FullBytes, c.TBS.Issuer.FullBytes
 	s.Signer = cmp.Or(nameOf(subject, commonName), nameOf(subject, organization))
 	s.Issuer = cmp.Or(nameOf(issuer, commonName), nameOf(issuer, organization))
-	s.Name = cmp.Or(clean(name), strings.TrimSpace(nameOf(subject, surname)+" "+nameOf(subject, givenName)))
+	family, given := nameOf(subject, surname), nameOf(subject, givenName)
+	person, written := strings.TrimSpace(family+" "+given), clean(name)
+	s.Name = cmp.Or(written, person)
+	names := []string{nameOf(subject, commonName), person, strings.TrimSpace(given + " " + family)}
+	s.NameInCertificate = written == "" || slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(written, n) })
 	s.Organization, s.Country = nameOf(subject, organization), nameOf(subject, countryName)
 	if c.TBS.Serial.BitLen() <= maxSerial {
 		s.SerialNumber = strings.ToUpper(c.TBS.Serial.Text(16))

@@ -776,6 +776,7 @@
     "country": "Country",
     "serialNumber": "Certificate serial number",
     "notChecked": "Taken from the file and not checked.",
+    "ownName": "Name written by whoever signed. The certificate does not confirm it.",
     "trustedTime": "Time confirmed by a time service",
     "claimedTime": "Time claimed by the signer",
     "level": "Level",

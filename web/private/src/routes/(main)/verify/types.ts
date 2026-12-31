@@ -8,6 +8,7 @@ export interface FileSignature {
   level: string; // B-B, B-T, timestamp for a time stamp of the document, or empty
   issued_here: boolean;
   name: string; // the /Name of the signature, else the person of the certificate
+  name_in_certificate: boolean; // else name is only what whoever signed wrote
   signer: string; // the holder of the certificate
   organization: string;
   country: string;
