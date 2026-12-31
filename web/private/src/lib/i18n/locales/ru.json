@@ -1084,6 +1084,23 @@
     "pageNotLoaded": "Страница {number} не загрузилась",
     "pageRemoved": "Страница удалена, полей: {count}",
     "bringBack": "Вернуть",
-    "fieldSpoken": "{name}, {type}, заполняет {signer}, страница {page}"
+    "fieldSpoken": "{name}, {type}, заполняет {signer}, страница {page}",
+    "placed": "Поле поставлено: {name}",
+    "removed": "Удалено полей: {count}",
+    "armed": "{type}: щёлкните или нарисуйте рамку",
+    "fieldBar": "Выбранное поле",
+    "whoFills": "Кто заполняет",
+    "fieldType": "Тип поля",
+    "fieldName": "Имя поля",
+    "settings": "Настройки",
+    "duplicate": "Копия",
+    "fieldsSelected": {
+      "one": "{count} поле",
+      "few": "{count} поля",
+      "many": "{count} полей",
+      "other": "{count} поля"
+    },
+    "removeTitle": "Удалить поле?",
+    "removeDependents": "От него зависят поля: {count}. Их условия будут сняты."
   }
 }

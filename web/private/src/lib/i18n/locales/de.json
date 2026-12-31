@@ -1060,6 +1060,21 @@
     "pageNotLoaded": "Seite {number} wurde nicht geladen",
     "pageRemoved": "Seite gelöscht, Felder: {count}",
     "bringBack": "Wiederherstellen",
-    "fieldSpoken": "{name}, {type}, ausgefüllt von {signer}, Seite {page}"
+    "fieldSpoken": "{name}, {type}, ausgefüllt von {signer}, Seite {page}",
+    "placed": "Feld hinzugefügt: {name}",
+    "removed": "Gelöschte Felder: {count}",
+    "armed": "{type}: klicken oder einen Rahmen ziehen",
+    "fieldBar": "Ausgewähltes Feld",
+    "whoFills": "Wer füllt aus",
+    "fieldType": "Feldtyp",
+    "fieldName": "Feldname",
+    "settings": "Einstellungen",
+    "duplicate": "Duplizieren",
+    "fieldsSelected": {
+      "one": "{count} Feld",
+      "other": "{count} Felder"
+    },
+    "removeTitle": "Feld löschen?",
+    "removeDependents": "Davon abhängige Felder: {count}. Ihre Bedingungen werden entfernt."
   }
 }

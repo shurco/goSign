@@ -1072,6 +1072,21 @@
     "pageNotLoaded": "A página {number} não carregou",
     "pageRemoved": "Página excluída, campos: {count}",
     "bringBack": "Restaurar",
-    "fieldSpoken": "{name}, {type}, preenchido por {signer}, página {page}"
+    "fieldSpoken": "{name}, {type}, preenchido por {signer}, página {page}",
+    "placed": "Campo adicionado: {name}",
+    "removed": "Campos excluídos: {count}",
+    "armed": "{type}: clique ou desenhe um quadro",
+    "fieldBar": "Campo selecionado",
+    "whoFills": "Quem preenche",
+    "fieldType": "Tipo de campo",
+    "fieldName": "Nome do campo",
+    "settings": "Configurações",
+    "duplicate": "Duplicar",
+    "fieldsSelected": {
+      "one": "{count} campo",
+      "other": "{count} campos"
+    },
+    "removeTitle": "Excluir o campo?",
+    "removeDependents": "Campos que dependem dele: {count}. As condições deles serão removidas."
   }
 }

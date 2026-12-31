@@ -1060,6 +1060,21 @@
     "pageNotLoaded": "Page {number} did not load",
     "pageRemoved": "Page deleted, fields: {count}",
     "bringBack": "Bring back",
-    "fieldSpoken": "{name}, {type}, filled in by {signer}, page {page}"
+    "fieldSpoken": "{name}, {type}, filled in by {signer}, page {page}",
+    "placed": "Field added: {name}",
+    "removed": "Fields deleted: {count}",
+    "armed": "{type}: click or draw a frame",
+    "fieldBar": "Selected field",
+    "whoFills": "Who fills it in",
+    "fieldType": "Field type",
+    "fieldName": "Field name",
+    "settings": "Settings",
+    "duplicate": "Duplicate",
+    "fieldsSelected": {
+      "one": "{count} field",
+      "other": "{count} fields"
+    },
+    "removeTitle": "Delete the field?",
+    "removeDependents": "Fields that depend on it: {count}. Their conditions will be removed."
   }
 }

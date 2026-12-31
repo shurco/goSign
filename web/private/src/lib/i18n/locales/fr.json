@@ -1072,6 +1072,21 @@
     "pageNotLoaded": "La page {number} n’a pas été chargée",
     "pageRemoved": "Page supprimée, champs : {count}",
     "bringBack": "Rétablir",
-    "fieldSpoken": "{name}, {type}, rempli par {signer}, page {page}"
+    "fieldSpoken": "{name}, {type}, rempli par {signer}, page {page}",
+    "placed": "Champ ajouté : {name}",
+    "removed": "Champs supprimés : {count}",
+    "armed": "{type} : cliquez ou tracez un cadre",
+    "fieldBar": "Champ sélectionné",
+    "whoFills": "Qui remplit",
+    "fieldType": "Type de champ",
+    "fieldName": "Nom du champ",
+    "settings": "Réglages",
+    "duplicate": "Dupliquer",
+    "fieldsSelected": {
+      "one": "{count} champ",
+      "other": "{count} champs"
+    },
+    "removeTitle": "Supprimer le champ ?",
+    "removeDependents": "Champs qui en dépendent : {count}. Leurs conditions seront supprimées."
   }
 }
