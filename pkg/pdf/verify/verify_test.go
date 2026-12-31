@@ -95,6 +95,23 @@ func TestVerify_PageCountDiffers(t *testing.T) {
 	}
 }
 
+// A page of which nothing is visible changes nothing about the signature. Only a file that is taken in may not have one.
+func TestVerify_InvisiblePage(t *testing.T) {
+	a := newAuthority(t)
+	file := testpdf.Build(
+		testpdf.Page{W: 612, H: 792, Content: testpdf.Line(72, 700, "Contract")},
+		testpdf.Page{W: 612, H: 792, Crop: [4]float64{612, 0, 700, 792}},
+	)
+	for want, file := range map[Status][]byte{
+		StatusUnsigned: file,
+		StatusValid:    seal(t, file, a.issue("Alice", nil)),
+	} {
+		if report := mustCheck(t, file, a.options(t)); report.Status != want || report.Pages != 2 {
+			t.Errorf("%+v, want %s and 2 pages", report, want)
+		}
+	}
+}
+
 // The library would take gigabytes for these files, and none of them needs a sign-in.
 func TestVerify_Bombs(t *testing.T) {
 	o := Options{Engine: testpdf.Engine(t), Now: time.Now()}

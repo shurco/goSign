@@ -28,20 +28,24 @@ func (d *Doc) Flatten() (*Doc, error) {
 		return nil, err
 	}
 	for page := range flat.pages {
-		if err := flat.flattenPage(page); err != nil {
+		if err := flat.keepBox(d, page); err != nil {
 			return nil, err
 		}
-		if err := flat.keepBox(d, page); err != nil {
+		if err := flat.flattenPage(page); err != nil {
 			return nil, err
 		}
 	}
 	return flat, nil
 }
 
-// keepBox gives a copied page the visible part of the original, which check has compared with the limit. PDFium loses
-// it twice: it copies a page without a MediaBox with the CropBox as the MediaBox, and to flatten a page it makes the
-// CropBox the MediaBox. A CropBox can have any size, a viewer shows only what is inside the MediaBox.
+// keepBox gives a copied page the visible part of the original, which check has compared with the limit. PDFium would
+// lose it: it copies a page without a MediaBox with the CropBox as the MediaBox. To flatten a page, it makes the
+// CropBox the MediaBox and cuts off the annotations outside of it, and for an empty CropBox it takes letter size.
+// So both boxes are set before that. A CropBox can have any size, a viewer shows only what is inside the MediaBox.
 func (d *Doc) keepBox(from *Doc, page int) error {
+	if _, err := from.visibleSize(page); err != nil {
+		return err
+	}
 	seen, err := d.pdfium.FPDF_GetPageBoundingBox(&requests.FPDF_GetPageBoundingBox{Page: from.page(page)})
 	if err != nil {
 		return damaged("read the box of a page", err)
@@ -59,6 +63,16 @@ func (d *Doc) keepBox(from *Doc, page int) error {
 		return damaged("set the box of a page", err)
 	}
 	return nil
+}
+
+// visibleSize is the size of a page for a new file. A page of which nothing is visible is refused: PDFium would write
+// a blank page of letter size in its place. To open such a file is no error, so that its signatures can be checked.
+func (d *Doc) visibleSize(page int) (Size, error) {
+	size, err := d.Size(page)
+	if err == nil && min(size.W, size.H) <= 0 {
+		err = damaged("read the size of a page", errors.New("nothing of the page is visible"))
+	}
+	return size, err
 }
 
 func (d *Doc) flattenPage(page int) error {
@@ -96,7 +110,7 @@ func (d *Doc) showOrHide(a annotation) error {
 // The page is made in a file of its own and copied from there: to write the content of a page, PDFium goes
 // through all objects of the file, and with 500 pages that takes most of a minute.
 func (d *Doc) AddPage(from *Doc, page int, over ...*Doc) error {
-	size, err := from.Size(page)
+	size, err := from.visibleSize(page)
 	if err != nil {
 		return err
 	}
