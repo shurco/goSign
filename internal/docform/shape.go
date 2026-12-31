@@ -90,29 +90,10 @@ func (f Form) CheckShape() []Problem {
 		pages[page.ID] = true
 	}
 
-	fields := make(map[string]Field, len(f.Fields))
-	for _, field := range f.Fields {
-		if _, repeated := fields[field.ID]; repeated && field.ID != "" {
-			problems.add(field.problem(ProblemRepeatedField, "repeats the id of another field"))
-		}
-		fields[field.ID] = field
-	}
-	deps := dependencies(fields)
-	for _, field := range f.Fields {
-		if field.ID == "" {
-			problems.add(field.problem(ProblemNoID, "has no id"))
-		}
-		if !slices.Contains(types, field.Type) {
-			problems.add(field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
-		}
-		if !roles[field.RoleID] {
-			problems.add(field.problem(ProblemUnknownRole, "belongs to no signer"))
-		}
+	f.checkFields(nil, &problems, func(field Field) {
 		field.checkPlaces(pages, &problems)
 		field.checkRegexp(&problems)
-		field.checkWords(&problems)
-		checkRules(field, fields, deps, nil, &problems)
-	}
+	})
 	return problems
 }
 
