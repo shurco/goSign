@@ -20,6 +20,11 @@
         }).format(new Date(data.expires_at))
       : ""
   );
+
+  function read(): void {
+    portal.open();
+    portal.go({ step: "intro", over: "document" });
+  }
 </script>
 
 <Screen tone="red" {sender} {menu}>
@@ -31,6 +36,9 @@
     {#if deadline}{t("portal.intro.deadline", { date: deadline })}{/if}
   </p>
   <InkLine steps={signerLine(data.signers ?? [], t("portal.you"))} size="band" />
+  {#if data.pages?.length}
+    <p><Button kind="link" onclick={read}>{t("portal.intro.read")}</Button></p>
+  {/if}
   {#snippet footer()}
     <p class="kept">{t("portal.intro.kept")}</p>
     <Button onclick={() => portal.start()}>{t("portal.intro.start")}</Button>

@@ -1163,12 +1163,68 @@
       },
       "deadline": "Scadenza: {date}.",
       "kept": "Conserviamo ora, indirizzo IP e dispositivo. Compariranno nel certificato di firma.",
-      "start": "Inizia"
+      "start": "Inizia",
+      "read": "Leggi tutto il documento"
     },
     "menu": {
       "open": "Menu",
       "title": "Menu",
       "language": "Lingua"
+    },
+    "yes": "Sì",
+    "no": "No",
+    "document": {
+      "read": "Leggi il documento",
+      "download": "Scarica la bozza",
+      "page": "Pagina {n} di {total}",
+      "done": "Ho capito"
+    },
+    "number": {
+      "min": "da {min}",
+      "max": "fino a {max}",
+      "step": "passo {step}",
+      "sign": "Più o meno"
+    },
+    "choice": {
+      "search": "Cerca",
+      "agree": "Sì, accetto."
+    },
+    "file": {
+      "choose": "Scegli un file",
+      "choosePicture": "Scegli un’immagine",
+      "replace": "Sostituisci",
+      "sending": "Caricamento",
+      "tooLarge": "Il file supera i 10 MB",
+      "unreadable": "Impossibile leggere questa immagine. La salvi come JPEG o PNG e la scelga di nuovo."
+    },
+    "errors": {
+      "required": "Risponda a questa domanda",
+      "signature": "Aggiunga la sua firma",
+      "agree": "Spunti la casella per accettare",
+      "choose": "Scelga una risposta",
+      "attach": "Alleghi un file",
+      "invalid": "Controlli la risposta",
+      "format": "La risposta non ha il formato corretto",
+      "number": "Inserisca un numero",
+      "min": "Il numero minimo è {min}",
+      "max": "Il numero massimo è {max}",
+      "date": "Indichi una data",
+      "pictureLarge": "L’immagine supera 1 MB",
+      "minLength": {
+        "one": "Inserisca almeno {count} carattere",
+        "many": "Inserisca almeno {count} caratteri",
+        "other": "Inserisca almeno {count} caratteri"
+      },
+      "maxLength": {
+        "one": "Non più di {count} carattere",
+        "many": "Non più di {count} caratteri",
+        "other": "Non più di {count} caratteri"
+      },
+      "cells": {
+        "one": "Compili {count} casella",
+        "many": "Compili tutte le {count} caselle",
+        "other": "Compili tutte le {count} caselle"
+      }
     }
   }
 }

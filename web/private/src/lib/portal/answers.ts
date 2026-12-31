@@ -60,3 +60,30 @@ export function draftValues(form: Form, roleId: string, answers: Answers): Answe
   const kept = fillable(form, roleId, answers).filter((field) => !isSignature(field.type));
   return Object.fromEntries(kept.map((field) => [field.id, answers[field.id]]));
 }
+
+const decimal = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+/** A comma and a point are the same. NaN if the text is not a number. */
+export function numberFrom(value: unknown): number {
+  const text = String(value).trim().replace(",", ".");
+  return decimal.test(text) ? Number(text) : NaN;
+}
+
+/** Whether the value fills a required field, as the server counts it. */
+export function isAnswer(value: unknown): boolean {
+  if (value === null || value === undefined || value === false) {
+    return false;
+  }
+  return Array.isArray(value) ? value.length > 0 : typeof value !== "string" || value.trim() !== "";
+}
+
+/** The values to sign: nothing hidden, and numbers written as the server reads them. */
+export function sendValues(form: Form, roleId: string, answers: Answers): Answers {
+  return Object.fromEntries(
+    fillable(form, roleId, answers).map((field) => {
+      const value = answers[field.id];
+      const number = field.type === "number" && isAnswer(value);
+      return [field.id, number ? String(value).trim().replace(",", ".") : value];
+    })
+  );
+}

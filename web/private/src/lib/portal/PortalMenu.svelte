@@ -1,14 +1,23 @@
 <!-- The menu of the signer: the document, the refusal and the language. -->
 <script lang="ts">
+  import { replaceState } from "$app/navigation";
+  import { page } from "$app/state";
   import { getLocale, showLocale, SUPPORTED_LOCALES, t, type Locale } from "@/i18n/index.svelte";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
+  import DraftLink from "./DraftLink.svelte";
   import { keepLocale } from "./locale";
   import type { PortalState } from "./state.svelte";
 
   let { portal, sender }: { portal: PortalState; sender: string } = $props();
 
   const id = $props.id();
+
+  /** The menu is an entry of the history: what it opens takes its place */
+  function read(): void {
+    portal.open();
+    replaceState("", { portal: { ...page.state.portal!, over: "document" } });
+  }
 
   function choose(event: Event & { currentTarget: HTMLSelectElement }): void {
     const locale = event.currentTarget.value as Locale;
@@ -23,6 +32,10 @@
     <Button kind="link" onclick={() => history.back()}>{t("common.close")}</Button>
   </header>
   <nav aria-label={t("portal.menu.title")}>
+    {#if portal.data?.pages?.length}
+      <Button kind="link" onclick={read}>{t("portal.document.read")}</Button>
+    {/if}
+    <DraftLink {portal} />
     <label for={id}>{t("portal.menu.language")}</label>
     <select {id} value={getLocale()} onchange={choose}>
       {#each Object.entries(SUPPORTED_LOCALES) as [value, name] (value)}
