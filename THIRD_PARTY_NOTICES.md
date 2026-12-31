@@ -81,7 +81,9 @@ parameters, with the two calls in `verify.go`, and tells with `Algorithms` which
 check; `pss.go` checks RSASSA-PSS signatures; `brainpool.go` reads certificates with brainpool
 keys, for `pkcs7.go` and for others with `ParseCertificate`, and reads no more than 64
 certificates of a message, where the original reads any number; `ber.go` exports `BER2DER`; and
-`ber.go` reads no more than 32 levels of nesting, where the original reads 500.
+`ber.go` reads no more than 32 levels of nesting, where the original reads 500. It also leaves out
+what goSign does not use: encryption and decryption of CMS (with DES), so `Parse` reads signed data
+only, and the tests of those parts and against other programs.
 
 ## Tabler Icons
 
