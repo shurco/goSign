@@ -3,6 +3,7 @@ package verify
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"regexp"
 
 	"github.com/digitorus/pdf"
@@ -16,23 +17,26 @@ const (
 	maxReferences = 1_000_000 // highest number of an object: the library makes 32 bytes for each
 	maxSignatures = 50        // each one hashes the file again
 	maxRevisions  = 100
+	// Of all signatures and time stamps: the library builds a chain for each one of a signature.
+	maxDocumentCertificates = 128
 )
 
 // source is a file in memory. What the library reads from it goes through a meter. That stops when the
 // time is over, because the library knows no context, or when the file asks for too much. What the
 // library returns after that is not a result.
 type source struct {
-	ctx      context.Context
-	data     []byte
-	refused  bool
-	left     int                 // of maxParsed
-	readers  map[int]*pdf.Reader // of the revisions, by their end
-	packed   map[int]int         // the weight of the objects in a stream, by the place of its dictionary
-	unpacked int                 // bytes of all these streams
-	inflated int64               // bytes of all streams, which nothing keeps
-	looks    map[int]engine.Look // of the pages as they are now
-	whole    *whole
-	unsound  error // why there is no whole
+	ctx          context.Context
+	data         []byte
+	refused      bool
+	left         int                 // of maxParsed
+	certificates int                 // of the signatures that the library got
+	readers      map[int]*pdf.Reader // of the revisions, by their end
+	packed       map[int]int         // the weight of the objects in a stream, by the place of its dictionary
+	unpacked     int                 // bytes of all these streams
+	inflated     int64               // bytes of all streams, which nothing keeps
+	looks        map[int]engine.Look // of the pages as they are now
+	whole        *whole
+	unsound      error // why there is no whole
 }
 
 func newSource(ctx context.Context, data []byte) *source {
@@ -99,20 +103,24 @@ func isSignature(v pdf.Value) bool {
 // lost are the signatures that the form of the file no longer has: a later revision removed them, or
 // they are only in the permissions of the catalog. Without them such a file would look unsigned.
 func (s *source) lost(current *pdf.Reader, present []pdf.Value, check func(pdf.Value) Signature) ([]Signature, error) {
+	// A signature without its range is not the one with it: a later revision can have taken the range away.
+	identity := func(signature pdf.Value) string {
+		return fmt.Sprint(hasRange(signature), signature.Key("Contents").RawString())
+	}
 	known := map[string]bool{}
 	for _, signature := range present {
-		known[signature.Key("Contents").RawString()] = true
+		known[identity(signature)] = true
 	}
 	var found []Signature
 	add := func(signature pdf.Value) error {
-		contents := signature.Key("Contents").RawString()
-		if known[contents] {
+		id := identity(signature)
+		if known[id] {
 			return nil
 		}
 		if len(known) == maxSignatures {
 			return ErrTooLarge
 		}
-		known[contents] = true
+		known[id] = true
 		found = append(found, check(signature))
 		return nil
 	}

@@ -1,23 +1,30 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SUPPORTED_LOCALES, messages, t } from "@/i18n/index.svelte";
+import { SUPPORTED_LOCALES, d, messages, t } from "@/i18n/index.svelte";
 import Verify from "../+page.svelte";
 import type { FileSignature, FileStatus } from "../types";
 
 const state = vi.hoisted(() => ({ page: { url: new URL("http://localhost/verify") } }));
 vi.mock("$app/state", () => state);
 
-const STATUSES: FileStatus[] = ["unsigned", "modified", "revoked", "untrusted", "unconfirmed", "valid"];
+const STATUSES: FileStatus[] = ["unsigned", "modified", "revoked", "unverified", "untrusted", "unconfirmed", "valid"];
 const DOCUMENT_STATES = ["sent", "completed", "declined", "expired", "voided"];
 
 const signature: FileSignature = {
+  integrity: "passed",
   trust: "passed",
   level: "B-T",
   issued_here: false,
+  name: "",
+  name_in_certificate: true,
   signer: "Acme Ltd",
+  organization: "",
+  country: "",
+  serial_number: "",
   issuer: "Test authority",
   signed_at: "2026-12-30T10:00:00Z",
   timestamp_at: null,
+  expired_at: null,
   added_to_page: 0
 };
 
@@ -79,7 +86,13 @@ it.each(Object.keys(SUPPORTED_LOCALES))("has the texts of every status in %s", (
   for (const state of DOCUMENT_STATES) {
     expect(verify.state[state], state).toBeTruthy();
   }
+  for (const key of ["holder", "organization", "country", "serialNumber", "notChecked", "ownName"]) {
+    expect(verify[key], key).toBeTruthy();
+  }
   expect(verify.addedToPage).toContain("{page}");
+  expect(verify.expired).toContain("{date}");
+  expect(verify.status.expired).toBeTruthy();
+  expect(verify.status.expiredHint).toBeTruthy();
   expect(verify.addedLater).toBeTruthy();
   expect(verify.otherPrograms).toBeTruthy();
 });
@@ -102,11 +115,105 @@ describe("a file", () => {
     expect(text()).not.toContain(t("verify.trustedTime"));
   });
 
+  it("shows who signed, next to the holder of the certificate", async () => {
+    await check("valid", [
+      { ...signature, name: "Jan Testowy", organization: "Test ministry", country: "PL", serial_number: "0AF3" }
+    ]);
+
+    expect(document.querySelector("li")!.textContent).toMatch(/^\s*Jan Testowy/);
+    for (const part of ["Acme Ltd", "Test ministry", "PL", "0AF3"]) {
+      expect(text()).toContain(part);
+    }
+    for (const key of ["holder", "organization", "country", "serialNumber"]) {
+      expect(text()).toContain(t(`verify.${key}`));
+    }
+  });
+
+  it.each(["", "Acme Ltd"])("names the holder of the certificate once, /Name %o", async (name) => {
+    await check("valid", [{ ...signature, name }]);
+
+    expect(text().split("Acme Ltd")).toHaveLength(2);
+    for (const key of ["holder", "organization", "country", "serialNumber"]) {
+      expect(text()).not.toContain(t(`verify.${key}`));
+    }
+  });
+
+  it.each([
+    ["passed", false],
+    ["failed", true],
+    ["unknown", true]
+  ] as const)("says that the data is not checked: integrity %s, %s", async (integrity, told) => {
+    await check("valid", [{ ...signature, integrity, name: "Jan Testowy" }]);
+
+    expect(text().includes(t("verify.notChecked"))).toBe(told);
+  });
+
+  it.each([
+    ["passed", false, true],
+    ["passed", true, false],
+    ["unknown", false, false]
+  ] as const)("says who wrote the name: integrity %s, in the certificate %s, %s", async (integrity, known, told) => {
+    await check("valid", [{ ...signature, integrity, name: "The President", name_in_certificate: known }]);
+
+    expect(text().includes(t("verify.ownName"))).toBe(told);
+  });
+
+  it.each(["Acme Ltd", ""])("keeps the holder line beside a written name, holder %o", async (signer) => {
+    await check("valid", [{ ...signature, signer, name: "Acme Ltd", name_in_certificate: false }]);
+
+    expect(text()).toContain(t("verify.holder"));
+  });
+
+  it("warns that a signature could not be checked", async () => {
+    await check("unverified", [{ ...signature, integrity: "unknown", trust: "unknown", level: "" }]);
+
+    const box = document.querySelector('[role="status"]')!;
+    expect(box.className).toContain("yellow");
+    expect(box.className).not.toContain("green");
+  });
+
   it("shows the time of the time service if there is one", async () => {
     await check("valid", [{ ...signature, timestamp_at: "2026-12-30T10:00:05Z" }]);
 
     expect(text()).toContain(t("verify.trustedTime"));
     expect(text()).not.toContain(t("verify.claimedTime"));
+  });
+
+  it("explains a certificate that has expired since", async () => {
+    const at = "2026-06-01T12:00:00Z";
+    await check("untrusted", [{ ...signature, trust: "failed", expired_at: at }]);
+
+    expect(text()).toContain(t("verify.expired", { date: d(at, "long") }));
+    expect(document.querySelector('[role="status"]')!.className).toContain("yellow");
+  });
+
+  const expired = { ...signature, trust: "failed", expired_at: "2026-06-01T12:00:00Z" } as const;
+  const stranger = { ...signature, trust: "failed" } as const;
+
+  it.each([
+    ["one expired", [expired], "expired"],
+    ["an expired one next to a trusted one", [signature, expired], "expired"],
+    ["an expired seal of this server", [{ ...expired, issued_here: true }], "expired"],
+    ["an expired one next to a stranger", [expired, stranger], "untrusted"]
+  ] as const)("says in the title why it is not trusted: %s", async (_, signatures, key) => {
+    await check("untrusted", [...signatures]);
+
+    const box = document.querySelector('[role="status"]')!;
+    expect(box.querySelector("strong")!.textContent).toBe(t(`verify.status.${key}`));
+    expect(box.querySelector("p")!.textContent).toBe(t(`verify.status.${key}Hint`));
+    expect(box.className).toContain("yellow");
+  });
+
+  it("keeps the title of a worse status", async () => {
+    await check("modified", [expired]);
+
+    expect(document.querySelector("strong")!.textContent).toBe(t("verify.status.modified"));
+  });
+
+  it("says nothing about expiry without it", async () => {
+    await check("untrusted", [{ ...signature, trust: "failed" }]);
+
+    expect(text()).not.toContain("expired");
   });
 
   it("warns about a signature that draws on a page", async () => {
@@ -131,7 +238,8 @@ describe("a file", () => {
     ["untrusted", null, true],
     ["untrusted", { status: "completed" }, false],
     ["modified", null, false],
-    ["unsigned", null, false]
+    ["unsigned", null, false],
+    ["unverified", null, false]
   ] as const)("tells about other programs: %s, document %o, %s", async (status, own, told) => {
     await check(status, [], own);
 

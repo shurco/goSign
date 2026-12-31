@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/hex"
 	"errors"
 	"math/big"
 	"slices"
@@ -77,6 +78,14 @@ func FuzzVerify(f *testing.F) {
 		}
 		f.Add(file)
 	}
+	// Signatures that nothing here can check: of a national algorithm, and without the range too.
+	hexOf := func(id asn1.ObjectIdentifier) []byte {
+		der, _ := asn1.Marshal(id)
+		return []byte(hex.EncodeToString(der))
+	}
+	national := bytes.ReplaceAll(sealed, hexOf(ecdsaWithSHA256), hexOf(sm2WithSM3))
+	f.Add(national)
+	f.Add(bytes.Replace(national, []byte("/ByteRange"), []byte("/ByteRangX"), 1))
 	for _, file := range testpdf.Seeds() {
 		f.Add(file)
 	}
