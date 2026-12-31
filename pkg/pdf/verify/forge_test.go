@@ -2,6 +2,7 @@ package verify
 
 import (
 	"bytes"
+	"cmp"
 	"crypto"
 	"crypto/sha256"
 	"encoding/asn1"
@@ -69,6 +70,7 @@ type field struct {
 	pages int    // that show the field, 1 without it
 	form  string // further entries of /AcroForm
 	more  string // further entries of the signature dictionary
+	room  int    // for /Contents, in hex digits; 12,000 without it
 }
 
 // signWith adds the field and its signature in one update. The field shows a red page.
@@ -88,7 +90,7 @@ func signWith(t *testing.T, file []byte, by signer, f field) []byte {
 	f.rect = strings.NewReplacer("ZERO", fmt.Sprint(zero), "WIDTH", fmt.Sprint(width), "HEIGHT", fmt.Sprint(height)).Replace(f.rect)
 	root := reader.Trailer().Key("Root")
 	old := root.Key("AcroForm").Key("Fields").Index(0).GetPtr().GetID()
-	const room = 12_000
+	room := cmp.Or(f.room, 12_000)
 	objects := map[uint32]string{
 		number: fmt.Sprintf("<< /Type /Annot /Subtype /Widget /FT /Sig /T (Cover) /F 4 /Rect %s /AP << /N %d 0 R >> /V %d 0 R >>", f.rect, look, signature),
 		look:   testpdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 612 792]", "1 0 0 rg 0 0 612 792 re f"),

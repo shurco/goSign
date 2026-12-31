@@ -75,9 +75,10 @@ Source: https://github.com/digitorus/pkcs7, version v0.0.0-20260914070511-d678ea
 text is in `third_party/pkcs7/LICENSE` and in `licenses/pkcs7.txt`.
 
 The copy is in `third_party/pkcs7/`, without the `.github` directory. It differs from the
-original in two points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
+original in three points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
 parameters, with the two calls in `verify.go`, and tells with `Algorithms` which ones it can
-check, and `ber.go` exports `BER2DER`.
+check; `ber.go` exports `BER2DER`; and `ber.go` reads no more than 32 levels of nesting, where
+the original reads 500.
 
 ## Tabler Icons
 

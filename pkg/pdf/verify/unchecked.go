@@ -41,7 +41,7 @@ var checkedFilters = []string{"adbe.pkcs7.detached", "ETSI.CAdES.detached", time
 
 // claimed describes a signature that the library did not verify, with what the file says about it.
 func (s *source) claimed(v pdf.Value) Signature {
-	result := Signature{Integrity: CheckFailed, Trust: CheckUnknown, Revocation: CheckUnknown}
+	result := unconfirmed()
 	m, ok := readSigner(v)
 	if !ok {
 		return result

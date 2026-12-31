@@ -20,8 +20,17 @@ const timestampFilter = "ETSI.RFC3161"
 
 const levelTimestamp = "timestamp"
 
+// unconfirmed is a signature of which nothing is confirmed.
+func unconfirmed() Signature {
+	return Signature{Integrity: CheckFailed, Trust: CheckUnknown, Revocation: CheckUnknown}
+}
+
 // signature checks everything but the coverage.
 func (s *source) signature(v pdf.Value, o Options) Signature {
+	// Before the parser of the library and ours: both copy a value at every level of its nesting.
+	if len(v.Key("Contents").RawString()) > maxCMS {
+		return unconfirmed()
+	}
 	if result, ok := s.verified(v, o); ok {
 		return result
 	}
@@ -31,7 +40,7 @@ func (s *source) signature(v pdf.Value, o Options) Signature {
 // verified checks a signature with the library. It is false if the library cannot confirm that the
 // signature belongs to the bytes that it covers.
 func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
-	result := Signature{Integrity: CheckFailed, Trust: CheckUnknown, Revocation: CheckUnknown}
+	result := unconfirmed()
 	end, err := covered(s.data, v)
 	if err != nil {
 		return result, false

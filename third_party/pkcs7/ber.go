@@ -6,10 +6,11 @@ import (
 )
 
 // maxNestingDepth bounds recursive descent into constructed BER/DER objects.
-// Legitimate PKCS#7/CMS structures do not nest anywhere close to this deep;
-// the limit exists purely as defense in depth against malformed or
-// adversarial input driving unbounded recursion.
-const maxNestingDepth = 500
+// Legitimate PKCS#7/CMS structures do not nest anywhere close to this deep, a
+// time stamp with its certificates included. Each level holds a copy of its
+// content while it is written, so the depth also bounds the memory: upstream
+// allows 500, which is gigabytes for a signature of some megabytes.
+const maxNestingDepth = 32
 
 type asn1Object interface {
 	EncodeTo(writer *bytes.Buffer) error
