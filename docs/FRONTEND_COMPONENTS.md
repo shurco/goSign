@@ -1,6 +1,6 @@
 # Frontend Component Architecture
 
-**Last Updated**: 2026-07-28
+**Last Updated**: 2026-12-31
 
 ## Overview
 
@@ -12,9 +12,8 @@ The goSign frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit
 web/private/src/lib/components/
 ├── ui/                    # 16 primitive UI components
 ├── common/                # 4 generic composite components
-├── field/                 # Field-specific components
+├── field/                 # Field inputs and constants of the send and signing pages
 ├── signing/               # Signing portal components
-├── template/              # Document template components
 ├── teams/                 # Organizations and members
 └── SvgIcon.svelte         # Inline SVG icon loader
 ```
@@ -97,18 +96,12 @@ Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes)
 
 - **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `canCreate`, `loadUserData`, `keep`.
 - **useConditions** - Conditional field logic evaluation (show/hide/require/disable). Covered by unit tests.
-- **ui** - Shared UI actions (dropdowns, click-outside, etc.).
+- **ui** - Shared UI actions (Escape, focus trap, portal).
 
 ## Domain Layer
 
 ### Field Components (`components/field/`)
 
-- **Field** - Individual field wrapper with drag-and-drop
-- **Type** - Field type selector
-- **Submitter** - Submitter assignment
-- **List** - Field list with grouping
-- **Contenteditable** - Inline text editing
-- **ConditionBuilder** - Visual editor for conditional field logic
 - **SigningModeSelector** - Signing mode (Parallel / Sequential) with i18n; optional `hideOrderList` to control order via parent
 - **inputs/** - Type-specific inputs (Cells, Date, File, Select, Signature, Text)
 
@@ -117,12 +110,9 @@ Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes)
 Components for the public signing portal (`/s/:slug`):
 - **FieldFormDrawer** - Bottom drawer with current field form, progress dots, and prev/next navigation
 
-### Template Components (`components/template/`)
+### Template editor (`lib/editor/`)
 
-- **Document** - Complete document viewer
-- **Page** - Single page renderer
-- **Area** - Field placement area with drag-and-drop
-- **Preview** - Document preview mode
+The screens `/templates/:id/edit` and `/templates/:id/view`. `TemplateEditor.svelte` and `TemplateView.svelte` are the screens; `state.svelte.ts` runs every change as a command from `commands/`; `autosave.svelte.ts` writes the form; `types/` has the settings of the field types.
 
 ### Team Components (`components/teams/`)
 
