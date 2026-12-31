@@ -8,7 +8,7 @@ import { SvelteDate } from "svelte/reactivity";
 import { draftValues, initialValues } from "./answers";
 import type { Field } from "@/editor/form";
 import { Draft } from "./draft.svelte";
-import type { PortalEvents } from "./events";
+import type { PortalEvent } from "./events";
 import { pickLocale } from "./locale";
 import { codeOf, identify, loadDocument, markOpened, saveDraft, type Receipt } from "./requests";
 import { REACTIONS } from "./endings";
@@ -34,7 +34,7 @@ export class PortalState {
 
   constructor(
     readonly token: string,
-    readonly events: PortalEvents
+    readonly emit: (event: PortalEvent) => void
   ) {
     this.uploads = new Uploads(token, (fieldId, file) => {
       this.values[fieldId] = file;
@@ -59,12 +59,12 @@ export class PortalState {
       this.take(await loadDocument(this.token));
       this.failure = null;
       if (first) {
-        this.events.ready();
+        this.emit({ type: "ready" });
       }
     } catch (error) {
       showLocale(pickLocale(this.token));
       this.failure = error;
-      this.events.error(codeOf(error));
+      this.emit({ type: "error", code: codeOf(error) });
     }
   }
 
@@ -120,16 +120,16 @@ export class PortalState {
   signed(receipt: Receipt): void {
     this.draft?.stop();
     this.close(this.data!.state, "signed", { signed_at: receipt.signed_at });
-    this.events.signed();
+    this.emit({ type: "signed" });
     if (receipt.completed) {
-      this.events.completed();
+      this.emit({ type: "completed" });
     }
   }
 
   declined(): void {
     this.draft?.stop();
     this.close("declined", "declined", { declined_at: new SvelteDate().toISOString() });
-    this.events.declined();
+    this.emit({ type: "declined" });
   }
 
   /** What the server has just done, without asking it again */
