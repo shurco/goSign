@@ -17,7 +17,7 @@ func fileOffice(t *testing.T, roles ...string) office {
 
 	useDataDir(t)
 	o := newOffice(t, newAccessApp(t), roles...)
-	o.exec(t, `UPDATE template SET fields = replace(fields::text, '"text"', '"file"')::jsonb WHERE id = $1`, o.template)
+	o.exec(t, `UPDATE template SET content = replace(content::text, '"text"', '"file"')::jsonb WHERE id = $1`, o.template)
 	return o
 }
 
@@ -88,7 +88,9 @@ func TestSignFile_UploadAndDownload(t *testing.T) {
 	token := o.token(t, o.owner, p, 0)
 
 	assertAnswer(t, "unknown link", o.attach(t, "x", "field-ann", scan), http.StatusNotFound, "not_found")
-	assertAnswer(t, "compressed", o.attach(t, token, "field-ann", scan, "Content-Encoding", "gzip"), http.StatusUnsupportedMediaType, "validation_failed")
+	// Refused before the routes, so without the headers of the signer pages.
+	packed := o.send(t, auth{}, http.MethodPost, "/v1/sign/"+token+"/files", scan, "Content-Encoding", "gzip")
+	assertAnswer(t, "compressed", packed, http.StatusUnsupportedMediaType, "validation_failed")
 	assertAnswer(t, "too large", o.attach(t, token, "field-ann", scan+strings.Repeat("a", 10<<20)), http.StatusRequestEntityTooLarge, "validation_failed")
 
 	got := o.attach(t, token, "field-ann", scan)

@@ -247,3 +247,20 @@ it("tells a viewer that there is no access", async () => {
 
   expect(document.querySelector("h1")?.textContent).toBe("You have no access to sending");
 });
+
+it("names a refused field without a name by what the editor calls it", async () => {
+  await open();
+  apiPost.mockImplementation(async (path: string) => {
+    if (path.endsWith("/send")) {
+      throw new ApiError(422, "no room", "fields_invalid", { fields: { s1: 'Field "s1" has no room' } });
+    }
+    return { data: {} };
+  });
+  server.template.fields[0].name = "";
+  type(inputs("email")[0], "a@x.test");
+
+  button("Send")!.click();
+  await settle();
+
+  expect(document.body.textContent).toContain('Field "Signature 1" has no room');
+});

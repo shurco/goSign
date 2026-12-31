@@ -158,3 +158,22 @@ func TestActor_Label(t *testing.T) {
 		}
 	}
 }
+
+// The page shows the signature of the person, not the stamp or the initials that stand before it in the form.
+func TestEvidence_SignatureBeforeStamp(t *testing.T) {
+	url := func(text string) string {
+		return "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte(text))
+	}
+	p := &auditPage{values: map[string]any{}}
+	for _, kind := range []string{docform.TypeStamp, docform.TypeInitials, docform.TypeSignature} {
+		p.form.Fields = append(p.form.Fields, docform.Field{ID: kind, Type: kind, RoleID: "ann"})
+		p.values[kind], p.values[kind+docform.SignatureIDSuffix] = url(kind), "of the "+kind
+	}
+	for _, want := range []string{docform.TypeSignature, docform.TypeInitials, docform.TypeStamp} {
+		picture, number, err := p.signature("ann")
+		if err != nil || string(picture) != want || number != "of the "+want {
+			t.Errorf("picture %q, number %q, %v: want those of the %s", picture, number, err, want)
+		}
+		delete(p.values, want)
+	}
+}

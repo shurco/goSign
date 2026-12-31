@@ -63,6 +63,8 @@ export const SNAP_PX = 6;
 const CHECKBOX_SIDE = 0.032;
 const SIZES: Partial<Record<FieldType, [w: number, h: number]>> = {
   signature: [0.24, 0.07],
+  // The finished document prints the name and the hash of the file here
+  file: [0.24, 0.07],
   initials: [0.1, 0.034],
   stamp: [0.17, 0.13],
   image: [0.2, 0.15],
