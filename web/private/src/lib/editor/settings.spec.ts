@@ -5,7 +5,7 @@ import { DEFAULT_CELLS } from "./commands/factory";
 import { changeType } from "./commands/fields";
 import { addOptions } from "./commands/options";
 import { checkFor, patternError, PRESETS } from "./checks";
-import type { Field } from "./form";
+import type { Field, FieldType } from "./form";
 import { problemsOf } from "./problems";
 import { createEditor } from "./state.svelte";
 import { field, form, place } from "./testing";
@@ -50,5 +50,21 @@ describe("settings", () => {
     ["read_only_without_value", field("a", "text", { read_only: true })]
   ] as const)("tells %s before sending", (problem, broken) => {
     expect(problemsOf(broken)).toContain(problem);
+  });
+});
+
+describe("a change of the type", () => {
+  const retype = (from: FieldType, to: FieldType) => {
+    const editor = createEditor(form([field("a", from, { default: "Ivan" })]));
+    editor.run(changeType("a", to));
+    return editor.form.fields[0].default;
+  };
+
+  it.each(["signature", "initials", "stamp", "image", "file"] as const)("takes no typed text into a %s", (type) => {
+    expect(retype("text", type)).toBe("");
+  });
+
+  it.each(["number", "cells", "phone"] as const)("keeps the text for a %s", (type) => {
+    expect(retype("text", type)).toBe("Ivan");
   });
 });
