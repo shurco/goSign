@@ -76,6 +76,17 @@ describe("refresh refused with 401", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it("stays on a page that works without signing in when the session ends", async () => {
+    history.replaceState(null, "", "/verify?document=7c1e");
+
+    request();
+    await vi.advanceTimersByTimeAsync(2000);
+    history.replaceState(null, "", "/");
+
+    expect(store.has("access_token")).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("signs out after a second when nobody stores a new pair", async () => {
     const status = request();
     await vi.advanceTimersByTimeAsync(900);

@@ -32,7 +32,8 @@ function isAuthPage(): boolean {
  * @param returnTo the page to come back to after signing in
  */
 function redirectToLogin(returnTo?: string): void {
-  if (isAuthPage()) {
+  // A page for anybody stays when its session ends by itself
+  if (isAuthPage() || /^\/verify(\?|$)/.test(returnTo ?? "")) {
     return;
   }
 

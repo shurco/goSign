@@ -978,13 +978,10 @@
   },
   "verify": {
     "title": "Verificar um PDF assinado",
-    "click": "Clique para enviar",
-    "drop": "ou arraste o arquivo",
     "checking": "Verificando…",
     "damaged": "Este arquivo não é um PDF, está danificado ou tem senha.",
     "tooLarge": "O arquivo é grande ou complexo demais para ser verificado. O limite é de 50 MB.",
     "failed": "A verificação falhou. Tente novamente.",
-    "issuedHere": "O arquivo não foi alterado e foi assinado por este servidor. O emissor do seu certificado não está nas listas públicas.",
     "issuer": "Emitido por",
     "holder": "Titular do certificado",
     "organization": "Organização",
@@ -994,7 +991,7 @@
     "ownName": "Nome escrito por quem assinou. O certificado não o confirma.",
     "trustedTime": "Hora confirmada por um serviço de carimbo do tempo",
     "claimedTime": "Hora declarada pelo signatário",
-    "level": "Nível",
+    "level": "Formato",
     "timestamp": "Carimbo do tempo do documento",
     "expired": "Um certificado desta assinatura expirou em {date}, e nenhum carimbo do tempo comprova quando ela foi feita.",
     "addedToPage": "Esta assinatura acrescenta algo à página {page}. Os signatários anteriores não viram isso, e pode encobrir o que assinaram.",
@@ -1006,21 +1003,23 @@
     "sha256": "SHA-256 do arquivo final",
     "status": {
       "unsigned": "Sem assinatura",
-      "unsignedHint": "Ninguém assinou este arquivo.",
-      "modified": "Modificado",
+      "unsignedHint": "Este PDF não tem assinatura digital. A imagem de uma assinatura em uma página não prova nada.",
+      "modified": "O documento foi alterado",
       "modifiedHint": "O arquivo foi alterado depois de assinado, ou uma assinatura não corresponde a ele. Não confie nele.",
       "revoked": "Certificado revogado",
       "revokedHint": "O certificado de um signatário foi revogado, por isso não se pode confiar na assinatura.",
       "unverified": "Assinatura não verificada",
       "unverifiedHint": "O servidor não consegue verificar este tipo de assinatura, por isso não sabe dizer se o arquivo foi alterado.",
-      "untrusted": "Signatário não confiável",
-      "untrustedHint": "O arquivo não foi alterado, mas nenhuma autoridade confiável sabe quem o assinou.",
-      "unconfirmed": "Não confirmado",
+      "untrusted": "Emissor desconhecido",
+      "untrustedHint": "O arquivo não mudou, mas nenhuma autoridade confiável sabe quem o assinou.",
+      "unconfirmed": "Não foi possível verificar a revogação",
       "unconfirmedHint": "O signatário é confiável, mas não foi possível saber se o certificado foi revogado.",
-      "valid": "Válido",
-      "validHint": "O arquivo não foi alterado e todos os signatários são confiáveis.",
+      "valid": "As assinaturas são autênticas",
+      "validHint": "O arquivo não mudou e todos os signatários são confiáveis.",
       "expired": "Certificado expirado",
-      "expiredHint": "O arquivo não foi alterado, mas um certificado de uma assinatura expirou, e nada comprova que o arquivo foi assinado antes disso."
+      "expiredHint": "O arquivo não foi alterado, mas um certificado de uma assinatura expirou, e nada comprova que o arquivo foi assinado antes disso.",
+      "ownSeal": "O arquivo não mudou e foi assinado por este servidor",
+      "ownSealHint": "O emissor do certificado do servidor não está nas listas públicas."
     },
     "state": {
       "sent": "Enviado para assinatura, ainda não concluído",
@@ -1028,6 +1027,56 @@
       "declined": "Um signatário recusou",
       "expired": "Expirado",
       "voided": "Retirado pelo remetente"
+    },
+    "choose": "Escolha um PDF ou arraste-o para cá",
+    "another": "Verificar outro PDF",
+    "notStored": "O servidor não guarda o arquivo.",
+    "again": "Verificar novamente",
+    "technical": "Detalhes técnicos",
+    "fileSha256": "SHA-256 deste arquivo",
+    "uploadOwn": "Este é o registro no servidor. Ele não diz nada sobre o papel ou o arquivo que está com você: verifique o próprio arquivo.",
+    "advice": {
+      "revoked": "Pergunte ao signatário por que o certificado foi revogado e peça que assine de novo.",
+      "unconfirmed": "Em geral o servidor do emissor fica fora do ar por pouco tempo. Verifique o arquivo mais tarde.",
+      "unverified": "Abra o arquivo no programa que o assinou ou peça uma cópia com uma assinatura comum."
+    },
+    "rows": {
+      "content": {
+        "passed": "O documento não mudou",
+        "passedHint": "O conteúdo é o mesmo da assinatura",
+        "failed": "O conteúdo é diferente",
+        "failedHint": "Foi alterado depois de assinado, ou uma assinatura não corresponde a ele",
+        "unknown": "Conteúdo não verificado",
+        "unknownHint": "O servidor não sabe verificar este tipo de assinatura",
+        "added": "Algo foi acrescentado a uma página",
+        "addedHint": "Uma assinatura posterior acrescentou isso depois que outros já tinham assinado"
+      },
+      "issuer": {
+        "passed": "O emissor está na lista de confiança",
+        "passedHint": "{name}",
+        "failed": "O emissor não está na lista de confiança",
+        "failedHint": "{name}",
+        "unknown": "Emissor não verificado",
+        "unknownHint": "Os nomes foram tirados do arquivo"
+      },
+      "certificate": {
+        "passed": "O certificado está válido",
+        "passedHint": "Não revogado",
+        "revoked": "O certificado de {name} foi revogado",
+        "revokedHint": "O emissor o cancelou. Não é possível confiar nesta assinatura",
+        "expired": "O certificado de {name} venceu",
+        "expiredHint": "Terminou {date} e nenhum carimbo de tempo prova uma assinatura anterior",
+        "unknown": "Revogação não verificada",
+        "unknownHint": "Não foi possível saber se o certificado de {name} está válido"
+      },
+      "time": {
+        "passed": "Há carimbo de tempo",
+        "passedHint": "{date}",
+        "claimed": "Horário não confirmado",
+        "claimedHint": "{date}, declarado pelo signatário",
+        "none": "Horário não confirmado",
+        "noneHint": "O arquivo não informa o horário"
+      }
     }
   }
 }

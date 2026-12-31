@@ -977,14 +977,11 @@
     }
   },
   "verify": {
-    "title": "Verificar un PDF firmado",
-    "click": "Haga clic para subir",
-    "drop": "o arrastre el archivo",
+    "title": "Comprobar un PDF firmado",
     "checking": "Comprobando…",
     "damaged": "Este archivo no es un PDF, está dañado o tiene contraseña.",
     "tooLarge": "El archivo es demasiado grande o complejo para comprobarlo. El límite es de 50 MB.",
     "failed": "La comprobación ha fallado. Inténtelo de nuevo.",
-    "issuedHere": "El archivo no ha cambiado y lo firmó este servidor. El emisor de su certificado no está en las listas públicas.",
     "issuer": "Emitido por",
     "holder": "Titular del certificado",
     "organization": "Organización",
@@ -994,7 +991,7 @@
     "ownName": "Nombre escrito por quien firmó. El certificado no lo confirma.",
     "trustedTime": "Hora confirmada por un servicio de sellado de tiempo",
     "claimedTime": "Hora indicada por el firmante",
-    "level": "Nivel",
+    "level": "Formato",
     "timestamp": "Sello de tiempo del documento",
     "expired": "Un certificado de esta firma caducó el {date}, y ningún sello de tiempo demuestra cuándo se firmó.",
     "addedToPage": "Esta firma añade algo en la página {page}. Los firmantes anteriores no lo vieron, y puede tapar lo que firmaron.",
@@ -1005,22 +1002,24 @@
     "completedAt": "Completado",
     "sha256": "SHA-256 del archivo final",
     "status": {
-      "unsigned": "Sin firma",
-      "unsignedHint": "Nadie ha firmado este archivo.",
-      "modified": "Modificado",
-      "modifiedHint": "El archivo se cambió después de firmarlo, o una firma no le corresponde. No confíe en él.",
+      "unsigned": "No hay firma",
+      "unsignedHint": "Este PDF no tiene firma digital. La imagen de una firma en una página no prueba nada.",
+      "modified": "El documento fue modificado",
+      "modifiedHint": "El archivo se modificó después de firmarlo, o una firma no le corresponde. No se fíe de él.",
       "revoked": "Certificado revocado",
       "revokedHint": "El certificado de un firmante fue revocado, así que no se puede confiar en la firma.",
       "unverified": "Firma no comprobada",
       "unverifiedHint": "El servidor no puede comprobar este tipo de firma, así que no puede saber si el archivo se cambió.",
-      "untrusted": "Firmante no fiable",
+      "untrusted": "Emisor desconocido",
       "untrustedHint": "El archivo no ha cambiado, pero ninguna autoridad de confianza sabe quién lo firmó.",
-      "unconfirmed": "Sin confirmar",
-      "unconfirmedHint": "El firmante es de confianza, pero no se pudo saber si el certificado fue revocado.",
-      "valid": "Válido",
-      "validHint": "El archivo no ha cambiado y todos los firmantes son de confianza.",
+      "unconfirmed": "No se pudo comprobar la revocación",
+      "unconfirmedHint": "Se confía en el firmante, pero no se pudo saber si el certificado fue revocado.",
+      "valid": "Las firmas son auténticas",
+      "validHint": "El archivo no ha cambiado y se confía en todos los firmantes.",
       "expired": "Certificado caducado",
-      "expiredHint": "El archivo no ha cambiado, pero un certificado de una firma ha caducado, y nada demuestra que el archivo se firmara antes."
+      "expiredHint": "El archivo no ha cambiado, pero un certificado de una firma ha caducado, y nada demuestra que el archivo se firmara antes.",
+      "ownSeal": "El archivo no ha cambiado y lo firmó este servidor",
+      "ownSealHint": "El emisor del certificado del servidor no está en las listas públicas."
     },
     "state": {
       "sent": "Enviado para firmar, aún sin completar",
@@ -1028,6 +1027,56 @@
       "declined": "Un firmante lo rechazó",
       "expired": "Caducado",
       "voided": "Retirado por el remitente"
+    },
+    "choose": "Elija un PDF o arrástrelo aquí",
+    "another": "Comprobar otro PDF",
+    "notStored": "El servidor no guarda el archivo.",
+    "again": "Comprobar de nuevo",
+    "technical": "Detalles técnicos",
+    "fileSha256": "SHA-256 de este archivo",
+    "uploadOwn": "Esto es lo que consta en el servidor. No dice nada del papel o del archivo que tiene usted: compruebe el propio archivo.",
+    "advice": {
+      "revoked": "Pregunte al firmante por qué se revocó el certificado y pídale que firme de nuevo.",
+      "unconfirmed": "Normalmente el servidor del emisor solo falla un rato. Compruebe el archivo más tarde.",
+      "unverified": "Abra el archivo en el programa con el que se firmó o pida una copia con una firma corriente."
+    },
+    "rows": {
+      "content": {
+        "passed": "El documento no ha cambiado",
+        "passedHint": "El contenido es el mismo que al firmar",
+        "failed": "El contenido es distinto",
+        "failedHint": "Se cambió después de firmar, o una firma no le corresponde",
+        "unknown": "Contenido sin comprobar",
+        "unknownHint": "El servidor no sabe comprobar este tipo de firma",
+        "added": "Se añadió algo a una página",
+        "addedHint": "Lo añadió una firma posterior, cuando otros ya habían firmado"
+      },
+      "issuer": {
+        "passed": "El emisor está en la lista de confianza",
+        "passedHint": "{name}",
+        "failed": "El emisor no está en la lista de confianza",
+        "failedHint": "{name}",
+        "unknown": "Emisor sin comprobar",
+        "unknownHint": "Los nombres salen del archivo"
+      },
+      "certificate": {
+        "passed": "El certificado está vigente",
+        "passedHint": "No revocado",
+        "revoked": "El certificado de {name} está revocado",
+        "revokedHint": "El emisor lo anuló. No se puede confiar en esta firma",
+        "expired": "El certificado de {name} ha caducado",
+        "expiredHint": "Terminó {date} y ningún sello de tiempo prueba una firma anterior",
+        "unknown": "Revocación sin comprobar",
+        "unknownHint": "No se pudo saber si el certificado de {name} está vigente"
+      },
+      "time": {
+        "passed": "Hay sello de tiempo",
+        "passedHint": "{date}",
+        "claimed": "Hora sin confirmar",
+        "claimedHint": "{date}, declarada por el firmante",
+        "none": "Hora sin confirmar",
+        "noneHint": "El archivo no indica la hora"
+      }
     }
   }
 }
