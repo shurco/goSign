@@ -166,3 +166,14 @@ it.each([
   await tap("Sign the document");
   expect(document.body.textContent).toContain(words);
 });
+
+it("offers no draft of a document that is signed", async () => {
+  const pages = [{ id: "p1", width: 600, height: 800, preview_url: "/v1/files/p1" }];
+  const signedByMe = { ...data, me: { ...data.me, state: "signed" }, pages };
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ data: signedByMe }))));
+  await open();
+  await tap("Menu");
+  expect(document.body.textContent).toContain("Language");
+  expect(button("Read the whole document")).toBeUndefined();
+  expect(button("Download the draft")).toBeUndefined();
+});
