@@ -1389,6 +1389,7 @@
       "name": "Votre nom",
       "dot": "Un point ne suffit pas, signez",
       "short": "La signature est très courte ou n'est qu'un trait droit. Vous pouvez signer à nouveau",
+      "here": "Signez ici",
       "useAnyway": "Utiliser cette signature"
     },
     "failed": "Impossible d’ouvrir le document",

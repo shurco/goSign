@@ -1,4 +1,4 @@
-<!-- The pad to draw on. The line of ink comes in from the left, the drawing goes on from it. -->
+<!-- The pad to draw on: the ink is only where the finger was. -->
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
   import type { Point, Strokes } from "./stroke";
@@ -21,11 +21,10 @@
   let active: number | null = null;
 
   const base = $derived((height / width) * BASE);
-  const path = $derived.by(() => {
-    const first = strokes.lines[0]?.[0];
-    const lines = strokes.lines.map((line) => `M${[line[0], ...line].map((p) => `${p.x} ${p.y}`).join("L")}`);
-    return first ? `M0 ${base}L${first.x} ${first.y}${lines.join("")}` : "";
-  });
+  // The first point twice: a touch without a move is a dot
+  const path = $derived(
+    strokes.lines.map((line) => `M${[line[0], ...line].map((p) => `${p.x} ${p.y}`).join("L")}`).join("")
+  );
 
   function pointOf(event: PointerEvent): Point {
     const box = (event.currentTarget as Element).getBoundingClientRect();
@@ -73,11 +72,16 @@
     <path class="base" d="M0 {base}H1" />
     <path d={path} />
   </svg>
+  {#if !strokes.lines.length}
+    <span class="invite" aria-hidden="true">{t("portal.signature.here")}</span>
+  {/if}
 </div>
 
 <style>
   .pad {
-    height: 220px;
+    position: relative;
+    height: clamp(150px, 30dvh, 220px);
+    background: color-mix(in srgb, var(--on-band) 10%, transparent);
     margin-inline: calc(-1 * var(--gutter));
     touch-action: none;
     user-select: none;
@@ -96,6 +100,15 @@
   }
   path {
     vector-effect: non-scaling-stroke;
+  }
+  .invite {
+    position: absolute;
+    inset: 0 0 30%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 800 30px/1 var(--font-display);
+    pointer-events: none;
   }
   .base {
     stroke-dasharray: 1 10;

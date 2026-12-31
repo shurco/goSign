@@ -1389,6 +1389,7 @@
       "name": "Il suo nome",
       "dot": "Un punto non basta, firmi",
       "short": "La firma è molto breve o è una sola linea retta. Può firmare di nuovo",
+      "here": "Firmi qui",
       "useAnyway": "Usa questa firma"
     },
     "failed": "Impossibile aprire il documento",

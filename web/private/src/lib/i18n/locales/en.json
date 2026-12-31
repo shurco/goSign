@@ -1371,6 +1371,7 @@
       "name": "Your name",
       "dot": "One dot is not enough, please sign",
       "short": "The signature is very short or is one straight line. You can sign again",
+      "here": "Sign here",
       "useAnyway": "Use this signature"
     },
     "failed": "Could not open the document",
