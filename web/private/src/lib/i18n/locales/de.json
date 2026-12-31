@@ -1165,7 +1165,8 @@
       "read": "Dokument lesen",
       "download": "Entwurf herunterladen",
       "page": "Seite {n} von {total}",
-      "done": "Verstanden"
+      "done": "Verstanden",
+      "region": "Dokument"
     },
     "number": {
       "min": "ab {min}",

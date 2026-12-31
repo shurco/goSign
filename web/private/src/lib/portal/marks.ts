@@ -1,6 +1,6 @@
 // What stands on a page of the document: the answers of everybody and the place of the question.
 import type { Field, Form, Place } from "@/editor/form";
-import type { Answers } from "@/editor/rules";
+import { fieldStates, type Answers } from "@/editor/rules";
 import { answerText } from "./display";
 
 export interface Mark {
@@ -26,7 +26,9 @@ function contentOf(field: Field, place: Place, value: unknown): { text: string; 
 }
 
 export function marksFor(form: Form, answers: Answers, pageId: string, current?: string): Mark[] {
-  return form.fields.flatMap((field) =>
+  const states = fieldStates(form.fields, answers);
+  const visible = form.fields.filter((field) => states.get(field.id)!.visible);
+  return visible.flatMap((field) =>
     field.places
       .filter((place) => place.page_id === pageId)
       .map((place) => {

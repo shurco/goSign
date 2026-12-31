@@ -1178,7 +1178,8 @@
       "read": "Leer el documento",
       "download": "Descargar el borrador",
       "page": "Página {n} de {total}",
-      "done": "Entendido"
+      "done": "Entendido",
+      "region": "Documento"
     },
     "number": {
       "min": "desde {min}",

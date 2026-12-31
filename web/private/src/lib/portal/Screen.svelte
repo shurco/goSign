@@ -1,6 +1,6 @@
 <!-- One screen of the signing page: who sends, the content, and the buttons below. -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import Band, { type Tone } from "@/ui/Band.svelte";
 
   interface Props {
@@ -19,6 +19,20 @@
   const SETTLE_MS = 600;
   const shownAt = Date.now();
 
+  const counterId = $props.id();
+  let main: HTMLElement;
+
+  // A new screen starts at its heading, which is read aloud with the number of the step
+  onMount(() => {
+    const heading = main.querySelector("h1");
+    heading?.setAttribute("tabindex", "-1");
+    if (heading && counter) {
+      heading.setAttribute("aria-describedby", counterId);
+    }
+    heading?.focus({ preventScroll: true });
+    window.scrollTo?.(0, 0);
+  });
+
   function guard(event: MouseEvent): void {
     if (Date.now() - shownAt < SETTLE_MS && (event.target as Element).closest("button, a")) {
       event.preventDefault();
@@ -30,10 +44,10 @@
 <Band {tone} class="screen ui" onclickcapture={guard}>
   <header>
     <span class="sender">{sender}</span>
-    {#if counter}<span aria-live="polite">{counter}</span>{/if}
+    {#if counter}<span id={counterId}>{counter}</span>{/if}
     {@render menu?.()}
   </header>
-  <main>{@render children()}</main>
+  <main bind:this={main}>{@render children()}</main>
   {#if footer}
     <footer>{@render footer()}</footer>
   {/if}
@@ -73,6 +87,18 @@
   }
   main :global(h1) {
     font-size: clamp(40px, 13vw, 56px);
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  main :global(h1:focus) {
+    outline: none;
+  }
+  /* Nothing is smaller than 16 px here */
+  main :global(.field),
+  main :global(.field .note),
+  main :global(.field .error),
+  main :global(.ink .caption) {
+    font-size: 16px;
   }
   main :global(p) {
     margin: 0;
@@ -92,9 +118,5 @@
   footer :global(.button.main) {
     flex: 1;
     min-height: 56px;
-  }
-  :global(.screen .button.link),
-  :global(.screen .button.small) {
-    min-height: 48px;
   }
 </style>

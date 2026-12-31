@@ -1178,7 +1178,8 @@
       "read": "Lire le document",
       "download": "Télécharger le brouillon",
       "page": "Page {n} sur {total}",
-      "done": "Compris"
+      "done": "Compris",
+      "region": "Document"
     },
     "number": {
       "min": "à partir de {min}",

@@ -54,9 +54,12 @@ export class PortalState {
 
   async load(): Promise<void> {
     try {
+      const first = !this.data;
       this.take(await loadDocument(this.token));
       this.failure = null;
-      this.events.ready();
+      if (first) {
+        this.events.ready();
+      }
     } catch (error) {
       showLocale(pickLocale(this.token));
       this.failure = error;
@@ -177,7 +180,15 @@ export class PortalState {
   }
 
   async identify(name: string, email: string): Promise<void> {
-    await identify(this.token, name, email);
+    try {
+      await identify(this.token, name, email);
+    } catch (error) {
+      const kind = REACTIONS[codeOf(error)]?.kind;
+      if (kind === "closed" || kind === "reload") {
+        return this.load();
+      }
+      throw error;
+    }
     this.take(await loadDocument(this.token));
     replaceState("", { portal: { step: "intro" } });
   }

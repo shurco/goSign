@@ -1165,7 +1165,8 @@
       "read": "Read the document",
       "download": "Download the draft",
       "page": "Page {n} of {total}",
-      "done": "Got it"
+      "done": "Got it",
+      "region": "Document"
     },
     "number": {
       "min": "from {min}",

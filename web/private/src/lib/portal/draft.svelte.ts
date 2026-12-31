@@ -25,8 +25,11 @@ export class Draft {
       return; // the running loop takes the newest answers
     }
     this.running = true;
-    let body = JSON.stringify(this.options.collect());
-    while (!this.stopped && body !== this.kept) {
+    while (!this.stopped) {
+      const body = JSON.stringify(this.options.collect());
+      if (body === this.kept) {
+        break;
+      }
       try {
         await this.options.send(JSON.parse(body));
         this.kept = body;
@@ -35,7 +38,6 @@ export class Draft {
         this.fail(error);
         break;
       }
-      body = JSON.stringify(this.options.collect());
     }
     this.running = false;
   }
@@ -50,8 +52,11 @@ export class Draft {
 
   /** The page is going away: sends at once, also while another request is on its way. */
   flush(): void {
+    if (this.stopped) {
+      return;
+    }
     const values = this.options.collect();
-    if (!this.stopped && JSON.stringify(values) !== this.kept) {
+    if (JSON.stringify(values) !== this.kept) {
       this.options.send(values, true).catch(() => {});
     }
   }

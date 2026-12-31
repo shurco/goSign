@@ -1178,7 +1178,8 @@
       "read": "Leggi il documento",
       "download": "Scarica la bozza",
       "page": "Pagina {n} di {total}",
-      "done": "Ho capito"
+      "done": "Ho capito",
+      "region": "Documento"
     },
     "number": {
       "min": "da {min}",
