@@ -1104,6 +1104,119 @@
       "sameName": "stesso nome",
       "conditions": "con condizioni",
       "optional": "facoltativo"
-    }
+    },
+    "required": "Obbligatorio",
+    "readOnly": "Sola lettura",
+    "earlier": "Chiedi prima",
+    "later": "Chiedi dopo",
+    "question": "Domanda {number} di {total}",
+    "nameSeen": "Così lo vedrà il firmatario",
+    "view": {
+      "look": "Aspetto del testo",
+      "hint": "Suggerimento per il firmatario",
+      "places": "Posizioni nelle pagine"
+    },
+    "hintTitle": "Titolo",
+    "hintTitlePlaceholder": "Facoltativo",
+    "hintText": "Spiegazione",
+    "hintTextPlaceholder": "Cosa scrivere in questo campo",
+    "goToPlace": "Vai",
+    "removePlace": "Rimuovi",
+    "newPlace": "Nuova posizione",
+    "allPages": "Su tutte le pagine",
+    "cellCount": "Numero di celle",
+    "format": "Formato",
+    "signingDate": "Inserisci la data della firma",
+    "defaultValue": "Valore predefinito",
+    "number": {
+      "plain": "Nessun formato",
+      "comma": "1,234.5",
+      "dot": "1.234,5",
+      "space": "1 234,5",
+      "usd": "$1,234.50",
+      "eur": "€1.234,50",
+      "gbp": "£1,234.50",
+      "percent": "1234.5%"
+    },
+    "check": {
+      "label": "Controllo",
+      "none": "Nessun controllo",
+      "length": "Lunghezza",
+      "email": "Email",
+      "url": "Link",
+      "digits": "Solo cifre",
+      "letters": "Solo lettere",
+      "ssn": "SSN",
+      "ein": "EIN",
+      "zip": "ZIP",
+      "custom": "Modello proprio",
+      "min": "Da",
+      "max": "A",
+      "step": "Passo",
+      "pattern": "Modello",
+      "message": "Testo dell’errore",
+      "wrong": {
+        "lookaround": "Il server non controlla lookahead e lookbehind. Il modello non è salvato.",
+        "backreference": "Il server non controlla i riferimenti all’indietro. Il modello non è salvato.",
+        "syntax": "Il modello contiene un errore e non è salvato."
+      }
+    },
+    "optionsTitle": "Opzioni",
+    "option": "Opzione {number}",
+    "optionUp": "Sposta su l’opzione {number}",
+    "optionDown": "Sposta giù l’opzione {number}",
+    "removeOption": "Elimina l’opzione {number}",
+    "addOption": "Altra opzione",
+    "optionEmpty": "Opzione vuota",
+    "optionRepeated": "Uguale a un’altra opzione",
+    "optionNoPlace": "Senza posto",
+    "showPlace": "Mostra il posto",
+    "addPlace": "Aggiungi un posto",
+    "arrange": {
+      "label": "Disposizione",
+      "list": "In elenco",
+      "each": "Separate"
+    },
+    "ticked": "Spuntata in anticipo",
+    "chosen": "Scelto in anticipo",
+    "nothingChosen": "Niente",
+    "withLogo": "Logo dell’organizzazione",
+    "stampUpload": "Il firmatario carica un file con il timbro.",
+    "methods": {
+      "label": "Come firmare",
+      "drawn": "Disegno",
+      "typed": "Testo digitato",
+      "upload": "File"
+    },
+    "showStampId": "Stampa il numero del timbro",
+    "showSignatureId": "Stampa il numero della firma",
+    "phoneNote": "Il telefono è sempre obbligatorio.",
+    "fileNote": "Il file allegato non viene stampato nel documento.",
+    "fontSize": "Dimensione",
+    "color": "Colore",
+    "fontStyle": {
+      "label": "Stile",
+      "regular": "Normale",
+      "bold": "Grassetto",
+      "italic": "Corsivo",
+      "bold_italic": "Grassetto corsivo"
+    },
+    "align": {
+      "label": "Allineamento",
+      "left": "A sinistra",
+      "center": "Al centro",
+      "right": "A destra"
+    },
+    "problem": {
+      "field_without_place": "senza posto",
+      "field_without_options": "manca un’opzione",
+      "repeated_option": "due opzioni uguali",
+      "option_without_place": "un’opzione senza posto",
+      "field_without_cells": "manca il numero di celle",
+      "invalid_limits": "il minimo supera il massimo",
+      "invalid_default": "il valore predefinito non supera il controllo",
+      "read_only_without_value": "sola lettura senza valore: il firmatario non potrà compilarlo"
+    },
+    "textCut": "Il testo non ci sta"
   }
 }

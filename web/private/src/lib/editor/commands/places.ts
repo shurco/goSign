@@ -1,5 +1,6 @@
 // Commands over the places of fields on the pages.
 import type { Field, Form, Place } from "../form";
+import { clampRect, defaultSize } from "../geometry";
 import { mapFields, updateField, type Command } from "./fields";
 
 export const PLACE_LIMIT = 500;
@@ -57,3 +58,33 @@ export const placeOnAllPages = (fieldId: string): Command =>
       added.map((page) => ({ ...first, page_id: page.id }))
     )(form);
   });
+
+/** Gives every option a mark of its own, one under another, where the list of them stood. */
+export const placePerOption = (fieldId: string, ratio: number): Command =>
+  withField(fieldId, (form, field) => {
+    const [first] = field.places;
+    if (!first) {
+      return form;
+    }
+    const size = defaultSize("checkbox", ratio);
+    const places = field.options.map((option, index) => ({
+      page_id: first.page_id,
+      ...clampRect({ x: first.x, y: first.y + index * size.h * 1.3, ...size }),
+      option_id: option.id
+    }));
+    return updateField(fieldId, { places })(form);
+  });
+
+/** One place with the whole list, where the first mark stood. */
+export const placeAsList = (fieldId: string, ratio: number): Command =>
+  withField(fieldId, (form, field) => {
+    const [first] = field.places;
+    const size = defaultSize(field.type, ratio);
+    const places = first ? [{ page_id: first.page_id, ...clampRect({ x: first.x, y: first.y, ...size }) }] : [];
+    return updateField(fieldId, { places })(form);
+  });
+
+export const setCells = (fieldId: string, cells: number): Command =>
+  withField(fieldId, (form, field) =>
+    updateField(fieldId, { places: field.places.map((place) => ({ ...place, cells })) })(form)
+  );

@@ -1092,6 +1092,119 @@
       "sameName": "gleicher Name",
       "conditions": "mit Bedingungen",
       "optional": "freiwillig"
-    }
+    },
+    "required": "Pflichtfeld",
+    "readOnly": "Nur lesen",
+    "earlier": "Früher fragen",
+    "later": "Später fragen",
+    "question": "Frage {number} von {total}",
+    "nameSeen": "So sieht es der Unterzeichner",
+    "view": {
+      "look": "Textdarstellung",
+      "hint": "Hinweis für den Unterzeichner",
+      "places": "Plätze auf den Seiten"
+    },
+    "hintTitle": "Titel",
+    "hintTitlePlaceholder": "Optional",
+    "hintText": "Erklärung",
+    "hintTextPlaceholder": "Was in dieses Feld gehört",
+    "goToPlace": "Anzeigen",
+    "removePlace": "Entfernen",
+    "newPlace": "Neuer Platz",
+    "allPages": "Auf alle Seiten",
+    "cellCount": "Anzahl der Kästchen",
+    "format": "Format",
+    "signingDate": "Datum der Unterschrift einsetzen",
+    "defaultValue": "Standardwert",
+    "number": {
+      "plain": "Ohne Format",
+      "comma": "1,234.5",
+      "dot": "1.234,5",
+      "space": "1 234,5",
+      "usd": "$1,234.50",
+      "eur": "€1.234,50",
+      "gbp": "£1,234.50",
+      "percent": "1234.5%"
+    },
+    "check": {
+      "label": "Prüfung",
+      "none": "Keine Prüfung",
+      "length": "Länge",
+      "email": "E-Mail",
+      "url": "Link",
+      "digits": "Nur Ziffern",
+      "letters": "Nur Buchstaben",
+      "ssn": "SSN",
+      "ein": "EIN",
+      "zip": "ZIP",
+      "custom": "Eigenes Muster",
+      "min": "Von",
+      "max": "Bis",
+      "step": "Schritt",
+      "pattern": "Muster",
+      "message": "Fehlertext",
+      "wrong": {
+        "lookaround": "Der Server kann keine Lookaheads und Lookbehinds prüfen. Das Muster ist nicht gespeichert.",
+        "backreference": "Der Server kann keine Rückverweise prüfen. Das Muster ist nicht gespeichert.",
+        "syntax": "Das Muster ist fehlerhaft und nicht gespeichert."
+      }
+    },
+    "optionsTitle": "Optionen",
+    "option": "Option {number}",
+    "optionUp": "Option {number} nach oben",
+    "optionDown": "Option {number} nach unten",
+    "removeOption": "Option {number} löschen",
+    "addOption": "Weitere Option",
+    "optionEmpty": "Leere Option",
+    "optionRepeated": "Gleich wie eine andere Option",
+    "optionNoPlace": "Ohne Platz",
+    "showPlace": "Platz zeigen",
+    "addPlace": "Platz hinzufügen",
+    "arrange": {
+      "label": "Anordnung",
+      "list": "Als Liste",
+      "each": "Einzeln"
+    },
+    "ticked": "Vorab angekreuzt",
+    "chosen": "Vorausgewählt",
+    "nothingChosen": "Nichts",
+    "withLogo": "Logo der Organisation",
+    "stampUpload": "Der Unterzeichner lädt eine Datei mit dem Stempel hoch.",
+    "methods": {
+      "label": "Art der Unterschrift",
+      "drawn": "Zeichnen",
+      "typed": "Getippter Text",
+      "upload": "Datei"
+    },
+    "showStampId": "Stempelnummer drucken",
+    "showSignatureId": "Signaturnummer drucken",
+    "phoneNote": "Die Telefonnummer ist immer Pflicht.",
+    "fileNote": "Die angehängte Datei wird nicht ins Dokument gedruckt.",
+    "fontSize": "Schriftgröße",
+    "color": "Farbe",
+    "fontStyle": {
+      "label": "Schnitt",
+      "regular": "Normal",
+      "bold": "Fett",
+      "italic": "Kursiv",
+      "bold_italic": "Fett kursiv"
+    },
+    "align": {
+      "label": "Ausrichtung",
+      "left": "Links",
+      "center": "Zentriert",
+      "right": "Rechts"
+    },
+    "problem": {
+      "field_without_place": "ohne Platz",
+      "field_without_options": "eine Option fehlt",
+      "repeated_option": "zwei gleiche Optionen",
+      "option_without_place": "eine Option ohne Platz",
+      "field_without_cells": "keine Kästchenanzahl",
+      "invalid_limits": "Minimum größer als Maximum",
+      "invalid_default": "der Standardwert besteht die Prüfung nicht",
+      "read_only_without_value": "nur lesen ohne Wert: der Unterzeichner kann es nicht ausfüllen"
+    },
+    "textCut": "Der Text passt nicht hinein"
   }
 }

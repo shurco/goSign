@@ -1104,6 +1104,119 @@
       "sameName": "nome repetido",
       "conditions": "com condições",
       "optional": "opcional"
-    }
+    },
+    "required": "Obrigatório",
+    "readOnly": "Somente leitura",
+    "earlier": "Perguntar antes",
+    "later": "Perguntar depois",
+    "question": "Pergunta {number} de {total}",
+    "nameSeen": "Assim o signatário o verá",
+    "view": {
+      "look": "Aparência do texto",
+      "hint": "Dica para o signatário",
+      "places": "Lugares nas páginas"
+    },
+    "hintTitle": "Título",
+    "hintTitlePlaceholder": "Opcional",
+    "hintText": "Explicação",
+    "hintTextPlaceholder": "O que escrever neste campo",
+    "goToPlace": "Ir",
+    "removePlace": "Remover",
+    "newPlace": "Novo lugar",
+    "allPages": "Em todas as páginas",
+    "cellCount": "Número de células",
+    "format": "Formato",
+    "signingDate": "Usar a data da assinatura",
+    "defaultValue": "Valor padrão",
+    "number": {
+      "plain": "Sem formato",
+      "comma": "1,234.5",
+      "dot": "1.234,5",
+      "space": "1 234,5",
+      "usd": "$1,234.50",
+      "eur": "€1.234,50",
+      "gbp": "£1,234.50",
+      "percent": "1234.5%"
+    },
+    "check": {
+      "label": "Verificação",
+      "none": "Sem verificação",
+      "length": "Comprimento",
+      "email": "E-mail",
+      "url": "Link",
+      "digits": "Só dígitos",
+      "letters": "Só letras",
+      "ssn": "SSN",
+      "ein": "EIN",
+      "zip": "ZIP",
+      "custom": "Padrão próprio",
+      "min": "De",
+      "max": "Até",
+      "step": "Passo",
+      "pattern": "Padrão",
+      "message": "Texto do erro",
+      "wrong": {
+        "lookaround": "O servidor não verifica lookahead e lookbehind. O padrão não foi salvo.",
+        "backreference": "O servidor não verifica retrovisores. O padrão não foi salvo.",
+        "syntax": "O padrão tem um erro e não foi salvo."
+      }
+    },
+    "optionsTitle": "Opções",
+    "option": "Opção {number}",
+    "optionUp": "Subir a opção {number}",
+    "optionDown": "Descer a opção {number}",
+    "removeOption": "Excluir a opção {number}",
+    "addOption": "Outra opção",
+    "optionEmpty": "Opção vazia",
+    "optionRepeated": "Igual a outra opção",
+    "optionNoPlace": "Sem lugar",
+    "showPlace": "Mostrar o lugar",
+    "addPlace": "Adicionar um lugar",
+    "arrange": {
+      "label": "Disposição",
+      "list": "Em lista",
+      "each": "Separadas"
+    },
+    "ticked": "Marcada de antemão",
+    "chosen": "Escolhido de antemão",
+    "nothingChosen": "Nada",
+    "withLogo": "Logotipo da organização",
+    "stampUpload": "O signatário envia um arquivo com o carimbo.",
+    "methods": {
+      "label": "Como assinar",
+      "drawn": "Desenho",
+      "typed": "Texto digitado",
+      "upload": "Arquivo"
+    },
+    "showStampId": "Imprimir o número do carimbo",
+    "showSignatureId": "Imprimir o número da assinatura",
+    "phoneNote": "O telefone é sempre obrigatório.",
+    "fileNote": "O arquivo anexado não é impresso no documento.",
+    "fontSize": "Tamanho",
+    "color": "Cor",
+    "fontStyle": {
+      "label": "Estilo",
+      "regular": "Normal",
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "bold_italic": "Negrito itálico"
+    },
+    "align": {
+      "label": "Alinhamento",
+      "left": "À esquerda",
+      "center": "Ao centro",
+      "right": "À direita"
+    },
+    "problem": {
+      "field_without_place": "sem lugar",
+      "field_without_options": "falta uma opção",
+      "repeated_option": "duas opções iguais",
+      "option_without_place": "uma opção sem lugar",
+      "field_without_cells": "falta o número de células",
+      "invalid_limits": "o mínimo é maior que o máximo",
+      "invalid_default": "o valor padrão não passa na verificação",
+      "read_only_without_value": "somente leitura sem valor: o signatário não poderá preencher"
+    },
+    "textCut": "O texto não cabe"
   }
 }

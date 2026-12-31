@@ -1092,6 +1092,119 @@
       "sameName": "same name",
       "conditions": "has conditions",
       "optional": "optional"
-    }
+    },
+    "required": "Required",
+    "readOnly": "Read only",
+    "earlier": "Ask earlier",
+    "later": "Ask later",
+    "question": "Question {number} of {total}",
+    "nameSeen": "The signer will see this",
+    "view": {
+      "look": "Text appearance",
+      "hint": "Hint for the signer",
+      "places": "Places on the pages"
+    },
+    "hintTitle": "Title",
+    "hintTitlePlaceholder": "Optional",
+    "hintText": "Explanation",
+    "hintTextPlaceholder": "What to write in this field",
+    "goToPlace": "Go to",
+    "removePlace": "Remove",
+    "newPlace": "New place",
+    "allPages": "On all pages",
+    "cellCount": "Number of cells",
+    "format": "Format",
+    "signingDate": "Put the date of signing",
+    "defaultValue": "Default value",
+    "number": {
+      "plain": "No format",
+      "comma": "1,234.5",
+      "dot": "1.234,5",
+      "space": "1 234,5",
+      "usd": "$1,234.50",
+      "eur": "€1.234,50",
+      "gbp": "£1,234.50",
+      "percent": "1234.5%"
+    },
+    "check": {
+      "label": "Check",
+      "none": "No check",
+      "length": "Length",
+      "email": "Email",
+      "url": "Link",
+      "digits": "Digits only",
+      "letters": "Letters only",
+      "ssn": "SSN",
+      "ein": "EIN",
+      "zip": "ZIP",
+      "custom": "Own pattern",
+      "min": "From",
+      "max": "To",
+      "step": "Step",
+      "pattern": "Pattern",
+      "message": "Error text",
+      "wrong": {
+        "lookaround": "The server cannot check lookahead and lookbehind. The pattern is not saved.",
+        "backreference": "The server cannot check back references. The pattern is not saved.",
+        "syntax": "The pattern has a mistake and is not saved."
+      }
+    },
+    "optionsTitle": "Options",
+    "option": "Option {number}",
+    "optionUp": "Move option {number} up",
+    "optionDown": "Move option {number} down",
+    "removeOption": "Delete option {number}",
+    "addOption": "Another option",
+    "optionEmpty": "Empty option",
+    "optionRepeated": "Same as another option",
+    "optionNoPlace": "No place",
+    "showPlace": "Show the place",
+    "addPlace": "Add a place",
+    "arrange": {
+      "label": "Arrangement",
+      "list": "One list",
+      "each": "Each apart"
+    },
+    "ticked": "Ticked in advance",
+    "chosen": "Chosen in advance",
+    "nothingChosen": "Nothing",
+    "withLogo": "Logo of the organization",
+    "stampUpload": "The signer uploads a file with the stamp.",
+    "methods": {
+      "label": "How to sign",
+      "drawn": "Drawing",
+      "typed": "Typed text",
+      "upload": "File"
+    },
+    "showStampId": "Print the number of the stamp",
+    "showSignatureId": "Print the number of the signature",
+    "phoneNote": "A phone number is always required.",
+    "fileNote": "The attached file is not printed in the document.",
+    "fontSize": "Size",
+    "color": "Colour",
+    "fontStyle": {
+      "label": "Style",
+      "regular": "Regular",
+      "bold": "Bold",
+      "italic": "Italic",
+      "bold_italic": "Bold italic"
+    },
+    "align": {
+      "label": "Alignment",
+      "left": "Left",
+      "center": "Centre",
+      "right": "Right"
+    },
+    "problem": {
+      "field_without_place": "no place",
+      "field_without_options": "an option is missing",
+      "repeated_option": "two equal options",
+      "option_without_place": "an option has no place",
+      "field_without_cells": "no number of cells",
+      "invalid_limits": "the minimum is over the maximum",
+      "invalid_default": "the default value does not pass the check",
+      "read_only_without_value": "read only and without a value: the signer cannot fill it in"
+    },
+    "textCut": "The text does not fit"
   }
 }
