@@ -283,7 +283,70 @@
     "numberMin": "Der Wert muss mindestens {min} sein",
     "signing_date": "Signaturdatum"
   },
-  "docs": {},
+  "docs": {
+    "title": "Dokumente",
+    "groupsLabel": "Welche Dokumente",
+    "groups": {
+      "all": "Alle",
+      "mine": "Warten auf mich",
+      "others": "Warten auf andere",
+      "draft": "Entwürfe",
+      "archive": "Archiv"
+    },
+    "search": "Dokument oder Person",
+    "order": "Reihenfolge",
+    "orders": {
+      "new": "Neueste zuerst",
+      "old": "Älteste zuerst",
+      "title": "Nach Titel",
+      "state": "Nach Status"
+    },
+    "more": "Mehr anzeigen",
+    "retry": "Erneut versuchen",
+    "empty": "Noch keine Dokumente.",
+    "upload": "PDF hochladen",
+    "nothingFound": "Nichts gefunden. Versuchen Sie den Namen eines Unterzeichners.",
+    "nothingHere": "Hier gibt es keine Dokumente.",
+    "activity": "Zahlen und Ereignisse",
+    "you": "Sie",
+    "due": "Frist: {date}",
+    "state": {
+      "mine": "Wartet auf Sie",
+      "sent": "Wartet auf andere",
+      "draft": "Entwurf",
+      "completed": "Unterzeichnet",
+      "declined": "Abgelehnt",
+      "expired": "Abgelaufen",
+      "voided": "Widerrufen"
+    },
+    "unopened": {
+      "one": "Seit {count} Tag nicht geöffnet",
+      "other": "Seit {count} Tagen nicht geöffnet"
+    },
+    "event": {
+      "sent": "Gesendet",
+      "invited": "Eingeladen",
+      "notified": "E-Mail zugestellt",
+      "reminded": "Erinnerung gesendet",
+      "opened": "Geöffnet",
+      "signed": "Unterzeichnet",
+      "changed": "Unterzeichner geändert",
+      "link_issued": "Link abgerufen"
+    },
+    "sign": "Unterzeichnen",
+    "yourSignature": "Ihre Unterschrift",
+    "remind": "Erinnern",
+    "reminded": "Erinnert",
+    "links": "Links",
+    "send": "Senden",
+    "sendTitle": "Dokument senden?",
+    "download": "Herunterladen",
+    "repeat": "Wiederholen",
+    "linksCopied": "Links zum Unterzeichnen kopiert",
+    "reminderSent": "Erinnerung gesendet",
+    "documentSent": "Dokument gesendet",
+    "repeated": "Eine Kopie liegt in den Entwürfen"
+  },
   "signingMode": {
     "title": "Unterschriftsmodus",
     "parallel": "Parallel",

@@ -42,25 +42,43 @@ export function openBlobInNewTab(blob: Blob): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/**
- * Download the completed (signed) PDF of a submission and open it in a new tab.
- * Binary response, so it uses fetchWithAuth directly instead of the JSON api helpers.
- */
+/** A finished PDF, null if the server refuses: the bar tells why. Binary, so not the JSON helpers. */
+async function fetchPdf(path: string): Promise<Blob | null> {
+  try {
+    const res = await fetchWithAuth(apiUrl(path), { method: "GET" });
+    if (!res.ok) {
+      toastError(await apiError(res));
+      return null;
+    }
+    return new Blob([await res.arrayBuffer()], { type: "application/pdf" });
+  } catch (e) {
+    console.error("Failed to load the document:", e);
+    toastError(e);
+    return null;
+  }
+}
+
+/** Open the completed (signed) PDF of a submission in a new tab. */
 export async function openCompletedDocument(submissionId: string): Promise<void> {
   const id = String(submissionId || "");
   if (!id) {
     return;
   }
-  try {
-    const res = await fetchWithAuth(apiUrl(`/signing-links/${encodeURIComponent(id)}/document`), { method: "GET" });
-    if (!res.ok) {
-      toastError(await apiError(res));
-      return;
-    }
-    const buf = await res.arrayBuffer();
-    openBlobInNewTab(new Blob([buf], { type: "application/pdf" }));
-  } catch (e) {
-    console.error("Failed to open completed document:", e);
-    toastError(e);
+  const pdf = await fetchPdf(`/signing-links/${encodeURIComponent(id)}/document`);
+  if (pdf) {
+    openBlobInNewTab(pdf);
   }
+}
+
+/** Save the finished PDF of a document under its title. */
+export async function downloadDocument(id: string, title: string): Promise<void> {
+  const pdf = await fetchPdf(`/documents/${encodeURIComponent(id)}/file`);
+  if (!pdf) {
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(pdf);
+  link.download = `${title}.pdf`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }

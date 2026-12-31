@@ -283,7 +283,71 @@
     "sendEachLinkHint": "Envoyez chaque lien au signataire correspondant par le canal de votre choix.",
     "signing_date": "Date de signature"
   },
-  "docs": {},
+  "docs": {
+    "title": "Documents",
+    "groupsLabel": "Quels documents",
+    "groups": {
+      "all": "Tous",
+      "mine": "M’attendent",
+      "others": "Attendent d’autres",
+      "draft": "Brouillons",
+      "archive": "Archives"
+    },
+    "search": "Document ou personne",
+    "order": "Ordre",
+    "orders": {
+      "new": "Les plus récents d’abord",
+      "old": "Les plus anciens d’abord",
+      "title": "Par titre",
+      "state": "Par état"
+    },
+    "more": "Afficher plus",
+    "retry": "Réessayer",
+    "empty": "Aucun document pour le moment.",
+    "upload": "Importer un PDF",
+    "nothingFound": "Rien trouvé. Essayez le nom d’un signataire.",
+    "nothingHere": "Aucun document ici.",
+    "activity": "Chiffres et activité",
+    "you": "Vous",
+    "due": "Échéance : {date}",
+    "state": {
+      "mine": "Vous attend",
+      "sent": "Attend d’autres",
+      "draft": "Brouillon",
+      "completed": "Signé",
+      "declined": "Refusé",
+      "expired": "Expiré",
+      "voided": "Révoqué"
+    },
+    "unopened": {
+      "one": "Pas ouvert depuis {count} jour",
+      "many": "Pas ouvert depuis {count} de jours",
+      "other": "Pas ouvert depuis {count} jours"
+    },
+    "event": {
+      "sent": "Envoyé",
+      "invited": "Invité",
+      "notified": "E-mail remis",
+      "reminded": "Rappel envoyé",
+      "opened": "Ouvert",
+      "signed": "Signé",
+      "changed": "Signataire modifié",
+      "link_issued": "Lien obtenu"
+    },
+    "sign": "Signer",
+    "yourSignature": "Votre signature",
+    "remind": "Relancer",
+    "reminded": "Relancé",
+    "links": "Liens",
+    "send": "Envoyer",
+    "sendTitle": "Envoyer le document ?",
+    "download": "Télécharger",
+    "repeat": "Recommencer",
+    "linksCopied": "Liens de signature copiés",
+    "reminderSent": "Rappel envoyé",
+    "documentSent": "Document envoyé",
+    "repeated": "Une copie est dans les brouillons"
+  },
   "signingMode": {
     "title": "Mode de signature",
     "parallel": "Parallèle",

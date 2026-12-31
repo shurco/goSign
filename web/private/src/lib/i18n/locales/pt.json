@@ -283,7 +283,71 @@
     "sendEachLinkHint": "Envie cada link ao signatário correspondente por qualquer canal.",
     "signing_date": "Data de assinatura"
   },
-  "docs": {},
+  "docs": {
+    "title": "Documentos",
+    "groupsLabel": "Quais documentos",
+    "groups": {
+      "all": "Todos",
+      "mine": "Aguardam por mim",
+      "others": "Aguardam outros",
+      "draft": "Rascunhos",
+      "archive": "Arquivo"
+    },
+    "search": "Documento ou pessoa",
+    "order": "Ordem",
+    "orders": {
+      "new": "Mais recentes primeiro",
+      "old": "Mais antigos primeiro",
+      "title": "Por título",
+      "state": "Por estado"
+    },
+    "more": "Mostrar mais",
+    "retry": "Tentar novamente",
+    "empty": "Ainda não há documentos.",
+    "upload": "Carregar um PDF",
+    "nothingFound": "Nada encontrado. Experimente o nome de um signatário.",
+    "nothingHere": "Não há documentos aqui.",
+    "activity": "Números e eventos",
+    "you": "Você",
+    "due": "Prazo: {date}",
+    "state": {
+      "mine": "Aguarda por si",
+      "sent": "Aguarda outros",
+      "draft": "Rascunho",
+      "completed": "Assinado",
+      "declined": "Recusado",
+      "expired": "Expirado",
+      "voided": "Revogado"
+    },
+    "unopened": {
+      "one": "Por abrir há {count} dia",
+      "many": "Por abrir há {count} de dias",
+      "other": "Por abrir há {count} dias"
+    },
+    "event": {
+      "sent": "Enviado",
+      "invited": "Convidado",
+      "notified": "E-mail entregue",
+      "reminded": "Lembrete enviado",
+      "opened": "Aberto",
+      "signed": "Assinado",
+      "changed": "Signatário alterado",
+      "link_issued": "Link obtido"
+    },
+    "sign": "Assinar",
+    "yourSignature": "A sua assinatura",
+    "remind": "Lembrar",
+    "reminded": "Lembrado",
+    "links": "Links",
+    "send": "Enviar",
+    "sendTitle": "Enviar o documento?",
+    "download": "Transferir",
+    "repeat": "Repetir",
+    "linksCopied": "Links de assinatura copiados",
+    "reminderSent": "Lembrete enviado",
+    "documentSent": "Documento enviado",
+    "repeated": "Há uma cópia em Rascunhos"
+  },
   "signingMode": {
     "title": "Modo de assinatura",
     "parallel": "Paralelo",

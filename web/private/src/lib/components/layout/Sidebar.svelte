@@ -63,7 +63,7 @@
 </script>
 
 <aside class="app-sidebar">
-  <a href="/dashboard" class="sb-brand" title="goSign">
+  <a href="/documents" class="sb-brand" title="goSign">
     <span class="sb-logo">
       <SvgIcon name="logo" class="sb-logo-icon" />
     </span>

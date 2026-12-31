@@ -143,7 +143,7 @@ describe("return from Google and GitHub", () => {
   });
 
   it.each([
-    ["the dashboard", false, "/dashboard"],
+    ["the documents", false, "/documents"],
     ["the open invitation", true, "/invite"]
   ])("stores the tokens and opens %s", async (_, invited, want) => {
     if (invited) {

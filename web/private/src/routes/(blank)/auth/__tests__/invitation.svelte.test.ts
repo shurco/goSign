@@ -85,8 +85,8 @@ describe("sign-in", () => {
 
   it.each([
     ["?redirect=%2Ftemplates", true, "/templates"],
-    ["?redirect=%2F%2Fx.test", false, "/dashboard"],
-    ["", false, "/dashboard"]
+    ["?redirect=%2F%2Fx.test", false, "/documents"],
+    ["", false, "/documents"]
   ])("with the query %j and an invitation %j goes to %s", async (search, invited, want) => {
     query = search;
     if (!invited) {
