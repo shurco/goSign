@@ -54,6 +54,24 @@ it("chooses one of the options", () => {
   expect(props.value).toBe("name");
 });
 
+// A browser leaves an option that is half hidden in a scrolling row where it is
+it("scrolls the option that gets the focus into view", () => {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = function (this: Element, to?: unknown) {
+    scrolled(this.textContent?.trim(), to);
+  };
+  const options = [
+    { value: "all", label: "All" },
+    { value: "draft", label: "Drafts" }
+  ];
+  component = mount(Choice, { target: document.body, props: { label: "Group", value: "all", options, kind: "tags" } });
+  flushSync();
+
+  document.querySelector<HTMLInputElement>('input[value="draft"]')!.focus();
+
+  expect(scrolled).toHaveBeenCalledExactlyOnceWith("Drafts", { block: "nearest", inline: "nearest" });
+});
+
 it("gives the chosen file and lets the same one be chosen again", () => {
   const onfile = vi.fn();
   component = mount(FileDrop, { target: document.body, props: { accept: ".pdf", label: "Drop a PDF", onfile } });
