@@ -189,7 +189,7 @@ func TestSign_BodyLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := o.signer(t, token, http.MethodPut, "/draft", packed.String(), "Content-Encoding", "gzip")
-	assertAnswer(t, "over 6 MB, compressed", got, http.StatusRequestEntityTooLarge, "validation_failed")
+	assertAnswer(t, "over 6 MB, compressed", got, http.StatusUnsupportedMediaType, "validation_failed")
 	answers := `{"values":{"field-ann":"` + strings.Repeat("a", 5<<20) + `"}}`
 	o.assertSigner(t, "answers over 5 MB", token, http.MethodPut, "/draft", answers, http.StatusUnprocessableEntity, "fields_invalid")
 	o.assertUnchanged(t, "large requests", "", before)

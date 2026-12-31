@@ -51,6 +51,20 @@ func requestLogger(logger *zerolog.Logger) fiber.Handler {
 	}
 }
 
+var errCompressedBody = fiber.NewError(fiber.StatusUnsupportedMediaType, "Send the request without Content-Encoding")
+
+// refuseCompressedBody answers 415 before anything unpacks a request. c.Body(), c.FormFile and
+// c.Bind() unpack by this header, each up to BodyLimit: a few KB on the wire would take 51 MB and
+// more of memory, also without a sign-in. No client of this server compresses its requests. The
+// library reads only the first Content-Encoding header, with the same function as here.
+func refuseCompressedBody(c fiber.Ctx) error {
+	encoding := c.Request().Header.ContentEncoding()
+	if len(encoding) > 0 && !bytes.EqualFold(encoding, []byte("identity")) {
+		return errCompressedBody
+	}
+	return c.Next()
+}
+
 var errBrokenText = fiber.NewError(fiber.StatusBadRequest, "The request has a zero byte or broken UTF-8")
 
 // refuseBrokenText answers 400 to a text that PostgreSQL cannot store, or the query would fail
@@ -155,6 +169,8 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 		requestLogger(log.Logger),
 
 		recover.New(),
+
+		refuseCompressedBody, // for every route: nothing before it reads the body
 	)
 
 	// Only the API: the page of a customer may add a parameter in another encoding to /embed.
