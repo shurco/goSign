@@ -1,7 +1,7 @@
 // Carries out what the keys and the clipboard ask for.
 import { tick } from "svelte";
 import { t } from "@/i18n/index.svelte";
-import { duplicate, removeNow, removeSelected } from "./actions";
+import { duplicate, removeSelected, requestRemoval } from "./actions";
 import { readFields, writeFields } from "./clipboard";
 import { copiesOf } from "./commands/duplicate";
 import { addFields } from "./commands/fields";
@@ -201,7 +201,7 @@ export function onClipboard(context: Context, organization: string, event: Clipb
     event.preventDefault();
     event.clipboardData.setData("text/plain", writeFields(organization, chosen));
     if (event.type === "cut") {
-      removeNow(editor, screen, editor.selection);
+      requestRemoval(editor, screen, editor.selection);
     }
   }
 }
