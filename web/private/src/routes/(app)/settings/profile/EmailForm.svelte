@@ -66,7 +66,7 @@
     label={t("prefs.newEmail")}
     type="email"
     name="new-email"
-    autocomplete="email"
+    autocomplete="off"
     maxlength={255}
     bind:value={form.values.new_email}
     error={form.error("new_email") || problem.new_email}

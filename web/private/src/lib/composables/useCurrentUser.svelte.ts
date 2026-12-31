@@ -47,6 +47,10 @@ export function useCurrentUser() {
     get canCreate() {
       return profile !== null && profile.organization.role !== OrganizationRoleViewer;
     },
-    loadUserData
+    loadUserData,
+    /** Takes the profile that the server has returned with a change */
+    keep(changed: Profile): void {
+      profile = changed;
+    }
   };
 }
