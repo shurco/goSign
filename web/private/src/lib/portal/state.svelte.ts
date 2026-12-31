@@ -92,11 +92,14 @@ export class PortalState {
     this.data = data;
     showLocale(pickLocale(this.token, data.locale ?? form?.locale));
     this.draft?.stop();
-    this.draft = form ? this.newDraft() : null;
+    this.draft = form ? this.newDraft(data) : null;
   }
 
-  private newDraft(): Draft {
+  private newDraft({ form, me, answers, draft }: SignData): Draft {
+    const role = me.role_id ?? "";
     return new Draft({
+      // Answers typed in this tab that have not reached the server yet are not counted as saved
+      stored: draftValues(form!, role, allAnswers(answers ?? {}, initialValues(form!, role, draft))),
       collect: () => draftValues(this.data!.form!, this.data!.me.role_id ?? "", this.answers),
       send: (values, leaving) => saveDraft(this.token, values, leaving),
       // Only an answer that closes the document for this signer changes the screen
