@@ -42,6 +42,18 @@ const ways: [string, (s: Setup) => void][] = [
 ];
 
 describe("placing", () => {
+  it.each([
+    ["signature", 0.5],
+    ["initials", 0.5],
+    ["text", 0.5 - 0.028 / 2]
+  ] as const)("puts a %s on the line that was clicked: its lower edge or middle there", (type, edge) => {
+    const { editor, screen, placing } = setup();
+    screen.armed = type;
+    placing.stroke(page, at, at);
+    const [{ y, h }] = editor.form.fields[0].places;
+    expect(type === "text" ? y : y + h).toBeCloseTo(edge);
+  });
+
   it.each(ways)("makes one field with one place: %s", (_, way) => {
     const made = setup();
     way(made);
