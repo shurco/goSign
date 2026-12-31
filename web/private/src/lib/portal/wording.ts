@@ -25,7 +25,7 @@ function justSigned(portal: PortalState): string {
   return [
     t("portal.end.signedAt", { time: momentText(receipt!.signed_at, timezone) }),
     receipt!.next_signer ? t("portal.end.next", { name: receipt!.next_signer }) : "",
-    me.email ? t("portal.end.mail", { email: me.email }) : t("portal.end.keepLink")
+    receipt!.mailed ? t("portal.end.mail", { email: me.email! }) : t("portal.end.keepLink")
   ]
     .filter(Boolean)
     .join(" ");
