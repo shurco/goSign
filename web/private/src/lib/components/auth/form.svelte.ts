@@ -13,7 +13,7 @@ export const email: Rule = (value) => (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) 
 
 /** The server takes 8 characters at least and, because of bcrypt, 72 bytes at most */
 export const newPassword: Rule = (value) => {
-  if (value.length < 8) {
+  if ([...value].length < 8) {
     return "account.passwordShort";
   }
   return new TextEncoder().encode(value).length > 72 ? "account.passwordLong" : "";

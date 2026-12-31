@@ -51,6 +51,29 @@ func (a accessApp) assertJob(t *testing.T, step string, want job) {
 	}
 }
 
+// The web app must not say that a link is on its way when the server has put none into the queue.
+func TestAuthMail_UnverifiedSignIn(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t) // without email settings
+	app.exec(t, `UPDATE "user" SET email_verified = false WHERE id = $1`, testutil.User2.ID)
+	signIn := func() answer { return app.trySignIn(t, testutil.User2.Email, "user234", "") }
+
+	assertAnswer(t, "no mail server", signIn(), http.StatusServiceUnavailable, "email_not_configured")
+	app.useMail(t)
+	for range 5 { // links of one address in an hour
+		got := signIn()
+		assertAnswer(t, "link", got, http.StatusBadRequest, "email_not_verified")
+		if len(got.Data) != 0 {
+			t.Errorf("link: data = %s, want none", got.Data)
+		}
+	}
+	got := signIn()
+	assertAnswer(t, "limit used up", got, http.StatusBadRequest, "email_not_verified")
+	if string(got.Data) != `{"sent":false}` {
+		t.Errorf("limit used up: data = %s, want sent false", got.Data)
+	}
+}
+
 func TestAuthMail_SMTPDownThenUp(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)

@@ -110,6 +110,7 @@
     "fixAddress": "Adresse korrigieren",
     "unverifiedTitle": "E-Mail nicht bestätigt",
     "unverifiedText": "Das Passwort stimmt. Öffnen Sie den Link in der E-Mail an {email}.",
+    "notSentText": "Das Passwort stimmt, aber es wurde keine neue E-Mail an {email} gesendet. Öffnen Sie den neuesten Link, den Sie haben, oder versuchen Sie es später erneut.",
     "sendNewLink": "Neuen Link senden",
     "resend": "Erneut senden",
     "resendIn": "Erneut in {seconds} s",
