@@ -67,6 +67,16 @@ describe("createEditor", () => {
     expect(editor.reveal?.fieldId).toBe("a");
   });
 
+  it("puts the fields of a removed signer back to their places in the list", () => {
+    const list = [field("a"), field("b", "text", { role_id: "r2" }), field("c")];
+    const editor = createEditor(form(list));
+    editor.run(removeRole("r1"));
+    expect(editor.form.fields.map((item) => item.id)).toEqual(["b"]);
+    editor.undo();
+    expect(editor.form.fields.map((item) => item.id)).toEqual(["a", "b", "c"]);
+    expect(editor.form.roles.map((role) => role.id)).toEqual(["r1", "r2"]);
+  });
+
   it("gives a form without signers one", () => {
     expect(createEditor(form([], { roles: [] })).form.roles).toHaveLength(1);
   });

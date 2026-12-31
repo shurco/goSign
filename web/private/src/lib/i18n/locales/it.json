@@ -1087,6 +1087,23 @@
       "other": "{count} campi"
     },
     "removeTitle": "Eliminare il campo?",
-    "removeDependents": "Campi che ne dipendono: {count}. Le loro condizioni saranno rimosse."
+    "removeDependents": "Campi che ne dipendono: {count}. Le loro condizioni saranno rimosse.",
+    "signers": "Firmatari",
+    "signerName": "Nome del firmatario",
+    "signerUp": "Sposta su {name}",
+    "signerDown": "Sposta giù {name}",
+    "removeSigner": "Elimina il firmatario {name}",
+    "addSigner": "Altro firmatario",
+    "signerRemoved": "Firmatario eliminato, campi: {count}",
+    "fields": "Campi nell’ordine delle domande",
+    "noFields": "Questo firmatario non ha ancora campi. Trascina un tipo su una pagina, oppure scegli un tipo e clicca sulla pagina.",
+    "fieldTypes": "Tipi di campo",
+    "fileWithoutPlace": "Aggiungi un file senza posto nella pagina",
+    "mark": {
+      "noPlace": "senza posto",
+      "sameName": "stesso nome",
+      "conditions": "con condizioni",
+      "optional": "facoltativo"
+    }
   }
 }

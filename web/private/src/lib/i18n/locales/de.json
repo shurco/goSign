@@ -1075,6 +1075,23 @@
       "other": "{count} Felder"
     },
     "removeTitle": "Feld löschen?",
-    "removeDependents": "Davon abhängige Felder: {count}. Ihre Bedingungen werden entfernt."
+    "removeDependents": "Davon abhängige Felder: {count}. Ihre Bedingungen werden entfernt.",
+    "signers": "Unterzeichner",
+    "signerName": "Name des Unterzeichners",
+    "signerUp": "{name} nach oben",
+    "signerDown": "{name} nach unten",
+    "removeSigner": "Unterzeichner {name} löschen",
+    "addSigner": "Weiterer Unterzeichner",
+    "signerRemoved": "Unterzeichner gelöscht, Felder: {count}",
+    "fields": "Felder in der Reihenfolge der Fragen",
+    "noFields": "Noch keine Felder für diesen Unterzeichner. Ziehen Sie einen Typ von unten auf eine Seite, oder wählen Sie einen Typ und klicken Sie auf die Seite.",
+    "fieldTypes": "Feldtypen",
+    "fileWithoutPlace": "Datei ohne Platz auf der Seite hinzufügen",
+    "mark": {
+      "noPlace": "ohne Platz",
+      "sameName": "gleicher Name",
+      "conditions": "mit Bedingungen",
+      "optional": "freiwillig"
+    }
   }
 }

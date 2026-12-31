@@ -11,14 +11,17 @@
   import { loadTemplate, type TemplateData } from "./api";
   import Canvas from "./Canvas.svelte";
   import EditorBar from "./EditorBar.svelte";
+  import FieldLines from "./FieldLines.svelte";
   import { createFiles } from "./files.svelte";
   import PageFields from "./PageFields.svelte";
   import PageRail from "./PageRail.svelte";
   import PageSheet from "./PageSheet.svelte";
+  import PeoplePanel from "./PeoplePanel.svelte";
   import Placement from "./Placement.svelte";
   import { createPlacing } from "./placing";
   import { Screen } from "./screen.svelte";
   import { createEditor } from "./state.svelte";
+  import TypeGrid from "./TypeGrid.svelte";
   import UndoBar from "./UndoBar.svelte";
   import { createUpload } from "./upload.svelte";
 
@@ -84,7 +87,11 @@
         />
       </div>
     {/if}
-    <aside class="panel" inert={!form.pages.length}></aside>
+    <aside class="panel" inert={!form.pages.length}>
+      <PeoplePanel {editor} {screen} />
+      <FieldLines {editor} {screen} />
+      <TypeGrid {screen} {placing} />
+    </aside>
   </div>
 
   <Dialog

@@ -17,3 +17,13 @@ export const TYPE_ICONS: Record<FieldType, string> = {
   stamp: "rubber-stamp",
   phone: "phone-check"
 };
+
+/** The keys that choose a type, by their place on the keyboard: the codes of KeyboardEvent. */
+export const TYPE_KEYS: Partial<Record<FieldType, string>> = {
+  signature: "S",
+  text: "T",
+  date: "D",
+  checkbox: "C",
+  initials: "I",
+  number: "N"
+};
