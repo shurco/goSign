@@ -93,7 +93,7 @@ it("offers the last changed template first", async () => {
     { id: "t3", name: "New", updated_at: "2026-12-25T10:00:00Z" }
   ];
   await open({ submitters: [] });
-  [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "New Submission")!.click();
+  [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "New Document")!.click();
   await settle();
 
   const options = [...document.querySelectorAll("select option")].map((option) => option.textContent);
@@ -109,7 +109,7 @@ const click = async (text: string): Promise<void> => {
 async function chooseTemplate(): Promise<void> {
   templates = [{ id: "t1", name: "Lease", updated_at: "2026-12-24T10:00:00Z" }];
   await open({ submitters: [] });
-  await click("New Submission");
+  await click("New Document");
   const template = document.querySelector("select")!;
   template.value = "t1";
   template.dispatchEvent(new Event("change", { bubbles: true }));

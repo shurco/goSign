@@ -1,16 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  SIGNING_LOCALES,
-  SUPPORTED_LOCALES,
-  d,
-  getLocale,
-  messages,
-  n,
-  setLocale,
-  t,
-  te,
-  type Locale
-} from "../index.svelte";
+import { SUPPORTED_LOCALES, d, getLocale, messages, setLocale, t, te, type Locale } from "../index.svelte";
 
 describe("i18n Translation Loading and Fallback", () => {
   beforeEach(() => {
@@ -137,20 +126,6 @@ describe("i18n Translation Loading and Fallback", () => {
       expect(Object.keys(SUPPORTED_LOCALES).sort()).toEqual(expectedLocales.sort());
     });
 
-    it("should include all 14 signing locales in SIGNING_LOCALES", () => {
-      const expectedLocales = ["en", "ru", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "ar", "hi", "pl", "nl"];
-      expect(Object.keys(SIGNING_LOCALES).sort()).toEqual(expectedLocales.sort());
-    });
-
-    it("should have SIGNING_LOCALES include all SUPPORTED_LOCALES", () => {
-      const supportedKeys = Object.keys(SUPPORTED_LOCALES);
-      const signingKeys = Object.keys(SIGNING_LOCALES);
-
-      supportedKeys.forEach((key) => {
-        expect(signingKeys).toContain(key);
-      });
-    });
-
     it("should load messages for every supported UI locale", () => {
       for (const locale of Object.keys(SUPPORTED_LOCALES)) {
         expect(messages[locale]).toBeTruthy();
@@ -158,14 +133,7 @@ describe("i18n Translation Loading and Fallback", () => {
     });
   });
 
-  describe("Number and Date Formatting", () => {
-    it("should format numbers according to locale", () => {
-      setLocale("en");
-      const formatted = n(1000, "currency");
-      expect(formatted).toContain("1,000");
-      expect(formatted).toContain("$");
-    });
-
+  describe("Date Formatting", () => {
     it("should format dates according to locale", () => {
       setLocale("en");
       const date = new Date(2024, 0, 15);

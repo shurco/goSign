@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { t } from "@/i18n/index.svelte";
+  import { d, t } from "@/i18n/index.svelte";
   import type { InvitationDetails, Profile } from "@/models";
   import { ApiError, apiGet, apiPost, refusalText } from "@/services/api";
   import { acceptInvitation, logout } from "@/utils/auth";
   import { forgetInvitation, openInvitation, rememberInvitation } from "@/utils/invitation";
   import { takeFragment } from "@/utils/fragment";
-  import { formatDate } from "@/utils/time";
   import AuthScreen from "@/components/auth/AuthScreen.svelte";
   import Button from "@/ui/Button.svelte";
 
@@ -136,7 +135,7 @@
             ? t("invite.invitedBy", { name: invited.invited_by, organization: invited.organization_name })
             : t("invite.invited", { organization: invited.organization_name }),
           t("invite.role", { role: t(`organizationMembers.${invited.role}`) }),
-          t("invite.sentTo", { email: invited.email, date: formatDate(invited.expires_at) }),
+          t("invite.sentTo", { email: invited.email, date: d(invited.expires_at) }),
           view === "signedOut" ? t("invite.signInFirst") : ""
         ]
           .filter(Boolean)

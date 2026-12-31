@@ -1,5 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { d } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import { openInvitation, rememberInvitation } from "@/utils/invitation";
 import Invite from "../+page.svelte";
@@ -93,7 +94,8 @@ afterEach(() => {
 it("shows the invitation and remembers it for the sign-in", async () => {
   await open();
 
-  for (const text of ["Acme", "Ann Lee", "Member", "new@example.com"]) {
+  // The date is written in the language of the interface, not of the browser
+  for (const text of ["Acme", "Ann Lee", "Member", "new@example.com", d("2027-01-01T00:00:00Z")]) {
     expect(document.body.textContent).toContain(text);
   }
   expect(buttons()).toEqual(["Sign In", "Create Account"]);
