@@ -508,7 +508,8 @@
     "key_too_weak": "A chave não serve. Use RSA de 2048 a 8192 bits, ou ECDSA P-256, P-384 ou P-521.",
     "certificate_expired": "O certificado expirou.",
     "certificate_not_yet_valid": "O certificado ainda não é válido.",
-    "certificate_not_for_signing": "O certificado não se destina a assinar documentos."
+    "certificate_not_for_signing": "O certificado não se destina a assinar documentos.",
+    "template_changed": "Outra pessoa alterou o modelo. Recarregue a página e repita a sua alteração."
   },
   "templates": {
     "title": "Modelos",
@@ -1004,6 +1005,7 @@
     "duplicate": "Duplicar",
     "fieldsSelected": {
       "one": "{count} campo",
+      "many": "{count} de campos",
       "other": "{count} campos"
     },
     "removeTitle": "Excluir o campo?",
@@ -1190,6 +1192,7 @@
     "resized": "Campo redimensionado",
     "selected": {
       "one": "{count} campo selecionado",
+      "many": "{count} de campos selecionados",
       "other": "{count} campos selecionados"
     },
     "requiredAll": "Obrigatórios",
