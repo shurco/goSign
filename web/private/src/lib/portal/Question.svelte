@@ -67,6 +67,13 @@
     }
   }
 
+  /** Each screen starts in its field: a key held down must not run through the questions */
+  function held(event: KeyboardEvent): void {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    }
+  }
+
   /** Enter goes on also when the focus is on no control, as after a new screen */
   function enter(event: KeyboardEvent): void {
     const target = event.target as Element;
@@ -92,7 +99,8 @@
   {/if}
   <h1>{title}</h1>
   <Who me={portal.data!.me} />
-  <form id="question" onsubmit={submit} novalidate>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <form id="question" onsubmit={submit} onkeydown={held} novalidate>
     <Answer {portal} {field} label={title} onvalue={change} />
   </form>
   <p role="alert">{problem ? ("message" in problem ? problem.message : t(problem.key, problem.params)) : ""}</p>

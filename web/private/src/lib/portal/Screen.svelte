@@ -22,14 +22,16 @@
   const counterId = $props.id();
   let main: HTMLElement;
 
-  // A new screen starts at its heading, which is read aloud with the number of the step
+  // A new screen starts where the signer types, else at its heading; read aloud with the step number
   onMount(() => {
     const heading = main.querySelector("h1");
     heading?.setAttribute("tabindex", "-1");
-    if (heading && counter) {
-      heading.setAttribute("aria-describedby", counterId);
+    const start = main.querySelector<HTMLElement>("[data-focus] input") ?? heading;
+    if (start && counter) {
+      const notes = start.getAttribute("aria-describedby") ?? "";
+      start.setAttribute("aria-describedby", `${notes} ${counterId}`.trim());
     }
-    heading?.focus({ preventScroll: true });
+    start?.focus({ preventScroll: true });
     window.scrollTo?.(0, 0);
   });
 
