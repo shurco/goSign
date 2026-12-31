@@ -29,22 +29,24 @@ function isAuthPage(): boolean {
 
 /**
  * Redirect to login page (unified function)
+ * @param returnTo the page to come back to after signing in
  */
-function redirectToLogin(): void {
+function redirectToLogin(returnTo?: string): void {
   if (isAuthPage()) {
     return;
   }
 
+  const signin = returnTo ? `/auth/signin?redirect=${encodeURIComponent(returnTo)}` : "/auth/signin";
   if (navigateFn) {
     try {
-      void navigateFn("/auth/signin");
+      void navigateFn(signin);
       return;
     } catch {
       // Fall through to window.location
     }
   }
 
-  window.location.href = "/auth/signin";
+  window.location.href = signin;
 }
 
 /**
@@ -56,12 +58,12 @@ let tabIdentity: string | null = null;
 /**
  * Clear tokens and redirect to login
  */
-function clearTokensAndRedirect(): void {
+function clearTokensAndRedirect(returnTo?: string): void {
   tabIdentity = null;
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
   clearAdminCache();
-  redirectToLogin();
+  redirectToLogin(returnTo);
 }
 
 /**
@@ -212,7 +214,8 @@ async function refreshAccessToken(): Promise<string | null> {
           // Token is invalid, clear and redirect, unless another user has signed in meanwhile
           const storedToken = localStorage.getItem("refresh_token");
           if (!storedToken || storedToken === refreshToken) {
-            clearTokensAndRedirect();
+            // The session has ended by itself, so bring the person back to where they were
+            clearTokensAndRedirect(window.location.pathname + window.location.search);
           }
         }
         return null;
