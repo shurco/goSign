@@ -77,11 +77,23 @@
     width: 150px;
     height: 150px;
     border-radius: 50%;
-    padding: 12px;
-    font-size: 36px;
+    padding: 8px;
+    font-size: 32px;
   }
   .line {
     margin-inline: calc(-1 * var(--gutter));
     padding-bottom: 16px;
+  }
+
+  @media (max-width: 767.98px) {
+    .actions.sign {
+      width: 100%;
+    }
+    .sign :global(.button) {
+      width: 100%;
+      height: auto;
+      border-radius: 25px;
+      font-size: 25px;
+    }
   }
 </style>

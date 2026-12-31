@@ -77,6 +77,7 @@
     font: 400 15px/1.4 var(--font-text);
     color: var(--text);
     background: var(--band);
+    overflow-wrap: anywhere;
   }
   dialog::backdrop {
     background: color-mix(in srgb, var(--ink) 50%, transparent);
@@ -86,7 +87,6 @@
     margin: 0 0 12px;
     font: 800 36px/0.95 var(--font-display);
     color: inherit;
-    overflow-wrap: anywhere;
   }
 
   .actions {

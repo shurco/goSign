@@ -30,7 +30,7 @@
 <svelte:head><title>{title} · goSign</title></svelte:head>
 
 <Band {tone}>
-  <a class="all" href="/settings"><span aria-hidden="true">← </span>{t("prefs.all")}</a>
+  <a class="all" href="/settings"><span class="arrow" aria-hidden="true">←</span>{t("prefs.all")}</a>
   <h1>{title}</h1>
 </Band>
 

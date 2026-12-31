@@ -95,11 +95,17 @@
 {#if signedIn}
   <Shell>{@render screen()}</Shell>
 {:else}
-  <header class="ui brand"><a href="/">goSign</a></header>
-  <main>{@render screen()}</main>
+  <div class="ui visitor">
+    <header class="brand"><a href="/">goSign</a></header>
+    <main>{@render screen()}</main>
+  </div>
 {/if}
 
 <style>
+  .visitor {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
   .brand {
     padding: 0 var(--gutter);
   }

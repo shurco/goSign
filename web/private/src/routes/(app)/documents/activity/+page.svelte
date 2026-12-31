@@ -72,7 +72,7 @@
     <p class="note">{t("common.loading")}</p>
   {:else}
     <Band tone="lilac" class="numbers">
-      <a class="back" href="/documents"><span aria-hidden="true">← </span>{t("docs.allDocuments")}</a>
+      <a class="back" href="/documents"><span class="arrow" aria-hidden="true">←</span>{t("docs.allDocuments")}</a>
       <ActivityNumbers {stats} />
     </Band>
 

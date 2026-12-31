@@ -26,7 +26,7 @@
   <div {@attach canCreate && templateDrop(ondroptemplate)}>
     <Band tone="ink">
       <div class="folder">
-        <a class="back" href="/templates"><span aria-hidden="true">← </span>{t("library.allTemplates")}</a>
+        <a class="back" href="/templates"><span class="arrow" aria-hidden="true">←</span>{t("library.allTemplates")}</a>
         <h1>{folder.name}</h1>
         <p>{t("library.templates", { count })}</p>
       </div>

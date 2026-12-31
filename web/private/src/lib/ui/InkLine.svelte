@@ -48,11 +48,14 @@
       ].join(". ")
   );
 
+  // The words around a decoration say what it shows
   const caption = $derived(
-    [
-      ...(tooMany ? [t("ui.lineCount", { done, total: steps.length })] : []),
-      ...(!withNames && steps.some((step) => step.state === "declined") ? [t("ui.declined")] : [])
-    ].join(". ")
+    label === ""
+      ? ""
+      : [
+          ...(tooMany ? [t("ui.lineCount", { done, total: steps.length })] : []),
+          ...(!withNames && steps.some((step) => step.state === "declined") ? [t("ui.declined")] : [])
+        ].join(". ")
   );
 </script>
 

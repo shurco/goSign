@@ -160,7 +160,7 @@
   {:else}
     <Band tone="lilac">
       <div class="top">
-        <a class="up" href="/organizations"><span aria-hidden="true">← </span>{t("teams.title")}</a>
+        <a class="up" href="/organizations"><span class="arrow" aria-hidden="true">←</span>{t("teams.title")}</a>
         <h1>{organization.name}</h1>
         {#if steps.length}
           <div class="ink"><InkLine {steps} size="band" label={lineText} /></div>
