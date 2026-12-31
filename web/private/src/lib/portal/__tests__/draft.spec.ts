@@ -42,6 +42,20 @@ describe("Draft", () => {
     expect(sent[1].values).toEqual({ name: "Mira" });
   });
 
+  it("is done only when the server has the newest answers", async () => {
+    const { values, releases, draft } = setup();
+    values.name = "M";
+    void draft.save();
+    values.name = "Mira";
+    let done = false;
+    void draft.save().then(() => (done = true));
+    releases[0]();
+    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    expect(done).toBe(false);
+    releases[1]();
+    await vi.waitFor(() => expect(done).toBe(true));
+  });
+
   it("says that there is no connection", async () => {
     const draft = new Draft({
       collect: (() => {

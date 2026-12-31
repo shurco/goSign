@@ -1197,7 +1197,8 @@
       "replace": "Remplacer",
       "sending": "Envoi en cours",
       "tooLarge": "Le fichier dépasse 10 Mo",
-      "unreadable": "Impossible de lire cette image. Enregistrez-la en JPEG ou PNG et choisissez-la à nouveau."
+      "unreadable": "Impossible de lire cette image. Enregistrez-la en JPEG ou PNG et choisissez-la à nouveau.",
+      "type": "Seuls les fichiers PDF, JPEG et PNG sont acceptés"
     },
     "errors": {
       "required": "Répondez à cette question",
@@ -1296,6 +1297,7 @@
       "voidedBody": "L’expéditeur a annulé la signature. Vous n’avez rien à faire. Si cela vous surprend, contactez l’expéditeur.",
       "notFoundTitle": "Lien introuvable",
       "notFoundBody": "Vérifiez que l’adresse a été copiée en entier. Sinon, demandez un nouveau lien à la personne qui vous l’a envoyé."
-    }
+    },
+    "unnamed": "Remplissez ce champ"
   }
 }

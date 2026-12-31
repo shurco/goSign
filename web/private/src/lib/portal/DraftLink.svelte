@@ -16,6 +16,7 @@
     busy = true;
     failure = "";
     try {
+      await portal.draft?.save(); // a value of the sender can depend on an answer
       saveFile(await fetchPdf(portal.token, "document"), portal.data!.title);
     } catch (error) {
       failure = errorText(error);

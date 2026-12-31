@@ -1197,7 +1197,8 @@
       "replace": "Sustituir",
       "sending": "Subiendo",
       "tooLarge": "El archivo supera los 10 MB",
-      "unreadable": "No se puede leer esta imagen. Guárdela como JPEG o PNG y vuelva a elegirla."
+      "unreadable": "No se puede leer esta imagen. Guárdela como JPEG o PNG y vuelva a elegirla.",
+      "type": "Solo se aceptan archivos PDF, JPEG y PNG"
     },
     "errors": {
       "required": "Responda a esta pregunta",
@@ -1296,6 +1297,7 @@
       "voidedBody": "El remitente ha cancelado la firma. No tiene que hacer nada. Si no lo esperaba, pregunte al remitente.",
       "notFoundTitle": "Enlace no encontrado",
       "notFoundBody": "Compruebe que ha copiado la dirección completa. Si no funciona, pida un enlace nuevo a quien se lo envió."
-    }
+    },
+    "unnamed": "Rellene este campo"
   }
 }

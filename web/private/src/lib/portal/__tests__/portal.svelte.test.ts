@@ -170,3 +170,15 @@ it("does not decline at the first tap", async () => {
   await tap("Decline to sign");
   expect(calls.mock.calls.filter(([url]) => String(url).endsWith("/decline"))).toHaveLength(0);
 });
+
+it("says above the button that all pictures together are too large", async () => {
+  const fields = { city: "The images have too many pixels together" };
+  serve(() =>
+    Promise.resolve(new Response(JSON.stringify({ code: "fields_invalid", data: { fields } }), { status: 422 }))
+  );
+  await toReview();
+  tick();
+  await tap("Sign the document");
+  expect(document.body.textContent).toContain("All pictures together are too large");
+  expect(document.body.textContent).toContain("All correct?");
+});

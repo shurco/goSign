@@ -18,6 +18,7 @@
   <TextField
     label={t("portal.decline.reason")}
     type="textarea"
+    maxlength={1000}
     placeholder={t("portal.decline.example")}
     bind:value={reason}
   />

@@ -1184,7 +1184,8 @@
       "replace": "Ersetzen",
       "sending": "Wird hochgeladen",
       "tooLarge": "Die Datei ist größer als 10 MB",
-      "unreadable": "Dieses Bild kann nicht gelesen werden. Speichern Sie es als JPEG oder PNG und wählen Sie es erneut."
+      "unreadable": "Dieses Bild kann nicht gelesen werden. Speichern Sie es als JPEG oder PNG und wählen Sie es erneut.",
+      "type": "Es werden nur PDF-, JPEG- und PNG-Dateien angenommen"
     },
     "errors": {
       "required": "Beantworten Sie diese Frage",
@@ -1280,6 +1281,7 @@
       "voidedBody": "Der Absender hat die Unterzeichnung abgebrochen. Sie müssen nichts tun. Falls das unerwartet ist, fragen Sie den Absender.",
       "notFoundTitle": "Link nicht gefunden",
       "notFoundBody": "Prüfen Sie, ob die Adresse vollständig kopiert wurde. Hilft das nicht, bitten Sie den Absender um einen neuen Link."
-    }
+    },
+    "unnamed": "Füllen Sie dieses Feld aus"
   }
 }

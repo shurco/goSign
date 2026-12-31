@@ -84,7 +84,7 @@
     <span>{consentText}</span>
   </label>
   {#each portal.uploads.errors as [id, upload] (id)}
-    <p role="alert">{upload.error}</p>
+    <p role="alert">{questionTitle(portal.data!.form!.fields.find((field) => field.id === id)!)}: {upload.error}</p>
   {/each}
   <p role="alert">{unticked && !agreed ? t("portal.review.tick") : submission.message}</p>
   {#snippet footer()}

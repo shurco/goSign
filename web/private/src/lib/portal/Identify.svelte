@@ -46,6 +46,7 @@
     <Field
       label={t("portal.identify.name")}
       autocomplete="name"
+      maxlength={255}
       bind:value={name}
       error={errors.name}
       ink={!!me.name}
@@ -54,6 +55,7 @@
       label={t("portal.identify.email")}
       type="email"
       autocomplete="email"
+      maxlength={254}
       bind:value={email}
       error={errors.email}
       ink={!!me.email}

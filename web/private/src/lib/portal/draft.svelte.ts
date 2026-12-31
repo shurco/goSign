@@ -13,18 +13,21 @@ export class Draft {
   /** No connection: the answers are only on this screen */
   offline = $state(false);
   private kept: string;
-  private running = false;
+  private running: Promise<void> | null = null;
   private stopped = false;
 
   constructor(private options: Options) {
     this.kept = JSON.stringify(options.collect());
   }
 
-  async save(): Promise<void> {
-    if (this.running) {
-      return; // the running loop takes the newest answers
-    }
-    this.running = true;
+  /** Resolves once the server has the answers as they are now, or has not taken them. */
+  save(): Promise<void> {
+    // A running loop takes the newest answers
+    this.running ??= this.sendChanges().finally(() => (this.running = null));
+    return this.running;
+  }
+
+  private async sendChanges(): Promise<void> {
     while (!this.stopped) {
       const body = JSON.stringify(this.options.collect());
       if (body === this.kept) {
@@ -39,7 +42,6 @@ export class Draft {
         break;
       }
     }
-    this.running = false;
   }
 
   private fail(error: unknown): void {
