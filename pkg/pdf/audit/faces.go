@@ -20,7 +20,7 @@ type face struct {
 }
 
 var (
-	display = face{family: "SofiaSansExtraCondensed-ExtraBold", fallback: font.Bold, ascent: 0.9, line: 1.2}
+	display = face{family: "SofiaSansExtraCondensed-ExtraBold", fallback: font.Bold, ascent: 1.01, line: 1.2}
 	plain   = face{family: "GolosText-Regular", fallback: font.Regular, ascent: 0.98, line: 1.3}
 	strong  = face{family: "GolosText-Medium", fallback: font.Bold, ascent: 0.98, line: 1.3}
 )
