@@ -236,4 +236,11 @@
   .note p {
     margin: 0 0 12px;
   }
+
+  /* Five filters are few: all of them on two rows, not some behind the edge */
+  @media (max-width: 767.98px) {
+    .filters :global(.tags) {
+      flex-wrap: wrap;
+    }
+  }
 </style>
