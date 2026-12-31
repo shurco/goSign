@@ -3,7 +3,10 @@ import { saveAsCopy } from "./api";
 import { addFields, FIELD_LIMIT } from "./commands/fields";
 import { field, form } from "./testing";
 
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 it("adds no field past the most that the server saves", () => {
   const full = form(Array.from({ length: FIELD_LIMIT }, (_, i) => field(`f${i}`)));
@@ -11,6 +14,7 @@ it("adds no field past the most that the server saves", () => {
 });
 
 it("leaves no copy behind that the server has not taken the changes into", async () => {
+  localStorage.setItem("access_token", "token"); // without a session nothing reaches fetch
   const requests: string[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     requests.push(`${init?.method} ${url}`);
