@@ -3,7 +3,7 @@ import { goto } from "$app/navigation";
 import { t } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import { sessionIds } from "@/utils/auth";
-import { loadTemplate, saveAsCopy, saveTemplate, type TemplateData } from "./api";
+import { loadTemplate, saveAsCopy, saveTemplate, type PageDocument, type TemplateData } from "./api";
 import { createAutosave } from "./autosave.svelte";
 import { draftKey, readDraft, removeDraft, removeOwnDraft, sameForm, writeDraft } from "./drafts";
 import type { Form } from "./form";
@@ -46,7 +46,7 @@ function writer(id: string) {
   return write;
 }
 
-export function createSession(template: TemplateData, editor: Editor) {
+export function createSession(template: TemplateData, editor: Editor, pictures: (documents: PageDocument[]) => void) {
   const { id } = template;
   const { user, organization } = sessionIds();
   const key = draftKey(organization, user, id);
@@ -94,6 +94,8 @@ export function createSession(template: TemplateData, editor: Editor) {
       try {
         const next = await loadTemplate(id);
         editor.reset(formOf(next));
+        // The other one may have added pages
+        pictures(next.documents ?? []);
         autosave.reset(editor.form, next.revision);
         removeDraft(key);
       } catch (error) {
