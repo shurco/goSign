@@ -2,7 +2,7 @@ import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shellScreen } from "@/composables/useShell.svelte";
 import { ApiError } from "@/services/api";
-import { bar, dismiss, flush, undo } from "@/ui/toast.svelte";
+import { bar, dismiss, flush, hold, undo } from "@/ui/toast.svelte";
 import Members from "../[id]/+page.svelte";
 import { button, click, close, open, settle, text, type } from "./screen";
 
@@ -35,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   undo();
   dismiss();
+  hold("hidden", false);
   close();
   vi.restoreAllMocks();
 });
@@ -145,6 +146,34 @@ describe("members", () => {
     flushSync();
     expect(apiDelete).toHaveBeenCalledExactlyOnceWith(`/members/invitations/i-${run}`, { keepalive: true });
     expect(names()).not.toContain("new@x.test");
+  });
+
+  it.each([
+    ["a removal", "Remove bob@x.test", () => `/members/bob-${run}`],
+    ["a revocation", "Revoke the invitation for new@x.test", () => `/members/invitations/i-${run}`]
+  ])("sends %s as soon as the tab is hidden", async (_name, label, path) => {
+    signedInAs("owner");
+    await open(Members);
+    await click(label);
+
+    hold("hidden", true);
+
+    expect(apiDelete).toHaveBeenCalledExactlyOnceWith(path(), { keepalive: true });
+  });
+
+  it("loads both lists again when the server has not done a removal", async () => {
+    signedInAs("owner");
+    apiDelete.mockRejectedValueOnce(new ApiError(404, "Not Found", "not_found"));
+    await open(Members);
+    await click("Remove bob@x.test");
+    // Meanwhile somebody else has removed bob, and the invited one has accepted
+    answers["/members"] = { members: [member("ann", "owner"), member("new", "member")] };
+    answers["/members/invitations"] = { invitations: [] };
+
+    await flush();
+    flushSync();
+
+    expect(names()).toEqual(["ann@x.test", "new@x.test"]);
   });
 
   it("sends an invitation again", async () => {

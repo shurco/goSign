@@ -106,6 +106,16 @@ it.each([
   expect(removal.commit).toHaveBeenCalledOnce();
 });
 
+it("sends a change that must not wait as soon as the tab is hidden", () => {
+  const removal = { ...action(), sendOnHide: true };
+  deferred(removal);
+
+  setHidden(true);
+
+  expect(removal.commit).toHaveBeenCalledExactlyOnceWith({ keepalive: true });
+  expect(bar.undo).toBeNull();
+});
+
 it("does not stay still after the focused button is gone", async () => {
   deferred(action());
   flushSync();

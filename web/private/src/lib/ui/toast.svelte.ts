@@ -15,6 +15,8 @@ export interface Deferred {
   revert: () => void;
   /** Sends the change. Pass `init` to the request: it lets the request outlive the page. */
   commit: (init: RequestInit) => Promise<unknown>;
+  /** Sent as soon as the tab is hidden: such a change must not wait for the user to come back */
+  sendOnHide?: boolean;
 }
 
 interface Notice {
@@ -61,6 +63,9 @@ let undoClock: ReturnType<typeof countdown> | undefined;
 
 export function hold(reason: Hold, on: boolean): void {
   held[reason] = on;
+  if (held.hidden && bar.undo?.sendOnHide) {
+    void flush();
+  }
   noticeClock?.sync();
   undoClock?.sync();
 }
