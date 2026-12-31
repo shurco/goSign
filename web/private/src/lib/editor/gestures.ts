@@ -1,5 +1,5 @@
 // What a move or a resize makes of the places it has started with.
-import type { PlaceChange, PlaceRef } from "./commands/places";
+import { CELL_LIMIT, type PlaceChange, type PlaceRef } from "./commands/places";
 import type { Form, Place } from "./form";
 import { boundsOf, clampRect, MIN_FRAME, snap, type Point, type Rect, type Snapped } from "./geometry";
 
@@ -65,4 +65,21 @@ export function resized({ fieldId, index, origin }: Grab, delta: Point): Preview
   const h = Math.min(Math.max(origin.h + delta.y, MIN_FRAME.h), 1 - origin.y);
   const rect = clampRect({ x: origin.x, y: origin.y, w, h });
   return { changes: [{ fieldId, index, place: { ...origin, ...rect } }], guides: { pageId: origin.page_id } };
+}
+
+/**
+ * The number of equal cells when the right line of the first one is dragged to `x`. Null at the left
+ * of the field, where there is no width for a cell.
+ */
+export function cellsAt(place: Place, x: number): number | null {
+  const width = x - place.x;
+  return width > 0 ? Math.min(CELL_LIMIT, Math.max(1, Math.round(place.w / width))) : null;
+}
+
+/** All places of a field with this number of cells. */
+export function recelled(fieldId: string, places: readonly Place[], cells: number, pageId: string): Preview {
+  return {
+    changes: places.map((place, index) => ({ fieldId, index, place: { ...place, cells } })),
+    guides: { pageId }
+  };
 }

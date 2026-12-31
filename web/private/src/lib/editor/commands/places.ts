@@ -4,6 +4,7 @@ import { clampRect, defaultSize } from "../geometry";
 import { mapFields, updateField, type Command } from "./fields";
 
 export const PLACE_LIMIT = 500;
+export const CELL_LIMIT = 40;
 
 /** A place on the form: a field and the index in its places. */
 export interface PlaceRef {

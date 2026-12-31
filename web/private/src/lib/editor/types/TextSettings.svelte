@@ -2,7 +2,7 @@
 <script lang="ts">
   import { d, t } from "@/i18n/index.svelte";
   import Field from "@/ui/Field.svelte";
-  import { setCells } from "../commands/places";
+  import { CELL_LIMIT, setCells } from "../commands/places";
   import { SIGNING_DATE, type Field as FormField } from "../form";
   import type { Editor } from "../state.svelte";
   import CheckSettings from "./CheckSettings.svelte";
@@ -33,7 +33,7 @@
 
   function typeCells(text: string): void {
     const count = Math.round(toNumber(text) ?? 0);
-    if (count >= 1 && count <= 40) {
+    if (count >= 1 && count <= CELL_LIMIT) {
       editor.run(setCells(field.id, count), { merge: { key: `cells:${field.id}` } });
     }
   }
@@ -44,7 +44,7 @@
     label={t("layout.cellCount")}
     type="number"
     min="1"
-    max="40"
+    max={String(CELL_LIMIT)}
     onblur={editor.seal}
     bind:value={() => String(cells || ""), typeCells}
   />
