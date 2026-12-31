@@ -33,10 +33,6 @@ func (h *SignHandler) Attach(c fiber.Ctx) error {
 	if _, err := h.view(c); err != nil {
 		return err
 	}
-	// FormFile unpacks a compressed form to any size. No browser compresses an upload.
-	if len(c.Request().Header.ContentEncoding()) > 0 {
-		return fiber.ErrUnsupportedMediaType
-	}
 	header, err := c.FormFile("file")
 	if err != nil {
 		return webutil.Response(c, fiber.StatusBadRequest, "file is required", nil)
