@@ -103,6 +103,19 @@ func TestCheckShape_Problems(t *testing.T) {
 	}
 }
 
+// The limits hold for every form. The rest of CheckShape is about a template.
+func TestCheckLimits(t *testing.T) {
+	require.Empty(t, Form{Fields: []Field{{}, {}}}.CheckLimits(), "no version, no id, no type")
+
+	for name, form := range map[string]Form{
+		"fields": {Fields: make([]Field, MaxFields+1)},
+		"name":   {Fields: []Field{{Name: strings.Repeat("a", maxName+1)}}},
+		"cells":  {Fields: []Field{{Places: []Place{{Cells: maxCells + 1}}}}},
+	} {
+		require.Len(t, form.CheckLimits(), 1, name)
+	}
+}
+
 func TestSetPages(t *testing.T) {
 	both := placed("both", "r1", TypeText)
 	both.Places = append(both.Places, Place{PageID: "p2", W: 0.1, H: 0.1})
