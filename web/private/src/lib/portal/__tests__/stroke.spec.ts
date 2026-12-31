@@ -27,6 +27,27 @@ describe("isRealStroke", () => {
     expect(isRealStroke(drawn(short), "signature")).toBe(false);
   });
 
+  it("refuses one straight line, also a long one with the wobble of a finger", () => {
+    const flat: [number, number][] = [
+      [10, 100],
+      [140, 106],
+      [280, 101]
+    ];
+    const slant: [number, number][] = [
+      [10, 200],
+      [280, 20]
+    ];
+    const there: [number, number][] = [
+      [10, 100],
+      [280, 100],
+      [10, 101]
+    ];
+    expect(isRealStroke(drawn(flat), "signature")).toBe(false);
+    expect(isRealStroke(drawn(slant), "signature")).toBe(false);
+    expect(isRealStroke(drawn(there), "signature")).toBe(false);
+    expect(isRealStroke(drawn(flat), "initials")).toBe(false);
+  });
+
   it("takes a signature and initials", () => {
     expect(isRealStroke(drawn(wave), "signature")).toBe(true);
     const initials: [number, number][] = [

@@ -17,6 +17,8 @@ export type StrokeKind = "signature" | "initials";
 /** Pixels of the path and of its width. To be tried on people. */
 const LENGTH: Record<StrokeKind, number> = { signature: 140, initials: 60 };
 const WIDTH = 40;
+/** A line that leaves its chord by less than this is straight: a swipe, not a signature. To be tried on people. */
+const FLAT = { pixels: 8, ofChord: 0.06 };
 /** Less than this is a touch without a line */
 export const DOT_LENGTH = 10;
 
@@ -45,8 +47,21 @@ export function lengthInPixels({ width, lines }: Strokes): number {
   return lengths.reduce((sum, length) => sum + length, 0) * width;
 }
 
+/** All points by one line: from the first point to the one farthest from it */
+function isStraight({ width, lines }: Strokes): boolean {
+  const points = lines.flat();
+  const from = points[0];
+  const gap = (point: Point) => Math.hypot(point.x - from.x, point.y - from.y);
+  const to = points.reduce((far, point) => (gap(point) > gap(far) ? point : far), from);
+  const chord = gap(to);
+  const off = points.map((p) => Math.abs((to.x - from.x) * (p.y - from.y) - (to.y - from.y) * (p.x - from.x)) / chord);
+  return Math.max(...off) * width <= Math.max(FLAT.pixels, FLAT.ofChord * chord * width);
+}
+
 export function isRealStroke(strokes: Strokes, kind: StrokeKind): boolean {
-  return lengthInPixels(strokes) >= LENGTH[kind] && boundsOf(strokes).width * strokes.width >= WIDTH;
+  return (
+    lengthInPixels(strokes) >= LENGTH[kind] && boundsOf(strokes).width * strokes.width >= WIDTH && !isStraight(strokes)
+  );
 }
 
 /** A path for InkLine that fits the box, centred, with the proportions of the drawing. */

@@ -1370,7 +1370,7 @@
       "restore": "Wiederherstellen",
       "name": "Ihr Name",
       "dot": "Ein Punkt reicht nicht, bitte unterschreiben",
-      "short": "Die Unterschrift ist kurz. Sie können erneut unterschreiben",
+      "short": "Die Unterschrift ist sehr kurz oder nur ein gerader Strich. Sie können erneut unterschreiben",
       "useAnyway": "Diese Unterschrift verwenden"
     },
     "failed": "Das Dokument ließ sich nicht öffnen",
