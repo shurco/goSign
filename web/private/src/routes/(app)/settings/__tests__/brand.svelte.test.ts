@@ -2,12 +2,12 @@ import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Brand from "../brand/+page.svelte";
 import { settle } from "./answers";
-import { changes, click, json, reset, server, submit, type } from "./server";
+import { changes, click, json, reset, server, submit, type } from "./backend";
 
 vi.mock("$app/navigation", () => ({ beforeNavigate: () => {}, goto: vi.fn() }));
 vi.mock("@/utils/auth", async (original) => ({
   ...(await original<object>()),
-  fetchWithAuth: (await import("./server")).fetchWithAuth
+  fetchWithAuth: (await import("./backend")).fetchWithAuth
 }));
 
 let page: ReturnType<typeof mount>;

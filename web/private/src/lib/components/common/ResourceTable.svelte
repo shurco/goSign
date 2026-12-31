@@ -256,17 +256,19 @@
           {/if}
           {#each columns as column (column.key)}
             <th
-              class="{column.headerClass ?? ''} {column.sortable ? 'th-sortable' : ''}"
-              onclick={() => column.sortable && handleSort(column.key)}
+              class={column.headerClass}
+              aria-sort={sortBy === column.key ? (sortOrder === "asc" ? "ascending" : "descending") : undefined}
             >
-              <div class="flex items-center gap-2">
+              {#if column.sortable}
+                <button type="button" class="th-sort" onclick={() => handleSort(column.key)}>
+                  {column.label}
+                  {#if sortBy === column.key}
+                    <span aria-hidden="true">{sortOrder === "asc" ? "↑" : "↓"}</span>
+                  {/if}
+                </button>
+              {:else}
                 {column.label}
-                {#if column.sortable && sortBy === column.key}
-                  <span>
-                    {sortOrder === "asc" ? "↑" : "↓"}
-                  </span>
-                {/if}
-              </div>
+              {/if}
             </th>
           {/each}
           {#if hasActions}
@@ -349,10 +351,21 @@
 </div>
 
 <style>
-  .th-sortable {
+  /* Looks like the text of the header, and the keyboard reaches it */
+  .th-sort {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
     cursor: pointer;
   }
-  .th-sortable:hover {
+  .th-sort:hover {
     color: var(--base-txt-secondary);
   }
   .state-text {

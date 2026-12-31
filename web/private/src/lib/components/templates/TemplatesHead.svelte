@@ -110,15 +110,6 @@
     font-size: 36px;
     overflow-wrap: anywhere;
   }
-  .unseen {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   @media (max-width: 767.98px) {
     /* The top bar of a phone has the way back */
     .folder .back {

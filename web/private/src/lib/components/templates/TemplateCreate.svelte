@@ -62,6 +62,7 @@
   }
 </script>
 
+<h1 class="unseen">{t("templates.title")}</h1>
 <Band tone="yellow">
   <form onsubmit={create}>
     <div class="line">

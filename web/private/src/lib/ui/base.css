@@ -141,6 +141,16 @@
     color: inherit;
   }
 
+  /* Said by a screen reader, not shown */
+  .unseen {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   :where(.ui) :focus-visible {
     outline: 3px solid var(--on-band);
     outline-offset: 2px;
