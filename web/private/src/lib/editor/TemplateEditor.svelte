@@ -1,5 +1,6 @@
 <!-- The editor of a template: pages on the left, the document in the middle, signers and fields on the right -->
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
   import PdfDrop from "@/components/templates/PdfDrop.svelte";
@@ -12,7 +13,6 @@
   import Canvas from "./Canvas.svelte";
   import EditorBar from "./EditorBar.svelte";
   import FieldLines from "./FieldLines.svelte";
-  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { createFiles } from "./files.svelte";
   import GroupSettings from "./GroupSettings.svelte";
   import { onClipboard, onKey } from "./keyboard";
@@ -24,7 +24,9 @@
   import PeoplePanel from "./PeoplePanel.svelte";
   import Placement from "./Placement.svelte";
   import { createPlacing } from "./placing";
+  import Recovery from "./Recovery.svelte";
   import { Screen } from "./screen.svelte";
+  import { createSession } from "./session.svelte";
   import { createEditor } from "./state.svelte";
   import TryRules from "./TryRules.svelte";
   import TypeGrid from "./TypeGrid.svelte";
@@ -40,24 +42,47 @@
   const screen = new Screen();
   const files = createFiles(documents ?? [], async () => (await loadTemplate(id)).documents ?? []);
   const upload = createUpload(id, editor, files);
+  // svelte-ignore state_referenced_locally
+  const session = createSession(template, editor);
+  const { autosave } = session;
   const placing = createPlacing(editor, screen);
   const form = $derived(editor.form);
-  const currentUser = useCurrentUser();
-  const clipboard = (event: ClipboardEvent) => onClipboard(context, currentUser.organization?.id ?? "", event);
+  const clipboard = (event: ClipboardEvent) => onClipboard(context, session.organization, event);
   const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
   const context = { editor, screen, placing, ratio };
   const settings = $derived(form.fields.find((field) => field.id === screen.settings));
 
+  $effect(() => {
+    void editor.form;
+    untrack(autosave.change);
+  });
+  // Leaving the screen does not lose the last second of changes
+  onDestroy(() => {
+    autosave.stop();
+    void autosave.flush();
+  });
+
+  /** Sending waits for the changes. If they are not written, the header tells why. */
   async function send(): Promise<void> {
-    await goto(`/submissions?template=${id}`);
+    if (await autosave.flush()) {
+      await goto(`/submissions?template=${id}`);
+    }
   }
 </script>
 
 <PdfDrop enabled onfile={upload.take} />
-<svelte:window onkeydown={(event) => onKey(context, event)} oncopy={clipboard} oncut={clipboard} onpaste={clipboard} />
+<svelte:window
+  onkeydown={(event) => onKey(context, event)}
+  oncopy={clipboard}
+  oncut={clipboard}
+  onpaste={clipboard}
+  ononline={autosave.online}
+  onbeforeunload={(event) => autosave.dirty && event.preventDefault()}
+/>
 
 <div class="editor ui">
-  <EditorBar {editor} {screen} templateId={id} status="" onsend={send} />
+  <EditorBar {editor} {screen} templateId={id} {autosave} onsend={send} />
+  <Recovery {session} />
 
   {#if upload.error}
     <Band tone="yellow">
@@ -68,7 +93,7 @@
     </Band>
   {/if}
 
-  <div class="body">
+  <div class="body" inert={!!session.offer}>
     {#if form.pages.length}
       <PageRail
         {editor}

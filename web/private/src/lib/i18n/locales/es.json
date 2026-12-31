@@ -1291,6 +1291,26 @@
       "remove": "Eliminar",
       "escape": "Cerrar menú, ajustes, colocación, selección",
       "help": "Esta lista"
+    },
+    "save": {
+      "savedAt": "Guardado a las {time}",
+      "pending": "Guardando…",
+      "offline": "Sin conexión. Los cambios se guardan en este navegador",
+      "waiting": "El servidor está ocupado. Se volverá a intentar",
+      "denied": "No puede cambiar esta plantilla. Los cambios se guardan en este navegador",
+      "expired": "La sesión ha caducado. Los cambios se guardan en este navegador",
+      "signIn": "Iniciar sesión",
+      "conflict": "Sin guardar: alguien cambió la plantilla",
+      "invalid": "Sin guardar: el servidor no acepta los cambios",
+      "failed": "Sin guardar. Los cambios se guardan en este navegador",
+      "offer": "Este navegador tiene cambios sin guardar de {time}.",
+      "restore": "Recuperar",
+      "discard": "Eliminar la copia",
+      "conflictTitle": "La plantilla ha cambiado",
+      "conflictText": "Otra persona cambió esta plantilla. Sus cambios no se han perdido.",
+      "openNew": "Abrir la versión nueva",
+      "keepMine": "Guardar la mía como copia",
+      "copyFailed": "No se guardó la copia. Inténtelo de nuevo."
     }
   }
 }

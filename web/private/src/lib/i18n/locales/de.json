@@ -1279,6 +1279,26 @@
       "remove": "Löschen",
       "escape": "Menü, Einstellungen, Platzieren, Auswahl schließen",
       "help": "Diese Liste"
+    },
+    "save": {
+      "savedAt": "Gespeichert um {time}",
+      "pending": "Speichern…",
+      "offline": "Keine Verbindung. Die Änderungen bleiben in diesem Browser",
+      "waiting": "Der Server ist ausgelastet. Neuer Versuch folgt",
+      "denied": "Sie dürfen diese Vorlage nicht ändern. Die Änderungen bleiben in diesem Browser",
+      "expired": "Ihre Anmeldung ist abgelaufen. Die Änderungen bleiben in diesem Browser",
+      "signIn": "Anmelden",
+      "conflict": "Nicht gespeichert: jemand hat die Vorlage geändert",
+      "invalid": "Nicht gespeichert: der Server nimmt die Änderungen nicht an",
+      "failed": "Nicht gespeichert. Die Änderungen bleiben in diesem Browser",
+      "offer": "Dieser Browser hat ungespeicherte Änderungen vom {time}.",
+      "restore": "Wiederherstellen",
+      "discard": "Kopie löschen",
+      "conflictTitle": "Die Vorlage wurde geändert",
+      "conflictText": "Jemand hat diese Vorlage geändert. Ihre Änderungen sind noch da.",
+      "openNew": "Neue Version öffnen",
+      "keepMine": "Meine als Kopie speichern",
+      "copyFailed": "Die Kopie wurde nicht gespeichert. Versuchen Sie es erneut."
     }
   }
 }

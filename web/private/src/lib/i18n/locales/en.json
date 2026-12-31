@@ -1279,6 +1279,26 @@
       "remove": "Delete",
       "escape": "Close the menu, settings, placing, selection",
       "help": "This list"
+    },
+    "save": {
+      "savedAt": "Saved at {time}",
+      "pending": "Saving…",
+      "offline": "No connection. The changes are kept in this browser",
+      "waiting": "The server is busy. We will try again",
+      "denied": "You may not change this template. The changes are kept in this browser",
+      "expired": "Your session has ended. The changes are kept in this browser",
+      "signIn": "Sign in",
+      "conflict": "Not saved: somebody else has changed the template",
+      "invalid": "Not saved: the server does not take these changes",
+      "failed": "Not saved. The changes are kept in this browser",
+      "offer": "This browser has unsaved changes from {time}.",
+      "restore": "Bring them back",
+      "discard": "Delete the copy",
+      "conflictTitle": "The template was changed",
+      "conflictText": "Somebody else has changed this template. Nothing of yours is lost yet.",
+      "openNew": "Open the new version",
+      "keepMine": "Save mine as a copy",
+      "copyFailed": "The copy was not saved. Try again."
     }
   }
 }

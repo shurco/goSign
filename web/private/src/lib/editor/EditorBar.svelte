@@ -3,21 +3,22 @@
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import Icon from "@/ui/Icon.svelte";
+  import type { Autosave } from "./autosave.svelte";
   import { updateTitle } from "./commands/title";
   import type { Screen } from "./screen.svelte";
   import type { Editor } from "./state.svelte";
+  import SaveStatus from "./SaveStatus.svelte";
   import ZoomControl from "./ZoomControl.svelte";
 
   interface Props {
     editor: Editor;
     screen: Screen;
     templateId: string;
-    /** What has become of the changes, in words */
-    status: string;
+    autosave: Autosave;
     onsend: () => void;
   }
 
-  let { editor, screen, templateId, status, onsend }: Props = $props();
+  let { editor, screen, templateId, autosave, onsend }: Props = $props();
 </script>
 
 <header class="bar" data-tone="red">
@@ -30,7 +31,7 @@
     oninput={(event) => editor.run(updateTitle(event.currentTarget.value), { merge: { key: "title" } })}
     onblur={() => editor.seal()}
   />
-  <span class="status" role="status">{status}</span>
+  <SaveStatus {autosave} form={editor.form} />
   <span class="steps">
     <button type="button" aria-label={t("layout.undo")} disabled={!editor.canUndo} onclick={editor.undo}>
       <Icon name="arrow-back-up" size={20} />
@@ -52,6 +53,7 @@
     display: flex;
     flex: none;
     align-items: center;
+    flex-wrap: wrap;
     gap: 12px;
     padding: 6px 14px;
     color: var(--text);
@@ -92,15 +94,8 @@
   .name:focus {
     border-color: var(--on-band);
   }
-  .status {
-    min-width: 0;
-    max-width: 22em;
-    font-size: 13px;
-    line-height: 1.25;
-  }
   @media (max-width: 767.98px) {
-    .wide,
-    .status {
+    .wide {
       display: none;
     }
     .name {

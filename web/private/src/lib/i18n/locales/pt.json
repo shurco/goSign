@@ -1291,6 +1291,26 @@
       "remove": "Excluir",
       "escape": "Fechar menu, configurações, inserção, seleção",
       "help": "Esta lista"
+    },
+    "save": {
+      "savedAt": "Salvo às {time}",
+      "pending": "Salvando…",
+      "offline": "Sem conexão. As alterações ficam neste navegador",
+      "waiting": "O servidor está ocupado. Vamos tentar de novo",
+      "denied": "Você não pode alterar este modelo. As alterações ficam neste navegador",
+      "expired": "Sua sessão expirou. As alterações ficam neste navegador",
+      "signIn": "Entrar",
+      "conflict": "Não salvo: alguém alterou o modelo",
+      "invalid": "Não salvo: o servidor não aceita as alterações",
+      "failed": "Não salvo. As alterações ficam neste navegador",
+      "offer": "Este navegador tem alterações não salvas de {time}.",
+      "restore": "Restaurar",
+      "discard": "Excluir a cópia",
+      "conflictTitle": "O modelo foi alterado",
+      "conflictText": "Outra pessoa alterou este modelo. Suas alterações ainda não se perderam.",
+      "openNew": "Abrir a versão nova",
+      "keepMine": "Salvar a minha como cópia",
+      "copyFailed": "A cópia não foi salva. Tente novamente."
     }
   }
 }
