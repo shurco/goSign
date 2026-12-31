@@ -67,6 +67,7 @@ func timeService(cert *testutil.Cert) signer {
 type field struct {
 	rect  string // the whole page without it; ZERO, WIDTH and HEIGHT are the numbers of objects with these values
 	pages int    // that show the field, 1 without it
+	form  string // further entries of /AcroForm
 }
 
 // signWith adds the field and its signature in one update. The field shows a red page.
@@ -94,7 +95,7 @@ func signWith(t *testing.T, file []byte, by signer, f field) []byte {
 			by.subFilter, strings.Repeat("0", room)),
 		zero: "0", width: "612", height: "792",
 		root.GetPtr().GetID(): strings.TrimSuffix(testpdf.Dictionary(root, "AcroForm"), ">>") +
-			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%d 0 R %d 0 R] >> >>", old, number),
+			fmt.Sprintf("/AcroForm << /SigFlags 3 /Fields [%d 0 R %d 0 R] %s >> >>", old, number, f.form),
 	}
 	kids := root.Key("Pages").Key("Kids")
 	for i := range max(f.pages, 1) {

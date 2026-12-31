@@ -10,8 +10,8 @@ import (
 )
 
 // comparison walks a file as it was signed and as it is now, both from the catalog. Allowed are only a
-// new signature with its field on a page, a document time stamp, the data for a later check in /DSS, and
-// the description of the file in /Metadata.
+// new signature with its field on a page, a document time stamp, the data for a later check in /DSS, the
+// description of the file in /Metadata, and a new form /FRM in the resources of the form.
 type comparison struct {
 	data         []byte
 	end          int // of the signed bytes
@@ -124,7 +124,7 @@ func (c *comparison) catalog(old, now pdf.Value) error {
 	if oldForm.IsNull() && form.IsNull() {
 		return nil
 	}
-	if err := c.dictionary(oldForm, form, 0, "Fields", "SigFlags"); err != nil {
+	if err := c.form(oldForm, form); err != nil {
 		return err
 	}
 	return c.grown(oldForm, form, "Fields", func(field pdf.Value) bool {
