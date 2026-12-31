@@ -1139,5 +1139,36 @@
     "chainOk": "O registro está íntegro",
     "chainBroken": "Registro alterado, evento {seq}",
     "remindAfter": "Próximo lembrete possível: {time}"
+  },
+  "portal": {
+    "next": "Avançar",
+    "skip": "Pular",
+    "you": "Você",
+    "counter": "{n} de {total}",
+    "offline": "Sem conexão, as respostas estão só nesta tela",
+    "identify": {
+      "title": "Vamos nos apresentar",
+      "text": "O remetente não informou quem você é. Seu nome e e-mail entrarão no documento.",
+      "name": "Nome",
+      "email": "E-mail",
+      "needName": "Digite seu nome",
+      "needEmail": "Digite um e-mail, como nome@example.com"
+    },
+    "intro": {
+      "asks": "{sender} pede que você assine este documento.",
+      "questions": {
+        "one": "{count} pergunta.",
+        "many": "{count} perguntas.",
+        "other": "{count} perguntas."
+      },
+      "deadline": "Prazo: {date}.",
+      "kept": "Guardaremos o horário, o endereço IP e o dispositivo. Eles constarão no certificado de assinatura.",
+      "start": "Começar"
+    },
+    "menu": {
+      "open": "Menu",
+      "title": "Menu",
+      "language": "Idioma"
+    }
   }
 }

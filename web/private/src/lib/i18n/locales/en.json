@@ -1127,5 +1127,35 @@
     "chainOk": "The journal is intact",
     "chainBroken": "The journal was changed, event {seq}",
     "remindAfter": "You can remind again: {time}"
+  },
+  "portal": {
+    "next": "Next",
+    "skip": "Skip",
+    "you": "You",
+    "counter": "{n} of {total}",
+    "offline": "No connection, your answers are only on this screen",
+    "identify": {
+      "title": "Let’s get acquainted",
+      "text": "The sender has not said who you are. Your name and email address go into the document.",
+      "name": "Name",
+      "email": "Email",
+      "needName": "Enter your name",
+      "needEmail": "Enter an email address, like name@example.com"
+    },
+    "intro": {
+      "asks": "{sender} asks you to sign this document.",
+      "questions": {
+        "one": "{count} question.",
+        "other": "{count} questions."
+      },
+      "deadline": "Due by {date}.",
+      "kept": "We keep the time, IP address and device. They go into the signature certificate.",
+      "start": "Start"
+    },
+    "menu": {
+      "open": "Menu",
+      "title": "Menu",
+      "language": "Language"
+    }
   }
 }

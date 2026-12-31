@@ -1127,5 +1127,35 @@
     "chainOk": "Protokoll unverändert",
     "chainBroken": "Protokoll verändert, Ereignis {seq}",
     "remindAfter": "Die nächste Erinnerung ist möglich: {time}"
+  },
+  "portal": {
+    "next": "Weiter",
+    "skip": "Überspringen",
+    "you": "Sie",
+    "counter": "{n} von {total}",
+    "offline": "Keine Verbindung, die Antworten sind vorerst nur auf diesem Bildschirm",
+    "identify": {
+      "title": "Lernen wir uns kennen",
+      "text": "Der Absender hat nicht angegeben, wer Sie sind. Name und E-Mail-Adresse kommen in das Dokument.",
+      "name": "Name",
+      "email": "E-Mail",
+      "needName": "Geben Sie Ihren Namen ein",
+      "needEmail": "Geben Sie eine E-Mail-Adresse ein, etwa name@example.com"
+    },
+    "intro": {
+      "asks": "{sender} bittet Sie, dieses Dokument zu unterschreiben.",
+      "questions": {
+        "one": "{count} Frage.",
+        "other": "{count} Fragen."
+      },
+      "deadline": "Frist: {date}.",
+      "kept": "Wir speichern Zeit, IP-Adresse und Gerät. Sie stehen im Signaturzertifikat.",
+      "start": "Beginnen"
+    },
+    "menu": {
+      "open": "Menü",
+      "title": "Menü",
+      "language": "Sprache"
+    }
   }
 }
