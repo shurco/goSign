@@ -2,7 +2,9 @@
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
   import Icon from "@/ui/Icon.svelte";
-  import type { Field, Form, Place } from "./form";
+  import FieldText from "./FieldText.svelte";
+  import { hasTextLook } from "./commands/factory";
+  import { SIGNING_DATE, type Field, type Form, type Place } from "./form";
   import { displayName } from "./naming";
   import { roleTone } from "./roles";
   import { TYPE_ICONS } from "./types/icons";
@@ -30,6 +32,12 @@
       page
     })
   );
+  /** The value of the author as it will be printed */
+  const sample = $derived(
+    hasTextLook(field.type) && field.type !== "cells" && field.default !== SIGNING_DATE
+      ? String(field.default || "")
+      : ""
+  );
   const option = $derived(field.options.find((item) => item.id === place.option_id)?.label);
 </script>
 
@@ -50,6 +58,8 @@
 >
   {#if field.type === "cells"}
     <span class="cells" style:--cells={place.cells ?? 1}></span>
+  {:else if sample}
+    <FieldText look={field.look} text={sample} />
   {:else}
     <span class="name"><Icon name={TYPE_ICONS[field.type]} size={14} />{option ?? name}</span>
   {/if}

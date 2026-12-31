@@ -32,6 +32,7 @@
   data-page={page.id}
   aria-label={t("layout.page", { number })}
   style:width="{width}px"
+  style:--point="{width / 595}px"
   style:height="{width * files.ratio(page.file_id)}px"
 >
   {#if picture && failed !== picture.url}

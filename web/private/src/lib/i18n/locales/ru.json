@@ -1118,6 +1118,119 @@
       "sameName": "такое имя уже есть",
       "conditions": "с условиями",
       "optional": "по желанию"
-    }
+    },
+    "required": "Обязательное",
+    "readOnly": "Только чтение",
+    "earlier": "Спросить раньше",
+    "later": "Спросить позже",
+    "question": "Вопрос {number} из {total}",
+    "nameSeen": "Так его увидит подписант",
+    "view": {
+      "look": "Вид текста",
+      "hint": "Подсказка подписанту",
+      "places": "Места на страницах"
+    },
+    "hintTitle": "Заголовок",
+    "hintTitlePlaceholder": "Необязательно",
+    "hintText": "Пояснение",
+    "hintTextPlaceholder": "Что написать в этом поле",
+    "goToPlace": "Перейти",
+    "removePlace": "Убрать",
+    "newPlace": "Новое место",
+    "allPages": "На все страницы",
+    "cellCount": "Число клеток",
+    "format": "Формат",
+    "signingDate": "Ставить дату подписания",
+    "defaultValue": "Значение по умолчанию",
+    "number": {
+      "plain": "Без формата",
+      "comma": "1,234.5",
+      "dot": "1.234,5",
+      "space": "1 234,5",
+      "usd": "$1,234.50",
+      "eur": "€1.234,50",
+      "gbp": "£1,234.50",
+      "percent": "1234.5%"
+    },
+    "check": {
+      "label": "Проверка",
+      "none": "Без проверки",
+      "length": "Длина",
+      "email": "Почта",
+      "url": "Ссылка",
+      "digits": "Только цифры",
+      "letters": "Только буквы",
+      "ssn": "SSN",
+      "ein": "EIN",
+      "zip": "ZIP",
+      "custom": "Свой шаблон",
+      "min": "От",
+      "max": "До",
+      "step": "Шаг",
+      "pattern": "Шаблон проверки",
+      "message": "Текст ошибки",
+      "wrong": {
+        "lookaround": "Сервер не проверяет опережающие и ретроспективные проверки. Шаблон не сохранён.",
+        "backreference": "Сервер не проверяет обратные ссылки. Шаблон не сохранён.",
+        "syntax": "В шаблоне ошибка, он не сохранён."
+      }
+    },
+    "optionsTitle": "Варианты",
+    "option": "Вариант {number}",
+    "optionUp": "Вариант {number} выше",
+    "optionDown": "Вариант {number} ниже",
+    "removeOption": "Удалить вариант {number}",
+    "addOption": "Ещё вариант",
+    "optionEmpty": "Пустой вариант",
+    "optionRepeated": "Такой вариант уже есть",
+    "optionNoPlace": "Без места",
+    "showPlace": "Показать место",
+    "addPlace": "Добавить место",
+    "arrange": {
+      "label": "Размещение",
+      "list": "Списком",
+      "each": "По местам"
+    },
+    "ticked": "Отмечена заранее",
+    "chosen": "Выбрано заранее",
+    "nothingChosen": "Ничего",
+    "withLogo": "Логотип организации",
+    "stampUpload": "Подписант загружает файл с печатью.",
+    "methods": {
+      "label": "Как подписывать",
+      "drawn": "Рисунок",
+      "typed": "Текст",
+      "upload": "Файл"
+    },
+    "showStampId": "Показывать номер печати",
+    "showSignatureId": "Показывать номер подписи",
+    "phoneNote": "Телефон обязателен всегда.",
+    "fileNote": "Приложенный файл в документе не печатается.",
+    "fontSize": "Кегль",
+    "color": "Цвет",
+    "fontStyle": {
+      "label": "Начертание",
+      "regular": "Обычный",
+      "bold": "Жирный",
+      "italic": "Курсив",
+      "bold_italic": "Жирный курсив"
+    },
+    "align": {
+      "label": "Выравнивание",
+      "left": "Слева",
+      "center": "По центру",
+      "right": "Справа"
+    },
+    "problem": {
+      "field_without_place": "без места",
+      "field_without_options": "не хватает вариантов",
+      "repeated_option": "одинаковые варианты",
+      "option_without_place": "у варианта нет места",
+      "field_without_cells": "не задано число клеток",
+      "invalid_limits": "минимум больше максимума",
+      "invalid_default": "значение по умолчанию не проходит проверку",
+      "read_only_without_value": "только чтение без значения: подписант не сможет заполнить"
+    },
+    "textCut": "Текст не помещается"
   }
 }

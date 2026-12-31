@@ -13,6 +13,7 @@
   import EditorBar from "./EditorBar.svelte";
   import FieldLines from "./FieldLines.svelte";
   import { createFiles } from "./files.svelte";
+  import FieldSettings from "./FieldSettings.svelte";
   import PageFields from "./PageFields.svelte";
   import PageRail from "./PageRail.svelte";
   import PageSheet from "./PageSheet.svelte";
@@ -38,6 +39,7 @@
   const form = $derived(editor.form);
   const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
   const context = { editor, screen, placing, ratio };
+  const settings = $derived(form.fields.find((field) => field.id === screen.settings));
 
   async function send(): Promise<void> {
     await goto(`/submissions?template=${id}`);
@@ -45,6 +47,7 @@
 </script>
 
 <PdfDrop enabled onfile={upload.take} />
+<svelte:window onkeydown={(event) => event.key === "Escape" && !event.defaultPrevented && (screen.settings = null)} />
 
 <div class="editor ui">
   <EditorBar {editor} {screen} templateId={id} status="" onsend={send} />
@@ -91,6 +94,11 @@
       <PeoplePanel {editor} {screen} />
       <FieldLines {editor} {screen} />
       <TypeGrid {screen} {placing} />
+      {#if settings}
+        {#key settings.id}
+          <FieldSettings {editor} {screen} field={settings} ratio={ratio(screen.currentPage)} />
+        {/key}
+      {/if}
     </aside>
   </div>
 
@@ -125,6 +133,7 @@
     padding: var(--gutter);
   }
   .panel {
+    position: relative;
     display: flex;
     flex: none;
     flex-direction: column;

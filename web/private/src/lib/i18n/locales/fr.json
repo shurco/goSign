@@ -1104,6 +1104,119 @@
       "sameName": "même nom",
       "conditions": "avec conditions",
       "optional": "facultatif"
-    }
+    },
+    "required": "Obligatoire",
+    "readOnly": "Lecture seule",
+    "earlier": "Demander plus tôt",
+    "later": "Demander plus tard",
+    "question": "Question {number} sur {total}",
+    "nameSeen": "Le signataire le verra ainsi",
+    "view": {
+      "look": "Apparence du texte",
+      "hint": "Aide pour le signataire",
+      "places": "Emplacements sur les pages"
+    },
+    "hintTitle": "Titre",
+    "hintTitlePlaceholder": "Facultatif",
+    "hintText": "Explication",
+    "hintTextPlaceholder": "Que saisir dans ce champ",
+    "goToPlace": "Aller à",
+    "removePlace": "Retirer",
+    "newPlace": "Nouvel emplacement",
+    "allPages": "Sur toutes les pages",
+    "cellCount": "Nombre de cases",
+    "format": "Format",
+    "signingDate": "Mettre la date de signature",
+    "defaultValue": "Valeur par défaut",
+    "number": {
+      "plain": "Sans format",
+      "comma": "1,234.5",
+      "dot": "1.234,5",
+      "space": "1 234,5",
+      "usd": "$1,234.50",
+      "eur": "€1.234,50",
+      "gbp": "£1,234.50",
+      "percent": "1234.5%"
+    },
+    "check": {
+      "label": "Contrôle",
+      "none": "Aucun contrôle",
+      "length": "Longueur",
+      "email": "E-mail",
+      "url": "Lien",
+      "digits": "Chiffres seuls",
+      "letters": "Lettres seules",
+      "ssn": "SSN",
+      "ein": "EIN",
+      "zip": "ZIP",
+      "custom": "Motif personnalisé",
+      "min": "De",
+      "max": "À",
+      "step": "Pas",
+      "pattern": "Motif",
+      "message": "Texte d’erreur",
+      "wrong": {
+        "lookaround": "Le serveur ne vérifie pas les assertions avant et arrière. Le motif n’est pas enregistré.",
+        "backreference": "Le serveur ne vérifie pas les références arrière. Le motif n’est pas enregistré.",
+        "syntax": "Le motif contient une erreur et n’est pas enregistré."
+      }
+    },
+    "optionsTitle": "Options",
+    "option": "Option {number}",
+    "optionUp": "Monter l’option {number}",
+    "optionDown": "Descendre l’option {number}",
+    "removeOption": "Supprimer l’option {number}",
+    "addOption": "Autre option",
+    "optionEmpty": "Option vide",
+    "optionRepeated": "Identique à une autre option",
+    "optionNoPlace": "Sans emplacement",
+    "showPlace": "Voir l’emplacement",
+    "addPlace": "Ajouter un emplacement",
+    "arrange": {
+      "label": "Disposition",
+      "list": "En liste",
+      "each": "Séparément"
+    },
+    "ticked": "Cochée d’avance",
+    "chosen": "Choisi d’avance",
+    "nothingChosen": "Rien",
+    "withLogo": "Logo de l’organisation",
+    "stampUpload": "Le signataire téléverse un fichier avec le tampon.",
+    "methods": {
+      "label": "Comment signer",
+      "drawn": "Dessin",
+      "typed": "Texte saisi",
+      "upload": "Fichier"
+    },
+    "showStampId": "Imprimer le numéro du tampon",
+    "showSignatureId": "Imprimer le numéro de signature",
+    "phoneNote": "Le téléphone est toujours obligatoire.",
+    "fileNote": "Le fichier joint n’est pas imprimé dans le document.",
+    "fontSize": "Taille",
+    "color": "Couleur",
+    "fontStyle": {
+      "label": "Style",
+      "regular": "Normal",
+      "bold": "Gras",
+      "italic": "Italique",
+      "bold_italic": "Gras italique"
+    },
+    "align": {
+      "label": "Alignement",
+      "left": "À gauche",
+      "center": "Au centre",
+      "right": "À droite"
+    },
+    "problem": {
+      "field_without_place": "sans emplacement",
+      "field_without_options": "il manque une option",
+      "repeated_option": "deux options identiques",
+      "option_without_place": "une option sans emplacement",
+      "field_without_cells": "nombre de cases manquant",
+      "invalid_limits": "le minimum dépasse le maximum",
+      "invalid_default": "la valeur par défaut ne passe pas le contrôle",
+      "read_only_without_value": "lecture seule sans valeur : le signataire ne pourra pas le remplir"
+    },
+    "textCut": "Le texte ne tient pas"
   }
 }
