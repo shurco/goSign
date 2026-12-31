@@ -25,11 +25,11 @@ func (q *TemplateQueries) CopyTemplate(ctx context.Context, orgID, sourceID, nam
 		}
 		return tx.QueryRow(ctx, `
 			INSERT INTO "template" (
-				"id", "slug", "name", "schema", "fields", "submitters", "organization_id", "folder_id", "source",
+				"id", "slug", "name", "content", "organization_id", "folder_id", "source",
 				"category", "tags", "settings", "default_locale", "translations", "field_conditions"
 			)
 			SELECT
-				gen_random_uuid(), gen_random_uuid()::text, $3, "schema", "fields", "submitters", "organization_id", "folder_id", "source",
+				gen_random_uuid(), gen_random_uuid()::text, $3, "content", "organization_id", "folder_id", "source",
 				"category", "tags", "settings", "default_locale", "translations", "field_conditions"
 			FROM "template"
 			WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL

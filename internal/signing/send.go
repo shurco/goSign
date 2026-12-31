@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -152,15 +151,7 @@ func (s *Service) problems(draft *Document, form docform.Form) []docform.Problem
 
 // problemsError has the texts by the id of the field, and those of the document under "".
 func problemsError(problems []docform.Problem) error {
-	texts := map[string][]string{}
-	for _, problem := range problems {
-		texts[problem.FieldID] = append(texts[problem.FieldID], problem.Message)
-	}
-	fields := make(map[string]string, len(texts))
-	for id, list := range texts {
-		fields[id] = strings.Join(list, "; ")
-	}
-	return fieldsInvalid("The document cannot be sent yet", fields)
+	return fieldsInvalid("The document cannot be sent yet", docform.ByField(problems))
 }
 
 // fieldsInvalid is a refusal with a text for each field.

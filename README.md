@@ -86,7 +86,7 @@ docker compose restart nginx
 - The proxy must add the address of its visitor to the end of `X-Forwarded-For` or replace the header with it, as an address without a port.
 - goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
 - For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Before you add it, close port 80 to everyone except the proxy: Docker can show visitors who come to that port directly, over IPv6 for example, with the same address, and they could then forge theirs.
-- The import of a large PDF can take almost 5 minutes, and nginx in the stack waits 300 seconds for it. Many proxies give up after 60. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file` and `/v1/templates/:id/from-file`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
+- The import of a large PDF can take almost 5 minutes, and nginx in the stack waits 300 seconds for it. Many proxies give up after 60. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file`, `/v1/templates/:id/from-file` and `/v1/templates/:id/pages`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
 
 Without a proxy in front, visitors who come over IPv6 can all have the same address in the signing history, `10.21.0.1`, and the log does not warn about it. They also share the [request limits](docs/API_AUTHENTICATION.md#rate-limiting) of one client.
 
@@ -327,7 +327,7 @@ Only administrators can open the server settings now. An installation that alrea
 
 ### Documents of earlier versions
 
-Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has templates, documents or their history, a migration stops and names the table and the number of rows. `20261230000002_drop_submission` checks the documents and their history (the tables `submission` and `event`). `20261230000005_drop_storage` checks templates, documents and stored files (`template`, `document` and `storage_attachment`), because their pages are in folders that goSign no longer reads. For example:
+Data of versions before 1.0 is not carried over. If your code is from before 30 December 2026 and the database has templates, documents or their history, a migration stops and names the table and the number of rows. `20261230000002_drop_submission` checks the documents and their history (the tables `submission` and `event`). `20261230000005_drop_storage` checks templates, documents and stored files (`template`, `document` and `storage_attachment`), because their pages are in folders that goSign no longer reads. `20261231000001_template_content` checks templates, also those of a development database from 30 or 31 December 2026: they are stored in a new shape, and old ones are not translated. For example:
 
 ```text
 submission has 12 rows. Data of versions before 1.0 is not carried over. Nothing was deleted.
@@ -431,6 +431,7 @@ These answers changed:
 | Invitations | Have no `token`. Only the email has it |
 | API keys, webhooks | `account_id` is now `organization_id` |
 | `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
+| `PUT /v1/templates/:id` | No longer takes `schema`, `fields` and `submitters`. It takes the whole form in `content` with the `revision` that it was made from, and refuses a form with wrong references with 422 `fields_invalid`. `GET` still answers with the three old keys too |
 | `DELETE /v1/templates/:id` | Works. Documents that were made from the template still open |
 | Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx, 3xx and 410, see [Webhooks](#webhooks) |
 | `GET /v1/signing-links`, `/v1/signing-links/:id` | A viewer gets no signing links and no `slug` |
@@ -714,8 +715,9 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/templates` | Create a template without pages |
 | POST | `/v1/templates/from-file` | Create a template from a PDF: a multipart form with `file` and `name` |
 | POST | `/v1/templates/:id/from-file` | Set the pages of a template from the PDF in the form field `file`, or add them with `append=true` |
-| GET | `/v1/templates/:id` | Get a template |
-| PUT | `/v1/templates/:id` | Update a template |
+| POST | `/v1/templates/:id/pages` | Upload a PDF in the form field `file` and get its pages. The next update adds them to the template |
+| GET | `/v1/templates/:id` | Get a template: its form in `content`, its `revision` and the pictures of the pages |
+| PUT | `/v1/templates/:id` | Update a template. A new form in `content` needs the `revision` that it was made from: 409 `template_changed` means that somebody else has changed it |
 | DELETE | `/v1/templates/:id` | Delete a template. Documents that were made from it still open |
 | POST | `/v1/templates/:id/copy` | Copy a template with its pages |
 | PUT | `/v1/templates/:id/move` | Move a template to a folder |

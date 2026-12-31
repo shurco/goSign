@@ -55,14 +55,15 @@ func (a accessApp) newContract(t *testing.T, sender auth, roles ...string) strin
 
 	id := a.newTemplate(t, sender)
 	page := a.newPage(t, id)
-	var fields, submitters []string
+	var fields, signers []string
 	for i, role := range roles {
-		submitters = append(submitters, fmt.Sprintf(`{"id":%q,"name":%q}`, role, role))
-		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","submitter_id":%q,"name":"Name","type":"text","required":true,
-			"areas":[{"attachment_id":%q,"page":0,"x":0.1,"y":%g,"w":0.2,"h":0.1}]}`, role, role, page, 0.1+0.2*float64(i)))
+		signers = append(signers, fmt.Sprintf(`{"id":%q,"name":%q}`, role, role))
+		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","role_id":%q,"name":"Name","type":"text","required":true,
+			"places":[{"page_id":%q,"x":0.1,"y":%g,"w":0.2,"h":0.1}]}`, role, role, page, 0.1+0.2*float64(i)))
 	}
-	a.exec(t, `UPDATE template SET name = 'Contract', schema = $2, fields = $3, submitters = $4 WHERE id = $1`,
-		id, fmt.Sprintf(`[{"attachment_id":%q,"name":"Page"}]`, page), "["+strings.Join(fields, ",")+"]", "["+strings.Join(submitters, ",")+"]")
+	a.exec(t, `UPDATE template SET name = 'Contract', content = $2 WHERE id = $1`, id, fmt.Sprintf(
+		`{"version":1,"roles":[%s],"pages":[{"id":%q,"file_id":%q,"name":"Page"}],"fields":[%s]}`,
+		strings.Join(signers, ","), page, page, strings.Join(fields, ",")))
 	return id
 }
 

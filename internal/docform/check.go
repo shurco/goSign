@@ -81,10 +81,11 @@ func (f Form) Check(positions map[string]int) []Problem {
 		}
 		fields[field.ID] = field
 	}
+	deps := dependencies(fields)
 	for _, field := range f.Fields {
 		problems = append(problems, f.checkField(field)...)
 		problems = append(problems, field.checkRuleWords()...)
-		problems = append(problems, checkRules(field, fields, positions)...)
+		problems = append(problems, checkRules(field, fields, deps, positions)...)
 	}
 	return problems
 }
@@ -107,10 +108,15 @@ func (f Form) checkField(field Field) []Problem {
 	for _, option := range f.unplacedOptions(field) {
 		problems = append(problems, field.problem(ProblemUnplaced, "has no place for the option %q", option.Label))
 	}
-	if _, err := regexp.Compile(field.Check.Pattern); err != nil {
-		problems = append(problems, field.problem(ProblemPattern, "has a pattern the server cannot use: %v", err))
-	}
+	problems = append(problems, field.checkRegexp()...)
 	return append(problems, field.checkContent()...)
+}
+
+func (f Field) checkRegexp() []Problem {
+	if _, err := regexp.Compile(f.Check.Pattern); err != nil {
+		return []Problem{f.problem(ProblemPattern, "has a pattern the server cannot use: %v", err)}
+	}
+	return nil
 }
 
 // checkContent finds what would leave the signer without a right answer.
@@ -194,7 +200,7 @@ func (f Field) checkRuleWords() []Problem {
 	return problems
 }
 
-func checkRules(field Field, fields map[string]Field, positions map[string]int) []Problem {
+func checkRules(field Field, fields map[string]Field, deps map[string][]string, positions map[string]int) []Problem {
 	var problems []Problem
 	for _, id := range field.dependsOn() {
 		source, ok := fields[id]
@@ -210,7 +216,7 @@ func checkRules(field Field, fields map[string]Field, positions map[string]int) 
 				"has a rule about %q, which is not answered before it", source.title()))
 		}
 	}
-	if reaches(fields, field, field.ID, map[string]bool{}) {
+	if reaches(deps, field.dependsOn(), field.ID, map[string]bool{}) {
 		problems = append(problems, field.problem(ProblemCycle, "depends on itself through its rules"))
 	}
 	return problems
@@ -219,9 +225,11 @@ func checkRules(field Field, fields map[string]Field, positions map[string]int) 
 // dependsOn returns the ids of the fields in the rules, each once.
 func (f Field) dependsOn() []string {
 	var ids []string
+	seen := map[string]bool{} // a request can have any number of conditions
 	for _, rule := range f.Rules {
 		for _, condition := range rule.When {
-			if !slices.Contains(ids, condition.FieldID) {
+			if !seen[condition.FieldID] {
+				seen[condition.FieldID] = true
 				ids = append(ids, condition.FieldID)
 			}
 		}
@@ -229,9 +237,18 @@ func (f Field) dependsOn() []string {
 	return ids
 }
 
-// reaches reports whether the rules lead from the field to the target.
-func reaches(fields map[string]Field, from Field, target string, seen map[string]bool) bool {
-	for _, id := range from.dependsOn() {
+// dependencies are dependsOn of every field by its id. They are found once: reaches asks for them again and again.
+func dependencies(fields map[string]Field) map[string][]string {
+	deps := make(map[string][]string, len(fields))
+	for id, field := range fields {
+		deps[id] = field.dependsOn()
+	}
+	return deps
+}
+
+// reaches reports whether the rules lead from the ids to the target.
+func reaches(deps map[string][]string, from []string, target string, seen map[string]bool) bool {
+	for _, id := range from {
 		if id == target {
 			return true
 		}
@@ -239,7 +256,7 @@ func reaches(fields map[string]Field, from Field, target string, seen map[string
 			continue
 		}
 		seen[id] = true
-		if reaches(fields, fields[id], target, seen) {
+		if reaches(deps, deps[id], target, seen) {
 			return true
 		}
 	}

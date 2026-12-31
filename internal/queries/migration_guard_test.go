@@ -15,6 +15,8 @@ const (
 	beforeDropSubmission = 20261230000001
 	dropStorage          = 20261230000005
 	beforeDropStorage    = 20261230000004
+	templateContent      = 20261231000001
+	beforeContent        = 20261230000007
 
 	emptyDatabase = "To keep it, restore the backup and run the old version. To go on, start with an empty database."
 )
@@ -52,6 +54,9 @@ var guards = []struct {
 		WITH blob AS (INSERT INTO storage_blob (filename, byte_size) VALUES ('0.jpg', 1) RETURNING id)
 		INSERT INTO storage_attachment (blob_id, record_type, record_id, name, service_name)
 		SELECT id, 'Template', gen_random_uuid(), 'documents', 'disk' FROM blob`, "storage_attachment", 1, emptyDatabase},
+	{"templates of the old shape", templateContent, beforeContent, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
+		INSERT INTO template (slug, name, source, organization_id) SELECT 'lease', 'Lease', 'web', id FROM org`, "template", 1, emptyDatabase},
 }
 
 // The migration stops, says why and leaves everything as it was. Without these rows it goes up, down
