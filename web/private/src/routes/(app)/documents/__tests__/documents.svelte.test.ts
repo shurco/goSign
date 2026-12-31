@@ -205,6 +205,20 @@ it("leads to the send page from a draft and from a closed document", async () =>
   expect(document.querySelector('a[href="/documents/new?draft=b"]')?.textContent?.trim()).toBe("Finish");
 });
 
+it("names in a row whose turn it is, and nobody who has signed or waits", async () => {
+  const signer = (name: string, state: "signed" | "opened" | "waiting") => ({ id: name, name, state, is_me: false });
+  const signers = [signer("Ann", "signed"), signer("Bob", "opened"), signer("Eve", "waiting")];
+  const long = new Date(Date.now() - 9 * 86_400_000).toISOString();
+  // The first unopened document goes to the yellow band, the second stays a row
+  const unopened = (id: string) =>
+    item(id, { signers: [{ ...signers[1], state: "invited" }], last_event: { type: "signer.invited", at: long } });
+  serve(() => list([item("a", { signers }), unopened("b"), unopened("c")]));
+  await open();
+
+  const words = [...document.querySelectorAll("li p strong")].map((found) => found.textContent);
+  expect(words).toEqual(["Waiting for Bob", "Not opened for 9 days: Bob"]);
+});
+
 it("links to the numbers and events", async () => {
   serve(() => list([item("a")]));
   await open();

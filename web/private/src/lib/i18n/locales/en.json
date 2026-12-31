@@ -161,10 +161,7 @@
       "expired": "Expired",
       "voided": "Revoked"
     },
-    "unopened": {
-      "one": "Not opened for {count} day",
-      "other": "Not opened for {count} days"
-    },
+    "waitingFor": "Waiting for {name}",
     "unopenedBy": {
       "one": "Not opened for {count} day: {name}",
       "other": "Not opened for {count} days: {name}"

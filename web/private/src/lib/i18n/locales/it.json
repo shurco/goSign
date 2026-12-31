@@ -161,11 +161,7 @@
       "expired": "Scaduto",
       "voided": "Revocato"
     },
-    "unopened": {
-      "one": "Non aperto da {count} giorno",
-      "many": "Non aperto da {count} di giorni",
-      "other": "Non aperto da {count} giorni"
-    },
+    "waitingFor": "Aspetta {name}",
     "unopenedBy": {
       "one": "Non aperto da {count} giorno: {name}",
       "many": "Non aperto da {count} di giorni: {name}",
