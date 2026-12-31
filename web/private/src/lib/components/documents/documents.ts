@@ -57,7 +57,13 @@ export function stateWords(doc: DocumentItem, now: number): string {
     return t("docs.state.mine");
   }
   const days = unopenedDays(doc, now);
-  return days ? t("docs.unopened", { count: days }) : t(`docs.state.${doc.status}`);
+  if (days) {
+    return t("docs.unopenedBy", { count: days, name: unopenedNames(doc) });
+  }
+  const asked = currentSigners(doc);
+  return asked.length
+    ? t("docs.waitingFor", { name: asked.map(signerName).join(", ") })
+    : t(`docs.state.${doc.status}`);
 }
 
 export const signerNames = (doc: DocumentItem): string => doc.signers.map(signerName).join(", ");

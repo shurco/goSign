@@ -161,10 +161,7 @@
       "expired": "Abgelaufen",
       "voided": "Widerrufen"
     },
-    "unopened": {
-      "one": "Seit {count} Tag nicht geöffnet",
-      "other": "Seit {count} Tagen nicht geöffnet"
-    },
+    "waitingFor": "Wartet auf {name}",
     "unopenedBy": {
       "one": "Seit {count} Tag nicht geöffnet: {name}",
       "other": "Seit {count} Tagen nicht geöffnet: {name}"

@@ -161,11 +161,7 @@
       "expired": "Caducado",
       "voided": "Revocado"
     },
-    "unopened": {
-      "one": "Sin abrir desde hace {count} día",
-      "many": "Sin abrir desde hace {count} de días",
-      "other": "Sin abrir desde hace {count} días"
-    },
+    "waitingFor": "Espera a {name}",
     "unopenedBy": {
       "one": "Sin abrir desde hace {count} día: {name}",
       "many": "Sin abrir desde hace {count} de días: {name}",

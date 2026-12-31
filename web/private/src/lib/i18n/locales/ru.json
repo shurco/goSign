@@ -161,12 +161,7 @@
       "expired": "Срок истёк",
       "voided": "Отозван"
     },
-    "unopened": {
-      "one": "Не открыт {count} день",
-      "few": "Не открыт {count} дня",
-      "many": "Не открыт {count} дней",
-      "other": "Не открыт {count} дня"
-    },
+    "waitingFor": "Очередь: {name}",
     "unopenedBy": {
       "one": "Не открыт {count} день: {name}",
       "few": "Не открыт {count} дня: {name}",
