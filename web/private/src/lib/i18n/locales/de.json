@@ -43,6 +43,7 @@
     "declined": "Abgelehnt",
     "noName": "Ohne Namen"
   },
+  "toast": {},
   "status": {
     "draft": "Entwurf",
     "pending": "Ausstehend",
@@ -53,6 +54,7 @@
     "expired": "Abgelaufen",
     "cancelled": "Abgebrochen"
   },
+  "shell": {},
   "auth": {
     "signin": "Anmelden",
     "signup": "Registrieren",
@@ -83,6 +85,7 @@
     "callbackLoading": "Anmeldung läuft...",
     "callbackFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
   },
+  "account": {},
   "template": {
     "create": "Vorlage erstellen",
     "edit": "Vorlage bearbeiten",
@@ -218,6 +221,7 @@
     "numberMin": "Der Wert muss mindestens {min} sein",
     "signing_date": "Signaturdatum"
   },
+  "docs": {},
   "signingMode": {
     "title": "Unterschriftsmodus",
     "parallel": "Parallel",
@@ -265,6 +269,7 @@
     "signersHint": "Die Anzahl der Unterzeichner wird durch die gewählte Vorlage vorgegeben.",
     "signersOrderDragHint": "Im sequenziellen Modus können Sie die Karten der Unterzeichner per Drag-and-drop anordnen, um die Reihenfolge festzulegen."
   },
+  "library": {},
   "dashboard": {
     "title": "Dashboard",
     "welcome": "Willkommen",
@@ -495,6 +500,7 @@
     "changeEmailWrongPassword": "Das Passwort ist falsch.",
     "changeEmailNoPassword": "Ihr Konto hat noch kein Passwort. Melden Sie sich ab und legen Sie auf der Anmeldeseite mit „Passwort vergessen?“ eines fest."
   },
+  "prefs": {},
   "errors": {
     "generic": "Ein Fehler ist aufgetreten",
     "network": "Netzwerkfehler",
@@ -506,6 +512,7 @@
     "serverError": "Serverfehler",
     "validation": "Validierungsfehler"
   },
+  "apiErrors": {},
   "success": {
     "saved": "Erfolgreich gespeichert",
     "created": "Erfolgreich erstellt",
@@ -672,6 +679,7 @@
     "alreadyMember": "Diese Person ist bereits Mitglied der Organisation",
     "emailNotConfigured": "Niemand wurde eingeladen: Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator."
   },
+  "teams": {},
   "invite": {
     "title": "Einladung",
     "loading": "Einladung wird geladen...",
@@ -723,6 +731,7 @@
     "deleteConfirm": "Sind Sie sicher, dass Sie diesen Webhook löschen möchten?",
     "deleteError": "Fehler beim Löschen des Webhooks"
   },
+  "orgPrefs": {},
   "apikeys": {
     "title": "API-Schlüssel",
     "createApiKey": "API-Schlüssel erstellen",
@@ -773,6 +782,7 @@
     "organization": "Organisation",
     "noOrganization": "Keine Organisation"
   },
+  "serverPrefs": {},
   "verify": {
     "title": "Signiertes PDF prüfen",
     "click": "Zum Hochladen klicken",

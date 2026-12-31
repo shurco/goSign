@@ -43,6 +43,7 @@
     "declined": "Refusé",
     "noName": "Sans nom"
   },
+  "toast": {},
   "status": {
     "draft": "Brouillon",
     "pending": "En attente",
@@ -53,6 +54,7 @@
     "expired": "Expiré",
     "cancelled": "Annulé"
   },
+  "shell": {},
   "auth": {
     "signin": "Se connecter",
     "signup": "S'inscrire",
@@ -83,6 +85,7 @@
     "callbackLoading": "Connexion en cours...",
     "callbackFailed": "La connexion a échoué. Veuillez réessayer."
   },
+  "account": {},
   "template": {
     "create": "Créer un modèle",
     "edit": "Modifier le modèle",
@@ -218,6 +221,7 @@
     "sendEachLinkHint": "Envoyez chaque lien au signataire correspondant par le canal de votre choix.",
     "signing_date": "Date de signature"
   },
+  "docs": {},
   "signingMode": {
     "title": "Mode de signature",
     "parallel": "Parallèle",
@@ -265,6 +269,7 @@
     "signersHint": "Le nombre de signataires est déterminé par le modèle sélectionné.",
     "signersOrderDragHint": "En mode séquentiel, vous pouvez faire glisser les cartes des signataires pour définir l'ordre de signature."
   },
+  "library": {},
   "dashboard": {
     "title": "Tableau de bord",
     "description": "Vue d'ensemble de vos documents, soumissions et activité",
@@ -495,6 +500,7 @@
     "changeEmailWrongPassword": "Le mot de passe est incorrect.",
     "changeEmailNoPassword": "Votre compte n'a pas encore de mot de passe. Déconnectez-vous et créez-en un avec « Mot de passe oublié ? » sur la page de connexion."
   },
+  "prefs": {},
   "errors": {
     "generic": "Une erreur s'est produite",
     "network": "Erreur réseau",
@@ -506,6 +512,7 @@
     "serverError": "Erreur serveur",
     "validation": "Erreur de validation"
   },
+  "apiErrors": {},
   "success": {
     "saved": "Enregistré avec succès",
     "created": "Créé avec succès",
@@ -672,6 +679,7 @@
     "alreadyMember": "Cette personne est déjà membre de l'organisation",
     "emailNotConfigured": "Personne n'a été invité : l'e-mail n'est pas configuré sur le serveur. Contactez l'administrateur."
   },
+  "teams": {},
   "invite": {
     "title": "Invitation",
     "loading": "Chargement de l'invitation...",
@@ -723,6 +731,7 @@
     "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ce webhook ?",
     "deleteError": "Échec de la suppression du webhook"
   },
+  "orgPrefs": {},
   "apikeys": {
     "title": "Clés API",
     "createApiKey": "Créer une clé API",
@@ -773,6 +782,7 @@
     "organization": "Organisation",
     "noOrganization": "Aucune organisation"
   },
+  "serverPrefs": {},
   "verify": {
     "title": "Vérifier un PDF signé",
     "click": "Cliquez pour envoyer",

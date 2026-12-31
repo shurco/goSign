@@ -43,6 +43,7 @@
     "declined": "Recusado",
     "noName": "Sem nome"
   },
+  "toast": {},
   "status": {
     "draft": "Rascunho",
     "pending": "Pendente",
@@ -53,6 +54,7 @@
     "expired": "Expirado",
     "cancelled": "Cancelado"
   },
+  "shell": {},
   "auth": {
     "signin": "Entrar",
     "signup": "Registrar",
@@ -83,6 +85,7 @@
     "callbackLoading": "Entrando...",
     "callbackFailed": "Não foi possível entrar. Tente novamente."
   },
+  "account": {},
   "template": {
     "create": "Criar modelo",
     "edit": "Editar modelo",
@@ -218,6 +221,7 @@
     "sendEachLinkHint": "Envie cada link ao signatário correspondente por qualquer canal.",
     "signing_date": "Data de assinatura"
   },
+  "docs": {},
   "signingMode": {
     "title": "Modo de assinatura",
     "parallel": "Paralelo",
@@ -265,6 +269,7 @@
     "signersHint": "O número de signatários é determinado pelo modelo selecionado.",
     "signersOrderDragHint": "No modo sequencial, você pode arrastar os cartões dos signatários para definir a ordem de assinatura."
   },
+  "library": {},
   "dashboard": {
     "title": "Painel",
     "description": "Visão geral dos seus documentos, envios e atividade",
@@ -495,6 +500,7 @@
     "changeEmailWrongPassword": "A senha está incorreta.",
     "changeEmailNoPassword": "A sua conta ainda não tem senha. Saia e defina uma com \"Esqueceu a senha?\" na página de entrada."
   },
+  "prefs": {},
   "errors": {
     "generic": "Ocorreu um erro",
     "network": "Erro de rede",
@@ -506,6 +512,7 @@
     "serverError": "Erro do servidor",
     "validation": "Erro de validação"
   },
+  "apiErrors": {},
   "success": {
     "saved": "Salvo com sucesso",
     "created": "Criado com sucesso",
@@ -672,6 +679,7 @@
     "alreadyMember": "Esta pessoa já é membro da organização",
     "emailNotConfigured": "Ninguém foi convidado: o e-mail não está configurado no servidor. Contacte o administrador."
   },
+  "teams": {},
   "invite": {
     "title": "Convite",
     "loading": "A carregar o convite...",
@@ -723,6 +731,7 @@
     "deleteConfirm": "Tem certeza de que deseja excluir este webhook?",
     "deleteError": "Falha ao excluir webhook"
   },
+  "orgPrefs": {},
   "apikeys": {
     "title": "Chaves API",
     "createApiKey": "Criar chave API",
@@ -773,6 +782,7 @@
     "organization": "Organização",
     "noOrganization": "Sem organização"
   },
+  "serverPrefs": {},
   "verify": {
     "title": "Verificar um PDF assinado",
     "click": "Clique para enviar",

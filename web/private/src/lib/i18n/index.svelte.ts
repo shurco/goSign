@@ -1,6 +1,6 @@
 // Lightweight i18n replacement for vue-i18n, driven by Svelte 5 runes.
 // Message format is identical to the previous setup: nested JSON with
-// `{name}` named interpolation (no plurals / linked messages are used).
+// `{name}` named interpolation. A key with plural forms holds an object, see t().
 
 // Supported UI languages (7 total)
 export const SUPPORTED_LOCALES = {
@@ -74,18 +74,29 @@ export function setLocale(locale: Locale): void {
   }
 }
 
-function resolveKey(tree: MessageTree | undefined, key: string): string | undefined {
-  if (!tree) {
-    return undefined;
-  }
-  let node: string | MessageTree | undefined = tree;
+/** Text of a key in one language. With plural forms, the one that the language uses for `count`. */
+function resolveKey(locale: string, key: string, count?: unknown): string | undefined {
+  let node: string | MessageTree | undefined = messages[locale];
   for (const part of key.split(".")) {
     if (typeof node !== "object" || node === null) {
       return undefined;
     }
     node = node[part];
   }
-  return typeof node === "string" ? node : undefined;
+  if (typeof node !== "object") {
+    return node;
+  }
+  if (typeof node.other !== "string") {
+    return undefined; // a namespace
+  }
+  if (typeof count !== "number") {
+    return node.other;
+  }
+  const form = node[new Intl.PluralRules(locale).select(count)];
+  return (typeof form === "string" ? form : node.other).replaceAll(
+    "{count}",
+    new Intl.NumberFormat(locale).format(count)
+  );
 }
 
 function interpolate(message: string, params?: Record<string, unknown>): string {
@@ -100,9 +111,12 @@ function interpolate(message: string, params?: Record<string, unknown>): string 
 /**
  * Translate a key with optional named params, e.g. t("common.save") or
  * t("templates.deleteConfirm", { name }). Falls back to English, then to the key.
+ *
+ * A key with plural forms holds an object with the forms of `Intl.PluralRules`:
+ * `"files": { "one": "{count} file", "other": "{count} files" }`, read with t("files", { count }).
  */
 export function t(key: string, params?: Record<string, unknown>): string {
-  const message = resolveKey(messages[i18nState.locale], key) ?? resolveKey(messages.en, key);
+  const message = resolveKey(i18nState.locale, key, params?.count) ?? resolveKey("en", key, params?.count);
   if (message === undefined) {
     return key;
   }
@@ -111,7 +125,7 @@ export function t(key: string, params?: Record<string, unknown>): string {
 
 /** Check whether a translation key exists in the active (or fallback) locale. */
 export function te(key: string): boolean {
-  return resolveKey(messages[i18nState.locale], key) !== undefined || resolveKey(messages.en, key) !== undefined;
+  return resolveKey(i18nState.locale, key) !== undefined || resolveKey("en", key) !== undefined;
 }
 
 const datetimeFormats: Record<string, Intl.DateTimeFormatOptions> = {
