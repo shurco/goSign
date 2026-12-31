@@ -58,7 +58,7 @@ function placeInMiddle({ screen, placing, ratio }: Context): boolean {
   if (!screen.armed || !middle) {
     return false;
   }
-  placing.drop(screen.armed, { id: middle.pageId, ratio: ratio(middle.pageId) }, middle.point);
+  placing.dropArmed({ id: middle.pageId, ratio: ratio(middle.pageId) }, middle.point);
   return true;
 }
 
@@ -157,8 +157,9 @@ export function onKey(context: Context, event: KeyboardEvent): void {
     return;
   }
   const onPages = target === document.body || !!target.closest?.("[data-canvas]");
-  // The type that was chosen with Enter on its button keeps the focus there
-  const placing = context.screen.armed && action.kind === "name" && !!target.closest?.("[data-types]");
+  // What was chosen with Enter on a button keeps the focus there
+  const chooser = `[data-types], [data-arms="${context.screen.armedField}"]`;
+  const placing = context.screen.armed && action.kind === "name" && !!target.closest?.(chooser);
   if (PAGE_KEYS.has(action.kind) && !onPages && !placing) {
     return;
   }

@@ -9,6 +9,9 @@ export const newId = (): string => crypto.randomUUID();
 export const isSignatureType = (type: FieldType): boolean =>
   type === "signature" || type === "initials" || type === "stamp";
 
+/** The server does not save a signature, initials or a stamp without a place. */
+export const canBeUnplaced = (type: FieldType): boolean => !isSignatureType(type);
+
 /** Types whose answer is printed as text, so its look can be set. */
 export const hasTextLook = (type: FieldType): boolean => ["text", "number", "date", "cells", "select"].includes(type);
 

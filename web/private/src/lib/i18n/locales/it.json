@@ -1171,7 +1171,7 @@
       "bottom": "In basso"
     },
     "problem": {
-      "field_without_place": "senza posto",
+      "field_without_place": "Senza posto: un documento con questo campo non si può inviare",
       "field_without_options": "manca un’opzione",
       "repeated_option": "due opzioni uguali",
       "option_without_place": "un’opzione senza posto",
@@ -1277,6 +1277,8 @@
     "copyLink": "Copia il link all’editor",
     "linkCopied": "Link copiato",
     "valueHint": "Valore",
-    "signingDateShown": "data della firma"
+    "signingDateShown": "data della firma",
+    "addUnplaced": "Aggiungi senza posto",
+    "placeOnPage": "Metti sulla pagina"
   }
 }

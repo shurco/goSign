@@ -1159,7 +1159,7 @@
       "bottom": "Unten"
     },
     "problem": {
-      "field_without_place": "ohne Platz",
+      "field_without_place": "Ohne Platz: ein Dokument mit diesem Feld lässt sich nicht senden",
       "field_without_options": "eine Option fehlt",
       "repeated_option": "zwei gleiche Optionen",
       "option_without_place": "eine Option ohne Platz",
@@ -1265,6 +1265,8 @@
     "copyLink": "Link zum Editor kopieren",
     "linkCopied": "Link kopiert",
     "valueHint": "Wert",
-    "signingDateShown": "Datum der Unterschrift"
+    "signingDateShown": "Datum der Unterschrift",
+    "addUnplaced": "Ohne Platz hinzufügen",
+    "placeOnPage": "Auf die Seite setzen"
   }
 }

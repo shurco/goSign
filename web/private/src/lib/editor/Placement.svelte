@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { t } from "@/i18n/index.svelte";
+  import { canBeUnplaced } from "./commands/factory";
   import { TYPE_DATA, type FieldType } from "./form";
   import { pageElement, startPress, targetOf, type Context, type Press } from "./pointer";
 
@@ -104,6 +105,9 @@
 {#if screen.armed}
   <div class="hint" data-tone="ink" role="status">
     <span>{t("layout.armed", { type: t(`layout.types.${screen.armed}`) })}</span>
+    {#if !screen.armedField && canBeUnplaced(screen.armed)}
+      <button type="button" onclick={() => context.placing.unplaced(screen.armed!)}>{t("layout.addUnplaced")}</button>
+    {/if}
     <button type="button" onclick={() => (screen.armed = null)}>{t("common.cancel")}</button>
   </div>
 {/if}
@@ -126,6 +130,7 @@
     align-items: center;
     gap: 14px;
     width: max-content;
+    flex-wrap: wrap;
     max-width: calc(100vw - 24px);
     padding: 4px 10px 4px 20px;
     border-radius: 24px;
