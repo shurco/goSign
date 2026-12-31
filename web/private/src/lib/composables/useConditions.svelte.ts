@@ -1,3 +1,4 @@
+import { greater } from "@/editor/rules";
 import type { Field, FieldCondition, FieldConditionGroup } from "@/models/template";
 
 export interface FieldState {
@@ -61,10 +62,10 @@ export function useConditions(fields: () => Field[], formData: () => Record<stri
         return !String(fieldValue).includes(String(condition.value));
 
       case "greater_than":
-        return Number(fieldValue) > Number(condition.value);
+        return greater(fieldValue, condition.value);
 
       case "less_than":
-        return Number(fieldValue) < Number(condition.value);
+        return greater(condition.value, fieldValue);
 
       case "is_empty":
         return !fieldValue || fieldValue === "" || (Array.isArray(fieldValue) && fieldValue.length === 0);

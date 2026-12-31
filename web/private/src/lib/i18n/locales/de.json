@@ -1211,8 +1211,7 @@
         "itself": "dasselbe Feld",
         "cycle": "hängt von diesem Feld ab",
         "later": "dessen Unterzeichner unterschreibt später"
-      },
-      "datesNotCompared": "Der Server vergleicht noch keine Daten: Diese Bedingung trifft nie zu."
+      }
     },
     "moved": "Feld verschoben",
     "resized": "Feldgröße geändert",

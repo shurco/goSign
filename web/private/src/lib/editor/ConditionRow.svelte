@@ -82,9 +82,6 @@
       bind:value={() => value, (next) => onchange({ ...condition, value: next }, "value")}
     />
   {/if}
-  {#if source?.type === "date" && ["greater_than", "less_than"].includes(condition.op)}
-    <p role="alert">{t("layout.rule.datesNotCompared")}</p>
-  {/if}
   <Button kind="link" onclick={onremove}>{t("layout.rule.removeCondition")}</Button>
 </div>
 
@@ -96,10 +93,5 @@
     gap: 6px;
     padding-left: 8px;
     border-left: 3px solid var(--line);
-  }
-  p {
-    margin: 0;
-    font-weight: 600;
-    color: var(--red);
   }
 </style>

@@ -40,6 +40,16 @@ function numberOf(value: unknown): number {
   return decimal.test(text) ? Number(text) : NaN;
 }
 
+/** A date as a date input and a condition hold it. Such texts sort as the days do. */
+const dayShape = /^\d{4}-\d{2}-\d{2}$/;
+
+const isDay = (value: unknown): value is string => typeof value === "string" && dayShape.test(value);
+
+/** Compares two dates as days and everything else as numbers. */
+export function greater(a: unknown, b: unknown): boolean {
+  return isDay(a) && isDay(b) ? a > b : numberOf(a) > numberOf(b);
+}
+
 function isEmpty(value: unknown): boolean {
   return (
     value === null ||
@@ -85,9 +95,9 @@ export function holds(condition: Condition, answer: unknown): boolean {
     case "not_contains":
       return !textOf(answer).includes(textOf(value));
     case "greater_than":
-      return numberOf(answer) > numberOf(value);
+      return greater(answer, value);
     case "less_than":
-      return numberOf(answer) < numberOf(value);
+      return greater(value, answer);
     case "is_empty":
       return isEmpty(answer);
     case "is_not_empty":
