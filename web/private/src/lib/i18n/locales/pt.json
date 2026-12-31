@@ -65,7 +65,18 @@
     "settings": "Configurações",
     "send": "Enviar",
     "sendDocument": "Enviar documento",
-    "organization": "Organização: {name}. Trocar"
+    "organization": "Organização: {name}. Trocar",
+    "error": {
+      "notFound": "Esta página não existe",
+      "notFoundText": "O endereço tem um erro, ou o documento é de outra organização.",
+      "youAreIn": "Está agora em {organization}.",
+      "brokenLink": "O endereço tem um erro, ou a ligação já não funciona.",
+      "failed": "A página não abriu",
+      "failedText": "Tente de novo dentro de um minuto. Se não resultar, indique a hora ao seu administrador: {time}.",
+      "retry": "Tentar de novo",
+      "toDocuments": "Para os documentos",
+      "switchOrganization": "Mudar de organização"
+    }
   },
   "auth": {
     "signin": "Entrar",

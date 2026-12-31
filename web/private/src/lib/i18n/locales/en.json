@@ -65,7 +65,18 @@
     "settings": "Settings",
     "send": "Send",
     "sendDocument": "Send document",
-    "organization": "Organization: {name}. Switch"
+    "organization": "Organization: {name}. Switch",
+    "error": {
+      "notFound": "There is no such page",
+      "notFoundText": "The address has a typo, or the document belongs to another organization.",
+      "youAreIn": "You are in {organization} now.",
+      "brokenLink": "The address has a typo, or the link no longer works.",
+      "failed": "The page did not open",
+      "failedText": "Try again in a minute. If that does not help, tell your administrator the time: {time}.",
+      "retry": "Try again",
+      "toDocuments": "To the documents",
+      "switchOrganization": "Switch organization"
+    }
   },
   "auth": {
     "signin": "Sign In",
