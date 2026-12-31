@@ -1,7 +1,9 @@
 <!-- The fields of one page, the lines of a move and the bar of the selection -->
 <script lang="ts">
+  import { pressedIndex } from "./commands/places";
   import FieldBox from "./FieldBox.svelte";
   import type { Page, Place } from "./form";
+  import PhoneCross from "./PhoneCross.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import type { Screen } from "./screen.svelte";
   import type { Editor } from "./state.svelte";
@@ -35,6 +37,13 @@
   const typed = $derived(
     boxes.find((box) => box.field.id === screen.editing?.fieldId && box.index === screen.editing.index)
   );
+  const crossed = $derived(
+    screen.narrow && !screen.preview && editor.selection.length === 1
+      ? boxes.find(
+          (box) => box.field.id === editor.selection[0] && box.index === pressedIndex(box.field, screen.pressed)
+        )
+      : undefined
+  );
   const frame = $derived(screen.frame?.pageId === page.id ? screen.frame.rect : null);
 </script>
 
@@ -45,6 +54,9 @@
   {#key typed.key}
     <ValueInput {editor} field={typed.field} place={typed.place} onclose={() => (screen.editing = null)} />
   {/key}
+{/if}
+{#if crossed}
+  <PhoneCross {editor} {screen} place={crossed.place} />
 {/if}
 {#if guides?.x !== undefined}
   <span class="guide upright" style:left="{guides.x * 100}%"></span>

@@ -64,20 +64,6 @@
     }
   });
 
-  /** On a phone a tap on a field opens what can be changed there. */
-  function tap(event: MouseEvent): void {
-    const box = (event.target as Element).closest<HTMLElement>("[data-field]");
-    const field = box?.dataset.field;
-    if (screen.narrow && field) {
-      if (editor.selection.join() === field) {
-        values.tap({ fieldId: field, index: Number(box!.dataset.place) }, true);
-        values.click();
-      }
-      editor.select([field]);
-      screen.settings = field;
-    }
-  }
-
   $effect(() => {
     void editor.form;
     untrack(autosave.change);
@@ -140,11 +126,7 @@
         />
       {/if}
       <Canvas {editor} {screen}>
-        {#if screen.narrow}
-          <div class="pages" role="presentation" onclick={tap}>{@render sheets()}</div>
-        {:else}
-          <Placement {context}>{@render sheets()}</Placement>
-        {/if}
+        <Placement {context}>{@render sheets()}</Placement>
       </Canvas>
     {:else}
       <div class="empty">
@@ -200,11 +182,6 @@
 {/snippet}
 
 <style>
-  .pages {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
   .editor {
     display: flex;
     flex-direction: column;
