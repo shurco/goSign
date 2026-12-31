@@ -302,8 +302,6 @@
     },
     "more": "Mostra altri",
     "retry": "Riprova",
-    "empty": "Ancora nessun documento.",
-    "upload": "Carica un PDF",
     "nothingFound": "Nessun risultato. Prova con il nome di un firmatario.",
     "nothingHere": "Qui non ci sono documenti.",
     "activity": "Numeri ed eventi",
@@ -345,7 +343,69 @@
     "linksCopied": "Link di firma copiati",
     "reminderSent": "Promemoria inviato",
     "documentSent": "Documento inviato",
-    "repeated": "Una copia è nelle bozze"
+    "repeated": "Una copia è nelle bozze",
+    "allDocuments": "Tutti i documenti",
+    "numbers": {
+      "sent": "Inviati: {total}",
+      "nothingSent": "Non è ancora stato inviato nulla",
+      "templates": {
+        "one": "{count} modello",
+        "other": "{count} modelli"
+      },
+      "signers": {
+        "one": "{count} firmatario",
+        "other": "{count} firmatari"
+      },
+      "signed": "Firmati da tutti",
+      "signedNote": "{share} di quelli inviati",
+      "working": "In corso",
+      "workingNote": "Qualcuno ha aperto o firmato",
+      "unopened": "Mai aperti",
+      "unopenedNote": "Può inviare un promemoria",
+      "closed": "Chiusi senza firma",
+      "closedNote": "Rifiutati, revocati o scaduti"
+    },
+    "feed": {
+      "type": {
+        "submission_created": "Documento creato",
+        "submission_sent": "Documento inviato",
+        "submission_completed": "Firmato da tutti",
+        "submitter_opened": "{name}: documento aperto",
+        "submitter_completed": "{name}: documento firmato",
+        "submitter_declined": "{name}: firma rifiutata"
+      },
+      "signer": "Firmatario",
+      "reason": "Motivo: {reason}",
+      "timeZone": "Fuso orario: {zone}",
+      "empty": "Non è ancora successo nulla."
+    },
+    "start": {
+      "title": "Inizi con un PDF",
+      "choose": "Scelga un PDF o lo trascini qui",
+      "uploading": "Caricamento…",
+      "limit": "PDF, fino a 50 MB",
+      "next": "Cosa succede dopo",
+      "steps": {
+        "upload": {
+          "title": "Carichi un PDF",
+          "text": "Un contratto, un verbale o una domanda"
+        },
+        "mark": {
+          "title": "Segni i punti",
+          "text": "Dove vanno firma, data e nome"
+        },
+        "send": {
+          "title": "Lo invii",
+          "text": "Il firmatario riceve un link"
+        }
+      },
+      "noFile": "Non ha un file a portata di mano?",
+      "sampleText": "Usi un accordo già pronto. Può eliminarlo in Modelli.",
+      "trySample": "Prova con l’esempio",
+      "sampleName": "Esempio: accordo di riservatezza",
+      "nothingYet": "Ancora nessun documento",
+      "viewer": "In {organization} Lei è un osservatore. Il primo documento inviato dai colleghi comparirà qui."
+    }
   },
   "signingMode": {
     "title": "Modalità di firma",
@@ -438,22 +498,6 @@
     "emptyFolder": "Apri un modello e scegli questa cartella.",
     "emptyAll": "Ancora nessun modello",
     "emptyAllHint": "Carica un PDF: diventerà il tuo primo modello."
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "description": "Panoramica dei tuoi documenti, invii e attività",
-    "welcome": "Benvenuto",
-    "stats": "Statistiche",
-    "recentSubmissions": "Invii recenti",
-    "recentTemplates": "Modelli recenti",
-    "totalSubmissions": "Totale invii",
-    "completedSubmissions": "Firmati",
-    "pendingSubmissions": "In attesa",
-    "totalTemplates": "Totale modelli",
-    "submitters": "Firmatari",
-    "thisMonth": "Questo mese",
-    "recentActivity": "Attività recente",
-    "noActivity": "Nessuna attività recente"
   },
   "submissionStatus": {
     "title": "Stato del documento",
@@ -846,7 +890,8 @@
     "admin": "Amministratore",
     "member": "Membro",
     "owner": "Proprietario",
-    "viewer": "Osservatore"
+    "viewer": "Osservatore",
+    "role": "Ruolo"
   },
   "teams": {
     "title": "Organizzazioni",
@@ -1069,7 +1114,6 @@
     "textDark": "Il testo è rimasto scuro: così si legge su questo colore."
   },
   "navigation": {
-    "dashboard": "Dashboard",
     "submissions": "Invii",
     "templates": "Modelli",
     "organizations": "Organizzazioni",

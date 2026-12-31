@@ -302,8 +302,6 @@
     },
     "more": "Show more",
     "retry": "Try again",
-    "empty": "No documents yet.",
-    "upload": "Upload a PDF",
     "nothingFound": "Nothing found. Try the name of a signer.",
     "nothingHere": "No documents here.",
     "activity": "Numbers and events",
@@ -344,7 +342,69 @@
     "linksCopied": "Signing links copied",
     "reminderSent": "Reminder sent",
     "documentSent": "Document sent",
-    "repeated": "A copy is in Drafts"
+    "repeated": "A copy is in Drafts",
+    "allDocuments": "All documents",
+    "numbers": {
+      "sent": "{total} sent",
+      "nothingSent": "Nothing sent yet",
+      "templates": {
+        "one": "{count} template",
+        "other": "{count} templates"
+      },
+      "signers": {
+        "one": "{count} signer",
+        "other": "{count} signers"
+      },
+      "signed": "Everyone signed",
+      "signedNote": "{share} of those sent",
+      "working": "In progress",
+      "workingNote": "Somebody has opened or signed",
+      "unopened": "Nobody opened",
+      "unopenedNote": "You can send a reminder",
+      "closed": "Closed without signatures",
+      "closedNote": "Declined, revoked or expired"
+    },
+    "feed": {
+      "type": {
+        "submission_created": "Document created",
+        "submission_sent": "Document sent",
+        "submission_completed": "Everyone signed",
+        "submitter_opened": "{name}: opened the document",
+        "submitter_completed": "{name}: signed",
+        "submitter_declined": "{name}: declined"
+      },
+      "signer": "Signer",
+      "reason": "Reason: {reason}",
+      "timeZone": "Time zone: {zone}",
+      "empty": "Nothing has happened yet."
+    },
+    "start": {
+      "title": "Start with a PDF",
+      "choose": "Choose a PDF or drop it here",
+      "uploading": "Uploading…",
+      "limit": "PDF, up to 50 MB",
+      "next": "What happens next",
+      "steps": {
+        "upload": {
+          "title": "Upload a PDF",
+          "text": "A contract, a certificate or an application"
+        },
+        "mark": {
+          "title": "Mark the places",
+          "text": "Where to sign, date and write the name"
+        },
+        "send": {
+          "title": "Send it",
+          "text": "The signer gets a link"
+        }
+      },
+      "noFile": "No file at hand?",
+      "sampleText": "Take a ready agreement. You can delete it in Templates.",
+      "trySample": "Try the sample",
+      "sampleName": "Sample: non-disclosure agreement",
+      "nothingYet": "No documents yet",
+      "viewer": "You are a viewer in {organization}. When your colleagues send the first document, it appears here."
+    }
   },
   "signingMode": {
     "title": "Signing Mode",
@@ -434,22 +494,6 @@
     "emptyFolder": "Open a template and choose this folder.",
     "emptyAll": "No templates yet",
     "emptyAllHint": "Upload a PDF, and it becomes your first template."
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "description": "Overview of your documents, submissions, and activity",
-    "welcome": "Welcome",
-    "stats": "Statistics",
-    "recentSubmissions": "Recent Submissions",
-    "recentTemplates": "Recent Templates",
-    "totalSubmissions": "Total Submissions",
-    "completedSubmissions": "Signed",
-    "pendingSubmissions": "Pending",
-    "totalTemplates": "Total Templates",
-    "submitters": "Submitters",
-    "thisMonth": "This month",
-    "recentActivity": "Recent Activity",
-    "noActivity": "No recent activity"
   },
   "submissionStatus": {
     "title": "Document status",
@@ -840,7 +884,8 @@
     "admin": "Admin",
     "member": "Member",
     "owner": "Owner",
-    "viewer": "Viewer"
+    "viewer": "Viewer",
+    "role": "Role"
   },
   "teams": {
     "title": "Organizations",
@@ -1060,7 +1105,6 @@
     "textDark": "The text stayed dark: it reads on this colour."
   },
   "navigation": {
-    "dashboard": "Dashboard",
     "submissions": "Submissions",
     "templates": "Templates",
     "organizations": "Organizations",

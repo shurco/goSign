@@ -21,7 +21,6 @@
   }
 
   const navItems = $derived([
-    { path: "/dashboard", icon: "dashboard", label: t("navigation.dashboard"), active: isActive("/dashboard") },
     { path: "/submissions", icon: "submissions", label: t("navigation.submissions"), active: isActive("/submissions") },
     { path: "/templates", icon: "templates", label: t("navigation.templates"), active: isActive("/templates") },
     {

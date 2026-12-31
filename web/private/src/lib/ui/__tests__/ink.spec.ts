@@ -55,6 +55,12 @@ describe("inkParts", () => {
     expect(declined.d.match(/M/g)!.length).toBeGreaterThan(1);
   });
 
+  it("draws an open step as a plain line over its whole width", () => {
+    const [, open] = inkParts([done("A"), { label: "B", state: "open" }], 300, HEIGHT, STROKE);
+
+    expect(open).toEqual({ d: "M150.0 31.4L300.0 31.4", dotted: false });
+  });
+
   it("puts a drawn signature into the box of its step", () => {
     const [, d] = parts([done("A"), done("B", "M1000 2000C1200,1800 1300 2100 1400-50L900 2500")]);
     expectInside(d, 150, 300);

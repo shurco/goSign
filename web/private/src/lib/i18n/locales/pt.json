@@ -302,8 +302,6 @@
     },
     "more": "Mostrar mais",
     "retry": "Tentar novamente",
-    "empty": "Ainda não há documentos.",
-    "upload": "Carregar um PDF",
     "nothingFound": "Nada encontrado. Experimente o nome de um signatário.",
     "nothingHere": "Não há documentos aqui.",
     "activity": "Números e eventos",
@@ -345,7 +343,69 @@
     "linksCopied": "Links de assinatura copiados",
     "reminderSent": "Lembrete enviado",
     "documentSent": "Documento enviado",
-    "repeated": "Há uma cópia em Rascunhos"
+    "repeated": "Há uma cópia em Rascunhos",
+    "allDocuments": "Todos os documentos",
+    "numbers": {
+      "sent": "Enviados: {total}",
+      "nothingSent": "Ainda nada foi enviado",
+      "templates": {
+        "one": "{count} modelo",
+        "other": "{count} modelos"
+      },
+      "signers": {
+        "one": "{count} signatário",
+        "other": "{count} signatários"
+      },
+      "signed": "Assinados por todos",
+      "signedNote": "{share} dos enviados",
+      "working": "Em curso",
+      "workingNote": "Alguém abriu ou assinou",
+      "unopened": "Ninguém abriu",
+      "unopenedNote": "Pode enviar um lembrete",
+      "closed": "Fechados sem assinatura",
+      "closedNote": "Recusados, revogados ou expirados"
+    },
+    "feed": {
+      "type": {
+        "submission_created": "Documento criado",
+        "submission_sent": "Documento enviado",
+        "submission_completed": "Assinado por todos",
+        "submitter_opened": "{name}: abriu o documento",
+        "submitter_completed": "{name}: assinou",
+        "submitter_declined": "{name}: recusou assinar"
+      },
+      "signer": "Signatário",
+      "reason": "Motivo: {reason}",
+      "timeZone": "Fuso horário: {zone}",
+      "empty": "Ainda não aconteceu nada."
+    },
+    "start": {
+      "title": "Comece com um PDF",
+      "choose": "Escolha um PDF ou largue-o aqui",
+      "uploading": "A carregar…",
+      "limit": "PDF, até 50 MB",
+      "next": "O que se segue",
+      "steps": {
+        "upload": {
+          "title": "Carregue um PDF",
+          "text": "Um contrato, um auto ou um requerimento"
+        },
+        "mark": {
+          "title": "Marque os locais",
+          "text": "Onde ficam a assinatura, a data e o nome"
+        },
+        "send": {
+          "title": "Envie",
+          "text": "O signatário recebe uma ligação"
+        }
+      },
+      "noFile": "Não tem um ficheiro à mão?",
+      "sampleText": "Use um acordo já pronto. Pode eliminá-lo em Modelos.",
+      "trySample": "Experimentar com o exemplo",
+      "sampleName": "Exemplo: acordo de confidencialidade",
+      "nothingYet": "Ainda não há documentos",
+      "viewer": "É observador em {organization}. Quando os colegas enviarem o primeiro documento, ele aparece aqui."
+    }
   },
   "signingMode": {
     "title": "Modo de assinatura",
@@ -438,22 +498,6 @@
     "emptyFolder": "Abra um modelo e escolha esta pasta.",
     "emptyAll": "Ainda não há modelos",
     "emptyAllHint": "Carregue um PDF e ele será o seu primeiro modelo."
-  },
-  "dashboard": {
-    "title": "Painel",
-    "description": "Visão geral dos seus documentos, envios e atividade",
-    "welcome": "Bem-vindo",
-    "stats": "Estatísticas",
-    "recentSubmissions": "Envios recentes",
-    "recentTemplates": "Modelos recentes",
-    "totalSubmissions": "Total de envios",
-    "completedSubmissions": "Assinados",
-    "pendingSubmissions": "Pendentes",
-    "totalTemplates": "Total de modelos",
-    "submitters": "Signatários",
-    "thisMonth": "Este mês",
-    "recentActivity": "Atividade recente",
-    "noActivity": "Nenhuma atividade recente"
   },
   "submissionStatus": {
     "title": "Status do documento",
@@ -846,7 +890,8 @@
     "admin": "Administrador",
     "member": "Membro",
     "owner": "Proprietário",
-    "viewer": "Visualizador"
+    "viewer": "Visualizador",
+    "role": "Função"
   },
   "teams": {
     "title": "Organizações",
@@ -1069,7 +1114,6 @@
     "textDark": "O texto ficou escuro: assim é legível nesta cor."
   },
   "navigation": {
-    "dashboard": "Painel",
     "submissions": "Envios",
     "templates": "Modelos",
     "organizations": "Organizações",

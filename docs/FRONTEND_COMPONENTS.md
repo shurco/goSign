@@ -155,11 +155,6 @@ The screens `/organizations` and `/organizations/:id`.
 
 ## Usage Examples
 
-### Dashboard Page
-```svelte
-<ResourceTable data={recentSubmissions} columns={dashboardColumns} />
-```
-
 ### Settings Page
 ```svelte
 <Card>

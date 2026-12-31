@@ -302,8 +302,6 @@
     },
     "more": "Mehr anzeigen",
     "retry": "Erneut versuchen",
-    "empty": "Noch keine Dokumente.",
-    "upload": "PDF hochladen",
     "nothingFound": "Nichts gefunden. Versuchen Sie den Namen eines Unterzeichners.",
     "nothingHere": "Hier gibt es keine Dokumente.",
     "activity": "Zahlen und Ereignisse",
@@ -344,7 +342,69 @@
     "linksCopied": "Links zum Unterzeichnen kopiert",
     "reminderSent": "Erinnerung gesendet",
     "documentSent": "Dokument gesendet",
-    "repeated": "Eine Kopie liegt in den Entwürfen"
+    "repeated": "Eine Kopie liegt in den Entwürfen",
+    "allDocuments": "Alle Dokumente",
+    "numbers": {
+      "sent": "{total} versendet",
+      "nothingSent": "Noch nichts versendet",
+      "templates": {
+        "one": "{count} Vorlage",
+        "other": "{count} Vorlagen"
+      },
+      "signers": {
+        "one": "{count} Unterzeichner",
+        "other": "{count} Unterzeichner"
+      },
+      "signed": "Von allen unterzeichnet",
+      "signedNote": "{share} der versendeten",
+      "working": "In Arbeit",
+      "workingNote": "Jemand hat geöffnet oder unterzeichnet",
+      "unopened": "Von niemandem geöffnet",
+      "unopenedNote": "Sie können erinnern",
+      "closed": "Ohne Unterschrift beendet",
+      "closedNote": "Abgelehnt, widerrufen oder abgelaufen"
+    },
+    "feed": {
+      "type": {
+        "submission_created": "Dokument erstellt",
+        "submission_sent": "Dokument versendet",
+        "submission_completed": "Von allen unterzeichnet",
+        "submitter_opened": "{name}: Dokument geöffnet",
+        "submitter_completed": "{name}: unterzeichnet",
+        "submitter_declined": "{name}: abgelehnt"
+      },
+      "signer": "Unterzeichner",
+      "reason": "Grund: {reason}",
+      "timeZone": "Zeitzone: {zone}",
+      "empty": "Noch ist nichts passiert."
+    },
+    "start": {
+      "title": "Beginnen Sie mit einem PDF",
+      "choose": "PDF auswählen oder hier ablegen",
+      "uploading": "Wird hochgeladen…",
+      "limit": "PDF, bis 50 MB",
+      "next": "Wie es weitergeht",
+      "steps": {
+        "upload": {
+          "title": "PDF hochladen",
+          "text": "Ein Vertrag, ein Protokoll oder ein Antrag"
+        },
+        "mark": {
+          "title": "Stellen markieren",
+          "text": "Wo Unterschrift, Datum und Name stehen"
+        },
+        "send": {
+          "title": "Versenden",
+          "text": "Der Unterzeichner erhält einen Link"
+        }
+      },
+      "noFile": "Keine Datei zur Hand?",
+      "sampleText": "Nehmen Sie eine fertige Vereinbarung. Unter Vorlagen können Sie sie löschen.",
+      "trySample": "Mit dem Beispiel testen",
+      "sampleName": "Beispiel: Geheimhaltungsvereinbarung",
+      "nothingYet": "Noch keine Dokumente",
+      "viewer": "Sie haben in {organization} nur Leserechte. Das erste Dokument Ihrer Kollegen erscheint hier."
+    }
   },
   "signingMode": {
     "title": "Unterschriftsmodus",
@@ -434,22 +494,6 @@
     "emptyFolder": "Öffnen Sie eine Vorlage und wählen Sie diesen Ordner.",
     "emptyAll": "Noch keine Vorlagen",
     "emptyAllHint": "Laden Sie ein PDF hoch, daraus wird Ihre erste Vorlage."
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "welcome": "Willkommen",
-    "stats": "Statistiken",
-    "recentSubmissions": "Letzte Einreichungen",
-    "recentTemplates": "Letzte Vorlagen",
-    "totalSubmissions": "Gesamte Einreichungen",
-    "completedSubmissions": "Unterschrieben",
-    "pendingSubmissions": "Ausstehend",
-    "totalTemplates": "Gesamte Vorlagen",
-    "submitters": "Unterzeichner",
-    "thisMonth": "Diesen Monat",
-    "recentActivity": "Letzte Aktivität",
-    "noActivity": "Keine letzte Aktivität",
-    "description": "Überblick über Ihre Dokumente, Einreichungen und Aktivitäten"
   },
   "submissionStatus": {
     "title": "Dokumentenstatus",
@@ -840,7 +884,8 @@
     "admin": "Administrator",
     "member": "Mitglied",
     "owner": "Eigentümer",
-    "viewer": "Betrachter"
+    "viewer": "Betrachter",
+    "role": "Rolle"
   },
   "teams": {
     "title": "Organisationen",
@@ -1060,7 +1105,6 @@
     "textDark": "Der Text ist dunkel: So ist er auf dieser Farbe lesbar."
   },
   "navigation": {
-    "dashboard": "Dashboard",
     "submissions": "Einreichungen",
     "templates": "Vorlagen",
     "organizations": "Organisationen",

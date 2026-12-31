@@ -67,7 +67,7 @@ getLocale(); // "ru"
   import { t, d, n } from "@/i18n/index.svelte";
 </script>
 
-<h1>{t("dashboard.title")}</h1>
+<h1>{t("docs.title")}</h1>
 <Button>{t("common.save")}</Button>
 <span>{d(createdAt, "short")}</span>
 <span>{n(total, "currency")}</span>
@@ -190,7 +190,7 @@ Content-Type: application/json
   "fields": { ... },
   "signing": { ... },
   "submissions": { ... },
-  "dashboard": { ... },
+  "docs": { ... },
   "settings": { ... },
   "errors": { ... },
   "success": { ... }
