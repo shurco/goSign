@@ -1388,7 +1388,7 @@
       "restore": "Ripristina",
       "name": "Il suo nome",
       "dot": "Un punto non basta, firmi",
-      "short": "La firma è breve. Può firmare di nuovo",
+      "short": "La firma è molto breve o è una sola linea retta. Può firmare di nuovo",
       "useAnyway": "Usa questa firma"
     },
     "failed": "Impossibile aprire il documento",

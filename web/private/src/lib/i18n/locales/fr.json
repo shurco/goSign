@@ -1388,7 +1388,7 @@
       "restore": "Rétablir",
       "name": "Votre nom",
       "dot": "Un point ne suffit pas, signez",
-      "short": "La signature est courte. Vous pouvez signer à nouveau",
+      "short": "La signature est très courte ou n'est qu'un trait droit. Vous pouvez signer à nouveau",
       "useAnyway": "Utiliser cette signature"
     },
     "failed": "Impossible d’ouvrir le document",
