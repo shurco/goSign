@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"sync"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/files"
@@ -28,7 +30,7 @@ type SignHandler struct {
 	geo     GeoLocator
 	engine  *engine.Engine
 	places  chan struct{} // taken by the requests for the document that are here
-	signers onePerKey     // the tokens that ask for the document, each at most once
+	signers sync.Map      // the tokens that ask for the document, each at most once
 	turn    chan struct{} // taken by whoever has a large file in memory
 }
 
@@ -135,7 +137,7 @@ type signRequest struct {
 
 // Complete signs the document
 // @Summary Sign the document
-// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. data has signed_at, signature_ids, next_signer (empty if there is none or the name is unknown) and completed. 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text, 422 name_required that the signer has no name yet.
+// @Description Checks and stores the answers. Then it is the turn of the next signers, or the document is completed. The same answers a second time are a success. data has signed_at, signature_ids, next_signer (empty if there is none or the name is unknown), completed and mailed (the finished document will be sent to the signer's address). 422 fields_invalid has a text for each wrong field in data.fields, 422 consent_required means there is no consent to a known text, 422 name_required that the signer has no name yet.
 // @Tags sign
 // @Accept json
 // @Produce json

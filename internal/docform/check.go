@@ -68,6 +68,13 @@ func (f Form) Check(positions map[string]int) []Problem {
 		}
 	}
 
+	f.checkFields(positions, &problems, func(field Field) { f.checkToSend(field, &problems) })
+	return problems
+}
+
+// checkFields finds what is wrong with the fields of any form, one that is stored and one that is sent. Own
+// adds to it for each field what only one of them asks.
+func (f Form) checkFields(positions map[string]int, problems *problemList, own func(Field)) {
 	fields := make(map[string]Field, len(f.Fields))
 	for _, field := range f.Fields {
 		if _, repeated := fields[field.ID]; repeated && field.ID != "" {
@@ -77,23 +84,22 @@ func (f Form) Check(positions map[string]int) []Problem {
 	}
 	deps := dependencies(fields)
 	for _, field := range f.Fields {
-		f.checkField(field, &problems)
-		field.checkWords(&problems)
-		checkRules(field, fields, deps, positions, &problems)
+		if field.ID == "" {
+			problems.add(field.problem(ProblemNoID, "has no id"))
+		}
+		if !slices.Contains(types, field.Type) {
+			problems.add(field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
+		}
+		if !slices.ContainsFunc(f.Roles, func(role Role) bool { return role.ID == field.RoleID }) {
+			problems.add(field.problem(ProblemUnknownRole, "belongs to no signer"))
+		}
+		own(field)
+		field.checkWords(problems)
+		checkRules(field, fields, deps, positions, problems)
 	}
-	return problems
 }
 
-func (f Form) checkField(field Field, problems *problemList) {
-	if field.ID == "" {
-		problems.add(field.problem(ProblemNoID, "has no id"))
-	}
-	if !slices.Contains(types, field.Type) {
-		problems.add(field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
-	}
-	if !slices.ContainsFunc(f.Roles, func(role Role) bool { return role.ID == field.RoleID }) {
-		problems.add(field.problem(ProblemUnknownRole, "belongs to no signer"))
-	}
+func (f Form) checkToSend(field Field, problems *problemList) {
 	// The editor adds a file field without a place: the file is not printed on a page.
 	if field.Type != TypeFile && !slices.ContainsFunc(field.Places, f.hasPage) {
 		problems.add(field.problem(ProblemNoPlace, "has no place on a page"))

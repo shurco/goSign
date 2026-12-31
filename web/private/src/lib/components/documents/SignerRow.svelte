@@ -2,7 +2,7 @@
 <script lang="ts">
   import { t, te } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
-  import { downloadAttachment } from "@/utils/file";
+  import { downloadAttachment, sizeText } from "@/utils/file";
   import ContactDialog from "./ContactDialog.svelte";
   import type { DocumentDetail, SignerDetail } from "./detail";
 
@@ -47,9 +47,6 @@
   const trace = $derived(
     [te(method) && t(method), signer.ip && `IP ${signer.ip}`, signer.location].filter(Boolean).join(", ")
   );
-
-  const size = (bytes: number): string =>
-    bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 </script>
 
 <li>
@@ -72,7 +69,7 @@
       {#each signer.files as file (file.file_id)}
         <li>
           <Button kind="link" onclick={() => downloadAttachment(file.file_id, file.name)}>{file.name}</Button>
-          <small>{size(file.size)}</small>
+          <small>{sizeText(file.size)}</small>
         </li>
       {/each}
     </ul>

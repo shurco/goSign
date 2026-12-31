@@ -47,11 +47,12 @@
   const files = createFiles(documents ?? [], async () => (await loadTemplate(id)).documents ?? []);
   const upload = createUpload(id, editor, files);
   // svelte-ignore state_referenced_locally
-  const session = createSession(template, editor);
+  const session = createSession(template, editor, files.replace);
   const { autosave } = session;
   const placing = createPlacing(editor, screen);
   const form = $derived(editor.form);
-  const clipboard = (event: ClipboardEvent) => onClipboard(context, session.organization, event);
+  // While an older copy waits for an answer, nothing changes the form: its changes would not be kept
+  const clipboard = (event: ClipboardEvent) => session.offer || onClipboard(context, session.organization, event);
   const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
   const values = createValueEdit(editor, screen);
   const context = { editor, screen, placing, values, ratio };
@@ -78,10 +79,7 @@
     untrack(autosave.change);
   });
   // Leaving the screen does not lose the last second of changes
-  onDestroy(() => {
-    autosave.stop();
-    void autosave.flush();
-  });
+  onDestroy(() => autosave.close());
 
   /** Sending waits for the changes. If they are not written, the header tells why. */
   async function send(): Promise<void> {
@@ -91,11 +89,13 @@
   }
 </script>
 
-<PdfDrop enabled onfile={upload.take} />
+<PdfDrop enabled={!session.offer} onfile={upload.take} />
 <svelte:window
   onkeydown={(event) => {
-    values.cancel();
-    onKey(context, event);
+    if (!session.offer) {
+      values.cancel();
+      onKey(context, event);
+    }
   }}
   oncopy={clipboard}
   oncut={clipboard}
@@ -107,10 +107,14 @@
 <svelte:document onvisibilitychange={() => document.visibilityState === "hidden" && autosave.save()} />
 
 <div class="editor ui">
-  <EditorBar {editor} {screen} templateId={id} {autosave} onsend={send} />
+  <div inert={!!session.offer}>
+    <EditorBar {editor} {screen} templateId={id} {autosave} onsend={send} />
+  </div>
   <Recovery {session} />
   {#if screen.narrow}
-    <PhoneNotice onsend={send} />
+    <div inert={!!session.offer}>
+      <PhoneNotice onsend={send} />
+    </div>
   {/if}
 
   {#if upload.error}

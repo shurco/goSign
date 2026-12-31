@@ -84,7 +84,7 @@
 {/if}
 {#if !sources.length}
   <p>{t("layout.rule.noSources")}</p>
-{:else if field.rules.length < RULE_LIMIT}
+{:else if field.rules.length < RULE_LIMIT && conditions < CONDITION_LIMIT}
   <Button kind="small" onclick={addRule}>{t("layout.rule.addRule")}</Button>
 {/if}
 {#if field.rules.length}

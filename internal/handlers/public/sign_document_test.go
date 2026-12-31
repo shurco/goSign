@@ -42,16 +42,7 @@ func TestSignDocument_Turn(t *testing.T) {
 // One link cannot take the places of all others: its second request is refused while the first one is here.
 func TestSignDocument_OneOfALink(t *testing.T) {
 	h := NewSignHandler(nil, nil, nil, nil, make(chan struct{}, 1)) // no service: the refusal reads nothing
-	leave, ok := h.signers.enter("first")
-	if !ok {
-		t.Fatal("the first request is refused")
-	}
-	defer leave()
-	if other, ok := h.signers.enter("second"); !ok {
-		t.Error("another link is refused")
-	} else {
-		other()
-	}
+	h.signers.Store("first", nil)
 
 	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
 	app.Get("/sign/:token/document", h.Document)

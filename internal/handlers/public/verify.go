@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -39,7 +40,7 @@ type VerifyHandler struct {
 	places    chan struct{} // taken by the files that are here
 	turn      chan struct{} // taken by the one that is in memory, or by an import
 	timeLimit time.Duration
-	clients   onePerKey // the networks that have a file here
+	clients   sync.Map // the networks that have a file here: each only once, so that nobody takes all places
 }
 
 // NewVerifyHandler creates a handler of the verification. turn has room for one: whoever has it may have a large
@@ -79,11 +80,11 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	if header.Size > engine.Defaults.MaxBytes {
 		return tooLarge()
 	}
-	leave, ok := h.clients.enter(middleware.ClientNetwork(c))
-	if !ok {
+	network := middleware.ClientNetwork(c)
+	if _, here := h.clients.LoadOrStore(network, nil); here {
 		return busy(c)
 	}
-	defer leave()
+	defer h.clients.Delete(network)
 	select {
 	case h.places <- struct{}{}:
 		defer func() { <-h.places }()

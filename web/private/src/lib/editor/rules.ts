@@ -20,7 +20,8 @@ function textOf(value: unknown): string {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? "[object Object]" : String(value);
 }
 
-const decimal = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+/** A number as a text: neither hexadecimal nor "Infinity" */
+export const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
 /** Number() for what the server reads too: hexadecimal and "Infinity" as text are not numbers. */
 function numberOf(value: unknown): number {
@@ -37,7 +38,7 @@ function numberOf(value: unknown): number {
   if (!text) {
     return 0;
   }
-  return decimal.test(text) ? Number(text) : NaN;
+  return DECIMAL.test(text) ? Number(text) : NaN;
 }
 
 /** A date as a date input and a condition hold it. Such texts sort as the days do. */
@@ -143,6 +144,9 @@ export function fieldStates(fields: readonly RuledField[], values: Answers): Map
       return null;
     }
     const value = values[id];
+    if (typeof value === "object" && value !== null && "file_id" in value) {
+      return (value as { name?: string }).name ?? ""; // a rule about a file looks at its name
+    }
     return typeof value === "string" && !value.trim() ? "" : value;
   }
 

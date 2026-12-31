@@ -1,5 +1,6 @@
 <!-- One signer: who, where the email goes and the place in the order. -->
 <script lang="ts">
+  import type { RoleTone } from "@/editor/roles";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
@@ -11,7 +12,7 @@
     number: number;
     /** Name of the role in the template */
     role: string;
-    tone: "lilac" | "red" | "yellow" | "mint";
+    tone: RoleTone;
     /** They sign one after another and can be moved */
     ordered: boolean;
     last: boolean;

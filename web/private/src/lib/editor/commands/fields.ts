@@ -11,10 +11,23 @@ export function mapFields(form: Form, change: (field: Field) => Field): Form {
   return fields.some((field, index) => field !== form.fields[index]) ? { ...form, fields } : form;
 }
 
+/** The server saves no more. */
+export const FIELD_LIMIT = 500;
+
+/** A command about one field of the form. Without such a field it changes nothing. */
+export function withField(fieldId: string, change: (form: Form, field: Field) => Form): Command {
+  return (form) => {
+    const field = form.fields.find((candidate) => candidate.id === fieldId);
+    return field ? change(form, field) : form;
+  };
+}
+
 export const addFields =
   (added: Field[]): Command =>
   (form) =>
-    added.length ? { ...form, fields: [...form.fields, ...added] } : form;
+    added.length && form.fields.length + added.length <= FIELD_LIMIT
+      ? { ...form, fields: [...form.fields, ...added] }
+      : form;
 
 export const updateField =
   (id: string, patch: Partial<Field>): Command =>
@@ -79,7 +92,8 @@ export const moveField =
     return { ...form, fields };
   };
 
-const textValue = (type: FieldType) => type !== "checkbox" && type !== "multiple" && type !== "date";
+/** Types whose default is a typed text, which another of them can take over */
+const TYPED: readonly FieldType[] = ["text", "number", "cells", "phone"];
 
 function retypedPlaces(places: Place[], type: FieldType): Place[] {
   return places.map(({ option_id, cells, ...place }) => ({
@@ -94,7 +108,7 @@ function retypedPlaces(places: Place[], type: FieldType): Place[] {
 export function retyped(field: Field, type: FieldType): Field {
   const fresh = newField(type, field.role_id, field.id);
   const keepsCheck = ["text", "cells"].includes(type) && ["text", "cells"].includes(field.type);
-  const keepsDefault = textValue(type) && textValue(field.type) && !hasOptions(type) && !hasOptions(field.type);
+  const keepsDefault = TYPED.includes(type) && TYPED.includes(field.type);
   const { size, color, style, align } = field.look;
   return {
     ...fresh,

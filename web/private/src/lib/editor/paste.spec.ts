@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFields, writeFields } from "./clipboard";
 import { copiesOf } from "./commands/duplicate";
 import type { Rule } from "./form";
-import { field, form } from "./testing";
+import { field, form, place } from "./testing";
 
 const about = (id: string): Rule => ({
   action: "show",
@@ -28,6 +28,18 @@ describe("pasting", () => {
     const other = form([], { roles: [{ id: "x", name: "Other" }] });
     const [a] = copiesOf(other, source.slice(1, 2), { pageId: "p2", roleId: "x" });
     expect(a).toMatchObject({ role_id: "x", name: "City", places: [{ page_id: "p2" }] });
+  });
+
+  it("brings no signature into a template without pages", () => {
+    const empty = form([], { pages: [] });
+    const sources = [field("a", "signature"), field("b")];
+    expect(copiesOf(empty, sources, { pageId: "", roleId: "r1" }).map((item) => item.type)).toEqual(["text"]);
+  });
+
+  it("makes one place of the same spot on every page", () => {
+    const everywhere = field("a", "initials", { places: [place(), place({ page_id: "p2" }), place({ x: 0.6 })] });
+    const [copy] = copiesOf(form(), [everywhere], { pageId: "p1", roleId: "r1" });
+    expect(copy.places).toHaveLength(2);
   });
 
   it("reads only fields of the same organization", () => {

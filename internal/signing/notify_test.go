@@ -286,3 +286,26 @@ func TestNotify_NewSecretKey(t *testing.T) {
 		t.Error("the link in the email does not work")
 	}
 }
+
+// The signing page promises the finished document only where the server will send it.
+func TestReceipt_Mailed(t *testing.T) {
+	d := newDesk(t, "ann", "bob")
+	in := d.input("ann", "bob")
+	in.Signers[0].Email = "ann@example.com" // bob has no address
+	doc := d.send(d.create(in).ID)
+	ok(t, d.complete(doc, "ann", "ann"))
+	ok(t, d.complete(doc, "bob", "bob"))
+
+	mailed := func(role string) bool {
+		receipt, err := d.service.Receipt(t.Context(), d.token(doc, role))
+		ok(t, err)
+		return receipt.Mailed
+	}
+	if mailed("ann") {
+		t.Error("a server without mail promises an email")
+	}
+	d.usePost()
+	if !mailed("ann") || mailed("bob") {
+		t.Errorf("mailed = %v for ann and %v for bob, want true and false", mailed("ann"), mailed("bob"))
+	}
+}

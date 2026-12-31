@@ -1,8 +1,9 @@
 <!-- The input of one field, by its type. -->
 <script lang="ts">
+  import { isAnswer } from "@/editor/checks";
   import type { Field } from "@/editor/form";
   import { t } from "@/i18n/index.svelte";
-  import { isAnswer, isSignature } from "./answers";
+  import { isSignature } from "./answers";
   import CellsAnswer from "./inputs/CellsAnswer.svelte";
   import ChoiceAnswer from "./inputs/ChoiceAnswer.svelte";
   import FileAnswer from "./inputs/FileAnswer.svelte";

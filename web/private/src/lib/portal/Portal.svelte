@@ -12,7 +12,7 @@
   import Button from "@/ui/Button.svelte";
   import DocumentPane from "./DocumentPane.svelte";
   import DocumentScreen from "./DocumentScreen.svelte";
-  import { createEvents, type PortalEvent } from "./events";
+  import type { PortalEvent } from "./events";
   import Identify from "./Identify.svelte";
   import Intro from "./Intro.svelte";
   import { codeOf } from "./requests";
@@ -22,7 +22,7 @@
 
   let { token, onevent }: { token: string; onevent?: (event: PortalEvent) => void } = $props();
 
-  const portal = untrack(() => new PortalState(token, createEvents(onevent)));
+  const portal = untrack(() => new PortalState(token, (event) => onevent?.(event)));
   const data = $derived(portal.data);
   const sender = $derived(data?.sender.name || data?.sender.organization || "goSign");
   const ending = $derived.by(() => {
@@ -34,7 +34,7 @@
 
   $effect(() => {
     if (ending === "expired") {
-      untrack(() => portal.events.expired());
+      untrack(() => portal.emit({ type: "expired" }));
     }
   });
 
@@ -46,7 +46,9 @@
 
   onMount(() => {
     const before = getLocale();
-    const observer = new ResizeObserver(() => portal.events.resize(Math.ceil(root.getBoundingClientRect().height)));
+    const observer = new ResizeObserver(() =>
+      portal.emit({ type: "resize", height: Math.ceil(root.getBoundingClientRect().height) })
+    );
     observer.observe(root);
     void portal.load();
     return () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/services/api";
 import { draftValues } from "../answers";
-import { Draft } from "../draft.svelte";
+import { Draft, RETRY_MS } from "../draft.svelte";
 import { field, form } from "./form";
 
 function setup() {
@@ -74,4 +75,25 @@ describe("Draft", () => {
     const values = { name: "Mira", sign: "data:image/png;base64,x", stamp: "data:image/png;base64,y" };
     expect(draftValues(document, "r1", values)).toEqual({ name: "Mira" });
   });
+});
+
+it("shows that the answers are not saved and tries again while the server is busy", async () => {
+  vi.useFakeTimers();
+  const values = { name: "" };
+  const send = vi.fn().mockRejectedValueOnce(new ApiError(503, "busy")).mockResolvedValue(undefined);
+  const draft = new Draft({ collect: () => ({ ...values }), send, refused: vi.fn() });
+  values.name = "Mira";
+  await draft.save();
+  expect(draft.offline).toBe(true);
+  await vi.advanceTimersByTimeAsync(RETRY_MS);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(draft.offline).toBe(false);
+  vi.useRealTimers();
+});
+
+it("writes what was typed and has not reached the server", async () => {
+  const send = vi.fn().mockResolvedValue(undefined);
+  const draft = new Draft({ collect: () => ({ name: "Mira" }), stored: { name: "" }, send, refused: vi.fn() });
+  await draft.save();
+  expect(send).toHaveBeenCalledWith({ name: "Mira" });
 });

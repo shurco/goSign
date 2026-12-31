@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { goto, replaceState } from "$app/navigation";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
+  import { roleTone } from "@/editor/roles";
   import { t } from "@/i18n/index.svelte";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
@@ -21,10 +22,9 @@
   // The form is made anew for another source, so the first value is the one that counts
   let { source }: { source: Source } = $props();
 
-  const TONES = ["lilac", "red", "yellow", "mint"] as const;
-
   const currentUser = useCurrentUser();
   const zone = () => currentUser.organization?.timezone || "UTC";
+  const mail = $derived(currentUser.profile?.mail_ready !== false);
   let gone = false;
   // svelte-ignore state_referenced_locally
   const sending = createSending(source, {
@@ -39,7 +39,9 @@
   let linksOpen = $state(false);
 
   const ordered = $derived(values.mode === "sequential" && values.people.length > 1);
-  const roleName = (id: string) => sending.form?.roles.find((role) => role.id === id)?.name ?? "";
+  // With its template gone a draft still has signers: their roles are then in the order of the list
+  const roles = $derived(sending.form?.roles ?? values.people.map((person) => ({ id: person.role_id, name: "" })));
+  const roleName = (id: string) => roles.find((role) => role.id === id)?.name ?? "";
   const steps = $derived(
     values.people.map((person, i) => {
       const name = person.name.trim() || roleName(person.role_id) || t("send.signer", { n: i + 1 });
@@ -58,7 +60,7 @@
   onDestroy(() => {
     gone = true;
     if (sending.autosave.dirty && sending.chosen) {
-      void sending.autosave.flush();
+      sending.autosave.close();
     }
   });
 
@@ -148,7 +150,10 @@
           ]}
           bind:value={values.mode}
         />
-        <p>{t(values.mode === "sequential" ? "send.sequentialHint" : "send.parallelHint")}</p>
+        {#if mail}
+          <!-- Both say when the emails go out -->
+          <p>{t(values.mode === "sequential" ? "send.sequentialHint" : "send.parallelHint")}</p>
+        {/if}
       </div>
     {/if}
     {#each values.people as person, i (person.role_id)}
@@ -156,7 +161,7 @@
         bind:person={values.people[i]}
         number={i + 1}
         role={roleName(person.role_id)}
-        tone={TONES[i % TONES.length]}
+        tone={roleTone({ roles }, person.role_id)}
         {ordered}
         last={i === values.people.length - 1}
         error={errorAt(`signer-${i}-email`)}
@@ -184,7 +189,7 @@
     <Field label={t("send.message")} type="textarea" maxlength={1000} bind:value={values.message} />
     <SendActions
       {sending}
-      mail={currentUser.profile?.mail_ready !== false}
+      {mail}
       serverAdmin={!!currentUser.profile?.server_admin}
       onsend={send}
       onfix={(fieldId) => edit(sending.templateId, fieldId)}

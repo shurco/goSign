@@ -27,6 +27,8 @@ export interface Receipt {
   /** Empty if nobody is next or the name is not known */
   next_signer: string;
   completed: boolean;
+  /** The finished document will be sent to the signer by email */
+  mailed: boolean;
 }
 
 export async function complete(

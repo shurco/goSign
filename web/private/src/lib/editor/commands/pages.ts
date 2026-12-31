@@ -2,8 +2,6 @@
 import type { Form, Page } from "../form";
 import { removeFields, type Command } from "./fields";
 
-export const PAGE_LIMIT = 500;
-
 export const addPages =
   (pages: Page[]): Command =>
   (form) =>

@@ -1,23 +1,30 @@
 // The draft on the server. Requests go one after another, so a late one never replaces a newer one.
 import type { Answers } from "@/editor/rules";
+import { ApiError } from "@/services/api";
+
+/** A busy server is asked again after this long */
+export const RETRY_MS = 15_000;
 
 interface Options {
   /** The answers as they are now */
   collect: () => Answers;
   send: (values: Answers, leaving?: boolean) => Promise<void>;
+  /** What the server has, if it is not what the page starts with */
+  stored?: Answers;
   /** The server answered and refused, for example because the document is closed */
   refused: (error: unknown) => void;
 }
 
 export class Draft {
-  /** No connection: the answers are only on this screen */
+  /** The server has not taken the answers yet: they are only on this screen */
   offline = $state(false);
   private kept: string;
   private running: Promise<void> | null = null;
   private stopped = false;
+  private retry: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private options: Options) {
-    this.kept = JSON.stringify(options.collect());
+    this.kept = JSON.stringify(options.stored ?? options.collect());
   }
 
   /** Resolves once the server has the answers as they are now, or has not taken them. */
@@ -45,8 +52,13 @@ export class Draft {
   }
 
   private fail(error: unknown): void {
-    if (error instanceof TypeError) {
-      this.offline = true; // fetch throws it when it gets no answer
+    const busy = error instanceof ApiError && (error.status === 429 || error.status >= 500);
+    if (error instanceof TypeError || busy) {
+      this.offline = true; // fetch throws a TypeError when it gets no answer
+      if (busy) {
+        clearTimeout(this.retry);
+        this.retry = setTimeout(() => void this.save(), RETRY_MS);
+      }
     } else {
       this.options.refused(error);
     }
@@ -65,6 +77,7 @@ export class Draft {
 
   stop(): void {
     this.stopped = true;
+    clearTimeout(this.retry);
   }
 
   /** Watches for the page being left and the connection coming back. */

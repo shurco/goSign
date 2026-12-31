@@ -1,5 +1,6 @@
 // The two things that close the way of the signer: signing and declining.
-import { isSignature, isAnswer, sendValues } from "./answers";
+import { isAnswer } from "@/editor/checks";
+import { isSignature, sendValues } from "./answers";
 import type { Field } from "@/editor/form";
 import { fieldStates, type Answers } from "@/editor/rules";
 import { getLocale, t } from "@/i18n/index.svelte";

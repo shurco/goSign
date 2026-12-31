@@ -38,6 +38,14 @@
     delete portal.submission.problems[field.id];
   }
 
+  /** The pad writes the typed name by itself, so leaving a signature out has to take it back */
+  function skip(): void {
+    if (field.type === "signature" || field.type === "initials") {
+      change("");
+    }
+    portal.next();
+  }
+
   /** A drawing that is not yet a signature */
   function tooSmall(): boolean {
     if (!isSignature(field.type) || field.type === "stamp" || portal.values[field.id]) {
@@ -95,7 +103,7 @@
   {#snippet footer()}
     <Button kind="link" onclick={() => portal.back()}>{t("common.back")}</Button>
     {#if !required}
-      <Button kind="link" onclick={() => portal.next()}>{t("portal.skip")}</Button>
+      <Button kind="link" onclick={skip}>{t("portal.skip")}</Button>
     {/if}
     <Button type="submit" form="question">{t("portal.next")}</Button>
   {/snippet}

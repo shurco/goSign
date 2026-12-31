@@ -52,20 +52,7 @@ func (f Form) CheckShape() []Problem {
 		add(ProblemVersion, "The form has the unknown version %d", f.Version)
 	}
 	// The other checks take longer with every field, so a form over a limit gets no further.
-	for _, list := range []struct {
-		name        string
-		length, max int
-	}{{"pages", len(f.Pages), MaxPages}, {"fields", len(f.Fields), MaxFields}, {"signers", len(f.Roles), MaxRoles}} {
-		if list.length > list.max {
-			add(ProblemTooMany, "The template has more than %d %s", list.max, list.name)
-		}
-	}
-	if len(problems) > 0 {
-		return problems
-	}
-	for _, field := range f.Fields {
-		field.checkSize(&problems)
-	}
+	f.checkLimits(&problems)
 	if len(problems) > 0 {
 		return problems
 	}
@@ -90,30 +77,39 @@ func (f Form) CheckShape() []Problem {
 		pages[page.ID] = true
 	}
 
-	fields := make(map[string]Field, len(f.Fields))
-	for _, field := range f.Fields {
-		if _, repeated := fields[field.ID]; repeated && field.ID != "" {
-			problems.add(field.problem(ProblemRepeatedField, "repeats the id of another field"))
-		}
-		fields[field.ID] = field
-	}
-	deps := dependencies(fields)
-	for _, field := range f.Fields {
-		if field.ID == "" {
-			problems.add(field.problem(ProblemNoID, "has no id"))
-		}
-		if !slices.Contains(types, field.Type) {
-			problems.add(field.problem(ProblemUnknownType, "has the unknown type %q", field.Type))
-		}
-		if !roles[field.RoleID] {
-			problems.add(field.problem(ProblemUnknownRole, "belongs to no signer"))
-		}
+	f.checkFields(nil, &problems, func(field Field) {
 		field.checkPlaces(pages, &problems)
 		field.checkRegexp(&problems)
-		field.checkWords(&problems)
-		checkRules(field, fields, deps, nil, &problems)
-	}
+		field.checkDefault(&problems)
+	})
 	return problems
+}
+
+// CheckLimits returns what makes a form too large to work with. It holds for every form: that of a template
+// and that of a document itself.
+func (f Form) CheckLimits() []Problem {
+	var problems problemList
+	f.checkLimits(&problems)
+	return problems
+}
+
+func (f Form) checkLimits(problems *problemList) {
+	for _, list := range []struct {
+		name        string
+		length, max int
+	}{{"pages", len(f.Pages), MaxPages}, {"fields", len(f.Fields), MaxFields}, {"signers", len(f.Roles), MaxRoles}} {
+		if list.length > list.max {
+			message := fmt.Sprintf("The form has more than %d %s", list.max, list.name)
+			problems.add(Problem{Code: ProblemTooMany, Message: message})
+		}
+	}
+	// A form with too many fields is not read field by field.
+	if len(*problems) > 0 {
+		return
+	}
+	for _, field := range f.Fields {
+		field.checkSize(problems)
+	}
 }
 
 // checkSize finds what is too long in a field. The other checks take longer the more it has.
@@ -137,6 +133,31 @@ func (f Field) checkSize(problems *problemList) {
 		if list.length > list.max {
 			problems.add(f.problem(ProblemTooMany, "has more than %d %s", list.max, list.name))
 		}
+	}
+	if slices.ContainsFunc(f.Places, func(place Place) bool { return place.Cells < 0 || place.Cells > maxCells }) {
+		problems.add(f.problem(ProblemInvalidPlace, "has a place with more than %d cells, or less than none", maxCells))
+	}
+}
+
+// checkDefault finds a value of the author of another kind than the field holds. The signing page starts
+// with it as it is.
+func (f Field) checkDefault(problems *problemList) {
+	var fits bool
+	switch value := f.Default.(type) {
+	case nil:
+		fits = true
+	case bool:
+		fits = f.Type == TypeCheckbox
+	case string:
+		fits = f.Type != TypeCheckbox && f.Type != TypeMultiple
+	case float64:
+		fits = f.Type == TypeNumber
+	case []any:
+		isText := func(item any) bool { _, ok := item.(string); return ok }
+		fits = f.Type == TypeMultiple && !slices.ContainsFunc(value, func(item any) bool { return !isText(item) })
+	}
+	if !fits {
+		problems.add(f.problem(ProblemDefault, "has a value that such a field cannot hold"))
 	}
 }
 
@@ -164,9 +185,6 @@ func (f Field) checkPlaces(pages map[string]bool, problems *problemList) {
 			place.X+place.W <= 1+slack && place.Y+place.H <= 1+slack
 		if !inside {
 			add(ProblemInvalidPlace, "has a place outside its page")
-		}
-		if place.Cells < 0 || place.Cells > maxCells {
-			add(ProblemInvalidPlace, "has a place with more than %d cells, or less than none", maxCells)
 		}
 	}
 	if len(f.Places) == 0 && (f.IsSignature() || f.Type == TypeStamp) {

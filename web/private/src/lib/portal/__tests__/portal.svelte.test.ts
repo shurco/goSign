@@ -154,3 +154,26 @@ it("says above the button that all pictures together are too large", async () =>
   expect(document.body.textContent).toContain("All pictures together are too large");
   expect(document.body.textContent).toContain("All correct?");
 });
+
+it.each([
+  [true, "We will send the finished PDF to mira@example.test."],
+  [false, "Keep this link"]
+])("promises an email only where the server sends it: %s", async (mailed, words) => {
+  const receipt = { signed_at: "2026-01-01T10:00:00Z", signature_ids: [], next_signer: "", completed: false, mailed };
+  serve(() => Promise.resolve(new Response(JSON.stringify({ data: receipt }))));
+  await toReview();
+  tick();
+  await tap("Sign the document");
+  expect(document.body.textContent).toContain(words);
+});
+
+it("offers no draft of a document that is signed", async () => {
+  const pages = [{ id: "p1", width: 600, height: 800, preview_url: "/v1/files/p1" }];
+  const signedByMe = { ...data, me: { ...data.me, state: "signed" }, pages };
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ data: signedByMe }))));
+  await open();
+  await tap("Menu");
+  expect(document.body.textContent).toContain("Language");
+  expect(button("Read the whole document")).toBeUndefined();
+  expect(button("Download the draft")).toBeUndefined();
+});

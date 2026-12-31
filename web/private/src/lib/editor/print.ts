@@ -1,7 +1,6 @@
 // The value of the author as the server prints it into a place, see pkg/pdf/overlay/format.go.
 import { DEFAULT_DATE_FORMAT, hasOptions, SIGNING_DATE, type Field, type Place } from "./form";
-
-const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+import { DECIMAL } from "./rules";
 
 /** thousands, point, currency before, sign after, always two decimals */
 const NUMBER_STYLES: Record<string, [string, string, string, string, boolean?]> = {
@@ -28,7 +27,7 @@ export function formatNumber(value: string, format: string): string {
   const text = value.trim();
   const number = Number(text);
   const style = NUMBER_STYLES[format];
-  if (!style || !NUMBER.test(text) || !Number.isFinite(number)) {
+  if (!style || !DECIMAL.test(text) || !Number.isFinite(number)) {
     return text;
   }
   const [thousands, point, before, after, money] = style;

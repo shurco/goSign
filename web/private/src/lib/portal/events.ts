@@ -9,17 +9,3 @@ export type PortalEvent =
   | { type: "declined" }
   | { type: "expired" }
   | { type: "error"; code: string };
-
-export function createEvents(onevent: (event: PortalEvent) => void = () => {}) {
-  return {
-    ready: () => onevent({ type: "ready" }),
-    resize: (height: number) => onevent({ type: "resize", height }),
-    signed: () => onevent({ type: "signed" }),
-    completed: () => onevent({ type: "completed" }),
-    declined: () => onevent({ type: "declined" }),
-    expired: () => onevent({ type: "expired" }),
-    error: (code: string) => onevent({ type: "error", code })
-  };
-}
-
-export type PortalEvents = ReturnType<typeof createEvents>;
