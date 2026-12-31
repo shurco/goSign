@@ -53,6 +53,10 @@ func TestCheckShape_Problems(t *testing.T) {
 		form Form
 		code string
 	}{
+		"a flag for a text": {crowd(func(f *Field) { f.Default = true }), ProblemDefault},
+		"a list for a text": {crowd(func(f *Field) { f.Default = []any{"a"} }), ProblemDefault},
+		"a text for a flag": {crowd(func(f *Field) { f.Type, f.Default = TypeCheckbox, "false" }), ProblemDefault},
+		"an object":         {crowd(func(f *Field) { f.Default = map[string]any{} }), ProblemDefault},
 		"version":           {with(func(f *Form) { f.Version = 2 }), ProblemVersion},
 		"type":              {testForm(placed("f", "r1", "payment")), ProblemUnknownType},
 		"field without id":  {testForm(placed("", "r1", TypeText)), ProblemNoID},

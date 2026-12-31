@@ -93,6 +93,7 @@ func (f Form) CheckShape() []Problem {
 	f.checkFields(nil, &problems, func(field Field) {
 		field.checkPlaces(pages, &problems)
 		field.checkRegexp(&problems)
+		field.checkDefault(&problems)
 	})
 	return problems
 }
@@ -118,6 +119,28 @@ func (f Field) checkSize(problems *problemList) {
 		if list.length > list.max {
 			problems.add(f.problem(ProblemTooMany, "has more than %d %s", list.max, list.name))
 		}
+	}
+}
+
+// checkDefault finds a value of the author of another kind than the field holds. The signing page starts
+// with it as it is.
+func (f Field) checkDefault(problems *problemList) {
+	var fits bool
+	switch value := f.Default.(type) {
+	case nil:
+		fits = true
+	case bool:
+		fits = f.Type == TypeCheckbox
+	case string:
+		fits = f.Type != TypeCheckbox && f.Type != TypeMultiple
+	case float64:
+		fits = f.Type == TypeNumber
+	case []any:
+		isText := func(item any) bool { _, ok := item.(string); return ok }
+		fits = f.Type == TypeMultiple && !slices.ContainsFunc(value, func(item any) bool { return !isText(item) })
+	}
+	if !fits {
+		problems.add(f.problem(ProblemDefault, "has a value that such a field cannot hold"))
 	}
 }
 
