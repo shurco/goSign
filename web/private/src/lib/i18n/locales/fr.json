@@ -8,13 +8,8 @@
     "loading": "Chargement...",
     "close": "Fermer",
     "back": "Retour",
-    "next": "Suivant",
-    "previous": "Précédent",
-    "clear": "Effacer",
-    "reset": "Réinitialiser",
     "optional": "Optionnel",
-    "download": "Télécharger",
-    "continue": "Continuer"
+    "download": "Télécharger"
   },
   "ui": {
     "show": "Afficher",
@@ -143,9 +138,6 @@
     "emailTaken": "Un compte avec cette adresse existe déjà."
   },
   "fields": {
-    "signature": "Signature",
-    "initials": "Initiales",
-    "stamp": "Tampon",
     "conditions": {
       "title": "Logique conditionnelle",
       "description": "Définissez quand afficher, masquer, rendre obligatoire ou désactiver ce champ en fonction d'autres champs.",
@@ -175,56 +167,12 @@
     "type_value": "Saisissez la valeur"
   },
   "signing": {
-    "decline": "Refuser",
-    "required": "Ce champ est requis",
     "progress": "Progression",
     "signer": "Signataire",
-    "declineReasonLabel": "Informer l'expéditeur de la raison du refus",
-    "declineReasonPlaceholder": "Indiquer la raison (facultatif)",
-    "resetConfirm": "Réinitialiser tous les champs ? Cela effacera vos saisies sur cette page.",
-    "completedTitle": "Document signé !",
-    "completedThanks": "Merci d'avoir signé ce document.",
-    "completedOn": "Signé le",
-    "waitingForOthers": "En attente que les autres signataires terminent le document.",
-    "declinedTitle": "Document refusé",
-    "declinedText": "Ce document a été refusé.",
-    "declinedOn": "Refusé le",
-    "sign": "Signer",
-    "enterYourInfo": "Entrez vos informations",
-    "enterYourInfoDescription": "Veuillez fournir votre nom et votre e-mail pour continuer à signer ce document.",
-    "fullName": "Prénom et nom",
-    "invalidEmail": "Adresse e-mail invalide",
-    "updateFailed": "Échec de la mise à jour des informations",
-    "drawSignature": "Dessinez votre signature",
-    "drawInitials": "Dessinez vos initiales",
-    "signatureDraw": "Dessiner",
-    "signatureType": "Saisir",
-    "signatureUpload": "Télécharger",
-    "typeSignature": "Saisissez votre nom complet",
-    "typeInitials": "Saisissez vos initiales",
-    "signatureId": "ID de signature",
-    "stampId": "ID du cachet",
-    "selectAtLeastOne": "Veuillez sélectionner au moins une option",
-    "fillAllCells": "Remplissez toutes les cellules avec un caractère dans chacune",
-    "invalidFormat": "Format invalide",
-    "setToday": "Aujourd'hui",
-    "errors": {
-      "not_found": "Document introuvable",
-      "not_your_turn": "Ce n'est pas encore votre tour : d'autres personnes signent d'abord ce document. Rouvrez le lien plus tard.",
-      "expired": "Le délai de signature de ce document est dépassé. Demandez-en un nouveau à l'expéditeur.",
-      "voided": "L'expéditeur a retiré ce document.",
-      "consent_required": "Acceptez de signer le document électroniquement.",
-      "fields_invalid": "Certaines réponses manquent ou sont incorrectes."
-    },
-    "submitFailed": "Échec de l'envoi",
-    "declineFailed": "Échec du refus",
     "copyAllLinks": "Copier tous les liens",
     "copyLink": "Copier le lien",
-    "invalidNumber": "Veuillez saisir un nombre valide",
     "links": "Liens de signature",
     "linksTitleWithTemplate": "Liens de signature — {template}",
-    "numberMax": "La valeur doit être au plus {max}",
-    "numberMin": "La valeur doit être au moins {min}",
     "sendEachLinkHint": "Envoyez chaque lien au signataire correspondant par le canal de votre choix.",
     "signing_date": "Date de signature"
   },
@@ -443,9 +391,7 @@
       "openLink": "Ouvrir"
     }
   },
-  "settings": {
-    "language": "Langue"
-  },
+  "settings": {},
   "prefs": {
     "all": "Tous les réglages",
     "nav": "Sections des réglages",

@@ -8,13 +8,8 @@
     "loading": "Loading...",
     "close": "Close",
     "back": "Back",
-    "next": "Next",
-    "previous": "Previous",
-    "clear": "Clear",
-    "reset": "Reset",
     "optional": "Optional",
-    "download": "Download",
-    "continue": "Continue"
+    "download": "Download"
   },
   "ui": {
     "show": "Show",
@@ -143,9 +138,6 @@
     "emailTaken": "An account with this address already exists."
   },
   "fields": {
-    "signature": "Signature",
-    "initials": "Initials",
-    "stamp": "Stamp",
     "conditions": {
       "title": "Conditional Logic",
       "description": "Define when this field is shown, hidden, required or disabled based on other fields.",
@@ -176,52 +168,8 @@
   },
   "signing": {
     "signing_date": "Signing Date",
-    "decline": "Decline",
-    "required": "This field is required",
     "progress": "Progress",
     "signer": "Signer",
-    "declineReasonLabel": "Notify the sender with the reason you declined",
-    "declineReasonPlaceholder": "Enter reason (optional)",
-    "resetConfirm": "Reset all fields? This will clear your inputs on this page.",
-    "completedTitle": "Document Signed!",
-    "completedThanks": "Thank you for signing this document.",
-    "completedOn": "Signed on",
-    "waitingForOthers": "Waiting for other signers to complete the document.",
-    "declinedTitle": "Document Declined",
-    "declinedText": "This document was declined.",
-    "declinedOn": "Declined on",
-    "sign": "Sign",
-    "enterYourInfo": "Enter Your Information",
-    "enterYourInfoDescription": "Please provide your name and email to continue signing this document.",
-    "fullName": "Full name",
-    "invalidEmail": "Invalid email address",
-    "updateFailed": "Failed to update information",
-    "drawSignature": "Draw your signature",
-    "drawInitials": "Draw your initials",
-    "signatureDraw": "Draw",
-    "signatureType": "Type",
-    "signatureUpload": "Upload",
-    "typeSignature": "Type your full name",
-    "typeInitials": "Type your initials",
-    "signatureId": "Signature ID",
-    "stampId": "Stamp ID",
-    "selectAtLeastOne": "Please select at least one option",
-    "fillAllCells": "Fill all cells with exactly one character each",
-    "invalidNumber": "Please enter a valid number",
-    "numberMin": "Value must be at least {min}",
-    "numberMax": "Value must be at most {max}",
-    "invalidFormat": "Invalid format",
-    "setToday": "Today",
-    "errors": {
-      "not_found": "Document not found",
-      "not_your_turn": "It is not your turn yet: other people sign this document first. Open the link again later.",
-      "expired": "The deadline of this document has passed. Ask the sender for a new one.",
-      "voided": "The sender has withdrawn this document.",
-      "consent_required": "Agree to sign the document electronically.",
-      "fields_invalid": "Some answers are missing or wrong."
-    },
-    "submitFailed": "Failed to submit",
-    "declineFailed": "Failed to decline",
     "links": "Signing links",
     "linksTitleWithTemplate": "Signing links — {template}",
     "copyLink": "Copy link",
@@ -436,9 +384,7 @@
       "openLink": "Open"
     }
   },
-  "settings": {
-    "language": "Language"
-  },
+  "settings": {},
   "prefs": {
     "all": "All settings",
     "nav": "Settings sections",

@@ -8,13 +8,8 @@
     "loading": "Cargando...",
     "close": "Cerrar",
     "back": "Atrás",
-    "next": "Siguiente",
-    "previous": "Anterior",
-    "clear": "Limpiar",
-    "reset": "Restablecer",
     "optional": "Opcional",
-    "download": "Descargar",
-    "continue": "Continuar"
+    "download": "Descargar"
   },
   "ui": {
     "show": "Mostrar",
@@ -143,9 +138,6 @@
     "emailTaken": "Ya existe una cuenta con esta dirección."
   },
   "fields": {
-    "signature": "Firma",
-    "initials": "Iniciales",
-    "stamp": "Sello",
     "conditions": {
       "title": "Lógica condicional",
       "description": "Defina cuándo mostrar, ocultar, hacer obligatorio o deshabilitar este campo según otros campos.",
@@ -175,57 +167,13 @@
     "type_value": "Escriba el valor"
   },
   "signing": {
-    "decline": "Rechazar",
-    "required": "Este campo es obligatorio",
     "progress": "Progreso",
     "signer": "Firmante",
-    "declineReasonLabel": "Notifique al remitente el motivo del rechazo",
-    "declineReasonPlaceholder": "Indique el motivo (opcional)",
-    "resetConfirm": "¿Restablecer todos los campos? Esto borrará sus datos en esta página.",
-    "completedTitle": "¡Documento firmado!",
-    "completedThanks": "Gracias por firmar este documento.",
-    "completedOn": "Firmado el",
-    "waitingForOthers": "Esperando a que otros firmantes completen el documento.",
-    "declinedTitle": "Documento rechazado",
-    "declinedText": "Este documento fue rechazado.",
-    "declinedOn": "Rechazado el",
-    "sign": "Firmar",
-    "enterYourInfo": "Ingrese su información",
-    "enterYourInfoDescription": "Por favor, proporcione su nombre y correo electrónico para continuar firmando este documento.",
-    "fullName": "Nombre y apellidos",
-    "invalidEmail": "Dirección de correo electrónico inválida",
-    "updateFailed": "No se pudo actualizar la información",
-    "drawSignature": "Dibuje su firma",
-    "drawInitials": "Dibuje sus iniciales",
-    "signatureDraw": "Dibujar",
-    "signatureType": "Escribir",
-    "signatureUpload": "Subir",
-    "typeSignature": "Escriba su nombre completo",
-    "typeInitials": "Escriba sus iniciales",
-    "signatureId": "ID de firma",
-    "stampId": "ID de sello",
-    "selectAtLeastOne": "Seleccione al menos una opción",
-    "fillAllCells": "Rellene todas las celdas con un solo carácter en cada una",
-    "invalidFormat": "Formato no válido",
-    "setToday": "Hoy",
-    "errors": {
-      "not_found": "Documento no encontrado",
-      "not_your_turn": "Todavía no es su turno: otras personas firman primero este documento. Abra el enlace más tarde.",
-      "expired": "El plazo de este documento ha vencido. Pida uno nuevo al remitente.",
-      "voided": "El remitente ha retirado este documento.",
-      "consent_required": "Acepte firmar el documento electrónicamente.",
-      "fields_invalid": "Faltan algunas respuestas o son incorrectas."
-    },
-    "submitFailed": "No se pudo enviar",
-    "declineFailed": "No se pudo rechazar",
     "links": "Enlaces de firma",
     "linksTitleWithTemplate": "Enlaces de firma — {template}",
     "copyLink": "Copiar enlace",
     "copyAllLinks": "Copiar todos los enlaces",
     "sendEachLinkHint": "Envíe cada enlace al firmante correspondiente por cualquier canal.",
-    "invalidNumber": "Introduzca un número válido",
-    "numberMax": "El valor debe ser como máximo {max}",
-    "numberMin": "El valor debe ser al menos {min}",
     "signing_date": "Fecha de firma"
   },
   "docs": {
@@ -443,9 +391,7 @@
       "openLink": "Abrir"
     }
   },
-  "settings": {
-    "language": "Idioma"
-  },
+  "settings": {},
   "prefs": {
     "all": "Todos los ajustes",
     "nav": "Secciones de ajustes",
