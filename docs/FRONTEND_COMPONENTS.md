@@ -13,7 +13,6 @@ web/private/src/lib/components/
 ├── ui/                    # 16 primitive UI components
 ├── common/                # 4 generic composite components
 ├── field/                 # Field-specific components
-├── signing/               # Signing portal components
 ├── template/              # Document template components
 ├── teams/                 # Organizations and members
 └── SvgIcon.svelte         # Inline SVG icon loader
@@ -26,9 +25,7 @@ Located in `web/private/src/lib/components/ui/`.
 ### Form Components
 - **Input** - Text input with type support, error state, and optional password visibility toggle
 - **Checkbox** - Selection with consistent styling
-- **Radio** - Radio button with unified design
 - **Select** - Dropdown with options
-- **FileDropZone** - Reusable file drop zone for uploads
 - **FormControl** - Form field wrapper with label and validation
 
 ### Action Components
@@ -59,17 +56,6 @@ All UI components follow consistent design principles:
 
 Located in `web/private/src/lib/components/common/`.
 
-### FieldInput
-
-Universal component for field types used in document signing. Fields support `readonly`, `validation` (pattern, min, max, message), and `preferences` (format, price, currency, date format, signature format, etc.).
-
-**Supported Types**: `text`, `number`, `signature`, `initials`, `date`, `image`, `file`, `checkbox`, `radio`, `select`, `multiple`, `cells`, `stamp`, `payment`, `phone`
-
-**Usage**:
-```svelte
-<FieldInput type="signature" bind:value={formData.signature} required />
-```
-
 ### ResourceTable
 
 Universal table with search, sorting, pagination, bulk selection, and custom cell rendering via snippets.
@@ -83,10 +69,6 @@ Universal table with search, sorting, pagination, bulk selection, and custom cel
 </ResourceTable>
 ```
 
-### FieldProgressDots
-
-Progress indicator for the signing flow: clickable dots per field with states (filled, current, pending). Used on the submitter signing page for quick field navigation.
-
 ### FormModal
 
 Universal modal for forms: built-in state management, validation, close on outside click/ESC, loading state during submission.
@@ -96,7 +78,6 @@ Universal modal for forms: built-in state management, validation, close on outsi
 Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes).
 
 - **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `canCreate`, `loadUserData`, `keep`.
-- **useConditions** - Conditional field logic evaluation (show/hide/require/disable). Covered by unit tests.
 - **ui** - Shared UI actions (dropdowns, click-outside, etc.).
 
 ## Domain Layer
@@ -110,12 +91,15 @@ Located in `web/private/src/lib/composables/` (`.svelte.ts` modules using runes)
 - **Contenteditable** - Inline text editing
 - **ConditionBuilder** - Visual editor for conditional field logic
 - **SigningModeSelector** - Signing mode (Parallel / Sequential) with i18n; optional `hideOrderList` to control order via parent
-- **inputs/** - Type-specific inputs (Cells, Date, File, Select, Signature, Text)
 
-### Signing Components (`components/signing/`)
+### Signing Page (`lib/portal/`)
 
-Components for the public signing portal (`/s/:slug`):
-- **FieldFormDrawer** - Bottom drawer with current field form, progress dots, and prev/next navigation
+The public page of one signer, `/s/:token`: one question per screen.
+- **Portal** - The page; it takes `token` and `onevent`
+- **inputs/** - The input of each field type; **SignaturePad** draws, types or uploads a signature
+- **DocumentView** - The pages with the answers on them
+- **Review / Decline / Ending** - "All correct?" with the consent, the refusal, the last screens
+- `lib/editor/rules.ts` - The rules of fields, the same as `internal/docform/rules.go`
 
 ### Template Components (`components/template/`)
 
@@ -142,7 +126,6 @@ The screens `/organizations` and `/organizations/:id`.
 
 ### DRY (Don't Repeat Yourself)
 - Unified search/sort/pagination logic in ResourceTable
-- Single FieldInput implementation for all field types
 - Consistent variant/size system
 
 ### Composition Over Configuration
@@ -169,7 +152,7 @@ Pages live in `web/private/src/lib/pages/` as plain components; `web/private/src
 ## Testing
 
 Unit tests live next to the code in `__tests__/` directories and run with Vitest (`bun run test`):
-- `composables/__tests__/useConditions.svelte.test.ts`
+- `editor/rules.spec.ts`
 - `i18n/__tests__/i18n.spec.ts`
 
 Type checking: `bun run check` (svelte-check). Linting: `bun run lint` (Prettier + ESLint).

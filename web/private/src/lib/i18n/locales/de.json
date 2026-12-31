@@ -8,13 +8,8 @@
     "loading": "Lädt...",
     "close": "Schließen",
     "back": "Zurück",
-    "next": "Weiter",
-    "previous": "Zurück",
-    "clear": "Löschen",
-    "reset": "Zurücksetzen",
     "optional": "Optional",
-    "download": "Herunterladen",
-    "continue": "Weiter"
+    "download": "Herunterladen"
   },
   "ui": {
     "show": "Anzeigen",
@@ -143,9 +138,6 @@
     "emailTaken": "Ein Konto mit dieser Adresse gibt es bereits."
   },
   "fields": {
-    "signature": "Unterschrift",
-    "initials": "Initialen",
-    "stamp": "Stempel",
     "conditions": {
       "title": "Bedingte Logik",
       "description": "Legen Sie fest, wann dieses Feld je nach anderen Feldern angezeigt, ausgeblendet, erforderlich oder deaktiviert wird.",
@@ -175,57 +167,13 @@
     "type_value": "Wert eingeben"
   },
   "signing": {
-    "decline": "Ablehnen",
-    "required": "Dieses Feld ist erforderlich",
     "progress": "Fortschritt",
     "signer": "Unterzeichner",
-    "declineReasonLabel": "Benachrichtigen Sie den Absender mit dem Grund Ihrer Ablehnung",
-    "declineReasonPlaceholder": "Grund angeben (optional)",
-    "resetConfirm": "Alle Felder zurücksetzen? Dadurch werden Ihre Eingaben auf dieser Seite gelöscht.",
-    "completedTitle": "Dokument unterschrieben!",
-    "completedThanks": "Vielen Dank, dass Sie dieses Dokument unterschrieben haben.",
-    "completedOn": "Unterschrieben am",
-    "waitingForOthers": "Warten auf andere Unterzeichner, um das Dokument abzuschließen.",
-    "declinedTitle": "Dokument abgelehnt",
-    "declinedText": "Dieses Dokument wurde abgelehnt.",
-    "declinedOn": "Abgelehnt am",
-    "sign": "Unterschreiben",
-    "enterYourInfo": "Geben Sie Ihre Informationen ein",
-    "enterYourInfoDescription": "Bitte geben Sie Ihren Namen und Ihre E-Mail-Adresse ein, um die Unterzeichnung dieses Dokuments fortzusetzen.",
-    "fullName": "Vor- und Nachname",
-    "invalidEmail": "Ungültige E-Mail-Adresse",
-    "updateFailed": "Informationen konnten nicht aktualisiert werden",
-    "drawSignature": "Unterschrift zeichnen",
-    "drawInitials": "Initialen zeichnen",
-    "signatureDraw": "Zeichnen",
-    "signatureType": "Tippen",
-    "signatureUpload": "Hochladen",
-    "typeSignature": "Geben Sie Ihren vollständigen Namen ein",
-    "typeInitials": "Geben Sie Ihre Initialen ein",
-    "signatureId": "Signatur-ID",
-    "stampId": "Stempel-ID",
-    "selectAtLeastOne": "Bitte wählen Sie mindestens eine Option aus",
-    "fillAllCells": "Füllen Sie alle Zellen mit jeweils einem Zeichen aus",
-    "invalidFormat": "Ungültiges Format",
-    "setToday": "Heute",
-    "errors": {
-      "not_found": "Dokument nicht gefunden",
-      "not_your_turn": "Sie sind noch nicht an der Reihe: Zuerst unterschreiben andere dieses Dokument. Öffnen Sie den Link später noch einmal.",
-      "expired": "Die Frist für dieses Dokument ist abgelaufen. Bitten Sie den Absender um ein neues.",
-      "voided": "Der Absender hat dieses Dokument zurückgezogen.",
-      "consent_required": "Stimmen Sie zu, das Dokument elektronisch zu unterschreiben.",
-      "fields_invalid": "Einige Angaben fehlen oder sind falsch."
-    },
-    "submitFailed": "Senden fehlgeschlagen",
-    "declineFailed": "Ablehnen fehlgeschlagen",
     "links": "Unterschriftslinks",
     "linksTitleWithTemplate": "Unterschriftslinks — {template}",
     "copyLink": "Link kopieren",
     "copyAllLinks": "Alle Links kopieren",
     "sendEachLinkHint": "Senden Sie jeden Link über einen beliebigen Kanal an den jeweiligen Unterzeichner.",
-    "invalidNumber": "Bitte geben Sie eine gültige Zahl ein",
-    "numberMax": "Der Wert darf höchstens {max} sein",
-    "numberMin": "Der Wert muss mindestens {min} sein",
     "signing_date": "Signaturdatum"
   },
   "docs": {
@@ -436,9 +384,7 @@
       "openLink": "Öffnen"
     }
   },
-  "settings": {
-    "language": "Sprache"
-  },
+  "settings": {},
   "prefs": {
     "all": "Alle Einstellungen",
     "nav": "Bereiche der Einstellungen",

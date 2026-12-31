@@ -8,13 +8,8 @@
     "loading": "Caricamento...",
     "close": "Chiudi",
     "back": "Indietro",
-    "next": "Avanti",
-    "previous": "Precedente",
-    "clear": "Pulisci",
-    "reset": "Reimposta",
     "optional": "Opzionale",
-    "download": "Scarica",
-    "continue": "Continua"
+    "download": "Scarica"
   },
   "ui": {
     "show": "Mostra",
@@ -143,9 +138,6 @@
     "emailTaken": "Esiste già un account con questo indirizzo."
   },
   "fields": {
-    "signature": "Firma",
-    "initials": "Iniziali",
-    "stamp": "Timbro",
     "conditions": {
       "title": "Logica condizionale",
       "description": "Definisci quando mostrare, nascondere, rendere obbligatorio o disabilitare questo campo in base ad altri campi.",
@@ -175,56 +167,12 @@
     "type_value": "Inserisci il valore"
   },
   "signing": {
-    "decline": "Rifiuta",
-    "required": "Questo campo è obbligatorio",
     "progress": "Avanzamento",
     "signer": "Firmatario",
-    "declineReasonLabel": "Comunica al mittente il motivo del rifiuto",
-    "declineReasonPlaceholder": "Inserisci il motivo (facoltativo)",
-    "resetConfirm": "Reimpostare tutti i campi? Questo cancellerà i tuoi dati in questa pagina.",
-    "completedTitle": "Documento firmato!",
-    "completedThanks": "Grazie per aver firmato questo documento.",
-    "completedOn": "Firmato il",
-    "waitingForOthers": "In attesa che gli altri firmatari completino il documento.",
-    "declinedTitle": "Documento rifiutato",
-    "declinedText": "Questo documento è stato rifiutato.",
-    "declinedOn": "Rifiutato il",
-    "sign": "Firma",
-    "enterYourInfo": "Inserisci le tue informazioni",
-    "enterYourInfoDescription": "Si prega di fornire il tuo nome e la tua email per continuare a firmare questo documento.",
-    "fullName": "Nome e cognome",
-    "invalidEmail": "Indirizzo email non valido",
-    "updateFailed": "Impossibile aggiornare le informazioni",
-    "drawSignature": "Disegna la tua firma",
-    "drawInitials": "Disegna le tue iniziali",
-    "signatureDraw": "Disegna",
-    "signatureType": "Digita",
-    "signatureUpload": "Carica",
-    "typeSignature": "Digita il tuo nome completo",
-    "typeInitials": "Digita le tue iniziali",
-    "signatureId": "ID firma",
-    "stampId": "ID timbro",
-    "selectAtLeastOne": "Seleziona almeno un'opzione",
-    "fillAllCells": "Compila tutte le celle con un carattere in ciascuna",
-    "invalidFormat": "Formato non valido",
-    "setToday": "Oggi",
-    "errors": {
-      "not_found": "Documento non trovato",
-      "not_your_turn": "Non è ancora il suo turno: altre persone firmano prima questo documento. Riapra il link più tardi.",
-      "expired": "Il termine per questo documento è scaduto. Ne chieda uno nuovo al mittente.",
-      "voided": "Il mittente ha ritirato questo documento.",
-      "consent_required": "Accetti di firmare il documento elettronicamente.",
-      "fields_invalid": "Alcune risposte mancano o sono errate."
-    },
-    "submitFailed": "Invio non riuscito",
-    "declineFailed": "Rifiuto non riuscito",
     "copyAllLinks": "Copia tutti i link",
     "copyLink": "Copia link",
-    "invalidNumber": "Inserisci un numero valido",
     "links": "Link di firma",
     "linksTitleWithTemplate": "Link di firma — {template}",
-    "numberMax": "Il valore deve essere al massimo {max}",
-    "numberMin": "Il valore deve essere almeno {min}",
     "sendEachLinkHint": "Invia ogni link al firmatario corrispondente tramite qualsiasi canale.",
     "signing_date": "Data di firma"
   },
@@ -443,9 +391,7 @@
       "openLink": "Apri"
     }
   },
-  "settings": {
-    "language": "Lingua"
-  },
+  "settings": {},
   "prefs": {
     "all": "Tutte le impostazioni",
     "nav": "Sezioni delle impostazioni",

@@ -10,7 +10,7 @@ import (
 	"unicode"
 )
 
-// The rules are evaluated as in the browser, see useConditions.svelte.ts: the values keep
+// The rules are evaluated as in the browser, see web/private/src/lib/editor/rules.ts: the values keep
 // the JavaScript meaning of ===, String() and Number(). fixtures/conditions.json runs on
 // both sides and holds them together.
 

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The browser runs the same file in useConditions.svelte.test.ts.
+// The browser runs the same file in rules.spec.ts.
 func TestStates_SharedCases(t *testing.T) {
 	raw, err := os.ReadFile("../../fixtures/conditions.json")
 	require.NoError(t, err)

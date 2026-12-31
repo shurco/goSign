@@ -8,13 +8,8 @@
     "loading": "Carregando...",
     "close": "Fechar",
     "back": "Voltar",
-    "next": "Próximo",
-    "previous": "Anterior",
-    "clear": "Limpar",
-    "reset": "Redefinir",
     "optional": "Opcional",
-    "download": "Baixar",
-    "continue": "Continuar"
+    "download": "Baixar"
   },
   "ui": {
     "show": "Mostrar",
@@ -143,9 +138,6 @@
     "emailTaken": "Já existe uma conta com este endereço."
   },
   "fields": {
-    "signature": "Assinatura",
-    "initials": "Iniciais",
-    "stamp": "Carimbo",
     "conditions": {
       "title": "Lógica condicional",
       "description": "Defina quando mostrar, ocultar, tornar obrigatório ou desativar este campo com base em outros campos.",
@@ -175,56 +167,12 @@
     "type_value": "Digite o valor"
   },
   "signing": {
-    "decline": "Recusar",
-    "required": "Este campo é obrigatório",
     "progress": "Progresso",
     "signer": "Signatário",
-    "declineReasonLabel": "Notifique o remetente com o motivo da recusa",
-    "declineReasonPlaceholder": "Informe o motivo (opcional)",
-    "resetConfirm": "Redefinir todos os campos? Isso apagará seus dados nesta página.",
-    "completedTitle": "Documento assinado!",
-    "completedThanks": "Obrigado por assinar este documento.",
-    "completedOn": "Assinado em",
-    "waitingForOthers": "Aguardando que outros signatários concluam o documento.",
-    "declinedTitle": "Documento recusado",
-    "declinedText": "Este documento foi recusado.",
-    "declinedOn": "Recusado em",
-    "sign": "Assinar",
-    "enterYourInfo": "Digite suas informações",
-    "enterYourInfoDescription": "Por favor, forneça seu nome e e-mail para continuar assinando este documento.",
-    "fullName": "Nome completo",
-    "invalidEmail": "Endereço de e-mail inválido",
-    "updateFailed": "Falha ao atualizar informações",
-    "drawSignature": "Desenhe sua assinatura",
-    "drawInitials": "Desenhe suas iniciais",
-    "signatureDraw": "Desenhar",
-    "signatureType": "Digitar",
-    "signatureUpload": "Enviar arquivo",
-    "typeSignature": "Digite seu nome completo",
-    "typeInitials": "Digite suas iniciais",
-    "signatureId": "ID da assinatura",
-    "stampId": "ID do carimbo",
-    "selectAtLeastOne": "Selecione pelo menos uma opção",
-    "fillAllCells": "Preencha todas as células com um caractere em cada uma",
-    "invalidFormat": "Formato inválido",
-    "setToday": "Hoje",
-    "errors": {
-      "not_found": "Documento não encontrado",
-      "not_your_turn": "Ainda não é a sua vez: outras pessoas assinam este documento primeiro. Abra o link mais tarde.",
-      "expired": "O prazo deste documento terminou. Peça um novo ao remetente.",
-      "voided": "O remetente retirou este documento.",
-      "consent_required": "Aceite assinar o documento eletronicamente.",
-      "fields_invalid": "Algumas respostas estão faltando ou incorretas."
-    },
-    "submitFailed": "Falha ao enviar",
-    "declineFailed": "Falha ao recusar",
     "copyAllLinks": "Copiar todos os links",
     "copyLink": "Copiar link",
-    "invalidNumber": "Insira um número válido",
     "links": "Links de assinatura",
     "linksTitleWithTemplate": "Links de assinatura — {template}",
-    "numberMax": "O valor deve ser no máximo {max}",
-    "numberMin": "O valor deve ser no mínimo {min}",
     "sendEachLinkHint": "Envie cada link ao signatário correspondente por qualquer canal.",
     "signing_date": "Data de assinatura"
   },
@@ -443,9 +391,7 @@
       "openLink": "Abrir"
     }
   },
-  "settings": {
-    "language": "Idioma"
-  },
+  "settings": {},
   "prefs": {
     "all": "Todas as configurações",
     "nav": "Seções das configurações",
