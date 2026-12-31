@@ -44,6 +44,15 @@ export function checkFor(choice: CheckChoice): Check {
   return { ...empty, kind: "pattern", pattern: choice === "custom" ? "" : PRESETS[choice] };
 }
 
+/** What a browser reads and RE2 does not: the escapes \u and \c, and a class of nothing. */
+const JS_ONLY = /(^|[^\\])(\\\\)*\\[uc]|\[\^\](?!\])/;
+
+/** RE2 counts no further than this */
+const REPEAT_LIMIT = 1000;
+
+const repeatsTooMuch = (pattern: string) =>
+  [...pattern.matchAll(/\{(\d+),?(\d*)\}/g)].some(([, min, max]) => Math.max(+min, +max) > REPEAT_LIMIT);
+
 /** Why the server cannot use a pattern, "" if it can. RE2 has no look around and no back references. */
 export function patternError(pattern: string): "" | "lookaround" | "backreference" | "syntax" {
   if (/\(\?<?[=!]/.test(pattern)) {
@@ -51,6 +60,9 @@ export function patternError(pattern: string): "" | "lookaround" | "backreferenc
   }
   if (/(^|[^\\])(\\\\)*\\[1-9k]/.test(pattern)) {
     return "backreference";
+  }
+  if (JS_ONLY.test(pattern) || repeatsTooMuch(pattern)) {
+    return "syntax";
   }
   try {
     new RegExp(pattern);
