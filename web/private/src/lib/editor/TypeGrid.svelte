@@ -76,4 +76,22 @@
     text-decoration: underline;
     cursor: pointer;
   }
+  /* A phone: one row that scrolls sideways, the last type in sight is cut and shows that there is more */
+  @media (max-width: 767.98px) {
+    .types {
+      display: flex;
+      overflow-x: auto;
+      padding: 6px 8px;
+      background: var(--line);
+    }
+    .types button {
+      flex: 0 0 74px;
+      min-height: 52px;
+    }
+    /* No keys on a phone, and the bar of a chosen type offers a file without a place */
+    kbd,
+    .unplaced {
+      display: none;
+    }
+  }
 </style>

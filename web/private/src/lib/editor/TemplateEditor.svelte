@@ -69,9 +69,6 @@
   const phone = new MediaQuery("max-width: 767.98px");
   $effect.pre(() => {
     screen.narrow = phone.current;
-    if (screen.narrow) {
-      screen.armed = null;
-    }
   });
 
   $effect(() => {
@@ -150,6 +147,10 @@
           onfile={upload.take}
         />
       </div>
+    {/if}
+    <!-- A phone has the types in a strip under the pages, where they are at hand for the next tap -->
+    {#if screen.narrow && form.pages.length}
+      <TypeGrid {screen} {placing} />
     {/if}
     <aside class="panel" inert={!form.pages.length}>
       <PeoplePanel {editor} {screen} />

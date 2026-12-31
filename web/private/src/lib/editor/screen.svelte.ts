@@ -40,7 +40,7 @@ export class Screen {
   trying = $state(false);
   /** The list of keys is open */
   help = $state(false);
-  /** A window too narrow to place fields in */
+  /** A window as narrow as a phone: no bar over a field, no frames drawn */
   narrow = $state(false);
   printing = $state(false);
   zoom = $state<Zoom>(storedZoom());

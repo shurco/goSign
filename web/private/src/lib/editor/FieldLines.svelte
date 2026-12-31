@@ -46,7 +46,7 @@
       {/each}
     </ol>
   {:else}
-    <p>{t("layout.noFields")}</p>
+    <p>{t(screen.narrow ? "layout.noFieldsPhone" : "layout.noFields")}</p>
   {/if}
 </div>
 
