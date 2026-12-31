@@ -30,6 +30,8 @@
 
   let view = $state<View>("form");
   let busy = $state(false);
+  /** False if the server has answered that no email is on its way */
+  let sent = $state(true);
   let problem = $state("");
   let note = $state(handed?.note ?? "");
   let codeForm = $state<HTMLElement>();
@@ -61,8 +63,10 @@
       await goto(pageAfterSignIn(page.url.searchParams.get("redirect")));
     } catch (error) {
       if (error instanceof ApiError && error.code === "email_not_verified") {
-        // The server has sent the link again. Whoever has just signed up expects the email anyway.
-        view = view === "form" && !handed ? "unverified" : "sent";
+        // The server has sent the link again, unless it says otherwise. Whoever has just signed up
+        // expects the email anyway.
+        sent = error.data?.sent !== false;
+        view = !sent || (view === "form" && !handed) ? "unverified" : "sent";
         return;
       }
       problem = authErrorText(error);
@@ -113,7 +117,7 @@
     {
       form: undefined,
       code: t("account.codeText"),
-      unverified: t("account.unverifiedText", { email: credentials.values.email }),
+      unverified: t(sent ? "account.unverifiedText" : "account.notSentText", { email: credentials.values.email }),
       sent: t("account.checkText", { email: credentials.values.email })
     }[view]
   );

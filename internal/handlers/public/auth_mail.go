@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/queries"
 )
 
@@ -16,12 +15,4 @@ func enqueueVerification(ctx context.Context, q queries.Querier, user *queries.U
 		return nil
 	}
 	return jobs.Enqueue(ctx, q, jobs.KindVerifyEmail, jobs.VerifyEmail{UserID: user.ID}, time.Time{})
-}
-
-// resendVerification asks for another email. The queue sends one a minute at most.
-func resendVerification(ctx context.Context, user *queries.UserRecord) error {
-	if err := mail.Require(ctx); err != nil {
-		return err
-	}
-	return enqueueVerification(ctx, queries.DB.Pool, user)
 }

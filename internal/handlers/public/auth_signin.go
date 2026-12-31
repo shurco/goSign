@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/pquerna/otp/totp"
 
+	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -61,14 +62,21 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 
 	// Check if email is verified
 	if !user.EmailVerified {
+		// The password was right, so telling that the server cannot send reveals nothing.
+		if err := mail.Require(ctx); err != nil {
+			return err
+		}
 		message := "Please verify your email before logging in. We sent you a new link."
+		var data any // {"sent": false} tells the client that no email is on its way
 		if verificationsPerAddress.Count(ctx, middleware.EmailKey(user.Email)) > 0 {
 			message = "Please verify your email before logging in. We have sent you several links already, use the newest one."
-		} else if err := resendVerification(ctx, user); err != nil {
+			data = map[string]any{"sent": false}
+		} else if err := enqueueVerification(ctx, queries.DB.Pool, user); err != nil { // one email a minute at most
 			logging.Log.Err(err).Str("user_id", user.ID).Msg("Failed to send verification email")
 			message = "Please verify your email before logging in. The email could not be sent. Try again later."
+			data = map[string]any{"sent": false}
 		}
-		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeEmailNotVerified, message)
+		return webutil.NewErrorData(fiber.StatusBadRequest, webutil.CodeEmailNotVerified, message, data)
 	}
 
 	// Check 2FA if enabled

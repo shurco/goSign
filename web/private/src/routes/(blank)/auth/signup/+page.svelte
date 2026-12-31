@@ -4,7 +4,7 @@
   import AuthScreen from "@/components/auth/AuthScreen.svelte";
   import { authErrorText } from "@/components/auth/errors";
   import { createForm, email, newPassword, required, sameAs } from "@/components/auth/form.svelte";
-  import { handToSignIn } from "@/components/auth/handoff";
+  import { handToSignIn, takeSignIn } from "@/components/auth/handoff";
   import { t } from "@/i18n/index.svelte";
   import { apiPost } from "@/services/api";
   import Button from "@/ui/Button.svelte";
@@ -61,7 +61,11 @@
       };
       // The sign-in page tells if the address waits for its link, and can have it sent again.
       handToSignIn({ email: form.values.email, password: form.values.password, note: notes[result] ?? "" });
-      await goto("/auth/signin");
+      try {
+        await goto("/auth/signin");
+      } finally {
+        takeSignIn(); // not taken if the sign-in page never mounted: the password must not stay
+      }
     } catch (error) {
       problem = authErrorText(error);
     } finally {

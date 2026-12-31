@@ -170,6 +170,20 @@ describe("after the sign-up", () => {
     expect(sent).toEqual([]);
   });
 
+  it("does not say that a link was sent when the server has sent none", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ code: "email_not_verified", data: { sent: false } }), { status: 400 })
+    );
+    handToSignIn({ email: "ann@example.com", password: "SecureP@ss1", note: "" });
+    page = mount(SignIn, { target: document.body });
+    await settle();
+
+    expect(document.querySelector("h1")?.textContent).toBe("Email not verified");
+    expect(document.body.textContent).toContain("a new email to ann@example.com was not sent");
+    expect(document.body.textContent).not.toContain("We have sent a link");
+  });
+
   it("tells that the address is not verified to who signs in", async () => {
     page = mount(SignIn, { target: document.body });
     fill("password", "SecureP@ss1");
@@ -197,6 +211,10 @@ describe("sign-up", () => {
     ["invitation_invalid", "This invitation does not work any more", false]
   ])("hands the sign-in page what has become of %s", async (invitation, text, remembered) => {
     answer = { user_id: "1", invitation };
+    let handoff: ReturnType<typeof takeSignIn> = null;
+    goto.mockImplementation(() => {
+      handoff = takeSignIn(); // the sign-in page takes it when it mounts
+    });
     page = mount(SignUp, { target: document.body });
     expect(field("email").value).toBe("new@example.com");
     fillSignUp();
@@ -205,10 +223,19 @@ describe("sign-up", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ email: "new@example.com", invitation_token: "abc" });
     expect(goto).toHaveBeenCalledExactlyOnceWith("/auth/signin");
-    const handoff = takeSignIn();
     expect(handoff).toMatchObject({ email: "new@example.com", password: "SecureP@ss1" });
-    expect(handoff?.note).toContain(text);
+    expect(handoff!.note).toContain(text);
     expect(openInvitation() !== null).toBe(remembered);
+  });
+
+  it("keeps no password when the sign-in page never mounts", async () => {
+    answer = { user_id: "1" };
+    page = mount(SignUp, { target: document.body });
+    fillSignUp();
+    await submit();
+
+    expect(goto).toHaveBeenCalledExactlyOnceWith("/auth/signin");
+    expect(takeSignIn()).toBeNull();
   });
 
   it("sends no token without an invitation", async () => {

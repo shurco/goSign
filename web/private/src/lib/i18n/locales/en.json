@@ -110,6 +110,7 @@
     "fixAddress": "Fix the address",
     "unverifiedTitle": "Email not verified",
     "unverifiedText": "The password is right. Open the link in the email sent to {email}.",
+    "notSentText": "The password is right, but a new email to {email} was not sent. Open the newest link you have, or try again later.",
     "sendNewLink": "Send a new link",
     "resend": "Send again",
     "resendIn": "Again in {seconds} s",

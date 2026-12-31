@@ -110,6 +110,7 @@
     "fixAddress": "Corregir la dirección",
     "unverifiedTitle": "Correo sin confirmar",
     "unverifiedText": "La contraseña es correcta. Abra el enlace del correo enviado a {email}.",
+    "notSentText": "La contraseña es correcta, pero no se ha enviado un correo nuevo a {email}. Abra el enlace más reciente que tenga o inténtelo más tarde.",
     "sendNewLink": "Enviar un enlace nuevo",
     "resend": "Volver a enviar",
     "resendIn": "De nuevo en {seconds} s",
