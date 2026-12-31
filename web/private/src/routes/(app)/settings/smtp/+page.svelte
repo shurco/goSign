@@ -27,7 +27,11 @@
   let passwordSaved = $state(false);
   let testTo = $state("");
   let busy = $state<"" | "save" | "test">("");
-  let result = $state<Outcome | null>(null);
+  // It belongs to what was checked: a change of the form takes it away
+  let result = $derived.by<Outcome | null>(() => {
+    void JSON.stringify(form);
+    return null;
+  });
 
   const signsIn = $derived(form.auth !== "none");
 

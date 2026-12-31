@@ -20,7 +20,11 @@
   let stored = { provider: "local", bucket: "", endpoint: "" };
   let warn = $state(false);
   let busy = $state<"" | "save" | "test">("");
-  let result = $state<Outcome | null>(null);
+  // It belongs to what was checked: a change of the form takes it away
+  let result = $derived.by<Outcome | null>(() => {
+    void JSON.stringify(form);
+    return null;
+  });
 
   function apply(saved: any): void {
     secretSaved = saved.secret_access_key_set;

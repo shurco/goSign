@@ -744,7 +744,7 @@
     "tryAgain": "Try again",
     "invitedBy": "{name} invites you to the organization {organization}.",
     "invited": "You are invited to the organization {organization}.",
-    "role": "Your role: {role}",
+    "role": "Your role: {role}.",
     "sentTo": "The invitation was sent to {email}. It is valid until {date}.",
     "signInFirst": "Sign in or create an account with this address to accept it.",
     "accept": "Accept the invitation",

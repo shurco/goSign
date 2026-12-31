@@ -101,3 +101,14 @@ it("checks the storage of the form and saves nothing", async () => {
   expect(input("bucket").value).toBe("other");
   expect(apiPut).not.toHaveBeenCalled();
 });
+
+it("takes the result of a check away when another storage is chosen", async () => {
+  await open({ provider: "local" });
+
+  press("Check the access");
+  await settle();
+  expect(document.body.textContent).toContain("The storage works");
+  choose("s3");
+
+  expect(document.body.textContent).not.toContain("The storage works");
+});

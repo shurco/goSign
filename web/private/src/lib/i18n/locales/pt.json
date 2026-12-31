@@ -754,7 +754,7 @@
     "tryAgain": "Tentar novamente",
     "invitedBy": "{name} convida-o para a organização {organization}.",
     "invited": "Foi convidado para a organização {organization}.",
-    "role": "A sua função: {role}",
+    "role": "A sua função: {role}.",
     "sentTo": "O convite foi enviado para {email}. É válido até {date}.",
     "signInFirst": "Para o aceitar, entre ou crie uma conta com este endereço.",
     "accept": "Aceitar o convite",
