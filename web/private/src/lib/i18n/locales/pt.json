@@ -1389,6 +1389,7 @@
       "name": "Seu nome",
       "dot": "Um ponto não basta, assine",
       "short": "A assinatura é muito curta ou é só uma linha reta. Você pode assinar de novo",
+      "here": "Assine aqui",
       "useAnyway": "Usar esta assinatura"
     },
     "failed": "Não foi possível abrir o documento",
