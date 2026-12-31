@@ -1,8 +1,9 @@
 <!-- A picture, a stamp or a file: from the camera or from the files of the device. -->
 <script lang="ts">
   import type { Field } from "@/editor/form";
-  import { getLocale, t } from "@/i18n/index.svelte";
+  import { t } from "@/i18n/index.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
+  import { sizeText } from "@/utils/file";
   import { dataSize, readPicture } from "../picture";
   import type { UploadedFile } from "../requests";
   import type { Upload } from "../uploads.svelte";
@@ -23,11 +24,6 @@
   const picture = $derived(!isFile && typeof value === "string" ? value : "");
   let name = $state("");
   let unreadable = $state(false);
-
-  const sizeText = (bytes: number) =>
-    new Intl.NumberFormat(getLocale(), { style: "unit", unit: "kilobyte", maximumFractionDigits: 0 }).format(
-      Math.max(1, bytes / 1024)
-    );
 
   async function take(file: File): Promise<void> {
     unreadable = false;

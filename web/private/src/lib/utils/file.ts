@@ -1,6 +1,6 @@
 // Small reusable file helpers (browser-side)
 
-import { t } from "@/i18n/index.svelte";
+import { getLocale, t } from "@/i18n/index.svelte";
 import { apiError, ApiError } from "@/services/api";
 import { apiUrl } from "@/services/api-base";
 import { toast, toastError } from "@/ui/toast.svelte";
@@ -8,6 +8,17 @@ import { fetchWithAuth } from "@/utils/auth";
 
 /** The largest PDF file that the server takes, see pkg/pdf/engine. */
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
+
+/** The size of a file as the language of the screen writes it. */
+export function sizeText(bytes: number): string {
+  const large = bytes >= 1024 * 1024;
+  const options: Intl.NumberFormatOptions = {
+    style: "unit",
+    unit: large ? "megabyte" : "kilobyte",
+    maximumFractionDigits: large ? 1 : 0
+  };
+  return new Intl.NumberFormat(getLocale(), options).format(large ? bytes / 1024 / 1024 : Math.max(1, bytes / 1024));
+}
 
 /** Why a file is not sent to the server at all, null if it may be a PDF that the server takes. */
 export function pdfRefusal(file: File): string | null {
