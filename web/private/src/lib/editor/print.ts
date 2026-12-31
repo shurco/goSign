@@ -3,19 +3,26 @@ import { DEFAULT_DATE_FORMAT, hasOptions, SIGNING_DATE, type Field, type Place }
 
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 
-/** thousands, point, currency before, sign after, fixed decimals */
-const NUMBER_STYLES: Record<string, [string, string, string, string, number?]> = {
+/** thousands, point, currency before, sign after, always two decimals */
+const NUMBER_STYLES: Record<string, [string, string, string, string, boolean?]> = {
   comma: [",", ".", "", ""],
   dot: [".", ",", "", ""],
   space: [" ", ",", "", ""],
-  usd: [",", ".", "$", "", 2],
-  eur: [".", ",", "€", "", 2],
-  gbp: [",", ".", "£", "", 2],
+  usd: [",", ".", "$", "", true],
+  eur: [".", ",", "€", "", true],
+  gbp: [",", ".", "£", "", true],
   percent: ["", ".", "", "%"]
 };
 
 /** All digits of a number, without the exponent that String() writes for the very small ones. */
 const digitsOf = (number: number) => number.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 });
+
+/** toFixed rounds an exact half up, the server rounds it to the even digit. */
+function twoDecimals(size: number): string {
+  // Only an odd number of eighths lies exactly between two hundredths
+  const down = Math.floor(size * 100);
+  return ((size * 8) % 2 === 1 && down % 2 === 0 ? down / 100 : size).toFixed(2);
+}
 
 export function formatNumber(value: string, format: string): string {
   const text = value.trim();
@@ -24,10 +31,10 @@ export function formatNumber(value: string, format: string): string {
   if (!style || !NUMBER.test(text) || !Number.isFinite(number)) {
     return text;
   }
-  const [thousands, point, before, after, decimals] = style;
+  const [thousands, point, before, after, money] = style;
   const size = Math.abs(number);
   const plain = String(size).includes("e") ? digitsOf(size) : String(size);
-  const [whole, fraction] = (decimals === undefined ? plain : size.toFixed(decimals)).split(".");
+  const [whole, fraction] = (money ? twoDecimals(size) : plain).split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+$)/g, thousands);
   return before + (number < 0 ? "-" : "") + grouped + (fraction ? point + fraction : "") + after;
 }
@@ -117,7 +124,10 @@ export function shownIn(field: Field, place: Place, signing: string): Shown {
     case "date":
       return asText(value === SIGNING_DATE ? signing : formatDate(value, field.look.format));
     case "number":
-      return asText(formatNumber(value, field.look.format));
+      // A number that is stored as one, not as a text, is printed without an exponent
+      return asText(
+        formatNumber(typeof field.default === "number" ? digitsOf(field.default) : value, field.look.format)
+      );
     default:
       return asText(value.trim());
   }
