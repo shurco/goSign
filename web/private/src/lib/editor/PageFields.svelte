@@ -5,6 +5,7 @@
   import SelectionBar from "./SelectionBar.svelte";
   import type { Screen } from "./screen.svelte";
   import type { Editor } from "./state.svelte";
+  import ValueInput from "./ValueInput.svelte";
 
   interface Props {
     editor: Editor;
@@ -31,12 +32,20 @@
     );
   });
   const guides = $derived(screen.preview?.guides.pageId === page.id ? screen.preview.guides : null);
+  const typed = $derived(
+    boxes.find((box) => box.field.id === screen.editing?.fieldId && box.index === screen.editing.index)
+  );
   const frame = $derived(screen.frame?.pageId === page.id ? screen.frame.rect : null);
 </script>
 
 {#each boxes as { field, index, key, place } (key)}
   <FieldBox {form} {field} {place} {index} editable selected={editor.selection.includes(field.id)} />
 {/each}
+{#if typed}
+  {#key typed.key}
+    <ValueInput {editor} field={typed.field} place={typed.place} onclose={() => (screen.editing = null)} />
+  {/key}
+{/if}
 {#if guides?.x !== undefined}
   <span class="guide upright" style:left="{guides.x * 100}%"></span>
 {/if}

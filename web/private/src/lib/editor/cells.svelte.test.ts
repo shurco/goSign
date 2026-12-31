@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cellsAt } from "./gestures";
+import { createValueEdit } from "./inline";
 import { createPlacing } from "./placing";
 import { startPress } from "./pointer";
 import { Screen } from "./screen.svelte";
@@ -25,7 +26,13 @@ function setup() {
   const editor = createEditor(form([field("a", "cells", { places: two })]));
   editor.select(["a"]);
   const screen = new Screen();
-  const context = { editor, screen, placing: createPlacing(editor, screen), ratio: () => Math.SQRT2 };
+  const context = {
+    editor,
+    screen,
+    placing: createPlacing(editor, screen),
+    values: createValueEdit(editor, screen),
+    ratio: () => Math.SQRT2
+  };
   const page = document.createElement("section");
   page.dataset.page = "p1";
   page.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 1414);

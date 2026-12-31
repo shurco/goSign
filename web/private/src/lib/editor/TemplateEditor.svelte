@@ -16,6 +16,7 @@
   import FieldLines from "./FieldLines.svelte";
   import { createFiles } from "./files.svelte";
   import GroupSettings from "./GroupSettings.svelte";
+  import { createValueEdit } from "./inline";
   import { onClipboard, onKey } from "./keyboard";
   import KeyHelp from "./KeyHelp.svelte";
   import FieldSettings from "./FieldSettings.svelte";
@@ -51,7 +52,8 @@
   const form = $derived(editor.form);
   const clipboard = (event: ClipboardEvent) => onClipboard(context, session.organization, event);
   const ratio = (pageId: string) => files.ratio(form.pages.find((page) => page.id === pageId)?.file_id ?? "");
-  const context = { editor, screen, placing, ratio };
+  const values = createValueEdit(editor, screen);
+  const context = { editor, screen, placing, values, ratio };
   const settings = $derived(form.fields.find((field) => field.id === screen.settings));
 
   const phone = new MediaQuery("max-width: 767.98px");
@@ -64,8 +66,13 @@
 
   /** On a phone a tap on a field opens what can be changed there. */
   function tap(event: MouseEvent): void {
-    const field = (event.target as Element).closest<HTMLElement>("[data-field]")?.dataset.field;
+    const box = (event.target as Element).closest<HTMLElement>("[data-field]");
+    const field = box?.dataset.field;
     if (screen.narrow && field) {
+      if (editor.selection.join() === field) {
+        values.tap({ fieldId: field, index: Number(box!.dataset.place) }, true);
+        values.click();
+      }
       editor.select([field]);
       screen.settings = field;
     }
@@ -91,7 +98,10 @@
 
 <PdfDrop enabled onfile={upload.take} />
 <svelte:window
-  onkeydown={(event) => onKey(context, event)}
+  onkeydown={(event) => {
+    values.cancel();
+    onKey(context, event);
+  }}
   oncopy={clipboard}
   oncut={clipboard}
   onpaste={clipboard}

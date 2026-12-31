@@ -1,4 +1,5 @@
 // What the screen shows besides the form. None of it goes to the server.
+import type { PlaceRef } from "./commands/places";
 import type { FieldType, Form } from "./form";
 import { BASE_WIDTH, clampZoom, stepZoom, type Rect, type Zoom } from "./geometry";
 import type { Preview } from "./gestures";
@@ -31,6 +32,8 @@ export class Screen {
   confirmRemoval = $state.raw<{ ids: string[]; count: number } | null>(null);
   /** Goes up to put the cursor into the name of the selected field */
   nameFocus = $state(0);
+  /** The place whose value is being typed on the page */
+  editing = $state.raw<PlaceRef | null>(null);
   /** The rules are being tried with made up answers */
   trying = $state(false);
   /** The list of keys is open */

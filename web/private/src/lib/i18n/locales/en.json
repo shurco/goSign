@@ -1263,6 +1263,7 @@
     "whoFillsWhat": "Who fills in what",
     "phone": "Placing fields is easier on a computer. Here you can check the document, the names and the signers.",
     "copyLink": "Copy the link to the editor",
-    "linkCopied": "The link is copied"
+    "linkCopied": "The link is copied",
+    "valueHint": "Value"
   }
 }
