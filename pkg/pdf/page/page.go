@@ -21,7 +21,8 @@ type Info struct {
 }
 
 // Inspect reads the file without changing it. An encrypted file is not an error here, every other refusal is.
-func Inspect(ctx context.Context, e *engine.Engine, data []byte) (Info, error) {
+// kept are the widgets whose value is taken over, see engine.Doc.Facts.
+func Inspect(ctx context.Context, e *engine.Engine, data []byte, kept ...engine.Annot) (Info, error) {
 	var info Info
 	err := e.Do(ctx, data, func(d *engine.Doc) (err error) {
 		for page := range d.Pages() {
@@ -31,7 +32,7 @@ func Inspect(ctx context.Context, e *engine.Engine, data []byte) (Info, error) {
 			}
 			info.Pages = append(info.Pages, size)
 		}
-		info.Facts, err = d.Facts()
+		info.Facts, err = d.Facts(kept...)
 		return err
 	})
 	if errors.Is(err, engine.ErrEncrypted) {
@@ -44,15 +45,66 @@ func Inspect(ctx context.Context, e *engine.Engine, data []byte) (Info, error) {
 }
 
 // Normalize draws the pages into a new file: fields and annotations become content, a rotation becomes part of the
-// content too. Actions, links, attachments and the title and author of the file stay behind.
-func Normalize(ctx context.Context, e *engine.Engine, data []byte) ([]byte, error) {
-	return build(ctx, e, data, func(d, out *engine.Doc) error {
+// content too. Actions, links, attachments and the title and author of the file stay behind. So do the
+// annotations in without: nothing of them is drawn.
+func Normalize(ctx context.Context, e *engine.Engine, data []byte, without ...engine.Annot) ([]byte, error) {
+	file, _, err := NormalizeErasing(ctx, e, data, nil, without...)
+	return file, err
+}
+
+// Finder reads the text of a page, which engine.Doc.Text gives, and returns what of it is to be taken out.
+type Finder func(page int, chars []engine.Char, skipped bool) []engine.Span
+
+// NormalizeErasing is Normalize that takes out of the text what find returns. covered tells that some of it
+// could not be removed: a white rectangle hides it, and it can still be read from the file.
+func NormalizeErasing(ctx context.Context, e *engine.Engine, data []byte, find Finder, without ...engine.Annot) (file []byte, covered bool, err error) {
+	file, err = build(ctx, e, data, func(d, out *engine.Doc) error {
+		for _, a := range without {
+			if err := d.Hide(a.Page, a.Index); err != nil {
+				return err
+			}
+		}
 		flat, err := d.Flatten()
 		if err != nil {
 			return err
 		}
-		return addPages(out, flat)
+		if find == nil {
+			return addPages(out, flat)
+		}
+		for page := range flat.Pages() {
+			hidden, err := erase(out, flat, page, find)
+			if err != nil {
+				return err
+			}
+			covered = covered || hidden
+		}
+		return nil
 	})
+	return file, covered, err
+}
+
+// erase adds the page to out without what find returns for it.
+func erase(out, from *engine.Doc, page int, find Finder) (covered bool, err error) {
+	chars, skipped, err := from.Text(page)
+	if err != nil {
+		return false, err
+	}
+	spans := find(page, chars, skipped)
+	if len(spans) == 0 {
+		return false, out.AddPage(from, page)
+	}
+	clean, covers, err := from.Erase(page, spans)
+	if err != nil {
+		return false, err
+	}
+	covered = len(covers) > 0
+	if clean == nil {
+		return covered, out.AddCovered(from, page, covers)
+	}
+	if err := out.AddCovered(clean, 0, covers); err != nil {
+		return false, err
+	}
+	return covered, clean.Close()
 }
 
 // Split gives one file for each page, in the order of the pages.

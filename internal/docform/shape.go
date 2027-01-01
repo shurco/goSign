@@ -18,6 +18,7 @@ const (
 // Limits of one field of a template.
 const (
 	maxName       = 100      // characters
+	maxExternal   = 500      // characters of an external name
 	maxPlaces     = MaxPages // initials on every page
 	maxOptions    = 500
 	maxRules      = 20
@@ -112,10 +113,29 @@ func (f Form) checkLimits(problems *problemList) {
 	}
 }
 
+// CutName cuts a name that comes from elsewhere to what a field can have.
+func CutName(name string) string { return cutAt(name, maxName) }
+
+// CutExternalName is CutName for the external name.
+func CutExternalName(name string) string { return cutAt(name, maxExternal) }
+
+func cutAt(s string, limit int) string {
+	for i := range s {
+		if limit == 0 {
+			return s[:i]
+		}
+		limit--
+	}
+	return s
+}
+
 // checkSize finds what is too long in a field. The other checks take longer the more it has.
 func (f Field) checkSize(problems *problemList) {
 	if utf8.RuneCountInString(f.Name) > maxName {
 		problems.add(f.problem(ProblemLongName, "has a name of more than %d characters", maxName))
+	}
+	if utf8.RuneCountInString(f.ExternalName) > maxExternal {
+		problems.add(f.problem(ProblemLongName, "has an external name of more than %d characters", maxExternal))
 	}
 	conditions := 0
 	for _, rule := range f.Rules {

@@ -46,9 +46,11 @@ var typedFields = []enums.FPDF_FORMFIELD_TYPE{
 	enums.FPDF_FORMFIELD_TYPE_TEXTFIELD, enums.FPDF_FORMFIELD_TYPE_COMBOBOX, enums.FPDF_FORMFIELD_TYPE_LISTBOX,
 }
 
-// lostValue is the name of the field if it has a value that the page does not show. Viewers draw such a value
-// themselves, flattening loses it without an error.
-func (f *form) lostValue(a annotation) (string, error) {
+// lostValue is the name of the field if the widget has a value that the page does not show. Viewers draw such a
+// value themselves, flattening loses it without an error. A value of a field that somebody takes over (taken) is
+// not lost. A value of the widget alone is: PDFium makes one field of all widgets of a name and tells only the
+// value of the first.
+func (f *form) lostValue(a annotation, taken bool) (string, error) {
 	if a.hidden() {
 		return "", nil
 	}
@@ -58,7 +60,12 @@ func (f *form) lostValue(a annotation) (string, error) {
 	}
 	typed := slices.Contains(typedFields, kind.FormFieldType)
 
-	if strings.TrimSpace(f.value(a, typed)) == "" {
+	value, own := f.value(a, typed), ""
+	if typed {
+		own = f.entry(a, "V")
+	}
+	alone := strings.TrimSpace(own) != "" && own != value
+	if !alone && (taken || strings.TrimSpace(value) == "") {
 		return "", nil
 	}
 	drawn, err := f.drawn(a, typed)
@@ -104,7 +111,10 @@ func (f *form) drawn(a annotation, typed bool) (bool, error) {
 	if !typed {
 		return count.Count > 0, nil
 	}
-	for i := range min(count.Count, maxObjects) {
+	for i := range count.Count {
+		if !f.spend(1) {
+			return false, ErrTooManyFields
+		}
 		object, err := f.pdfium.FPDFAnnot_GetObject(&requests.FPDFAnnot_GetObject{Annotation: a.ref, Index: i})
 		if err != nil {
 			return false, err

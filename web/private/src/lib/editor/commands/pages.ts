@@ -1,11 +1,48 @@
 // Commands over the pages of a form.
-import type { Form, Page } from "../form";
+import type { Field, Form, Page, Role } from "../form";
+import { newId } from "./factory";
 import { removeFields, type Command } from "./fields";
+import { nextRole, ROLE_LIMIT } from "./people";
 
+/**
+ * The signer that the signer= of a tag names: a number from 1, or a name. The signers that are missing are
+ * added to roles. The server does the same for a template that it makes itself, see internal/pdfimport.
+ */
+function signerOf(form: Form, roles: Role[], ref: string): string {
+  if (/^\d+$/.test(ref)) {
+    const number = Number(ref);
+    while (roles.length < number && roles.length < ROLE_LIMIT) {
+      roles.push(nextRole({ ...form, roles }));
+    }
+    return (roles[number - 1] ?? roles[0]).id;
+  }
+  const named = roles.find((role) => role.name.toLowerCase() === ref.toLowerCase());
+  if (named || roles.length >= ROLE_LIMIT) {
+    return (named ?? roles[0]).id;
+  }
+  const role = { id: newId(), name: ref };
+  roles.push(role);
+  return role.id;
+}
+
+/**
+ * Pages of a file with the fields of its PDF form and its tags. A field goes to the signer that its tag
+ * names, else to the first one. No limit of fields is checked here: a field that is left out would be lost,
+ * and the server asks to remove some.
+ */
 export const addPages =
-  (pages: Page[]): Command =>
-  (form) =>
-    pages.length ? { ...form, pages: [...form.pages, ...pages] } : form;
+  (pages: Page[], found: Field[] = [], signers: Record<string, string> = {}): Command =>
+  (form) => {
+    if (!pages.length) {
+      return form;
+    }
+    const roles = [...form.roles];
+    const fields = found.map((field) => ({
+      ...field,
+      role_id: signers[field.id] ? signerOf(form, roles, signers[field.id]) : roles[0].id
+    }));
+    return { ...form, roles, pages: [...form.pages, ...pages], fields: [...form.fields, ...fields] };
+  };
 
 export const renamePage =
   (id: string, name: string): Command =>

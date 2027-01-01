@@ -17,6 +17,9 @@
   import FieldLines from "./FieldLines.svelte";
   import { createFiles } from "./files.svelte";
   import GroupSettings from "./GroupSettings.svelte";
+  import ImportBand from "./ImportBand.svelte";
+  import ImportMark from "./ImportMark.svelte";
+  import { createImportNote } from "./import-note.svelte";
   import { createValueEdit } from "./inline";
   import { onClipboard, onKey } from "./keyboard";
   import KeyHelp from "./KeyHelp.svelte";
@@ -45,7 +48,8 @@
   const editor = createEditor({ ...content, title: name });
   const screen = new Screen();
   const files = createFiles(documents ?? [], async () => (await loadTemplate(id)).documents ?? []);
-  const upload = createUpload(id, editor, files);
+  const imports = createImportNote(id, editor);
+  const upload = createUpload(id, files, imports);
   // svelte-ignore state_referenced_locally
   const session = createSession(template, editor, files.replace);
   const { autosave } = session;
@@ -123,6 +127,10 @@
     </Band>
   {/if}
 
+  <div inert={!!session.offer}>
+    <ImportBand {editor} {screen} {imports} />
+  </div>
+
   <div class="body" inert={!!session.offer}>
     {#if form.pages.length}
       {#if !screen.narrow}
@@ -173,7 +181,7 @@
     title={t("layout.removeTitle")}
     confirm={t("common.delete")}
     danger
-    onconfirm={() => removeNow(editor, screen, screen.confirmRemoval!.ids)}
+    onconfirm={() => removeNow(editor, screen, screen.confirmRemoval!.ids, screen.confirmRemoval!.notice)}
   >
     <p>{t("layout.removeDependents", { count: screen.confirmRemoval?.count ?? 0 })}</p>
   </Dialog>
@@ -191,6 +199,7 @@
   {#each form.pages as page, index (page.id)}
     <PageSheet {page} number={index + 1} width={screen.pageWidth} {files}>
       <PageFields {editor} {screen} {page} />
+      <ImportMark problem={imports.marked} pageId={page.id} />
     </PageSheet>
   {/each}
 {/snippet}

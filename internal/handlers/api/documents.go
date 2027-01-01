@@ -52,7 +52,10 @@ type documentAnswer struct {
 	Form     *docform.Form  `json:"form"`     // null for a draft with a template: it is copied when the draft is sent, or at once with values
 	Timezone string         `json:"timezone"` // of the form that was sent, empty for most drafts
 	Signers  []signerAnswer `json:"signers"`
-	Warnings []string       `json:"warnings,omitzero"` // about the files of a new document: links_removed, fonts_not_embedded
+	// Warnings and Import are about the files of a new document: links_removed, fonts_not_embedded,
+	// fields_not_imported, tags_covered, and what the files have given besides their pages.
+	Warnings []string          `json:"warnings,omitzero"`
+	Import   pdfimport.Summary `json:"import,omitzero"`
 }
 
 // signerAnswer is a signer as members see them. The link is only in the answer to the creation: asking for

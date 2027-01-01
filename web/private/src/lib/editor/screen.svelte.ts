@@ -29,7 +29,7 @@ export class Screen {
   /** The frame that is being drawn */
   frame = $state.raw<{ pageId: string; rect: Rect } | null>(null);
   /** Fields that others depend on and that wait for a yes before they are removed */
-  confirmRemoval = $state.raw<{ ids: string[]; count: number } | null>(null);
+  confirmRemoval = $state.raw<{ ids: string[]; count: number; notice?: string } | null>(null);
   /** Goes up to put the cursor into the name of the selected field */
   nameFocus = $state(0);
   /** The place that was pressed or reached last: the bar stands there and its cross takes it */

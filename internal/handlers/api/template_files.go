@@ -26,14 +26,14 @@ const importTimeLimit = 280 * time.Second
 // AttachFileToTemplate sets the pages of a template from a PDF file, or adds them behind its pages.
 //
 // @Summary Attach file to template
-// @Description Sets the pages of the template from a PDF file, with append=true adds them behind its pages. 422 with a code pdf_* if the file cannot be used
+// @Description Sets the pages of the template from a PDF file, with append=true adds them behind its pages. The fields of a PDF form become fields of the first signer, and the tags in the text (docs/TEXT_TAGS.md) fields of the signers that they name. 422 with a code pdf_* if the file cannot be used
 // @Tags Templates
 // @Accept multipart/form-data
 // @Produce json
 // @Param template_id path string true "Template ID"
 // @Param file formData file true "PDF file, at most 50 MB"
 // @Param append formData bool false "Add the pages behind those of the template"
-// @Success 200 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded"
+// @Success 200 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded, fields_not_imported, tags_covered; import counts the fields and lists the wrong tags"
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 422 {object} map[string]any
@@ -51,16 +51,16 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()
-	warnings, err := h.importer.Import(ctx, authz.From(c).OrgID, templateID, file, c.FormValue("append") == "true")
+	report, err := h.importer.Import(ctx, authz.From(c).OrgID, templateID, file, c.FormValue("append") == "true")
 	if err != nil {
 		return importFailure(c, err)
 	}
-	return h.answer(c, fiber.StatusOK, templateID, warnings)
+	return h.answer(c, fiber.StatusOK, templateID, report)
 }
 
 // CreateFromType creates a template from a PDF file.
 // @Summary Create template from file
-// @Description Creates a template with the pages of a PDF file. 422 with a code pdf_* if the file cannot be used
+// @Description Creates a template with the pages of a PDF file and the fields of its PDF form and its tags (docs/TEXT_TAGS.md). 422 with a code pdf_* if the file cannot be used
 // @Tags Templates
 // @Accept multipart/form-data
 // @Produce json
@@ -69,7 +69,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 // @Param description formData string false "Description"
 // @Param category formData string false "Category"
 // @Param settings formData string false "Settings as JSON"
-// @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded"
+// @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded, fields_not_imported, tags_covered; import counts the fields and lists the wrong tags"
 // @Failure 400 {object} map[string]any
 // @Failure 422 {object} map[string]any
 // @Failure 503 {object} map[string]any "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
@@ -86,24 +86,29 @@ func (h *TemplateHandler) CreateFromType(c fiber.Ctx) error {
 
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()
-	warnings, err := h.importer.Create(ctx, authz.From(c).OrgID, template, file)
+	report, err := h.importer.Create(ctx, authz.From(c).OrgID, template, file)
 	if err != nil {
 		return importFailure(c, err)
 	}
-	return h.answer(c, fiber.StatusCreated, template.ID, warnings)
+	return h.answer(c, fiber.StatusCreated, template.ID, report)
 }
 
 // addedPages are pages that wait for the next save of their template.
 type addedPages struct {
-	Pages     []docform.Page    `json:"pages"`
-	Documents []models.Document `json:"documents"`          // the pictures of the pages
-	Warnings  []string          `json:"warnings,omitempty"` // links_removed, fonts_not_embedded
+	Pages  []docform.Page  `json:"pages"`
+	Fields []docform.Field `json:"fields"` // of the PDF form and the tags, without a signer
+	// FieldSigners has for the id of a field the signer= of its tag: a name, or a number from 1. A field
+	// without an entry is for the first signer.
+	FieldSigners map[string]string `json:"field_signers,omitempty"`
+	Documents    []models.Document `json:"documents"`          // the pictures of the pages
+	Warnings     []string          `json:"warnings,omitempty"` // links_removed, fonts_not_embedded, fields_not_imported, tags_covered
+	Import       pdfimport.Summary `json:"import,omitzero"`
 }
 
 // AddPages stores the pages of a PDF file for a template.
 //
 // @Summary Upload pages for a template
-// @Description Stores the pages of a PDF file and returns them with their pictures. The template does not change: PUT /v1/templates/{id} with these pages in content adds them. 422 with a code pdf_* if the file cannot be used
+// @Description Stores the pages of a PDF file and returns them with their pictures and the fields of its PDF form and its tags (docs/TEXT_TAGS.md). The template does not change: PUT /v1/templates/{id} with these pages and fields in content adds them, each field with the role_id of a signer. 422 with a code pdf_* if the file cannot be used
 // @Tags Templates
 // @Accept multipart/form-data
 // @Produce json
@@ -128,7 +133,7 @@ func (h *TemplateHandler) AddPages(c fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()
 	orgID := authz.From(c).OrgID
-	pages, warnings, err := h.importer.AddPages(ctx, orgID, templateID, file)
+	pages, fields, report, err := h.importer.AddPages(ctx, orgID, templateID, file)
 	if err != nil {
 		return importFailure(c, err)
 	}
@@ -142,7 +147,10 @@ func (h *TemplateHandler) AddPages(c fiber.Ctx) error {
 		return queryFailure(c, err, "Template not found", "Failed to retrieve the pages")
 	}
 	h.store.Address(documents)
-	return webutil.Response(c, fiber.StatusOK, "pages", addedPages{pages, documents, warnings})
+	return webutil.Response(c, fiber.StatusOK, "pages", addedPages{
+		Pages: pages, Fields: fields.Fields, FieldSigners: fields.Signers, Documents: documents,
+		Warnings: report.Warnings, Import: report.Summary,
+	})
 }
 
 // uploadedPDF is the file of the form. The importer reads it and checks what it is.

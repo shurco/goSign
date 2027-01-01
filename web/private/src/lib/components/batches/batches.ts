@@ -61,6 +61,20 @@ export interface Row {
   errors: { target?: string; code: string; message: string }[] | null;
 }
 
+/**
+ * The server gives the signer of an imported form no name: the screens name them, as the editor does. The
+ * contacts of the signers come first among the targets, in the order of the signers.
+ */
+export function namedTargets(batch: Batch): Batch {
+  const signers = [...new Set(batch.targets?.map((target) => target.role_id))];
+  const targets = batch.targets?.map((target) =>
+    target.role
+      ? target
+      : { ...target, role: t("layout.signerNumber", { number: signers.indexOf(target.role_id) + 1 }) }
+  );
+  return { ...batch, targets };
+}
+
 const path = (id: string) => `/batches/${encodeURIComponent(id)}`;
 const query = (params: Record<string, string>) => {
   const text = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
@@ -70,7 +84,7 @@ const query = (params: Record<string, string>) => {
 export const listBatches = async (cursor = "") =>
   (await apiGet<ListPart<BatchItem>>(`/batches${query({ cursor })}`)).data;
 
-export const loadBatch = async (id: string) => (await apiGet<Batch>(path(id))).data;
+export const loadBatch = async (id: string) => namedTargets((await apiGet<Batch>(path(id))).data);
 
 export const loadRows = async (id: string, state: "invalid" | "failed", cursor = "") =>
   (await apiGet<ListPart<Row>>(`${path(id)}/rows${query({ state, cursor })}`)).data;
@@ -82,15 +96,15 @@ export async function uploadBatch(file: File, templateId: string, encoding: stri
     form.append("encoding", encoding);
   }
   form.append("file", file);
-  return (await apiPost<Batch>("/batches", form)).data;
+  return namedTargets((await apiPost<Batch>("/batches", form)).data);
 }
 
 export const saveMapping = async (id: string, mapping: Record<string, number>) =>
-  (await apiPut<Batch>(`${path(id)}/mapping`, { mapping })).data;
+  namedTargets((await apiPut<Batch>(`${path(id)}/mapping`, { mapping })).data);
 
-export const startBatch = async (id: string) => (await apiPost<Batch>(`${path(id)}/start`)).data;
+export const startBatch = async (id: string) => namedTargets((await apiPost<Batch>(`${path(id)}/start`)).data);
 
-export const cancelBatch = async (id: string) => (await apiPost<Batch>(`${path(id)}/cancel`)).data;
+export const cancelBatch = async (id: string) => namedTargets((await apiPost<Batch>(`${path(id)}/cancel`)).data);
 
 /** What the person has gone to by a button, where the state of the batch allows two screens. */
 export type View = "columns" | "send" | null;

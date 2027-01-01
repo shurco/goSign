@@ -7,3 +7,6 @@ func (d *Doc) OpenPath(path string) error {
 	_, err := d.pdfium.OpenDocument(&requests.OpenDocument{FilePath: &path})
 	return err
 }
+
+// SameLetters is the check of the text of a page that was written anew.
+var SameLetters = sameLetters

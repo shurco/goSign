@@ -9,6 +9,7 @@ import (
 
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/gosign/pkg/pdf/form"
 	"github.com/shurco/gosign/pkg/pdf/page"
 	"github.com/shurco/gosign/pkg/pdf/preview"
 	"github.com/shurco/gosign/pkg/pdf/verify"
@@ -88,19 +89,19 @@ func (d *document) add(more document) error {
 }
 
 // read does all the work of PDFium. It needs no database, so no transaction waits for it.
-func (i *Importer) read(ctx context.Context, file Upload, pictures *album) (document, error) {
+func (i *Importer) read(ctx context.Context, file Upload, pictures *album, c *collector) (document, error) {
 	data, err := file()
 	if err != nil {
 		return document{}, err
 	}
-	d, err := i.split(ctx, data, pictures)
+	d, err := i.split(ctx, data, pictures, c)
 	if err != nil {
 		return document{}, refused(err)
 	}
 	return d, nil
 }
 
-func (i *Importer) split(ctx context.Context, data []byte, pictures *album) (document, error) {
+func (i *Importer) split(ctx context.Context, data []byte, pictures *album, c *collector) (document, error) {
 	info, err := page.Inspect(ctx, i.engine, data)
 	if err != nil {
 		return document{}, err
@@ -109,8 +110,25 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album) (doc
 		return document{}, err
 	}
 
+	// The fields are read before the pages are made, which keep nothing of a form but its look.
+	var fields []form.Field
+	var tooMany bool
+	if info.HasForm && c.options.Form {
+		if fields, tooMany, err = i.formFields(ctx, data, c); err != nil {
+			return document{}, err
+		}
+	}
+	if err := i.checkValues(ctx, data, info, fields); err != nil {
+		return document{}, err
+	}
+	c.addForm(fields)
+	var find page.Finder // reads the tags while the pages are made
+	if c.options.Tags {
+		find = c.finder(info.Pages)
+	}
+
 	// The source is stored as it is: what a later version reads from its forms and texts, it can read then.
-	normalized, err := page.Normalize(ctx, i.engine, data)
+	normalized, covered, err := page.NormalizeErasing(ctx, i.engine, data, find, widgetsOf(fields)...)
 	if err != nil {
 		return document{}, err
 	}
@@ -124,6 +142,7 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album) (doc
 		return document{}, err
 	}
 
+	c.pages += len(singles)
 	d := document{sources: [][]byte{data}, pictures: pictures}
 	for _, single := range singles {
 		d.size += int64(len(single))
@@ -140,6 +159,12 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album) (doc
 	}
 	if info.LooseFonts {
 		d.warnings = append(d.warnings, "fonts_not_embedded")
+	}
+	if covered {
+		d.warnings = append(d.warnings, warningCovered)
+	}
+	if tooMany {
+		d.warnings = append(d.warnings, warningFields)
 	}
 	return d, nil
 }

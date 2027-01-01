@@ -15,18 +15,28 @@ export function removePageWithNotice(editor: Editor, screen: Screen, pageId: str
   }
 }
 
-/** Removes fields. Others that depend on them are asked about first. */
-export function requestRemoval(editor: Editor, screen: Screen, ids: readonly string[]): void {
+/** Takes away what an upload has found. The signers that its tags have added stay. */
+export function removeFoundWithNotice(editor: Editor, screen: Screen, ids: readonly string[]): void {
+  requestRemoval(editor, screen, ids, t("importNote.removed", { count: ids.length }));
+}
+
+/** Removes fields. Others that depend on them are asked about first. With a notice they can be brought back. */
+export function requestRemoval(editor: Editor, screen: Screen, ids: readonly string[], notice?: string): void {
   const count = dependents(editor.form, ids).length;
   if (count) {
-    screen.confirmRemoval = { ids: [...ids], count };
+    screen.confirmRemoval = { ids: [...ids], count, notice };
   } else {
-    removeNow(editor, screen, ids);
+    removeNow(editor, screen, ids, notice);
   }
 }
 
-export function removeNow(editor: Editor, screen: Screen, ids: readonly string[]): void {
-  if (editor.run(removeFields(ids))) {
+export function removeNow(editor: Editor, screen: Screen, ids: readonly string[], notice?: string): void {
+  if (!editor.run(removeFields(ids))) {
+    return;
+  }
+  if (notice) {
+    screen.removal = { message: notice, form: editor.form };
+  } else {
     screen.spoken = t("layout.removed", { count: ids.length });
   }
 }
