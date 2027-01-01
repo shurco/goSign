@@ -488,7 +488,7 @@
     "pdfWarnings": {
       "links_removed": "Die Links in der Datei wurden entfernt. Auf den Seiten sind sie nicht anklickbar.",
       "fonts_not_embedded": "Einige Schriften sind nicht in der Datei enthalten. Prüfen Sie, ob auf den Seiten Buchstaben fehlen.",
-      "fields_not_imported": "Das Formular in der Datei hat zu viele Felder, um sie in die Vorlage zu übernehmen. Die Seiten zeigen das Formular wie bisher.",
+      "fields_not_imported": "Einige Felder des Formulars in der Datei oder alle konnten nicht in die Vorlage übernommen werden. Die Seiten zeigen sie wie bisher.",
       "tags_covered": "Einige Tags konnten nur übermalt werden. Auf den Seiten sind sie nicht zu sehen, aber ihr Text lässt sich noch aus der Datei lesen."
     }
   },
@@ -1804,7 +1804,7 @@
       "other": "{count} Felder in Tags gefunden."
     },
     "nothing": "Keine Felder gefunden.",
-    "repeated": "Keine neuen Felder. Die Felder dieser Datei sind schon in der Vorlage, deshalb wurden sie nicht noch einmal hinzugefügt.",
+    "repeated": "Keine neuen Felder. Die Felder dieser Datei sind schon in der Vorlage, deshalb wurden sie nicht noch einmal hinzugefügt. Die neuen Seiten haben keine Felder.",
     "problems": "Probleme: {count}",
     "fold": "Einklappen",
     "remove": "Gefundene Felder entfernen",

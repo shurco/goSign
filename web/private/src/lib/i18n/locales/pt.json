@@ -496,7 +496,7 @@
     "pdfWarnings": {
       "links_removed": "Os links do arquivo foram removidos. Não é possível clicar neles nas páginas.",
       "fonts_not_embedded": "Algumas fontes não estão no arquivo. Verifique se não faltam letras nas páginas.",
-      "fields_not_imported": "O formulário do arquivo tem campos demais para passar para o modelo. As páginas mostram o formulário como estava.",
+      "fields_not_imported": "Alguns campos do formulário do arquivo, ou todos, não passaram para o modelo. As páginas os mostram como estavam.",
       "tags_covered": "Algumas marcações só puderam ser cobertas. Elas não aparecem nas páginas, mas o texto delas ainda pode ser lido no arquivo."
     }
   },
@@ -1834,7 +1834,7 @@
       "other": "{count} campos encontrados em tags."
     },
     "nothing": "Nenhum campo encontrado.",
-    "repeated": "Não há campos novos. Os campos deste arquivo já estão no modelo e não foram adicionados outra vez.",
+    "repeated": "Não há campos novos. Os campos deste arquivo já estão no modelo e não foram adicionados outra vez. As páginas novas não têm campos.",
     "problems": "Problemas: {count}",
     "fold": "Ocultar",
     "remove": "Remover os campos encontrados",

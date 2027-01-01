@@ -16,7 +16,7 @@ var letter = testpdf.Page{W: 612, H: 792}
 func fields(t *testing.T, file testpdf.File) []form.Field {
 	t.Helper()
 
-	got, err := form.Fields(t.Context(), testpdf.Engine(t), file.Build())
+	got, _, err := form.Fields(t.Context(), testpdf.Engine(t), file.Build())
 	if err != nil {
 		t.Fatalf("fields: %v", err)
 	}
@@ -121,6 +121,22 @@ func TestFields_Types(t *testing.T) {
 	}
 }
 
+// A field that shows something without holding a value stays a part of its page, and the caller is told.
+// A read-only one stays too, as every read-only field does.
+func TestFields_LeftOnPage(t *testing.T) {
+	for entries, want := range map[string]bool{"": true, "/Ff 1": false} {
+		file := testpdf.Form(testpdf.Field{
+			Entries: "/FT /Tx /T (hint) " + entries, Appearance: "/Tx BMC BT /F1 12 Tf 2 5 Td (Your name) Tj ET EMC",
+		})
+
+		got, left, err := form.Fields(t.Context(), testpdf.Engine(t), file.Build())
+
+		if err != nil || len(got) != 0 || left != want {
+			t.Errorf("%q: %d fields, left %v, %v, want none and left %v", entries, len(got), left, err, want)
+		}
+	}
+}
+
 // A form of 2 000 fields is read within the time that the engine has for a file.
 func TestFields_Many(t *testing.T) {
 	objects := make([]string, 2000)
@@ -141,7 +157,7 @@ func TestFields_TooMuchText(t *testing.T) {
 		objects = append(objects, testpdf.Widget(72, float64(10+i*15), 272, float64(20+i*15),
 			fmt.Sprintf("/FT /Ch /T (f%d) /Opt 4 0 R", i)))
 	}
-	_, err := form.Fields(t.Context(), testpdf.Engine(t), testpdf.AcroForm(letter, objects...).Build())
+	_, _, err := form.Fields(t.Context(), testpdf.Engine(t), testpdf.AcroForm(letter, objects...).Build())
 	if err != engine.ErrTooManyFields {
 		t.Errorf("err = %v, want ErrTooManyFields", err)
 	}

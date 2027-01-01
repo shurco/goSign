@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"errors"
+
 	"github.com/klippa-app/go-pdfium/enums"
 	"github.com/klippa-app/go-pdfium/references"
 	"github.com/klippa-app/go-pdfium/requests"
@@ -32,7 +34,10 @@ func (d *Doc) eachAnnotation(page requests.Page, visit func(annotation) error) e
 		if err != nil {
 			continue // the entry is no annotation, and nothing shows it
 		}
-		if err := d.visitAnnotation(i, found.Annotation, visit); err != nil {
+		switch err := d.visitAnnotation(i, found.Annotation, visit); {
+		case errors.Is(err, ErrTooManyFields): // a limit, the file is not damaged
+			return err
+		case err != nil:
 			return damaged("read an annotation", err)
 		}
 	}

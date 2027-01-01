@@ -496,7 +496,7 @@
     "pdfWarnings": {
       "links_removed": "I collegamenti del file sono stati rimossi. Nelle pagine non si possono cliccare.",
       "fonts_not_embedded": "Alcuni font non sono nel file. Controlla che nelle pagine non manchino lettere.",
-      "fields_not_imported": "Il modulo del file ha troppi campi per portarli nel modello. Le pagine mostrano il modulo com'era.",
+      "fields_not_imported": "Alcuni campi del modulo del file, o tutti, non sono passati nel modello. Le pagine li mostrano com'erano.",
       "tags_covered": "Alcuni tag sono stati solo coperti. Sulle pagine non si vedono, ma il loro testo si può ancora leggere nel file."
     }
   },
@@ -1834,7 +1834,7 @@
       "other": "{count} campi trovati nei tag."
     },
     "nothing": "Nessun campo trovato.",
-    "repeated": "Nessun campo nuovo. I campi di questo file sono già nel modello e non li abbiamo aggiunti di nuovo.",
+    "repeated": "Nessun campo nuovo. I campi di questo file sono già nel modello e non li abbiamo aggiunti di nuovo. Le nuove pagine non hanno campi.",
     "problems": "Problemi: {count}",
     "fold": "Nascondi",
     "remove": "Rimuovi i campi trovati",

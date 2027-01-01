@@ -18,7 +18,7 @@ func FuzzFields(f *testing.F) {
 	}
 	e := testpdf.FuzzEngine(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
-		fields, err := form.Fields(t.Context(), e, data)
+		fields, _, err := form.Fields(t.Context(), e, data)
 		if err != nil {
 			known := []error{engine.ErrDamaged, engine.ErrEncrypted, engine.ErrTooLarge, engine.ErrTooManyPages, engine.ErrTimeout, engine.ErrTooManyFields}
 			if !slices.ContainsFunc(known, func(want error) bool { return errors.Is(err, want) }) {

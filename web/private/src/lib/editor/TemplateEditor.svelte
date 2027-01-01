@@ -181,7 +181,7 @@
     title={t("layout.removeTitle")}
     confirm={t("common.delete")}
     danger
-    onconfirm={() => removeNow(editor, screen, screen.confirmRemoval!.ids)}
+    onconfirm={() => removeNow(editor, screen, screen.confirmRemoval!.ids, screen.confirmRemoval!.notice)}
   >
     <p>{t("layout.removeDependents", { count: screen.confirmRemoval?.count ?? 0 })}</p>
   </Dialog>

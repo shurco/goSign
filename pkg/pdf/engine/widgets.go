@@ -79,11 +79,7 @@ func (d *Doc) Widgets() ([]Widget, error) {
 
 	r := widgetReader{form: form, left: maxWidgetText}
 	for page := range d.pages {
-		err := r.readPage(page)
-		if r.full { // eachAnnotation calls every error a damaged file
-			return nil, ErrTooManyFields
-		}
-		if err != nil {
+		if err := r.readPage(page); err != nil {
 			return nil, err
 		}
 	}
@@ -94,7 +90,6 @@ type widgetReader struct {
 	*form
 	widgets []Widget
 	left    int // of maxWidgetText
-	full    bool
 }
 
 // readPage reads the widgets of a page. PDFium tells what a button stands for only after the form has
@@ -120,7 +115,6 @@ func (r *widgetReader) readPage(page int) error {
 // text counts a string against the limit of all of them.
 func (r *widgetReader) text(s string) (string, error) {
 	if r.left -= len(s); r.left < 0 {
-		r.full = true
 		return "", ErrTooManyFields
 	}
 	return s, nil
@@ -145,7 +139,6 @@ func (r *widgetReader) read(loaded requests.Page, page int, a annotation) error 
 	}
 	w.Box = box
 	if len(r.widgets) >= maxWidgets {
-		r.full = true
 		return ErrTooManyFields
 	}
 	if err := r.describe(a, &w); err != nil {
@@ -218,9 +211,7 @@ func (r *widgetReader) answer(a annotation, w *Widget) error {
 		}
 		// A list box draws its choices, which says nothing about a value.
 		if value == "" && w.Type != WidgetList {
-			if w.Drawn, err = r.drawn(a, true); errors.Is(err, ErrTooManyFields) {
-				r.full = true
-			}
+			w.Drawn, err = r.drawn(a, true)
 			return err
 		}
 	}

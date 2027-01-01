@@ -488,7 +488,7 @@
     "pdfWarnings": {
       "links_removed": "Links in the file were removed. They cannot be clicked in the pages.",
       "fonts_not_embedded": "Some fonts are not in the file. Check that no letters are missing on the pages.",
-      "fields_not_imported": "The form in the file has too many fields to turn into fields of the template. The pages show the form as it was.",
+      "fields_not_imported": "Some fields of the form in the file, or all of them, could not become fields of the template. The pages show them as they were.",
       "tags_covered": "Some tags could only be painted over. They do not show on the pages, but their text can still be read from the file."
     }
   },
@@ -1804,7 +1804,7 @@
       "other": "Found {count} fields in tags."
     },
     "nothing": "No fields found.",
-    "repeated": "No new fields. The fields of this file are already in the template, so we did not add them again.",
+    "repeated": "No new fields. The fields of this file are already in the template, so we did not add them again. The new pages have no fields.",
     "problems": "Problems: {count}",
     "fold": "Hide",
     "remove": "Remove found fields",

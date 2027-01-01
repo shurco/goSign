@@ -46,24 +46,25 @@ type Place struct {
 }
 
 // Fields returns the fields of the file in the order in which they first stand on its pages. Push buttons
-// and widgets that a viewer does not show are not among them. engine.ErrTooManyFields if the form is too
-// large to read.
-func Fields(ctx context.Context, eng *engine.Engine, data []byte) ([]Field, error) {
+// and widgets that a viewer does not show are not among them. left tells that a field that somebody could fill
+// is not among them either: it stays a part of its page. engine.ErrTooManyFields if the form is too large to read.
+func Fields(ctx context.Context, eng *engine.Engine, data []byte) (fields []Field, left bool, err error) {
 	var widgets []engine.Widget
-	err := eng.Do(ctx, data, func(d *engine.Doc) (err error) {
+	err = eng.Do(ctx, data, func(d *engine.Doc) (err error) {
 		widgets, err = d.Widgets()
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	var fields []Field
 	for _, group := range byName(widgets) {
-		if field, ok := fieldOf(group); ok {
+		field, ok := fieldOf(group)
+		if ok {
 			fields = append(fields, field)
 		}
+		left = left || !ok && !field.ReadOnly
 	}
-	return fields, nil
+	return fields, left, nil
 }
 
 // byName puts the widgets of one field together. A widget without a name is a field of its own.
