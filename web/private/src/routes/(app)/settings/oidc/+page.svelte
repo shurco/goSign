@@ -177,7 +177,7 @@
       bind:value={form.domains}
     />
     <Switch label={t("oidc.autoCreate")} visible bind:checked={form.auto_create} />
-    <p class="note">{t("oidc.autoCreateHint")}</p>
+    <p class="note under">{t("oidc.autoCreateHint")}</p>
     <div class="pair">
       <Field
         label={t("oidc.organization")}
@@ -196,7 +196,7 @@
       />
     </div>
     <Switch label={t("oidc.trustEmail")} visible bind:checked={form.trust_email} />
-    <p class="note">{t("oidc.trustEmailHint")}</p>
+    <p class="note under">{t("oidc.trustEmailHint")}</p>
 
     <h2>{t("oidc.buttonSection")}</h2>
     <Field
@@ -209,7 +209,7 @@
       error={missing(form.button_label)}
     />
     <Switch label={t("oidc.passwordLogin")} visible bind:checked={form.password_login} />
-    <p class="note">{t("oidc.passwordLoginHint")}</p>
+    <p class="note under">{t("oidc.passwordLoginHint")}</p>
 
     <div class="actions">
       <Button type="submit" busy={busy === "save"}>{t("common.save")}</Button>
@@ -227,6 +227,11 @@
   }
   h2 {
     margin-bottom: 0;
+  }
+  /* Under the label of its switch: 48px of the switch and the 10px gap */
+  p.note.under {
+    margin: -14px 0 0 58px;
+    font-size: 14px;
   }
   .address {
     margin: 0;
