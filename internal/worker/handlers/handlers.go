@@ -16,6 +16,7 @@ import (
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/sms"
+	"github.com/shurco/gosign/internal/webhooks"
 	"github.com/shurco/gosign/pkg/netguard"
 )
 
@@ -33,10 +34,11 @@ func Register(d Deps) {
 	jobs.Register(jobs.KindEmailChanged, handle(emailChanged))
 	jobs.Register(jobs.KindInvite, handle(invite))
 	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
+	jobs.Register(jobs.KindWebhookDisabled, handle(webhookDisabled))
 	jobs.Register(jobs.KindDocumentExpire, handle(documentExpire))
 	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))
 	jobs.Register(jobs.KindDocumentSeal, handle(d.Sealer.Run))
-	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhookTimeout)
+	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhooks.Timeout)
 	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers)))
 }
 

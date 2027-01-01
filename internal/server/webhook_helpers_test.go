@@ -1,11 +1,15 @@
 package server
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -22,7 +26,7 @@ import (
 const hookSecret = "hidden-hook-secret"
 
 type delivery struct {
-	Path, Body, Signature, ID string
+	Path, Body, ID, Timestamp, Signature string
 }
 
 // hookReceiver is the server of a customer. It answers with the status of the path, or 200.
@@ -46,7 +50,10 @@ func useReceiver(t *testing.T) *hookReceiver {
 		body, _ := io.ReadAll(req.Body)
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.got = append(r.got, delivery{req.URL.Path, string(body), req.Header.Get("X-Webhook-Signature"), req.Header.Get("X-Webhook-Delivery")})
+		r.got = append(r.got, delivery{
+			req.URL.Path, string(body),
+			req.Header.Get("webhook-id"), req.Header.Get("webhook-timestamp"), req.Header.Get("webhook-signature"),
+		})
 		w.Header().Set("Location", "/elsewhere")
 		if status := r.status[req.URL.Path]; status != 0 {
 			w.WriteHeader(status)
@@ -130,11 +137,12 @@ func (a accessApp) finishDocument(t *testing.T) string {
 	return doc.ID
 }
 
-// deliveryState is a delivery in the queue together with its webhook.
+// deliveryState is the only delivery of a webhook together with the webhook.
 type deliveryState struct {
-	Status, LastError  string
-	Attempts, Failures int
-	Enabled            bool
+	State, LastError string
+	Tries, Failures  int
+	Enabled          bool
+	Reason           string // why the server has switched the webhook off
 }
 
 func (a accessApp) deliveryState(t *testing.T, hookID string) deliveryState {
@@ -142,12 +150,26 @@ func (a accessApp) deliveryState(t *testing.T, hookID string) deliveryState {
 
 	var s deliveryState
 	err := a.pool.QueryRow(t.Context(), `
-		SELECT j.status, COALESCE(j.last_error, ''), j.attempts, w.failure_count, w.enabled
-		FROM webhook w JOIN job j ON j.kind = 'webhook.deliver' AND j.payload->>'webhook_id' = w.id::text
+		SELECT d.state, COALESCE(d.attempts -> -1 ->> 'error', ''), d.tries, w.failure_count, w.enabled, w.disabled_reason
+		FROM webhook w JOIN webhook_delivery d ON d.webhook_id = w.id
 		WHERE w.id = $1
-	`, hookID).Scan(&s.Status, &s.LastError, &s.Attempts, &s.Failures, &s.Enabled)
+	`, hookID).Scan(&s.State, &s.LastError, &s.Tries, &s.Failures, &s.Enabled, &s.Reason)
 	if err != nil {
 		t.Fatalf("read the delivery: %v", err)
 	}
 	return s
+}
+
+// assertSigned checks the signature as a receiver does: https://www.standardwebhooks.com
+func (d delivery) assertSigned(t *testing.T) {
+	t.Helper()
+
+	mac := hmac.New(sha256.New, []byte(hookSecret)) // a secret without the prefix whsec_ is the key itself
+	mac.Write([]byte(d.ID + "." + d.Timestamp + "." + d.Body))
+	if want := "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil)); d.Signature != want {
+		t.Errorf("signature = %s, want %s", d.Signature, want)
+	}
+	if at, err := strconv.ParseInt(d.Timestamp, 10, 64); err != nil || time.Since(time.Unix(at, 0)).Abs() > time.Minute {
+		t.Errorf("timestamp = %q, want the time of the try", d.Timestamp)
+	}
 }

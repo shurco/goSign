@@ -11,8 +11,41 @@ type Webhook struct {
 	Secret          string     `json:"-"`      // signs the deliveries, never goes to a client
 	SecretSet       bool       `json:"secret_set"`
 	Enabled         bool       `json:"enabled"`
+	DisabledReason  string     `json:"disabled_reason,omitempty"` // "gone" or "failing" if the server has switched it off
 	LastTriggeredAt *time.Time `json:"last_triggered_at,omitempty"`
 	FailureCount    int        `json:"failure_count"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
+// States of a webhook delivery.
+const (
+	DeliveryPending   = "pending" // a try waits in the queue
+	DeliveryDelivered = "delivered"
+	DeliveryFailed    = "failed"
+)
+
+// WebhookDelivery is one event on its way to one webhook.
+type WebhookDelivery struct {
+	ID             string            `json:"id"`
+	OrganizationID string            `json:"organization_id"`
+	WebhookID      string            `json:"webhook_id"`
+	EventID        string            `json:"event_id"`
+	EventType      string            `json:"event_type"`
+	Payload        string            `json:"payload"` // the body, as it is sent
+	State          string            `json:"state"`
+	Tries          int               `json:"tries"`    // in this round
+	Attempts       []DeliveryAttempt `json:"attempts"` // the last ones, the newest at the end
+	NextAttemptAt  *time.Time        `json:"next_attempt_at,omitempty"`
+	CreatedAt      time.Time         `json:"created_at"`
+	DeliveredAt    *time.Time        `json:"delivered_at,omitempty"`
+}
+
+// DeliveryAttempt is what one try has done.
+type DeliveryAttempt struct {
+	At         time.Time `json:"at"`
+	Status     int       `json:"status,omitempty"` // the code of the answer, 0 without one
+	Error      string    `json:"error,omitempty"`
+	DurationMS int64     `json:"duration_ms"`
+	Response   string    `json:"response,omitempty"` // the start of the answer
 }

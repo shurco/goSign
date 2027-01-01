@@ -8,16 +8,17 @@ import (
 // The kinds of jobs and what is in their payloads. A payload names people and documents by id: the
 // handler reads the rest when it runs, also the secret address of a signing link.
 const (
-	KindVerifyEmail    = "auth.verify_email"
-	KindPasswordReset  = "auth.password_reset"
-	KindChangeEmail    = "auth.change_email"
-	KindEmailChanged   = "auth.email_changed"
-	KindInvite         = "org.invite"
-	KindWebhookEvent   = "webhook.event"
-	KindWebhookDeliver = "webhook.deliver"
-	KindDocumentExpire = "document.expire"
-	KindSigningNotify  = "signing.notify"
-	KindDocumentSeal   = "document.seal"
+	KindVerifyEmail     = "auth.verify_email"
+	KindPasswordReset   = "auth.password_reset"
+	KindChangeEmail     = "auth.change_email"
+	KindEmailChanged    = "auth.email_changed"
+	KindInvite          = "org.invite"
+	KindWebhookEvent    = "webhook.event"
+	KindWebhookDeliver  = "webhook.deliver"
+	KindWebhookDisabled = "webhook.disabled"
+	KindDocumentExpire  = "document.expire"
+	KindSigningNotify   = "signing.notify"
+	KindDocumentSeal    = "document.seal"
 )
 
 // slowKinds are how many jobs of a kind one worker runs at a time. The receivers of webhooks can take
@@ -90,20 +91,26 @@ type WebhookEvent struct {
 	EventID    string         `json:"event_id"`
 	OrgID      string         `json:"org_id"`
 	Type       string         `json:"type"`
+	Seq        int            `json:"seq"` // in the journal of the document
 	OccurredAt time.Time      `json:"occurred_at"`
 	Data       map[string]any `json:"data"` // goes to the receivers as it is
 }
 
-// WebhookDelivery sends an event to one webhook. Body is a string because the database changes the
-// order of keys in JSON, and every attempt must send the same bytes.
+// WebhookDelivery is one try to send an event to one webhook. The delivery holds the body and counts
+// the tries, so a job that runs again after its try is saved does nothing.
 type WebhookDelivery struct {
-	OrgID     string `json:"org_id"`
-	WebhookID string `json:"webhook_id"`
-	EventID   string `json:"event_id"`
-	Body      string `json:"body"`
+	OrgID      string `json:"org_id"`
+	DeliveryID string `json:"delivery_id"`
+	Try        int    `json:"try"` // 1 for the first one
 }
 
-func (p WebhookDelivery) DedupKey() string { return p.EventID + ":" + p.WebhookID }
+// WebhookDisabled tells an owner or administrator that the server has switched a webhook off. Each
+// has a job of their own, so that a repetition reaches nobody twice.
+type WebhookDisabled struct {
+	OrgID     string `json:"org_id"`
+	WebhookID string `json:"webhook_id"`
+	UserID    string `json:"user_id"`
+}
 
 // DocumentExpire closes a document when its deadline comes. It has no DedupKey: a deadline that moves
 // needs a second job.

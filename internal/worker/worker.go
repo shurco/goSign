@@ -19,6 +19,7 @@ import (
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/gosign/internal/webhooks"
 	"github.com/shurco/gosign/internal/worker/handlers"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
@@ -110,6 +111,11 @@ func Run() error {
 	sealer := newSealer(pool, pdfEngine, cfg.AppURL)
 	handlers.Register(handlers.Deps{Sealer: sealer})
 	go runEvery(ctx, lostFilesInterval, func() { sealer.MarkLost(ctx) })
+	go runEvery(ctx, checkInterval, func() {
+		if err := webhooks.Purge(ctx, pool); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to delete old webhook deliveries")
+		}
+	})
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.
 	jobsStopped := make(chan error, 1)
 	go func() {

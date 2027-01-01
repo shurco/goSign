@@ -44,5 +44,9 @@
   "org_invite.subject": "Invitación a {{.OrganizationName}}",
   "org_invite.intro": "Te invitan a trabajar en la organización «{{.OrganizationName}}» en goSign. Abre este enlace para aceptar:",
   "org_invite.button": "Aceptar invitación",
-  "org_invite.note": "El enlace es válido durante 7 días. Si no esperabas esta invitación, ignora este correo."
+  "org_invite.note": "El enlace es válido durante 7 días. Si no esperabas esta invitación, ignora este correo.",
+  "webhook_disabled.subject": "Se ha desactivado un webhook de {{.OrganizationName}}",
+  "webhook_disabled.intro": "goSign no ha podido entregar nada durante tres días a un webhook de la organización \"{{.OrganizationName}}\", por eso el webhook está desactivado.",
+  "webhook_disabled.button": "Abrir Webhooks",
+  "webhook_disabled.note": "Comprueba la dirección y vuelve a activar el webhook."
 }

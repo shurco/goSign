@@ -135,14 +135,22 @@ A webhook gets the events that you choose, or all of them with `*`:
 An event is a `POST` with a JSON body:
 
 ```json
-{"id": "5f0c…:7", "type": "signer.signed", "timestamp": "2026-12-30T10:00:00Z", "data": {"document_id": "5f0c…", "signer_id": "91ab…", "status": "signed"}}
+{"id": "5f0c…:7", "type": "signer.signed", "timestamp": "2026-12-30T10:00:00Z", "data": {"document_id": "5f0c…", "signer_id": "91ab…", "status": "signed", "seq": 7}}
 ```
 
-`status` is the new state of the signer, or of the document in an event without `signer_id`. Names, addresses and answers are not in the body: read them with [`GET /v1/documents/:id`](#documents). `id` is the id of the document and the number of the event in its journal.
+`status` is the new state of the signer, or of the document in an event without `signer_id`. Names, addresses and answers are not in the body: read them with [`GET /v1/documents/:id`](#documents). `id` is the id of the document and the number of the event in its journal. Events can arrive out of order, so compare `seq`, that number, between events of one document.
 
-`X-Webhook-Signature` is the HMAC-SHA256 of the body in hex, made with the secret of the webhook. If you create a webhook without a secret, goSign makes one and shows it once. Check the signature before you read the body. `X-Webhook-Delivery` has the same `id` as the body. An event can arrive twice, so remember the ids that you have processed.
+The headers and the signature follow [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md), so its libraries can check them:
 
-Answer with a 2xx status within 10 seconds. After any other answer, or none, the worker tries again as often as for an [email](#email). Two answers end the delivery at once: a redirect, which goSign does not follow, and `410`, which also disables the webhook. After ten failed deliveries in a row the webhook is disabled too.
+- `webhook-id` is the `id` of the body;
+- `webhook-timestamp` is the time of this attempt in Unix seconds;
+- `webhook-signature` is `v1,` and the base64 HMAC-SHA256 of `webhook-id.webhook-timestamp.body`.
+
+A secret starts with `whsec_`, and the key of the HMAC is the base64 that follows. goSign makes the secret of a new webhook and shows it once. A secret of your own without that prefix is the key as it is; give a library `whsec_` and the base64 of your secret. Check the signature before you read the body, and refuse an old timestamp.
+
+Answer with a 2xx status within 15 seconds. After any other answer, or none, the worker tries again after 5 seconds, 5 minutes, 30 minutes, 2, 5, 10, 14, 20 and 24 hours: ten attempts in about 75 hours. goSign does not follow redirects. An event can arrive twice, so remember the ids that you have processed. The log of deliveries is kept for 30 days.
+
+The answer `410` disables the webhook at once. The webhook is also disabled if all ten attempts of an event fail and no other delivery to it succeeds in that time. Then the owners and administrators of the organization get an email.
 
 At `/settings/webhooks` you can change a webhook and switch it off or on. An empty secret field keeps the stored secret. The API does the same with `PUT /v1/settings/webhooks/:id`: send `url`, `events`, `enabled` and, for a new secret, `secret`.
 
@@ -312,7 +320,7 @@ The copy of `.env` in the backup above was made before you added the key, so sav
 
 The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it.
 
-The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and ten failures in a row disable a webhook. [Webhooks](#webhooks) tells how to enable it again.
+The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and a webhook that fails for three days is disabled. [Webhooks](#webhooks) tells how to enable it again.
 
 If you do not use our `compose.yaml` and nginx template, change your own setup too:
 
@@ -441,7 +449,7 @@ These answers changed:
 | `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
 | `PUT /v1/templates/:id` | No longer takes `schema`, `fields` and `submitters`. It takes the whole form in `content` with the `revision` that it was made from, and refuses a form with wrong references with 422 `fields_invalid`. `GET` no longer answers with the three old keys either |
 | `DELETE /v1/templates/:id` | Works. Documents that were made from the template still open |
-| Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx, 3xx and 410, see [Webhooks](#webhooks) |
+| Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx and 410. `X-Webhook-Signature` and `X-Webhook-Delivery` are gone: check the [Standard Webhooks headers](#webhooks) |
 | `GET /v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |

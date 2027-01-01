@@ -44,5 +44,9 @@
   "org_invite.subject": "Einladung zu {{.OrganizationName}}",
   "org_invite.intro": "Sie sind eingeladen, in der Organisation „{{.OrganizationName}}“ in goSign zu arbeiten. Öffnen Sie diesen Link, um die Einladung anzunehmen:",
   "org_invite.button": "Einladung annehmen",
-  "org_invite.note": "Der Link ist 7 Tage gültig. Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie diese E-Mail."
+  "org_invite.note": "Der Link ist 7 Tage gültig. Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie diese E-Mail.",
+  "webhook_disabled.subject": "Ein Webhook von {{.OrganizationName}} wurde abgeschaltet",
+  "webhook_disabled.intro": "goSign konnte drei Tage lang nichts an einen Webhook der Organisation \"{{.OrganizationName}}\" zustellen, deshalb ist der Webhook jetzt abgeschaltet.",
+  "webhook_disabled.button": "Webhooks öffnen",
+  "webhook_disabled.note": "Prüfen Sie die Adresse und schalten Sie den Webhook wieder ein."
 }
