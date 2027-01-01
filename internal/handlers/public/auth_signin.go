@@ -56,8 +56,9 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 		hash = user.Password
 	}
 
-	// Verify password
-	if !comparePasswords(hash, request.Password) || user == nil {
+	// Verify password. Without one of its own no account signs in, whatever the comparison says: the
+	// hash above is in the source code.
+	if !comparePasswords(hash, request.Password) || user == nil || user.Password == "" {
 		return errInvalidCredentials
 	}
 

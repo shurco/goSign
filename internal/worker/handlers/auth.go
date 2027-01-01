@@ -95,7 +95,6 @@ func changeEmail(ctx context.Context, _ jobs.Job, p jobs.ChangeEmail) error {
 	return nil
 }
 
-// emailChanged sends no link: whoever reads the old mailbox may be the reason for the change.
 // securityNotice goes to the address that the user has now.
 func securityNotice(ctx context.Context, job jobs.Job, p jobs.SecurityNotice) error {
 	user, err := queries.DB.GetUserByID(ctx, p.UserID)
@@ -108,6 +107,7 @@ func securityNotice(ctx context.Context, job jobs.Job, p jobs.SecurityNotice) er
 	return mail.Send(ctx, p.Template, user.Locale, user.Email, mail.Vars{ID: job.ID})
 }
 
+// emailChanged sends no link: whoever reads the old mailbox may be the reason for the change.
 func emailChanged(ctx context.Context, job jobs.Job, p jobs.EmailChanged) error {
 	return mail.Send(ctx, "email_changed", p.Locale, p.Email, mail.Vars{ID: job.ID})
 }

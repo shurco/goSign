@@ -3,6 +3,7 @@ package queries
 import (
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -64,6 +65,51 @@ func TestUseOTPStep(t *testing.T) {
 		if ok, err := users.UseOTPStep(t.Context(), user.ID, tt.step); err != nil || ok != tt.ok {
 			t.Errorf("step %d: %t, %v, want %t", tt.step, ok, err, tt.ok)
 		}
+	}
+}
+
+// A recovery code works for its user only, and of requests at once with one code of the app only
+// one gets through.
+func TestTwoFactorCodes_OwnerAndOnce(t *testing.T) {
+	testutil.UseSecretKey(t)
+	users, pool := emptyUserQueries(t)
+	nothing := func(Querier) error { return nil }
+	enable := func(email, code string) string {
+		t.Helper()
+		user := createTestUser(t, users, email)
+		id, _ := openSession(t, pool, user.ID)
+		if err := users.Enable2FA(t.Context(), user.ID, id, "JBSWY3DPEHPK3PXP", 1, []string{code}, nothing); err != nil {
+			t.Fatalf("enable: %v", err)
+		}
+		return user.ID
+	}
+	first, second := enable("first@example.com", "abcde-fghij"), enable("second@example.com", "klmno-pqrst")
+
+	if ok, err := users.UseRecoveryCode(t.Context(), second, "abcde-fghij", nothing); err != nil || ok {
+		t.Errorf("the code of another user: %t, %v, want false", ok, err)
+	}
+	if ok, err := users.UseRecoveryCode(t.Context(), first, "abcde-fghij", nothing); err != nil || !ok {
+		t.Errorf("the own code afterwards: %t, %v, want true", ok, err)
+	}
+
+	var (
+		wg   sync.WaitGroup
+		used atomic.Int32
+	)
+	for range 8 {
+		wg.Go(func() {
+			ok, err := users.UseOTPStep(t.Context(), first, 2)
+			if err != nil {
+				t.Errorf("use: %v", err)
+			}
+			if ok {
+				used.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if used.Load() != 1 {
+		t.Errorf("the step was used %d times, want once", used.Load())
 	}
 }
 

@@ -26,7 +26,8 @@ var signIn = []string{"verify_email", "password_reset", "change_email", "org_inv
 
 // notices tell about something that has happened, without a link. They share the markup of notice.html
 // as the sign-in emails share theirs.
-var notices = []string{"email_changed", "two_factor_on", "two_factor_off", "recovery_code_used"}
+var notices = []string{"email_changed", "two_factor_on", "two_factor_off", "two_factor_wrong_codes",
+	"recovery_code_used", "recovery_codes_replaced"}
 
 // alerts tell the people who look after an organization that something needs them. Each has its
 // own markup with a link.
