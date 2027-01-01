@@ -11,6 +11,7 @@ export const profile = (role = "owner", server_admin = false) => ({
 
 export const answers = (members = 1): Record<string, unknown> => ({
   "/members": { members: Array.from({ length: members }, (_, i) => ({ id: `m${i}` })) },
+  "/settings/branding": { logo_file_id: "f1" },
   "/settings/email/templates": { templates: [{ custom: true }, { custom: false }] },
   "/settings/webhooks": { items: [{ enabled: true }, { enabled: false }] },
   "/settings/api": { items: [] },
