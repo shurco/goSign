@@ -13,6 +13,8 @@ type Profile struct {
 	User         ProfileUser         `json:"user"`
 	Organization ProfileOrganization `json:"organization"`
 	ServerAdmin  bool                `json:"server_admin"`
+	// Permissions are the actions of the user in this organization, and server.manage of a server administrator.
+	Permissions []string `json:"permissions"`
 	// MailReady is false while the server cannot send emails: the sender passes the links on.
 	MailReady bool `json:"mail_ready"`
 }

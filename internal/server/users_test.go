@@ -31,6 +31,7 @@ func TestMe_Shape(t *testing.T) {
 
 	want := map[string]any{
 		"user": user, "server_admin": false, "mail_ready": false,
+		"permissions":  []any{"document.read", "member.read", "org.read", "profile.manage", "template.read"},
 		"organization": map[string]any{"id": acme, "name": "Acme", "role": "viewer", "personal": false, "timezone": "UTC"},
 	}
 	if got := app.me(t, as(t, testutil.User2, acme), http.MethodGet, ""); !reflect.DeepEqual(got, want) {

@@ -15,7 +15,8 @@ type route struct {
 }
 
 // rights repeats the table in docs/API_AUTHENTICATION.md, so that a mistake in internal/authz/policy.go is seen.
-// Without authz.AdminManage: it depends on the role in the body, see TestMembers_Rights.
+// authz.AdminManage has no route: it depends on the role in the body, see TestMembers_Rights. The route
+// of authz.OrgTransfer is not there yet.
 var rights = map[authz.Action]string{
 	authz.TemplateRead:       "viewer member admin owner key",
 	authz.DocumentRead:       "viewer member admin owner key",
@@ -32,6 +33,10 @@ var rights = map[authz.Action]string{
 	authz.SigningKeyManage:   "admin owner",
 	authz.ExportManage:       "admin owner key",
 	authz.OrgDelete:          "owner",
+	authz.OrgTransfer:        "owner",
+	authz.AdminManage:        "owner",
+	authz.BatchWrite:         "member admin owner key",
+	authz.EmbedManage:        "admin owner",
 	authz.ProfileManage:      "viewer member admin owner",
 	authz.ServerManage:       "", // only the administrator of the server
 }
@@ -109,12 +114,12 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/exports/{export}", authz.ExportManage, ""},
 	// Bulk sends. A foreign template is in TestBatch_ForeignOrg404: the id is inside the form.
 	{http.MethodGet, "/v1/batches", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/batches", authz.DocumentWrite, "{csvform}"},
+	{http.MethodPost, "/v1/batches", authz.BatchWrite, "{csvform}"},
 	{http.MethodGet, "/v1/batches/{batch}", authz.DocumentRead, ""},
-	{http.MethodPut, "/v1/batches/{batch}/mapping", authz.DocumentWrite, "{mapping}"},
+	{http.MethodPut, "/v1/batches/{batch}/mapping", authz.BatchWrite, "{mapping}"},
 	{http.MethodGet, "/v1/batches/{batch}/rows", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/batches/{batch}/start", authz.DocumentWrite, ""},
-	{http.MethodPost, "/v1/batches/{batch}/cancel", authz.DocumentWrite, ""},
+	{http.MethodPost, "/v1/batches/{batch}/start", authz.BatchWrite, ""},
+	{http.MethodPost, "/v1/batches/{batch}/cancel", authz.BatchWrite, ""},
 	{http.MethodGet, "/v1/batches/{batch}/result.csv", authz.DocumentRead, ""},
 
 	// Settings of the organization.
@@ -134,8 +139,8 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/documents", authz.OrgRead, ""},
 	{http.MethodPut, "/v1/settings/documents", authz.OrgUpdate, `{"expire_days":1,"reminder_days":[]}`},
-	{http.MethodGet, "/v1/settings/embed", authz.OrgUpdate, ""},
-	{http.MethodPut, "/v1/settings/embed", authz.OrgUpdate, `{"origins":["https://new.example"]}`},
+	{http.MethodGet, "/v1/settings/embed", authz.EmbedManage, ""},
+	{http.MethodPut, "/v1/settings/embed", authz.EmbedManage, `{"origins":["https://new.example"]}`},
 	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}", authz.WebhookManage, ""},
 	{http.MethodPost, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}/replay", authz.WebhookManage, ""},
