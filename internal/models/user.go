@@ -27,6 +27,8 @@ type ProfileUser struct {
 	Email     string `json:"email"`
 	Locale    string `json:"locale"`     // empty until the user chooses one
 	TwoFactor bool   `json:"two_factor"` // a code is asked at sign-in
+	// RecoveryCodesLeft counts the recovery codes that still work, 0 while 2FA is off.
+	RecoveryCodesLeft int `json:"recovery_codes_left"`
 }
 
 // ProfileOrganization is the organization the user works in now

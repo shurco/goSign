@@ -222,3 +222,29 @@ func TestSignOut_EndsSession(t *testing.T) {
 	app.assertAlive(t, "other session", other)
 	assertAnswer(t, "without a cookie", app.send(t, auth{}, http.MethodPost, "/v1/auth/signout", ""), http.StatusOK, "")
 }
+
+// The city of a session is there only while the geolocation database knows the address.
+func TestSessions_City(t *testing.T) {
+	testutil.UseRedis(t)
+	useDataDir(t)
+
+	for want, worker := range map[string]*places{"Paris": {}, "": nil} {
+		d := testDeps(t)
+		if worker != nil {
+			d.worker = worker
+		}
+		app := accessApp{App: newApp(d), pool: d.pool}
+		app.signIn(t, testutil.User1.Email, "user123")
+		s := app.signIn(t, testutil.User1.Email, "user123")
+
+		sessions := app.listSessions(t, s)
+		if len(sessions) != 2 {
+			t.Fatalf("sessions = %+v, want two", sessions)
+		}
+		for _, got := range sessions {
+			if got.City != want {
+				t.Errorf("city = %q, want %q", got.City, want)
+			}
+		}
+	}
+}

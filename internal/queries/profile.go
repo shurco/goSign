@@ -13,7 +13,8 @@ func (q *UserQueries) GetProfile(ctx context.Context, orgID, userID string) (*mo
 	var p models.Profile
 	err := q.pool.QueryRow(ctx, `
 		SELECT u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), u.email, COALESCE(u.preferred_locale, ''),
-		       o.id, o.name, m.role, COALESCE(o.personal_user_id = m.user_id, false), o.timezone, u.role = $3, u.otp_enabled
+		       o.id, o.name, m.role, COALESCE(o.personal_user_id = m.user_id, false), o.timezone, u.role = $3, u.otp_enabled,
+		       (SELECT count(*) FROM recovery_code r WHERE r.user_id = u.id AND r.used_at IS NULL)
 		FROM organization_member m
 		JOIN organization o ON o.id = m.organization_id AND o.archived_at IS NULL
 		JOIN "user" u ON u.id = m.user_id AND u.archived_at IS NULL
@@ -21,6 +22,7 @@ func (q *UserQueries) GetProfile(ctx context.Context, orgID, userID string) (*mo
 	`, orgID, userID, models.UserRoleAdmin).Scan(
 		&p.User.ID, &p.User.FirstName, &p.User.LastName, &p.User.Email, &p.User.Locale,
 		&p.Organization.ID, &p.Organization.Name, &p.Organization.Role, &p.Organization.Personal, &p.Organization.Timezone, &p.ServerAdmin, &p.User.TwoFactor,
+		&p.User.RecoveryCodesLeft,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("queries: get profile: %w", err)

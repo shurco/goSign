@@ -14,7 +14,7 @@
     /** True while what the question is about is not there yet: it cannot be confirmed */
     waiting?: boolean;
     /** The window closes when it is done. Return false to keep it open, for example with an error. */
-    onconfirm: () => void | boolean | Promise<void | boolean>;
+    onconfirm: (event: SubmitEvent) => void | boolean | Promise<void | boolean>;
     /** Fields of the window: they are inside of its form */
     children?: Snippet;
   }
@@ -51,7 +51,7 @@
     }
     busy = true;
     try {
-      if ((await onconfirm()) !== false) {
+      if ((await onconfirm(event)) !== false) {
         open = false;
       }
     } finally {

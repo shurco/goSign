@@ -15,19 +15,27 @@ import (
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// GeoLocator tells where an address is; nil while that is not known, see workerclient.GeoLocator.
+type GeoLocator interface {
+	GetLocation(ip string) *geolocation.Location
+}
+
 // UserHandler handles user-related API requests
 type UserHandler struct {
 	userQueries *queries.UserQueries
+	geo         GeoLocator
 }
 
 // NewUserHandler creates a new user handler
-func NewUserHandler(userQueries *queries.UserQueries) *UserHandler {
+func NewUserHandler(userQueries *queries.UserQueries, geo GeoLocator) *UserHandler {
 	return &UserHandler{
 		userQueries: userQueries,
+		geo:         geo,
 	}
 }
 

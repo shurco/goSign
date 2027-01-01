@@ -1876,5 +1876,30 @@
   },
   "brandMark": {
     "via": "Firmado con goSign"
+  },
+  "security": {
+    "on": "Activado",
+    "off": "Desactivado",
+    "askedAfter": "Lo pedimos después de la contraseña y después de entrar con {label}.",
+    "codesLeft": "Códigos de recuperación: quedan {left} de 10",
+    "codesHint": "Cada código funciona una vez, para cuando no tengas el teléfono.",
+    "fewCodes": "Quedan pocos códigos de recuperación. Crea otros mientras aún puedas entrar con la aplicación.",
+    "newCodes": "Crear códigos nuevos",
+    "newCodesTitle": "¿Crear nuevos códigos de recuperación?",
+    "newCodesText": "Los códigos actuales dejarán de funcionar.",
+    "turnOffTitle": "¿Desactivar el código?",
+    "providerTitle": "Inicio de sesión con {label}",
+    "linked": "Vinculado",
+    "linkedText": "{email}. Al entrar con {label} se abre esta cuenta.",
+    "sessions": "Sesiones",
+    "thisSession": "Esta sesión",
+    "now": "Ahora",
+    "unknownDevice": "Navegador desconocido",
+    "closeDevice": "Cerrar la sesión: {device}",
+    "closed": "Sesión cerrada",
+    "closeOthers": "Cerrar las demás",
+    "closeOthersTitle": "¿Cerrar las demás sesiones?",
+    "closeOthersText": "Tendrás que volver a entrar en todas partes menos en este navegador.",
+    "othersClosed": "Las demás sesiones están cerradas"
   }
 }

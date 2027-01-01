@@ -1,191 +1,133 @@
 <!--
-  The code at sign-in: setting up the authenticator app with the QR code, the recovery codes, which
-  are shown once, and turning it off.
+  The code at sign-in: whether it is on, setting it up, turning it off, and the recovery codes: how
+  many are left, new ones, and the new ones on the screen, which is the only time they are shown.
 -->
 <script lang="ts">
-  import { createForm, required } from "@/components/auth/form.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
-  import type { TwoFactorSetupResponse } from "@/models";
-  import { ApiError, apiPost } from "@/services/api";
-  import { errorText } from "@/services/api-errors";
+  import type { RecoveryCodes, TwoFactorProof } from "@/models";
+  import { apiPost } from "@/services/api";
+  import Badge from "@/ui/Badge.svelte";
   import Button from "@/ui/Button.svelte";
-  import Field from "@/ui/Field.svelte";
   import { toast } from "@/ui/toast.svelte";
-  import { copyText } from "@/utils/copy";
-  import { save } from "@/utils/file";
+  import NewCodes from "./NewCodes.svelte";
+  import ProofDialog from "./ProofDialog.svelte";
+  import TwoFactorSetup from "./TwoFactorSetup.svelte";
 
-  let { codesShown = $bindable(false) }: { codesShown?: boolean } = $props();
+  /** With so few codes left the page asks to make new ones */
+  const FEW_CODES = 3;
+
+  interface Props {
+    codesShown?: boolean;
+    /** Name of the sign-in provider that the account is linked to */
+    provider?: string;
+    /** 2FA is on or off now: the other sessions have ended */
+    onswitched?: () => void;
+  }
+
+  let { codesShown = $bindable(false), provider, onswitched }: Props = $props();
 
   const current = useCurrentUser();
   /** Undefined until the profile is here */
-  const enabled = $derived(current.profile?.user.two_factor);
+  const user = $derived(current.profile?.user);
 
-  /** The secret that waits for its first code */
-  let setup = $state<TwoFactorSetupResponse | null>(null);
   let codes = $state<string[]>([]);
-  let busy = $state(false);
-  let problem = $state("");
-
-  // The setup asks for the password first and for the code with the QR; turning off asks for both
-  const form = createForm({
-    password: required("account.passwordRequired"),
-    code: (value) => (!(enabled || setup) || value.trim() ? "" : "twoFactor.codeRequired")
-  });
-
-  function reset(): void {
-    form.clear("password");
-    form.clear("code");
-    setup = null;
-    problem = "";
-  }
+  /** Which window asks for both factors */
+  let asking = $state<"off" | "codes" | null>(null);
 
   function show(shown: string[]): void {
     codes = shown;
     codesShown = shown.length > 0;
   }
 
-  async function submit(event: SubmitEvent): Promise<void> {
-    if (!(await form.submit(event)) || busy) {
-      return;
-    }
-    busy = true;
-    problem = "";
-    const password = form.values.password;
-    const code = form.values.code.replace(/\s/g, "");
-    try {
-      if (enabled) {
-        await apiPost("/auth/2fa/disable", { password, code });
-        reset();
-        toast(t("twoFactor.turnedOff"));
-        await current.loadUserData();
-      } else if (setup) {
-        const { data } = await apiPost("/auth/2fa/enable", { password, code });
-        reset();
-        show(data.recovery_codes);
-        await current.loadUserData();
-      } else {
-        setup = (await apiPost<TwoFactorSetupResponse>("/auth/2fa/setup", { password })).data;
-      }
-    } catch (error) {
-      problem = errorText(error);
-      if (error instanceof ApiError && error.code === "invalid_2fa_code") {
-        form.clear("code");
-      }
-    } finally {
-      busy = false;
-    }
+  async function enabled(recoveryCodes: string[]): Promise<void> {
+    show(recoveryCodes);
+    onswitched?.();
+    await current.loadUserData();
   }
 
-  function download(): void {
-    save(new Blob([codes.join("\n") + "\n"], { type: "text/plain" }), "gosign-recovery-codes.txt");
+  async function turnOff(proof: TwoFactorProof): Promise<void> {
+    await apiPost("/auth/2fa/disable", proof);
+    toast(t("twoFactor.turnedOff"));
+    onswitched?.();
+    await current.loadUserData();
+  }
+
+  async function renewCodes(proof: TwoFactorProof): Promise<void> {
+    show((await apiPost<RecoveryCodes>("/auth/2fa/recovery-codes", proof)).data.recovery_codes);
+    await current.loadUserData();
   }
 </script>
 
-{#if codes.length || enabled !== undefined}
+{#if codes.length || user}
   <section>
     <h2>{t("twoFactor.title")}</h2>
 
     {#if codes.length}
-      <div class="stack">
-        <h3>{t("twoFactor.codesTitle")}</h3>
-        <p>{t("twoFactor.codesText")}</p>
-        <ul>
-          {#each codes as code (code)}
-            <li><code>{code}</code></li>
-          {/each}
-        </ul>
-        <div class="actions">
-          <Button kind="small" onclick={() => copyText(codes.join("\n"))}>{t("twoFactor.copy")}</Button>
-          <Button kind="small" onclick={download}>{t("twoFactor.download")}</Button>
-          <Button onclick={() => show([])}>{t("twoFactor.done")}</Button>
-        </div>
-      </div>
-    {:else}
-      <form class="stack" novalidate onsubmit={submit}>
-        <p>{t(enabled ? "twoFactor.on" : "twoFactor.off")}</p>
+      <NewCodes {codes} ondone={() => show([])} />
+    {:else if user}
+      <div class="state">
+        <p>
+          <Badge tone={user.two_factor ? "mint" : undefined}>
+            {t(user.two_factor ? "security.on" : "security.off")}
+          </Badge>
+        </p>
+        {#if user.two_factor}
+          <p>{provider ? t("security.askedAfter", { label: provider }) : t("twoFactor.on")}</p>
+          <div><Button kind="small" onclick={() => (asking = "off")}>{t("twoFactor.turnOff")}</Button></div>
 
-        {#if setup}
-          <p>{t("twoFactor.scan")}</p>
-          <img src={setup.qr_code} alt={t("twoFactor.qrAlt")} width="200" height="200" />
-          <p>{t("twoFactor.manual")} <code>{setup.secret}</code></p>
-          <div><Button kind="link" onclick={() => copyText(setup!.secret)}>{t("twoFactor.copyKey")}</Button></div>
+          <div class="left" data-tone={user.recovery_codes_left <= FEW_CODES ? "yellow" : undefined}>
+            <h3>{t("security.codesLeft", { left: user.recovery_codes_left })}</h3>
+            <p>{t(user.recovery_codes_left <= FEW_CODES ? "security.fewCodes" : "security.codesHint")}</p>
+            <div><Button kind="small" onclick={() => (asking = "codes")}>{t("security.newCodes")}</Button></div>
+          </div>
         {:else}
-          <Field
-            label={t("prefs.currentPassword")}
-            type="password"
-            name="two-factor-password"
-            autocomplete="current-password"
-            maxlength={128}
-            bind:value={form.values.password}
-            error={form.error("password")}
-          />
+          <p>{t("twoFactor.off")}</p>
+          <TwoFactorSetup onenabled={enabled} />
         {/if}
-        {#if enabled || setup}
-          <Field
-            label={t(enabled ? "twoFactor.appOrRecovery" : "twoFactor.appCode")}
-            name="two-factor-code"
-            autocomplete="one-time-code"
-            inputmode={enabled ? "text" : "numeric"}
-            spellcheck={false}
-            maxlength={32}
-            bind:value={form.values.code}
-            error={form.error("code")}
-          />
-        {/if}
-        {#if problem}
-          <p class="problem" role="alert">{problem}</p>
-        {/if}
-        {#if enabled || setup}
-          <p>{t("twoFactor.endsSessions")}</p>
-        {/if}
-        <div class="actions">
-          <Button type="submit" {busy}>
-            {t(enabled ? "twoFactor.turnOff" : setup ? "twoFactor.turnOn" : "twoFactor.setUp")}
-          </Button>
-          {#if setup}
-            <Button kind="small" onclick={reset}>{t("common.cancel")}</Button>
-          {/if}
-        </div>
-      </form>
+      </div>
     {/if}
   </section>
 {/if}
 
+<!-- Outside of what depends on the profile: the window must stay until its request is done -->
+{#if asking === "off"}
+  <ProofDialog
+    title={t("security.turnOffTitle")}
+    text={t("twoFactor.endsSessions")}
+    confirm={t("twoFactor.turnOff")}
+    danger
+    action={turnOff}
+    onclose={() => (asking = null)}
+  />
+{:else if asking === "codes"}
+  <ProofDialog
+    title={t("security.newCodesTitle")}
+    text={t("security.newCodesText")}
+    confirm={t("security.newCodes")}
+    action={renewCodes}
+    onclose={() => (asking = null)}
+  />
+{/if}
+
 <style>
-  .stack {
+  .state {
     display: grid;
     gap: 14px;
+  }
+  .left {
+    display: grid;
+    gap: 8px;
     max-width: 520px;
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
+  .left[data-tone] {
+    padding: 16px;
+    border-radius: 16px;
+    color: var(--text);
+    background: var(--band);
   }
   p,
   h3 {
     margin: 0;
-  }
-  img {
-    border-radius: 10px;
-  }
-  code {
-    font-family: ui-monospace, monospace;
-    overflow-wrap: anywhere;
-  }
-  ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 6px 18px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 18px;
-  }
-  .problem {
-    font-weight: 600;
-    color: var(--error);
   }
 </style>

@@ -108,7 +108,7 @@ func newApp(d deps) *fiber.App {
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
 		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
-		Users:          api.NewUserHandler(userQueries),
+		Users:          api.NewUserHandler(userQueries, geoLocator),
 		I18n:           api.NewI18nHandler(),
 		Branding:       api.NewBrandingHandler(brandQueries, d.pool, d.files),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),

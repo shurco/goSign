@@ -219,6 +219,20 @@ export interface OAuthCallback {
   code: string;
   state: string;
 }
+/**
+ * Session is one sign-in of the own account, as the list of sessions shows it.
+ */
+export interface Session {
+  id: string;
+  user_agent: string;
+  ip: string;
+  city?: string; // of the IP, absent while geolocation does not know it
+  method: string; // "password" or "oidc"
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  current: boolean; // the one that asks
+}
 
 //////////
 // source: email_template.go
@@ -598,6 +612,10 @@ export interface ProfileUser {
   email: string;
   locale: string; // empty until the user chooses one
   two_factor: boolean; // a code is asked at sign-in
+  /**
+   * RecoveryCodesLeft counts the recovery codes that still work, 0 while 2FA is off.
+   */
+  recovery_codes_left: number /* int */;
 }
 /**
  * ProfileOrganization is the organization the user works in now

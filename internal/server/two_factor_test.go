@@ -10,6 +10,7 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -79,6 +80,27 @@ func TestTwoFactor_EnableRoundTrip(t *testing.T) {
 		t.Errorf("email = %q", got.Subject)
 	}
 	assertAnswer(t, "used recovery code", app.answerChallenge(t, app.challenge(t), codes[0]), http.StatusBadRequest, "invalid_2fa_code")
+}
+
+// The profile counts the recovery codes that still work.
+func TestTwoFactor_RecoveryCodesLeft(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	s := app.signIn(t, testutil.User1.Email, "user123")
+	left := func(when string, want int) {
+		t.Helper()
+		got := app.send(t, s.auth(), http.MethodGet, "/v1/users/me", "")
+		var profile models.Profile
+		if err := json.Unmarshal(got.Data, &profile); err != nil || profile.User.RecoveryCodesLeft != want {
+			t.Errorf("%s: recovery_codes_left = %d (%v), want %d", when, profile.User.RecoveryCodesLeft, err, want)
+		}
+	}
+
+	left("2FA off", 0)
+	_, codes := app.enableTwoFactor(t, s)
+	left("2FA just turned on", 10)
+	sessionFrom(t, app.answerChallenge(t, app.challenge(t), codes[0]))
+	left("one code used", 9)
 }
 
 // A code of the app that was taken does not work again.

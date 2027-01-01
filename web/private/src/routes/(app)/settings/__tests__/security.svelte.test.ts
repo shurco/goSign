@@ -14,6 +14,7 @@ vi.mock("$app/navigation", () => ({
 }));
 vi.mock("@/services/api", async (original) => ({
   ...(await original<object>()),
+  apiGet: async () => ({ data: { items: [], next_cursor: "" } }),
   apiPost: (path: string, body: unknown) => apiPost(path, body)
 }));
 
