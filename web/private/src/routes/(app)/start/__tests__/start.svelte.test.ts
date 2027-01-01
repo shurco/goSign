@@ -130,6 +130,15 @@ it("shows what is set up", async () => {
   expect(document.body.textContent).toContain("The server works");
 });
 
+it("does not call mail set up while the server cannot use it", async () => {
+  server["/server/settings"] = { email: { smtp_host: "localhost", smtp_port: "1025", from_email: "a@example.test" } };
+  await open();
+
+  expect(row("mail").getAttribute("aria-expanded")).toBe("true");
+  expect(document.body.textContent).toContain("Done 1 of 5");
+  expect(document.body.textContent).not.toContain("localhost, port 1025");
+});
+
 it("offers to check the server again after a failure", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   server["/server/status"] = new ApiError(500, "down");

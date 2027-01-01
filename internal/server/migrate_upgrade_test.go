@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"io"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -71,7 +72,7 @@ func TestMigrate_InterruptedIsRepeated(t *testing.T) {
 
 // An older goSign must not call the database of a newer one up to date.
 func TestMigrate_NewerDatabase(t *testing.T) {
-	pool := databaseOfVersion(t, 20270101000018)
+	pool := databaseOfVersion(t, math.MaxInt64) // every migration that this program has
 	if _, err := pool.Exec(t.Context(),
 		`INSERT INTO migrate_db_version (version_id, is_applied) VALUES (99999999999999, true)`); err != nil {
 		t.Fatal(err)

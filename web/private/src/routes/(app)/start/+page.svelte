@@ -192,6 +192,8 @@
     justify-content: space-between;
     gap: 0 14px;
     padding: max(8px, env(safe-area-inset-top)) var(--gutter) 0;
+  }
+  header b {
     font: 800 28px/44px var(--font-display);
   }
   .head {
