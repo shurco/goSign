@@ -1495,5 +1495,13 @@
       "noSignature": "Il documento non ha un campo per la firma",
       "drawnOnly": "La firma si può solo disegnare: serve un dito, un mouse o una penna"
     }
+  },
+  "apiKeys": {
+    "access": "Accesso",
+    "can": {
+      "viewer": "Può leggere documenti e modelli.",
+      "member": "Può anche creare, modificare e inviare documenti e modelli.",
+      "admin": "Può anche modificare webhook, marchio e testi delle e-mail."
+    }
   }
 }

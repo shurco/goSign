@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -124,5 +125,35 @@ func TestResponse_Code(t *testing.T) {
 				t.Errorf("got %d %s, want %d %s", status, body, tt.status, tt.wantBody)
 			}
 		})
+	}
+}
+
+// Every 429 says when to try again.
+func TestErrorHandler_RetryAfter(t *testing.T) {
+	for want, handler := range map[string]fiber.Handler{
+		"60":  func(fiber.Ctx) error { return NewError(http.StatusTooManyRequests, CodeRateLimited, "wait") },
+		"300": func(fiber.Ctx) error { return NewRetryError(5*time.Minute, CodeTooSoon, "wait") },
+		"7": func(c fiber.Ctx) error {
+			c.Set(fiber.HeaderRetryAfter, "7")
+			return fiber.ErrTooManyRequests
+		},
+		"": func(fiber.Ctx) error { return fiber.ErrConflict },
+	} {
+		app := fiber.New(fiber.Config{ErrorHandler: ErrorHandler})
+		app.Get("/", handler)
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/", nil))
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		if got := resp.Header.Get(fiber.HeaderRetryAfter); got != want {
+			t.Errorf("Retry-After = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestNewList_NeverNull(t *testing.T) {
+	status, body := get(t, func(c fiber.Ctx) error { return c.JSON(NewList[int](nil, "")) })
+	if want := `{"items":[],"next_cursor":""}`; status != http.StatusOK || body != want {
+		t.Errorf("got %d %s, want %s", status, body, want)
 	}
 }

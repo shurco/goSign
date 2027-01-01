@@ -83,7 +83,7 @@ beforeEach(() => {
       return { data: { id: "t1", name: "Lease", content: server.template, documents: [] } };
     }
     if (path.startsWith("/templates")) {
-      return { data: path.includes("folders") ? [] : { items: [], limit: 100 } };
+      return { data: { items: [], next_cursor: "" } };
     }
     return { data: server.document };
   });

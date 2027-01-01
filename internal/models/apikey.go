@@ -13,4 +13,8 @@ type APIKey struct {
 	ExpiresAt      *time.Time `json:"expires_at,omitempty" db:"expires_at"`
 	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
+	// Role is what the key may do: viewer, member or admin.
+	Role OrganizationRole `json:"role" db:"role"`
+	// Hint is the last four characters of the key, empty for a key from before it was kept.
+	Hint string `json:"hint" db:"hint"`
 }

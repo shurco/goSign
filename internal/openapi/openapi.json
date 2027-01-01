@@ -1515,27 +1515,6 @@
         },
         "type": "object"
       },
-      "queries.TemplateSearchResult": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/models.Template"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "limit": {
-            "type": "integer"
-          },
-          "offset": {
-            "type": "integer"
-          },
-          "total": {
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
       "signing.AttachedFile": {
         "properties": {
           "field_id": {
@@ -1585,6 +1564,66 @@
           "role_id"
         ],
         "type": "object"
+      },
+      "webutil.List-api_signerAnswer": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/api.signerAnswer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webutil.List-models_Template": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/models.Template"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webutil.List-models_TemplateFolder": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/models.TemplateFolder"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webutil.List-models_Webhook": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/models.Webhook"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1607,7 +1646,7 @@
       "email": "support@gosign.local",
       "name": "goSign Support"
     },
-    "description": "API for goSign digital document signing platform\n\nEvery route needs an API key in X-API-Key or an access token in \"Authorization: Bearer\".\nAn answer in JSON is {\"success\", \"message\", \"data\"}. An error has success false and a code, and can be\n401, 403 or 429 on every route.",
+    "description": "API for goSign digital document signing platform\n\nEvery route needs an API key in X-API-Key or an access token in \"Authorization: Bearer\".\nAn answer in JSON is {\"success\", \"message\", \"data\"}. An error has success false and a code, and can be\n401, 403 or 429 on every route. A 429 has Retry-After. An API key has a role, viewer, member or admin.\nA list has data {\"items\", \"next_cursor\"} and takes limit (at most 100) and cursor.",
     "license": {
       "name": "GPL-3.0",
       "url": "https://www.gnu.org/licenses/gpl-3.0.html"
@@ -1976,13 +2015,30 @@
     },
     "/v1/documents/{id}/events": {
       "get": {
-        "description": "Returns everything that has happened to the document, the oldest first. chain tells whether the journal, the form, the answers, the finished PDF and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not.",
+        "description": "Returns what has happened to the document, the oldest first. chain is about the whole journal and tells whether the journal, the form, the answers, the finished PDF and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not. next_cursor is empty at the end of the list.",
         "parameters": [
           {
             "description": "Document ID",
             "in": "path",
             "name": "id",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of events, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
             "schema": {
               "type": "string"
             }
@@ -2021,6 +2077,9 @@
                             "$ref": "#/components/schemas/queries.JournalEvent"
                           },
                           "type": "array"
+                        },
+                        "next_cursor": {
+                          "type": "string"
                         }
                       },
                       "type": "object"
@@ -2041,6 +2100,16 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "404": {
             "content": {
@@ -2378,12 +2447,30 @@
     },
     "/v1/documents/{id}/signers": {
       "get": {
+        "description": "Returns the signers in the order of signing. next_cursor is empty at the end of the list.",
         "parameters": [
           {
             "description": "Document ID",
             "in": "path",
             "name": "id",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of signers, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
             "schema": {
               "type": "string"
             }
@@ -2396,15 +2483,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "properties": {
-                        "items": {
-                          "items": {
-                            "$ref": "#/components/schemas/api.signerAnswer"
-                          },
-                          "type": "array"
-                        }
-                      },
-                      "type": "object"
+                      "$ref": "#/components/schemas/webutil.List-api_signerAnswer"
                     },
                     "message": {
                       "type": "string"
@@ -2422,6 +2501,16 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "404": {
             "content": {
@@ -2782,7 +2871,26 @@
     },
     "/v1/settings/webhooks": {
       "get": {
-        "description": "Returns all webhooks of the current organization",
+        "description": "Returns the webhooks of the current organization, the newest first. next_cursor is empty at the end of the list.",
+        "parameters": [
+          {
+            "description": "Number of webhooks, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2790,18 +2898,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "properties": {
-                        "items": {
-                          "items": {
-                            "$ref": "#/components/schemas/models.Webhook"
-                          },
-                          "type": "array"
-                        },
-                        "total": {
-                          "type": "integer"
-                        }
-                      },
-                      "type": "object"
+                      "$ref": "#/components/schemas/webutil.List-models_Webhook"
                     },
                     "message": {
                       "type": "string"
@@ -2819,6 +2916,16 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "401": {
             "content": {
@@ -3064,7 +3171,7 @@
     },
     "/v1/templates": {
       "get": {
-        "description": "Returns the templates of the organization that match every filter, the last changed first. The answer has the limit that was used and the total, so a client can load the rest with offset.",
+        "description": "Returns the templates of the organization that match every filter, the last changed first. next_cursor is empty at the end of the list. A cursor belongs to the sort_by and sort_order it was made with. A template that changes between two requests can move to another part of a list that is sorted by updated_at.",
         "parameters": [
           {
             "description": "Part of the name",
@@ -3108,12 +3215,11 @@
             }
           },
           {
-            "description": "Number of templates to skip",
+            "description": "next_cursor of the answer before",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "schema": {
-              "default": 0,
-              "type": "integer"
+              "type": "string"
             }
           },
           {
@@ -3142,7 +3248,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/queries.TemplateSearchResult"
+                      "$ref": "#/components/schemas/webutil.List-models_Template"
                     },
                     "message": {
                       "type": "string"
@@ -3237,7 +3343,26 @@
     },
     "/v1/templates/folders": {
       "get": {
-        "description": "Get all folders for organizing templates",
+        "description": "Returns the folders for organizing templates, by name. next_cursor is empty at the end of the list.",
+        "parameters": [
+          {
+            "description": "Number of folders, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3245,10 +3370,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/models.TemplateFolder"
-                      },
-                      "type": "array"
+                      "$ref": "#/components/schemas/webutil.List-models_TemplateFolder"
                     },
                     "message": {
                       "type": "string"
@@ -3266,6 +3388,16 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "401": {
             "content": {

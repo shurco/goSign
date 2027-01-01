@@ -128,8 +128,6 @@ func TestEvents_Feed(t *testing.T) {
 			IP           string `json:"ip"`
 			Location     string `json:"location"`
 		} `json:"items"`
-		Total      int    `json:"total"`
-		Limit      int    `json:"limit"`
 		NextCursor string `json:"next_cursor"`
 	}
 	read := func(sender auth, query string) (f feed) {
@@ -155,7 +153,7 @@ func TestEvents_Feed(t *testing.T) {
 	}
 	for name, sender := range map[string]auth{"viewer": o.viewer, "key": o.key} {
 		got := read(sender, "")
-		if !slices.Equal(lines(got), want) || got.Total != 6 || got.Limit != 10 || got.NextCursor != "" {
+		if !slices.Equal(lines(got), want) || got.NextCursor != "" {
 			t.Errorf("%s: feed = %+v, want %q", name, got, want)
 		}
 	}

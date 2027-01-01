@@ -1478,5 +1478,13 @@
       "noSignature": "Das Dokument hat kein Unterschriftsfeld",
       "drawnOnly": "Die Unterschrift kann nur gezeichnet werden: mit Finger, Maus oder Stift"
     }
+  },
+  "apiKeys": {
+    "access": "Zugriff",
+    "can": {
+      "viewer": "Kann Dokumente und Vorlagen lesen.",
+      "member": "Kann außerdem Dokumente und Vorlagen erstellen, ändern und versenden.",
+      "admin": "Kann außerdem Webhooks, das Erscheinungsbild und E-Mail-Texte ändern."
+    }
   }
 }

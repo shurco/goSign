@@ -20,32 +20,24 @@ type TemplateSearchRequest struct {
 	Favorites bool     `json:"favorites,omitempty"`
 	UserID    string   `json:"user_id,omitempty"`
 	Limit     int      `json:"limit,omitempty"`
-	Offset    int      `json:"offset,omitempty"`
+	Cursor    string   `json:"cursor,omitempty"`     // next_cursor of the part before, with the same order
 	SortBy    string   `json:"sort_by,omitempty"`    // name, created_at, updated_at
 	SortOrder string   `json:"sort_order,omitempty"` // asc, desc
 }
 
-// TemplateSearchResult is a part of the templates that were found. Limit and Offset are the values
-// that were used, Total counts all the templates found.
-type TemplateSearchResult struct {
-	Items  []models.Template `json:"items"`
-	Total  int               `json:"total"`
-	Limit  int               `json:"limit"`
-	Offset int               `json:"offset"`
-}
-
-// SearchTemplates searches templates of the organization with filters and pagination
-func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req TemplateSearchRequest) (*TemplateSearchResult, error) {
+// SearchTemplates returns a part of the templates of the organization that match the filters, and
+// the cursor of the next part. The error is ErrCursor for a cursor that is not one of this list.
+func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req TemplateSearchRequest) ([]models.Template, string, error) {
 	// Set defaults
 	if req.Limit <= 0 {
 		req.Limit = 20
 	}
 	req.Limit = min(req.Limit, 100)
-	req.Offset = max(req.Offset, 0)
-	if req.SortBy == "" {
+	// Both go into the text of the query, so nothing else passes.
+	if req.SortBy != "name" && req.SortBy != "created_at" {
 		req.SortBy = "updated_at"
 	}
-	if req.SortOrder == "" {
+	if req.SortOrder != "asc" {
 		req.SortOrder = "desc"
 	}
 
@@ -78,7 +70,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	if req.UserID != "" {
 		if _, err := uuid.Parse(req.UserID); err != nil {
 			logging.Log.Err(err).Str("user_id", req.UserID).Msg("Invalid user ID format")
-			return nil, fmt.Errorf("invalid user ID format: %w", err)
+			return nil, "", fmt.Errorf("invalid user ID format: %w", err)
 		}
 	}
 
@@ -92,40 +84,31 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		)`)
 	}
 
-	whereClause := "WHERE " + strings.Join(whereConditions, " AND ")
-
-	// Build ORDER BY
-	orderBy := ""
-	switch req.SortBy {
-	case "name":
-		orderBy = `ORDER BY "template"."name"`
-	case "created_at":
-		orderBy = `ORDER BY "template"."created_at"`
-	case "updated_at":
-		orderBy = `ORDER BY "template"."updated_at"`
-	default:
-		orderBy = `ORDER BY "template"."updated_at"`
-	}
-
 	// The id makes the order of equal rows the same on every page.
+	column := `"template"."` + req.SortBy + `"`
+	direction, after := "DESC", "<"
 	if req.SortOrder == "asc" {
-		orderBy += ` ASC, "template"."id" ASC`
-	} else {
-		orderBy += ` DESC, "template"."id" DESC`
+		direction, after = "ASC", ">"
+	}
+	// The part begins after the last row of the one before, so a new template does not move the parts.
+	if req.Cursor != "" {
+		cursor, err := parseTemplateCursor(req.Cursor, req.SortBy, req.SortOrder)
+		if err != nil {
+			return nil, "", err
+		}
+		valueType := "timestamp"
+		if req.SortBy == "name" {
+			valueType = "text"
+		}
+		args = append(args, cursor.Value, cursor.ID)
+		whereConditions = append(whereConditions, fmt.Sprintf(`(%s, "template"."id") %s (($%d::text)::%s, ($%d::text)::uuid)`,
+			column, after, len(args)-1, valueType, len(args)))
 	}
 
-	countQuery := `
-		SELECT COUNT(*)
-		FROM "template"
-		` + whereClause
+	whereClause := "WHERE " + strings.Join(whereConditions, " AND ")
+	orderBy := "ORDER BY " + column + " " + direction + `, "template"."id" ` + direction
 
-	var total int
-	err := q.QueryRow(ctx, countQuery, args...).Scan(&total)
-	if err != nil {
-		return nil, err
-	}
-
-	// Data query with pagination
+	// Data query
 	// Check if template is in user's favorites using EXISTS
 	var favoriteCheckSQL string
 	if req.UserID != "" {
@@ -140,8 +123,8 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		favoriteCheckSQL = "false as is_user_favorite"
 	}
 
-	// Use LIMIT and OFFSET directly in SQL to avoid parameter type issues
-	// Values are validated (limit <= 100, offset >= 0) so safe to inline
+	// LIMIT is in the text of the query to avoid parameter type issues, it is at most 100. One row more
+	// than the part tells whether the list goes on.
 	dataQuery := `
 		SELECT
 			"template"."id",
@@ -160,19 +143,21 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 				ELSE 0
 			END as submitter_count,
 			(SELECT count(*)::int FROM document WHERE document.template_id = "template"."id") as usage_count,
-			` + favoriteCheckSQL + `
+			` + favoriteCheckSQL + `,
+			` + column + `::text
 		FROM "template"
 		` + whereClause + `
 		` + orderBy + `
-		LIMIT ` + fmt.Sprintf("%d", req.Limit) + ` OFFSET ` + fmt.Sprintf("%d", req.Offset)
+		LIMIT ` + fmt.Sprintf("%d", req.Limit+1)
 
 	rows, err := q.Query(ctx, dataQuery, args...)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 
 	templates := []models.Template{}
+	sortValues := []string{}
 	for rows.Next() {
 		var template models.Template
 		var isUserFavorite bool
@@ -181,6 +166,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		var category sql.NullString
 		var previewImageID sql.NullString
 		var tags []string
+		var sortValue string
 		err := rows.Scan(
 			&template.ID,
 			&template.Slug,
@@ -196,9 +182,10 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 			&template.SubmitterCount,
 			&template.UsageCount,
 			&isUserFavorite,
+			&sortValue,
 		)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 
 		// Set nullable fields
@@ -222,11 +209,17 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		template.IsFavorite = isUserFavorite
 
 		templates = append(templates, template)
+		sortValues = append(sortValues, sortValue)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	return &TemplateSearchResult{Items: templates, Total: total, Limit: req.Limit, Offset: req.Offset}, nil
+	if len(templates) <= req.Limit {
+		return templates, "", nil
+	}
+	last := req.Limit - 1
+	next := templateCursor{SortBy: req.SortBy, Order: req.SortOrder, Value: sortValues[last], ID: templates[last].ID}.text()
+	return templates[:req.Limit], next, nil
 }

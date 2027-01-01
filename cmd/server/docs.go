@@ -6,7 +6,8 @@ package main
 // @description
 // @description Every route needs an API key in X-API-Key or an access token in "Authorization: Bearer".
 // @description An answer in JSON is {"success", "message", "data"}. An error has success false and a code, and can be
-// @description 401, 403 or 429 on every route.
+// @description 401, 403 or 429 on every route. A 429 has Retry-After. An API key has a role, viewer, member or admin.
+// @description A list has data {"items", "next_cursor"} and takes limit (at most 100) and cursor.
 
 // @contact.name goSign Support
 // @contact.email support@gosign.local

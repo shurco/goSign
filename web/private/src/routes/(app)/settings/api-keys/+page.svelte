@@ -7,15 +7,24 @@
   import ToggleRow from "@/components/settings/ToggleRow.svelte";
   import { isRemoved, onFailedRemoval, removeLater } from "@/components/teams/removals";
   import { d, t } from "@/i18n/index.svelte";
-  import { apiGet, apiPatch, apiPost } from "@/services/api";
+  import { apiPatch, apiPost } from "@/services/api";
   import { errorText } from "@/services/api-errors";
+  import { loadAll, type ListPart } from "@/services/list";
   import Button from "@/ui/Button.svelte";
+  import Choice from "@/ui/Choice.svelte";
   import Field from "@/ui/Field.svelte";
   import { toastError } from "@/ui/toast.svelte";
+
+  /** What a key may do, the least first */
+  const ROLES = ["viewer", "member", "admin"] as const;
+  type Role = (typeof ROLES)[number];
 
   interface APIKey {
     id: string;
     name: string;
+    role: Role;
+    /** The last four characters of the key, empty for an old one */
+    hint: string;
     enabled: boolean;
     last_used_at?: string;
     expires_at?: string;
@@ -40,6 +49,8 @@
 
   let loader: Loaded;
   let keys = $state<APIKey[]>([]);
+  /** The access of the new key */
+  let role = $state<Role>("member");
   let creating = $state(false);
   let busy = $state(false);
   let problem = $state("");
@@ -49,7 +60,7 @@
   const shown = $derived(keys.filter((key) => !isRemoved(key.id)));
 
   async function load(): Promise<void> {
-    keys = (await apiGet<APIKey[] | null>("/settings/api")).data ?? [];
+    keys = (await loadAll<ListPart<APIKey>>("/settings/api")).items;
   }
 
   function close(): void {
@@ -57,6 +68,7 @@
     problem = "";
     form.clear("name");
     form.clear("expires");
+    role = "member";
   }
 
   async function create(event: SubmitEvent): Promise<void> {
@@ -69,6 +81,7 @@
       const { name, expires } = form.values;
       const { data } = await apiPost<{ key: string }>("/settings/api", {
         name,
+        role,
         expires_at: expires ? endOfDay(expires) : undefined
       });
       created = data.key;
@@ -119,6 +132,8 @@
     <ul>
       {#each shown as key (key.id)}
         <ToggleRow name={key.name} status={status(key)} bind:enabled={() => key.enabled, (on) => toggle(key, on)}>
+          {#if key.hint}<code>gs_live_…{key.hint}</code> ·{/if}
+          {t(`organizationMembers.${key.role}`)} ·
           {key.last_used_at ? t("orgPrefs.lastUsed", { date: d(key.last_used_at) }) : t("orgPrefs.neverUsed")} ·
           {key.expires_at ? t("orgPrefs.validUntil", { date: d(key.expires_at) }) : t("orgPrefs.noExpiry")}
           {#snippet actions()}
@@ -144,6 +159,15 @@
           bind:value={form.values.name}
           error={form.error("name")}
         />
+        <div class="access">
+          <span aria-hidden="true">{t("apiKeys.access")}</span>
+          <Choice
+            label={t("apiKeys.access")}
+            options={ROLES.map((value) => ({ value, label: t(`organizationMembers.${value}`) }))}
+            bind:value={role}
+          />
+          <p>{t(`apiKeys.can.${role}`)}</p>
+        </div>
         <Field
           label={t("orgPrefs.keyExpires")}
           type="date"
@@ -182,6 +206,16 @@
     gap: 14px;
     max-width: 520px;
     margin-top: 20px;
+  }
+  .access {
+    display: grid;
+    gap: 6px;
+    justify-items: start;
+    font-weight: 600;
+  }
+  .access p {
+    margin: 0;
+    font-weight: 400;
   }
   .add {
     margin-top: 18px;

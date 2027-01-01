@@ -1495,5 +1495,13 @@
       "noSignature": "O documento não tem campo de assinatura",
       "drawnOnly": "A assinatura só pode ser desenhada: é preciso um dedo, um rato ou uma caneta"
     }
+  },
+  "apiKeys": {
+    "access": "Acesso",
+    "can": {
+      "viewer": "Pode ler documentos e modelos.",
+      "member": "Também pode criar, alterar e enviar documentos e modelos.",
+      "admin": "Também pode alterar webhooks, a marca e os textos dos e-mails."
+    }
   }
 }

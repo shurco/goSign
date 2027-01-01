@@ -1495,5 +1495,13 @@
       "noSignature": "Le document n’a aucun champ de signature",
       "drawnOnly": "La signature ne peut qu’être dessinée : il faut un doigt, une souris ou un stylet"
     }
+  },
+  "apiKeys": {
+    "access": "Accès",
+    "can": {
+      "viewer": "Peut lire les documents et les modèles.",
+      "member": "Peut aussi créer, modifier et envoyer des documents et des modèles.",
+      "admin": "Peut aussi modifier les webhooks, l’image de marque et les textes des e-mails."
+    }
   }
 }

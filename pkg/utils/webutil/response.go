@@ -1,8 +1,12 @@
 package webutil
 
 import (
+	"cmp"
 	"errors"
+	"math"
 	"regexp"
+	"strconv"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -15,6 +19,21 @@ type HTTPResponse struct {
 	Message string `json:"message"`
 	Code    string `json:"code,omitempty"` // of an error answer, see codes.go
 	Data    any    `json:"data,omitempty"`
+}
+
+// List is the data of an answer with a list. NextCursor is the cursor of the next part, empty at
+// the end of the list.
+type List[T any] struct {
+	Items      []T    `json:"items"`
+	NextCursor string `json:"next_cursor"`
+}
+
+// NewList is List with items that are [] and never null.
+func NewList[T any](items []T, nextCursor string) List[T] {
+	if items == nil {
+		items = []T{}
+	}
+	return List[T]{Items: items, NextCursor: nextCursor}
 }
 
 // Response takes in context object, an HTTP status code, a message string and some data.
@@ -37,9 +56,10 @@ func Response(c fiber.Ctx, status int, message string, data any) error {
 
 // codedError is a *fiber.Error with its own code and, if the client needs them, details.
 type codedError struct {
-	fiberErr *fiber.Error
-	code     string
-	data     any
+	fiberErr   *fiber.Error
+	code       string
+	data       any
+	retryAfter time.Duration // of a 429
 }
 
 func (e *codedError) Error() string { return e.fiberErr.Message }
@@ -57,9 +77,28 @@ func NewErrorData(status int, code, message string, data any) error {
 	return &codedError{fiberErr: fiber.NewError(status, message), code: code, data: data}
 }
 
+// NewRetryError is the answer 429 to a request that may be repeated after the wait.
+func NewRetryError(wait time.Duration, code, message string) error {
+	return &codedError{fiberErr: fiber.NewError(fiber.StatusTooManyRequests, message), code: code, retryAfter: wait}
+}
+
+// retryAfter makes every 429 say when to try again. A handler that knows better has set the header.
+func retryAfter(c fiber.Ctx, err error) {
+	fiberErr, ok := errors.AsType[*fiber.Error](err)
+	if !ok || fiberErr.Code != fiber.StatusTooManyRequests || c.GetRespHeader(fiber.HeaderRetryAfter) != "" {
+		return
+	}
+	var wait time.Duration
+	if coded, ok := errors.AsType[*codedError](err); ok {
+		wait = coded.retryAfter
+	}
+	c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(math.Ceil(cmp.Or(wait, time.Minute).Seconds()))))
+}
+
 // ErrorHandler renders an error returned by a handler as HTTPResponse.
 // A *fiber.Error keeps its status and message; any other error is logged and hidden.
 func ErrorHandler(c fiber.Ctx, err error) error {
+	retryAfter(c, err)
 	if coded, ok := errors.AsType[*codedError](err); ok {
 		return c.Status(coded.fiberErr.Code).JSON(HTTPResponse{Message: coded.fiberErr.Message, Code: coded.code, Data: coded.data})
 	}

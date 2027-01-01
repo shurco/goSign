@@ -40,17 +40,20 @@ func (s *APIKeyService) UpdateLastUsed(ctx context.Context, orgID, keyID string)
 	return s.repo.UpdateLastUsed(ctx, orgID, keyID, time.Now())
 }
 
-// GenerateAPIKey generates new random API key (32 bytes = 43 chars base64)
+// keyPrefix tells an API key of goSign from other secrets, also for a scanner of leaked secrets.
+const keyPrefix = "gs_live_"
+
+// GenerateAPIKey generates new random API key: the prefix and 32 bytes in 43 characters of base64
 func GenerateAPIKey() (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
-	return base64.URLEncoding.EncodeToString(b), nil
+	return keyPrefix + base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 // CreateAPIKey creates new API key of the organization
-func (s *APIKeyService) CreateAPIKey(ctx context.Context, orgID, name string, expiresAt *time.Time) (string, *models.APIKey, error) {
+func (s *APIKeyService) CreateAPIKey(ctx context.Context, orgID, name string, role models.OrganizationRole, expiresAt *time.Time) (string, *models.APIKey, error) {
 	// Generate random key
 	key, err := GenerateAPIKey()
 	if err != nil {
@@ -62,6 +65,8 @@ func (s *APIKeyService) CreateAPIKey(ctx context.Context, orgID, name string, ex
 
 	apiKey := &models.APIKey{
 		Name:      name,
+		Role:      role,
+		Hint:      key[len(key)-4:],
 		KeyHash:   keyHash,
 		Enabled:   true,
 		ExpiresAt: expiresAt,

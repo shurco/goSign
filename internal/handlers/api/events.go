@@ -62,8 +62,7 @@ func (h *EventHandler) List(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	limit := limitParam(c, 10)
-	events, next, err := h.documents.Feed(c.Context(), authz.From(c).OrgID, slices.Collect(maps.Keys(feedTypes)), after, limit)
+	events, next, err := h.documents.Feed(c.Context(), authz.From(c).OrgID, slices.Collect(maps.Keys(feedTypes)), after, limitParam(c, 10))
 	if err != nil {
 		return err
 	}
@@ -77,27 +76,7 @@ func (h *EventHandler) List(c fiber.Ctx) error {
 			CreatedAt:  event.At.Format(time.RFC3339), IP: event.IP, Location: event.Location, Reason: event.Reason,
 		}
 	}
-	return webutil.Response(c, fiber.StatusOK, "Events retrieved", map[string]any{
-		"items": items, "total": len(items), "limit": limit, "next_cursor": next,
-	})
-}
-
-// cursorParam reads where a part of a list begins.
-func cursorParam(c fiber.Ctx) (queries.Cursor, error) {
-	cursor, err := queries.ParseCursor(c.Query("cursor"))
-	if err != nil {
-		return cursor, fiber.NewError(fiber.StatusBadRequest, "The cursor is not valid")
-	}
-	return cursor, nil
-}
-
-// limitParam reads how long a part of a list may be, 100 at most.
-func limitParam(c fiber.Ctx, usual int) int {
-	limit := fiber.Query[int](c, "limit")
-	if limit < 1 {
-		return usual
-	}
-	return min(limit, 100)
+	return webutil.Response(c, fiber.StatusOK, "Events retrieved", webutil.NewList(items, next))
 }
 
 // RegisterRoutes registers event routes
