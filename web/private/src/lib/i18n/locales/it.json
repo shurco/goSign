@@ -494,7 +494,8 @@
     },
     "pdfWarnings": {
       "links_removed": "I collegamenti del file sono stati rimossi. Nelle pagine non si possono cliccare.",
-      "fonts_not_embedded": "Alcuni font non sono nel file. Controlla che nelle pagine non manchino lettere."
+      "fonts_not_embedded": "Alcuni font non sono nel file. Controlla che nelle pagine non manchino lettere.",
+      "fields_not_imported": "Il modulo del file ha troppi campi per portarli nel modello. Le pagine mostrano il modulo com'era."
     }
   },
   "organizationMembers": {

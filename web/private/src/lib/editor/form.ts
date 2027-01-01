@@ -122,6 +122,8 @@ export interface Field {
   type: FieldType;
   role_id: string;
   name: string;
+  /** What a program calls the field, such as the name of a field of a PDF form */
+  external_name?: string;
   translations: Record<string, string>;
   hint: Hint;
   required: boolean;

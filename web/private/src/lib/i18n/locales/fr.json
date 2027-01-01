@@ -494,7 +494,8 @@
     },
     "pdfWarnings": {
       "links_removed": "Les liens du fichier ont été supprimés. Ils ne sont pas cliquables dans les pages.",
-      "fonts_not_embedded": "Certaines polices ne sont pas dans le fichier. Vérifiez qu’aucune lettre ne manque sur les pages."
+      "fonts_not_embedded": "Certaines polices ne sont pas dans le fichier. Vérifiez qu’aucune lettre ne manque sur les pages.",
+      "fields_not_imported": "Le formulaire du fichier contient trop de champs pour les reprendre dans le modèle. Les pages montrent le formulaire tel quel."
     }
   },
   "organizationMembers": {

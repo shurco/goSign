@@ -24,6 +24,8 @@ jobs:
             package: ./pkg/pdf/page
           - test: FuzzNormalize
             package: ./pkg/pdf/page
+          - test: FuzzFields
+            package: ./pkg/pdf/form
           - test: FuzzVerify
             package: ./pkg/pdf/verify
     steps:

@@ -82,22 +82,30 @@ func (i *Importer) turn(ctx context.Context) (done func(), err error) {
 // are on the disk or small.
 type Upload func() ([]byte, error)
 
-// Create stores t as a new template of the organization with the pages of the file. t has the name and
-// the settings. It returns the warnings about the file. An error leaves no template.
+// Create stores t as a new template of the organization with the pages of the file and the fields of its
+// form. t has the name and the settings. It returns the warnings about the file. An error leaves no template.
 func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, file Upload) (warnings []string, err error) {
-	return i.run(ctx, orgID, []Upload{file}, once{}, func(tx pgx.Tx, _ document, added []docform.Page) error {
-		return i.templates.InsertTemplate(ctx, orgID, tx, t, docform.Form{Version: docform.Version, Pages: added})
+	return i.run(ctx, orgID, []Upload{file}, once{}, docform.MaxFields, func(tx pgx.Tx, _ document, added []docform.Page, fields []docform.Field) error {
+		content := docform.Form{Version: docform.Version, Pages: added}
+		Assign(&content, fields)
+		return i.templates.InsertTemplate(ctx, orgID, tx, t, content)
 	})
 }
 
-// Import sets the pages of a template of the organization, or with add puts them behind its pages.
+// Import sets the pages of a template of the organization, or with add puts them behind its pages. The
+// fields of the form of the file go to the first signer; those on replaced pages go with their pages.
 // pgx.ErrNoRows if the organization has no such template. An error changes nothing.
 func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Upload, add bool) (warnings []string, err error) {
 	// A foreign template answers before the work on the file.
-	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
+	t, err := i.templates.Template(ctx, orgID, templateID)
+	if err != nil {
 		return nil, err
 	}
-	return i.run(ctx, orgID, []Upload{file}, once{}, func(tx pgx.Tx, d document, added []docform.Page) error {
+	kept := t.Content
+	if !add {
+		kept.SetPages(nil) // only fields without a place stay
+	}
+	return i.run(ctx, orgID, []Upload{file}, once{}, room(kept), func(tx pgx.Tx, d document, added []docform.Page, fields []docform.Field) error {
 		// The row is locked, so of two people who add pages at the same time neither loses any.
 		content, err := i.templates.LockTemplateContent(ctx, orgID, tx, templateID)
 		if err != nil {
@@ -110,41 +118,45 @@ func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Up
 			added = append(content.Pages, added...)
 		}
 		content.SetPages(added)
+		Assign(&content, fields)
 		return i.templates.SaveTemplateContent(ctx, orgID, tx, templateID, content)
 	})
 }
 
-// AddPages stores the pages of the file for a template of the organization and returns them. The template
-// does not change: its next save adds them. It refuses a file whose pages have no room in the template.
-// pgx.ErrNoRows if the organization has no such template.
-func (i *Importer) AddPages(ctx context.Context, orgID, templateID string, file Upload) (pages []docform.Page, warnings []string, err error) {
-	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
-		return nil, nil, err
+// AddPages stores the pages of the file for a template of the organization and returns them with the fields
+// of its form, which belong to no signer yet. The template does not change: its next save adds both. It
+// refuses a file whose pages have no room in the template. pgx.ErrNoRows if the organization has no such
+// template.
+func (i *Importer) AddPages(ctx context.Context, orgID, templateID string, file Upload) (pages []docform.Page, fields []docform.Field, warnings []string, err error) {
+	t, err := i.templates.Template(ctx, orgID, templateID)
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	warnings, err = i.run(ctx, orgID, []Upload{file}, once{}, func(tx pgx.Tx, d document, added []docform.Page) error {
+	warnings, err = i.run(ctx, orgID, []Upload{file}, once{}, room(t.Content), func(tx pgx.Tx, d document, added []docform.Page, found []docform.Field) error {
 		content, err := i.templates.LockTemplateContent(ctx, orgID, tx, templateID)
 		if err != nil {
 			return err
 		}
-		pages = added
+		pages, fields = added, found
 		return fits(ctx, tx, orgID, content.Pages, d)
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return pages, warnings, nil
+	return pages, fields, warnings, nil
 }
 
 // Pages stores the files as the pages of one document and calls use, with the pages of all files in their
-// order, in the transaction that adds their rows. An error of use leaves no rows and no files.
+// order and at most room fields of their forms, in the transaction that adds their rows. The fields belong
+// to no signer yet, see Assign. An error of use leaves no rows and no files.
 //
 // key names the document and its kind of owner, and the ids of the stored files follow from it: an attempt
 // after a crash writes over the bytes that the one before it has left. So two attempts must never write at
 // the same time. lock runs first in the transaction, waits for whoever else makes this document and tells that it is made:
 // then nothing is stored and use is not called.
-func (i *Importer) Pages(ctx context.Context, orgID, key string, uploads []Upload, lock func(pgx.Tx) (done bool, err error), use func(pgx.Tx, []docform.Page) error) (warnings []string, err error) {
-	return i.run(ctx, orgID, uploads, once{key, lock}, func(tx pgx.Tx, _ document, added []docform.Page) error {
-		return use(tx, added)
+func (i *Importer) Pages(ctx context.Context, orgID, key string, uploads []Upload, room int, lock func(pgx.Tx) (done bool, err error), use func(pgx.Tx, []docform.Page, []docform.Field) error) (warnings []string, err error) {
+	return i.run(ctx, orgID, uploads, once{key, lock}, room, func(tx pgx.Tx, _ document, added []docform.Page, fields []docform.Field) error {
+		return use(tx, added, fields)
 	})
 }
 
@@ -164,11 +176,11 @@ func (o once) fileID(orgID, kind string, n int) string {
 	return uuid.UUID(sum[:16]).String()
 }
 
-// saveRow saves the template with the new pages, or checks that it can take them.
-type saveRow func(tx pgx.Tx, d document, added []docform.Page) error
+// saveRow saves the template with the new pages and fields, or checks that it can take them.
+type saveRow func(tx pgx.Tx, d document, added []docform.Page, fields []docform.Field) error
 
 // run does the whole import when its turn comes.
-func (i *Importer) run(ctx context.Context, orgID string, uploads []Upload, o once, row saveRow) (warnings []string, err error) {
+func (i *Importer) run(ctx context.Context, orgID string, uploads []Upload, o once, room int, row saveRow) (warnings []string, err error) {
 	done, err := i.turn(ctx)
 	if err != nil {
 		return nil, err
@@ -182,7 +194,7 @@ func (i *Importer) run(ctx context.Context, orgID string, uploads []Upload, o on
 	pictures := &album{file: disk, left: i.picturesLimit}
 	var d document
 	for _, upload := range uploads {
-		more, err := i.read(ctx, upload, pictures)
+		more, err := i.read(ctx, upload, pictures, room-len(d.fields))
 		if err != nil {
 			return nil, err
 		}
@@ -191,29 +203,6 @@ func (i *Importer) run(ctx context.Context, orgID string, uploads []Upload, o on
 		}
 	}
 	return d.warnings, i.write(ctx, orgID, d, o, row)
-}
-
-// fits refuses pages that would make the template too long or too large.
-func fits(ctx context.Context, tx pgx.Tx, orgID string, pages []docform.Page, d document) error {
-	if len(pages)+len(d.pages) > files.MaxPages {
-		return errTooManyPages
-	}
-	ids := make([]string, len(pages))
-	for n, p := range pages {
-		ids[n] = p.FileID
-	}
-	kept, err := queries.NewFileQueries(tx).Pages(ctx, orgID, ids)
-	if err != nil {
-		return err
-	}
-	size := d.size
-	for _, id := range ids {
-		size += kept[id].Size // a page that is there twice is twice in the finished file
-	}
-	if size > files.MaxPagesSize {
-		return errTooLarge
-	}
-	return nil
 }
 
 // write stores the files of the document and then calls row, which saves what has the new pages, all in
@@ -241,7 +230,7 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, o once, 
 			if err != nil {
 				return err
 			}
-			return row(tx, d, added)
+			return row(tx, d, added, templateFields(d.fields, added))
 		}); err != nil {
 			return discard(tx, err)
 		}

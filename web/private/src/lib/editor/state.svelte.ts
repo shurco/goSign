@@ -1,6 +1,6 @@
 // The state of the editor. Every change of the form goes through run(), so neither undo nor saving
 // can miss one.
-import { nextRole } from "./commands/people";
+import { namedRoles, nextRole } from "./commands/people";
 import type { Command } from "./commands/fields";
 import type { Form } from "./form";
 import { History, type Merge } from "./history";
@@ -34,9 +34,14 @@ function changedPlace(from: Form, to: Form): Omit<Reveal, "at"> {
   return { pageId: to.pages.find((page, index) => !pages.has(page) || from.pages[index] !== page)?.id };
 }
 
+/** A form needs a signer before a field can be placed, and a signer needs a name. */
+function withSigners(form: Form): Form {
+  const roles = form.roles.length ? namedRoles(form.roles) : [nextRole(form)];
+  return roles === form.roles ? form : { ...form, roles };
+}
+
 export function createEditor(initial: Form) {
-  // A form needs a signer before a field can be placed
-  const start = initial.roles.length ? initial : { ...initial, roles: [nextRole(initial)] };
+  const start = withSigners(initial);
   let form = $state.raw(start);
   let selection = $state.raw<string[]>([]);
   let chosenRole = $state(start.roles[0].id);
@@ -117,7 +122,7 @@ export function createEditor(initial: Form) {
     /** Takes a form from elsewhere. The history does not lead back from it. */
     reset(next: Form): void {
       history.clear();
-      form = next.roles.length ? next : { ...next, roles: [nextRole(next)] };
+      form = withSigners(next);
       select(existing(selection));
       sync();
     }

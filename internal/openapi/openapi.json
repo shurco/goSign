@@ -81,6 +81,14 @@
             "type": "array",
             "uniqueItems": false
           },
+          "fields": {
+            "description": "of the PDF form, without a signer",
+            "items": {
+              "$ref": "#/components/schemas/docform.Field"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
           "pages": {
             "items": {
               "$ref": "#/components/schemas/docform.Page"
@@ -89,7 +97,7 @@
             "uniqueItems": false
           },
           "warnings": {
-            "description": "links_removed, fonts_not_embedded",
+            "description": "links_removed, fonts_not_embedded, fields_not_imported",
             "items": {
               "type": "string"
             },
@@ -1049,6 +1057,10 @@
             "$ref": "#/components/schemas/docform.Check"
           },
           "default": {},
+          "external_name": {
+            "description": "ExternalName is the name that a program knows the field by, such as that of a field of a PDF form.",
+            "type": "string"
+          },
           "hint": {
             "$ref": "#/components/schemas/docform.Hint"
           },
@@ -5519,7 +5531,7 @@
         ]
       },
       "post": {
-        "description": "Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
+        "description": "Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and the fields of their PDF forms, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
         "parameters": [
           {
             "description": "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed",
@@ -5572,7 +5584,7 @@
                 }
               }
             },
-            "description": "with warnings: links_removed, fonts_not_embedded"
+            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported"
           },
           "400": {
             "content": {
@@ -5954,7 +5966,7 @@
     },
     "/v1/templates/from-file": {
       "post": {
-        "description": "Creates a template with the pages of a PDF file. 422 with a code pdf_* if the file cannot be used",
+        "description": "Creates a template with the pages of a PDF file and the fields of its PDF form. 422 with a code pdf_* if the file cannot be used",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -6016,7 +6028,7 @@
                 }
               }
             },
-            "description": "with warnings: links_removed, fonts_not_embedded"
+            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported"
           },
           "400": {
             "content": {
@@ -6369,7 +6381,7 @@
     },
     "/v1/templates/{id}/pages": {
       "post": {
-        "description": "Stores the pages of a PDF file and returns them with their pictures. The template does not change: PUT /v1/templates/{id} with these pages in content adds them. 422 with a code pdf_* if the file cannot be used",
+        "description": "Stores the pages of a PDF file and returns them with their pictures and the fields of its PDF form. The template does not change: PUT /v1/templates/{id} with these pages and fields in content adds them, each field with the role_id of a signer. 422 with a code pdf_* if the file cannot be used",
         "parameters": [
           {
             "description": "Template ID",
@@ -6558,7 +6570,7 @@
     },
     "/v1/templates/{template_id}/from-file": {
       "post": {
-        "description": "Sets the pages of the template from a PDF file, with append=true adds them behind its pages. 422 with a code pdf_* if the file cannot be used",
+        "description": "Sets the pages of the template from a PDF file, with append=true adds them behind its pages. The fields of a PDF form become fields of the first signer. 422 with a code pdf_* if the file cannot be used",
         "parameters": [
           {
             "description": "Template ID",
@@ -6618,7 +6630,7 @@
                 }
               }
             },
-            "description": "with warnings: links_removed, fonts_not_embedded"
+            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported"
           },
           "400": {
             "content": {

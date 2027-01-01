@@ -43,12 +43,8 @@ func short(args []any) []any {
 }
 
 func cut(text string) string {
-	characters := 0
-	for i := range text {
-		if characters == maxQuoted {
-			return text[:i] + "…"
-		}
-		characters++
+	if kept := cutAt(text, maxQuoted); kept != text {
+		return kept + "…"
 	}
 	return text
 }
