@@ -31,8 +31,8 @@ The [roadmap](#roadmap) lists what is planned.
 - Verification: anybody can upload a PDF and see whether it was changed after signing, who signed it, and whether the certificates are trusted and not revoked.
 - Dashboard with the states of the documents and recent events.
 - Webhooks of an organization, signed with HMAC-SHA256, for ten events of documents and signers. See [Webhooks](#webhooks).
-- Bulk sending: one template goes to up to 1,000 people of a CSV file, on the page `/documents/import` or [through the API](docs/API.md#bulk-sending-from-csv).
-- Export of the documents and templates of an organization as one ZIP, [through the API](docs/API.md#export-of-the-archive). The web app has no page for it yet.
+- Bulk sending: one template goes to up to 1,000 people of a CSV file, on the page `/documents/import` or [through the API](docs/API.md#bulk-sending-from-csv). One list is sent at a time, and goSign erases the data of its rows after 30 days.
+- Export of the documents and templates of an organization as one ZIP, at `/settings/exports` or [through the API](docs/API.md#export-of-the-archive).
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.

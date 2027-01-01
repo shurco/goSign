@@ -302,6 +302,8 @@ curl -sS --fail-with-body -o wrong-rows.csv "$GOSIGN/v1/batches/$BATCH_ID/result
 
 Start sends the ready rows in the background and leaves the wrong ones out. `counts` shows `sent`, `ready`, `invalid`, `failed` and `cancelled`.
 
+An organization sends one bulk send at a time. While one runs, `start` of another answers `409` `batch_running`, with the `id` and `file_name` of the running one in `data`. `data` is `null` if that one ended in the same instant. Wait until it is `done`, or cancel it.
+
 ```bash
 curl -sS --fail-with-body -X POST "$GOSIGN/v1/batches/$BATCH_ID/start" -H "X-API-Key: $API_KEY"
 
@@ -317,6 +319,8 @@ curl -sS --fail-with-body "$GOSIGN/v1/batches" -H "X-API-Key: $API_KEY"
 ```
 
 `POST /v1/batches/:id/cancel` stops the rows that have not gone yet. Documents that were sent stay, and each can be voided. In the CSV files a cell that a spreadsheet could read as a formula starts with an apostrophe, and the next upload takes it off.
+
+goSign erases the column names and the cells and errors of the rows 30 days after a bulk send ends (`done` or `cancelled`), and 30 days after the upload of one that was never started. Download `result.csv` before that. The bulk send, its counts and its documents stay. `data_erased_at` in a bulk send, in the list and alone, is then the time of the erasure; until then it is `null`. Afterwards `columns` and `sample` are `[]`, the `data` and `errors` of the rows are empty, and `result.csv` has only `row`, `status`, `document_id` and `error`, the last one empty. For a bulk send that was never started, `mapping` and `cancel` answer `409` `batch_erased`. So does `start` if the columns were chosen, and `batch_state` if they were not.
 
 ## Export of the archive
 
@@ -338,7 +342,16 @@ test "$STATE" = ready
 curl -sS --fail-with-body -o archive.zip "$GOSIGN/v1/files/$(echo "$EXPORT" | jq -r .data.file_id)" -H "X-API-Key: $API_KEY"
 ```
 
-One export of an organization is built at a time (`409` `export_in_progress`). The archive can be downloaded for 7 days, until `expires_at`. It has `index.csv`, a folder per document with `events.json`, `fields.json`, attachments and the signed PDF if there is one, the templates with their pages, `SHA256SUMS` and a `README.txt` that says how to check it without goSign. If a person asked for the export, goSign emails them when it is ready. A key gets no email.
+To hand the download to a browser, use `data.url` of a ready export. It is relative to the address of the server, needs no sign-in, and you have one minute to start the download. It does not resume: after a break, ask for the export again and take the new `url`. Whoever has the address can download the archive, so do not log or share it. Only `GET /v1/exports/:id` gives it.
+
+```bash
+URL=$(curl -sS --fail-with-body "$GOSIGN/v1/exports/$EXPORT_ID" -H "X-API-Key: $API_KEY" | jq -r .data.url)
+curl -sS --fail-with-body -o archive.zip "$GOSIGN$URL"
+```
+
+One export of an organization is built at a time (`409` `export_in_progress`), and at most 3 are ready to download (`409` `export_limit`): delete one, or wait until it expires. With an `Idempotency-Key` such a `409` is repeated for 24 hours, so use a new key after you have deleted an export. An export is `pending`, `running`, `ready`, `expired` or `failed`; `error` of a failed one is `storage`, `file_damaged` or `failed`. A ready one can be downloaded for 7 days, until `expires_at`. `DELETE` also stops a build that runs.
+
+The archive has `index.csv`, `SHA256SUMS`, the templates with their pages and a `README.txt` that says how to check it without goSign. Each document has a folder with `events.json`, `fields.json` and attachments, and with the signed PDF or, for a document that is not finished, its pages, one PDF each and not filled in. If a person asked for the export, goSign emails them when it is ready. A key gets no email.
 
 ```bash
 curl -sS --fail-with-body "$GOSIGN/v1/exports" -H "X-API-Key: $API_KEY"
@@ -356,7 +369,8 @@ curl -sS --fail-with-body -X DELETE "$GOSIGN/v1/exports/$EXPORT_ID" -H "X-API-Ke
 | 409 | `idempotency_in_progress` | The first request with this `Idempotency-Key` still runs |
 | 409 | `file_not_ready`, `seal_failed` | The signed PDF, see [step 4](#4-download-the-signed-pdf) |
 | 409 | `not_sent`, `already_sent`, `completed`, `declined`, `expired`, `voided` | The state of the document forbids it |
-| 409 | `batch_state`, `export_in_progress`, `webhook_disabled` | A bulk send, export or webhook is not ready for it |
+| 409 | `batch_state`, `batch_running`, `batch_erased` | The state of the bulk send, another one is running, or its data is erased |
+| 409 | `export_in_progress`, `export_limit`, `webhook_disabled` | An export is being built, 3 are ready, or the webhook is switched off |
 | 413 | `validation_failed` | The request is too large |
 | 422 | `fields_invalid` | `data.fields` has a text for each wrong field |
 | 422 | `idempotency_key_reused` | The key belongs to another request |
