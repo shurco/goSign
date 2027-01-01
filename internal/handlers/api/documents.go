@@ -10,6 +10,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -20,11 +21,12 @@ type DocumentHandler struct {
 	service   *signing.Service
 	documents *queries.DocumentQueries
 	files     *files.Store
+	importer  *pdfimport.Importer // of documents from files
 }
 
 // NewDocumentHandler creates the handler.
-func NewDocumentHandler(service *signing.Service, documents *queries.DocumentQueries, files *files.Store) *DocumentHandler {
-	return &DocumentHandler{service: service, documents: documents, files: files}
+func NewDocumentHandler(service *signing.Service, documents *queries.DocumentQueries, files *files.Store, importer *pdfimport.Importer) *DocumentHandler {
+	return &DocumentHandler{service: service, documents: documents, files: files, importer: importer}
 }
 
 // RegisterRoutes registers the routes of documents. once is idempotency.Handler, for the route that creates.
@@ -54,7 +56,7 @@ type documentAnswer struct {
 	Status     string         `json:"status"`
 	Sealed     bool           `json:"sealed"` // the finished file is there
 	TemplateID *string        `json:"template_id"`
-	Form       *docform.Form  `json:"form"`     // null for a draft with a template: it is copied when the draft is sent
+	Form       *docform.Form  `json:"form"`     // null for a draft with a template: it is copied when the draft is sent, or at once with values
 	Timezone   string         `json:"timezone"` // of the form that was sent, empty for most drafts
 	ExpiresAt  *time.Time     `json:"expires_at"`
 	SentAt     *time.Time     `json:"sent_at"`
@@ -62,9 +64,14 @@ type documentAnswer struct {
 	CreatedAt  time.Time      `json:"created_at"`
 	UpdatedAt  time.Time      `json:"updated_at"`
 	Signers    []signerAnswer `json:"signers"`
+
+	ExternalID string         `json:"external_id"`
+	Metadata   map[string]any `json:"metadata"`
+	Warnings   []string       `json:"warnings,omitzero"` // about the files of a new document: links_removed, fonts_not_embedded
 }
 
-// signerAnswer is a signer as members see them. The link is not here: asking for it leaves a trace.
+// signerAnswer is a signer as members see them. The link is only in the answer to the creation: asking for
+// it leaves a trace.
 type signerAnswer struct {
 	ID            string     `json:"id"`
 	RoleID        string     `json:"role_id"`
@@ -84,6 +91,8 @@ type signerAnswer struct {
 	// Method and Files are what a signer has signed with. Only GET /v1/documents/:id has them.
 	Method string                 `json:"method,omitzero"` // drawn, typed or upload, if the signing page has said it
 	Files  []signing.AttachedFile `json:"files,omitzero"`
+	// SigningURL is only in the answer to the creation, for the delivery link.
+	SigningURL string `json:"signing_url,omitzero"`
 }
 
 func newDocumentAnswer(d *signing.Document) documentAnswer {
@@ -91,6 +100,8 @@ func newDocumentAnswer(d *signing.Document) documentAnswer {
 		ID: d.ID, Title: d.Title, Message: d.Message, Locale: d.Locale, Status: d.Status, Sealed: d.FileID != "", Form: d.Form,
 		ExpiresAt: d.ExpiresAt, SentAt: d.SentAt, FinishedAt: d.FinishedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 		Signers: make([]signerAnswer, len(d.Signers)),
+
+		ExternalID: d.ExternalID, Metadata: d.Metadata,
 	}
 	if d.TemplateID != "" {
 		answer.TemplateID = &d.TemplateID

@@ -31,6 +31,10 @@ type Document struct {
 	UpdatedAt      time.Time
 	Signers        []Signer // in the order of signing
 
+	// What a program has said about its document.
+	ExternalID string
+	Metadata   map[string]any
+
 	news       []news // the events that announce has to pass on
 	sealFailed bool   // nobody tries to make the finished file any more
 }
@@ -124,11 +128,11 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	err := q.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, coalesce(template_id::text, ''), coalesce(created_by::text, ''),
 			title, message, locale, status, snapshot, expires_at, sent_at, finished_at, coalesce(file_id::text, ''),
-			created_at, updated_at
+			created_at, updated_at, external_id, metadata
 		FROM document WHERE id = $1 AND organization_id = $2
 	`+locking, docID, orgID).Scan(&d.ID, &d.OrganizationID, &d.TemplateID, &d.CreatedBy,
 		&d.Title, &d.Message, &d.Locale, &d.Status, &d.Form, &d.ExpiresAt, &d.SentAt, &d.FinishedAt, &d.FileID,
-		&d.CreatedAt, &d.UpdatedAt)
+		&d.CreatedAt, &d.UpdatedAt, &d.ExternalID, &d.Metadata)
 	if err != nil {
 		return nil, notFound(err)
 	}

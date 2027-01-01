@@ -25,12 +25,6 @@ type documentRequest struct {
 	Signers    []signing.SignerInput `json:"signers"`
 }
 
-type createDocumentRequest struct {
-	documentRequest
-	ID   string `json:"id"` // a UUID that the client has made, for a request that can be repeated
-	Send bool   `json:"send"`
-}
-
 func (r documentRequest) input() signing.CreateInput {
 	return signing.CreateInput{
 		TemplateID: r.TemplateID, Form: r.Form, Title: r.Title, Message: r.Message, Locale: r.Locale, ExpiresAt: r.ExpiresAt,
@@ -75,33 +69,47 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 
 // Create makes a document
 // @Summary Create a document
-// @Description Makes a draft from a template or from a form. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
+// @Description Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. expires_at is 30 days ahead if the body does not name it, null for none. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
 // @Tags Documents
-// @Accept json
+// @Accept json,mpfd
 // @Produce json
 // @Param body body createDocumentRequest true "Document"
 // @Success 201 {object} documentAnswer
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any "The organization has no such template"
-// @Failure 413 {object} map[string]any "The request is larger than 4 MB"
-// @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key"
-// @Failure 503 {object} map[string]any "Email is not configured"
+// @Failure 413 {object} map[string]any "The request without its files is larger than 4 MB"
+// @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used"
+// @Failure 503 {object} map[string]any "Email is not configured, or rate_limited: the server is busy with other files"
 // @Router /v1/documents [post]
 func (h *DocumentHandler) Create(c fiber.Ctx) error {
-	if err := checkFormBody(c); err != nil {
-		return err
-	}
-	var request createDocumentRequest
-	if err := webutil.BindJSON(c, &request); err != nil {
+	request, uploads, err := h.readCreate(c)
+	if err != nil {
 		return err
 	}
 	in := request.input()
 	in.ID, in.Send = cmp.Or(request.ID, idempotency.ResourceID(c)), request.Send
-	document, err := h.service.Create(c.Context(), authz.From(c), in, signing.MetaOf(c))
+
+	var document *signing.Document
+	var warnings []string
+	switch {
+	case len(uploads) > 0 && (in.TemplateID != "" || in.Form != nil):
+		return fiber.NewError(fiber.StatusBadRequest, "A document has files, a template or a form, and only one of them")
+	case len(uploads) > 0:
+		document, warnings, err = h.createFromFiles(c, in, request.Fields, uploads)
+	case len(request.Fields) > 0:
+		return fiber.NewError(fiber.StatusBadRequest, "fields go with files: a template and a form have their own")
+	default:
+		document, err = h.service.Create(c.Context(), authz.From(c), in, signing.MetaOf(c))
+	}
 	if err != nil {
 		return err
 	}
-	return webutil.Response(c, fiber.StatusCreated, "document", newDocumentAnswer(document))
+	answer, err := h.createdAnswer(c, document)
+	if err != nil {
+		return err
+	}
+	answer.Warnings = warnings
+	return webutil.Response(c, fiber.StatusCreated, "document", answer)
 }
 
 // Update changes a draft

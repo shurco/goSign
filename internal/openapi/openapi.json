@@ -192,6 +192,25 @@
           "expires_at": {
             "type": "string"
           },
+          "external_id": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "of the files",
+            "items": {
+              "$ref": "#/components/schemas/api.requestField"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "files": {
+            "description": "instead of a template or a form",
+            "items": {
+              "$ref": "#/components/schemas/api.requestFile"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
           "form": {
             "$ref": "#/components/schemas/docform.Form",
             "description": "instead of a template"
@@ -206,12 +225,21 @@
           "message": {
             "type": "string"
           },
+          "metadata": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "name": {
+            "description": "another name of title",
+            "type": "string"
+          },
           "send": {
             "type": "boolean"
           },
           "signers": {
+            "description": "in place of the list of documentRequest",
             "items": {
-              "$ref": "#/components/schemas/signing.SignerInput"
+              "$ref": "#/components/schemas/api.createSigner"
             },
             "type": "array",
             "uniqueItems": false
@@ -221,8 +249,51 @@
           },
           "title": {
             "type": "string"
+          },
+          "values": {
+            "additionalProperties": {},
+            "description": "by the id or the name of a field",
+            "type": "object"
           }
         },
+        "type": "object"
+      },
+      "api.createSigner": {
+        "properties": {
+          "delivery": {
+            "enum": [
+              "email",
+              "link"
+            ],
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "order": {
+            "description": "another name of position",
+            "type": "integer"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "role": {
+            "description": "another name of role_id",
+            "type": "string"
+          },
+          "role_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role_id"
+        ],
         "type": "object"
       },
       "api.createdWebhook": {
@@ -280,12 +351,15 @@
           "expires_at": {
             "type": "string"
           },
+          "external_id": {
+            "type": "string"
+          },
           "finished_at": {
             "type": "string"
           },
           "form": {
             "$ref": "#/components/schemas/docform.Form",
-            "description": "null for a draft with a template: it is copied when the draft is sent"
+            "description": "null for a draft with a template: it is copied when the draft is sent, or at once with values"
           },
           "id": {
             "type": "string"
@@ -295,6 +369,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "type": "object"
           },
           "sealed": {
             "description": "the finished file is there",
@@ -325,6 +403,14 @@
           },
           "updated_at": {
             "type": "string"
+          },
+          "warnings": {
+            "description": "about the files of a new document: links_removed, fonts_not_embedded",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
           }
         },
         "type": "object"
@@ -368,6 +454,48 @@
             },
             "type": "array",
             "uniqueItems": false
+          }
+        },
+        "type": "object"
+      },
+      "api.requestField": {
+        "properties": {
+          "h": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "signer": {
+            "description": "the role of a signer",
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "w": {
+            "type": "number"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "api.requestFile": {
+        "properties": {
+          "content_base64": {
+            "format": "base64",
+            "type": "string"
           }
         },
         "type": "object"
@@ -426,6 +554,10 @@
             "type": "string"
           },
           "signed_at": {
+            "type": "string"
+          },
+          "signing_url": {
+            "description": "SigningURL is only in the answer to the creation, for the delivery link.",
             "type": "string"
           },
           "state": {
@@ -1751,7 +1883,7 @@
         ]
       },
       "post": {
-        "description": "Makes a draft from a template or from a form. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
+        "description": "Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. expires_at is 30 days ahead if the body does not name it, null for none. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1759,6 +1891,11 @@
                 "$ref": "#/components/schemas/api.createDocumentRequest",
                 "description": "Document",
                 "summary": "body"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object"
               }
             }
           },
@@ -1819,7 +1956,7 @@
                 }
               }
             },
-            "description": "The request is larger than 4 MB"
+            "description": "The request without its files is larger than 4 MB"
           },
           "422": {
             "content": {
@@ -1829,7 +1966,7 @@
                 }
               }
             },
-            "description": "fields_invalid: data.fields has a text for each field, and for the document under an empty key"
+            "description": "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used"
           },
           "503": {
             "content": {
@@ -1839,7 +1976,7 @@
                 }
               }
             },
-            "description": "Email is not configured"
+            "description": "Email is not configured, or rate_limited: the server is busy with other files"
           }
         },
         "summary": "Create a document",

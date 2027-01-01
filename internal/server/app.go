@@ -85,10 +85,12 @@ func newApp(d deps) *fiber.App {
 	signHandler := public.NewSignHandler(signingService, d.files, geoLocator, d.engine, largeFile)
 	signingKeys := sealing.NewKeys(d.pool, nil)
 
+	importer := pdfimport.New(d.pool, d.files, d.engine, largeFile)
+
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
-		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files),
-		Templates:      api.NewTemplateHandler(templateQueries, pdfimport.New(d.pool, d.files, d.engine, largeFile), d.files),
+		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files, importer),
+		Templates:      api.NewTemplateHandler(templateQueries, importer, d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),

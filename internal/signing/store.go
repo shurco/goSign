@@ -20,12 +20,14 @@ func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, er
 // organization is gone.
 func insertDocument(ctx context.Context, tx pgx.Tx, d *Document, at time.Time) (bool, error) {
 	tag, err := tx.Exec(ctx, `
-		INSERT INTO document (id, organization_id, template_id, created_by, title, message, locale, snapshot, expires_at, created_at)
+		INSERT INTO document (id, organization_id, template_id, created_by, title, message, locale, snapshot, expires_at, created_at,
+			external_id, metadata)
 		SELECT $1::uuid, id, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5::text, $6::text, coalesce(NULLIF($7, ''), locale),
-			$8::json, $9::timestamptz, $10::timestamptz
+			$8::json, $9::timestamptz, $10::timestamptz, $11::text, $12::jsonb
 		FROM organization WHERE id = $2 AND archived_at IS NULL
 		ON CONFLICT (id) DO NOTHING
-	`, d.ID, d.OrganizationID, d.TemplateID, d.CreatedBy, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, at)
+	`, d.ID, d.OrganizationID, d.TemplateID, d.CreatedBy, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, at,
+		d.ExternalID, d.Metadata)
 	return tag.RowsAffected() == 1, err
 }
 
