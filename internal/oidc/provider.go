@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -28,7 +29,38 @@ const (
 	SettingKey = "oidc"
 	// timeout is how long the provider has for one answer.
 	timeout = 10 * time.Second
+	// answerLimit is the most that is read of one answer.
+	answerLimit = 1 << 20
 )
+
+// client talks to the provider. The address of the provider comes from the settings, and it must not
+// lead elsewhere in the network of the server: a redirect goes only where an issuer could be.
+var client = &http.Client{Timeout: timeout, Transport: bounded{}, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return CheckIssuer(r.URL.String())
+}}
+
+// bounded reads a limited part of an answer, and nothing of a GET that has failed: the check of the
+// settings would show it, whatever page it is.
+type bounded struct{}
+
+func (bounded) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := http.DefaultTransport.RoundTrip(r)
+	if err != nil {
+		return nil, err
+	}
+	body := io.LimitReader(resp.Body, answerLimit)
+	if r.Method == http.MethodGet && resp.StatusCode != http.StatusOK {
+		body = strings.NewReader("")
+	}
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{body, resp.Body}
+	return resp, nil
+}
 
 // Settings are what the administrator of the server has entered. The secret is encrypted in the
 // database.
@@ -96,7 +128,8 @@ func RedirectURL() string {
 // codes go to it, so it is https, except on the machine of the server itself.
 func CheckIssuer(issuer string) error {
 	u, err := url.Parse(issuer)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	// A "?" or a "#" at the end would make the path of the discovery a query or a fragment.
+	if err != nil || u.Host == "" || u.User != nil || strings.ContainsAny(issuer, "?#") {
 		return errors.New("enter the address of the provider, like https://id.example.com/realms/acme")
 	}
 	local := u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()
@@ -109,7 +142,7 @@ func CheckIssuer(issuer string) error {
 // Discover reads what the provider tells about itself. The context it returns goes to every further
 // request to the provider: it has their time limit.
 func Discover(ctx context.Context, issuer string) (*oidc.Provider, context.Context, error) {
-	ctx = oidc.ClientContext(ctx, &http.Client{Timeout: timeout})
+	ctx = oidc.ClientContext(ctx, client)
 	// ponytail: read again at every sign-in, cache it if sign-ins become many or the provider slow
 	provider, err := oidc.NewProvider(ctx, issuer)
 	if err != nil {

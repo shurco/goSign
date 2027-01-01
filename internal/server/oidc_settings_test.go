@@ -78,3 +78,29 @@ func TestSettings_OIDCTest(t *testing.T) {
 	assertAnswer(t, "no provider there", test(idp.Issuer+"/nothing"), http.StatusBadRequest, "oidc_unreachable")
 	assertAnswer(t, "without https", test("http://id.acme.test"), http.StatusBadRequest, "oidc_unreachable")
 }
+
+// Who may enter an organization is not changed by an administrator of the server who does not manage
+// it, also when the organization stays the saved one.
+func TestSettings_OIDCEntryOfForeignOrganization(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+	org := app.organization(t, models.OrganizationRoleViewer) // of user1
+	app.setOIDC(t, map[string]any{
+		"issuer": "https://id.acme.test", "client_id": "gosign", "button_label": "Acme ID", "password_login": true,
+		"default_role": "member", "organization_id": org, "auto_create": true, "allowed_domains": []string{"acme.test"},
+	})
+	body := func(role, domain string) string {
+		return strings.Replace(oidcBody("https://id.acme.test", fmt.Sprintf(`,"organization_id":%q,"auto_create":true,"allowed_domains":[%q]`, org, domain)), "member", role, 1)
+	}
+
+	app.assert(t, admin, http.MethodPut, oidcSettingsPath, body("member", "acme.test"), http.StatusOK, "") // nothing changes
+	app.assert(t, admin, http.MethodPut, oidcSettingsPath, body("member", "evil.test"), http.StatusNotFound, "not_found")
+	app.assert(t, admin, http.MethodPut, oidcSettingsPath, body("admin", "acme.test"), http.StatusNotFound, "not_found")
+
+	app.addMember(t, org, testutil.AdminUser.ID, models.OrganizationRoleAdmin)
+	app.assert(t, admin, http.MethodPut, oidcSettingsPath, body("admin", "acme.test"), http.StatusForbidden, "forbidden")
+	app.assert(t, admin, http.MethodPut, oidcSettingsPath, body("member", "acme.test"), http.StatusOK, "")
+	app.exec(t, `UPDATE organization_member SET role = 'owner' WHERE organization_id = $1 AND user_id = $2`, org, testutil.AdminUser.ID)
+	app.assert(t, admin, http.MethodPut, oidcSettingsPath, body("admin", "acme.test"), http.StatusOK, "")
+}
