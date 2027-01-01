@@ -15,6 +15,8 @@ const (
 	CodeEmailNotVerified        = "email_not_verified"
 	CodeEmailNotConfigured      = "email_not_configured"
 	CodeEmailTaken              = "email_taken"
+	CodeSetupRequired           = "setup_required"      // the server has no users yet
+	CodeRegistrationClosed      = "registration_closed" // only an invitation lets a new person in
 	CodeTokenInvalid            = "token_invalid"
 	CodeInvitationInvalid       = "invitation_invalid"
 	CodeInvitationEmailMismatch = "invitation_email_mismatch"

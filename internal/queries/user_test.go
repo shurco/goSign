@@ -25,10 +25,24 @@ func emptyUserQueries(t *testing.T) (*UserQueries, *pgxpool.Pool) {
 	return NewUserQueries(pool), pool
 }
 
+// addUser creates the next user of the server; the first one is its administrator.
+func addUser(t *testing.T, q *UserQueries, email, firstName, lastName string) (*UserRecord, error) {
+	t.Helper()
+
+	hasUsers, err := q.HasUsers(t.Context())
+	if err != nil {
+		t.Fatalf("has users: %v", err)
+	}
+	if !hasUsers {
+		return q.CreateFirstAdmin(t.Context(), email, "hash", firstName, lastName)
+	}
+	return q.CreateInvitedUser(t.Context(), email, "hash", firstName, lastName, "", nil)
+}
+
 func createTestUser(t *testing.T, q *UserQueries, email string) *UserRecord {
 	t.Helper()
 
-	user, err := q.CreateUser(t.Context(), email, "hash", "Test", "User")
+	user, err := addUser(t, q, email, "Test", "User")
 	if err != nil {
 		t.Fatalf("create user %s: %v", email, err)
 	}
@@ -67,6 +81,20 @@ func assertHasUsers(t *testing.T, q *UserQueries, want bool) {
 	}
 }
 
+// Without the setup link nobody is the first user, and with it nobody is the second.
+func TestCreateUser_FirstOnlyBySetup(t *testing.T) {
+	q, _ := emptyUserQueries(t)
+
+	if _, err := q.CreateInvitedUser(t.Context(), "first@example.com", "hash", "Test", "User", "", nil); !errors.Is(err, ErrNoUsers) {
+		t.Errorf("sign-up on a new server: %v, want ErrNoUsers", err)
+	}
+	assertHasUsers(t, q, false)
+	createTestUser(t, q, "first@example.com")
+	if _, err := q.CreateFirstAdmin(t.Context(), "second@example.com", "hash", "Test", "User"); !errors.Is(err, ErrHasUsers) {
+		t.Errorf("a second administrator: %v, want ErrHasUsers", err)
+	}
+}
+
 func TestCreateUser_FirstIsAdmin(t *testing.T) {
 	q, _ := emptyUserQueries(t)
 	assertHasUsers(t, q, false)
@@ -89,7 +117,7 @@ func TestCreateUser_PersonalOrganization(t *testing.T) {
 		{"nameless@example.com", "", "", "nameless@example.com"},
 		{"long@example.com", strings.Repeat("ю", 200), strings.Repeat("я", 200), strings.Repeat("ю", 200) + " " + strings.Repeat("я", 54)},
 	} {
-		user, err := q.CreateUser(t.Context(), tt.email, "hash", tt.firstName, tt.lastName)
+		user, err := addUser(t, q, tt.email, tt.firstName, tt.lastName)
 		if err != nil {
 			t.Fatalf("create user %s: %v", tt.email, err)
 		}
@@ -112,7 +140,7 @@ func TestCreateUser_ConcurrentFirst(t *testing.T) {
 	q, pool := emptyUserQueries(t)
 
 	// The lock works only at READ COMMITTED: a stricter level takes the snapshot
-	// before the wait. CreateUser must not depend on the database default.
+	// before the wait. CreateFirstAdmin must not depend on the database default.
 	if _, err := pool.Exec(t.Context(), `
 		DO $$ BEGIN
 			EXECUTE format('ALTER DATABASE %I SET default_transaction_isolation = "repeatable read"', current_database());
@@ -122,7 +150,7 @@ func TestCreateUser_ConcurrentFirst(t *testing.T) {
 	pool.Reset() // reconnect with the new default
 
 	// The pool connects lazily: without open connections the calls run one by
-	// one and the test passes even with no lock in CreateUser.
+	// one and the test passes even with no lock in CreateFirstAdmin.
 	var conns []*pgxpool.Conn
 	for range min(8, pool.Config().MaxConns) {
 		conn, err := pool.Acquire(t.Context())
@@ -140,7 +168,8 @@ func TestCreateUser_ConcurrentFirst(t *testing.T) {
 	for i := range 8 {
 		wg.Go(func() {
 			<-start
-			if _, err := q.CreateUser(t.Context(), fmt.Sprintf("user%d@example.com", i), "hash", "Test", "User"); err != nil {
+			_, err := q.CreateFirstAdmin(t.Context(), fmt.Sprintf("user%d@example.com", i), "hash", "Test", "User")
+			if err != nil && !errors.Is(err, ErrHasUsers) {
 				t.Errorf("create user %d: %v", i, err)
 			}
 		})
@@ -155,8 +184,8 @@ func TestCreateUser_ConcurrentFirst(t *testing.T) {
 	if err != nil {
 		t.Fatalf("count users: %v", err)
 	}
-	if users != 8 || admins != 1 {
-		t.Errorf("users=%d admins=%d, want users=8 admins=1", users, admins)
+	if users != 1 || admins != 1 {
+		t.Errorf("users=%d admins=%d, want users=1 admins=1", users, admins)
 	}
 }
 

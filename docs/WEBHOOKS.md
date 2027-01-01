@@ -239,7 +239,7 @@ In the compose stack of the [Quick start](../README.md#quick-start-with-docker),
    ```
 
 2. Run `docker compose exec worker getent hosts host.docker.internal`. It prints the address behind the name.
-3. Put that address into `.env` as `GOSIGN_ALLOWED_PRIVATE_NETS`, then run `docker compose up -d` and `docker compose restart nginx`.
+3. Put that address into `.env` as `GOSIGN_ALLOWED_PRIVATE_NETS`, then run `docker compose up -d`.
 4. Run `export RECEIVER_URL=http://host.docker.internal:9000/` before the blocks below.
 
 On Linux a container cannot reach a receiver that listens on `127.0.0.1` only, as the ones above do. Make it listen on the address from step 2.

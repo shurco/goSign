@@ -19,6 +19,12 @@ type SignUp struct {
 	InvitationToken string `json:"invitation_token,omitempty"`
 }
 
+// Setup creates the administrator of a new server.
+type Setup struct {
+	Token string `json:"token" validate:"required,max=128"` // from the setup link in the log of the server
+	SignUp
+}
+
 // ForgotPassword represents password reset request
 type ForgotPassword struct {
 	Email string `json:"email" validate:"required,email,max=255"`
@@ -84,6 +90,8 @@ type RecoveryCodes struct {
 type AuthMethods struct {
 	Password bool          `json:"password"`       // false: only the administrator of the server
 	OIDC     *AuthProvider `json:"oidc,omitempty"` // absent without a provider
+	// Registration is true while anybody can sign up; absent while it takes an invitation.
+	Registration bool `json:"registration,omitempty"`
 }
 
 // AuthProvider is the provider of the sign-in, as the sign-in page names it.

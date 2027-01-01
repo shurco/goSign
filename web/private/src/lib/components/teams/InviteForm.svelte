@@ -7,7 +7,7 @@
   import { t } from "@/i18n/index.svelte";
   import { apiPost } from "@/services/api";
   import { errorText } from "@/services/api-errors";
-  import Band from "@/ui/Band.svelte";
+  import Band, { type Tone } from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import Choice from "@/ui/Choice.svelte";
   import Field from "@/ui/Field.svelte";
@@ -20,9 +20,12 @@
     roles: readonly Role[];
     onsent: () => Promise<void>;
     onclose: () => void;
+    tone?: Tone;
+    /** Text of the link that calls onclose, "Cancel" without it */
+    closeLabel?: string;
   }
 
-  let { roles, onsent, onclose }: Props = $props();
+  let { roles, onsent, onclose, tone = "yellow", closeLabel }: Props = $props();
 
   let emails = $state("");
   let role = $state<Role>(untrack(() => (roles.includes("member") ? "member" : roles[0])));
@@ -75,7 +78,7 @@
   }
 </script>
 
-<Band tone="yellow">
+<Band {tone}>
   <form bind:this={form} onsubmit={send} novalidate>
     <Field type="textarea" label={t("teams.emails")} bind:value={emails} hint={t("teams.emailsHint")} {error} />
     <Choice
@@ -90,7 +93,7 @@
     {/if}
     <div class="actions">
       <Button type="submit" {busy}>{t("teams.sendInvitation")}</Button>
-      <Button kind="link" onclick={onclose}>{t("common.cancel")}</Button>
+      <Button kind="link" onclick={onclose}>{closeLabel ?? t("common.cancel")}</Button>
     </div>
   </form>
 </Band>

@@ -60,7 +60,7 @@ func Run() error {
 	}
 	defer pool.Close()
 
-	// migrations are applied externally (scripts/migration or migrate container)
+	// migrations are applied before the start (scripts/migration or `gosign migrate`)
 	if err := queries.CheckSchema(context.Background(), pool); err != nil {
 		log.Err(err).Send()
 		return err
@@ -95,6 +95,10 @@ func Run() error {
 		cfg: cfg, pool: pool, worker: workerClient, engine: pdfEngine,
 		files: files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now),
 	})
+	if err := logSetupLink(context.Background(), cfg); err != nil {
+		log.Err(err).Send()
+		return err
+	}
 
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)
 	fmt.Printf("└─[🚀] Health: http://%s/health\n", cfg.HTTPAddr)

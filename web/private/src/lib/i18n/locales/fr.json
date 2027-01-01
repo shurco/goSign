@@ -319,7 +319,9 @@
       "storage": "Stockage",
       "geolocation": "Géolocalisation",
       "exports": "Export",
-      "oidc": "Connexion par OIDC"
+      "oidc": "Connexion par OIDC",
+      "start": "Premiers pas",
+      "registration": "Inscription"
     },
     "noAccess": "Accès refusé",
     "retry": "Réessayer",
@@ -368,7 +370,10 @@
       "logoSet": "Logo défini",
       "noLogo": "Pas de logo",
       "geoUpdated": "Base du {date}",
-      "geoNever": "Pas encore mise à jour"
+      "geoNever": "Pas encore mise à jour",
+      "steps": "À configurer et état des services",
+      "registrationOpen": "Ouverte à tous",
+      "byInvitation": "Sur invitation"
     },
     "name": "Nom",
     "language": "Langue",
@@ -407,6 +412,8 @@
     "email_not_verified": "Confirmez d’abord votre adresse e-mail : ouvrez le lien du message que nous vous avons envoyé.",
     "email_not_configured": "L’e-mail n’est pas configuré sur le serveur. Contactez l’administrateur.",
     "email_taken": "Cette adresse e-mail est déjà utilisée.",
+    "setup_required": "Ce serveur n’a pas encore d’utilisateur. Ouvrez le lien de configuration qui figure dans son journal.",
+    "registration_closed": "Les inscriptions sont fermées. Demandez une invitation.",
     "token_invalid": "Le lien ou la session n’est plus valable. Recommencez.",
     "invitation_invalid": "L’invitation a expiré, a été annulée ou a déjà été utilisée.",
     "invitation_email_mismatch": "Cette invitation est destinée à une autre adresse e-mail.",
@@ -1991,5 +1998,144 @@
     "passwordLogin": "Connexion par mot de passe",
     "passwordLoginHint": "Désactivée, seul l’administrateur du serveur utilise un mot de passe. Une panne du fournisseur ne bloque alors pas tout le monde.",
     "required": "Remplissez ce champ"
+  },
+  "setup": {
+    "admin": {
+      "title": "Premier administrateur",
+      "lead": "Vous avez ouvert le lien du journal du serveur. Ce compte gère le serveur, les autres personnes le rejoignent sur invitation.",
+      "action": "Créer l’administrateur"
+    },
+    "nolink": {
+      "title": "Il faut le lien du journal",
+      "lead": "Cette page ne fonctionne qu’avec le lien complet. Tant qu’il n’y a pas d’administrateur, le serveur l’écrit dans son journal. Cherchez la ligne avec /setup#token= et ouvrez l’adresse entière.",
+      "link": "Lien",
+      "admin": "Administrateur",
+      "where": "Lancez la commande dans le dossier qui contient compose.yaml."
+    },
+    "used": {
+      "title": "Il y a déjà un administrateur",
+      "lead": "Le lien du journal ne crée que le premier administrateur. Connectez-vous ou demandez-lui une invitation."
+    },
+    "next": {
+      "title": "À configurer ensuite",
+      "done": "{done} étapes sur {total} faites. Chacune peut être passée.",
+      "skip": "Passer",
+      "ready": "fait",
+      "open": "configurer",
+      "close": "fermer",
+      "noAccess": "Les premières étapes reviennent à l’administrateur du serveur"
+    },
+    "steps": {
+      "mail": {
+        "title": "E-mail",
+        "todo": "Sans lui, aucun e-mail ne part",
+        "done": "{host}, port {port}"
+      },
+      "address": {
+        "title": "Adresse"
+      },
+      "brand": {
+        "title": "Marque",
+        "todo": "Nom, logo et couleur",
+        "done": "{name}",
+        "withLogo": "{name}, logo ajouté"
+      },
+      "team": {
+        "title": "Équipe",
+        "todo": "Vous êtes seul pour l’instant",
+        "invited": {
+          "one": "Invitations : {count}",
+          "many": "Invitations : {count}",
+          "other": "Invitations : {count}"
+        },
+        "people": {
+          "one": "{count} personne",
+          "many": "{count} personnes",
+          "other": "{count} personnes"
+        }
+      },
+      "document": {
+        "title": "Premier document",
+        "todo": "Importez un PDF et envoyez-le",
+        "done": "Envoyé"
+      }
+    },
+    "address": {
+      "text": "Cette adresse figure dans les liens des e-mails.",
+      "insecure": "L’adresse n’est pas en https : la connexion au compte fonctionne, mais les échanges ne sont pas chiffrés.",
+      "how": "L’adresse est définie par GOSIGN_APP_URL dans le fichier .env. Pour la changer, modifiez le fichier et redémarrez le serveur.",
+      "right": "L’adresse est correcte"
+    },
+    "team": {
+      "noMail": "L’e-mail n’est pas configuré, l’invitation ne partira pas. Configurez d’abord l’e-mail."
+    },
+    "document": {
+      "text": "Placez les champs, ajoutez un signataire et envoyez. Pour que le document arrive au signataire par e-mail, configurez d’abord l’e-mail.",
+      "skip": "Passer et ouvrir les documents"
+    },
+    "server": {
+      "title": "État du serveur",
+      "ok": "Le serveur fonctionne",
+      "failed": "Impossible de vérifier le serveur.",
+      "notes": {
+        "one": "Serveur : {count} remarque",
+        "many": "Serveur : {count} remarques",
+        "other": "Serveur : {count} remarques"
+      }
+    },
+    "checks": {
+      "database": {
+        "name": "Base de données",
+        "ok": "Répond",
+        "unreachable": "Ne répond pas"
+      },
+      "redis": {
+        "name": "Redis",
+        "ok": "Répond",
+        "unreachable": "Ne répond pas"
+      },
+      "storage": {
+        "name": "Stockage",
+        "ok": "Fichier d’essai écrit",
+        "unwritable": "Impossible d’écrire un fichier",
+        "delete_failed": "Écrit, mais ne peut pas supprimer"
+      },
+      "worker": {
+        "name": "Worker",
+        "ok": "Fonctionne",
+        "unreachable": "Ne répond pas",
+        "delayed": "Les tâches attendent trop longtemps",
+        "queue_unreadable": "La file des tâches est illisible"
+      },
+      "smtp": {
+        "name": "E-mail",
+        "ok": "Le serveur de messagerie répond",
+        "not_configured": "Non configuré",
+        "unreachable": "Connexion au serveur de messagerie impossible",
+        "settings_unreadable": "Les réglages sont illisibles"
+      },
+      "signing_key": {
+        "name": "Clé de signature",
+        "ok": "Prête",
+        "expired": "Expirée",
+        "unreadable": "Illisible"
+      },
+      "address": {
+        "name": "Adresse",
+        "ok": "https",
+        "insecure": "Sans https"
+      },
+      "clock": {
+        "name": "Horloge",
+        "ok": "Concorde avec la base de données",
+        "skewed": "Diffère de la base de données",
+        "unreachable": "Comparaison impossible"
+      }
+    },
+    "registration": {
+      "open": "Tout le monde peut s’inscrire",
+      "openText": "Toute personne qui accède au serveur peut créer un compte. L’e-mail doit fonctionner : l’adresse est confirmée par un lien.",
+      "closedText": "Une nouvelle personne doit être invitée. Chaque utilisateur peut inviter dans sa propre organisation."
+    }
   }
 }

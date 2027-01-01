@@ -155,6 +155,7 @@ func TestRoutes_OtherRoles(t *testing.T) {
 // Lists without a name or an id of the organization. The one of the jobs is for all of them.
 var nameless = map[string]bool{
 	"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/settings/tsa": true, "/v1/server/settings/oidc": true, "/v1/server/jobs": true,
+	"/v1/server/status": true, "/v1/server/settings/registration": true,
 	"/v1/settings/signing-keys/{signing}/certificate": true,
 	"/v1/settings/documents":                          true, // only numbers
 }

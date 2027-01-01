@@ -126,6 +126,17 @@ func NewTestDBAt(t *testing.T, version int64) *pgxpool.Pool {
 	})
 }
 
+// OpenRegistration lets anybody sign up, which a server does not do by default.
+func OpenRegistration(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	_, err := pool.Exec(t.Context(), `
+		INSERT INTO setting (key, value, category) VALUES ('registration', '{"mode":"open"}', 'registration')`)
+	if err != nil {
+		t.Fatalf("open the registration: %v", err)
+	}
+}
+
 func newPool(t *testing.T, migrator pgtestdb.Migrator) *pgxpool.Pool {
 	t.Helper()
 	UseSecretKey(t)

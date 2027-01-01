@@ -103,6 +103,17 @@ func (k *Keys) Active(ctx context.Context, orgID string) (*Key, error) {
 	return openKey(saved)
 }
 
+// CanSeal tells why documents of the organization cannot be sealed, and makes no key: nil also if the
+// first document is to make one.
+func (k *Keys) CanSeal(ctx context.Context, orgID string) error {
+	saved, found, err := k.usable(ctx, k.queries(), orgID)
+	if err != nil || !found {
+		return err
+	}
+	_, err = openKey(saved)
+	return err
+}
+
 // usable returns the active key. It is not found if goSign has to make one.
 func (k *Keys) usable(ctx context.Context, q *queries.SigningKeyQueries, orgID string) (saved queries.SigningKey, found bool, err error) {
 	saved, err = q.ActiveKey(ctx, orgID)

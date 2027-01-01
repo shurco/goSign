@@ -10,6 +10,40 @@ Requests are rate limited, also those that need no login, see [Rate Limiting](#r
 
 ## JWT Authentication
 
+### First User
+
+A server without users writes a link `…/setup#token=…` into its log at every start. The page behind the link creates the first user. It needs the token of the link:
+
+```http
+POST /v1/auth/setup
+Content-Type: application/json
+
+{
+  "token": "the token of the link",
+  "email": "admin@example.com",
+  "password": "SecureP@ssw0rd123",
+  "first_name": "Ada",
+  "last_name": "Admin"
+}
+```
+
+This user administers the server and is verified at once, so a new server needs no email settings. A wrong token, and any token once the server has a user, answers `400` with `token_invalid`. The token comes from `GOSIGN_SECRET_KEY` and from the database, so it is the same at every start and on every replica. A token from the log of another database, or of one that was wiped, does not work. A browser does not send the part of an address after `#`, so no proxy can log the token.
+
+### Who Can Register
+
+Registration is closed: after the first user, a new person needs an [invitation](#invitations). A server administrator can let anybody register, and close it again:
+
+```http
+PUT /v1/server/settings/registration
+Content-Type: application/json
+
+{"mode": "open"}
+```
+
+`mode` is `invite`, the default, or `open`. `GET` on the same address returns it. In the web app it is under Settings, Registration. While it is `open`, `GET /v1/auth/methods` has `"registration": true` and the sign-in page offers to create an account. The setting does not change who [signs in through a provider](OIDC.md).
+
+Closed registration does not mean that a server administrator approves every account. Every user owns a personal organization and can invite people to it, and an invited person gets an account.
+
 ### User Registration
 
 ```http
@@ -35,9 +69,9 @@ Content-Type: application/json
 }
 ```
 
-The first user is verified at once and becomes the server administrator. After that, sign-up answers 503 until email is configured on the server.
+The optional field `invitation_token` is the token from the link of an [invitation](#invitations). If the invitation is for the same address, the email is verified at once and the user is in the organization, so email settings are not needed.
 
-The optional field `invitation_token` is the token from the link of an [invitation](#invitations). If the invitation is for the same address, the email is verified at once and the user is in the organization, so email settings are not needed. In any other case it is an ordinary sign-up. The answer has `data.invitation` with what became of it:
+In any other case the sign-up depends on [who can register](#who-can-register). With closed registration it answers `403`: `registration_closed` without a token, `invitation_invalid` or `invitation_email_mismatch` with one. With open registration it is an ordinary sign-up, which answers `503` until email is configured, and `data.invitation` of the answer says what became of the token:
 
 | Value | Meaning |
 | --- | --- |
@@ -362,6 +396,7 @@ The part begins after the last item of the one before, so what is added to a lis
 | `POST /v1/auth/signin` | client | 20 a minute |
 | `POST /v1/auth/2fa/challenge` | client | 20 a minute |
 | `POST /v1/auth/signup` | client | 20 a minute |
+| `POST /v1/auth/setup` | client | 20 a minute |
 | `GET /v1/auth/oidc/login`, `/callback` and `POST /v1/auth/oidc/exchange`, each | client | 20 a minute |
 | `GET /v1/auth/methods` | client | 60 a minute |
 | `POST /v1/auth/refresh` | user of the token in the cookie, or client if the token is not valid | 60 a minute |
@@ -381,7 +416,7 @@ The part begins after the last item of the one before, so what is added to a lis
 
 The last two rows count every group of routes apart: `/v1/templates` has its own 100 requests, `/v1/documents` too. The same holds for `/v1/settings` and `/v1/server/settings`.
 
-A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client. With `compose.yaml`, visitors who come to nginx directly over IPv6 can all have the address `10.21.0.1`: they share the limits of one client, and ten wrong passwords of one of them block that account for the others for 15 minutes.
+A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client. With `compose.yaml`, visitors who come to Caddy over IPv6 can all have the address `10.21.0.1`: they share the limits of one client, and ten wrong passwords of one of them block that account for the others for 15 minutes.
 
 A successful sign-in clears the failures of the first row. A password reset clears both counters of failed sign-ins. After 50 failures the account still accepts sign-ins from the clients of its last two sign-ins since the last password reset.
 
@@ -499,7 +534,7 @@ The column "API key" says what a key can do at all: it also needs a role that ha
 
 `GET /v1/users/me` lists in `permissions` what the user may do in the current organization, for example `document.write` or `member.manage`. The list of a server administrator also has `server.manage`. The web app shows only what is in the list.
 
-The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
+The addresses and answers that changed with organizations are listed in the upgrade notes under [Accounts became organizations](UPGRADE.md#accounts-became-organizations).
 
 ### For Developers
 - Protect a route with `authz.Require(action)` after `middleware.Protected()`
@@ -595,6 +630,8 @@ This needs no login, because the link may be opened in another browser. All sess
 | `password_too_common` | Sign-up, password reset, change of the password |
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
+| `setup_required` | Sign-up on a server without users: [the first user](#first-user) comes with the setup link |
+| `registration_closed` | Sign-up without an invitation where [registration is closed](#who-can-register) |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
 | `file_not_ready` | Finished PDF: the worker is making it, somebody still has to sign, or the document was declined, expired or voided. The message tells which |
 | `seal_failed` | Finished PDF: the worker has given up. The journal has the [reason](#the-finished-pdf), and `POST /v1/documents/:id/seal` starts the work again |
@@ -612,7 +649,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `already_member` | Invitation of a person who is in the organization |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 | `invitation_email_mismatch` | The invitation is for another address |
-| `token_invalid` | Refresh, email verification, change of the email address, password reset |
+| `token_invalid` | Refresh, email verification, change of the email address, password reset, [setup](#first-user) |
 | `current_password_invalid` | Change of the password or the email address, 2FA |
 | `password_not_set` | Change of the password or the email address, 2FA: the account has no password yet |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
@@ -675,6 +712,21 @@ goSign replaces its own key after 10 years without asking. It does not do so for
 ```
 
 `PUT` replaces the whole setting. An empty `url` removes the service and its password. `username` and `password` are for a service that needs them. `GET` returns `has_password` in the place of the password. If `password` is missing, the saved one stays, but only for the same address and user name.
+
+## Server Status
+
+`GET /v1/server/status` is for the administrator of the server. `data` has one object for each check, with `status` (`ok`, `warning` or `error`) and, unless it is `ok`, a `code`. `app_url` is `GOSIGN_APP_URL`. The answer has no secrets and no words of other servers; the server log has them.
+
+| Check | What it does | Codes |
+| --- | --- | --- |
+| `database` | Reads the time of PostgreSQL | `unreachable` |
+| `redis` | Pings Redis | `unreachable` |
+| `storage` | Writes, reads and deletes a small file in the storage of new files | `unwritable`, `delete_failed` (warning) |
+| `worker` | Asks the worker, and looks for jobs that wait too long | `unreachable`, `delayed` (warning), `queue_unreadable` |
+| `smtp` | Connects and signs in to the mail server, and sends nothing | `not_configured` (warning), `settings_unreadable`, `unreachable` |
+| `signing_key` | Reads the active key of your organization; without one the first document makes it | `expired`, `unreadable` |
+| `address` | Looks at `GOSIGN_APP_URL` | `insecure` (warning): plain `http` |
+| `clock` | Compares the clocks of the server and of PostgreSQL | `skewed` (warning): more than 5 seconds apart, or `unreachable` |
 
 ## Journal of a Document
 
@@ -756,7 +808,7 @@ A server administrator can set up one OpenID Connect provider, see [OIDC.md](OID
 
 | Route | What it does |
 | --- | --- |
-| `GET /v1/auth/methods` | `password`: whether everybody may sign in with a password. `oidc.label`: the name of the provider, absent without one |
+| `GET /v1/auth/methods` | `password`: whether everybody may sign in with a password. `oidc.label`: the name of the provider, absent without one. `registration`: true while anybody can register, absent while it takes an invitation |
 | `GET /v1/auth/oidc/login` | Sends the browser to the provider and sets the cookie `gosign_oidc`. With `?confirm=1` a signed-in person proves again who they are |
 | `GET /v1/auth/oidc/callback` | Where the provider sends the browser back. It redirects to `/auth/callback#code=…` in the web app, or to `/auth/callback#error=…&request=…` |
 | `POST /v1/auth/oidc/exchange` | `code` from the fragment. It answers like a sign-in, or with a challenge when two-factor authentication is on |

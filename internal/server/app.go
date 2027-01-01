@@ -64,7 +64,8 @@ func newApp(d deps) *fiber.App {
 	})
 
 	middleware.Fiber(app, logging.Log, d.cfg)
-	routes.SiteRoutes(app, public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool)))
+	health := public.NewHealthHandler(d.worker, queries.NewJobQueries(d.pool))
+	routes.SiteRoutes(app, health)
 
 	documentQueries := &queries.DocumentQueries{Pool: d.pool}
 	signingService := signing.New(d.pool, signing.Options{AppURL: d.cfg.AppURL, Files: d.files})
@@ -98,6 +99,7 @@ func newApp(d deps) *fiber.App {
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		WebhookLog:     api.NewWebhookLogHandler(d.pool, len(d.cfg.AllowedPrivateNets) > 0),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
+		Status:         public.NewStatusHandler(health, d.files, signingKeys, d.cfg.AppURL),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		SigningKeys:    api.NewSigningKeyHandler(signingKeys),

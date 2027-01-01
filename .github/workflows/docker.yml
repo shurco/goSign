@@ -1,51 +1,66 @@
 name: docker
 
+# The image is published for a version tag only, and only after the tests have passed.
 on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write # needed to push images to ghcr.io
 
 jobs:
-  build-push:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  install:
+    uses: ./.github/workflows/install.yml
+
+  publish:
+    needs: [test, install]
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: gosign-server
-            dockerfile: docker/Dockerfile.server
-          - image: gosign-worker
-            dockerfile: docker/Dockerfile.worker
-          - image: gosign-migrate
-            dockerfile: docker/Dockerfile.migrate
+    permissions:
+      contents: read
+      packages: write # to push the image to ghcr.io
+      id-token: write # to sign the attestation
+      attestations: write
     steps:
       - uses: actions/checkout@v6
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-qemu-action@v4 # for `apk add` of the arm64 image
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # A tag v1.2.3 gives the image tags 1.2.3 and latest; a pre-release such as v1.0.0-rc.1
+      # gives 1.0.0-rc.1 alone.
       - uses: docker/metadata-action@v6
         id: meta
         with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=raw,value=latest
+          images: ghcr.io/${{ github.repository_owner }}/gosign
+          tags: type=semver,pattern={{version}}
+      - run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+        id: build
       - uses: docker/build-push-action@v7
+        id: push
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            GIT_COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.build.outputs.date }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/gosign
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

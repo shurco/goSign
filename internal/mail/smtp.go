@@ -157,26 +157,61 @@ func (c SMTPConfig) Send(ctx context.Context, m Message) error {
 
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
-	conn, err := netguard.DialContext(netguard.Internal)(ctx, "tcp", net.JoinHostPort(c.Host, strconv.Itoa(c.Port)))
+	conn, client, release, err := c.connect(ctx)
 	if err != nil {
-		return c.failure(ctx, StageConnect, err)
+		return err
 	}
-	defer func() { _ = conn.Close() }()
-	// The SMTP client knows no context. A closed connection ends its work at every step.
-	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
-
-	client, stage, err := c.open(ctx, conn)
-	if err != nil {
-		return c.failure(ctx, stage, err)
-	}
+	defer release()
 	if err := transmit(client, msg); err != nil {
 		return c.failure(ctx, StageSend, err)
 	}
 
 	// The message is delivered, whatever the server answers now.
+	quit(conn, client)
+	return nil
+}
+
+// reach is Send without a message.
+func (c SMTPConfig) reach(ctx context.Context) error {
+	if err := c.Validate(); err != nil {
+		return &Error{Stage: StageSettings, Answer: err.Error(), err: err}
+	}
+	conn, client, release, err := c.connect(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	quit(conn, client)
+	return nil
+}
+
+// connect dials the server and makes the connection ready for a message. The context ends every step.
+// release closes the connection; it is nil with an error, which is an *Error.
+func (c SMTPConfig) connect(ctx context.Context) (conn net.Conn, client *smtp.Client, release func(), err error) {
+	conn, err = netguard.DialContext(netguard.Internal)(ctx, "tcp", net.JoinHostPort(c.Host, strconv.Itoa(c.Port)))
+	if err != nil {
+		return nil, nil, nil, c.failure(ctx, StageConnect, err)
+	}
+	// The SMTP client knows no context. A closed connection ends its work at every step.
+	// The closures take their own variable: a failing return sets conn to nil while they may run.
+	raw := conn
+	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
+	release = func() {
+		stop()
+		_ = raw.Close()
+	}
+	client, stage, err := c.open(ctx, conn)
+	if err != nil {
+		failure := c.failure(ctx, stage, err)
+		release()
+		return nil, nil, nil, failure
+	}
+	return conn, client, release, nil
+}
+
+func quit(conn net.Conn, client *smtp.Client) {
 	_ = conn.SetDeadline(time.Now().Add(quitTimeout))
 	_ = client.Quit()
-	return nil
 }
 
 func (c SMTPConfig) compose(m Message) (*gomail.Msg, error) {

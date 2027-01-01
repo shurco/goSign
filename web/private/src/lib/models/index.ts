@@ -221,6 +221,7 @@ export interface RecoveryCodes {
 export interface AuthMethods {
   password: boolean; // false: only the administrator of the server
   oidc?: AuthProvider; // absent without a provider
+  registration?: boolean; // true: anybody can sign up; absent: it takes an invitation
 }
 /**
  * AuthProvider is the provider of the sign-in, as the sign-in page names it.

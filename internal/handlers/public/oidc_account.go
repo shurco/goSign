@@ -73,8 +73,12 @@ func newOIDCUser(ctx context.Context, settings oidc.Settings, identity oidc.Iden
 		if !invited {
 			return nil, errOIDCInvitationRequired
 		}
+		user.NeedsInvitation = true
 	}
 	created, err := queries.DB.CreateIdentityUser(ctx, user)
+	if errors.Is(err, queries.ErrInvitationInvalid) {
+		return nil, errOIDCInvitationRequired // revoked since the check above
+	}
 	if err == nil {
 		logging.Log.Info().Str("user_id", created.ID).Msg("Account created by the sign-in provider")
 	}

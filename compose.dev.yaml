@@ -37,14 +37,13 @@ services:
     container_name: service.postgres
     restart: "no"
     ports:
-      - 5452:5432
+      - 127.0.0.1:5452:5432
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-goSign}
       POSTGRES_DB: ${POSTGRES_DB:-goSign}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgresPassword}
+      TZ: ${TZ:-UTC}
     volumes:
-      - /etc/localtime:/etc/localtime:ro
-      - /etc/timezone:/etc/timezone:ro
       - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-goSign}"]
@@ -62,7 +61,7 @@ services:
     container_name: service.redis
     restart: "no"
     ports:
-      - 6379:6379
+      - 127.0.0.1:6379:6379
     volumes:
       - redis_data:/data
     command: redis-server --requirepass "${REDIS_PASSWORD:-redisPassword}"
@@ -77,8 +76,8 @@ services:
     container_name: service.mailpit
     restart: "no"
     ports:
-      - 1025:1025
-      - 8025:8025
+      - 127.0.0.1:1025:1025
+      - 127.0.0.1:8025:8025
     deploy:
       resources: *res-xsmall
     networks:
