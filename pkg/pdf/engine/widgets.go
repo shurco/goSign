@@ -89,39 +89,60 @@ func (d *Doc) Widgets() ([]Widget, error) {
 type widgetReader struct {
 	*form
 	widgets []Widget
+	count   int // of maxWidgets
 	left    int // of maxWidgetText
 }
 
-// readPage reads the widgets of a page. PDFium tells what a button stands for only after the form has
-// heard that the page is loaded.
+// readPage reads the widgets of a page. PDFium finds the field of a widget by going through the names of the form,
+// so a question about a field costs as much as the form is large: every widget gets each question once.
 func (r *widgetReader) readPage(page int) error {
 	return r.onLoadedPage(page, func(loaded requests.Page) error {
-		// PDFium draws widgets when the form hears of the page. So the limits are counted first, on a reader
-		// of their own: a file over them is refused before anything is drawn.
-		ahead := widgetReader{form: r.form, left: r.left}
-		if err := ahead.readWidgets(loaded, page); err != nil {
+		// PDFium draws widgets when the form hears of the page. So their fields are read, and the limits counted,
+		// before that: a file over them is refused before anything is drawn.
+		ahead := map[int]Widget{} // by the place among the annotations
+		err := r.eachWidget(loaded, func(a annotation) error {
+			w, found, err := r.read(loaded, page, a)
+			if found {
+				ahead[a.index] = w
+			}
+			return err
+		})
+		if err != nil {
 			return err
 		}
 		if err := r.keepFromDrawing(loaded); err != nil {
 			return err
 		}
-		_, err := r.pdfium.FORM_OnAfterLoadPage(&requests.FORM_OnAfterLoadPage{Page: loaded, FormHandle: r.handle})
+		_, err = r.pdfium.FORM_OnAfterLoadPage(&requests.FORM_OnAfterLoadPage{Page: loaded, FormHandle: r.handle})
 		if err != nil {
 			return damaged("read the form", err)
 		}
 		defer func() {
 			_, _ = r.pdfium.FORM_OnBeforeClosePage(&requests.FORM_OnBeforeClosePage{Page: loaded, FormHandle: r.handle})
 		}()
-		return r.readWidgets(loaded, page)
+		return r.eachWidget(loaded, func(a annotation) (err error) {
+			w, found := ahead[a.index]
+			if !found { // a widget that the form does not list has a field only now
+				if w, found, err = r.read(loaded, page, a); err != nil || !found {
+					return err
+				}
+			}
+			if err := r.readLoaded(a, &w); err != nil {
+				return err
+			}
+			r.widgets = append(r.widgets, w)
+			return nil
+		})
 	})
 }
 
-func (r *widgetReader) readWidgets(loaded requests.Page, page int) error {
+// eachWidget visits the widgets of the page that a viewer shows.
+func (r *widgetReader) eachWidget(loaded requests.Page, visit func(annotation) error) error {
 	return r.eachAnnotation(loaded, func(a annotation) error {
 		if a.subtype != enums.FPDF_ANNOT_SUBTYPE_WIDGET || a.hidden() {
 			return nil
 		}
-		return r.read(loaded, page, a)
+		return visit(a)
 	})
 }
 
@@ -133,35 +154,37 @@ func (r *widgetReader) text(s string) (string, error) {
 	return s, nil
 }
 
-func (r *widgetReader) read(loaded requests.Page, page int, a annotation) error {
+// read reads the field of a widget. It is false for a widget of no field and for one outside its page.
+func (r *widgetReader) read(loaded requests.Page, page int, a annotation) (Widget, bool, error) {
+	var none Widget
 	kind, err := r.pdfium.FPDFAnnot_GetFormFieldType(&requests.FPDFAnnot_GetFormFieldType{FormHandle: r.handle, Annotation: a.ref})
 	if err != nil {
-		return err
+		return none, false, err
 	}
 	w := Widget{Annot: Annot{Page: page, Index: a.index}, Type: widgetTypes[kind.FormFieldType]}
 	if w.Type == 0 {
-		return nil
+		return none, false, nil
 	}
 	found, err := r.pdfium.FPDFAnnot_GetRect(&requests.FPDFAnnot_GetRect{Annotation: a.ref})
 	if err != nil {
-		return err
+		return none, false, err
 	}
 	box, err := r.visibleBox(loaded, found.Rect)
 	if err != nil || box.W <= 0 || box.H <= 0 {
-		return err
+		return none, false, err
 	}
 	w.Box = box
-	if len(r.widgets) >= maxWidgets {
-		return ErrTooManyFields
+	if r.count >= maxWidgets {
+		return none, false, ErrTooManyFields
 	}
+	r.count++
 	if err := r.describe(a, &w); err != nil {
-		return err
+		return none, false, err
 	}
 	if err := r.answer(a, &w); err != nil {
-		return err
+		return none, false, err
 	}
-	r.widgets = append(r.widgets, w)
-	return nil
+	return w, true, nil
 }
 
 // describe reads the names and the flags of the field of the widget.
@@ -199,8 +222,23 @@ func (r *widgetReader) describe(a annotation, w *Widget) error {
 	return nil
 }
 
-// answer reads what the widget holds.
-func (r *widgetReader) answer(a annotation, w *Widget) error {
+// answer reads the value of a text or a list.
+func (r *widgetReader) answer(a annotation, w *Widget) (err error) {
+	switch w.Type {
+	case WidgetText, WidgetCombo, WidgetList:
+		if w.Value, err = r.text(r.value(a, true)); err != nil {
+			return err
+		}
+		if w.Type != WidgetText {
+			return r.choices(a, w)
+		}
+	}
+	return nil
+}
+
+// readLoaded reads what is true only after the form has heard of the page: PDFium then tells what a button
+// stands for, and has set its state and drawn its appearance if the file asks for that.
+func (r *widgetReader) readLoaded(a annotation, w *Widget) (err error) {
 	switch w.Type {
 	case WidgetCheckbox, WidgetRadio:
 		state := r.value(a, false)
@@ -211,24 +249,13 @@ func (r *widgetReader) answer(a annotation, w *Widget) error {
 		}
 		w.Export, err = r.text(state)
 		return err
-	case WidgetText, WidgetCombo, WidgetList:
-		value, err := r.text(r.value(a, true))
-		if err != nil {
-			return err
-		}
-		w.Value = value
-		if w.Type != WidgetText {
-			if err := r.choices(a, w); err != nil {
-				return err
-			}
-		}
+	case WidgetText, WidgetCombo:
 		// A list box draws its choices, which says nothing about a value.
-		if value == "" && w.Type != WidgetList {
+		if w.Value == "" {
 			w.Drawn, err = r.drawn(a, true)
-			return err
 		}
 	}
-	return nil
+	return err
 }
 
 func (r *widgetReader) choices(a annotation, w *Widget) error {
