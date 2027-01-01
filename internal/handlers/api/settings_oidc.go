@@ -108,8 +108,14 @@ func (h *SettingsHandler) UpdateOIDC(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if req.OrganizationID != "" && req.OrganizationID != saved.OrganizationID {
-		if err := checkOwnOrganization(c, req.OrganizationID); err != nil {
+	// Who enters an organization by signing in is for one who manages it to decide: also when only the
+	// domains or the role change, and for administrators only its owner.
+	entry := req.AutoCreate && (!saved.AutoCreate || req.Issuer != saved.Issuer || req.OrganizationID != saved.OrganizationID ||
+		req.DefaultRole != string(saved.DefaultRole) || req.TrustEmail != saved.TrustEmail ||
+		!slices.Equal(req.AllowedDomains, saved.AllowedDomains))
+	if req.OrganizationID != "" && (entry || req.OrganizationID != saved.OrganizationID) {
+		ownerOnly := entry && req.DefaultRole == string(models.OrganizationRoleAdmin)
+		if err := checkOwnOrganization(c, req.OrganizationID, ownerOnly); err != nil {
 			return err
 		}
 	}
@@ -162,17 +168,19 @@ func (h *SettingsHandler) checkPasswordOff(c fiber.Ctx, req UpdateOIDCRequest) e
 
 // checkOwnOrganization answers 404 for an organization that the administrator does not manage: new
 // people enter it, and the administrator of the server does not decide about other organizations.
-func checkOwnOrganization(c fiber.Ctx, orgID string) error {
+// With ownerOnly, an administrator of the organization gets 403.
+func checkOwnOrganization(c fiber.Ctx, orgID string, ownerOnly bool) error {
 	p := authz.From(c)
 	own, err := queries.NewOrganizationQueries(queries.DB.Pool).GetUserOrganizations(c.Context(), p.OrgID, p.UserID)
 	if err != nil {
 		return err
 	}
-	manages := slices.ContainsFunc(own, func(o models.UserOrganization) bool {
-		return o.ID == orgID && (o.Role == models.OrganizationRoleOwner || o.Role == models.OrganizationRoleAdmin)
-	})
-	if !manages {
+	i := slices.IndexFunc(own, func(o models.UserOrganization) bool { return o.ID == orgID })
+	switch {
+	case i < 0 || own[i].Role != models.OrganizationRoleOwner && own[i].Role != models.OrganizationRoleAdmin:
 		return fiber.NewError(fiber.StatusNotFound, "Organization not found")
+	case ownerOnly && own[i].Role != models.OrganizationRoleOwner:
+		return fiber.NewError(fiber.StatusForbidden, "Only the owner of the organization can let administrators in")
 	}
 	return nil
 }
