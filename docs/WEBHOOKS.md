@@ -227,6 +227,23 @@ done
 
 Create one. goSign makes the secret and shows it in this answer only. To try it with a receiver on the same machine, start the server and the worker with `GOSIGN_ALLOWED_PRIVATE_NETS=127.0.0.1`.
 
+In the compose stack of the [Quick start](../README.md#quick-start-with-docker), `127.0.0.1` is the worker's own container, so a webhook to it is saved but not delivered. Use `host.docker.internal` instead:
+
+1. On Linux Docker Engine, first give the worker that name in `compose.override.yaml` and run `docker compose up -d`. Docker Desktop and OrbStack have it already.
+
+   ```yaml
+   services:
+     worker:
+       extra_hosts:
+         - "host.docker.internal:host-gateway"
+   ```
+
+2. Run `docker compose exec worker getent hosts host.docker.internal`. It prints the address behind the name.
+3. Put that address into `.env` as `GOSIGN_ALLOWED_PRIVATE_NETS`, then run `docker compose up -d` and `docker compose restart nginx`.
+4. Run `export RECEIVER_URL=http://host.docker.internal:9000/` before the blocks below.
+
+On Linux a container cannot reach a receiver that listens on `127.0.0.1` only, as the ones above do. Make it listen on the address from step 2.
+
 ```bash
 WEBHOOK=$(curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks" \
   -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
@@ -252,7 +269,7 @@ echo "$DELIVERY" | jq '.data | {state, attempts: [.attempts[] | {status, error}]
 test "$(echo "$DELIVERY" | jq -r .data.state)" = delivered
 ```
 
-`payload` of a delivery is the body as it was sent, and `attempts` has the code, the time and the first 1 KB of the answer of the last ten tries. If the server may send webhooks into an internal network (`GOSIGN_ALLOWED_PRIVATE_NETS` is set), answers are not kept. The log is kept for 30 days.
+`payload` of a delivery is the body as it was sent, and `attempts` has the code, the time and the first 1 KB of the answer of the last ten tries. The list of deliveries has neither: read one delivery for them. If the server may send webhooks into an internal network (`GOSIGN_ALLOWED_PRIVATE_NETS` is set), answers are not kept. The log is kept for 30 days.
 
 Change the secret without losing events: for 24 hours each delivery carries both signatures. The receiver still has the old secret here, and the delivery passes.
 
