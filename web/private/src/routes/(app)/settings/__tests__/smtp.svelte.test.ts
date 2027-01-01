@@ -67,6 +67,14 @@ it("never shows the saved password and leaves it alone", async () => {
   expect(api.apiPut).toHaveBeenCalledExactlyOnceWith("/server/settings/email", { provider: "smtp", ...body });
 });
 
+it("reads the profile again, which says whether email can be sent", async () => {
+  await open();
+  await save();
+  await settle();
+
+  expect(api.apiGet).toHaveBeenCalledWith("/users/me");
+});
+
 it("sends a new password and empties the field", async () => {
   await open();
   type("password", "new-password");

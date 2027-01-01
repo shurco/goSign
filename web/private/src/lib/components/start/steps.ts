@@ -82,9 +82,10 @@ const done = (key: string, params?: Record<string, unknown>): StepState => ({
 });
 const todo = (key: string): StepState => ({ done: false, text: t(key) });
 
-const READ: { [Id in StepId]: (facts: any) => StepState } = {
-  mail: ({ smtp_host, smtp_port, from_email }: Facts["mail"]) =>
-    smtp_host && from_email
+const READ: { [Id in StepId]: (facts: any, answers: Answers) => StepState } = {
+  // Done when the mail server answers the server, not when its fields are filled in
+  mail: ({ smtp_host, smtp_port }: Facts["mail"], { status }) =>
+    status?.smtp.status === "ok"
       ? done("setup.steps.mail.done", { host: smtp_host, port: smtp_port || "587" })
       : todo("setup.steps.mail.todo"),
   address: ({ app_url, address }: ServerStatus) => ({ done: address.status === "ok", text: app_url }),
@@ -109,5 +110,5 @@ export function stepState(id: StepId, answers: Answers): StepState {
   if (answer === undefined) {
     return { done: false, text: "" };
   }
-  return answer === null ? { done: false, text: t("prefs.loadFailed") } : READ[id](answer);
+  return answer === null ? { done: false, text: t("prefs.loadFailed") } : READ[id](answer, answers);
 }

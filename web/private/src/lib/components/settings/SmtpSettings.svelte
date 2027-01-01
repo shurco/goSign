@@ -4,6 +4,7 @@
   import { createDraft } from "@/components/settings/server/draft.svelte";
   import Result, { type Outcome } from "@/components/settings/server/Result.svelte";
   import ServerSettings from "@/components/settings/server/ServerSettings.svelte";
+  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import { ApiError, apiPost, apiPut } from "@/services/api";
   import { errorText } from "@/services/api-errors";
@@ -18,6 +19,8 @@
   }
 
   let { onsaved, actions }: Props = $props();
+
+  const currentUser = useCurrentUser();
 
   /** For the guard of the page: one on a page, for all of its forms */
   export function isDirty(): boolean {
@@ -88,7 +91,8 @@
     try {
       await apiPut("/server/settings/email", { provider, ...body() });
       toast(t("common.saved"));
-      await loader!.load();
+      // Whether a document can go by email comes with the profile, which was read before this save
+      await Promise.all([loader!.load(), currentUser.loadUserData()]);
       onsaved?.();
     } catch (error) {
       result = { ok: false, text: errorText(error) };

@@ -36,7 +36,7 @@ func TestSecrets_EncryptedAtRest(t *testing.T) {
 	admin := as(t, testutil.AdminUser, "")
 
 	for _, r := range []settingsRequest{
-		{http.MethodPut, "/v1/server/settings/email", `{"smtp_host":"mail.example","smtp_user":"u","smtp_pass":"hidden-smtp"}`},
+		{http.MethodPut, "/v1/server/settings/email", `{"smtp_host":"mail.example","smtp_user":"u","smtp_pass":"hidden-smtp","from_email":"sign@example.com"}`},
 		{http.MethodPut, "/v1/server/settings/sms", `{"twilio_auth_token":"hidden-sms"}`},
 		{http.MethodPut, "/v1/server/settings/storage", `{"provider":"s3","secret_access_key":"hidden-storage"}`},
 		{http.MethodPut, "/v1/server/settings/geolocation", `{"maxmind_license_key":"hidden-4242"}`},
