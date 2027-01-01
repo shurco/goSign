@@ -1,6 +1,6 @@
 <!-- The form of a new template, with a PDF file or without pages -->
 <script lang="ts">
-  import { keepImport, type ImportSummary } from "@/editor/import-note.svelte";
+  import { templateFromFile } from "@/editor/import-note.svelte";
   import { t } from "@/i18n/index.svelte";
   import type { Template } from "@/models";
   import { apiPost, apiPut } from "@/services/api";
@@ -10,7 +10,6 @@
   import Choice from "@/ui/Choice.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
   import { toastError } from "@/ui/toast.svelte";
-  import { alertUploadWarnings, pdfForm } from "@/utils/file";
   import NameInput from "./NameInput.svelte";
   import { categoryOptions } from "./view";
 
@@ -25,8 +24,6 @@
   }
 
   let { name = $bindable(), file = $bindable(), folder, onfile, onclose, oncreated }: Props = $props();
-
-  type Created = Template & { warnings?: string[]; import?: ImportSummary };
 
   let category = $state("");
   let busy = $state(false);
@@ -45,13 +42,9 @@
     busy = true;
     error = "";
     try {
-      const { data } = file
-        ? await apiPost<Created>("/templates/from-file", pdfForm(file, fields))
-        : await apiPost<Created>("/templates", { name: fields.name, category: category || null });
-      alertUploadWarnings(data.warnings);
-      if (file) {
-        keepImport(data.id, file, data.import);
-      }
+      const data = file
+        ? await templateFromFile(file, fields)
+        : (await apiPost<Template>("/templates", { name: fields.name, category: category || null })).data;
       if (folder) {
         // The template exists: if it cannot be moved, it stays in the root
         await apiPut(`/templates/${data.id}/move`, { folder_id: folder }).catch(toastError);

@@ -1,4 +1,7 @@
 // What the last upload of a file has given a template, for the band under the header of the editor.
+import type { Template } from "@/models";
+import { apiPost } from "@/services/api";
+import { alertUploadWarnings, pdfForm } from "@/utils/file";
 import { addPages } from "./commands/pages";
 import type { UploadedPages } from "./api";
 import type { Editor } from "./state.svelte";
@@ -51,6 +54,17 @@ const keyOf = (templateId: string, file: File) => `${templateId}/${file.size}/${
 /** For a screen that has made a template of a file, before its editor opens. */
 export function keepImport(templateId: string, file: File, summary: ImportSummary | undefined): void {
   made.set(templateId, { summary, key: keyOf(templateId, file) });
+}
+
+/** Makes a template of a PDF file, tells what the file has lost and keeps what it has given for the editor. */
+export async function templateFromFile(file: File, fields: Record<string, string>): Promise<Template> {
+  const { data } = await apiPost<Template & { warnings?: string[]; import?: ImportSummary }>(
+    "/templates/from-file",
+    pdfForm(file, fields)
+  );
+  alertUploadWarnings(data.warnings);
+  keepImport(data.id, file, data.import);
+  return data;
 }
 
 export function createImportNote(templateId: string, editor: Editor) {

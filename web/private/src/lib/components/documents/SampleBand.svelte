@@ -4,12 +4,9 @@
 -->
 <script module lang="ts">
   import { goto } from "$app/navigation";
-  import { keepImport, type ImportSummary } from "@/editor/import-note.svelte";
+  import { templateFromFile } from "@/editor/import-note.svelte";
   import { t } from "@/i18n/index.svelte";
-  import { apiPost } from "@/services/api";
-  import type { Template } from "@/models";
   import { toastError } from "@/ui/toast.svelte";
-  import { alertUploadWarnings, pdfForm } from "@/utils/file";
 
   const NAME_LIMIT = 255;
 
@@ -28,13 +25,7 @@
         }
         busy = from;
         try {
-          const sent = await file();
-          const { data } = await apiPost<Template & { warnings?: string[]; import?: ImportSummary }>(
-            "/templates/from-file",
-            pdfForm(sent, { name: name.slice(0, NAME_LIMIT) })
-          );
-          alertUploadWarnings(data.warnings);
-          keepImport(data.id, sent, data.import);
+          const data = await templateFromFile(await file(), { name: name.slice(0, NAME_LIMIT) });
           await goto(`/templates/${data.id}/edit`);
         } catch (error) {
           console.error("Failed to create a template:", error);
