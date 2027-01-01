@@ -46,13 +46,13 @@ type UserOrganization struct {
 
 // CreateOrganization represents a new organization
 type CreateOrganization struct {
-	Name        string `json:"name" validate:"required,max=100"`
+	Name        string `json:"name" validate:"required,max=100,plain_name"`
 	Description string `json:"description" validate:"max=500"`
 }
 
 // UpdateOrganization represents a change of an organization: a missing field stays as it is
 type UpdateOrganization struct {
-	Name        *string `json:"name" validate:"omitempty,min=1,max=100"`
+	Name        *string `json:"name" validate:"omitempty,min=1,max=100,plain_name"`
 	Description *string `json:"description" validate:"omitempty,max=500"`
 	Locale      *string `json:"locale" validate:"omitempty,oneof=en ru es fr de it pt"`
 }

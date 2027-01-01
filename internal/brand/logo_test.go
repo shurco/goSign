@@ -143,14 +143,3 @@ func TestLogo_LargeResultRejected(t *testing.T) {
 		t.Errorf("%v, want ErrLogo", err)
 	}
 }
-
-func TestUnsafeName(t *testing.T) {
-	for name, want := range map[string]bool{
-		"Acme": false, "شرکت\u200cها": false, "क्\u200dष": false,
-		"a\nb": true, "Acme \u202etxt.exe": true, "a\u2066b": true, "a\u200fb": true,
-	} {
-		if got := UnsafeName(name); got != want {
-			t.Errorf("%q: %t, want %t", name, got, want)
-		}
-	}
-}

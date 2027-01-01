@@ -52,7 +52,7 @@ type ProfileOrganization struct {
 
 // UpdateProfile represents a change of the own profile: a missing field stays as it is
 type UpdateProfile struct {
-	FirstName *string `json:"first_name" validate:"omitempty,min=1,max=100"`
-	LastName  *string `json:"last_name" validate:"omitempty,min=1,max=100"`
+	FirstName *string `json:"first_name" validate:"omitempty,min=1,max=100,plain_name"`
+	LastName  *string `json:"last_name" validate:"omitempty,min=1,max=100,plain_name"`
 	Locale    *string `json:"locale" validate:"omitempty,oneof=en ru es fr de it pt"`
 }

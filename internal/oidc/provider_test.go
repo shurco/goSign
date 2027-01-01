@@ -41,3 +41,10 @@ func TestDiscover_ShowsNothingOfTheAnswer(t *testing.T) {
 		t.Errorf("a redirect to another network: %v, want the refusal", err)
 	}
 }
+
+// A provider is not asked about the name it sends, so what a name may not have is left out.
+func TestName(t *testing.T) {
+	if got := name(" Ann\x00 \u202eeeL\r\n "); got != "Ann eeL" {
+		t.Errorf("name = %q", got)
+	}
+}

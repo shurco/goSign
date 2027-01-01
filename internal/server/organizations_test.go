@@ -299,3 +299,15 @@ func TestDeleteOrg_Personal(t *testing.T) {
 		t.Error("the personal organization was changed")
 	}
 }
+
+// The name of an organization reaches signers and mail: no character that disguises it.
+func TestOrganization_DisguisedName(t *testing.T) {
+	app := newAccessApp(t)
+	owner := as(t, testutil.User1, "")
+	const evil = `{"name":"Acme \u202etxt"}`
+
+	assertAnswer(t, "create", app.send(t, owner, http.MethodPost, "/v1/organizations", evil), http.StatusBadRequest, "validation_failed")
+	assertAnswer(t, "change", app.send(t, owner, http.MethodPut, "/v1/organizations/"+testutil.User1.OrganizationID, evil), http.StatusBadRequest, "validation_failed")
+	assertAnswer(t, "sign-up", app.send(t, auth{}, http.MethodPost, "/v1/auth/signup",
+		`{"email":"new@example.com","password":"a long enough password","first_name":"Ann \u2066","last_name":"Lee"}`), http.StatusBadRequest, "validation_failed")
+}

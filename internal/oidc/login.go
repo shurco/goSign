@@ -10,6 +10,8 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 // freshLogin is how old the sign-in at the provider may be when a person confirms who they are.
@@ -134,8 +136,15 @@ func address(email string) string {
 	return strings.ToLower(email)
 }
 
-// name cuts a name to what the profile takes.
+// name cuts a name to what the profile takes: at most 100 characters, and none that a name may not
+// have.
 func name(text string) string {
-	runes := []rune(strings.TrimSpace(strings.ReplaceAll(text, "\x00", "")))
+	text = strings.Map(func(r rune) rune {
+		if webutil.UnsafeName(string(r)) {
+			return -1
+		}
+		return r
+	}, text)
+	runes := []rune(strings.TrimSpace(text))
 	return string(runes[:min(len(runes), 100)])
 }
