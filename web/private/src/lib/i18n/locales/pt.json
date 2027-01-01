@@ -322,7 +322,6 @@
       "exports": "Exportação"
     },
     "noAccess": "Sem acesso",
-    "noAccessText": "Sua função não abre esta seção.",
     "retry": "Tentar de novo",
     "loadFailed": "Não foi possível carregar.",
     "signOut": "Sair da conta",
@@ -1813,6 +1812,21 @@
       "many": "{count} de arquivos prontos",
       "other": "{count} arquivos prontos"
     }
+  },
+  "access": {
+    "askManager": "Peça acesso a um proprietário ou administrador de {organization}.",
+    "askServerAdmin": "Peça acesso ao administrador deste servidor.",
+    "makeOwner": "Tornar proprietário",
+    "makeOwnerName": "Tornar {name} proprietário",
+    "transferTitle": "Tornar {name} proprietário?",
+    "transferText": "{name} passa a ser proprietário da organização e você passa a ser administrador. Só um proprietário pode devolver a propriedade a você.",
+    "transfer": "Transferir a propriedade",
+    "transferred": "{name} agora é proprietário",
+    "removeTitle": "Remover {name}?",
+    "documentsStay": "Os documentos e modelos dessa pessoa ficam na organização.",
+    "keysStay": "As chaves de API continuam funcionando. Se {name} conhece alguma destas, desative ou exclua:",
+    "keysUnknown": "Não foi possível carregar as chaves de API. Confira nas configurações.",
+    "sentTo": "Convites enviados para: {emails}"
   },
   "brand": {
     "nameHint": "Vazio: o nome da organização.",

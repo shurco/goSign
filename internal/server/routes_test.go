@@ -185,6 +185,10 @@ func assertRights(t *testing.T, sender string) {
 			continue
 		}
 		app.useMail(t) // the settings of the server replace it
+		// The only owner of a stand cannot leave it: the guest becomes a second one.
+		if sender == "owner" && r.path == "/v1/members/leave" {
+			app.exec(t, stands[i].fill(t, `UPDATE organization_member SET role = 'owner' WHERE id = '{membership}'`, ""))
+		}
 		got, refusal := send(i), refusedByEnvironment[r.method+" "+r.path]
 		switch {
 		case refusal != "":

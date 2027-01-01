@@ -316,7 +316,6 @@
       "exports": "Export"
     },
     "noAccess": "Kein Zugriff",
-    "noAccessText": "Ihre Rolle öffnet diesen Bereich nicht.",
     "retry": "Erneut versuchen",
     "loadFailed": "Nicht geladen.",
     "signOut": "Vom Konto abmelden",
@@ -1786,6 +1785,21 @@
       "one": "{count} Archiv bereit",
       "other": "{count} Archive bereit"
     }
+  },
+  "access": {
+    "askManager": "Bitten Sie einen Eigentümer oder Administrator von {organization} um Zugriff.",
+    "askServerAdmin": "Bitten Sie den Administrator dieses Servers um Zugriff.",
+    "makeOwner": "Zum Eigentümer machen",
+    "makeOwnerName": "{name} zum Eigentümer machen",
+    "transferTitle": "{name} zum Eigentümer machen?",
+    "transferText": "{name} wird Eigentümer der Organisation und Sie werden Administrator. Nur ein Eigentümer kann Ihnen die Eigentümerschaft zurückgeben.",
+    "transfer": "Eigentümerschaft übertragen",
+    "transferred": "{name} ist jetzt Eigentümer",
+    "removeTitle": "{name} entfernen?",
+    "documentsStay": "Dokumente und Vorlagen dieser Person bleiben in der Organisation.",
+    "keysStay": "API-Schlüssel funktionieren weiter. Wenn {name} einen dieser Schlüssel kennt, schalten Sie ihn ab oder löschen Sie ihn:",
+    "keysUnknown": "Die API-Schlüssel konnten nicht geladen werden. Prüfen Sie sie in den Einstellungen.",
+    "sentTo": "Einladungen gesendet an: {emails}"
   },
   "brand": {
     "nameHint": "Leer: der Name der Organisation.",

@@ -4,6 +4,7 @@ import { ApiError } from "@/services/api";
 import { bar, dismiss } from "@/ui/toast.svelte";
 import Organizations from "../+page.svelte";
 import { button, click, close, open, send, settle, text, type } from "./screen";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const switchOrganization = vi.fn(async (_id: string) => true);
 const apiGet = vi.fn(async (path: string): Promise<unknown> => ({ data: answers[path] }));
@@ -47,7 +48,11 @@ describe("list", () => {
   beforeEach(() => {
     answers = {
       "/organizations": { organizations: [organization("home", false), organization("acme", true)] },
-      "/users/me": { user: { id: "ann" }, organization: { id: "acme", role: "admin" } }
+      "/users/me": {
+        user: { id: "ann" },
+        organization: { id: "acme", role: "admin" },
+        permissions: permissionsOf("admin")
+      }
     };
   });
 

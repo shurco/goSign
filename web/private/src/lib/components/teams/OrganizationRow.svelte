@@ -3,8 +3,8 @@
   import { d, t } from "@/i18n/index.svelte";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
+  import { can } from "@/utils/can";
   import OrganizationForm from "./OrganizationForm.svelte";
-  import { isManager } from "./rights";
   import type { UserOrganization } from "@/models";
 
   interface Props {
@@ -58,7 +58,7 @@
         <div class="actions">
           {#if organization.current}
             <Button kind="small" href={membersPage}>{t("teams.members")}</Button>
-            {#if isManager(organization.role)}
+            {#if can("org.update")}
               <Button kind="small" onclick={() => (editing = true)}>{t("common.edit")}</Button>
             {/if}
           {:else}

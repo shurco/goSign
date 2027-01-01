@@ -15,6 +15,7 @@
   import Choice from "@/ui/Choice.svelte";
   import FindLine from "@/ui/FindLine.svelte";
   import { toastError } from "@/ui/toast.svelte";
+  import { can } from "@/utils/can";
   import { myTurn, unopenedDays } from "@/utils/status";
 
   const GROUPS = ["all", "mine", "others", "draft", "archive"] as const;
@@ -135,9 +136,12 @@
   // An empty cabinet has no filters and no zeros
   const empty = $derived(list !== null && counts.all === 0);
 
+  const canWrite = $derived(can("document.write"));
+  const canImport = $derived(can("batch.write"));
+
   function tone(): Tone {
     if (empty) {
-      return currentUser.canCreate ? "yellow" : "lilac";
+      return canWrite ? "yellow" : "lilac";
     }
     return top.length ? (myTurn(top[0]) ? "red" : "yellow") : "plain";
   }
@@ -165,7 +169,7 @@
   {:else if empty}
     <!-- Which of the two it is depends on the role, which comes with the profile -->
     {#if currentUser.organization}
-      <EmptyCabinet canCreate={currentUser.canCreate} organization={currentUser.organization.name} />
+      <EmptyCabinet canCreate={canWrite} organization={currentUser.organization.name} />
     {:else}
       <p class="note">{t("common.loading")}</p>
     {/if}
@@ -207,12 +211,14 @@
     {/if}
   {/if}
 
-  {#if !empty || currentUser.canCreate}
+  {#if !empty || canImport}
     <p class="note links">
       {#if !empty}
         <a href="/documents/activity">{t("docs.activity")}</a>
       {/if}
-      <a href="/documents/import">{t("batches.title")}</a>
+      {#if canImport}
+        <a href="/documents/import">{t("batches.title")}</a>
+      {/if}
     </p>
   {/if}
 </div>

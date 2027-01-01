@@ -573,6 +573,10 @@ export interface Profile {
   organization: ProfileOrganization;
   server_admin: boolean;
   /**
+   * Permissions are the actions of the user in this organization, and server.manage of a server administrator.
+   */
+  permissions: string[];
+  /**
    * MailReady is false while the server cannot send emails: the sender passes the links on.
    */
   mail_ready: boolean;

@@ -1,9 +1,11 @@
 // The table of rights as the screens show it, by internal/authz/policy.go and canGiveRole of the server.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
+import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
+import type { OrganizationInvitation, OrganizationMember, Profile } from "@/models";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 import InvitationRow from "../InvitationRow.svelte";
 import MemberRow from "../MemberRow.svelte";
-import type { OrganizationInvitation, OrganizationMember } from "@/models";
 
 let component: ReturnType<typeof mount> | undefined;
 
@@ -18,12 +20,14 @@ afterEach(() => {
 const roles = () => [...document.querySelectorAll("option")].map((option) => option.value);
 const buttons = () => [...document.querySelectorAll("button")].map((button) => button.textContent!.trim());
 
+const signIn = (role: string): void => useCurrentUser().keep({ permissions: permissionsOf(role) } as Profile);
+
 function member(actor: string, role: string, own = false): void {
+  signIn(actor);
   component = mount(MemberRow, {
     target: document.body,
     props: {
       member: { id: "m1", user_id: "u1", role, email: "bob@x.test" } as OrganizationMember,
-      actor,
       own,
       onrole: async () => true,
       onremove: () => {}
@@ -77,11 +81,11 @@ describe("invitations", () => {
     ["owner", "member", ["Send again", "Revoke"]],
     ["owner", "admin", ["Send again", "Revoke"]]
   ])("a %s with the invitation of a %s gets %j", (actor, role, offered) => {
+    signIn(actor);
     component = mount(InvitationRow, {
       target: document.body,
       props: {
         invitation: { id: "i1", email: "new@x.test", role, expires_at: "2027-01-07" } as OrganizationInvitation,
-        actor,
         onresend: async () => {},
         onrevoke: () => {}
       }

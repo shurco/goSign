@@ -5,6 +5,7 @@ import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
 import { setLocale } from "@/i18n/index.svelte";
 import { dismiss, flush, undo } from "@/ui/toast.svelte";
 import Page from "../+page.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const address = vi.hoisted(() => ({ url: new URL("http://localhost/documents") }));
 const goto = vi.hoisted(() => vi.fn());
@@ -39,7 +40,9 @@ const list = (items: DocumentItem[]): { data: DocumentList } => ({
 /** Answers every question of the list with what `answer` gives for its address. */
 function serve(answer: (path: string) => { data: DocumentList } | Promise<{ data: DocumentList }>): void {
   apiGet.mockImplementation(async (path: string) =>
-    path === "/users/me" ? { data: { user: {}, organization: { role: "member" }, server_admin: false } } : answer(path)
+    path === "/users/me"
+      ? { data: { user: {}, organization: { role: "member" }, permissions: permissionsOf("member") } }
+      : answer(path)
   );
 }
 

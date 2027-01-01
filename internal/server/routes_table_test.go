@@ -15,8 +15,7 @@ type route struct {
 }
 
 // rights repeats the table in docs/API_AUTHENTICATION.md, so that a mistake in internal/authz/policy.go is seen.
-// authz.AdminManage has no route: it depends on the role in the body, see TestMembers_Rights. The route
-// of authz.OrgTransfer is not there yet.
+// authz.AdminManage has no route: it depends on the role in the body, see TestMembers_Rights.
 var rights = map[authz.Action]string{
 	authz.TemplateRead:       "viewer member admin owner key",
 	authz.DocumentRead:       "viewer member admin owner key",
@@ -63,7 +62,9 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/organizations/{organization}", authz.OrgDelete, ""},
 	{http.MethodGet, "/v1/members", authz.MemberRead, ""},
 	{http.MethodPut, "/v1/members/{membership}", authz.MemberManage, `{"role":"member"}`},
-	{http.MethodDelete, "/v1/members/{membership}", authz.MemberManage, ""}, // of somebody else: everyone may leave
+	{http.MethodDelete, "/v1/members/{membership}", authz.MemberManage, ""},
+	{http.MethodPost, "/v1/members/transfer", authz.OrgTransfer, `{"member_id":"{membership}"}`},
+	{http.MethodPost, "/v1/members/leave", authz.ProfileManage, ""},
 	{http.MethodGet, "/v1/members/invitations", authz.MemberManage, ""},
 	{http.MethodPost, "/v1/members/invitations", authz.MemberManage, `{"email":"user2@gosign.local","role":"member"}`},
 	{http.MethodDelete, "/v1/members/invitations/{invitation}", authz.MemberManage, ""},

@@ -5,7 +5,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
-  import { apiDelete } from "@/services/api";
+  import { apiDelete, apiPost } from "@/services/api";
   import { errorText } from "@/services/api-errors";
   import Button from "@/ui/Button.svelte";
   import Dialog from "@/ui/Dialog.svelte";
@@ -14,12 +14,12 @@
   interface Props {
     organizationId: string;
     name: string;
-    /** Own member id, absent if the reader may not leave: it is their personal organization */
-    memberId?: string;
+    /** False for the personal organization of the reader */
+    leavable: boolean;
     deletable: boolean;
   }
 
-  let { organizationId, name, memberId, deletable }: Props = $props();
+  let { organizationId, name, leavable, deletable }: Props = $props();
 
   let asked = $state<"leave" | "delete">("leave");
   let open = $state(false);
@@ -35,7 +35,7 @@
     error = "";
     await flush();
     try {
-      await apiDelete(asked === "leave" ? `/members/${memberId}` : `/organizations/${organizationId}`);
+      await (asked === "leave" ? apiPost("/members/leave") : apiDelete(`/organizations/${organizationId}`));
     } catch (failure) {
       console.error("Failed to quit the organization:", failure);
       error = errorText(failure);
@@ -46,9 +46,9 @@
   }
 </script>
 
-{#if memberId || deletable}
+{#if leavable || deletable}
   <div class="quit">
-    {#if memberId}
+    {#if leavable}
       <Button kind="small" onclick={() => ask("leave")}>{t("teams.leave")}</Button>
     {/if}
     {#if deletable}

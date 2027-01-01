@@ -4,10 +4,10 @@
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import { deferred, toastError } from "@/ui/toast.svelte";
+  import { can } from "@/utils/can";
   import { downloadDocument } from "@/utils/file";
   import { documentAction } from "@/utils/status";
   import { copyLinks, openSigning, remind, type DocumentItem } from "./documents";
@@ -27,8 +27,7 @@
 
   let { doc, kind = "small", signLabel, downloadLabel, links = true, tooSoon = false, onchange }: Props = $props();
 
-  const currentUser = useCurrentUser();
-  const action = $derived(documentAction(doc, currentUser.canCreate));
+  const action = $derived(documentAction(doc, can("document.write")));
 
   let running = $state("");
   let reminded = $state(false);

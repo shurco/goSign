@@ -27,6 +27,8 @@
   let emails = $state("");
   let role = $state<Role>(untrack(() => (roles.includes("member") ? "member" : roles[0])));
   let error = $state("");
+  /** The addresses that were invited while others were refused */
+  let done = $state("");
   let busy = $state(false);
   let form: HTMLFormElement;
 
@@ -45,6 +47,7 @@
 
     busy = true;
     error = "";
+    done = "";
     // A removal that still waits would answer "already a member", or take the new invitation back
     await flush();
     const refused: { email: string; reason: string }[] = [];
@@ -58,11 +61,12 @@
     }
     busy = false;
 
-    const sent = list.length - refused.length;
+    const sent = list.filter((email) => !refused.some((other) => other.email === email));
     emails = refused.map(({ email }) => email).join(", ");
     error = refused.map(({ email, reason }) => `${email}: ${reason}`).join(" ");
-    if (sent) {
-      toast(t("teams.invitationsSent", { count: sent }));
+    done = refused.length ? sent.join(", ") : "";
+    if (sent.length) {
+      toast(t("teams.invitationsSent", { count: sent.length }));
       await onsent();
     }
     if (!refused.length) {
@@ -81,6 +85,9 @@
       bind:value={role}
     />
     <p>{t(`teams.roleHint.${role}`)}</p>
+    {#if done}
+      <p role="status">{t("access.sentTo", { emails: done })}</p>
+    {/if}
     <div class="actions">
       <Button type="submit" {busy}>{t("teams.sendInvitation")}</Button>
       <Button kind="link" onclick={onclose}>{t("common.cancel")}</Button>

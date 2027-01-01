@@ -9,13 +9,11 @@
 
   interface Props {
     invitation: OrganizationInvitation;
-    /** Role of who reads the list, a manager */
-    actor: string;
     onresend: () => Promise<void>;
     onrevoke: () => void;
   }
 
-  let { invitation, actor, onresend, onrevoke }: Props = $props();
+  let { invitation, onresend, onrevoke }: Props = $props();
 
   let busy = $state(false);
   const email = $derived(invitation.email);
@@ -34,7 +32,7 @@
   <small class="since">{t("teams.until", { date: d(invitation.expires_at) })}</small>
   <div class="actions">
     <!-- An administrator cannot send the invitation of an administrator, only revoke it -->
-    {#if (invitableRoles(actor) as string[]).includes(invitation.role)}
+    {#if (invitableRoles() as string[]).includes(invitation.role)}
       <Button kind="small" {busy} aria-label={t("teams.resendTo", { email })} onclick={resend}>
         {t("teams.resend")}
       </Button>

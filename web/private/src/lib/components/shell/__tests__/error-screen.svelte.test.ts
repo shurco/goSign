@@ -2,6 +2,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
 import ErrorScreen from "../ErrorScreen.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const apiGet = vi.hoisted(() => vi.fn());
 
@@ -24,7 +25,9 @@ const link = (href: string) => document.querySelector(`.error a[href="${href}"]`
 beforeEach(() => {
   setLocale("en");
   localStorage.clear();
-  apiGet.mockReset().mockResolvedValue({ data: { user: {}, organization: { name: "Studio", role: "member" } } });
+  apiGet.mockReset().mockResolvedValue({
+    data: { user: {}, organization: { name: "Studio", role: "member" }, permissions: permissionsOf("member") }
+  });
 });
 
 afterEach(() => {

@@ -322,7 +322,6 @@
       "exports": "Export"
     },
     "noAccess": "Accès refusé",
-    "noAccessText": "Votre rôle n’ouvre pas cette section.",
     "retry": "Réessayer",
     "loadFailed": "Chargement impossible.",
     "signOut": "Se déconnecter du compte",
@@ -1813,6 +1812,21 @@
       "many": "{count} d’archives prêtes",
       "other": "{count} archives prêtes"
     }
+  },
+  "access": {
+    "askManager": "Demandez l’accès à un propriétaire ou à un administrateur de {organization}.",
+    "askServerAdmin": "Demandez l’accès à l’administrateur de ce serveur.",
+    "makeOwner": "Nommer propriétaire",
+    "makeOwnerName": "Nommer {name} propriétaire",
+    "transferTitle": "Nommer {name} propriétaire ?",
+    "transferText": "{name} devient propriétaire de l’organisation et vous devenez administrateur. Seul un propriétaire peut vous rendre la propriété.",
+    "transfer": "Transférer la propriété",
+    "transferred": "{name} est désormais propriétaire",
+    "removeTitle": "Retirer {name} ?",
+    "documentsStay": "Ses documents et modèles restent dans l’organisation.",
+    "keysStay": "Les clés API continuent de fonctionner. Si {name} connaît l’une d’elles, désactivez-la ou supprimez-la :",
+    "keysUnknown": "Impossible de charger les clés API. Vérifiez-les dans les réglages.",
+    "sentTo": "Invitations envoyées à : {emails}"
   },
   "brand": {
     "nameHint": "Vide : le nom de l’organisation.",

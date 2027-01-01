@@ -14,6 +14,7 @@
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import InkLine from "@/ui/InkLine.svelte";
+  import { can } from "@/utils/can";
   import { documentTone, myTurn } from "@/utils/status";
   import { formatDay, formatMoment } from "@/utils/time";
 
@@ -84,13 +85,14 @@
   const tone = $derived(item ? documentTone(item, now) : "plain");
   const time = $derived(localTime(getLocale()));
   const signed = $derived(doc?.signers.filter((s) => s.state === "signed").length ?? 0);
+  const canWrite = $derived(can("document.write"));
   // Only where "Remind" is the action on the screen
   const remindAt = $derived(
-    loaded && item && currentUser.canCreate && !myTurn(item) ? nextReminder(loaded.doc, loaded.journal, now) : null
+    loaded && item && canWrite && !myTurn(item) ? nextReminder(loaded.doc, loaded.journal, now) : null
   );
 
   // A viewer has something to do only with a document that everybody has signed
-  const hasBar = $derived(!!doc && (currentUser.canCreate || doc.status === "completed"));
+  const hasBar = $derived(!!doc && (canWrite || doc.status === "completed"));
 
   useShell(() => ({
     tone,
@@ -146,7 +148,7 @@
               {signer}
               number={i + 1}
               me={item.signers[i].is_me}
-              canWrite={currentUser.canCreate}
+              {canWrite}
               time={time.format}
               onchange={load}
             />
@@ -172,14 +174,7 @@
         {#if remindAt}
           <p class="small">{t("history.remindAfter", { time: formatMoment(remindAt.toISOString()) })}</p>
         {/if}
-        <DetailActions
-          {doc}
-          {item}
-          journal={journal.items}
-          canWrite={currentUser.canCreate}
-          tooSoon={!!remindAt}
-          onchange={load}
-        />
+        <DetailActions {doc} {item} journal={journal.items} {canWrite} tooSoon={!!remindAt} onchange={load} />
       </div>
     {/if}
   {/if}

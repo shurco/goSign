@@ -6,7 +6,8 @@
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
   import SectionFrame from "@/components/settings/SectionFrame.svelte";
-  import { sections, shownSections } from "@/components/settings/sections";
+  import { NEEDS, sections, shownSections } from "@/components/settings/sections";
+  import NoAccess from "@/components/shell/NoAccess.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
@@ -36,11 +37,9 @@
       {/if}
     </div>
   {:else if !allowed}
-    <div class="note">
-      <h1>{t("prefs.noAccess")}</h1>
-      <p>{t("prefs.noAccessText")}</p>
+    <NoAccess title={t("prefs.noAccess")} server={NEEDS[current] === "server.manage"}>
       <Button kind="small" href="/settings">{t("prefs.all")}</Button>
-    </div>
+    </NoAccess>
   {:else if current}
     <SectionFrame groups={shownSections(currentUser.profile)} {current}>
       {@render children?.()}
@@ -59,9 +58,6 @@
     justify-items: start;
     gap: 12px;
     padding: 26px var(--gutter);
-  }
-  .note h1 {
-    font-size: 52px;
   }
   .note p {
     margin: 0;

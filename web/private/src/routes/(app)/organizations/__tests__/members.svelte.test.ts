@@ -5,6 +5,7 @@ import { ApiError } from "@/services/api";
 import { bar, dismiss, flush, hold, undo } from "@/ui/toast.svelte";
 import Members from "../[id]/+page.svelte";
 import { button, click, close, open, settle, text, type } from "./screen";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const goto = vi.fn();
 const apiGet = vi.fn(async (path: string): Promise<unknown> => ({ data: answers[path] }));
@@ -59,11 +60,22 @@ describe("members", () => {
 
   function signedInAs(role: string, personal = false): void {
     answers = {
-      "/users/me": { user: { id: "ann" }, organization: { id: "acme", name: "Acme", role, personal } },
+      "/users/me": {
+        user: { id: "ann" },
+        organization: { id: "acme", name: "Acme", role, personal },
+        permissions: permissionsOf(role)
+      },
       "/organizations/acme": { organization: { id: "acme", name: "Acme", personal } },
       "/members": { members: [member("bob", "member"), member("ann", role)] },
-      "/members/invitations": { invitations: [invitation()] }
+      "/members/invitations": { invitations: [invitation()] },
+      "/settings/api": { items: [], next_cursor: "" }
     };
+  }
+
+  /** Removes a member and answers the question that comes before */
+  async function remove(email: string): Promise<void> {
+    await click(`Remove ${email}`);
+    await click("Remove", document.querySelector<HTMLDialogElement>("dialog[open]")!);
   }
 
   async function invite(emails: string): Promise<void> {
@@ -85,13 +97,13 @@ describe("members", () => {
 
     await click("Leave organization");
     await click("Leave organization", document.querySelector("dialog")!);
-    expect(apiDelete).toHaveBeenCalledExactlyOnceWith(`/members/ann-${run}`, undefined);
+    expect(apiPost).toHaveBeenCalledExactlyOnceWith("/members/leave", undefined);
     expect(goto).toHaveBeenCalledExactlyOnceWith("/organizations");
   });
 
   it("tells the last owner inside the window to appoint another one", async () => {
     signedInAs("owner");
-    apiDelete.mockRejectedValueOnce(new ApiError(409, "needs an owner", "last_owner"));
+    apiPost.mockRejectedValueOnce(new ApiError(409, "needs an owner", "last_owner"));
     await open(Members);
     await click("Leave organization");
     const dialog = document.querySelector("dialog")!;
@@ -122,7 +134,7 @@ describe("members", () => {
   it("keeps a removed member hidden in a list that is loaded again, until the undo", async () => {
     signedInAs("owner");
     await open(Members);
-    await click("Remove bob@x.test");
+    await remove("bob@x.test");
     expect(names()).not.toContain("bob@x.test");
     expect(apiDelete).not.toHaveBeenCalled();
 
@@ -155,6 +167,9 @@ describe("members", () => {
     signedInAs("owner");
     await open(Members);
     await click(label);
+    if (label.startsWith("Remove")) {
+      await click("Remove", document.querySelector<HTMLDialogElement>("dialog[open]")!);
+    }
 
     hold("hidden", true);
 
@@ -165,7 +180,7 @@ describe("members", () => {
     signedInAs("owner");
     apiDelete.mockRejectedValueOnce(new ApiError(404, "Not Found", "not_found"));
     await open(Members);
-    await click("Remove bob@x.test");
+    await remove("bob@x.test");
     // Meanwhile somebody else has removed bob, and the invited one has accepted
     answers["/members"] = { members: [member("ann", "owner"), member("new", "member")] };
     answers["/members/invitations"] = { invitations: [] };
@@ -198,6 +213,7 @@ describe("members", () => {
       ["a@x.test", "bob@x.test", "c@x.test"].map((email) => ({ email, role: "member" }))
     );
     expect(document.querySelector("textarea")!.value).toBe("bob@x.test");
+    expect(text()).toContain("Invitations sent to: a@x.test, c@x.test");
     expect(text()).toContain("bob@x.test: This person is already a member");
     expect(bar.notice?.message).toBe("2 invitations sent");
   });
@@ -234,6 +250,43 @@ describe("members", () => {
     expect(apiPut).toHaveBeenCalledExactlyOnceWith(`/members/bob-${run}`, { role: "viewer" });
     expect(bar.notice?.message).toContain("This is the last owner");
     expect(document.querySelector<HTMLSelectElement>(".person select")!.value).toBe("member");
+  });
+
+  it("names the API keys that keep working before a member is removed", async () => {
+    signedInAs("owner");
+    const key = (id: string, over: object = {}) => ({ id, name: `Key ${id}`, hint: "a1B2", enabled: true, ...over });
+    const items = [key("ci"), key("off", { enabled: false }), key("old", { expires_at: "2020-01-01T00:00:00Z" })];
+    answers["/settings/api"] = { items, next_cursor: "" };
+    await open(Members);
+    await click("Remove bob@x.test");
+    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+
+    expect(dialog.textContent).toContain("documents and templates stay");
+    expect(dialog.textContent).toContain("Key ci");
+    expect(dialog.textContent).not.toContain("Key off");
+    expect(dialog.textContent).not.toContain("Key old");
+    await click("Cancel", dialog);
+    expect(names()).toContain("bob@x.test");
+  });
+
+  it("lets an owner give the ownership away and reads the rights again", async () => {
+    signedInAs("owner");
+    await open(Members);
+    await click("Make bob@x.test the owner");
+    await click("Transfer ownership", document.querySelector<HTMLDialogElement>("dialog[open]")!);
+
+    expect(apiPost).toHaveBeenCalledExactlyOnceWith("/members/transfer", { member_id: `bob-${run}` });
+    expect(asked().filter((path) => path === "/users/me")).toHaveLength(2);
+  });
+
+  it.each([
+    ["admin", false],
+    ["owner", true]
+  ])("offers no transfer to an %s, personal organization: %s", async (role, personal) => {
+    signedInAs(role, personal);
+    await open(Members);
+
+    expect(button("Make bob@x.test the owner")).toBeUndefined();
   });
 
   it("goes to the list when the organization is not the current one", async () => {

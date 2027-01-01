@@ -1,5 +1,5 @@
-import { isManager } from "@/components/teams/rights";
 import type { Profile } from "@/models";
+import type { Permission } from "@/utils/can";
 
 export type SectionGroup = "account" | "org" | "server";
 
@@ -16,17 +16,33 @@ export interface SectionList {
   items: Section[];
 }
 
+/** The right that opens a section. Without an entry it is the own section of the user. */
+export const NEEDS: Record<string, Permission> = {
+  team: "member.manage",
+  brand: "brand.manage",
+  emails: "mail_template.manage",
+  documents: "org.update",
+  webhooks: "webhook.manage",
+  "api-keys": "api_key.manage",
+  embed: "embed.manage",
+  exports: "export.manage",
+  smtp: "server.manage",
+  sms: "server.manage",
+  storage: "server.manage",
+  geolocation: "server.manage"
+};
+
 /**
- * The sections of the settings that a user may open. The server checks every right again, this
- * only decides what is shown. A server section is for administrators of the server, a section of
- * the organization for its owners and administrators.
+ * The sections of the settings that a user may open, by the rights that /users/me lists. A group
+ * without such a section is left out. The server checks every right again, this only decides what
+ * is shown.
  */
-export function sections({ organization, server_admin }: Profile): SectionList[] {
+export function sections({ organization, permissions }: Profile): SectionList[] {
   const ready = (id: string, href = `/settings/${id}`): Section => ({ id, href, ready: true });
 
-  const list: SectionList[] = [{ group: "account", items: [ready("profile"), ready("security")] }];
-  if (isManager(organization.role)) {
-    list.push({
+  const list: SectionList[] = [
+    { group: "account", items: [ready("profile"), ready("security")] },
+    {
       group: "org",
       items: [
         ready("team", `/organizations/${organization.id}`),
@@ -39,15 +55,11 @@ export function sections({ organization, server_admin }: Profile): SectionList[]
         ready("embed"),
         ready("exports")
       ]
-    });
-  }
-  if (server_admin) {
-    list.push({
-      group: "server",
-      items: ["smtp", "sms", "storage", "geolocation"].map((id) => ready(id))
-    });
-  }
-  return list;
+    },
+    { group: "server", items: ["smtp", "sms", "storage", "geolocation"].map((id) => ready(id)) }
+  ];
+  const allowed = ({ id }: Section) => !NEEDS[id] || permissions.includes(NEEDS[id]);
+  return list.map(({ group, items }) => ({ group, items: items.filter(allowed) })).filter(({ items }) => items.length);
 }
 
 /** The groups and sections to show. A group without a section to show is left out. */

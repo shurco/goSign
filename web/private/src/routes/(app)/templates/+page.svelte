@@ -5,7 +5,6 @@
   import SampleBand from "@/components/documents/SampleBand.svelte";
   import { t } from "@/i18n/index.svelte";
   import type { Template } from "@/models";
-  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { useShell } from "@/composables/useShell.svelte";
   import FolderNameForm from "@/components/templates/FolderNameForm.svelte";
   import FolderRow from "@/components/templates/FolderRow.svelte";
@@ -28,10 +27,11 @@
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
+  import { can } from "@/utils/can";
   import { pdfRefusal } from "@/utils/file";
 
   const library = createLibrary();
-  const currentUser = useCurrentUser();
+  const canCreate = $derived(can("template.write"));
 
   const view = $derived(readView(page.url.searchParams));
   const folder = $derived(library.folders.find((item) => item.id === view.folder));
@@ -59,9 +59,7 @@
 
   useShell(() => ({
     tone: creating || refused ? "yellow" : headFolder ? "ink" : featured ? "lilac" : "plain",
-    action: currentUser.canCreate
-      ? { label: t("library.new"), short: t("library.newShort"), onclick: startTemplate }
-      : null,
+    action: canCreate ? { label: t("library.new"), short: t("library.newShort"), onclick: startTemplate } : null,
     back: view.folder ? { href: "/templates", label: t("shell.templates") } : undefined
   }));
 
@@ -119,7 +117,7 @@
   <title>{t("templates.title")} · goSign</title>
 </svelte:head>
 
-<PdfDrop enabled={currentUser.canCreate} onfile={take} />
+<PdfDrop enabled={canCreate} onfile={take} />
 
 <div class="ui">
   {#if refused}
@@ -148,7 +146,7 @@
       folder={headFolder}
       {featured}
       count={countIn(view.folder)}
-      canCreate={currentUser.canCreate}
+      {canCreate}
       onopen={reveal}
       ondroptemplate={(id) => move(id, "")}
     />
@@ -168,7 +166,7 @@
   {:else if library.loaded}
     <TemplatesToolbar
       {view}
-      canCreate={currentUser.canCreate}
+      {canCreate}
       onchange={go}
       onnewfolder={() => {
         addingFolder = true;
@@ -189,7 +187,7 @@
           folder={item}
           count={countIn(item.id)}
           href={viewHref({ ...view, folder: item.id, q: "", open: "" })}
-          canCreate={currentUser.canCreate}
+          {canCreate}
           onrename={(name) => library.renameFolder(item, name)}
           ondelete={() => library.removeFolder(item)}
           ondroptemplate={(id) => move(id, item.id)}
@@ -200,7 +198,7 @@
           <TemplatePanel
             {template}
             {library}
-            canCreate={currentUser.canCreate}
+            {canCreate}
             onclose={() => close(template.id)}
             oncopy={(id) => go({ open: id }, true)}
           />
@@ -208,7 +206,7 @@
           <TemplateRow
             {template}
             folderName={view.q ? library.folders.find((item) => item.id === template.folder_id)?.name : undefined}
-            canCreate={currentUser.canCreate}
+            {canCreate}
             onopen={() => go({ open: template.id }, true)}
             onfavorite={() => void library.toggleFavorite(template)}
           />
@@ -219,19 +217,19 @@
     {#if nothing}
       <div class="empty">
         <h2>{t("library.emptyAll")}</h2>
-        {#if currentUser.canCreate}
+        {#if canCreate}
           <p>{t("library.emptyAllHint")}</p>
           <FileDrop accept=".pdf" label={t("library.chooseFile")} onfile={take} />
         {/if}
       </div>
-      {#if currentUser.canCreate}
+      {#if canCreate}
         <SampleBand />
       {/if}
     {:else if !rows.length && !folderRows.length}
       <div class="empty">
         <h2>{t("library.empty")}</h2>
         <p>{t(view.q || view.category ? "library.emptyFilter" : "library.emptyFolder")}</p>
-        {#if currentUser.canCreate}
+        {#if canCreate}
           <Button onclick={startTemplate}>{t("library.new")}</Button>
         {/if}
       </div>
