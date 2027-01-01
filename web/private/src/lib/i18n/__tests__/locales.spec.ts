@@ -80,7 +80,8 @@ describe("the keys the code reads", () => {
     "orgPrefs.events.${event}": ["\\w+\\.\\w+"], // the name of an event has a dot
     "verify.rows.${row.key}": ["\\w+\\.\\w+"], // the key of a row is "group.state"
     "verify.rows.${row.key}Hint": ["\\w+\\.\\w+"],
-    "portal.locale.${(hash >>> 0).toString(36)}": [] // a name in localStorage, not a message
+    "portal.locale.${(hash >>> 0).toString(36)}": [], // a name in localStorage, not a message
+    "errors.csv": [] // the name of a downloaded file, not a message
   };
 
   // The argument of t() and te(), and every other text that starts like a key: many wait in tables

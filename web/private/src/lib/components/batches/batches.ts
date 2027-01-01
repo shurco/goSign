@@ -1,8 +1,7 @@
 // Bulk sends: what the server says about one, and what the screen makes of it.
 
-import { t, te } from "@/i18n/index.svelte";
-import { ApiError, apiGet, apiPost, apiPut } from "@/services/api";
-import { errorText } from "@/services/api-errors";
+import { t } from "@/i18n/index.svelte";
+import { apiGet, apiPost, apiPut } from "@/services/api";
 import type { ListPart } from "@/services/list";
 import type { InkStep } from "@/ui/ink";
 
@@ -92,12 +91,6 @@ export const saveMapping = async (id: string, mapping: Record<string, number>) =
 export const startBatch = async (id: string) => (await apiPost<Batch>(`${path(id)}/start`)).data;
 
 export const cancelBatch = async (id: string) => (await apiPost<Batch>(`${path(id)}/cancel`)).data;
-
-/** Why the server has refused, with the texts of bulk sends before the common ones. */
-export function batchErrorText(error: unknown): string {
-  const key = `batches.errors.${error instanceof ApiError ? error.code : ""}`;
-  return te(key) ? t(key) : errorText(error);
-}
 
 /** What the person has gone to by a button, where the state of the batch allows two screens. */
 export type View = "columns" | "send" | null;

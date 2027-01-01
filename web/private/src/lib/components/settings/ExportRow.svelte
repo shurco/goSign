@@ -38,8 +38,10 @@
         });
       case "expired":
         return t("exports.expired", { date });
-      case "failed":
-        return t(`exports.failed.${REASONS.includes(item.error) ? item.error : "other"}`);
+      case "failed": {
+        const reason = REASONS.includes(item.error) ? item.error : "failed";
+        return t(`exports.failed.${reason}`);
+      }
       default:
         return item.total ? t("exports.collected", { done: item.done, total: item.total }) : t("exports.waiting");
     }

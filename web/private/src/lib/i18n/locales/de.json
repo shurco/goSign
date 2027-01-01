@@ -444,7 +444,15 @@
     "certificate_not_for_signing": "Das Zertifikat ist nicht zum Unterschreiben von Dokumenten bestimmt.",
     "template_changed": "Jemand anderes hat die Vorlage geändert. Laden Sie die Seite neu und wiederholen Sie Ihre Änderung.",
     "batch_running": "Gerade wird eine andere Liste versendet. Es läuft immer nur ein Versand.",
-    "batch_erased": "Die Daten dieser Liste wurden gelöscht, daraus lässt sich nichts mehr versenden."
+    "batch_erased": "Die Daten dieser Liste wurden gelöscht, daraus lässt sich nichts mehr versenden.",
+    "webhook_disabled": "Dieser Webhook ist ausgeschaltet. Schalten Sie ihn zuerst ein.",
+    "idempotency_key_reused": "Dieser Anfrageschlüssel wurde schon für eine andere Anfrage verwendet. Versuchen Sie es noch einmal.",
+    "idempotency_in_progress": "Dieselbe Anfrage wird noch bearbeitet. Warten Sie kurz und versuchen Sie es dann noch einmal.",
+    "export_in_progress": "Es wird immer nur ein Archiv erstellt. Warten Sie, bis dieses fertig ist.",
+    "export_limit": "Es liegen schon drei Archive bereit. Löschen Sie eines oder warten Sie, bis eines abläuft.",
+    "csv_invalid": "Die Datei ließ sich nicht lesen. Nötig ist eine CSV mit den Spaltennamen in der ersten Zeile, darunter höchstens 1.000 Zeilen und höchstens 100 Spalten.",
+    "csv_encoding": "Die Datei ist nicht in UTF-8. Wählen Sie ihre Kodierung.",
+    "batch_state": "Diese Liste hat sich inzwischen geändert."
   },
   "templates": {
     "title": "Vorlagen",
@@ -1627,10 +1635,6 @@
       "preview": "Erste Zeile: {text}",
       "continue": "Fortfahren"
     },
-    "errors": {
-      "csv_invalid": "Die Datei ließ sich nicht lesen. Nötig ist eine CSV mit den Spaltennamen in der ersten Zeile, darunter höchstens 1.000 Zeilen und höchstens 100 Spalten.",
-      "batch_state": "Diese Liste hat sich inzwischen geändert."
-    },
     "mapping": {
       "intro": {
         "one": "{file}, {count} Zeile. Wählen Sie, welche Spalte jedes Feld füllt.",
@@ -1748,10 +1752,6 @@
     },
     "allDocuments": "alle Dokumente",
     "build": "Archiv erstellen",
-    "refused": {
-      "export_in_progress": "Es wird immer nur ein Archiv erstellt. Warten Sie, bis dieses fertig ist.",
-      "export_limit": "Es liegen schon drei Archive bereit. Löschen Sie eines oder warten Sie, bis eines abläuft."
-    },
     "badDate": "Geben Sie das ganze Datum ein.",
     "endsBeforeStart": "Dieses Datum liegt vor dem ersten.",
     "chooseState": "Wählen Sie mindestens einen Status.",
@@ -1769,7 +1769,7 @@
     "failed": {
       "storage": "Nicht erstellt: Der Dateispeicher antwortet nicht.",
       "file_damaged": "Nicht erstellt: Eine Datei des Archivs fehlt oder ist beschädigt.",
-      "other": "Nicht erstellt: Etwas ist schiefgegangen."
+      "failed": "Nicht erstellt: Etwas ist schiefgegangen."
     },
     "collected": "Gesammelte Dokumente: {done} von {total}",
     "waiting": "Wartet auf den Start.",

@@ -2,9 +2,10 @@
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
   import { ApiError } from "@/services/api";
+  import { errorText } from "@/services/api-errors";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
-  import { buildExport, refusedText, STATES } from "./exports";
+  import { buildExport, STATES } from "./exports";
 
   /** `building`: an export is not finished, so the server takes no new one */
   let { building, onbuilt }: { building: boolean; onbuilt: () => Promise<void> } = $props();
@@ -45,7 +46,7 @@
         };
       } else {
         console.error("Failed to start an export:", error);
-        problem = refusedText(error);
+        problem = errorText(error);
         await onbuilt(); // the list may have what the refusal is about
       }
     } finally {
@@ -78,7 +79,7 @@
   <div class="actions">
     <Button type="submit" {busy} disabled={building}>{t("exports.build")}</Button>
     {#if building}
-      <p class="hint">{t("exports.refused.export_in_progress")}</p>
+      <p class="hint">{t("apiErrors.export_in_progress")}</p>
     {/if}
   </div>
 </form>

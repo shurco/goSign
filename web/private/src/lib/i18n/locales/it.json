@@ -452,7 +452,15 @@
     "certificate_not_for_signing": "Il certificato non è destinato alla firma di documenti.",
     "template_changed": "Qualcun altro ha modificato il modello. Ricarica la pagina e ripeti la modifica.",
     "batch_running": "È in corso l’invio di un altro elenco. Si invia un solo elenco alla volta.",
-    "batch_erased": "I dati di questo elenco sono stati cancellati, quindi non si può più inviare nulla."
+    "batch_erased": "I dati di questo elenco sono stati cancellati, quindi non si può più inviare nulla.",
+    "webhook_disabled": "Questo webhook è disattivato. Attivatelo prima.",
+    "idempotency_key_reused": "Questa chiave di richiesta è già stata usata per un’altra richiesta. Riprovate.",
+    "idempotency_in_progress": "La stessa richiesta è ancora in corso. Attendete un momento e riprovate.",
+    "export_in_progress": "Si crea un archivio alla volta. Attendete che questo sia finito.",
+    "export_limit": "Ci sono già tre archivi pronti. Eliminatene uno o attendete che scada.",
+    "csv_invalid": "Impossibile leggere il file. Serve un CSV con i nomi delle colonne nella prima riga, al massimo 1.000 righe sotto e 100 colonne.",
+    "csv_encoding": "Il file non è in UTF-8. Scegliete la sua codifica.",
+    "batch_state": "Nel frattempo questo elenco è cambiato."
   },
   "templates": {
     "title": "Modelli",
@@ -596,6 +604,7 @@
     "noDelivery": "ancora nessun invio",
     "eventCount": {
       "one": "{count} evento",
+      "many": "{count} di eventi",
       "other": "{count} eventi"
     },
     "test": "Invia una prova",
@@ -616,6 +625,7 @@
     "replayFailed": "Reinvia i non riusciti",
     "replayed": {
       "one": "Reinvio di {count} invio",
+      "many": "Reinvio di {count} di invii",
       "other": "Reinvio di {count} invii"
     },
     "nothingToReplay": "Nessun invio non riuscito da questa data.",
@@ -1646,10 +1656,6 @@
       "preview": "Prima riga: {text}",
       "continue": "Continua"
     },
-    "errors": {
-      "csv_invalid": "Impossibile leggere il file. Serve un CSV con i nomi delle colonne nella prima riga, al massimo 1.000 righe sotto e 100 colonne.",
-      "batch_state": "Nel frattempo questo elenco è cambiato."
-    },
     "mapping": {
       "intro": {
         "one": "{file}, {count} riga. Indica quale colonna riempie ogni campo.",
@@ -1771,10 +1777,6 @@
     },
     "allDocuments": "tutti i documenti",
     "build": "Crea archivio",
-    "refused": {
-      "export_in_progress": "Si crea un archivio alla volta. Attendete che questo sia finito.",
-      "export_limit": "Ci sono già tre archivi pronti. Eliminatene uno o attendete che scada."
-    },
     "badDate": "Inserite la data completa.",
     "endsBeforeStart": "Questa data precede la prima.",
     "chooseState": "Scegliete almeno uno stato dei documenti.",
@@ -1786,13 +1788,14 @@
     "ready": "{documents} · {size} · scaricabile fino al {date}",
     "documents": {
       "one": "{count} documento",
+      "many": "{count} di documenti",
       "other": "{count} documenti"
     },
     "expired": "Scaduto il {date}. Un archivio si conserva 7 giorni.",
     "failed": {
       "storage": "Non creato: l’archiviazione dei file non risponde.",
       "file_damaged": "Non creato: un file dell’archivio manca o è danneggiato.",
-      "other": "Non creato: qualcosa è andato storto."
+      "failed": "Non creato: qualcosa è andato storto."
     },
     "collected": "Documenti raccolti: {done} di {total}",
     "waiting": "In attesa di iniziare.",
@@ -1807,6 +1810,7 @@
     "check": "Potete verificare l’archivio senza goSign: README.txt contiene i comandi per sha256sum e pdfsig.",
     "status": {
       "one": "{count} archivio pronto",
+      "many": "{count} di archivi pronti",
       "other": "{count} archivi pronti"
     }
   }

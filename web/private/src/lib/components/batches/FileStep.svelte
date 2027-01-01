@@ -1,6 +1,7 @@
 <!-- Step 1: the template and the CSV file. A file that is not UTF-8 is asked about its encoding. -->
 <script lang="ts">
   import Loaded from "@/components/settings/Loaded.svelte";
+  import { errorText } from "@/services/api-errors";
   import { t } from "@/i18n/index.svelte";
   import type { Template } from "@/models";
   import { ApiError } from "@/services/api";
@@ -10,7 +11,7 @@
   import Field from "@/ui/Field.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
   import Actions from "./Actions.svelte";
-  import { batchErrorText, firstDataLine, MAX_CSV_BYTES, uploadBatch, type Batch } from "./batches";
+  import { firstDataLine, MAX_CSV_BYTES, uploadBatch, type Batch } from "./batches";
 
   interface Props {
     /** Template that is chosen from the start */
@@ -58,7 +59,7 @@
       if (code === "csv_encoding") {
         encoding = "windows-1251";
       } else {
-        failure = code === "fields_invalid" ? t("batches.noSigners") : batchErrorText(error);
+        failure = code === "fields_invalid" ? t("batches.noSigners") : errorText(error);
       }
     } finally {
       busy = false;

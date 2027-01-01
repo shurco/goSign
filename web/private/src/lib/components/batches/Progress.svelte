@@ -1,5 +1,6 @@
 <!-- Step 4 after the start: sent 96 of 214, stopped or done. The server goes on without this page. -->
 <script lang="ts">
+  import { errorText } from "@/services/api-errors";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import Dialog from "@/ui/Dialog.svelte";
@@ -7,7 +8,7 @@
   import { toastError } from "@/ui/toast.svelte";
   import { downloadBatchRows } from "@/utils/file";
   import Actions from "./Actions.svelte";
-  import { batchErrorText, cancelBatch, loadBatch, progressOf, type Batch } from "./batches";
+  import { cancelBatch, loadBatch, progressOf, type Batch } from "./batches";
   import RowList from "./RowList.svelte";
 
   const POLL_MS = 2000;
@@ -61,7 +62,7 @@
       onchange(await cancelBatch(batch.id));
     } catch (error) {
       console.error("Failed to stop a bulk send:", error);
-      toastError(batchErrorText(error));
+      toastError(errorText(error));
       // Most likely all has gone meanwhile
       await loadBatch(batch.id).then(onchange, console.error);
     }

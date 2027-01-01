@@ -2,14 +2,7 @@
 <script lang="ts">
   import ExportForm from "@/components/settings/ExportForm.svelte";
   import ExportRow from "@/components/settings/ExportRow.svelte";
-  import {
-    buildExport,
-    downloadExport,
-    isBuilding,
-    isGone,
-    refusedText,
-    type Export
-  } from "@/components/settings/exports";
+  import { buildExport, downloadExport, isBuilding, isGone, type Export } from "@/components/settings/exports";
   import Loaded from "@/components/settings/Loaded.svelte";
   import { t } from "@/i18n/index.svelte";
   import { apiDelete } from "@/services/api";
@@ -83,7 +76,7 @@ README.txt`;
       await buildExport(item);
     } catch (error) {
       console.error("Failed to start an export:", error);
-      toast(refusedText(error), { keep: true });
+      toast(errorText(error), { keep: true });
     }
     await reload();
   }

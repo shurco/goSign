@@ -63,7 +63,7 @@ it("shows what has become of every export", async () => {
   ]);
 
   expect(rows()).toHaveLength(4);
-  expect(rows()[0].textContent).toContain("1280 documents · 2 MB · download until");
+  expect(rows()[0].textContent).toContain("1,280 documents · 2 MB · download until");
   expect(rows()[0].textContent).toContain("Signed by all");
   expect(rows()[1].textContent).toContain("Expired on");
   expect(rows()[2].textContent).toContain("the file storage does not answer");
