@@ -10,9 +10,9 @@ import (
 
 const jpegQuality = 90
 
-// resize writes the picture anew with this size, which is not larger than its own. The format is the one of a JPEG or
-// a PNG with 8 bits and without interlacing.
-func resize(data []byte, format string, w, h int) ([]byte, error) {
+// Resize writes the picture anew with this size, which is not larger than its own. The format is the one of a JPEG or
+// a PNG with 8 bits and without interlacing. Nothing of the file but the pixels is kept.
+func Resize(data []byte, format string, w, h int) ([]byte, error) {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, err

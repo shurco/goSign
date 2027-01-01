@@ -4,49 +4,14 @@
 // source: account.go
 
 /**
- * BrandingSettings extended configuration
+ * BrandSettings is what an organization has set for its brand. An empty text is not set.
  */
-export interface BrandingSettings {
-  /**
-   * Basic
-   */
-  logo_url?: string;
-  favicon_url?: string;
-  company_name?: string;
-  /**
-   * Colors
-   */
-  primary_color?: string; // #4F46E5
-  secondary_color?: string; // #6366F1
-  accent_color?: string; // #10B981
-  background_color?: string; // #FFFFFF
-  text_color?: string; // #111827
-  /**
-   * Typography
-   */
-  font_family?: string; // 'Inter', 'Roboto', etc.
-  font_url?: string; // Google Fonts URL
-  /**
-   * Signing Page
-   */
-  signing_page_theme?: string; // 'default', 'minimal', 'corporate'
-  show_powered_by: boolean; // default: true
-  custom_css?: string; // Advanced customization
-  /**
-   * Email Templates
-   */
-  email_header_url?: string;
-  email_footer_text?: string;
-  email_theme?: string; // 'default', 'minimal', 'corporate'
-  /**
-   * Custom Domain
-   */
-  custom_domain?: string;
-  /**
-   * Legal
-   */
-  terms_url?: string;
-  privacy_url?: string;
+export interface BrandSettings {
+  name: string;
+  color: string; // #rrggbb
+  sender_name: string;
+  reply_to: string;
+  email_footer: string;
 }
 /**
  * OrganizationRole represents the role of a user in an organization

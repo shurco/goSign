@@ -4,8 +4,6 @@
   "expires": "Este convite expira em {{.ExpiresAt}}",
   "document_closed": "Ninguém mais pode assiná-lo. Para reunir as assinaturas, envie um novo documento.",
   "base.footer": "Este e-mail foi enviado por {{.Branding.CompanyName}}",
-  "base.terms": "Termos de serviço",
-  "base.privacy": "Política de privacidade",
   "invitation.subject": "Você foi convidado a assinar um documento",
   "invitation.intro": "Você foi convidado a assinar um documento:",
   "invitation.action": "Por favor, clique no botão abaixo para revisar e assinar o documento:",

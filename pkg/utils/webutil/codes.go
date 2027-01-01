@@ -57,6 +57,7 @@ const (
 	CodeKeyPasswordWrong        = "key_password_wrong"
 	CodeKeyMissing              = "key_missing"
 	CodeKeyTooWeak              = "key_too_weak"
+	CodeLogoInvalid             = "logo_invalid"
 	CodeCertExpired             = "certificate_expired"
 	CodeCertNotYetValid         = "certificate_not_yet_valid"
 	CodeCertNotForSigning       = "certificate_not_for_signing"

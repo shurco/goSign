@@ -4,6 +4,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 )
 
 func define(content string) string { return `{{define "content"}}` + content + `{{end}}` }
@@ -78,10 +81,10 @@ func TestEmailTemplate_InvalidRejected(t *testing.T) {
 }
 
 func TestBrandValues(t *testing.T) {
-	page := func(brand map[string]any) string {
+	page := func(brand models.BrandSettings) string {
 		t.Helper()
 		values := sampleValues("invitation", "")
-		values["Branding"] = brandValues(brand)
+		values["Branding"] = brandValues(queries.StoredBrand{BrandSettings: brand})
 		_, html, err := render(BuiltIn(nameBase, "en").Content, BuiltIn("invitation", "en"), values)
 		if err != nil {
 			t.Fatal(err)
@@ -89,18 +92,15 @@ func TestBrandValues(t *testing.T) {
 		return html
 	}
 	for name, tt := range map[string]struct {
-		brand         map[string]any
+		brand         models.BrandSettings
 		want, without string
 	}{
-		"no brand":        {nil, "<h1>goSign</h1>", "<img"},
-		"logo":            {map[string]any{"logo_url": "https://example.com/a.png"}, `<img src="https://example.com/a.png"`, "<h1>"},
-		"uploaded logo":   {map[string]any{"logo_url": "data:image/png;base64,AAAA", "company_name": "Acme"}, "<h1>Acme</h1>", "<img"},
-		"color":           {map[string]any{"primary_color": "#123456"}, "background-color: #123456;", "#4F46E5"},
-		"broken color":    {map[string]any{"primary_color": "red;} </style>"}, "background-color: ", "</style>\n;"},
-		"CSS":             {map[string]any{"custom_css": "p > a { color: red }"}, "p > a { color: red }", "ZgotmplZ"},
-		"CSS with a tag":  {map[string]any{"custom_css": "</style><script>"}, "</style>", "<script>"},
-		"not a text":      {map[string]any{"company_name": 1}, "<h1>goSign</h1>", "<img"},
-		"link of a brand": {map[string]any{"terms_url": "javascript:alert(1)"}, "Terms of Service", "javascript"},
+		"no brand":        {models.BrandSettings{}, "<h1>goSign</h1>", "<img"},
+		"name":            {models.BrandSettings{Name: "Acme"}, "<h1>Acme</h1>", "goSign"},
+		"color":           {models.BrandSettings{Color: "#123456"}, "background-color: #123456;", "#4F46E5"},
+		"broken color":    {models.BrandSettings{Color: "red;} </style>"}, "background-color: ", "</style>\n;"},
+		"footer":          {models.BrandSettings{EmailFooter: "See you"}, "See you", "This email was sent by"},
+		"footer with tag": {models.BrandSettings{EmailFooter: "<script>"}, "&lt;script&gt;", "<script>"},
 	} {
 		if html := page(tt.brand); !strings.Contains(html, tt.want) || strings.Contains(html, tt.without) {
 			t.Errorf("%s: want %q and no %q in %s", name, tt.want, tt.without, html)

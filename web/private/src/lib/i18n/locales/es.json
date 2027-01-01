@@ -444,6 +444,7 @@
     "tsa_password_required": "Introduzca de nuevo la contraseña del servicio de sellado de tiempo.",
     "signing_key_expired": "La clave de firma del servidor ha caducado. El administrador debe sustituirla.",
     "key_file_invalid": "Este archivo de clave no sirve. Elija un archivo PKCS#12 (.p12 o .pfx) de 64 KB como máximo.",
+    "logo_invalid": "Esta imagen no sirve como logotipo. Elija un PNG o JPEG de hasta 1 MB y 2000 × 2000 píxeles.",
     "key_password_wrong": "La contraseña del archivo de clave es incorrecta.",
     "key_missing": "El archivo no contiene la clave privada del certificado.",
     "key_too_weak": "La clave no sirve. Use RSA de 2048 a 8192 bits o ECDSA P-256, P-384 o P-521.",
@@ -767,7 +768,6 @@
     "logo": "Logotipo de la empresa",
     "color": "Color principal",
     "chooseImage": "Elegir una imagen",
-    "notImage": "Elija un archivo de imagen.",
     "removeLogo": "Quitar el logotipo",
     "signerSees": "Lo que ve el firmante",
     "previewTitle": "Firme el contrato",
@@ -1813,5 +1813,22 @@
       "many": "{count} de archivos listos",
       "other": "{count} archivos listos"
     }
+  },
+  "brand": {
+    "nameHint": "Vacío: el nombre de la organización.",
+    "logoHint": "PNG o JPEG, de hasta 1 MB y 2000 × 2000 píxeles.",
+    "defaultColor": "Usar los colores de goSign",
+    "senderName": "Nombre del remitente",
+    "senderHint": "El nombre del que llegan los correos.",
+    "replyTo": "Dirección de respuesta",
+    "replyHint": "Las respuestas a los correos llegan a esta dirección.",
+    "footer": "Pie del correo",
+    "footerHint": "Sustituye la última línea de cada correo.",
+    "signingPage": "Página de firma",
+    "email": "Correo",
+    "from": "De: {name}",
+    "replyLine": "Responder a: {address}",
+    "emailText": "Firme el documento, por favor.",
+    "emailFooter": "Este correo lo ha enviado {name}"
   }
 }

@@ -199,26 +199,40 @@ func TestTemplateQueries_EmptyOrganization(t *testing.T) {
 }
 
 func TestBrand(t *testing.T) {
-	q := NewBrandQueries(testutil.NewTestDB(t))
-	org := testutil.User1.OrganizationID
+	pool := testutil.NewTestDB(t)
+	q, files := NewBrandQueries(pool), NewFileQueries(pool)
+	org, other := testutil.User1.OrganizationID, testutil.User2.OrganizationID
 
-	if brand, err := q.GetBrand(t.Context(), org); err != nil || brand != nil {
-		t.Errorf("brand before the first save = %v, %v, want none", brand, err)
+	brand, err := q.GetBrand(t.Context(), org)
+	if err != nil || brand.BrandSettings != (models.BrandSettings{}) || brand.LogoFileID != "" || brand.OrganizationName == "" {
+		t.Errorf("brand before the first save = %+v, %v, want only the name of the organization", brand, err)
 	}
-	patches := []map[string]any{{"company_name": "Acme", "logo_url": "a"}, {"logo_url": "b"}, nil}
-	for _, patch := range patches {
-		if _, err := q.PatchBrand(t.Context(), org, patch); err != nil {
-			t.Fatalf("patch %v: %v", patch, err)
+	logo := File{ID: uuid.NewString(), Kind: "brand", Backend: "local", Key: "logo", SHA256: []byte{}, MIME: "image/png"}
+	if err := files.AddFile(t.Context(), org, logo); err != nil {
+		t.Fatalf("add file: %v", err)
+	}
+	if old, err := q.SwapLogo(t.Context(), org, logo.ID); err != nil || old != "" {
+		t.Errorf("first logo: %q, %v", old, err)
+	}
+	want := models.BrandSettings{Name: "Acme", Color: "#123456", SenderName: "Ann", ReplyTo: "ann@example.com", EmailFooter: "Bye"}
+	for _, s := range []models.BrandSettings{{Name: "Old", EmailFooter: "gone"}, want} {
+		if err := q.SaveBrand(t.Context(), org, s); err != nil {
+			t.Fatalf("save %+v: %v", s, err)
 		}
 	}
-	brand, err := q.GetBrand(t.Context(), org)
-	if err != nil {
-		t.Fatalf("get brand: %v", err)
+	if brand, err = q.GetBrand(t.Context(), org); err != nil || brand.BrandSettings != want || brand.LogoFileID != logo.ID {
+		t.Errorf("brand = %+v, %v, want %+v with the logo", brand, err, want)
 	}
-	if len(brand) != 2 || brand["company_name"] != "Acme" || brand["logo_url"] != "b" {
-		t.Errorf("brand = %v", brand)
+	if brand, err = q.GetBrand(t.Context(), other); err != nil || brand.BrandSettings != (models.BrandSettings{}) || brand.LogoFileID != "" {
+		t.Errorf("brand of another organization = %+v, %v, want none", brand, err)
 	}
-	if other, err := q.GetBrand(t.Context(), testutil.User2.OrganizationID); err != nil || other != nil {
-		t.Errorf("brand of another organization = %v, %v, want none", other, err)
+	if old, err := q.SwapLogo(t.Context(), org, ""); err != nil || old != logo.ID {
+		t.Errorf("remove the logo: %q, %v, want %s", old, err, logo.ID)
+	}
+	if err := q.SaveBrand(t.Context(), org, models.BrandSettings{Color: "red"}); err == nil {
+		t.Error("the column takes a color that is not #rrggbb")
+	}
+	if _, err := q.GetBrand(t.Context(), uuid.NewString()); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("brand of nobody: %v, want no rows", err)
 	}
 }

@@ -444,6 +444,7 @@
     "tsa_password_required": "Saisissez à nouveau le mot de passe du service d’horodatage.",
     "signing_key_expired": "La clé de signature du serveur a expiré. L’administrateur doit la remplacer.",
     "key_file_invalid": "Ce fichier de clé est inutilisable. Choisissez un fichier PKCS#12 (.p12 ou .pfx) de 64 Ko au plus.",
+    "logo_invalid": "Cette image ne peut pas servir de logo. Choisissez un PNG ou un JPEG de 1 Mo et 2000 × 2000 pixels au maximum.",
     "key_password_wrong": "Le mot de passe du fichier de clé est incorrect.",
     "key_missing": "Le fichier ne contient pas la clé privée du certificat.",
     "key_too_weak": "La clé ne convient pas. Utilisez RSA de 2048 à 8192 bits, ou ECDSA P-256, P-384 ou P-521.",
@@ -767,7 +768,6 @@
     "logo": "Logo de l'entreprise",
     "color": "Couleur principale",
     "chooseImage": "Choisir une image",
-    "notImage": "Choisissez un fichier image.",
     "removeLogo": "Retirer le logo",
     "signerSees": "Ce que voit le signataire",
     "previewTitle": "Signez le contrat",
@@ -1813,5 +1813,22 @@
       "many": "{count} d’archives prêtes",
       "other": "{count} archives prêtes"
     }
+  },
+  "brand": {
+    "nameHint": "Vide : le nom de l’organisation.",
+    "logoHint": "PNG ou JPEG, 1 Mo et 2000 × 2000 pixels au maximum.",
+    "defaultColor": "Reprendre les couleurs de goSign",
+    "senderName": "Nom de l’expéditeur",
+    "senderHint": "Le nom d’où viennent les e-mails.",
+    "replyTo": "Adresse de réponse",
+    "replyHint": "Les réponses aux e-mails arrivent à cette adresse.",
+    "footer": "Pied d’e-mail",
+    "footerHint": "Remplace la dernière ligne de chaque e-mail.",
+    "signingPage": "Page de signature",
+    "email": "E-mail",
+    "from": "De : {name}",
+    "replyLine": "Répondre à : {address}",
+    "emailText": "Veuillez signer le document.",
+    "emailFooter": "Cet e-mail a été envoyé par {name}"
   }
 }

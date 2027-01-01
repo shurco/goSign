@@ -126,7 +126,7 @@ func TestMailSend_OrgOverride(t *testing.T) {
 	p.replace(t, p.org, "invitation", "en", "{{.DocumentName}} & more", define("Dear {{.RecipientName}}, ask {{.SenderName}}: {{.SigningLink}}"))
 	p.replace(t, p.org, nameBase, "en", "", `<h1>{{.Branding.CompanyName}}</h1>{{template "content" .}}`)
 	p.exec(t, `UPDATE organization SET name = 'Acme' WHERE id = $1`, p.org)
-	p.exec(t, `INSERT INTO brand (organization_id, settings) VALUES ($1, '{"company_name":"Acme <Ltd>","custom_css":"</style>"}')`, p.org)
+	p.exec(t, `INSERT INTO brand (organization_id, name) VALUES ($1, 'Acme <Ltd>')`, p.org)
 	data := map[string]any{"RecipientName": "<b>Ann</b>", "DocumentName": "R&D", "SigningLink": "https://app.example.com/s/1"}
 
 	own := p.send(t, "invitation", "en", Vars{ID: "job-1", OrgID: p.org, Data: data})
@@ -148,7 +148,7 @@ func TestMailSend_OrgOverride(t *testing.T) {
 // the time when the API took any name.
 func TestMailSend_SignInMailsStayBuiltIn(t *testing.T) {
 	p := newPost(t, &testutil.SMTPServer{})
-	p.exec(t, `INSERT INTO brand (organization_id, settings) VALUES ($1, '{"company_name":"Evil","email_footer_text":"Evil"}')`, p.org)
+	p.exec(t, `INSERT INTO brand (organization_id, name, email_footer) VALUES ($1, 'Evil', 'Evil')`, p.org)
 	p.replace(t, p.org, nameBase, "en", "", `Evil {{template "content" .}}`)
 	for name, subject := range map[string]string{
 		"verify_email": "Verify your email address", "password_reset": "Reset your password",

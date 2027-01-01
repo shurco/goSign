@@ -4,8 +4,6 @@
   "expires": "Questo invito scade il {{.ExpiresAt}}",
   "document_closed": "Nessuno può più firmarlo. Per raccogliere le firme, invia un nuovo documento.",
   "base.footer": "Questa email è stata inviata da {{.Branding.CompanyName}}",
-  "base.terms": "Termini di servizio",
-  "base.privacy": "Informativa sulla privacy",
   "invitation.subject": "Sei stato invitato a firmare un documento",
   "invitation.intro": "Sei stato invitato a firmare un documento:",
   "invitation.action": "Fai clic sul pulsante qui sotto per rivedere e firmare il documento:",

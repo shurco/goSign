@@ -95,21 +95,18 @@ export async function apiGet<T = any>(endpoint: string): Promise<ApiResponse<T>>
   return apiRequest(endpoint, { method: "GET" });
 }
 
-/** data is sent as JSON, a FormData as it is. */
-export async function apiPost<T = any>(endpoint: string, data?: any, init?: RequestInit): Promise<ApiResponse<T>> {
-  return apiRequest(endpoint, {
-    ...init,
-    method: "POST",
-    body: data instanceof FormData ? data : data ? JSON.stringify(data) : undefined
-  });
+function requestBody(data: unknown): BodyInit | undefined {
+  return data instanceof FormData ? data : data ? JSON.stringify(data) : undefined;
 }
 
+/** data is sent as JSON, a FormData as it is. */
+export async function apiPost<T = any>(endpoint: string, data?: any, init?: RequestInit): Promise<ApiResponse<T>> {
+  return apiRequest(endpoint, { ...init, method: "POST", body: requestBody(data) });
+}
+
+/** data as with apiPost */
 export async function apiPut<T = any>(endpoint: string, data?: any, init?: RequestInit): Promise<ApiResponse<T>> {
-  return apiRequest(endpoint, {
-    ...init,
-    method: "PUT",
-    body: data ? JSON.stringify(data) : undefined
-  });
+  return apiRequest(endpoint, { ...init, method: "PUT", body: requestBody(data) });
 }
 
 export async function apiPatch<T = any>(endpoint: string, data?: any): Promise<ApiResponse<T>> {

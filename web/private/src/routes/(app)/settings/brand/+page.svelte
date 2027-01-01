@@ -3,47 +3,70 @@
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
   import Loaded from "@/components/settings/Loaded.svelte";
   import { t } from "@/i18n/index.svelte";
-  import { apiGet, apiPut } from "@/services/api";
+  import type { BrandSettings } from "@/models";
+  import { apiDelete, apiGet, apiPut } from "@/services/api";
   import { errorText } from "@/services/api-errors";
   import Button from "@/ui/Button.svelte";
   import { inkOn } from "@/ui/contrast";
   import Field from "@/ui/Field.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
-  import InkLine from "@/ui/InkLine.svelte";
   import { toast } from "@/ui/toast.svelte";
+  import BrandPreview from "./BrandPreview.svelte";
 
-  /** The default of the server, see brandValues in internal/mail */
-  const DEFAULT_COLOR = "#4F46E5";
+  /** The limit of internal/brand */
+  const MAX_LOGO_BYTES = 1 << 20;
+  /** What the colour field shows while the organization has no colour of its own */
+  const NO_COLOR = "#160a06";
 
-  let form = $state({ company_name: "", logo_url: "", primary_color: DEFAULT_COLOR });
+  let form = $state<BrandSettings>({ name: "", color: "", sender_name: "", reply_to: "", email_footer: "" });
+  let organization = $state("");
+  /** The picture as a data URL, the chosen one is not saved yet */
+  let logo = $state("");
+  /** The chosen file, null if the logo is the saved one or none */
+  let file = $state.raw<File | null>(null);
+  let savedLogo = $state("");
   let unchanged = $state("");
   let busy = $state(false);
   let problem = $state("");
 
-  const dirty = $derived(!!unchanged && JSON.stringify(form) !== unchanged);
-  // The colour may come from the API in another notation, which inkOn does not read
-  const color = $derived(/^#([0-9a-f]{3}){1,2}$/i.test(form.primary_color) ? form.primary_color : DEFAULT_COLOR);
-  const text = $derived(inkOn(color));
+  const dirty = $derived(!!unchanged && (JSON.stringify(form) !== unchanged || logo !== savedLogo));
 
   async function load(): Promise<void> {
-    const { branding } = (await apiGet("/settings/branding")).data;
-    form = {
-      company_name: branding?.company_name ?? "",
-      logo_url: branding?.logo_url ?? "",
-      primary_color: branding?.primary_color ?? DEFAULT_COLOR
-    };
+    const { data } = await apiGet("/settings/branding");
+    form = data.branding;
+    organization = data.organization_name;
+    logo = savedLogo = data.logo;
+    file = null;
     unchanged = JSON.stringify(form);
   }
 
-  function choose(file: File): void {
+  function choose(chosen: File): void {
     // A dropped file is not checked against `accept`
-    if (!file.type.startsWith("image/")) {
-      toast(t("orgPrefs.notImage"), { keep: true });
+    if (!["image/png", "image/jpeg"].includes(chosen.type) || chosen.size > MAX_LOGO_BYTES) {
+      toast(t("apiErrors.logo_invalid"), { keep: true });
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => (form.logo_url = String(reader.result));
-    reader.readAsDataURL(file);
+    reader.onload = () => {
+      logo = String(reader.result);
+      file = chosen;
+    };
+    reader.readAsDataURL(chosen);
+  }
+
+  function removeLogo(): void {
+    logo = "";
+    file = null;
+  }
+
+  async function saveLogo(): Promise<void> {
+    if (!file) {
+      await apiDelete("/settings/branding/logo");
+      return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    await apiPut("/settings/branding/logo", body);
   }
 
   async function save(event: SubmitEvent): Promise<void> {
@@ -54,9 +77,14 @@
     busy = true;
     problem = "";
     const sent = JSON.stringify(form);
+    const sentLogo = logo;
     try {
       await apiPut("/settings/branding", { branding: form });
       unchanged = sent;
+      if (sentLogo !== savedLogo) {
+        await saveLogo();
+        savedLogo = sentLogo;
+      }
       toast(t("common.saved"));
     } catch (error) {
       console.error("Failed to save the brand:", error);
@@ -73,18 +101,62 @@
   <div class="two">
     <section>
       <form novalidate onsubmit={save}>
-        <Field label={t("orgPrefs.companyName")} name="company" bind:value={form.company_name} />
+        <Field
+          label={t("orgPrefs.companyName")}
+          name="company"
+          maxlength={100}
+          placeholder={organization}
+          hint={t("brand.nameHint")}
+          bind:value={form.name}
+        />
         <div>
           <p class="label">{t("orgPrefs.logo")}</p>
-          <FileDrop accept="image/*" label={t("orgPrefs.chooseImage")} onfile={choose} />
-          {#if form.logo_url}
-            <div class="logo">
-              <img src={form.logo_url} alt={t("orgPrefs.logo")} />
-              <Button kind="small" onclick={() => (form.logo_url = "")}>{t("orgPrefs.removeLogo")}</Button>
+          <FileDrop accept="image/png,image/jpeg" label={t("orgPrefs.chooseImage")} onfile={choose} disabled={busy} />
+          <p class="note">{t("brand.logoHint")}</p>
+          {#if logo}
+            <div class="row">
+              <img src={logo} alt={t("orgPrefs.logo")} />
+              <Button kind="small" onclick={removeLogo}>{t("orgPrefs.removeLogo")}</Button>
             </div>
           {/if}
         </div>
-        <Field label={t("orgPrefs.color")} type="color" name="color" bind:value={form.primary_color} />
+        <div>
+          <Field
+            label={t("orgPrefs.color")}
+            type="color"
+            name="color"
+            bind:value={() => form.color || NO_COLOR, (value) => (form.color = value)}
+          />
+          {#if form.color}
+            <div class="row">
+              <Button kind="small" onclick={() => (form.color = "")}>{t("brand.defaultColor")}</Button>
+            </div>
+            <p class="note">{t(inkOn(form.color) === "#fff" ? "orgPrefs.textWhite" : "orgPrefs.textDark")}</p>
+          {/if}
+        </div>
+        <Field
+          label={t("brand.senderName")}
+          name="sender"
+          maxlength={100}
+          hint={t("brand.senderHint")}
+          bind:value={form.sender_name}
+        />
+        <Field
+          label={t("brand.replyTo")}
+          type="email"
+          name="reply"
+          maxlength={254}
+          hint={t("brand.replyHint")}
+          bind:value={form.reply_to}
+        />
+        <Field
+          label={t("brand.footer")}
+          type="textarea"
+          name="footer"
+          maxlength={1000}
+          hint={t("brand.footerHint")}
+          bind:value={form.email_footer}
+        />
         {#if problem}
           <p class="problem" role="alert">{problem}</p>
         {/if}
@@ -94,27 +166,7 @@
 
     <section>
       <h2>{t("orgPrefs.signerSees")}</h2>
-      <div class="preview" style:background={color} style:color={text}>
-        <p class="company">
-          {#if form.logo_url}
-            <img src={form.logo_url} alt="" />
-          {/if}
-          {form.company_name || "goSign"}
-        </p>
-        <p class="title">{t("orgPrefs.previewTitle")}</p>
-        <div class="line">
-          <InkLine
-            steps={[
-              { label: "Mira", state: "done" },
-              { label: t("orgPrefs.you"), state: "next" }
-            ]}
-            size="row"
-            label=""
-          />
-        </div>
-        <span class="button" style:background={text} style:color={inkOn(text)}>{t("orgPrefs.previewButton")}</span>
-      </div>
-      <p class="note">{t(text === "#fff" ? "orgPrefs.textWhite" : "orgPrefs.textDark")}</p>
+      <BrandPreview brand={form} {organization} {logo} />
     </section>
   </div>
 </Loaded>
@@ -143,7 +195,7 @@
     padding: 6px 0;
     font-weight: 600;
   }
-  .logo {
+  .row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -158,35 +210,6 @@
   .problem {
     font-weight: 600;
     color: var(--error);
-  }
-  .preview {
-    display: grid;
-    gap: 14px;
-    padding: 16px 18px;
-    border: 2px solid var(--ink);
-    border-radius: 22px;
-  }
-  .company {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .company img {
-    max-height: 26px;
-  }
-  .title {
-    font: 800 44px/0.9 var(--font-display);
-    overflow-wrap: anywhere;
-  }
-  .button {
-    display: block;
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 22px;
-    font: 800 23px/44px var(--font-display);
-    text-align: center;
   }
   .note {
     margin-top: 8px;
