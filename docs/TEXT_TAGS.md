@@ -76,10 +76,12 @@ Any `{{` in a document counts. If your files have double braces that are not tag
 
 goSign removes a tag from the file when the editor wrote it as a separate piece of text. Put it in a paragraph or a table cell of its own to get that. A tag that shares a piece of text with other words is painted over with white, and the answer has the warning `tags_covered`. The same happens when removing the text would change how the rest of the page looks.
 
+goSign cannot rewrite the text of a PDF made by the PDF library of macOS (Quartz, used for example by Print, then Save as PDF) without damaging the page. All tags of such a file are covered.
+
 A covered tag does not show on the page, but its text can still be selected and read from the PDF, also after signing. Do not put anything private in a tag.
 
 ## Limits of what was checked
 
-goSign was checked with PDF files printed by Chrome, which writes PDF the way Google Docs does, and with files built by hand after the way Word writes them. It was not checked with files from Word or LibreOffice themselves.
+Tags were checked in PDF files of LibreOffice Writer, of Chrome, which writes PDF with the library that Google Docs uses, and of the PDF library of macOS. They were not checked in files of Microsoft Word, Pages or Google Docs themselves. Public files made by Word and Google Docs, without tags, kept the look of their pages.
 
-Letters that are spaced apart can make a tag unreadable. Use normal character spacing in tags.
+Tags with letters spaced apart were read in these files. Normal spacing is still the safer choice.
