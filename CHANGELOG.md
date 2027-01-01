@@ -10,10 +10,10 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 
 ### Changed
 
-- goSign is now Firmisto, and no old name works any more: the image, the command, the `FIRMISTO_` variables, the database and its user, the cookies and the prefix of API keys (`fm_live_`). The lines below keep the names of the time when they were written.
-- One image, `ghcr.io/shurco/gosign`, with the commands `server`, `worker`, `migrate`, `make-admin`, `reset-2fa`, `unlink-oidc` and `version`. The server has the web app and answers on `127.0.0.1:8088`.
-- `.env` needs `GOSIGN_VERSION` and `GOSIGN_APP_URL`, and the passwords of PostgreSQL and Redis have no defaults. `APP_DOMAIN`, `PUBLIC_SCHEME` and `API_DOMAIN` are gone.
-- The files of both the server and the worker are in the volume `gosign_data`.
+- goSign is now Firmisto, and no old name works any more: the image, the command, the `FIRMISTO_` variables, the database and its user, the cookies and the prefix of API keys (`fm_live_`).
+- One image, `ghcr.io/shurco/firmisto`, with the commands `server`, `worker`, `migrate`, `make-admin`, `reset-2fa`, `unlink-oidc` and `version`. The server has the web app and answers on `127.0.0.1:8088`.
+- `.env` needs `FIRMISTO_VERSION` and `FIRMISTO_APP_URL`, and the passwords of PostgreSQL and Redis have no defaults. `APP_DOMAIN`, `PUBLIC_SCHEME` and `API_DOMAIN` are gone.
+- The files of both the server and the worker are in the volume `firmisto_data`.
 - The server and the worker start only when the database has exactly the migrations of their version, and their log names the command to run. `migrate` refuses a database of a newer version.
 - The first administrator of a new server needs the setup link from the server log. After that, people join by invitation unless a server administrator opens the registration.
 - Sessions are records in the database, and everybody signs in again after the upgrade.
