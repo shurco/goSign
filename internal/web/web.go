@@ -99,7 +99,7 @@ func setHeaders(c fiber.Ctx, sites []string) {
 	}
 
 	// helmet isolates every answer. That is for the API: the pages load pictures from other hosts,
-	// and the sites of customers load gosign-embed.js.
+	// and the sites of customers load embed.js.
 	for _, header := range []string{"Cross-Origin-Embedder-Policy", "Cross-Origin-Opener-Policy", "Cross-Origin-Resource-Policy"} {
 		c.Response().Header.Del(header)
 	}
