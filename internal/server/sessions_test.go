@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -247,4 +248,15 @@ func TestSessions_City(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A sign-in replaces the cookie, so the session it named would stay open with nobody to see it used.
+func TestSignIn_ClosesSessionOfCookie(t *testing.T) {
+	app := newAccessApp(t)
+	before := app.signIn(t, testutil.User1.Email, "user123")
+
+	after := sessionFrom(t, app.send(t, auth{}, http.MethodPost, "/v1/auth/signin",
+		fmt.Sprintf(`{"email":%q,"password":"user123"}`, testutil.User1.Email), "Cookie", middleware.RefreshCookie+"="+before.Refresh))
+	app.assertAlive(t, "the new session", after)
+	assertAnswer(t, "the replaced session", app.refresh(t, before.Refresh), http.StatusUnauthorized, "token_invalid")
 }

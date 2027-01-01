@@ -49,6 +49,7 @@
     }
   },
   "auth": {
+    "signOutFailed": "Sign-out did not happen: the server did not answer. You are still signed in, try again.",
     "signin": "Sign In",
     "signout": "Sign Out",
     "email": "Email",

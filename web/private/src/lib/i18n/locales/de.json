@@ -49,6 +49,7 @@
     }
   },
   "auth": {
+    "signOutFailed": "Die Abmeldung hat nicht geklappt: Der Server hat nicht geantwortet. Sie sind noch angemeldet, versuchen Sie es erneut.",
     "signin": "Anmelden",
     "signout": "Abmelden",
     "email": "E-Mail",

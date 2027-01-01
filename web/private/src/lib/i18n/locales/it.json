@@ -49,6 +49,7 @@
     }
   },
   "auth": {
+    "signOutFailed": "Non è stato possibile uscire: il server non ha risposto. L’accesso è ancora attivo, riprova.",
     "signin": "Accedi",
     "signout": "Esci",
     "email": "Email",
