@@ -1,7 +1,8 @@
 // What the editor asks the server.
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/api";
 import { pdfForm } from "@/utils/file";
-import type { Form, Page } from "./form";
+import type { Field, Form, Page } from "./form";
+import type { ImportSummary } from "./import-note.svelte";
 
 export interface PagePicture {
   id: string;
@@ -27,8 +28,13 @@ export interface TemplateData {
 
 export interface UploadedPages {
   pages: Page[];
+  /** Of the PDF form of the file and its tags; they have no signer yet */
+  fields?: Field[];
+  /** By the id of a field the signer that its tag names: a name, or a number from 1 */
+  field_signers?: Record<string, string>;
   documents: PageDocument[];
   warnings?: string[];
+  import?: ImportSummary;
 }
 
 export async function loadTemplate(id: string): Promise<TemplateData> {

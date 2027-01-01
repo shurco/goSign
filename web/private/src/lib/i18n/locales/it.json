@@ -423,6 +423,7 @@
     "email_template_invalid": "Il testo dell’email contiene un errore. Controlla le parti tra doppie parentesi graffe.",
     "email_template_protected": "Questa email dà accesso, perciò il suo testo non si può modificare.",
     "fields_invalid": "Alcuni campi non sono compilati correttamente. Controllali.",
+    "tags_invalid": "Il testo del file contiene tag che non possono diventare campi. Correggili e invia di nuovo il file.",
     "not_sent": "Il documento non è ancora stato inviato.",
     "already_sent": "Il documento è già stato inviato.",
     "draft_changed": "Qualcuno ha appena modificato il documento. Controllalo e riprova.",
@@ -499,7 +500,9 @@
     },
     "pdfWarnings": {
       "links_removed": "I collegamenti del file sono stati rimossi. Nelle pagine non si possono cliccare.",
-      "fonts_not_embedded": "Alcuni font non sono nel file. Controlla che nelle pagine non manchino lettere."
+      "fonts_not_embedded": "Alcuni font non sono nel file. Controlla che nelle pagine non manchino lettere.",
+      "fields_not_imported": "Alcuni campi del modulo del file, o tutti, non sono passati nel modello. Le pagine li mostrano com'erano.",
+      "tags_covered": "Alcuni tag sono stati solo coperti. Sulle pagine non si vedono, ma il loro testo si può ancora leggere nel file."
     }
   },
   "organizationMembers": {
@@ -1816,6 +1819,46 @@
       "one": "{count} archivio pronto",
       "many": "{count} di archivi pronti",
       "other": "{count} archivi pronti"
+    }
+  },
+  "importNote": {
+    "found": {
+      "one": "{count} campo trovato: {form} nel modulo PDF, {tags} nei tag.",
+      "many": "{count} di campi trovati: {form} nel modulo PDF, {tags} nei tag.",
+      "other": "{count} campi trovati: {form} nel modulo PDF, {tags} nei tag."
+    },
+    "foundForm": {
+      "one": "{count} campo trovato nel modulo PDF.",
+      "many": "{count} di campi trovati nel modulo PDF.",
+      "other": "{count} campi trovati nel modulo PDF."
+    },
+    "foundTags": {
+      "one": "{count} campo trovato nei tag.",
+      "many": "{count} di campi trovati nei tag.",
+      "other": "{count} campi trovati nei tag."
+    },
+    "nothing": "Nessun campo trovato.",
+    "repeated": "Nessun campo nuovo. I campi di questo file sono già nel modello e non li abbiamo aggiunti di nuovo. Le nuove pagine non hanno campi.",
+    "problems": "Problemi: {count}",
+    "fold": "Nascondi",
+    "remove": "Rimuovi i campi trovati",
+    "removed": "Campi rimossi: {count}",
+    "close": "Chiudi il riepilogo dell’importazione",
+    "page": "pag. {page}",
+    "show": "Mostra a pagina {page}: {reason}",
+    "assigned": "I campi del modulo sono stati assegnati al firmatario «{name}».",
+    "codes": {
+      "broken_tag": "Il tag non ha le parentesi di chiusura sulla sua riga.",
+      "unknown_type": "Questo tipo di campo non esiste.",
+      "unknown_parameter": "Questo tipo di campo non ha questo parametro.",
+      "invalid_value": "Un parametro ha un valore errato o compare due volte.",
+      "missing_options": "Manca l’elenco delle scelte.",
+      "unknown_signer": "Nessun firmatario del documento corrisponde a signer=.",
+      "too_many_signers": "Un documento non può avere così tanti firmatari.",
+      "too_many_fields": "Non c’è posto per altri campi.",
+      "outside_page": "Il tag esce dalla pagina.",
+      "too_much_text": "La pagina ha troppo testo e i suoi tag non sono stati letti.",
+      "tilted_tag": "Il testo del tag è inclinato o verticale."
     }
   },
   "access": {

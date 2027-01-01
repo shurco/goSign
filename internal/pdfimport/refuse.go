@@ -5,8 +5,11 @@ import (
 	"errors"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/page"
 	"github.com/shurco/gosign/pkg/pdf/verify"
@@ -41,11 +44,41 @@ func check(info page.Info) error {
 		return errXFA
 	case info.HiddenLayers:
 		return errHiddenLayers
-	case info.LostValue != "":
-		return webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodePDFValueWithoutAppearance,
-			"A field of the form has a value that the file does not show", map[string]any{"field": info.LostValue})
 	case len(info.Pages) > files.MaxPages:
 		return errTooManyPages
+	}
+	return nil
+}
+
+// lostValue refuses a file with a value that it does not show and that no field takes over: the pages would
+// lose it without anybody noticing.
+func lostValue(name string) error {
+	if name == "" {
+		return nil
+	}
+	return webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodePDFValueWithoutAppearance,
+		"A field of the form has a value that the file does not show", map[string]any{"field": name})
+}
+
+// fits refuses pages that would make the template too long or too large.
+func fits(ctx context.Context, tx pgx.Tx, orgID string, pages []docform.Page, d document) error {
+	if len(pages)+len(d.pages) > files.MaxPages {
+		return errTooManyPages
+	}
+	ids := make([]string, len(pages))
+	for n, p := range pages {
+		ids[n] = p.FileID
+	}
+	kept, err := queries.NewFileQueries(tx).Pages(ctx, orgID, ids)
+	if err != nil {
+		return err
+	}
+	size := d.size
+	for _, id := range ids {
+		size += kept[id].Size // a page that is there twice is twice in the finished file
+	}
+	if size > files.MaxPagesSize {
+		return errTooLarge
 	}
 	return nil
 }
@@ -58,6 +91,7 @@ func refused(err error) error {
 		engine.ErrTimeout:        errTimeout,
 		engine.ErrTooLarge:       errTooLarge,
 		engine.ErrTooManyPages:   errTooManyPages,
+		engine.ErrTooManyFields:  errTooLarge, // what a form draws is over the budget of objects
 		engine.ErrActiveContent:  errActiveContent,
 		verify.ErrAmbiguous:      errDamaged,
 		verify.ErrTooLarge:       errDamaged,

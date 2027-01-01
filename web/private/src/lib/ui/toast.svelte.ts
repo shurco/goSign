@@ -29,6 +29,8 @@ interface Notice {
 class Bar {
   notice = $state.raw<Notice | null>(null);
   undo = $state.raw<Deferred | null>(null);
+  /** Of what is shown, in px: other bars at the bottom of the screen stand above it */
+  height = $state(0);
 }
 
 export const bar = new Bar();
