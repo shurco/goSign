@@ -1,9 +1,13 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"strconv"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/files"
@@ -11,16 +15,17 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// FileHandler serves the pictures of pages and the files that signers have attached. Files of other kinds
-// have the routes of their documents, so the address of a picture reveals no second id.
+// FileHandler serves the pictures of pages, the files that signers have attached and the archives of exports.
+// Files of other kinds have the routes of their documents, so the address of a picture reveals no second id.
 type FileHandler struct {
 	store   *files.Store
 	queries *queries.FileQueries
+	exports *queries.ExportQueries
 }
 
 // NewFileHandler creates a handler of pictures.
-func NewFileHandler(store *files.Store, fileQueries *queries.FileQueries) *FileHandler {
-	return &FileHandler{store: store, queries: fileQueries}
+func NewFileHandler(store *files.Store, fileQueries *queries.FileQueries, exports *queries.ExportQueries) *FileHandler {
+	return &FileHandler{store: store, queries: fileQueries, exports: exports}
 }
 
 // RegisterRoutes adds the route of a signed-in sender.
@@ -44,13 +49,14 @@ func (h *FileHandler) Signed(c fiber.Ctx) error {
 }
 
 // Get returns a picture of a page of the organization, or an attached file
-// @Summary Get a picture of a page or an attached file
-// @Description With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant: a file that a signer has signed with, as a download.
+// @Summary Get a picture of a page, an attached file or the archive of an export
+// @Description With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant, as a download: a file that a signer has signed with, or the ZIP archive of a ready export, which only an owner, an administrator or a key with the role admin gets.
 // @Tags Files
 // @Produce png
-// @Param id path string true "Page ID, or file ID of an attachment"
-// @Param variant query string false "preview or thumb, none for an attachment"
+// @Param id path string true "Page ID, file ID of an attachment, or file_id of an export"
+// @Param variant query string false "preview or thumb, none for an attachment and an export"
 // @Success 200 {file} binary
+// @Failure 403 {object} map[string]any "forbidden: the archive of an export, without the right to it"
 // @Failure 404 {object} map[string]any
 // @Router /v1/files/{id} [get]
 func (h *FileHandler) Get(c fiber.Ctx) error {
@@ -75,6 +81,9 @@ func (h *FileHandler) attachment(c fiber.Ctx) error {
 		return err
 	}
 	f, err := h.queries.SignedAttachment(c.Context(), authz.From(c).OrgID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return h.archive(c, id)
+	}
 	var data []byte
 	if err == nil {
 		data, f, err = h.store.Open(c.Context(), f.OrgID, f.ID)
@@ -84,6 +93,25 @@ func (h *FileHandler) attachment(c fiber.Ctx) error {
 	}
 	c.Set(fiber.HeaderCacheControl, "private, no-cache")
 	return files.Serve(c, data, f, f.Name)
+}
+
+// archive answers with the ZIP file of an export. It can have gigabytes, so it is sent as it is read.
+func (h *FileHandler) archive(c fiber.Ctx, id string) error {
+	p := authz.From(c)
+	f, asked, err := h.exports.Download(c.Context(), p.OrgID, id)
+	if err != nil {
+		return queryFailure(c, err, "File not found", "Failed to read the file")
+	}
+	if !p.Can(authz.ExportManage) {
+		return fiber.ErrForbidden
+	}
+	// The file is read after the handler has returned.
+	r, err := h.store.Reader(context.WithoutCancel(c.Context()), f)
+	if err != nil {
+		return queryFailure(c, err, "File not found", "Failed to read the file")
+	}
+	c.Set(fiber.HeaderCacheControl, "private, no-store")
+	return files.Download(c, r, f, "gosign-export-"+asked.UTC().Format(time.DateOnly)+".zip")
 }
 
 func isPicture(variant string) bool {

@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -36,6 +37,8 @@ const (
 	KindBrand   = "brand"
 	// KindAttachment is a file that a signer has attached. It is always a download.
 	KindAttachment = "attachment"
+	// KindExport is the archive of an export, see internal/export. It is written with PutStream.
+	KindExport = "export"
 )
 
 const (
@@ -75,7 +78,10 @@ type In struct {
 
 // backend keeps bytes under a key.
 type backend interface {
-	put(ctx context.Context, key, mime string, data []byte) error
+	// put reads data to its end. size is -1 if nobody knows it before.
+	put(ctx context.Context, key, mime string, data io.Reader, size int64) error
+	// open gives the bytes as they are read. A missing key is fs.ErrNotExist.
+	open(ctx context.Context, key string) (io.ReadCloser, error)
 	// get reads at most limit bytes. A missing key is fs.ErrNotExist.
 	get(ctx context.Context, key string, limit int64) ([]byte, error)
 	delete(ctx context.Context, key string) error
@@ -163,7 +169,7 @@ func (s *Store) Put(ctx context.Context, q queries.Querier, in In) (File, error)
 		SHA256: sum[:], Size: int64(len(in.Data)), MIME: in.MIME, Width: in.Width, Height: in.Height,
 		SignerID: in.SignerID, FieldID: in.FieldID, Name: in.Name,
 	}
-	if err := storage.put(ctx, f.Key, f.MIME, in.Data); err != nil {
+	if err := storage.put(ctx, f.Key, f.MIME, bytes.NewReader(in.Data), f.Size); err != nil {
 		_ = remove(ctx, storage, f.Key) // the answer can be lost after the bytes were written
 		return File{}, fmt.Errorf("files: write: %w", err)
 	}

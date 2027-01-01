@@ -5,6 +5,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
@@ -99,7 +100,8 @@ func newApp(d deps) *fiber.App {
 		SigningKeys:    api.NewSigningKeyHandler(signingKeys),
 		Stats:          api.NewStatsHandler(documentQueries),
 		Events:         api.NewEventHandler(documentQueries),
-		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool)),
+		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool), queries.NewExportQueries(d.pool)),
+		Exports:        api.NewExportHandler(export.New(d.pool, d.files, signingService), queries.NewExportQueries(d.pool)),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
 		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),

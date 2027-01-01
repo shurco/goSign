@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
@@ -62,8 +63,11 @@ func Register(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 
 	settings, appURL := queries.NewSettingQueries(pool), config.Data().AppURL
-	handlers.Register(handlers.Deps{Sealer: sealing.New(pool, files.New(pool, settings, appdir.LcFiles(), time.Now), testpdf.Engine(t),
-		sealing.NewKeys(pool, nil), signing.New(pool, signing.Options{AppURL: appURL}), settings, appURL)})
+	store, documents := files.New(pool, settings, appdir.LcFiles(), time.Now), signing.New(pool, signing.Options{AppURL: appURL})
+	handlers.Register(handlers.Deps{
+		Sealer:   sealing.New(pool, store, testpdf.Engine(t), sealing.NewKeys(pool, nil), documents, settings, appURL),
+		Exporter: export.New(pool, store, documents),
+	})
 }
 
 func (m *Mailbox) save(t *testing.T, port int) {

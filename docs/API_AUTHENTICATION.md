@@ -227,7 +227,7 @@ A key works in the organization it was created in, with the rights of its role:
 | --- | --- |
 | `viewer` | Read templates, documents, events, counters, the organization and its members |
 | `member` | Also create, change, send and void documents and templates, and see the signing links |
-| `admin` | Also manage webhooks, branding and email templates |
+| `admin` | Also manage webhooks, branding and email templates, and export the archive |
 
 A key cannot have a role above the role of whoever makes it. Keys that were made before roles have `admin`.
 

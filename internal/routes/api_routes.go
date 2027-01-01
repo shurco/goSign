@@ -23,6 +23,7 @@ type APIHandlers struct {
 	Stats          *api.StatsHandler
 	Events         *api.EventHandler
 	Files          *api.FileHandler
+	Exports        *api.ExportHandler
 	Organizations  *api.OrganizationHandler
 	Members        *api.MemberHandler
 	Invitations    *api.InvitationHandler
@@ -137,6 +138,11 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Templates API
 	if handlers.Templates != nil {
 		handlers.Templates.RegisterRoutes(protected("/templates"), handlers.Idempotency)
+	}
+
+	// Export of the whole archive
+	if handlers.Exports != nil {
+		handlers.Exports.RegisterRoutes(protected("/exports"), handlers.Idempotency)
 	}
 
 	// Organizations of the user

@@ -62,6 +62,7 @@ const (
 	CodeRateLimited             = "rate_limited"
 	CodeIdempotencyKeyReused    = "idempotency_key_reused"
 	CodeIdempotencyInProgress   = "idempotency_in_progress"
+	CodeExportInProgress        = "export_in_progress"
 
 	// Refusals of an uploaded PDF.
 	CodePDFEncrypted              = "pdf_encrypted"

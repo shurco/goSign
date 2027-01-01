@@ -28,7 +28,7 @@ func Check(ctx context.Context, cfg Config) (warning string, err error) {
 
 func check(ctx context.Context, storage backend) (warning string, err error) {
 	key, content := "gosign-check-"+rand.Text()+".txt", []byte(rand.Text())
-	if err := storage.put(ctx, key, "text/plain", content); err != nil {
+	if err := storage.put(ctx, key, "text/plain", bytes.NewReader(content), int64(len(content))); err != nil {
 		_ = remove(ctx, storage, key) // the answer can be lost after the file was written
 		return "", errors.New("write: " + reason(err))
 	}

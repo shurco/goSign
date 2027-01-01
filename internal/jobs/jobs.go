@@ -27,7 +27,8 @@ type Job = queries.Job
 
 // Handler runs a job. An error means another attempt later, unless it is Permanent.
 // The error text is stored in the database and logged: it must hold no secret and no response
-// body of another server. The context ends after two minutes or when the worker stops.
+// body of another server. The context ends after two minutes, for a kind of longKinds after its time,
+// or when the worker stops.
 type Handler func(ctx context.Context, j Job) error
 
 var registered = map[string]Handler{}
