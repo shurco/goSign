@@ -193,10 +193,12 @@ func (c SMTPConfig) connect(ctx context.Context) (conn net.Conn, client *smtp.Cl
 		return nil, nil, nil, c.failure(ctx, StageConnect, err)
 	}
 	// The SMTP client knows no context. A closed connection ends its work at every step.
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	// The closures take their own variable: a failing return sets conn to nil while they may run.
+	raw := conn
+	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
 	release = func() {
 		stop()
-		_ = conn.Close()
+		_ = raw.Close()
 	}
 	client, stage, err := c.open(ctx, conn)
 	if err != nil {
