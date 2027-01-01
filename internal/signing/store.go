@@ -90,7 +90,7 @@ func setToken(ctx context.Context, tx pgx.Tx, signerID string, version int) (str
 
 // markOpened also keeps where the signer was: the columns have the last action, the journal has all.
 func markOpened(ctx context.Context, tx pgx.Tx, e entry) error {
-	meta := e.Meta.clean()
+	meta := e.Meta.Clean()
 	_, err := tx.Exec(ctx, `
 		UPDATE signer SET status = 'opened', opened_at = $2, ip = $3, user_agent = $4, location = $5 WHERE id = $1
 	`, e.SignerID, e.At, meta.IP, meta.UserAgent, meta.Location)
@@ -98,7 +98,7 @@ func markOpened(ctx context.Context, tx pgx.Tx, e entry) error {
 }
 
 func markSigned(ctx context.Context, tx pgx.Tx, values, hash []byte, consent acceptedConsent, e entry) error {
-	meta := e.Meta.clean()
+	meta := e.Meta.Clean()
 	_, err := tx.Exec(ctx, `
 		UPDATE signer SET status = 'signed', signed_at = $2, ip = $3, user_agent = $4, location = $5,
 			"values" = $6, values_sha256 = $7, consent = $8
@@ -108,7 +108,7 @@ func markSigned(ctx context.Context, tx pgx.Tx, values, hash []byte, consent acc
 }
 
 func markDeclined(ctx context.Context, tx pgx.Tx, reason string, e entry) error {
-	meta := e.Meta.clean()
+	meta := e.Meta.Clean()
 	_, err := tx.Exec(ctx, `
 		UPDATE signer SET status = 'declined', declined_at = $2, ip = $3, user_agent = $4, location = $5, decline_reason = $6 WHERE id = $1
 	`, e.SignerID, e.At, meta.IP, meta.UserAgent, meta.Location, reason)

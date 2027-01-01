@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -165,6 +164,7 @@ func (s *Service) Start(ctx context.Context, p authz.Principal, id string, m sig
 	if err := mail.Require(ctx); err != nil {
 		return b, err
 	}
+	m = m.Clean() // headers of a client, which the database can refuse
 	b.StartedBy, b.StartedKeyID, b.StartedIP, b.StartedAgent = p.UserID, p.KeyID, m.IP, m.UserAgent
 	err = s.change(ctx, p.OrgID, id, []string{queries.BatchChecked}, func(tx pgx.Tx) error {
 		q := queries.NewBatchQueries(tx)
@@ -201,76 +201,4 @@ func (s *Service) Cancel(ctx context.Context, orgID, id string) (queries.Batch, 
 		return queries.Batch{}, err
 	}
 	return s.Batch(ctx, orgID, id)
-}
-
-// SendRow makes and sends the document of a row, and marks the row in the same transaction: a row that
-// is cancelled or sent is left alone, so a repeated job sends nothing twice. Cancel waits for it.
-//
-// A refusal of the document ends the row as failed, and so does an error of the last attempt.
-func (s *Service) SendRow(ctx context.Context, p jobs.BatchRow, last bool) error {
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error { return s.sendRow(ctx, tx, p) })
-	if err == nil {
-		return nil
-	}
-	refusal, isRefusal := errors.AsType[*fiber.Error](err)
-	refused := isRefusal && refusal.Code < fiber.StatusInternalServerError
-	if !refused && !last {
-		return err
-	}
-	// The error of a database or of a program is not for the sender.
-	message := "The document could not be sent"
-	if isRefusal {
-		message = refusal.Message
-	}
-	failure := queries.NewBatchQueries(s.pool).FinishRow(ctx, p.BatchID, p.Row, queries.RowFailed,
-		[]queries.RowError{{Code: codeSendFailed, Message: message}})
-	if failure != nil {
-		return errors.Join(err, failure)
-	}
-	if refused {
-		return nil
-	}
-	return err
-}
-
-func (s *Service) sendRow(ctx context.Context, tx pgx.Tx, p jobs.BatchRow) error {
-	q := queries.NewBatchQueries(tx)
-	// The order of the locks is the one of Cancel: the batch, then the row.
-	state, err := q.Lock(ctx, p.OrgID, p.BatchID, false)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil || state != queries.BatchRunning {
-		return err
-	}
-	row, err := q.LockRow(ctx, p.BatchID, p.Row)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil || row.State != queries.RowReady {
-		return err
-	}
-	document, err := s.signing.Reserve(ctx, tx, p.OrgID, row.DocumentID)
-	if err != nil {
-		return fmt.Errorf("batch: reserve the document of a row: %w", err)
-	}
-	if document == nil {
-		b, err := q.Batch(ctx, p.OrgID, p.BatchID)
-		if err != nil {
-			return err
-		}
-		in, problems := plan{batch: b}.input(row.Cells)
-		if len(problems) > 0 {
-			return fiber.NewError(fiber.StatusUnprocessableEntity, problems[0].Message)
-		}
-		in.ID = row.DocumentID
-		sender := authz.Principal{Kind: authz.KindUser, OrgID: p.OrgID, UserID: b.StartedBy}
-		if b.StartedKeyID != "" {
-			sender.Kind, sender.KeyID = authz.KindAPIKey, b.StartedKeyID
-		}
-		if _, err := s.signing.CreateIn(ctx, tx, sender, in, signing.Meta{IP: b.StartedIP, UserAgent: b.StartedAgent}); err != nil {
-			return err
-		}
-	}
-	return q.FinishRow(ctx, p.BatchID, p.Row, queries.RowSent, nil)
 }

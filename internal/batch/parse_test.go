@@ -91,6 +91,7 @@ func TestParse_Refused(t *testing.T) {
 		"too many rows":    "name\n" + strings.Repeat("a\n", MaxRows+1),
 		"too many columns": strings.Repeat("c,", maxColumns+1) + "\n1\n",
 		"too long a row":   "a\n" + strings.Repeat("1,", maxColumns+1) + "\n",
+		"too long a name":  "a," + strings.Repeat("ф", maxColumnName+1) + "\n1,2\n",
 		"too large":        "name\n" + strings.Repeat("a", MaxSize),
 		"zero byte":        "name\na\x00b\n",
 		"broken quotes":    "name\n\"a\n",
