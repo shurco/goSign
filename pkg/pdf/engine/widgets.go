@@ -78,12 +78,7 @@ func (d *Doc) Widgets() ([]Widget, error) {
 
 	r := widgetReader{form: form, left: maxWidgetText}
 	for page := range d.pages {
-		err := d.eachAnnotation(page, func(a annotation) error {
-			if a.subtype != enums.FPDF_ANNOT_SUBTYPE_WIDGET || a.hidden() {
-				return nil
-			}
-			return r.read(page, a)
-		})
+		err := r.readPage(page)
 		if r.full { // eachAnnotation calls every error a damaged file
 			return nil, ErrTooManyFields
 		}
@@ -101,6 +96,26 @@ type widgetReader struct {
 	full    bool
 }
 
+// readPage reads the widgets of a page. PDFium tells what a button stands for only after the form has
+// heard that the page is loaded.
+func (r *widgetReader) readPage(page int) error {
+	return r.onLoadedPage(page, func(loaded requests.Page) error {
+		_, err := r.pdfium.FORM_OnAfterLoadPage(&requests.FORM_OnAfterLoadPage{Page: loaded, FormHandle: r.handle})
+		if err != nil {
+			return damaged("read the form", err)
+		}
+		defer func() {
+			_, _ = r.pdfium.FORM_OnBeforeClosePage(&requests.FORM_OnBeforeClosePage{Page: loaded, FormHandle: r.handle})
+		}()
+		return r.eachAnnotation(loaded, func(a annotation) error {
+			if a.subtype != enums.FPDF_ANNOT_SUBTYPE_WIDGET || a.hidden() {
+				return nil
+			}
+			return r.read(loaded, page, a)
+		})
+	})
+}
+
 // text counts a string against the limit of all of them.
 func (r *widgetReader) text(s string) (string, error) {
 	if r.left -= len(s); r.left < 0 {
@@ -110,7 +125,7 @@ func (r *widgetReader) text(s string) (string, error) {
 	return s, nil
 }
 
-func (r *widgetReader) read(page int, a annotation) error {
+func (r *widgetReader) read(loaded requests.Page, page int, a annotation) error {
 	kind, err := r.pdfium.FPDFAnnot_GetFormFieldType(&requests.FPDFAnnot_GetFormFieldType{FormHandle: r.handle, Annotation: a.ref})
 	if err != nil {
 		return err
@@ -123,7 +138,7 @@ func (r *widgetReader) read(page int, a annotation) error {
 	if err != nil {
 		return err
 	}
-	box, err := r.visibleBox(r.Doc.page(page), found.Rect)
+	box, err := r.visibleBox(loaded, found.Rect)
 	if err != nil || box.W <= 0 || box.H <= 0 {
 		return err
 	}

@@ -77,7 +77,7 @@ func (d *Doc) visibleSize(page int) (Size, error) {
 }
 
 func (d *Doc) flattenPage(page int) error {
-	if err := d.eachAnnotation(page, d.showOrHide); err != nil {
+	if err := d.eachAnnotation(d.page(page), d.showOrHide); err != nil {
 		return err
 	}
 	done, err := d.pdfium.FPDFPage_Flatten(&requests.FPDFPage_Flatten{

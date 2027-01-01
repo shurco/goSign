@@ -80,7 +80,7 @@ func (d *Doc) annotationFacts(facts *Facts) error {
 	defer form.close()
 
 	for page := range d.pages {
-		err := d.eachAnnotation(page, func(a annotation) (err error) {
+		err := d.eachAnnotation(d.page(page), func(a annotation) (err error) {
 			switch a.subtype {
 			case enums.FPDF_ANNOT_SUBTYPE_LINK:
 				facts.HasLinks = true
