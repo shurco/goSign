@@ -317,3 +317,27 @@ it("sessionChanged ignores a tab that has sent nothing as a user", () => {
 
   expect(auth.sessionChanged(event)).toBe(false);
 });
+
+// A shared computer: who is told that they have left must have left.
+it("keeps the session when the server did not sign out", async () => {
+  signIn("ann");
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+
+  await auth.logout();
+
+  expect(auth.signedIn()).toBe(true);
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+it("renews under a lock that the tabs share", async () => {
+  const request = vi.fn((_name: string, run: () => Promise<string | null>) => run());
+  vi.stubGlobal("navigator", { locks: { request } });
+  otherTab("ann home");
+
+  const first = post();
+  await answer(200, { access_token: tokenOf("ann") });
+  await answer(200);
+
+  expect((await first).status).toBe(200);
+  expect(request).toHaveBeenCalledExactlyOnceWith("gosign_refresh", expect.any(Function));
+});

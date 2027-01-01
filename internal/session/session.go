@@ -45,6 +45,8 @@ var errRefreshRefused = webutil.NewError(fiber.StatusUnauthorized, webutil.CodeT
 // Create signs the browser of the request in: it stores a session, sets the cookie with its refresh
 // token and returns the access token. The session opens the last organization of the user.
 //
+// The session whose cookie this one replaces is closed: the browser has no way to it any more.
+//
 // user is the row as it was read when the person proved who they are. If the password or 2FA has
 // changed since, or the user is archived, there is no session and the error is middleware.ErrSessionEnded.
 // The route must refuse other sites, see middleware.SameOrigin.
@@ -63,6 +65,9 @@ func Create(c fiber.Ctx, user *queries.UserRecord, method Method) (access string
 	}
 	if err != nil {
 		return "", err
+	}
+	if err := closeSessionOf(c.Context(), c.Cookies(middleware.RefreshCookie)); err != nil {
+		log.Warn().Err(err).Str("user_id", user.ID).Msg("The session before the sign-in is still open")
 	}
 	setCookie(c, refresh, time.Now().Add(idle))
 	return accessToken(user.ID, orgID, id)
@@ -131,11 +136,19 @@ func Switch(c fiber.Ctx, orgID string) (access string, err error) {
 // End closes the session of the cookie and takes the cookie away. A cookie that is expired or not
 // ours has no session to close.
 func End(c fiber.Ctx) error {
-	raw := c.Cookies(middleware.RefreshCookie)
+	// The cookie goes only once the session is closed: after a failure the person can try again.
+	if err := closeSessionOf(c.Context(), c.Cookies(middleware.RefreshCookie)); err != nil {
+		return err
+	}
 	setCookie(c, "", time.Unix(0, 0))
-	claims, err := middleware.ParseToken(raw, middleware.TokenRefresh)
+	return nil
+}
+
+// closeSessionOf closes the session of a refresh token. Any other text names none.
+func closeSessionOf(ctx context.Context, token string) error {
+	claims, err := middleware.ParseToken(token, middleware.TokenRefresh)
 	if err == nil {
-		err = Revoke(c.Context(), claims.Subject, claims.SessionID)
+		err = Revoke(ctx, claims.Subject, claims.SessionID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

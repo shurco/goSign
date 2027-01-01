@@ -49,6 +49,7 @@
     }
   },
   "auth": {
+    "signOutFailed": "Não foi possível sair: o servidor não respondeu. A sua sessão continua aberta, tente novamente.",
     "signin": "Entrar",
     "signout": "Sair",
     "email": "E-mail",

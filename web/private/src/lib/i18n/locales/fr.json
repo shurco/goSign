@@ -49,6 +49,7 @@
     }
   },
   "auth": {
+    "signOutFailed": "La déconnexion n’a pas eu lieu : le serveur n’a pas répondu. Vous êtes toujours connecté, réessayez.",
     "signin": "Se connecter",
     "signout": "Se déconnecter",
     "email": "E-mail",

@@ -49,6 +49,7 @@
     }
   },
   "auth": {
+    "signOutFailed": "No se ha cerrado la sesión: el servidor no ha respondido. Sigue conectado, inténtelo de nuevo.",
     "signin": "Iniciar sesión",
     "signout": "Cerrar sesión",
     "email": "Correo electrónico",

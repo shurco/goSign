@@ -1,5 +1,7 @@
 import { clearDrafts } from "@/editor/drafts";
+import { t } from "@/i18n/index.svelte";
 import { apiUrl, requiresAuth } from "@/services/api-base";
+import { toast } from "@/ui/toast.svelte";
 
 /**
  * The access token lives in memory only, and the refresh token in a cookie that scripts cannot read.
@@ -135,7 +137,12 @@ export async function logout(): Promise<void> {
   }
   // Awaited: the answer takes the cookie away, and a sign-in that starts before it arrives would
   // lose its own cookie.
-  await fetch(apiUrl("/auth/signout"), { method: "POST" }).catch(() => {});
+  const response = await fetch(apiUrl("/auth/signout"), { method: "POST" }).catch(() => null);
+  if (!response?.ok) {
+    // The cookie and the session on the server still work: to show the person as gone would be false.
+    toast(t("auth.signOutFailed"), { keep: true });
+    return;
+  }
   clearDrafts();
   clearSessionAndRedirect();
 }
@@ -178,9 +185,17 @@ async function renewSession(): Promise<string | null> {
   }
 }
 
+/**
+ * Runs the renewal while no other tab of the browser renews: each one then sends the cookie that the one
+ * before has set, and none is two renewals behind, which would close the session. Without Web Locks,
+ * on plain http, the tabs are on their own.
+ */
+const oneTabAtATime = (renew: () => Promise<string | null>): Promise<string | null> =>
+  navigator.locks ? navigator.locks.request("gosign_refresh", renew) : renew();
+
 /** Renew the session once for all requests that wait for it. */
 export function refreshSession(): Promise<string | null> {
-  refreshPromise ??= renewSession().finally(() => (refreshPromise = null));
+  refreshPromise ??= oneTabAtATime(renewSession).finally(() => (refreshPromise = null));
   return refreshPromise;
 }
 
