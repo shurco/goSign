@@ -16,7 +16,7 @@ import (
 
 // ListSessions shows where the account is signed in, the last used first.
 // @Summary List sessions
-// @Description The sessions of the own account; current marks the one of the request. Takes limit and cursor
+// @Description The sessions of the own account; current marks the one of the request, city is there while geolocation is configured. Takes limit and cursor
 // @Tags users
 // @Produce json
 // @Success 200 {object} object{items=[]models.Session,next_cursor=string}
@@ -37,7 +37,25 @@ func (h *UserHandler) ListSessions(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	h.locate(page.Items)
 	return webutil.Response(c, fiber.StatusOK, "Sessions retrieved successfully", page)
+}
+
+// locate puts the city beside the addresses, as far as the geolocation database knows them.
+// ponytail: one call to the worker for each address of a page; a batch call if pages grow long.
+func (h *UserHandler) locate(sessions []models.Session) {
+	cities := map[string]string{}
+	for i := range sessions {
+		ip := sessions[i].IP
+		city, asked := cities[ip]
+		if !asked {
+			if location := h.geo.GetLocation(ip); location != nil {
+				city = location.City
+			}
+			cities[ip] = city
+		}
+		sessions[i].City = city
+	}
 }
 
 // RevokeSession closes one session of the own account, also the current one.

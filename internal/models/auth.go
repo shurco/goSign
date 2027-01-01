@@ -88,7 +88,8 @@ type Session struct {
 	ID         string    `json:"id"`
 	UserAgent  string    `json:"user_agent"`
 	IP         string    `json:"ip"`
-	Method     string    `json:"method"` // "password" or "oidc"
+	City       string    `json:"city,omitempty"` // of the IP, absent while geolocation does not know it
+	Method     string    `json:"method"`         // "password" or "oidc"
 	CreatedAt  time.Time `json:"created_at"`
 	LastSeenAt time.Time `json:"last_seen_at"`
 	ExpiresAt  time.Time `json:"expires_at"`

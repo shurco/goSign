@@ -122,7 +122,7 @@ A signed-in user manages their own two-factor authentication, on the security pa
 | `POST /v1/auth/2fa/disable` | `password`, `code` | |
 | `POST /v1/auth/2fa/recovery-codes` | `password`, `code` | ten new `recovery_codes`. The old ones stop working |
 
-`setup` and `enable` answer 400 while it is on already. `enable` and `disable` close the other sessions of the user. For `disable` and `recovery-codes` the `code` can be a recovery code. Each recovery code works once, and the server shows them only in these two answers. The user gets an email when two-factor authentication is turned on or off, when a recovery code is used and when new ones are made. Five wrong codes at sign-in within a day also send one, at most once a day. An account without a password answers 400 `password_not_set`.
+`setup` and `enable` answer 400 while it is on already. `enable` and `disable` close the other sessions of the user. For `disable` and `recovery-codes` the `code` can be a recovery code. Each recovery code works once, and the server shows them only in these two answers. `GET /v1/users/me` counts the unused ones in `user.recovery_codes_left`. The user gets an email when two-factor authentication is turned on or off, when a recovery code is used and when new ones are made. Five wrong codes at sign-in within a day also send one, at most once a day. An account without a password answers 400 `password_not_set`.
 
 For a lost phone with no recovery codes left, whoever runs the server turns it off with [`reset-2fa`](../README.md#lost-phone).
 
@@ -165,7 +165,7 @@ GET /v1/users/me/sessions
 Authorization: Bearer <jwt_token>
 ```
 
-Each item has `id`, `user_agent`, `ip`, `method` (`password` or `oidc`), `created_at`, `last_seen_at` (the last renewal), `expires_at` and `current`. The last used comes first, and it answers like every [list](#lists). API keys are not sessions.
+Each item has `id`, `user_agent`, `ip`, `method` (`password` or `oidc`), `created_at`, `last_seen_at` (the last renewal), `expires_at` and `current`. While the server has a geolocation database that knows the address, an item also has `city`. The last used comes first, and it answers like every [list](#lists). API keys are not sessions.
 
 `DELETE /v1/users/me/sessions/{id}` closes one session, also the current one. `DELETE /v1/users/me/sessions` closes all but the current one. A closed session stops at its next request.
 

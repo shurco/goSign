@@ -1,13 +1,25 @@
+<!--
+  Sign-in and security on one page: the code at sign-in with its recovery codes, the password, the
+  linked sign-in provider and the sessions.
+-->
 <script lang="ts">
   import { createForm, newPassword, required, sameAs } from "@/components/auth/form.svelte";
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
+  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import { ApiError, apiPost } from "@/services/api";
   import { errorText } from "@/services/api-errors";
+  import Badge from "@/ui/Badge.svelte";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
   import { toast } from "@/ui/toast.svelte";
+  import Sessions from "./Sessions.svelte";
   import TwoFactor from "./TwoFactor.svelte";
+
+  const current = useCurrentUser();
+  // The server leaves `oidc` out while the account has no link to a sign-in provider
+  const oidc = $derived((current.profile?.user as { oidc?: { label: string; email: string } } | undefined)?.oidc);
+  let sessions: Sessions;
 
   const form = createForm({
     current_password: required("account.passwordRequired"),
@@ -37,6 +49,7 @@
       form.clear("new_password");
       form.clear("repeat");
       toast(t("prefs.passwordChanged"));
+      void sessions.reload();
     } catch (error) {
       const code = error instanceof ApiError ? error.code : undefined;
       if (code === "current_password_invalid") {
@@ -54,9 +67,8 @@
 <!-- A password manager fills the current password by itself: that is not input -->
 <LeaveGuard dirty={codesShown || !!(form.values.new_password || form.values.repeat)} />
 
-<TwoFactor bind:codesShown />
+<TwoFactor bind:codesShown provider={oidc?.label} onswitched={() => sessions.reload()} />
 
-<!-- 3B-8 adds the list of sessions below the password -->
 <section>
   <h2>{t("auth.password")}</h2>
   <form novalidate onsubmit={submit}>
@@ -98,6 +110,16 @@
   </form>
 </section>
 
+{#if oidc}
+  <section>
+    <h2>{t("security.providerTitle", { label: oidc.label })}</h2>
+    <p><Badge tone="mint">{t("security.linked")}</Badge></p>
+    <p class="linked">{t("security.linkedText", { email: oidc.email, label: oidc.label })}</p>
+  </section>
+{/if}
+
+<Sessions bind:this={sessions} />
+
 <style>
   form {
     display: grid;
@@ -106,6 +128,10 @@
   }
   p {
     margin: 0;
+  }
+  .linked {
+    margin-top: 10px;
+    overflow-wrap: anywhere;
   }
   .problem {
     font-weight: 600;

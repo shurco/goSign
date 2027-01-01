@@ -1849,5 +1849,30 @@
   },
   "brandMark": {
     "via": "Unterzeichnet über goSign"
+  },
+  "security": {
+    "on": "Eingeschaltet",
+    "off": "Ausgeschaltet",
+    "askedAfter": "Wir fragen ihn nach dem Passwort und nach der Anmeldung mit {label} ab.",
+    "codesLeft": "Wiederherstellungscodes: {left} von 10 übrig",
+    "codesHint": "Jeder Code funktioniert einmal, falls Sie Ihr Telefon nicht dabeihaben.",
+    "fewCodes": "Es sind nur noch wenige Wiederherstellungscodes übrig. Erstellen Sie neue, solange die Anmeldung mit der App noch klappt.",
+    "newCodes": "Neue Codes erstellen",
+    "newCodesTitle": "Neue Wiederherstellungscodes erstellen?",
+    "newCodesText": "Die bisherigen Codes funktionieren dann nicht mehr.",
+    "turnOffTitle": "Code ausschalten?",
+    "providerTitle": "Anmeldung mit {label}",
+    "linked": "Verknüpft",
+    "linkedText": "{email}. Die Anmeldung mit {label} öffnet dieses Konto.",
+    "sessions": "Sitzungen",
+    "thisSession": "Diese Sitzung",
+    "now": "Jetzt",
+    "unknownDevice": "Unbekannter Browser",
+    "closeDevice": "Sitzung beenden: {device}",
+    "closed": "Sitzung beendet",
+    "closeOthers": "Andere beenden",
+    "closeOthersTitle": "Andere Sitzungen beenden?",
+    "closeOthersText": "Außer in diesem Browser müssen Sie sich überall neu anmelden.",
+    "othersClosed": "Die anderen Sitzungen sind beendet"
   }
 }

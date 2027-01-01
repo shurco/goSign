@@ -1849,5 +1849,30 @@
   },
   "brandMark": {
     "via": "Signed via goSign"
+  },
+  "security": {
+    "on": "On",
+    "off": "Off",
+    "askedAfter": "We ask for it after your password and after you sign in through {label}.",
+    "codesLeft": "Recovery codes: {left} of 10 left",
+    "codesHint": "Each code works once, for when you do not have your phone.",
+    "fewCodes": "Few recovery codes are left. Create new ones while you can still sign in with the app.",
+    "newCodes": "Create new codes",
+    "newCodesTitle": "Create new recovery codes?",
+    "newCodesText": "The codes you have now will stop working.",
+    "turnOffTitle": "Turn off the code?",
+    "providerTitle": "Sign-in through {label}",
+    "linked": "Linked",
+    "linkedText": "{email}. Signing in through {label} opens this account.",
+    "sessions": "Sessions",
+    "thisSession": "This session",
+    "now": "Now",
+    "unknownDevice": "Unknown browser",
+    "closeDevice": "Close the session: {device}",
+    "closed": "Session closed",
+    "closeOthers": "Close the others",
+    "closeOthersTitle": "Close the other sessions?",
+    "closeOthersText": "You will have to sign in again everywhere except in this browser.",
+    "othersClosed": "The other sessions are closed"
   }
 }

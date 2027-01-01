@@ -1876,5 +1876,30 @@
   },
   "brandMark": {
     "via": "Signé avec goSign"
+  },
+  "security": {
+    "on": "Activé",
+    "off": "Désactivé",
+    "askedAfter": "Nous le demandons après le mot de passe et après une connexion avec {label}.",
+    "codesLeft": "Codes de secours : il en reste {left} sur 10",
+    "codesHint": "Chaque code sert une fois, quand vous n’avez pas votre téléphone.",
+    "fewCodes": "Il reste peu de codes de secours. Créez-en de nouveaux tant que l’application vous permet de vous connecter.",
+    "newCodes": "Créer de nouveaux codes",
+    "newCodesTitle": "Créer de nouveaux codes de secours ?",
+    "newCodesText": "Les codes actuels ne fonctionneront plus.",
+    "turnOffTitle": "Désactiver le code ?",
+    "providerTitle": "Connexion avec {label}",
+    "linked": "Lié",
+    "linkedText": "{email}. La connexion avec {label} ouvre ce compte.",
+    "sessions": "Sessions",
+    "thisSession": "Cette session",
+    "now": "Maintenant",
+    "unknownDevice": "Navigateur inconnu",
+    "closeDevice": "Fermer la session : {device}",
+    "closed": "Session fermée",
+    "closeOthers": "Fermer les autres",
+    "closeOthersTitle": "Fermer les autres sessions ?",
+    "closeOthersText": "Vous devrez vous reconnecter partout, sauf dans ce navigateur.",
+    "othersClosed": "Les autres sessions sont fermées"
   }
 }
