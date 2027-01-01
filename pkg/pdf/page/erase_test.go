@@ -2,6 +2,7 @@ package page_test
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -108,6 +109,19 @@ func limited(t *testing.T, change func(*engine.Config)) *engine.Engine {
 	}
 	t.Cleanup(func() { _ = e.Close() })
 	return e
+}
+
+// A value drawn with more objects than the budget is a limit of the file, not damage.
+func TestInspect_ValueOverTheBudget(t *testing.T) {
+	data := testpdf.Form(testpdf.Field{
+		Entries: "/FT /Tx /T (name) /V (JOHN)", Appearance: strings.Repeat("0 0 2 2 re S ", 60),
+	}).Build()
+
+	_, err := page.Inspect(t.Context(), limited(t, func(c *engine.Config) { c.MaxObjects = 50 }), data)
+
+	if !errors.Is(err, engine.ErrTooManyFields) || errors.Is(err, engine.ErrDamaged) {
+		t.Errorf("err = %v, want ErrTooManyFields", err)
+	}
 }
 
 // A tag that has its object to itself stays and is covered when its removal would cost too much, or when

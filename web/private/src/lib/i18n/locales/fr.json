@@ -496,7 +496,7 @@
     "pdfWarnings": {
       "links_removed": "Les liens du fichier ont été supprimés. Ils ne sont pas cliquables dans les pages.",
       "fonts_not_embedded": "Certaines polices ne sont pas dans le fichier. Vérifiez qu’aucune lettre ne manque sur les pages.",
-      "fields_not_imported": "Le formulaire du fichier contient trop de champs pour les reprendre dans le modèle. Les pages montrent le formulaire tel quel.",
+      "fields_not_imported": "Certains champs du formulaire du fichier, ou tous, n’ont pas pu être repris dans le modèle. Les pages les montrent tels quels.",
       "tags_covered": "Certaines balises ont seulement pu être masquées. Elles ne se voient pas sur les pages, mais leur texte reste lisible dans le fichier."
     }
   },
@@ -1834,7 +1834,7 @@
       "other": "{count} champs trouvés dans les balises."
     },
     "nothing": "Aucun champ trouvé.",
-    "repeated": "Aucun nouveau champ. Les champs de ce fichier sont déjà dans le modèle, nous ne les avons pas ajoutés une seconde fois.",
+    "repeated": "Aucun nouveau champ. Les champs de ce fichier sont déjà dans le modèle, nous ne les avons pas ajoutés une seconde fois. Les nouvelles pages n’ont pas de champs.",
     "problems": "Problèmes : {count}",
     "fold": "Masquer",
     "remove": "Retirer les champs trouvés",

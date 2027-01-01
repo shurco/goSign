@@ -496,7 +496,7 @@
     "pdfWarnings": {
       "links_removed": "Se han eliminado los enlaces del archivo. En las páginas no se puede hacer clic en ellos.",
       "fonts_not_embedded": "Algunas fuentes no están en el archivo. Compruebe que no falten letras en las páginas.",
-      "fields_not_imported": "El formulario del archivo tiene demasiados campos para pasarlos a la plantilla. Las páginas muestran el formulario tal como estaba.",
+      "fields_not_imported": "Algunos campos del formulario del archivo, o todos, no han podido pasar a la plantilla. Las páginas los muestran tal como estaban.",
       "tags_covered": "Algunas etiquetas solo se pudieron tapar. No se ven en las páginas, pero su texto todavía se puede leer en el archivo."
     }
   },
@@ -1834,7 +1834,7 @@
       "other": "{count} campos encontrados en etiquetas."
     },
     "nothing": "No se encontraron campos.",
-    "repeated": "No hay campos nuevos. Los campos de este archivo ya están en la plantilla y no los hemos añadido otra vez.",
+    "repeated": "No hay campos nuevos. Los campos de este archivo ya están en la plantilla y no los hemos añadido otra vez. Las páginas nuevas no tienen campos.",
     "problems": "Problemas: {count}",
     "fold": "Ocultar",
     "remove": "Quitar los campos encontrados",

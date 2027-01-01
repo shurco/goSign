@@ -81,3 +81,9 @@ func TestSignerOf_IDFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestRefused_Budget(t *testing.T) {
+	if err := refused(engine.ErrTooManyFields); err != errTooLarge {
+		t.Errorf("refused = %v, want %v", err, errTooLarge)
+	}
+}

@@ -2,6 +2,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import { showLocale, SUPPORTED_LOCALES, te, type Locale } from "@/i18n/index.svelte";
+import { removeNow } from "./actions";
 import type { UploadedPages } from "./api";
 import ImportBand from "./ImportBand.svelte";
 import ImportMark from "./ImportMark.svelte";
@@ -153,7 +154,23 @@ describe("the found fields", () => {
     add(pdf(), answer(2));
     expect(ids()).toEqual(["own", "form1", "tag1"]);
     expect(target.textContent).toContain("No new fields.");
+    expect(target.textContent).toContain("The new pages have no fields.");
     expect(button("Remove found fields")).toBeUndefined();
+  });
+
+  it("are asked about before they are removed when another field depends on one", () => {
+    const when = [{ field_id: "form1", op: "is_not_empty" as const, value: null }];
+    const own = field("own", "text", { rules: [{ action: "show", match: "all", when }] });
+    const { editor, screen, press, add, ids } = setup("depends", form([own]));
+    add(pdf(), answer());
+    press("Remove found fields");
+    expect(ids()).toEqual(["own", "form1", "tag1"]);
+    const asked = screen.confirmRemoval!;
+    expect(asked.count).toBe(1);
+    // What the dialog of the editor does on its yes
+    removeNow(editor, screen, asked.ids, asked.notice);
+    expect(ids()).toEqual(["own"]);
+    expect(screen.removal?.message).toBe("Fields removed: 2");
   });
 
   it("come again once they are removed, and with another file", () => {

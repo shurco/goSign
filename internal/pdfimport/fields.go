@@ -22,10 +22,11 @@ const maxValue = 10_000
 
 // formFields reads the fields of the file that become fields of a template, as many as c takes. A field
 // that is not among them stays a part of its page: a read-only one, which nobody could fill, one that the file
-// answers if c takes blank ones only, and one whose value or places a field of a template cannot hold. skipped
-// tells that the fields, their places or their choices were too many: then none of them is taken.
+// answers if c takes blank ones only, and one whose value, places or look a field of a template cannot hold.
+// skipped tells that a field is left on its page for its look, or that the fields, their places or their choices
+// were too many: then none of them is taken.
 func (i *Importer) formFields(ctx context.Context, data []byte, c *collector) (fields []form.Field, skipped bool, err error) {
-	fields, err = form.Fields(ctx, i.engine, data)
+	fields, skipped, err = form.Fields(ctx, i.engine, data)
 	if errors.Is(err, engine.ErrTooManyFields) {
 		return nil, true, nil
 	}
@@ -45,7 +46,7 @@ func (i *Importer) formFields(ctx context.Context, data []byte, c *collector) (f
 	if len(fields) > c.left() || !c.takes(places, choices) {
 		return nil, true, nil
 	}
-	return fields, false, nil
+	return fields, skipped, nil
 }
 
 // checkValues refuses the file if it has a value that neither a page shows nor one of the fields takes over.

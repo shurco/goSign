@@ -91,6 +91,7 @@ func refused(err error) error {
 		engine.ErrTimeout:        errTimeout,
 		engine.ErrTooLarge:       errTooLarge,
 		engine.ErrTooManyPages:   errTooManyPages,
+		engine.ErrTooManyFields:  errTooLarge, // what a form draws is over the budget of objects
 		engine.ErrActiveContent:  errActiveContent,
 		verify.ErrAmbiguous:      errDamaged,
 		verify.ErrTooLarge:       errDamaged,
