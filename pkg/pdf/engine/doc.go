@@ -191,11 +191,32 @@ func (d *Doc) fittingDPI(page, dpi int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	return fitting(size, dpi, d.limits.MaxPixels), nil
+}
+
+// fitting is dpi, lowered until the picture of a page of the size has at most so many pixels.
+func fitting(size Size, dpi, most int) int {
 	pixels := func(side float64) int { return int(math.Ceil(side * float64(dpi) / 72)) }
-	for dpi > 1 && pixels(size.W)*pixels(size.H) > d.limits.MaxPixels {
+	for dpi > 1 && pixels(size.W)*pixels(size.H) > most {
 		dpi--
 	}
-	return dpi, nil
+	return dpi
+}
+
+// onLoadedPage gives visit a page that is loaded anew from its content. A page that is asked for by its
+// number can be the one that was loaded before the content has changed. Changes to the objects of a loaded
+// page are kept in the file only when its content is written.
+func (d *Doc) onLoadedPage(index int, visit func(requests.Page) error) error {
+	loaded, err := d.pdfium.FPDF_LoadPage(&requests.FPDF_LoadPage{Document: d.ref, Index: index})
+	if err != nil {
+		return damaged("load a page", err)
+	}
+	err = visit(requests.Page{ByReference: &loaded.Page})
+	_, closing := d.pdfium.FPDF_ClosePage(&requests.FPDF_ClosePage{Page: loaded.Page})
+	if err == nil && closing != nil {
+		err = damaged("close a page", closing)
+	}
+	return err
 }
 
 func (d *Doc) page(index int) requests.Page {

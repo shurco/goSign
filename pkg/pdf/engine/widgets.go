@@ -18,9 +18,6 @@ const (
 	maxWidgetText    = 5 << 20 // bytes of the names, values and choices of all widgets
 )
 
-// boxGrid is the size of the picture that places are measured on: a million points to a side.
-const boxGrid = 1 << 20
-
 // WidgetType is what a widget asks for.
 type WidgetType int
 
@@ -50,9 +47,6 @@ const (
 	flagMultiSelect = 1 << 21
 	flagComb        = 1 << 24
 )
-
-// Box is a place on a page in parts 0..1 of the page as it is seen, from its top left corner.
-type Box struct{ X, Y, W, H float64 }
 
 // Widget is a field of a form as it stands on a page. A field can have several of them.
 type Widget struct {
@@ -125,7 +119,11 @@ func (r *widgetReader) read(page int, a annotation) error {
 	if w.Type == 0 {
 		return nil
 	}
-	box, err := r.box(page, a)
+	found, err := r.pdfium.FPDFAnnot_GetRect(&requests.FPDFAnnot_GetRect{Annotation: a.ref})
+	if err != nil {
+		return err
+	}
+	box, err := r.visibleBox(r.Doc.page(page), found.Rect)
 	if err != nil || box.W <= 0 || box.H <= 0 {
 		return err
 	}
@@ -227,35 +225,4 @@ func (r *widgetReader) choices(a annotation, w *Widget) error {
 		}
 	}
 	return nil
-}
-
-// box is the place of the widget on the page as it is seen: PDFium turns and crops it like the page.
-func (r *widgetReader) box(page int, a annotation) (Box, error) {
-	found, err := r.pdfium.FPDFAnnot_GetRect(&requests.FPDFAnnot_GetRect{Annotation: a.ref})
-	if err != nil {
-		return Box{}, err
-	}
-	x0, y0, err := r.onGrid(page, found.Rect.Left, found.Rect.Top)
-	if err != nil {
-		return Box{}, err
-	}
-	x1, y1, err := r.onGrid(page, found.Rect.Right, found.Rect.Bottom)
-	if err != nil {
-		return Box{}, err
-	}
-	left, right := min(x0, x1), max(x0, x1)
-	top, bottom := min(y0, y1), max(y0, y1)
-	return Box{X: left, Y: top, W: right - left, H: bottom - top}, nil
-}
-
-// onGrid is a point of the page in parts of the page as it is seen, cut off at its edges.
-func (r *widgetReader) onGrid(page int, x, y float32) (float64, float64, error) {
-	point, err := r.pdfium.FPDF_PageToDevice(&requests.FPDF_PageToDevice{
-		Page: r.Doc.page(page), SizeX: boxGrid, SizeY: boxGrid, PageX: float64(x), PageY: float64(y),
-	})
-	if err != nil {
-		return 0, 0, err
-	}
-	part := func(device int) float64 { return min(max(float64(device)/boxGrid, 0), 1) }
-	return part(point.DeviceX), part(point.DeviceY), nil
 }

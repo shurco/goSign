@@ -110,6 +110,10 @@ Instead of multipart you can send JSON with `"files": [{"content_base64": "..."}
 
 If a file has a PDF form, its fields become fields of the document, next to `fields[]`, and go to the first signer. The tooltip of a field is its name, and `external_name` keeps the name it has in the form, so `values` can use that one. Read-only fields and buttons stay part of the page. A file whose form would take the document past 500 fields keeps the form on its pages, and the answer has the warning `fields_not_imported`. A template made from such a file gets the fields the same way.
 
+Tags such as `{{signature signer=tenant}}` in the text of a file become fields too, at the place of the tag. `signer` is the `role_id` of a signer of the request or their number in the list. A tag that cannot become a field refuses the request with 422 `tags_invalid`, and `data.problems` lists what is wrong. The syntax is in [TEXT_TAGS.md](TEXT_TAGS.md).
+
+`"import": {"form": false, "tags": false}` leaves the forms and the tags as they are on the pages. Both are on by default. The answer counts the fields under `import.form_fields` and `import.tag_fields`.
+
 goSign refuses a PDF that is encrypted, signed already or damaged, among others: the code starts with `pdf_`, see [limits for PDF files](../README.md#limits-for-pdf-files).
 
 ### 3. The signer signs

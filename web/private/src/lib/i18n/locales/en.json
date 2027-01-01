@@ -414,6 +414,7 @@
     "email_template_invalid": "The email text has a mistake. Check the parts in double braces.",
     "email_template_protected": "This email lets people in, so its text cannot be changed.",
     "fields_invalid": "Some fields are filled in incorrectly. Check them.",
+    "tags_invalid": "The text of the file has tags that cannot become fields. Correct them and send the file again.",
     "not_sent": "The document has not been sent yet.",
     "already_sent": "The document has already been sent.",
     "draft_changed": "Somebody has just changed the document. Check it and try again.",
@@ -487,7 +488,8 @@
     "pdfWarnings": {
       "links_removed": "Links in the file were removed. They cannot be clicked in the pages.",
       "fonts_not_embedded": "Some fonts are not in the file. Check that no letters are missing on the pages.",
-      "fields_not_imported": "The form in the file has too many fields to turn into fields of the template. The pages show the form as it was."
+      "fields_not_imported": "The form in the file has too many fields to turn into fields of the template. The pages show the form as it was.",
+      "tags_covered": "Some tags could only be painted over. They do not show on the pages, but their text can still be read from the file."
     }
   },
   "organizationMembers": {

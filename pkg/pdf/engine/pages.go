@@ -6,6 +6,7 @@ import (
 	"github.com/klippa-app/go-pdfium/enums"
 	"github.com/klippa-app/go-pdfium/requests"
 	"github.com/klippa-app/go-pdfium/responses"
+	"github.com/klippa-app/go-pdfium/structs"
 )
 
 // Close frees a file that Open, New or Flatten made. Without it the file stays in memory until Do returns.
@@ -110,6 +111,15 @@ func (d *Doc) showOrHide(a annotation) error {
 // The page is made in a file of its own and copied from there: to write the content of a page, PDFium goes
 // through all objects of the file, and with 500 pages that takes most of a minute.
 func (d *Doc) AddPage(from *Doc, page int, over ...*Doc) error {
+	return d.addPage(from, page, over, nil)
+}
+
+// AddCovered is AddPage with white rectangles over the places.
+func (d *Doc) AddCovered(from *Doc, page int, covers []Box) error {
+	return d.addPage(from, page, nil, covers)
+}
+
+func (d *Doc) addPage(from *Doc, page int, over []*Doc, covers []Box) error {
 	size, err := from.visibleSize(page)
 	if err != nil {
 		return err
@@ -126,6 +136,11 @@ func (d *Doc) AddPage(from *Doc, page int, over ...*Doc) error {
 	target := requests.Page{ByReference: &created.Page}
 	for _, layer := range append([]*Doc{from}, over...) {
 		if err := sheet.draw(target, layer, page); err != nil {
+			return damaged("draw on a page", err)
+		}
+	}
+	for _, box := range covers {
+		if err := sheet.cover(target, size, box); err != nil {
 			return damaged("draw on a page", err)
 		}
 	}
@@ -154,6 +169,34 @@ func (d *Doc) draw(target requests.Page, from *Doc, page int) error {
 		return err
 	}
 	_, err = d.pdfium.FPDF_CloseXObject(&requests.FPDF_CloseXObject{XObject: content.XObject})
+	return err
+}
+
+// coverMargin is how many points a white rectangle reaches over its place, for the edges of letters.
+const coverMargin = 1
+
+// cover paints a white rectangle over a place of a page of the size.
+func (d *Doc) cover(target requests.Page, size Size, box Box) error {
+	made, err := d.pdfium.FPDFPageObj_CreateNewRect(&requests.FPDFPageObj_CreateNewRect{
+		X: float32(box.X*size.W - coverMargin), Y: float32((1-box.Y-box.H)*size.H - coverMargin),
+		W: float32(box.W*size.W + 2*coverMargin), H: float32(box.H*size.H + 2*coverMargin),
+	})
+	if err != nil {
+		return err
+	}
+	_, err = d.pdfium.FPDFPageObj_SetFillColor(&requests.FPDFPageObj_SetFillColor{
+		PageObject: made.PageObject, FillColor: structs.FPDF_COLOR{R: 255, G: 255, B: 255, A: 255},
+	})
+	if err != nil {
+		return err
+	}
+	_, err = d.pdfium.FPDFPath_SetDrawMode(&requests.FPDFPath_SetDrawMode{
+		PageObject: made.PageObject, FillMode: enums.FPDF_FILLMODE_WINDING,
+	})
+	if err != nil {
+		return err
+	}
+	_, err = d.pdfium.FPDFPage_InsertObject(&requests.FPDFPage_InsertObject{Page: target, PageObject: made.PageObject})
 	return err
 }
 

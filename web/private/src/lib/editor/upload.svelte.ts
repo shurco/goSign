@@ -31,7 +31,7 @@ export function createUpload(templateId: string, editor: Editor, files: Files) {
       try {
         const added = await uploadPages(templateId, file);
         files.add(added.documents);
-        editor.run(addPages(added.pages, added.fields));
+        editor.run(addPages(added.pages, added.fields, added.field_signers));
         alertUploadWarnings(added.warnings);
       } catch (failure) {
         console.error("Failed to add pages:", failure);

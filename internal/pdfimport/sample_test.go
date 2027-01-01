@@ -14,9 +14,9 @@ func TestImport_Sample(t *testing.T) {
 	}
 	b := newBench(t)
 
-	warnings, err := b.importer.Create(t.Context(), org, newTemplate(), upload(data))
+	report, err := b.importer.Create(t.Context(), org, newTemplate(), upload(data))
 
-	if err != nil || len(warnings) != 0 {
-		t.Errorf("warnings = %v, error = %v, want neither", warnings, err)
+	if err != nil || len(report.Warnings) != 0 || len(report.Summary.Problems) != 0 {
+		t.Errorf("warnings = %v, problems = %v, error = %v, want none", report.Warnings, report.Summary.Problems, err)
 	}
 }

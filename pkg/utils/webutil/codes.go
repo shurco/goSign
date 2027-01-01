@@ -71,6 +71,9 @@ const (
 	CodeBatchRunning            = "batch_running" // data.id and data.file_name have the one that is being sent
 	CodeBatchErased             = "batch_erased"  // the data of the rows is gone, nothing can be sent
 
+	// CodeTagsInvalid means that the text of a file has tags that cannot become fields, data.problems lists them.
+	CodeTagsInvalid = "tags_invalid"
+
 	// Refusals of an uploaded PDF.
 	CodePDFEncrypted              = "pdf_encrypted"
 	CodePDFSigned                 = "pdf_signed"

@@ -422,6 +422,7 @@
     "email_template_invalid": "El texto del correo tiene un error. Revise las partes entre llaves dobles.",
     "email_template_protected": "Este correo da acceso, por eso no se puede cambiar su texto.",
     "fields_invalid": "Hay campos mal rellenados. Revíselos.",
+    "tags_invalid": "El texto del archivo tiene etiquetas que no pueden convertirse en campos. Corríjalas y envíe el archivo de nuevo.",
     "not_sent": "El documento aún no se ha enviado.",
     "already_sent": "El documento ya se ha enviado.",
     "draft_changed": "Alguien acaba de cambiar el documento. Revíselo e inténtelo de nuevo.",
@@ -495,7 +496,8 @@
     "pdfWarnings": {
       "links_removed": "Se han eliminado los enlaces del archivo. En las páginas no se puede hacer clic en ellos.",
       "fonts_not_embedded": "Algunas fuentes no están en el archivo. Compruebe que no falten letras en las páginas.",
-      "fields_not_imported": "El formulario del archivo tiene demasiados campos para pasarlos a la plantilla. Las páginas muestran el formulario tal como estaba."
+      "fields_not_imported": "El formulario del archivo tiene demasiados campos para pasarlos a la plantilla. Las páginas muestran el formulario tal como estaba.",
+      "tags_covered": "Algunas etiquetas solo se pudieron tapar. No se ven en las páginas, pero su texto todavía se puede leer en el archivo."
     }
   },
   "organizationMembers": {

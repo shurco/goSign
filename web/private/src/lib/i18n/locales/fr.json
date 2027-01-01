@@ -422,6 +422,7 @@
     "email_template_invalid": "Le texte de l’e-mail contient une erreur. Vérifiez les éléments entre doubles accolades.",
     "email_template_protected": "Cet e-mail donne un accès, son texte ne peut donc pas être modifié.",
     "fields_invalid": "Certains champs sont mal remplis. Vérifiez-les.",
+    "tags_invalid": "Le texte du fichier contient des balises qui ne peuvent pas devenir des champs. Corrigez-les et renvoyez le fichier.",
     "not_sent": "Le document n’a pas encore été envoyé.",
     "already_sent": "Le document a déjà été envoyé.",
     "draft_changed": "Quelqu’un vient de modifier le document. Vérifiez-le et réessayez.",
@@ -495,7 +496,8 @@
     "pdfWarnings": {
       "links_removed": "Les liens du fichier ont été supprimés. Ils ne sont pas cliquables dans les pages.",
       "fonts_not_embedded": "Certaines polices ne sont pas dans le fichier. Vérifiez qu’aucune lettre ne manque sur les pages.",
-      "fields_not_imported": "Le formulaire du fichier contient trop de champs pour les reprendre dans le modèle. Les pages montrent le formulaire tel quel."
+      "fields_not_imported": "Le formulaire du fichier contient trop de champs pour les reprendre dans le modèle. Les pages montrent le formulaire tel quel.",
+      "tags_covered": "Certaines balises ont seulement pu être masquées. Elles ne se voient pas sur les pages, mais leur texte reste lisible dans le fichier."
     }
   },
   "organizationMembers": {
