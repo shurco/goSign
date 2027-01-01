@@ -184,6 +184,8 @@ jobs:
           awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
                on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
           export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          # The first block reads the setup token with docker compose, and the files are written elsewhere.
+          export COMPOSE_FILE=$PWD/compose.yaml
           cd "$RUNNER_TEMP"
           source sign.sh
           post() { curl -sS --fail-with-body "$FIRMISTO$1" -H "X-API-Key: $API_KEY" "${@:2}"; }
