@@ -138,17 +138,16 @@ jobs:
         if: failure()
         run: docker compose logs --tail 200
 
-  # docs/UPGRADE.md: the build before, with data in it, upgraded in place in the same folder. Until
-  # there is v1.0.0-rc.1 that is main before this phase: nginx, three images, other service names. The
-  # steps 1, 3, 4 and 5 are the blocks of the page; step 2 needs a person, so it is written out here.
+  # docs/UPGRADE.md: an older build, with data in it, upgraded in place in the same folder. Until there
+  # is v1.0.0-rc.1 that is the commit that renamed the product. The blocks of "Upgrade a release" run as
+  # written, but for the version that they get. Their line about .env needs a person, so it is here.
   upgrade:
-    name: Upgrade from the build before
+    name: Upgrade from an older build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PREVIOUS: 36b4c02eca6276a9ab80bdd16ab5d1d37ac86aac
-      # The address of the old installation. The links that it has sent must still open after the upgrade.
-      FIRMISTO: http://app.localhost
+      PREVIOUS: 757bbbf66de70a11b8c0bcdcd9b17b8e6e0d3029
+      FIRMISTO: http://localhost:8088
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -158,22 +157,26 @@ jobs:
       - name: Install pdfsig
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
-      - name: Install the build before, as its README showed
+      - name: Install the older build, as its docs/INSTALL.md shows
         run: |
-          for step in 1 3 4 5; do
-            awk -v head="### $step. " '!code && /^#/ { on = index($0, head) == 1 }
-                 on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/UPGRADE.md > "$RUNNER_TEMP/step$step.sh"
-            test -s "$RUNNER_TEMP/step$step.sh"
+          new=$(git rev-parse HEAD)
+          echo "NEW=$new" >> "$GITHUB_ENV"
+          # The two blocks of the page of the new code, which the checkout takes away.
+          for block in 1 2; do
+            awk -v want="$block" '!code && /^##/ { on = ($0 == "## Upgrade a release") }
+                 on && $0 == "```sh" { code = 1; n++; next } $0 == "```" { code = 0 } code && n == want' \
+              docs/UPGRADE.md > "$RUNNER_TEMP/step$block.sh"
           done
-          git rev-parse HEAD > "$RUNNER_TEMP/new"
+          sed -i -e '/^git fetch /d' -e "s|^git checkout [^ ]*|git checkout $new|" "$RUNNER_TEMP/step1.sh"
+          grep -q "^git checkout $new" "$RUNNER_TEMP/step1.sh"
+          # The rows are counted between the migration and the start.
+          sed -n '/^docker compose up /,$p' "$RUNNER_TEMP/step2.sh" > "$RUNNER_TEMP/step3.sh"
+          sed -i '/^docker compose up /,$d' "$RUNNER_TEMP/step2.sh"
+          grep -q 'run --rm migrate' "$RUNNER_TEMP/step2.sh"
+          test -s "$RUNNER_TEMP/step3.sh"
           git checkout "$PREVIOUS"
-          for image in server worker migrate; do
-            docker build -t "ghcr.io/shurco/firmisto-$image:latest" -f "docker/Dockerfile.$image" .
-          done
-          cp .env.example .env
-          sed -i -e "s/change_me_in_production/$(openssl rand -hex 24)/g" \
-            -e "s|^FIRMISTO_SECRET_KEY=.*|FIRMISTO_SECRET_KEY=$(openssl rand -base64 32)|" .env
-          docker compose up -d --wait
+          awk '$0 == "```bash" { on = 1; next } $0 == "```" { on = 0 } on' docs/INSTALL.md > "$RUNNER_TEMP/install.sh"
+          bash -euxo pipefail "$RUNNER_TEMP/install.sh"
 
       - name: Create documents, a template and a webhook
         shell: bash
@@ -196,42 +199,34 @@ jobs:
           printf '%s\n' "EMAIL=$EMAIL" "PASSWORD=$PASSWORD" "API_KEY=$API_KEY" "DOCUMENT_ID=$DOCUMENT_ID" \
             "WEBHOOK_ID=$WEBHOOK_ID" "TEMPLATE_ID=$TEMPLATE_ID" "SENT_URL=$SENT_URL" >> "$GITHUB_ENV"
 
-      - name: Step 1, stop and back up with the old code
-        run: bash -euxo pipefail "$RUNNER_TEMP/step1.sh"
-
-      - name: Step 2, get the new code and change .env
+      - name: Stop, back up and get the new code
         run: |
-          git checkout "$(cat "$RUNNER_TEMP/new")"
-          sed -i "s|^FIRMISTO_APP_URL=.*|FIRMISTO_APP_URL=$FIRMISTO|" .env
-          printf '%s\n' FIRMISTO_VERSION=dev FIRMISTO_LISTEN=127.0.0.1:80 >> .env
+          bash -euxo pipefail "$RUNNER_TEMP/step1.sh"
+          test "$(git rev-parse HEAD)" = "$NEW"
 
-      - name: Step 3, build the image and move the files
-        run: bash -euxo pipefail "$RUNNER_TEMP/step3.sh"
-
-      - name: The new server refuses the old schema and says what to run, then step 4 migrates
+      - name: Set the new version, build and migrate
         shell: bash
         run: |
-          # Rows of every table, but for the versions of the schema and the tables that the upgrade drops.
+          # Rows of every table, but for the versions of the schema.
           rows() {
             docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U firmisto -d firmisto -c \
               "SELECT tablename, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%I', tablename), false, true, '')))[1]::text
-               FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrate_db_version' AND tablename NOT LIKE 'legacy\_%'
+               FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrate_db_version'
                ORDER BY tablename"
           }
-          docker compose up -d --wait postgres redis
           rows > "$RUNNER_TEMP/before"
           cat "$RUNNER_TEMP/before"
           for table in document template webhook; do
             grep -q "^$table|[1-9]" "$RUNNER_TEMP/before"
           done
-          if timeout 60 docker compose run -T --rm --no-deps server > "$RUNNER_TEMP/refused.log" 2>&1; then exit 1; fi
-          cat "$RUNNER_TEMP/refused.log"
-          grep -q 'firmisto migrate' "$RUNNER_TEMP/refused.log"
-          bash -euxo pipefail "$RUNNER_TEMP/step4.sh"
+          sed -i "s|^FIRMISTO_VERSION=.*|FIRMISTO_VERSION=$(git rev-parse --short HEAD)|" .env
+          bash -euxo pipefail "$RUNNER_TEMP/step2.sh"
           diff "$RUNNER_TEMP/before" <(rows)
 
-      - name: Step 5, start
-        run: bash -euxo pipefail "$RUNNER_TEMP/step5.sh"
+      - name: Start, and check that the new build runs
+        run: |
+          bash -euxo pipefail "$RUNNER_TEMP/step3.sh"
+          docker compose exec -T server firmisto version | grep -F "($(git rev-parse --short HEAD))"
 
       - name: Check what came through
         shell: bash
