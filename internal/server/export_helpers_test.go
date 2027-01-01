@@ -22,6 +22,7 @@ type exported struct {
 	FileID string `json:"file_id"`
 	Size   int64  `json:"size"`
 	Error  string `json:"error"`
+	URL    string `json:"url"`
 }
 
 const completedOnly = `{"states":["completed"]}`

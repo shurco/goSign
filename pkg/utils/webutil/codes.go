@@ -64,6 +64,7 @@ const (
 	CodeIdempotencyKeyReused    = "idempotency_key_reused"
 	CodeIdempotencyInProgress   = "idempotency_in_progress"
 	CodeExportInProgress        = "export_in_progress"
+	CodeExportLimit             = "export_limit"
 	CodeCSVInvalid              = "csv_invalid"
 	CodeCSVEncoding             = "csv_encoding"  // data.encodings has the ones to choose from
 	CodeBatchState              = "batch_state"   // data.state has the state of the bulk send

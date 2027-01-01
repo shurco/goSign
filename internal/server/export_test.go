@@ -246,8 +246,12 @@ func TestExport_Days(t *testing.T) {
 func (a accessApp) sweepExports(t *testing.T) {
 	t.Helper()
 
-	store := files.New(a.pool, queries.NewSettingQueries(a.pool), appdir.LcFiles(), time.Now)
-	if err := export.New(a.pool, store, signing.New(a.pool, signing.Options{AppURL: testAppURL})).Sweep(t.Context()); err != nil {
+	if err := a.exportService().Sweep(t.Context()); err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
+}
+
+func (a accessApp) exportService() *export.Service {
+	store := files.New(a.pool, queries.NewSettingQueries(a.pool), appdir.LcFiles(), time.Now)
+	return export.New(a.pool, store, signing.New(a.pool, signing.Options{AppURL: testAppURL}))
 }
