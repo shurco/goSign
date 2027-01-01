@@ -14,7 +14,7 @@ import (
 
 	"github.com/digitorus/pdfsign"
 
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 // tsaTimeout is how long a time service may take.

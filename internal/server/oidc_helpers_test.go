@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/oidc"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/oidc"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const oidcLabel = "Acme ID"
@@ -54,7 +54,7 @@ func oidcBrowser(t *testing.T, got answer) string {
 	t.Helper()
 
 	for _, cookie := range (&http.Response{Header: got.header}).Cookies() {
-		if cookie.Name == "gosign_oidc" && cookie.Value != "" {
+		if cookie.Name == "firmisto_oidc" && cookie.Value != "" {
 			if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
 				t.Errorf("cookie = %s, want HttpOnly and SameSite=Lax", cookie.String())
 			}

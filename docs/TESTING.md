@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the testing strategy and guidelines for the goSign project.
+This document describes the testing strategy and guidelines for the Firmisto project.
 
 ## Test Structure
 
@@ -79,9 +79,9 @@ Fixtures live in `fixtures/migration/` and are applied automatically in Go tests
 Test users (from fixtures):
 
 ```
-Admin:  admin@gosign.local / admin123 (role 3)
-User 1: user1@gosign.local / user123  (role 1)
-User 2: user2@gosign.local / user234  (role 1)
+Admin:  admin@firmisto.local / admin123 (role 3)
+User 1: user1@firmisto.local / user123  (role 1)
+User 2: user2@firmisto.local / user234  (role 1)
 ```
 
 ## Writing Tests
@@ -144,7 +144,7 @@ GitHub Actions workflows:
 
 **Tests timeout**
 - Increase timeout: `go test -timeout 60s`
-- Check the test database is healthy: `docker logs gosign-test-db`
+- Check the test database is healthy: `docker logs firmisto-test-db`
 
 **Import errors**
 - Run: `go mod tidy`

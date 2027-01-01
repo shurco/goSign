@@ -44,7 +44,7 @@
 </script>
 
 <svelte:head>
-  <title>{title} · goSign</title>
+  <title>{title} · Firmisto</title>
 </svelte:head>
 
 {#snippet screen()}
@@ -62,7 +62,7 @@
         <!-- The pen runs dry in the middle of the line -->
         <InkLine
           steps={[
-            { label: "goSign", state: "done" },
+            { label: "Firmisto", state: "done" },
             { label: "", state: "waiting" }
           ]}
           size="hero"
@@ -97,7 +97,7 @@
   <Shell>{@render screen()}</Shell>
 {:else}
   <div class="ui visitor">
-    <header class="brand"><a href="/">goSign</a></header>
+    <header class="brand"><a href="/">Firmisto</a></header>
     <main>{@render screen()}</main>
   </div>
 {/if}

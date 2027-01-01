@@ -12,7 +12,7 @@ import (
 
 	"github.com/signintech/gopdf"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // Pictures that a browser shows and that pass the check of the answers must all get on the paper.

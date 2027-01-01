@@ -7,11 +7,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pressly/goose/v3"
 
-	"github.com/shurco/gosign/migrations"
+	"github.com/shurco/firmisto/migrations"
 )
 
 // SetServerEnv sets the environment that the server and the worker need to start on the test
-// database and the test Redis, all but GOSIGN_SECRET_KEY. The database gets the table that the real
+// database and the test Redis, all but FIRMISTO_SECRET_KEY. The database gets the table that the real
 // migrations keep their versions in, with all of them applied: the test library keeps its own.
 func SetServerEnv(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
@@ -40,6 +40,6 @@ func SetServerEnv(t *testing.T, pool *pgxpool.Pool) {
 		"JWT_SECRET":     "test-secret",
 		"APP_URL":        "https://app.example.com",
 	} {
-		t.Setenv("GOSIGN_"+name, value)
+		t.Setenv("FIRMISTO_"+name, value)
 	}
 }

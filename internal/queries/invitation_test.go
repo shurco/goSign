@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // An invitation works only while whoever has sent it may still give its role.

@@ -15,7 +15,7 @@ describe("parentTeller", () => {
     parentTeller(view)({ type: "signed" });
 
     expect(parent.postMessage).toHaveBeenCalledExactlyOnceWith(
-      { source: "gosign", type: "signed" },
+      { source: "firmisto", type: "signed" },
       "https://app.example.com"
     );
   });

@@ -65,11 +65,11 @@ afterEach(async () => {
   reset();
 });
 
-it("tells in the list why goSign has switched an address off, and leads to its log", async () => {
+it("tells in the list why Firmisto has switched an address off, and leads to its log", async () => {
   serve(hook({ enabled: false, disabled_reason: "gone" }));
   await open(Webhooks);
 
-  expect(document.body.textContent).toContain("goSign switched it off: the address answered 410.");
+  expect(document.body.textContent).toContain("Firmisto switched it off: the address answered 410.");
   expect(document.querySelector('a[href="/settings/webhooks/w1"]')?.textContent?.trim()).toBe("Log");
 });
 
@@ -90,7 +90,7 @@ it("says why there is no answer of the address", async () => {
   await open(Address);
   await click("Everybody signed");
 
-  expect(document.body.textContent).toContain("goSign does not keep the answers");
+  expect(document.body.textContent).toContain("Firmisto does not keep the answers");
 });
 
 it("sends a delivery again", async () => {

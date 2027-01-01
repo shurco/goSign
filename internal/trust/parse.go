@@ -12,7 +12,7 @@ import (
 	"github.com/digitorus/pdf"
 	"github.com/digitorus/pkcs7"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 const (

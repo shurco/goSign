@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const (

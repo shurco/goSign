@@ -10,16 +10,16 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/oidc"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/security/password"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/oidc"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/geolocation"
+	"github.com/shurco/firmisto/pkg/security/password"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // GeoLocator tells where an address is; nil while that is not known, see workerclient.GeoLocator.

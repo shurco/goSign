@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func setupTestApp() *fiber.App {

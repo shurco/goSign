@@ -10,8 +10,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func jobsHealth(t *testing.T, pool *pgxpool.Pool) string {

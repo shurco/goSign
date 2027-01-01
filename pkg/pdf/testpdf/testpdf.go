@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // Page is one page of a file. Its content can use the font /F1, which is Helvetica.

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/detect"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
-	"github.com/shurco/gosign/pkg/pdf/text"
+	"github.com/shurco/firmisto/pkg/pdf/detect"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/text"
 )
 
 // allTags takes out every tag of a page.

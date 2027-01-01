@@ -89,7 +89,7 @@
   useShell(() => ({ bare: true }));
 </script>
 
-<svelte:head><title>{t("setup.next.title")} · goSign</title></svelte:head>
+<svelte:head><title>{t("setup.next.title")} · Firmisto</title></svelte:head>
 
 <LeaveGuard dirty={(smtp?.isDirty() ?? false) || (brand?.isDirty() ?? false)} />
 
@@ -113,7 +113,7 @@
     </NoAccess>
   {:else}
     <header>
-      <b>goSign</b>
+      <b>Firmisto</b>
       <Button kind="link" href="/documents">{t("shell.error.toDocuments")}</Button>
     </header>
     <div class="head">

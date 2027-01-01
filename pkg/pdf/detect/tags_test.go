@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/pkg/pdf/detect"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/text"
+	"github.com/shurco/firmisto/pkg/pdf/detect"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/text"
 )
 
 // lines are lines of a page with the texts, whose characters stand side by side, a hundredth of the page each.

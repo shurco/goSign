@@ -14,9 +14,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/storage/redis"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/storage/redis"
 )
 
 func TestSignFlow_TwoInOrder(t *testing.T) {

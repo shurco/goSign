@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 func (d *desk) decline(doc *Document, role string) error {

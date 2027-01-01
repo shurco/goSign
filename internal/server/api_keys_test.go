@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A key with the role viewer reads what a viewer reads, and changes nothing.
@@ -80,7 +80,7 @@ func TestAPIKeys_RoleAndHint(t *testing.T) {
 		`{"name":"everything","role":"admin"}`: models.OrganizationRoleAdmin,
 	} {
 		key, saved := create(body)
-		if !strings.HasPrefix(key, "gs_live_") || len(key) != len("gs_live_")+43 || saved.Hint != key[len(key)-4:] || saved.Role != want {
+		if !strings.HasPrefix(key, "fm_live_") || len(key) != len("fm_live_")+43 || saved.Hint != key[len(key)-4:] || saved.Role != want {
 			t.Errorf("%s: key of %d characters, hint %q, role %q, want %q", body, len(key), saved.Hint, saved.Role, want)
 		}
 		list := app.send(t, admin, http.MethodGet, path, "")

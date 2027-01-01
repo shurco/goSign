@@ -10,11 +10,11 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const newPassword = "BrandNewP@ss1"

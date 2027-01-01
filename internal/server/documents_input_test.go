@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A new document can be signed for 30 days if its sender says nothing, and for good if they say null.

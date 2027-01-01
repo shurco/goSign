@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // SettingQueries handles global settings database operations

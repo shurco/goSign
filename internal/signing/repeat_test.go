@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // The answer of the server can be lost, and the page sends the same again.

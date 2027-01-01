@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // Receipt is what a signer learns after they have signed.

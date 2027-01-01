@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/pkg/appdir"
 )
 
 // buildExport asks for an export, builds it and returns it as GET /v1/exports/{id} shows it.

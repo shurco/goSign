@@ -8,7 +8,7 @@ import (
 	_ "image/png"
 	"strings"
 
-	"github.com/shurco/gosign/pkg/pdf/picture"
+	"github.com/shurco/firmisto/pkg/pdf/picture"
 )
 
 const (

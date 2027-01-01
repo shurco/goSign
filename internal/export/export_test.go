@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
 )
 
 func TestCheck(t *testing.T) {

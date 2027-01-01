@@ -25,7 +25,7 @@
   // A page sets its title in <svelte:head>. This keeps it from staying on a page without one.
   onNavigate(({ from, to }) => {
     if (from?.route.id !== to?.route.id) {
-      document.title = "goSign";
+      document.title = "Firmisto";
     }
   });
 

@@ -1,6 +1,6 @@
 # Webhooks
 
-goSign tells your server about documents and signers with a `POST` request. The format and the signature follow [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md), so its libraries work. This page also has receivers in Go, Node and Python that use no library. CI runs them, and every `bash` block here, in order, after the blocks of [API.md](API.md).
+Firmisto tells your server about documents and signers with a `POST` request. The format and the signature follow [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md), so its libraries work. This page also has receivers in Go, Node and Python that use no library. CI runs them, and every `bash` block here, in order, after the blocks of [API.md](API.md).
 
 The [worker](../README.md#what-needs-the-worker) sends webhooks. Owners, administrators and API keys with the role `admin` manage them, under `/settings/webhooks` or through the API.
 
@@ -29,11 +29,11 @@ A webhook takes a list of these names, or `*` for all.
 
 - The request has `webhook-id` (the `id` of the body), `webhook-timestamp` (the time of this attempt in Unix seconds) and `webhook-signature`.
 - Answer with a 2xx status within 15 seconds. Redirects are not followed.
-- After any other answer, or none, goSign tries again after 5 seconds, 5 minutes, 30 minutes, then 2, 5, 10, 14, 20 and 24 hours, each with up to 10% added. That is ten attempts in about 75 hours.
+- After any other answer, or none, Firmisto tries again after 5 seconds, 5 minutes, 30 minutes, then 2, 5, 10, 14, 20 and 24 hours, each with up to 10% added. That is ten attempts in about 75 hours.
 - The same event can arrive twice. Remember the `webhook-id` values that you have processed.
 - The order is not promised. Compare `data.seq`, the number of the event in the journal of its document.
 - `410` switches the webhook off at once. It is also switched off if all ten attempts of an event fail and nothing else reaches it in that time. Owners and administrators then get an email, and `disabled_reason` is `gone` or `failing`. `PUT` the webhook with `"enabled": true` to switch it on again.
-- The address must be public `http` or `https`. Internal networks need [`GOSIGN_ALLOWED_PRIVATE_NETS`](../README.md#configuration).
+- The address must be public `http` or `https`. Internal networks need [`FIRMISTO_ALLOWED_PRIVATE_NETS`](../README.md#configuration).
 
 ## Check the signature
 
@@ -225,7 +225,7 @@ done
 
 ## Manage webhooks
 
-Create one. goSign makes the secret and shows it in this answer only. To try it with a receiver on the same machine, start the server and the worker with `GOSIGN_ALLOWED_PRIVATE_NETS=127.0.0.1`.
+Create one. Firmisto makes the secret and shows it in this answer only. To try it with a receiver on the same machine, start the server and the worker with `FIRMISTO_ALLOWED_PRIVATE_NETS=127.0.0.1`.
 
 In the compose stack of the [Quick start](../README.md#quick-start-with-docker), `127.0.0.1` is the worker's own container, so a webhook to it is saved but not delivered. Use `host.docker.internal` instead:
 
@@ -239,13 +239,13 @@ In the compose stack of the [Quick start](../README.md#quick-start-with-docker),
    ```
 
 2. Run `docker compose exec worker getent hosts host.docker.internal`. It prints the address behind the name.
-3. Put that address into `.env` as `GOSIGN_ALLOWED_PRIVATE_NETS`, then run `docker compose up -d`.
+3. Put that address into `.env` as `FIRMISTO_ALLOWED_PRIVATE_NETS`, then run `docker compose up -d`.
 4. Run `export RECEIVER_URL=http://host.docker.internal:9000/` before the blocks below.
 
 On Linux a container cannot reach a receiver that listens on `127.0.0.1` only, as the ones above do. Make it listen on the address from step 2.
 
 ```bash
-WEBHOOK=$(curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks" \
+WEBHOOK=$(curl -sS --fail-with-body "$FIRMISTO/v1/settings/webhooks" \
   -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
   -d "{\"url\": \"${RECEIVER_URL:-http://127.0.0.1:9000/}\", \"events\": [\"document.completed\", \"document.sealed\", \"signer.signed\"]}")
 WEBHOOK_ID=$(echo "$WEBHOOK" | jq -r .data.id)
@@ -257,11 +257,11 @@ RECEIVER=$!
 Send `ping` and read what came of it. A delivery is `pending`, `delivered` or `failed`.
 
 ```bash
-DELIVERY_ID=$(curl -sS --fail-with-body -X POST "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/test" \
+DELIVERY_ID=$(curl -sS --fail-with-body -X POST "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/test" \
   -H "X-API-Key: $API_KEY" | jq -r .data.delivery_id)
 
 for attempt in $(seq 60); do
-  DELIVERY=$(curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/deliveries/$DELIVERY_ID" -H "X-API-Key: $API_KEY")
+  DELIVERY=$(curl -sS --fail-with-body "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/deliveries/$DELIVERY_ID" -H "X-API-Key: $API_KEY")
   if [ "$(echo "$DELIVERY" | jq -r .data.state)" = delivered ]; then break; fi
   sleep 2
 done
@@ -269,18 +269,18 @@ echo "$DELIVERY" | jq '.data | {state, attempts: [.attempts[] | {status, error}]
 test "$(echo "$DELIVERY" | jq -r .data.state)" = delivered
 ```
 
-`payload` of a delivery is the body as it was sent, and `attempts` has the code, the time and the first 1 KB of the answer of the last ten tries. The list of deliveries has neither: read one delivery for them. If the server may send webhooks into an internal network (`GOSIGN_ALLOWED_PRIVATE_NETS` is set), answers are not kept. The log is kept for 30 days.
+`payload` of a delivery is the body as it was sent, and `attempts` has the code, the time and the first 1 KB of the answer of the last ten tries. The list of deliveries has neither: read one delivery for them. If the server may send webhooks into an internal network (`FIRMISTO_ALLOWED_PRIVATE_NETS` is set), answers are not kept. The log is kept for 30 days.
 
 Change the secret without losing events: for 24 hours each delivery carries both signatures. The receiver still has the old secret here, and the delivery passes.
 
 ```bash
-curl -sS --fail-with-body -X POST "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/rotate-secret" -H "X-API-Key: $API_KEY"
+curl -sS --fail-with-body -X POST "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/rotate-secret" -H "X-API-Key: $API_KEY"
 
-ROTATED_ID=$(curl -sS --fail-with-body -X POST "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/test" \
+ROTATED_ID=$(curl -sS --fail-with-body -X POST "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/test" \
   -H "X-API-Key: $API_KEY" | jq -r .data.delivery_id)
 
 for attempt in $(seq 60); do
-  STATE=$(curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/deliveries/$ROTATED_ID" -H "X-API-Key: $API_KEY" | jq -r .data.state)
+  STATE=$(curl -sS --fail-with-body "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/deliveries/$ROTATED_ID" -H "X-API-Key: $API_KEY" | jq -r .data.state)
   if [ "$STATE" = delivered ]; then break; fi
   sleep 2
 done
@@ -290,26 +290,26 @@ test "$STATE" = delivered
 Send again: one delivery, or every failed one since a time. A replay keeps its `webhook-id`.
 
 ```bash
-curl -sS --fail-with-body -X POST "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/deliveries/$DELIVERY_ID/replay" -H "X-API-Key: $API_KEY"
+curl -sS --fail-with-body -X POST "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/deliveries/$DELIVERY_ID/replay" -H "X-API-Key: $API_KEY"
 
-curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/replay" \
+curl -sS --fail-with-body "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/replay" \
   -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
   -d '{"since": "2027-01-01T00:00:00Z"}'
 
-curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID/deliveries?limit=20" -H "X-API-Key: $API_KEY"
+curl -sS --fail-with-body "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID/deliveries?limit=20" -H "X-API-Key: $API_KEY"
 ```
 
 Read, change and delete. `PUT` takes `url` and `events` every time. Without `secret` the stored one stays, and a typed one also ends the 24 hours of the secret before.
 
 ```bash
-curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks" -H "X-API-Key: $API_KEY"
-curl -sS --fail-with-body "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID" -H "X-API-Key: $API_KEY"
+curl -sS --fail-with-body "$FIRMISTO/v1/settings/webhooks" -H "X-API-Key: $API_KEY"
+curl -sS --fail-with-body "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID" -H "X-API-Key: $API_KEY"
 
-curl -sS --fail-with-body -X PUT "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID" \
+curl -sS --fail-with-body -X PUT "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID" \
   -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
   -d "{\"url\": \"${RECEIVER_URL:-http://127.0.0.1:9000/}\", \"events\": [\"*\"], \"enabled\": false}"
 
-curl -sS --fail-with-body -X DELETE "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID" -H "X-API-Key: $API_KEY"
+curl -sS --fail-with-body -X DELETE "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID" -H "X-API-Key: $API_KEY"
 
 kill "$RECEIVER"
 ```

@@ -10,7 +10,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 func parse(t *testing.T, data, encoding string) Table {

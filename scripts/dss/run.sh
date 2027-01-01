@@ -8,9 +8,9 @@ set -euo pipefail
 
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${dir}/../.." && pwd)"
-name="gosign-dss"
+name="firmisto-dss"
 # A change of the Dockerfile gives another tag, so an old image is not taken for the new one.
-image="gosign-dss:$(git hash-object "${dir}/Dockerfile")"
+image="firmisto-dss:$(git hash-object "${dir}/Dockerfile")"
 work="$(mktemp -d)"
 created=""
 
@@ -20,7 +20,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-(cd "${root}" && GOSIGN_DSS_DIR="${work}" go test -count=1 -run '^TestSeal_FilesForDSS$' ./pkg/pdf/sign)
+(cd "${root}" && FIRMISTO_DSS_DIR="${work}" go test -count=1 -run '^TestSeal_FilesForDSS$' ./pkg/pdf/sign)
 
 docker image inspect "${image}" >/dev/null 2>&1 || docker build -t "${image}" "${dir}"
 docker create --name "${name}" -p 127.0.0.1::8080 "${image}" >/dev/null # fails if the name is taken

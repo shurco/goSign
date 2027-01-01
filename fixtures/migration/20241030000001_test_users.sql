@@ -5,13 +5,13 @@
 -- Roles: 1 = User, 2 = Moderator, 3 = Admin
 INSERT INTO "public"."user" ("id", "first_name", "last_name", "email", "role", "password", "email_verified", "email_verified_at", "otp_enabled", "current_sign_in_at", "last_sign_in_at", "current_sign_in_ip", "last_sign_in_ip", "created_at", "updated_at") VALUES 
 -- Administrator (role 3)
-('ebf1ee29-ef5a-4aa9-8e7a-121fbcfc90bc', 'Admin', 'User', 'admin@gosign.local', 3, '$2a$04$OMbrej2usZtu4/XD1sCIg.JlctLQN54LzYBEW9sk72Hw75ikEOf2W', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
+('ebf1ee29-ef5a-4aa9-8e7a-121fbcfc90bc', 'Admin', 'User', 'admin@firmisto.local', 3, '$2a$04$OMbrej2usZtu4/XD1sCIg.JlctLQN54LzYBEW9sk72Hw75ikEOf2W', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
 -- Regular User 1 (role 1)
-('ef3a3b04-4d81-40a7-a387-cc572f68e23d', 'User', 'One', 'user1@gosign.local', 1, '$2a$04$OBX2Zs7g3N4Xk4RpHkgJEuYXhUg08UfwphA3SmUgqqxKB0UDEyLZi', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
+('ef3a3b04-4d81-40a7-a387-cc572f68e23d', 'User', 'One', 'user1@firmisto.local', 1, '$2a$04$OBX2Zs7g3N4Xk4RpHkgJEuYXhUg08UfwphA3SmUgqqxKB0UDEyLZi', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
 -- Regular User 2 (role 1)
-('b57349ba-8ce0-4606-a87b-c20a2848a0b2', 'User', 'Two', 'user2@gosign.local', 1, '$2a$04$IDL5W8KYQJjpx/XAAvWw7.Rc0ZFPNl8wonpJQ.5xKL6ViPERs0g12', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
+('b57349ba-8ce0-4606-a87b-c20a2848a0b2', 'User', 'Two', 'user2@firmisto.local', 1, '$2a$04$IDL5W8KYQJjpx/XAAvWw7.Rc0ZFPNl8wonpJQ.5xKL6ViPERs0g12', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
 -- Company user (role 3)
-('3a3a7b08-61de-4448-8440-35dc589c51db', 'Firsname', 'Lastname', 'company@gosign.local', 3, 'password', false, NULL, false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW());
+('3a3a7b08-61de-4448-8440-35dc589c51db', 'Firsname', 'Lastname', 'company@firmisto.local', 3, 'password', false, NULL, false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW());
 
 -- Create the personal organizations of the test users
 INSERT INTO "public"."organization" ("id", "name", "timezone", "locale", "personal_user_id") VALUES 

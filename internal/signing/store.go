@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, err error) {

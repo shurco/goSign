@@ -15,9 +15,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // Limits of a file.

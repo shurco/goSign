@@ -13,8 +13,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/text"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/text"
 )
 
 // Codes of the problems of tags. The last five are for the caller, which knows what has room for a field.

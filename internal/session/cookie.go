@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/middleware"
 )
 
 // setCookie puts the refresh token in the browser; an expiry in the past takes it away. Scripts cannot

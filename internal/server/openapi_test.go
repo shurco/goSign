@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/openapi"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/openapi"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // undocumented are the routes that GET /v1/openapi.json leaves out: they are for the own web app,

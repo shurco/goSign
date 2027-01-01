@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // appWithFiles is an app that has the files of the fixtures.
@@ -48,7 +48,7 @@ func TestPublicLinks(t *testing.T) {
 	assertQR(t, "signer", app.send(t, auth{}, http.MethodGet, "/v1/sign/"+slug+"/file", ""), doc.ID)
 }
 
-// The link in an invitation has the address from GOSIGN_APP_URL, whatever a request says, and the
+// The link in an invitation has the address from FIRMISTO_APP_URL, whatever a request says, and the
 // email has the texts and the names of the organization that sends it.
 func TestMailSend_HostHeaderIgnored(t *testing.T) {
 	app := appWithFiles(t)

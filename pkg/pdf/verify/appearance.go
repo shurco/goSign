@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // comparedDPI is enough to see every change: one letter changes the grey of some points at any size.

@@ -18,9 +18,9 @@ import (
 	"github.com/digitorus/pdfsign"
 	"golang.org/x/crypto/ocsp"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // authority issues certificates and answers over HTTP which of them are revoked.

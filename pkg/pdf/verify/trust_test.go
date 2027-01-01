@@ -17,7 +17,7 @@ import (
 	"github.com/digitorus/pdfsign/revocation"
 	"golang.org/x/crypto/ocsp"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func TestVerify_Trust(t *testing.T) {

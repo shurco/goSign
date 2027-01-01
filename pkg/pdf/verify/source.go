@@ -8,7 +8,7 @@ import (
 
 	"github.com/digitorus/pdf"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 const (

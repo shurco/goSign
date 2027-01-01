@@ -32,7 +32,7 @@
   ],
   "compounds": [
     {
-      "name": "gosign (server + worker)",
+      "name": "firmisto (server + worker)",
       "configurations": ["server", "worker"],
       "stopAll": true
     }

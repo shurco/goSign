@@ -7,10 +7,10 @@ import (
 	"unicode/utf8"
 	"uuid"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/form"
-	"github.com/shurco/gosign/pkg/pdf/page"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/form"
+	"github.com/shurco/firmisto/pkg/pdf/page"
 )
 
 // warningFields means that the file has a form whose fields did not become fields of the template: its

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/shurco/gosign/internal/server"
-	"github.com/shurco/gosign/internal/worker"
+	"github.com/shurco/firmisto/internal/server"
+	"github.com/shurco/firmisto/internal/worker"
 )
 
 var (
@@ -14,7 +14,7 @@ var (
 	buildDate = "14.12.2023"
 )
 
-const usage = `usage: gosign <command>
+const usage = `usage: firmisto <command>
   server                  the web app and the API (the default)
   worker                  the job queue and the scheduled tasks
   migrate [status]        apply the database migrations, or list them
@@ -32,7 +32,7 @@ func main() {
 
 	switch command {
 	case "version", "-v", "--version":
-		fmt.Printf("gosign %s (%s) from %s\n", version, gitCommit, buildDate)
+		fmt.Printf("firmisto %s (%s) from %s\n", version, gitCommit, buildDate)
 	case "server":
 		serve(server.Run)
 	case "worker":
@@ -73,7 +73,7 @@ func migrate(args []string) {
 // unlinkOIDC runs `unlink-oidc <email>|--all`, like runForUser.
 func unlinkOIDC(args []string) {
 	if len(args) != 1 || args[0] == "" {
-		fmt.Fprintln(os.Stderr, "usage: gosign unlink-oidc <email>|--all")
+		fmt.Fprintln(os.Stderr, "usage: firmisto unlink-oidc <email>|--all")
 		os.Exit(2)
 	}
 	unlinked, err := server.UnlinkOIDC(args[0])
@@ -87,7 +87,7 @@ func unlinkOIDC(args []string) {
 // runForUser runs `<command> <email>`: exit code 2 on wrong usage, 1 on failure.
 func runForUser(command string, args []string, run func(email string) error, done string) {
 	if len(args) != 1 {
-		fmt.Fprintf(os.Stderr, "usage: gosign %s <email>\n", command)
+		fmt.Fprintf(os.Stderr, "usage: firmisto %s <email>\n", command)
 		os.Exit(2)
 	}
 	if err := run(args[0]); err != nil {

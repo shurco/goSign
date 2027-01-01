@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // twilio takes the place of the internet for the SMS.

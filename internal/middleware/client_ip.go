@@ -48,7 +48,7 @@ func clientIP(log *zerolog.Logger, trusted []netip.Prefix) fiber.Handler {
 
 		if len(senders) > 0 && !isTrusted(client) {
 			warnNotTrusted.Do(func() {
-				log.Warn().Str("sender", client.String()).Msg("X-Forwarded-For came from an address that is not in GOSIGN_TRUSTED_PROXIES and was ignored. If this is your proxy, add it there: until then all its clients have its address in the signing history and share one rate limit")
+				log.Warn().Str("sender", client.String()).Msg("X-Forwarded-For came from an address that is not in FIRMISTO_TRUSTED_PROXIES and was ignored. If this is your proxy, add it there: until then all its clients have its address in the signing history and share one rate limit")
 			})
 		}
 		return c.Next()

@@ -12,7 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-const indexPage = "<!doctype html><title>goSign</title>"
+const indexPage = "<!doctype html><title>Firmisto</title>"
 
 var built = fstest.MapFS{
 	"index.html":                 {Data: []byte(indexPage)},

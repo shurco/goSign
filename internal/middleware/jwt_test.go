@@ -8,8 +8,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 func TestNewToken_RoundTrip(t *testing.T) {

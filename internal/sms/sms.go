@@ -16,8 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 const maxAnswer = 64 << 10

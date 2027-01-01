@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A route that does not answer 403 to a member whose role has no right at all has no authz.Require.

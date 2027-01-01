@@ -9,10 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/sms"
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/sms"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // letter is a message about a document that somebody has to get now.

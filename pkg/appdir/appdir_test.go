@@ -7,7 +7,7 @@ import (
 )
 
 func TestResolveDataDir(t *testing.T) {
-	execDir := "/app/cmd/goSign"
+	execDir := "/app/cmd/firmisto"
 	got := resolveDataDir(filepath.Join(execDir, "..", "..", "bin"))
 	want := filepath.Clean("/app/bin")
 	if got != want {
@@ -16,10 +16,10 @@ func TestResolveDataDir(t *testing.T) {
 }
 
 func TestInitUsesEnvOverride(t *testing.T) {
-	t.Setenv("GOSIGN_DATA_DIR", "/tmp/gosign-data")
+	t.Setenv("FIRMISTO_DATA_DIR", "/tmp/firmisto-data")
 	Init()
-	if got, want := DataDir(), "/tmp/gosign-data"; got != want {
+	if got, want := DataDir(), "/tmp/firmisto-data"; got != want {
 		t.Fatalf("DataDir() = %q, want %q", got, want)
 	}
-	os.Unsetenv("GOSIGN_DATA_DIR")
+	os.Unsetenv("FIRMISTO_DATA_DIR")
 }

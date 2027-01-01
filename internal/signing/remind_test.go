@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // reminding is a sent document whose signers get emails, on a desk with a mail server.

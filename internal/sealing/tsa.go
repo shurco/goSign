@@ -7,9 +7,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 // TSASetting is the global setting of the time service.

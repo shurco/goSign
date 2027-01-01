@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/overlay"
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/pdf/verify"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/overlay"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/pdf/verify"
 )
 
 const lastAttempt = 7

@@ -16,19 +16,19 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
-	"github.com/shurco/gosign/internal/trust"
-	"github.com/shurco/gosign/internal/worker/tasks"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/logging"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
+	"github.com/shurco/firmisto/internal/trust"
+	"github.com/shurco/firmisto/internal/worker/tasks"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/geolocation"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // maintenanceLockKey is the Postgres advisory lock shared by all worker
 // replicas: the replica that holds it runs maintenance, the others skip.
 // The lock is session-scoped, so Postgres releases it automatically if the
 // holding connection dies mid-update.
-const maintenanceLockKey = int64(0x676F5369676E0001) // "goSign" + 0001
+const maintenanceLockKey = int64(0x4669726D69730001) // "Firmis" + 0001
 
 // rpcService implements workerv1.WorkerServiceServer.
 type rpcService struct {

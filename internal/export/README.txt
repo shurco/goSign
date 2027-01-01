@@ -1,4 +1,4 @@
-This archive has the documents and templates of one organization, as goSign had them.
+This archive has the documents and templates of one organization, as Firmisto had them.
 
 index.csv                 one line for every document
 YEAR/MONTH/NAME_ID/       one document, by the month of its creation

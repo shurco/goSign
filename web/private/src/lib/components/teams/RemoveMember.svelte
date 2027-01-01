@@ -75,7 +75,7 @@
       {#each keys as key (key.id)}
         <li>
           {key.name}
-          {#if key.hint}<code>gs_live_…{key.hint}</code>{/if}
+          {#if key.hint}<code>fm_live_…{key.hint}</code>{/if}
         </li>
       {/each}
     </ul>

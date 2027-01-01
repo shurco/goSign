@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import source from "../../../../static/embed.js?raw";
 
 new Function(source)();
-const { GoSign } = window as unknown as {
-  GoSign: { open(options: object): { close(): void } };
+const { Firmisto } = window as unknown as {
+  Firmisto: { open(options: object): { close(): void } };
 };
 
 const URL_OF_SIGNER = "https://sign.example.com/embed/token";
@@ -22,7 +22,7 @@ function post(data: unknown, { origin = ORIGIN, from = frame().contentWindow } =
 beforeEach(() => {
   vi.useFakeTimers();
   onEvent.mockClear();
-  embed = GoSign.open({ url: URL_OF_SIGNER, container: document.body, onEvent });
+  embed = Firmisto.open({ url: URL_OF_SIGNER, container: document.body, onEvent });
 });
 
 afterEach(() => {
@@ -30,7 +30,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("GoSign.open", () => {
+describe("Firmisto.open", () => {
   it("tells the page in the frame where its events go", () => {
     const address = new URL(frame().src);
 
@@ -39,23 +39,23 @@ describe("GoSign.open", () => {
   });
 
   it("passes an event of its frame on", () => {
-    post({ source: "gosign", type: "completed" });
+    post({ source: "firmisto", type: "completed" });
 
     expect(onEvent).toHaveBeenCalledExactlyOnceWith({ type: "completed" });
   });
 
   it("ignores foreign origin", () => {
-    post({ source: "gosign", type: "completed" }, { origin: "https://evil.example.com" });
-    post({ source: "gosign", type: "completed" }, { from: window });
+    post({ source: "firmisto", type: "completed" }, { origin: "https://evil.example.com" });
+    post({ source: "firmisto", type: "completed" }, { from: window });
     post({ source: "other", type: "completed" });
-    post({ source: "gosign", type: "unknown" });
+    post({ source: "firmisto", type: "unknown" });
     post(null);
 
     expect(onEvent).not.toHaveBeenCalled();
   });
 
   it("resize updates height", () => {
-    post({ source: "gosign", type: "resize", height: 912 });
+    post({ source: "firmisto", type: "resize", height: 912 });
 
     expect(frame().style.height).toBe("912px");
   });
@@ -64,7 +64,7 @@ describe("GoSign.open", () => {
     embed.close();
 
     // A removed frame has no window: a listener that is still there would take a message without a source
-    post({ source: "gosign", type: "completed" }, { from: null });
+    post({ source: "firmisto", type: "completed" }, { from: null });
     vi.runAllTimers();
 
     expect(document.querySelector("iframe")).toBeNull();
@@ -78,14 +78,14 @@ describe("GoSign.open", () => {
 
     onEvent.mockClear();
     embed.close();
-    embed = GoSign.open({ url: URL_OF_SIGNER, container: document.body, onEvent });
-    post({ source: "gosign", type: "ready" });
+    embed = Firmisto.open({ url: URL_OF_SIGNER, container: document.body, onEvent });
+    post({ source: "firmisto", type: "ready" });
     vi.advanceTimersByTime(20000);
 
     expect(onEvent).toHaveBeenCalledExactlyOnceWith({ type: "ready" });
   });
 
   it("refuses an address that is not of the web", () => {
-    expect(() => GoSign.open({ url: "javascript:alert(1)", container: document.body })).toThrow("http or https");
+    expect(() => Firmisto.open({ url: "javascript:alert(1)", container: document.body })).toThrow("http or https");
   });
 });

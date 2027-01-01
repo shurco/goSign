@@ -7,7 +7,7 @@ import (
 
 	"github.com/digitorus/pkcs7"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // The reader of BER copies the content at every level: depth times size is what it takes in memory.

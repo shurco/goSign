@@ -5,11 +5,11 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/pkg/geolocation"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // maxSignBody is the largest request of a signer in bytes. The answers of a signer may have 5 MB,

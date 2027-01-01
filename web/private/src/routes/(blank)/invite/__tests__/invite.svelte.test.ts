@@ -20,7 +20,7 @@ let hash: string;
 vi.mock("$app/navigation", () => ({ goto: (path: string) => goto(path) }));
 vi.mock("@/utils/auth", () => ({
   logout: () => logout(),
-  signedIn: () => localStorage.getItem("gosign_session") !== null,
+  signedIn: () => localStorage.getItem("firmisto_session") !== null,
   acceptInvitation: (token: string) => acceptInvitation(token)
 }));
 vi.mock("@/services/api", async (importOriginal) => ({
@@ -40,7 +40,7 @@ const settle = async (): Promise<void> => {
 
 async function open(signedInAs?: string): Promise<void> {
   if (signedInAs) {
-    localStorage.setItem("gosign_session", "u1 o1");
+    localStorage.setItem("firmisto_session", "u1 o1");
     answers["/users/me"] = { user: { email: signedInAs } };
   }
   page = mount(Invite, { target: document.body });
@@ -159,7 +159,7 @@ it("tells a member that nothing has changed", async () => {
 
   expect(document.body.textContent).toContain("You are already a member of Acme");
   expect(assign).not.toHaveBeenCalled();
-  await click("Open goSign");
+  await click("Open Firmisto");
   expect(assign).toHaveBeenCalledExactlyOnceWith("/documents");
 });
 
@@ -178,7 +178,7 @@ it("asks a new member to sign in again when the organization was not opened", as
 it("offers to sign out to who is signed in with another address", async () => {
   await open("other@example.com");
 
-  expect(buttons()).toEqual(["Sign Out", "Open goSign"]);
+  expect(buttons()).toEqual(["Sign Out", "Open Firmisto"]);
   expect(document.body.textContent).toContain("other@example.com");
   expect(openInvitation()).toBeNull(); // the next sign-in is not for the invitation
   await click("Sign Out");
@@ -202,7 +202,7 @@ it.each([
 it("asks to sign in when the session has ended", async () => {
   apiGet.mockImplementation(async (path) => {
     if (path === "/users/me") {
-      localStorage.removeItem("gosign_session");
+      localStorage.removeItem("firmisto_session");
       throw new ApiError(401, "Unauthorized");
     }
     return { data: answers[path] };

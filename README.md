@@ -1,10 +1,10 @@
-# goSign
+# Firmisto
 
 A self-hosted server for filling in and signing PDF documents through a link. The API is written in Go, the web app in SvelteKit.
 
 ## Status: before 1.0
 
-goSign is under development. Read this before you put real documents into it:
+Firmisto is under development. Read this before you put real documents into it:
 
 - The finished PDF is sealed with a self-signed certificate until you load your own, so PDF readers do not know who sealed it. See [The seal](#the-seal-of-a-finished-pdf).
 
@@ -12,10 +12,9 @@ Other limits you will meet:
 
 - The web app sends documents with a deadline and reminders and shows their links and states. To move the deadline of a sent document you need the [API](#documents).
 - The text that signers agree to before they sign is a draft. No lawyer has checked it.
-- Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
 - Until the worker has downloaded the Adobe trust lists, the best answer of the PDF verification for a signed file is `untrusted`.
-- The PDF verification trusts more than Adobe Acrobat: Adobe limits some certificate authorities to certain certificate policies, and goSign does not apply these limits. It also does not check whether the certificate of the time service of a signature was revoked.
-- The PDF verification compares what programs find in a file, and does not read the drawing commands of its pages. A PDF that goSign did not make can look different in two programs although its signature is good. The page with the result says so.
+- The PDF verification trusts more than Adobe Acrobat: Adobe limits some certificate authorities to certain certificate policies, and Firmisto does not apply these limits. It also does not check whether the certificate of the time service of a signature was revoked.
+- The PDF verification compares what programs find in a file, and does not read the drawing commands of its pages. A PDF that Firmisto did not make can look different in two programs although its signature is good. The page with the result says so.
 
 The [roadmap](#roadmap) lists what is planned.
 
@@ -33,7 +32,7 @@ The [roadmap](#roadmap) lists what is planned.
 - Verification: anybody can upload a PDF and see whether it was changed after signing, who signed it, and whether the certificates are trusted and not revoked.
 - Dashboard with the states of the documents and recent events.
 - Webhooks of an organization, signed with HMAC-SHA256, for ten events of documents and signers. See [Webhooks](#webhooks).
-- Bulk sending: one template goes to up to 1,000 people of a CSV file, on the page `/documents/import` or [through the API](docs/API.md#bulk-sending-from-csv). One list is sent at a time, and goSign erases the data of its rows after 30 days.
+- Bulk sending: one template goes to up to 1,000 people of a CSV file, on the page `/documents/import` or [through the API](docs/API.md#bulk-sending-from-csv). One list is sent at a time, and Firmisto erases the data of its rows after 30 days.
 - Export of the documents and templates of an organization as one ZIP, at `/settings/exports` or [through the API](docs/API.md#export-of-the-archive).
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
@@ -45,33 +44,33 @@ The [roadmap](#roadmap) lists what is planned.
 [docs/INSTALL.md](docs/INSTALL.md) goes from a clean machine to a signed PDF. In short, with Docker Compose:
 
 ```bash
-git clone https://github.com/shurco/gosign.git
-cd gosign
+git clone https://github.com/shurco/firmisto.git
+cd firmisto
 ./scripts/setup           # asks for the address and writes .env with new secrets
 GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build  # no release has been published yet
 docker compose up -d
 ```
 
-The web app is at `http://localhost:8088`, and the API is on the same address under `/v1`. Only the machine itself reaches it until you add a proxy: either the Caddy of the `tls` profile, which gets a certificate by itself, or [your own](#a-proxy-in-front-of-gosign).
+The web app is at `http://localhost:8088`, and the API is on the same address under `/v1`. Only the machine itself reaches it until you add a proxy: either the Caddy of the `tls` profile, which gets a certificate by itself, or [your own](#a-proxy-in-front-of-firmisto).
 
-### A proxy in front of goSign
+### A proxy in front of Firmisto
 
-Point your proxy at port 8088 and set `GOSIGN_APP_URL` to the public address.
+Point your proxy at port 8088 and set `FIRMISTO_APP_URL` to the public address.
 
-goSign writes the address of every signer into the signing history. Proxies pass it on in `X-Forwarded-For`, and anyone can send that header, so goSign accepts it only from the proxies it knows. `compose.yaml` names its own Caddy. Add yours to `.env`:
+Firmisto writes the address of every signer into the signing history. Proxies pass it on in `X-Forwarded-For`, and anyone can send that header, so Firmisto accepts it only from the proxies it knows. `compose.yaml` names its own Caddy. Add yours to `.env`:
 
 ```bash
-GOSIGN_TRUSTED_PROXIES=192.0.2.7
+FIRMISTO_TRUSTED_PROXIES=192.0.2.7
 ```
 
 Several addresses and subnets are separated by commas. Apply the change with `docker compose up -d`.
 
 - The proxy must add the address of its visitor to the end of `X-Forwarded-For` or replace the header with it, as an address without a port.
-- goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
-- For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Keep `GOSIGN_LISTEN` at its default, `127.0.0.1:8088`, then: Docker can show visitors who come to an open port directly, over IPv6 for example, with the same address, and they could forge theirs.
+- Firmisto warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
+- For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Keep `FIRMISTO_LISTEN` at its default, `127.0.0.1:8088`, then: Docker can show visitors who come to an open port directly, over IPv6 for example, with the same address, and they could forge theirs.
 - The import of a large PDF can take almost 5 minutes. Many proxies give up after 60 seconds. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file`, `/v1/templates/:id/from-file` and `/v1/templates/:id/pages`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
 - Keep signing links out of the access log: whoever reads one can open the document. `docker/Caddyfile` shows which paths carry a token.
-- Do not add `X-Frame-Options`, `Content-Security-Policy` or `Referrer-Policy` in the proxy: goSign sets them for each page.
+- Do not add `X-Frame-Options`, `Content-Security-Policy` or `Referrer-Policy` in the proxy: Firmisto sets them for each page.
 
 Without a proxy that tells the address, visitors who come over IPv6 can all have the same one in the signing history, `10.21.0.1`, and the log does not warn about it. They also share the [request limits](docs/API_AUTHENTICATION.md#rate-limiting) of one client.
 
@@ -90,7 +89,7 @@ After the first user the link stops working and registration is closed: a new pe
 To make another existing user an administrator:
 
 ```bash
-docker compose exec server gosign make-admin user@example.com
+docker compose exec server firmisto make-admin user@example.com
 ```
 
 The role applies at once, with no new sign-in. If that user has the web app open, they must reload the page.
@@ -106,7 +105,7 @@ A user with two-factor authentication who has lost the phone, and still has a re
 With no recovery codes left, whoever runs the server turns it off, after they have made sure that the request comes from that person:
 
 ```bash
-docker compose exec server gosign reset-2fa user@example.com
+docker compose exec server firmisto reset-2fa user@example.com
 ```
 
 The user then signs in without a code. All their sessions end, and they get an email about it. A server administrator who has lost the phone needs the same command.
@@ -117,9 +116,9 @@ The [worker](#what-needs-the-worker) sends the emails. If the mail server is dow
 
 Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, password reset, a change of the email address, invitations to an organization and sign-up without an invitation (where [registration is open](docs/API_AUTHENTICATION.md#who-can-register)) answer `503`.
 
-An administrator enters the SMTP settings at `/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`.
+An administrator enters the SMTP settings at `/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `FIRMISTO_APP_URL`.
 
-| Encryption | Usual port | What goSign does |
+| Encryption | Usual port | What Firmisto does |
 | --- | --- | --- |
 | STARTTLS | 587 | Encrypts the connection with STARTTLS. If the server does not offer it, no email is sent. |
 | TLS | 465 | Encrypts the connection from the start. |
@@ -127,7 +126,7 @@ An administrator enters the SMTP settings at `/settings/smtp`: host, port, encry
 
 With STARTTLS and TLS the server needs a certificate that the system trusts. **Automatic** sign-in uses PLAIN or LOGIN, whichever the server offers. **No sign-in** deletes the saved password.
 
-The texts of the emails come with goSign in 7 languages. An organization can replace the invitation, the reminder, the notices about a completed, declined or expired document and their common frame at `/settings/emails`. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
+The texts of the emails come with Firmisto in 7 languages. An organization can replace the invitation, the reminder, the notices about a completed, declined or expired document and their common frame at `/settings/emails`. See [docs/MULTILINGUAL.md](docs/MULTILINGUAL.md#emails).
 
 **Send test email** uses the values in the form, saved or not. If it fails, the page shows the step that failed and the answer of the mail server.
 
@@ -135,13 +134,13 @@ An empty password field means the saved password, in a test and when you save. T
 
 ### Webhooks
 
-A webhook gets the events that you choose: documents created, sent, completed, sealed, declined, expired and voided, and signers who opened, signed or declined. goSign signs each request as [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) describes, tries ten times over about 75 hours, and keeps a log of deliveries for 30 days. Change webhooks and read the log at `/settings/webhooks`. [docs/WEBHOOKS.md](docs/WEBHOOKS.md) has the events, the retries, the API and receivers in Go, Node and Python.
+A webhook gets the events that you choose: documents created, sent, completed, sealed, declined, expired and voided, and signers who opened, signed or declined. Firmisto signs each request as [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) describes, tries ten times over about 75 hours, and keeps a log of deliveries for 30 days. Change webhooks and read the log at `/settings/webhooks`. [docs/WEBHOOKS.md](docs/WEBHOOKS.md) has the events, the retries, the API and receivers in Go, Node and Python.
 
-A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. If it is set, the log keeps no answers of receivers, so that administrators of an organization cannot read what hosts of your internal network answer. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. Beside them a worker sends the rows of bulk sends one at a time, and builds one export at a time. More worker replicas help.
+A webhook cannot go to an address in the internal network unless [`FIRMISTO_ALLOWED_PRIVATE_NETS`](#configuration) has it. If it is set, the log keeps no answers of receivers, so that administrators of an organization cannot read what hosts of your internal network answer. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. Beside them a worker sends the rows of bulk sends one at a time, and builds one export at a time. More worker replicas help.
 
 ### Secrets in the database
 
-`GOSIGN_SECRET_KEY` encrypts these values with AES-256-GCM:
+`FIRMISTO_SECRET_KEY` encrypts these values with AES-256-GCM:
 
 - the SMTP password, the Twilio token, the secret key of the storage and the MaxMind license key
 - the client secret of the sign-in provider
@@ -149,20 +148,20 @@ A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWE
 - the two-factor secrets of the users
 - the private keys that seal finished PDFs, and the password of the time service
 
-Passwords of users, recovery codes, API keys, the refresh tokens of sessions, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
+Passwords of users, recovery codes, API keys, the refresh tokens of sessions, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. Firmisto calculates the token of a signing link from `FIRMISTO_SECRET_KEY`, so whoever has this key and the database can make the links.
 
 The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the [files](#files-and-backups) on the disk or in S3. Whoever has a backup can read them.
 
-goSign has no command that changes the key. With a new key you go through the steps for a lost one below.
+Firmisto has no command that changes the key. With a new key you go through the steps for a lost one below.
 
 ### Secrets that cannot be read
 
-goSign cannot read a secret if the key is lost, or if the secret was stored before goSign encrypted them. The log names the table and the record.
+Firmisto cannot read a secret if the key is lost, or if the secret was stored before Firmisto encrypted them. The log names the table and the record.
 
-If you have the old key, set it in `.env` and start the server and the worker again. If the key is lost, put a new one into `.env` and delete the record that goSign checks the key with:
+If you have the old key, set it in `.env` and start the server and the worker again. If the key is lost, put a new one into `.env` and delete the record that Firmisto checks the key with:
 
 ```bash
-docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
+docker compose exec -T postgres psql -U firmisto -d firmisto <<'SQL'
 DELETE FROM setting WHERE key = 'secret_key_check';
 SQL
 docker compose up -d server worker
@@ -172,24 +171,24 @@ Codes from the apps of users with two-factor authentication stop working, and so
 
 Signing links that were sent before still work with a new key. The next email to a signer, or `POST /v1/documents/:id/signers/:signer_id/link`, makes a new link, and the old one stops working.
 
-PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, goSign can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
+PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, Firmisto can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
 
 After that an administrator enters the SMTP password, the Twilio token, the storage key, the MaxMind key and the client secret of the [sign-in provider](docs/OIDC.md) again under `/settings`. Until then sign-in through the provider fails, and an administrator signs in with a password. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret. A new webhook does not get the events that waited. To send them, keep the old one, enter its secret and retry the dead `webhook.deliver` jobs with `POST /v1/server/jobs/:id/retry`.
 
 ### Services
 
-goSign is one image, `ghcr.io/shurco/gosign`, which `compose.yaml` starts in three ways. `GOSIGN_VERSION` in `.env` chooses its tag.
+Firmisto is one image, `ghcr.io/shurco/firmisto`, which `compose.yaml` starts in three ways. `FIRMISTO_VERSION` in `.env` chooses its tag.
 
 | Service | Image | Purpose |
 | --- | --- | --- |
-| `server` | `ghcr.io/shurco/gosign` | Web app and HTTP API |
-| `worker` | `ghcr.io/shurco/gosign` | Finished PDFs, emails, SMS, webhooks and background maintenance |
-| `migrate` | `ghcr.io/shurco/gosign` | Applies the database migrations and exits |
+| `server` | `ghcr.io/shurco/firmisto` | Web app and HTTP API |
+| `worker` | `ghcr.io/shurco/firmisto` | Finished PDFs, emails, SMS, webhooks and background maintenance |
+| `migrate` | `ghcr.io/shurco/firmisto` | Applies the database migrations and exits |
 | `caddy` | `caddy:2-alpine` | Only with the `tls` profile: a certificate, ports 80 and 443 |
 | `postgres` | `postgres:18-alpine` | Database |
 | `redis` | `redis:7-alpine` | Counters of the request limits and short-lived secrets of the sign-in |
 
-The containers of goSign run as the user `gosign` (10001) on a read-only file system: they write to the volume at `/data` and to `/tmp`.
+The containers of Firmisto run as the user `firmisto` (10001) on a read-only file system: they write to the volume at `/data` and to `/tmp`.
 
 Migrations run on every start. To run them by hand:
 
@@ -213,19 +212,19 @@ For more messages at a time, start more replicas with `docker compose up -d --sc
 
 The worker seals every finished PDF with the key of the organization, at level PAdES B-B. With a time service it is B-T: the service confirms when the file was sealed. There is none by default. A server administrator enters its address with `PUT /v1/server/settings/tsa`.
 
-When an organization seals its first document, goSign makes a key with a self-signed certificate. Adobe Acrobat then says that the identity of the signer is unknown and that the file has not been changed. To seal with a certificate of your own, load it as a PKCS#12 file. The web app has no page for keys or for the time service yet, see [Signing keys](docs/API_AUTHENTICATION.md#signing-keys).
+When an organization seals its first document, Firmisto makes a key with a self-signed certificate. Adobe Acrobat then says that the identity of the signer is unknown and that the file has not been changed. To seal with a certificate of your own, load it as a PKCS#12 file. The web app has no page for keys or for the time service yet, see [Signing keys](docs/API_AUTHENTICATION.md#signing-keys).
 
 ### Files and backups
 
-Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` inside the volume `gosign_data`. A server administrator can send new files to S3 at `/settings/storage` instead.
+Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` inside the volume `firmisto_data`. A server administrator can send new files to S3 at `/settings/storage` instead.
 
 The database refers to these files, so back up both together: `scripts/backup` writes both into one archive and `scripts/restore` puts it back, see [Backup and restore](docs/BACKUP.md). For files in S3 read [Files in S3](docs/BACKUP.md#files-in-s3).
 
-Keep `GOSIGN_SECRET_KEY` apart from the backups. It opens the private keys in the database. Without it the finished PDFs stay valid, but these keys [cannot seal anything new](#secrets-that-cannot-be-read).
+Keep `FIRMISTO_SECRET_KEY` apart from the backups. It opens the private keys in the database. Without it the finished PDFs stay valid, but these keys [cannot seal anything new](#secrets-that-cannot-be-read).
 
 ### Limits for PDF files
 
-goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read the disk of the server. One file may have:
+Firmisto processes PDF files with PDFium in a WebAssembly sandbox that cannot read the disk of the server. One file may have:
 
 | Limit | Value |
 | --- | --- |
@@ -240,19 +239,15 @@ goSign processes PDF files with PDFium in a WebAssembly sandbox that cannot read
 
 While a file is imported, its pictures wait in the folder `lc_files`, also with S3. Keep 1 GB free there on top of the files themselves.
 
-goSign refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, has a form value that the page does not show, or has damaged pictures, fonts or texts that programs show in different ways. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each, and another upload waits for its turn. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The images and `compose.yaml` set `GOMEMLIMIT=350MiB`, which keeps that other memory small.
+Firmisto refuses a file that is encrypted or has restrictions, also when it opens without a password. It also refuses a file that is already signed, has an XFA form or hidden layers, has scripts, actions or attached files inside its pages, has a form value that the page does not show, or has damaged pictures, fonts or texts that programs show in different ways. Links in a file stop working after the upload, and letters in a font that is not in the file can be missing from the pages. The editor warns about both. The server and the worker process one file at a time each, and another upload waits for its turn. Each of them needs up to 512 MB for that file on top of its own memory, so give each container 1 GB. The images and `compose.yaml` set `GOMEMLIMIT=350MiB`, which keeps that other memory small.
 
-Up to four uploads to templates wait, each for at most 2 minutes. The server answers `503` to a fifth one, and to one whose wait is over. The page that checks signatures shares that turn with the uploads: four of its files can be there at once, one of each client, and the server answers `429` to the next one. A finished PDF has at most 50 MB and 600 pages, with the page of signatures. Large pictures that signers put into many places can pass these limits. goSign finds that out only after everybody has signed: the document gets no PDF, and its journal has `document.seal_failed` with the reason `too_large`.
+Up to four uploads to templates wait, each for at most 2 minutes. The server answers `503` to a fifth one, and to one whose wait is over. The page that checks signatures shares that turn with the uploads: four of its files can be there at once, one of each client, and the server answers `429` to the next one. A finished PDF has at most 50 MB and 600 pages, with the page of signatures. Large pictures that signers put into many places can pass these limits. Firmisto finds that out only after everybody has signed: the document gets no PDF, and its journal has `document.seal_failed` with the reason `too_large`.
 
 The limits are in the code and have no setting.
 
 ## Upgrading
 
-[docs/UPGRADE.md](docs/UPGRADE.md) has the steps: stop goSign, make a backup, get the new version, apply the migrations, start. The server refuses a database whose migrations are not those of its version and says what to run. [CHANGELOG.md](CHANGELOG.md) lists what changed.
-
-### Documents of earlier versions
-
-Data of builds from before 1.0 may not be carried over: a migration then stops, names the table and deletes nothing. Your ways out are in [Documents of earlier versions](docs/UPGRADE.md#documents-of-earlier-versions).
+[docs/UPGRADE.md](docs/UPGRADE.md) has the steps: stop Firmisto, make a backup, get the new version, apply the migrations, start. The server refuses a database whose migrations are not those of its version and says what to run. [CHANGELOG.md](CHANGELOG.md) lists what changed.
 
 ## Development
 
@@ -262,23 +257,23 @@ You need:
 - [Bun](https://bun.sh) 1.3
 - Docker, for PostgreSQL 18 and Redis 7
 - [goose](https://github.com/pressly/goose), for migrations. `./scripts/tools` installs it.
-- poppler, only for the tests: `pdftotext`, `pdfimages` and `pdfsig` read the PDFs that goSign writes. Without it these tests are skipped. Install `poppler-utils` with apt or apk, or `poppler` with Homebrew.
+- poppler, only for the tests: `pdftotext`, `pdfimages` and `pdfsig` read the PDFs that Firmisto writes. Without it these tests are skipped. Install `poppler-utils` with apt or apk, or `poppler` with Homebrew.
 
 ### Backend
 
 ```bash
-cp .env.dev.example .env        # set GOSIGN_SECRET_KEY in it
+cp .env.dev.example .env        # set FIRMISTO_SECRET_KEY in it
 docker compose -f compose.dev.yaml up -d postgres redis
 ./scripts/migration up
 
 set -a; . ./.env; set +a        # the binaries do not read .env themselves
-go build -o bin/gosign ./cmd/server
-./bin/gosign                    # http://localhost:8088
+go build -o bin/firmisto ./cmd/server
+./bin/firmisto                    # http://localhost:8088
 ```
 
-The server keeps uploaded and finished files next to its binary, so here they are in `bin/`. With `go run`, that is a temporary folder: set `GOSIGN_DATA_DIR` to an absolute path if you prefer `go run`.
+The server keeps uploaded and finished files next to its binary, so here they are in `bin/`. With `go run`, that is a temporary folder: set `FIRMISTO_DATA_DIR` to an absolute path if you prefer `go run`.
 
-Start `./bin/gosign worker` with the same environment, if you work on something that [needs it](#what-needs-the-worker).
+Start `./bin/firmisto worker` with the same environment, if you work on something that [needs it](#what-needs-the-worker).
 
 `compose.dev.yaml` also has Mailpit, which shows the emails at http://localhost:8025 and delivers nothing. In the SMTP settings enter the port 1025, the encryption None and the sign-in None.
 
@@ -302,18 +297,10 @@ This adds four users for local work. Never load it on a public server.
 
 | User | Password | Role |
 | --- | --- | --- |
-| `admin@gosign.local` | `admin123` | Administrator |
-| `user1@gosign.local` | `user123` | User |
-| `user2@gosign.local` | `user234` | User |
-| `company@gosign.local` | none, cannot sign in | Administrator |
-
-A migration stops if it would delete data of an earlier version, see [Documents of earlier versions](#documents-of-earlier-versions). Then create the database again. The first command deletes the whole local database and Redis:
-
-```bash
-docker compose -f compose.dev.yaml down -v
-docker compose -f compose.dev.yaml up -d --wait
-./scripts/migration dev up
-```
+| `admin@firmisto.local` | `admin123` | Administrator |
+| `user1@firmisto.local` | `user123` | User |
+| `user2@firmisto.local` | `user234` | User |
+| `company@firmisto.local` | none, cannot sign in | Administrator |
 
 ### Checks
 
@@ -368,22 +355,22 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
-| `GOSIGN_SECRET_KEY` | none, required | Key that encrypts the secrets in the database, 32 bytes in base64. Make one with `openssl rand -base64 32`. The server and the worker need the same key and do not start with another one |
-| `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address where the server listens, for the web app and the API |
-| `GOSIGN_APP_URL` | none, required | Public address of the web app and the API with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
-| `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
-| `GOSIGN_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. goSign takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own Caddy, see [A proxy in front of goSign](#a-proxy-in-front-of-gosign) |
-| `GOSIGN_ALLOWED_PRIVATE_NETS` | empty | Internal addresses and subnets where webhooks may go, separated by commas, for example `10.0.5.0/24`. By default a webhook cannot go to a private or local address, so it does not reach the server itself or its network. Everyone who manages webhooks can reach what you add. The metadata services of clouds stay closed. The server and the worker need the same value, and a wrong one stops the start |
-| `GOSIGN_DEV_MODE` | `false` | For local work. If no origins are set, allow the usual localhost ports. `GOSIGN_APP_URL` is then `http://localhost:5173` by default |
-| `GOSIGN_POSTGRES_URL` | `postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10` | PostgreSQL connection |
-| `GOSIGN_REDIS_ADDRESS` | `localhost:6379` | Redis address |
-| `GOSIGN_REDIS_PASSWORD` | `redisPassword` | Redis password |
-| `GOSIGN_WORKER_GRPC_ADDR` | `127.0.0.1:8089` | The worker listens here and the server connects to it. Do not expose it to the internet. |
-| `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
-| `GOSIGN_DATA_DIR` | folder of the binary, `/data` in the image | Where `lc_files` and the GeoLite2 database are |
+| `FIRMISTO_JWT_SECRET` | none, required | Secret for signing JWT |
+| `FIRMISTO_SECRET_KEY` | none, required | Key that encrypts the secrets in the database, 32 bytes in base64. Make one with `openssl rand -base64 32`. The server and the worker need the same key and do not start with another one |
+| `FIRMISTO_HTTP_ADDR` | `0.0.0.0:8088` | Address where the server listens, for the web app and the API |
+| `FIRMISTO_APP_URL` | none, required | Public address of the web app and the API with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
+| `FIRMISTO_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
+| `FIRMISTO_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. Firmisto takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own Caddy, see [A proxy in front of Firmisto](#a-proxy-in-front-of-firmisto) |
+| `FIRMISTO_ALLOWED_PRIVATE_NETS` | empty | Internal addresses and subnets where webhooks may go, separated by commas, for example `10.0.5.0/24`. By default a webhook cannot go to a private or local address, so it does not reach the server itself or its network. Everyone who manages webhooks can reach what you add. The metadata services of clouds stay closed. The server and the worker need the same value, and a wrong one stops the start |
+| `FIRMISTO_DEV_MODE` | `false` | For local work. If no origins are set, allow the usual localhost ports. `FIRMISTO_APP_URL` is then `http://localhost:5173` by default |
+| `FIRMISTO_POSTGRES_URL` | `postgres://firmisto:postgresPassword@localhost:5432/firmisto?pool_max_conns=10` | PostgreSQL connection |
+| `FIRMISTO_REDIS_ADDRESS` | `localhost:6379` | Redis address |
+| `FIRMISTO_REDIS_PASSWORD` | `redisPassword` | Redis password |
+| `FIRMISTO_WORKER_GRPC_ADDR` | `127.0.0.1:8089` | The worker listens here and the server connects to it. Do not expose it to the internet. |
+| `FIRMISTO_WORKER_GRPC_TOKEN` | value of `FIRMISTO_JWT_SECRET` | Token for calls from the server to the worker |
+| `FIRMISTO_DATA_DIR` | folder of the binary, `/data` in the image | Where `lc_files` and the GeoLite2 database are |
 
-`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_APP_URL`, `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`, which must be set, and `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `POSTGRES_USER`, `POSTGRES_DB` and `TZ`. It also reads three settings of its own: `GOSIGN_VERSION` (required, the tag of the image), `GOSIGN_LISTEN` (`127.0.0.1:8088` by default) and `COMPOSE_PROFILES=tls`.
+`compose.yaml` sets most of these itself. In `.env` it reads `FIRMISTO_APP_URL`, `FIRMISTO_JWT_SECRET`, `FIRMISTO_SECRET_KEY`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`, which must be set, and `FIRMISTO_WORKER_GRPC_TOKEN`, `FIRMISTO_TRUSTED_PROXIES`, `FIRMISTO_ALLOWED_PRIVATE_NETS`, `POSTGRES_USER`, `POSTGRES_DB` and `TZ`. It also reads three settings of its own: `FIRMISTO_VERSION` (required, the tag of the image), `FIRMISTO_LISTEN` (`127.0.0.1:8088` by default) and `COMPOSE_PROFILES=tls`.
 
 ## API
 
@@ -523,17 +510,17 @@ The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.j
 
 ## Architecture
 
-goSign is one program, `gosign`.
+Firmisto is one program, `firmisto`.
 
-- `gosign server` is the HTTP API (Fiber v3) with the web app. By default it keeps files on its own disk. Run one instance.
-- `gosign worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
+- `firmisto server` is the HTTP API (Fiber v3) with the web app. By default it keeps files on its own disk. Run one instance.
+- `firmisto worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, Firmisto works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Vite), built to static files.
 - PostgreSQL holds the data and the sessions, Redis the counters of the request limits and short-lived secrets such as the one of a 2FA setup. While Redis is down, the limits do not work.
 
-The server and the worker do not run migrations: `gosign migrate` does. They stop with an error if the database schema is missing.
+The server and the worker do not run migrations: `firmisto migrate` does. They stop with an error if the database schema is missing.
 
 ```
-cmd/server               entry point of gosign: server, worker, migrate, operator commands
+cmd/server               entry point of firmisto: server, worker, migrate, operator commands
 internal/
   authz/                 who sends a request, and the table of rights
   brand/                 how an organization shows itself to signers
@@ -587,7 +574,7 @@ None of this works from end to end yet. Some items already have code or endpoint
 - [ ] Bulk sending from XLSX
 - [ ] Embedded signing with a JavaScript SDK
 - [ ] More webhook events
-- [ ] White label: own domain, CSS and fonts, and no line "Signed via goSign"
+- [ ] White label: own domain, CSS and fonts, and no line "Signed via Firmisto"
 - [ ] 14 languages on the signing page, right-to-left text
 - [ ] Calculated fields
 - [ ] File storage in Google Cloud Storage and Azure
@@ -598,7 +585,7 @@ None of this works from end to end yet. Some items already have code or endpoint
 
 ## Contributing
 
-Bug reports and ideas are welcome in [issues](https://github.com/shurco/gosign/issues). Outside code is not accepted until there is a contributor license agreement. See [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+Bug reports and ideas are welcome in [issues](https://github.com/shurco/firmisto/issues). Outside code is not accepted until there is a contributor license agreement. See [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 

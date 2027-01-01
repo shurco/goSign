@@ -11,8 +11,8 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/pdf/sign"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
 )
 
 const (

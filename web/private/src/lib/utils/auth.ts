@@ -9,7 +9,7 @@ import { toast } from "@/ui/toast.svelte";
  * that there is a session to renew, and its changes tell the other tabs about a sign-out, another
  * user or another organization.
  */
-const SESSION_KEY = "gosign_session";
+const SESSION_KEY = "firmisto_session";
 let accessToken: string | null = null;
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -128,7 +128,7 @@ export function sessionChanged(event: StorageEvent): boolean {
  * Notify listeners (admin guard, current user) that what they know about the user is outdated
  */
 export function clearAdminCache(): void {
-  window.dispatchEvent(new CustomEvent("gosign:clear-admin-cache"));
+  window.dispatchEvent(new CustomEvent("firmisto:clear-admin-cache"));
 }
 
 export async function logout(): Promise<void> {
@@ -191,7 +191,7 @@ async function renewSession(): Promise<string | null> {
  * on plain http, the tabs are on their own.
  */
 const oneTabAtATime = (renew: () => Promise<string | null>): Promise<string | null> =>
-  navigator.locks ? navigator.locks.request("gosign_refresh", renew) : renew();
+  navigator.locks ? navigator.locks.request("firmisto_refresh", renew) : renew();
 
 /** Renew the session once for all requests that wait for it. */
 export function refreshSession(): Promise<string | null> {

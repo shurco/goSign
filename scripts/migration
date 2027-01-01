@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Database migration script for goSign project
+# Database migration script for Firmisto project
 # Usage: ./scripts/migration [up|up1|down|down1|redo|status|create|test|dev]
 
 set -euo pipefail
@@ -18,16 +18,16 @@ else
   echo
 fi
 
-POSTGRES_USER=${POSTGRES_USER:-goSign}
+POSTGRES_USER=${POSTGRES_USER:-firmisto}
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgresPassword}
 POSTGRES_HOST=${POSTGRES_HOST:-localhost:5452}
-POSTGRES_DB=${POSTGRES_DB:-goSign}
+POSTGRES_DB=${POSTGRES_DB:-firmisto}
 POSTGRES_SSLMODE=${POSTGRES_SSLMODE:-disable}
 
 MIGRATION_DIR="${ROOT_PATH}/migrations"
 MIGRATION_DIR_TMP="$(mktemp -d)"
 
-# App data dirs: cmd/server for IDE/debug, bin/ for `go build -o bin/gosign-server ./cmd/server && ./bin/gosign-server`.
+# App data dirs: cmd/server for IDE/debug, bin/ for `go build -o bin/firmisto-server ./cmd/server && ./bin/firmisto-server`.
 DATA_DIRS=("${ROOT_PATH}/cmd/server")
 if [ -d "${ROOT_PATH}/bin" ]; then
   DATA_DIRS+=("${ROOT_PATH}/bin")

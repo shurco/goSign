@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // Anybody gets a time stamp for any file. It shows when the file was there, not that somebody signed it.

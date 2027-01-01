@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const (
@@ -36,7 +36,7 @@ type smtpForm struct {
 func formFor(s *testutil.SMTPServer) smtpForm {
 	return smtpForm{
 		Host: "127.0.0.1", Port: fmt.Sprint(s.Port), TLS: s.TLS, Auth: mail.AuthPlain,
-		User: s.User, Pass: s.Pass, From: "from@example.com", Name: "goSign",
+		User: s.User, Pass: s.Pass, From: "from@example.com", Name: "Firmisto",
 	}
 }
 

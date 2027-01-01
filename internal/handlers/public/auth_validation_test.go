@@ -11,12 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/pkg/security/password"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/pkg/security/password"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // useTestDB points the global query set at an isolated database for one test.
@@ -51,7 +51,7 @@ func postJSON(t *testing.T, handler fiber.Handler, body string) (int, string) {
 
 func TestSignUp_WeakPasswordRejected(t *testing.T) {
 	useTestDB(t)
-	const email = "weak@gosign.local"
+	const email = "weak@firmisto.local"
 
 	status, body := postJSON(t, SignUp, `{"email":"`+email+`","password":"1","first_name":"Weak","last_name":"User"}`)
 
@@ -80,7 +80,7 @@ func TestSignIn_ShortLegacyPassword(t *testing.T) {
 
 func TestExistingPasswordLengthNotValidated(t *testing.T) {
 	requests := map[string]any{
-		"SignIn":         models.SignIn{Email: "user1@gosign.local", Password: "user123"},
+		"SignIn":         models.SignIn{Email: "user1@firmisto.local", Password: "user123"},
 		"SetupTwoFactor": models.SetupTwoFactor{Password: "user123"},
 		"TwoFactorProof": models.TwoFactorProof{Password: "user123", Code: "123456"},
 	}
@@ -103,8 +103,8 @@ func TestSignIn_UnknownAddress(t *testing.T) {
 	}
 	t.Cleanup(func() { comparePasswords = prev })
 
-	wrongStatus, wrongBody := postJSON(t, SignIn, `{"email":"user1@gosign.local","password":"Wrong-Passw0rd"}`)
-	status, body := postJSON(t, SignIn, `{"email":"nobody@gosign.local","password":"Wrong-Passw0rd"}`)
+	wrongStatus, wrongBody := postJSON(t, SignIn, `{"email":"user1@firmisto.local","password":"Wrong-Passw0rd"}`)
+	status, body := postJSON(t, SignIn, `{"email":"nobody@firmisto.local","password":"Wrong-Passw0rd"}`)
 
 	if status != wrongStatus || body != wrongBody {
 		t.Errorf("unknown address: %d %s, wrong password: %d %s", status, body, wrongStatus, wrongBody)

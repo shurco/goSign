@@ -3,7 +3,7 @@ package field
 import (
 	"fmt"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // ValidateConditions validates field conditions for logical errors

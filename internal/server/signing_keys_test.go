@@ -14,9 +14,9 @@ import (
 
 	"software.sslmate.com/src/go-pkcs12"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const (

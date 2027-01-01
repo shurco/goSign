@@ -37,10 +37,10 @@ it("tells the document the language at the start and after a change", () => {
 });
 
 it("does not leave the title of a page on the next page, and keeps it while the page stays", () => {
-  document.title = "Templates · goSign";
+  document.title = "Templates · Firmisto";
   go("/templates", "/templates"); // only the query of the address changes
-  expect(document.title).toBe("Templates · goSign");
+  expect(document.title).toBe("Templates · Firmisto");
 
   go("/templates", "/documents");
-  expect(document.title).toBe("goSign");
+  expect(document.title).toBe("Firmisto");
 });

@@ -9,7 +9,7 @@ import (
 
 	"github.com/digitorus/pdf"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // resources are what /AcroForm/DR of the files of this test names.

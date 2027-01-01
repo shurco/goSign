@@ -1,4 +1,4 @@
-// Package server bootstraps the goSign HTTP API: configuration, storage,
+// Package server bootstraps the Firmisto HTTP API: configuration, storage,
 // queries, services, routes, and graceful shutdown. Scheduled maintenance
 // (trust lists, GeoLite2 downloads) lives in internal/worker.
 package server
@@ -11,17 +11,17 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/rpc/workerclient"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/storage/postgres"
-	"github.com/shurco/gosign/pkg/storage/redis"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/rpc/workerclient"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/storage/postgres"
+	"github.com/shurco/firmisto/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 // Run starts the HTTP server and blocks until Ctrl+C or SIGTERM.
@@ -60,7 +60,7 @@ func Run() error {
 	}
 	defer pool.Close()
 
-	// migrations are applied before the start (scripts/migration or `gosign migrate`)
+	// migrations are applied before the start (scripts/migration or `firmisto migrate`)
 	if err := queries.CheckSchema(context.Background(), pool); err != nil {
 		log.Err(err).Send()
 		return err

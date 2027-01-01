@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const (
@@ -73,7 +73,7 @@ func TestChangeEmail_ConfirmAndConflict(t *testing.T) {
 	assertAnswer(t, "reset link in the old mailbox", app.resetPassword(t, reset, newPassword), http.StatusBadRequest, "token_invalid")
 
 	notice := mail.One(t, testutil.User1.Email)
-	if notice.Subject != "Die E-Mail-Adresse Ihres goSign-Kontos wurde geändert" {
+	if notice.Subject != "Die E-Mail-Adresse Ihres Firmisto-Kontos wurde geändert" {
 		t.Errorf("notice = %q", notice.Subject)
 	}
 	for _, unwanted := range []string{"http://", "https://", "href", "new@example.com"} {
@@ -102,7 +102,7 @@ func TestChangeEmail_Refused(t *testing.T) {
 		{user, "wrong", testutil.User2.Email, "current_password_invalid", "wrong password, taken address"},
 		{user, "", "new@example.com", "validation_failed", "no password"},
 		{user, "user123", "new", "validation_failed", "no address"},
-		{user, "user123", "USER1@gosign.local", "validation_failed", "own address"},
+		{user, "user123", "USER1@firmisto.local", "validation_failed", "own address"},
 		{as(t, testutil.User2, ""), "any", "new@example.com", "password_not_set", "account without a password"},
 	} {
 		assertAnswer(t, r.step, app.requestEmail(t, r.sender, r.password, r.email), http.StatusBadRequest, r.code)
@@ -128,7 +128,7 @@ func TestChangeEmail_SameResponse(t *testing.T) {
 	for i, r := range []struct {
 		email string
 		sent  int
-	}{{"free@example.com", 1}, {testutil.User2.Email, 0}, {"Admin@gosign.local", 0}} {
+	}{{"free@example.com", 1}, {testutil.User2.Email, 0}, {"Admin@firmisto.local", 0}} {
 		got := app.requestEmail(t, user, "user123", r.email)
 		if first == "" {
 			first = got.body

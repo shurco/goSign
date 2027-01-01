@@ -8,9 +8,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // CreateFolder creates a new template folder

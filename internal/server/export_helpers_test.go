@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
 )
 
 // exported is what the API says about an export.

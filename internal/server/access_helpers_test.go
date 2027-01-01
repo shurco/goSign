@@ -15,13 +15,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/services"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
 )
 
 // accessApp is the app of the server with its database, and who sends the requests.
@@ -34,7 +34,7 @@ type accessApp struct {
 func newAccessApp(t *testing.T) accessApp {
 	t.Helper()
 
-	if os.Getenv("GOSIGN_DATA_DIR") == "" {
+	if os.Getenv("FIRMISTO_DATA_DIR") == "" {
 		useDataDir(t)
 	}
 

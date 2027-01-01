@@ -38,7 +38,7 @@ it("keeps a new key on the screen after the list is loaded again", async () => {
     json({
       data:
         method === "POST"
-          ? { key: "gs_secret" }
+          ? { key: "fm_secret" }
           : { items: [{ id: "k1", name: "CI", enabled: true, role: "viewer", hint: "" }] }
     });
   await submit();
@@ -52,11 +52,11 @@ it("keeps a new key on the screen after the list is loaded again", async () => {
   ]);
   expect(reads).toHaveLength(2);
   expect(document.body.textContent).toContain("CI");
-  expect(document.querySelector("code")?.textContent).toBe("gs_secret");
+  expect(document.querySelector("code")?.textContent).toBe("fm_secret");
   expect(button("Create API Key").disabled).toBe(true);
 
   await click("Key saved");
-  expect(document.body.textContent).not.toContain("gs_secret");
+  expect(document.body.textContent).not.toContain("fm_secret");
 });
 
 it("creates a key without an end", async () => {
@@ -91,7 +91,7 @@ it("shows the access and the end of a key, on every part of the list", async () 
   await settle();
 
   expect(reads).toEqual(["/v1/settings/api", "/v1/settings/api?cursor=more"]);
-  expect(document.body.textContent).toContain("gs_live_…a1B2");
+  expect(document.body.textContent).toContain("fm_live_…a1B2");
   expect(document.body.textContent).toContain("Viewer");
   expect(document.body.textContent).toContain("Admin");
   expect(document.body.textContent).toContain("Old");

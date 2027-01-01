@@ -49,7 +49,7 @@ cmd/*/base/
 .eslintcache
 
 EXPERIMENT_*
-gosign.toml
+firmisto.toml
 .superpowers/
 bin/
 .playwright-mcp/

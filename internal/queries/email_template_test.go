@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func TestEmailTemplates_Organization(t *testing.T) {

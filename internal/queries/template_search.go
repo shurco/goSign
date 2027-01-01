@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // TemplateSearchRequest represents search and filter parameters

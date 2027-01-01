@@ -1,15 +1,16 @@
 # Change log
 
-What changes for the people who run goSign and for programs that use its API. How to upgrade: [docs/UPGRADE.md](docs/UPGRADE.md).
+What changes for the people who run Firmisto and for programs that use its API. How to upgrade: [docs/UPGRADE.md](docs/UPGRADE.md).
 
 Data is kept between releases starting with `v1.0.0-rc.1`. No version has been released yet.
 
 ## Unreleased (1.0.0-rc.1)
 
-Compared with the builds that had an `nginx` service and three images. Their users follow [From a build with nginx](docs/UPGRADE.md#from-a-build-with-nginx).
+Compared with the builds that had an `nginx` service and three images. Nothing carries over from them.
 
 ### Changed
 
+- goSign is now Firmisto, and no old name works any more: the image, the command, the `FIRMISTO_` variables, the database and its user, the cookies and the prefix of API keys (`fm_live_`). The lines below keep the names of the time when they were written.
 - One image, `ghcr.io/shurco/gosign`, with the commands `server`, `worker`, `migrate`, `make-admin`, `reset-2fa`, `unlink-oidc` and `version`. The server has the web app and answers on `127.0.0.1:8088`.
 - `.env` needs `GOSIGN_VERSION` and `GOSIGN_APP_URL`, and the passwords of PostgreSQL and Redis have no defaults. `APP_DOMAIN`, `PUBLIC_SCHEME` and `API_DOMAIN` are gone.
 - The files of both the server and the worker are in the volume `gosign_data`.

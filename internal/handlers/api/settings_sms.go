@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/sms"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/sms"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 type UpdateSMSRequest struct {
@@ -82,7 +82,7 @@ func (h *SettingsHandler) TestSMS(c fiber.Ctx) error {
 	}
 	body := strings.TrimSpace(req.Message)
 	if body == "" {
-		body = "goSign test SMS"
+		body = "Firmisto test SMS"
 	}
 	err := sms.Send(c.Context(), strings.TrimSpace(req.ToPhone), body)
 	if errors.Is(err, sms.ErrNotConfigured) {

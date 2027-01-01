@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // link is a signer with the secret part of their link.

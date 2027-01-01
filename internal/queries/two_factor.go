@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/twofactor"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/twofactor"
 )
 
 // The methods that take inTx call it last, in the transaction of the change, to put the email about

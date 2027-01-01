@@ -27,7 +27,7 @@ Content-Type: application/json
 }
 ```
 
-This user administers the server and is verified at once, so a new server needs no email settings. A wrong token, and any token once the server has a user, answers `400` with `token_invalid`. The token comes from `GOSIGN_SECRET_KEY` and from the database, so it is the same at every start and on every replica. A token from the log of another database, or of one that was wiped, does not work. A browser does not send the part of an address after `#`, so no proxy can log the token.
+This user administers the server and is verified at once, so a new server needs no email settings. A wrong token, and any token once the server has a user, answers `400` with `token_invalid`. The token comes from `FIRMISTO_SECRET_KEY` and from the database, so it is the same at every start and on every replica. A token from the log of another database, or of one that was wiped, does not work. A browser does not send the part of an address after `#`, so no proxy can log the token.
 
 ### Who Can Register
 
@@ -84,9 +84,9 @@ In any other case the sign-up depends on [who can register](#who-can-register). 
 A sign-in opens a session. It has two tokens:
 
 - The access token is in the answer. It goes into `Authorization: Bearer` and lives 15 minutes.
-- The refresh token is in the cookie `gosign_refresh`, which renews the access token. No answer has it, so a script on a page cannot read it.
+- The refresh token is in the cookie `firmisto_refresh`, which renews the access token. No answer has it, so a script on a page cannot read it.
 
-The cookie is `HttpOnly`, `SameSite=Strict` and has the path `/v1`. With `https` in `GOSIGN_APP_URL` it is also `Secure`. A program keeps it in a cookie jar, as the [example](#renew-and-sign-out-with-curl) below does.
+The cookie is `HttpOnly`, `SameSite=Strict` and has the path `/v1`. With `https` in `FIRMISTO_APP_URL` it is also `Secure`. A program keeps it in a cookie jar, as the [example](#renew-and-sign-out-with-curl) below does.
 
 A session ends after 7 days without a renewal, and 30 days after the sign-in however often it was renewed. The database keeps a hash of the refresh token.
 
@@ -104,7 +104,7 @@ Content-Type: application/json
 
 **Response:**
 ```http
-Set-Cookie: gosign_refresh=eyJhbGc...; path=/v1; HttpOnly; SameSite=Strict
+Set-Cookie: firmisto_refresh=eyJhbGc...; path=/v1; HttpOnly; SameSite=Strict
 ```
 ```json
 {
@@ -164,14 +164,14 @@ For a lost phone with no recovery codes left, whoever runs the server turns it o
 
 ```http
 POST /v1/auth/refresh
-Cookie: gosign_refresh=eyJhbGc...
+Cookie: firmisto_refresh=eyJhbGc...
 ```
 
 The answer has a new access token, as after a sign-in, and a new refresh token in the cookie. A refresh token renews the session once.
 
 Several tabs of a browser share the cookie and may send the same token at once. For 30 seconds after a renewal, the token before the current one still gets an access token, without a new cookie. Later, that token or any older one means that somebody has a copy of it: the session ends and the answer is 401 `token_invalid`.
 
-`/v1/auth/signin`, `/refresh` and `/signout` answer 403 to a browser on a page of another site. They accept the `Origin` of the server itself, of `GOSIGN_APP_URL` and of `GOSIGN_CORS_ALLOWED_ORIGINS`. A program sends no `Origin`.
+`/v1/auth/signin`, `/refresh` and `/signout` answer 403 to a browser on a page of another site. They accept the `Origin` of the server itself, of `FIRMISTO_APP_URL` and of `FIRMISTO_CORS_ALLOWED_ORIGINS`. A program sends no `Origin`.
 
 ### Using a Token
 
@@ -189,8 +189,6 @@ Authorization: Bearer <jwt_token>
 | `org` | Id of the organization the access token works in |
 | `sid` | Id of the session. The token works while the session does |
 | `jti` | Random id of the token |
-
-Refresh tokens from before sessions are refused, so everybody signs in once after the update.
 
 ### List and Close Sessions
 
@@ -303,7 +301,7 @@ Content-Type: application/json
   "success": true,
   "message": "API key created successfully. Save this key securely - it won't be shown again.",
   "data": {
-    "key": "gs_live_abc123...wxyz",  // Save this value!
+    "key": "fm_live_abc123...wxyz",  // Save this value!
     "api_key": {
       "id": "uuid",
       "organization_id": "uuid",
@@ -321,7 +319,7 @@ Content-Type: application/json
 ### Using an API Key
 
 ```http
-X-API-Key: gs_live_abc123...wxyz
+X-API-Key: fm_live_abc123...wxyz
 ```
 
 A key works in the organization it was created in, with the rights of its role:
@@ -332,7 +330,7 @@ A key works in the organization it was created in, with the rights of its role:
 | `member` | Also create, change, send and void documents and templates, read and send bulk sends from CSV files, and see the signing links |
 | `admin` | Also manage webhooks, branding and email templates, and export the archive |
 
-A key cannot have a role above the role of whoever makes it. Keys that were made before roles have `admin`.
+A key cannot have a role above the role of whoever makes it.
 
 A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, the list of organizations, favorites, 2FA). These answer 403.
 
@@ -416,7 +414,7 @@ The part begins after the last item of the one before, so what is added to a lis
 
 The last two rows count every group of routes apart: `/v1/templates` has its own 100 requests, `/v1/documents` too. The same holds for `/v1/settings` and `/v1/server/settings`.
 
-A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `GOSIGN_TRUSTED_PROXIES`, or all visitors count as one client. With `compose.yaml`, visitors who come to Caddy over IPv6 can all have the address `10.21.0.1`: they share the limits of one client, and ten wrong passwords of one of them block that account for the others for 15 minutes.
+A client is an IPv4 address or an IPv6 network `/64`. Behind a proxy, set `FIRMISTO_TRUSTED_PROXIES`, or all visitors count as one client. With `compose.yaml`, visitors who come to Caddy over IPv6 can all have the address `10.21.0.1`: they share the limits of one client, and ten wrong passwords of one of them block that account for the others for 15 minutes.
 
 A successful sign-in clears the failures of the first row. A password reset clears both counters of failed sign-ins. After 50 failures the account still accepts sign-ins from the clients of its last two sign-ins since the last password reset.
 
@@ -434,16 +432,16 @@ A successful sign-in clears the failures of the first row. A password reset clea
 
 ### Usage Examples
 
-CI runs the `bash` blocks of this page after those of [API.md](API.md), which set `GOSIGN`, `ACCESS_TOKEN` and `API_KEY`.
+CI runs the `bash` blocks of this page after those of [API.md](API.md), which set `FIRMISTO`, `ACCESS_TOKEN` and `API_KEY`.
 
 #### With JWT Token
 ```bash
-curl -sS --fail-with-body -H "Authorization: Bearer $ACCESS_TOKEN" "$GOSIGN/v1/templates"
+curl -sS --fail-with-body -H "Authorization: Bearer $ACCESS_TOKEN" "$FIRMISTO/v1/templates"
 ```
 
 #### With API Key
 ```bash
-curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
+curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$FIRMISTO/v1/templates"
 ```
 
 ## Security Best Practices
@@ -465,7 +463,7 @@ curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
 
 ### API Key Generation
 - Length: 32 random bytes from crypto/rand
-- Format: `gs_live_` and 43 characters of URL-safe base64. Keys made before have 44 characters and no prefix, and work as before
+- Format: `fm_live_` and 43 characters of URL-safe base64
 - Storage: SHA256 hash in database, and the last four characters
 
 ### Rate Limiter
@@ -533,8 +531,6 @@ type Principal struct {
 The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. A new role works from the next request. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. A server administrator sees the documents of an organization only as a member of it. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
 
 `GET /v1/users/me` lists in `permissions` what the user may do in the current organization, for example `document.write` or `member.manage`. The list of a server administrator also has `server.manage`. The web app shows only what is in the list.
-
-The addresses and answers that changed with organizations are listed in the upgrade notes under [Accounts became organizations](UPGRADE.md#accounts-became-organizations).
 
 ### For Developers
 - Protect a route with `authz.Require(action)` after `middleware.Protected()`
@@ -678,7 +674,7 @@ This needs no login, because the link may be opened in another browser. All sess
 
 ## Signing Keys
 
-Every organization seals its finished documents with a key of its own. goSign makes one when the first document needs it: RSA 3072 with a self-signed certificate that is valid for 10 years. Owners and administrators can replace it.
+Every organization seals its finished documents with a key of its own. Firmisto makes one when the first document needs it: RSA 3072 with a self-signed certificate that is valid for 10 years. Owners and administrators can replace it.
 
 | Request | What it does |
 | --- | --- |
@@ -694,14 +690,14 @@ This makes a certificate to try with and loads it:
 openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=Acme" -keyout company.key -out company.crt
 openssl pkcs12 -export -inkey company.key -in company.crt -out company.p12 -passout pass:secret
 
-curl -sS --fail-with-body "$GOSIGN/v1/settings/signing-keys/import" \
+curl -sS --fail-with-body "$FIRMISTO/v1/settings/signing-keys/import" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -F file=@company.p12 -F password=secret -F name="Company certificate"
 ```
 
 `name` is only for the list and can be missing. A key that was made or loaded seals from that moment. The older ones stay in the list, because the verification page recognizes the signatures by them. For a loaded key it says that this server signed only when the file is a finished document of this server, since other programs can sign with the same certificate. The password of the file is not stored. No request returns a private key.
 
-goSign replaces its own key after 10 years without asking. It does not do so for a certificate that you have loaded: when that one expires, documents are not sealed until somebody loads or makes another.
+Firmisto replaces its own key after 10 years without asking. It does not do so for a certificate that you have loaded: when that one expires, documents are not sealed until somebody loads or makes another.
 
 ### Time Service
 
@@ -715,7 +711,7 @@ goSign replaces its own key after 10 years without asking. It does not do so for
 
 ## Server Status
 
-`GET /v1/server/status` is for the administrator of the server. `data` has one object for each check, with `status` (`ok`, `warning` or `error`) and, unless it is `ok`, a `code`. `app_url` is `GOSIGN_APP_URL`. The answer has no secrets and no words of other servers; the server log has them.
+`GET /v1/server/status` is for the administrator of the server. `data` has one object for each check, with `status` (`ok`, `warning` or `error`) and, unless it is `ok`, a `code`. `app_url` is `FIRMISTO_APP_URL`. The answer has no secrets and no words of other servers; the server log has them.
 
 | Check | What it does | Codes |
 | --- | --- | --- |
@@ -725,7 +721,7 @@ goSign replaces its own key after 10 years without asking. It does not do so for
 | `worker` | Asks the worker, and looks for jobs that wait too long | `unreachable`, `delayed` (warning), `queue_unreadable` |
 | `smtp` | Connects and signs in to the mail server, and sends nothing | `not_configured` (warning), `settings_unreadable`, `unreachable` |
 | `signing_key` | Reads the active key of your organization; without one the first document makes it | `expired`, `unreadable` |
-| `address` | Looks at `GOSIGN_APP_URL` | `insecure` (warning): plain `http` |
+| `address` | Looks at `FIRMISTO_APP_URL` | `insecure` (warning): plain `http` |
 | `clock` | Compares the clocks of the server and of PostgreSQL | `skewed` (warning): more than 5 seconds apart, or `unreachable` |
 
 ## Journal of a Document
@@ -752,12 +748,12 @@ Each event has a SHA-256 hash over its own text and the hash of the event before
 | `file` | The finished PDF is not the one that was sealed, it is missing after `document.sealed`, or it is there without this event |
 | `document_status`, `signer_status` | The state does not follow from the events |
 
-This finds a change that somebody made in the database past goSign. It does not find everything:
+This finds a change that somebody made in the database past Firmisto. It does not find everything:
 
 - Whoever controls the server can calculate the whole chain again after a change.
 - The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
 - The name, email address, IP address, place and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
-- The message and the deadline of the sending are in no event, so a change made to them in the database stays unknown. Moving the deadline through goSign adds `document.deadline_changed`.
+- The message and the deadline of the sending are in no event, so a change made to them in the database stays unknown. Moving the deadline through Firmisto adds `document.deadline_changed`.
 
 ### The Finished PDF
 
@@ -809,7 +805,7 @@ A server administrator can set up one OpenID Connect provider, see [OIDC.md](OID
 | Route | What it does |
 | --- | --- |
 | `GET /v1/auth/methods` | `password`: whether everybody may sign in with a password. `oidc.label`: the name of the provider, absent without one. `registration`: true while anybody can register, absent while it takes an invitation |
-| `GET /v1/auth/oidc/login` | Sends the browser to the provider and sets the cookie `gosign_oidc`. With `?confirm=1` a signed-in person proves again who they are |
+| `GET /v1/auth/oidc/login` | Sends the browser to the provider and sets the cookie `firmisto_oidc`. With `?confirm=1` a signed-in person proves again who they are |
 | `GET /v1/auth/oidc/callback` | Where the provider sends the browser back. It redirects to `/auth/callback#code=…` in the web app, or to `/auth/callback#error=…&request=…` |
 | `POST /v1/auth/oidc/exchange` | `code` from the fragment. It answers like a sign-in, or with a challenge when two-factor authentication is on |
 
@@ -823,23 +819,23 @@ When an existing account is linked to the provider for the first time, its owner
 
 ```http
 POST /v1/auth/signout
-Cookie: gosign_refresh=eyJhbGc...
+Cookie: firmisto_refresh=eyJhbGc...
 ```
 
 Closes the session of the cookie and takes the cookie away. It needs no access token, which may have expired already. The access token of the session stops working at once. Without a cookie the answer is 200 and nothing happens.
 
 ### Renew and Sign Out with curl
 
-CI runs this block with `GOSIGN`, `EMAIL` and `PASSWORD` of [API.md](API.md). `-c` writes the cookie to a file and `-b` sends it back.
+CI runs this block with `FIRMISTO`, `EMAIL` and `PASSWORD` of [API.md](API.md). `-c` writes the cookie to a file and `-b` sends it back.
 
 ```bash
-curl -sS --fail-with-body -c cookies.txt "$GOSIGN/v1/auth/signin" \
+curl -sS --fail-with-body -c cookies.txt "$FIRMISTO/v1/auth/signin" \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
 
-curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$GOSIGN/v1/auth/refresh"
+curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$FIRMISTO/v1/auth/refresh"
 
-curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$GOSIGN/v1/auth/signout"
+curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$FIRMISTO/v1/auth/signout"
 ```
 
 ## Roadmap

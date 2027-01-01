@@ -1,4 +1,4 @@
-# The proxy of the `tls` profile of compose.yaml: a certificate for GOSIGN_APP_URL, and from there
+# The proxy of the `tls` profile of compose.yaml: a certificate for FIRMISTO_APP_URL, and from there
 # everything to the server, which has the web app and the API.
 {
 	# Caddy writes the whole request into the log when the server does not answer. The token of a
@@ -13,7 +13,7 @@
 	}
 }
 
-{$GOSIGN_APP_URL} {
+{$FIRMISTO_APP_URL} {
 	# The server sets the security headers itself, for each page.
 	reverse_proxy server:8088
 }

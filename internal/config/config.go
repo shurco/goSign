@@ -10,12 +10,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/pkg/storage/postgres"
-	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/pkg/storage/postgres"
+	"github.com/shurco/firmisto/pkg/storage/redis"
 )
 
-const envPrefix = "GOSIGN_"
+const envPrefix = "FIRMISTO_"
 
 var (
 	cfg   *Config
@@ -23,7 +23,7 @@ var (
 )
 
 // Config is the application configuration (infrastructure only; app settings are in DB).
-// All values are read from environment variables with GOSIGN_ prefix.
+// All values are read from environment variables with FIRMISTO_ prefix.
 type Config struct {
 	HTTPAddr string
 	// WorkerGRPCAddr is the internal gRPC endpoint of the worker: the worker
@@ -64,7 +64,7 @@ func Default() *Config {
 		WorkerGRPCAddr: "127.0.0.1:8089",
 		JWTSecret:      "",
 		Postgres: postgres.Config{
-			URL: "postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10",
+			URL: "postgres://firmisto:postgresPassword@localhost:5432/firmisto?pool_max_conns=10",
 		},
 		Redis: redis.Config{
 			Address:  "localhost:6379",
@@ -123,10 +123,10 @@ func loadAppURL(devMode bool) (string, error) {
 	}
 	appURL := strings.TrimRight(getenv("APP_URL", defaultVal), "/")
 	if appURL == "" {
-		return "", fmt.Errorf("GOSIGN_APP_URL environment variable is required, for example https://app.example.com")
+		return "", fmt.Errorf("FIRMISTO_APP_URL environment variable is required, for example https://app.example.com")
 	}
 	if u, err := url.Parse(appURL); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" {
-		return "", fmt.Errorf("GOSIGN_APP_URL must be an http or https address like https://app.example.com, got %q", appURL)
+		return "", fmt.Errorf("FIRMISTO_APP_URL must be an http or https address like https://app.example.com, got %q", appURL)
 	}
 	return appURL, nil
 }
@@ -157,7 +157,7 @@ func loadNets(key, why string) ([]netip.Prefix, error) {
 func loadSecretKey() ([secrets.KeySize]byte, error) {
 	key, err := base64.StdEncoding.DecodeString(getenv("SECRET_KEY", ""))
 	if err != nil || len(key) != secrets.KeySize {
-		return [secrets.KeySize]byte{}, errors.New("GOSIGN_SECRET_KEY environment variable must have 32 bytes in base64. Make a key once with `openssl rand -base64 32` and keep it: the secrets in the database cannot be read without it")
+		return [secrets.KeySize]byte{}, errors.New("FIRMISTO_SECRET_KEY environment variable must have 32 bytes in base64. Make a key once with `openssl rand -base64 32` and keep it: the secrets in the database cannot be read without it")
 	}
 	return [secrets.KeySize]byte(key), nil
 }
@@ -173,7 +173,7 @@ func Load() error {
 	config.Redis.Password = getenv("REDIS_PASSWORD", config.Redis.Password)
 	config.JWTSecret = getenv("JWT_SECRET", config.JWTSecret)
 	if config.JWTSecret == "" {
-		return fmt.Errorf("GOSIGN_JWT_SECRET environment variable is required")
+		return fmt.Errorf("FIRMISTO_JWT_SECRET environment variable is required")
 	}
 	secretKey, err := loadSecretKey()
 	if err != nil {

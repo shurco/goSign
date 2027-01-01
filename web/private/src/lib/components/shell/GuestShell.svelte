@@ -7,7 +7,7 @@
 </script>
 
 <div class="guest">
-  <header class="ui" data-tone={shellScreen().tone ?? "plain"}>goSign</header>
+  <header class="ui" data-tone={shellScreen().tone ?? "plain"}>Firmisto</header>
   <main>
     {@render children?.()}
   </main>

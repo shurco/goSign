@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // A drawing of 200 x 200 inches is a normal file: the picture gets smaller instead of an error.

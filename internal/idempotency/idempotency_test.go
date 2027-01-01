@@ -10,9 +10,9 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/idempotency"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/idempotency"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // newApp has one route with the middleware. answer is what its handler does.

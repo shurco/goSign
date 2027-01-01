@@ -21,7 +21,7 @@ import (
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
 	"github.com/pressly/goose/v3"
 
-	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/storage/redis"
 )
 
 const (

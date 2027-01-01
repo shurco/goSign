@@ -7,14 +7,14 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // Brand is the brand that applies to an organization.
 type Brand struct {
 	Name       string // of the brand, or of the organization
 	LogoFileID string // a file of the kind "brand" of the organization, "" without a logo
-	Color      string // #rrggbb, "" for the colours of goSign
+	Color      string // #rrggbb, "" for the colours of Firmisto
 	TextColor  string // #ffffff or #000000, on Color; "" without Color
 	SenderName string // "" if not set
 	ReplyTo    string // "" if not set

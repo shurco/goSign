@@ -20,9 +20,9 @@ import (
 	gomail "github.com/wneessen/go-mail"
 	"github.com/wneessen/go-mail/smtp"
 
-	"github.com/shurco/gosign/internal/brand"
-	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/brand"
+	"github.com/shurco/firmisto/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 // Values of the setting smtp_tls.
@@ -83,7 +83,7 @@ type Message struct {
 }
 
 // logoID is the Content-ID of the logo inside an email.
-const logoID = "logo@gosign"
+const logoID = "logo@firmisto"
 
 // SMTPFromSettings reads the global setting "smtp". Without a choice of encryption and sign-in
 // it is STARTTLS with PLAIN: older versions knew nothing else.
@@ -239,7 +239,7 @@ func (c SMTPConfig) compose(m Message) (*gomail.Msg, error) {
 	msg.Subject(cut(m.Subject, maxSubject))
 	_, domain, _ := strings.CutLast(c.FromEmail, "@")
 	if strings.ContainsFunc(domain, func(r rune) bool { return r > unicode.MaxASCII }) {
-		domain = "gosign" // this header has no encoding for other letters
+		domain = "firmisto" // this header has no encoding for other letters
 	}
 	msg.SetMessageIDWithValue(cmp.Or(m.ID, rand.Text()) + "@" + domain)
 

@@ -9,9 +9,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // testEmailTimeout is how long the administrator waits for the answer of the mail server.
@@ -64,8 +64,8 @@ func (h *SettingsHandler) TestEmail(c fiber.Ctx) error {
 	defer cancel()
 	err = config.Send(ctx, mail.Message{
 		To:      to,
-		Subject: "goSign Test Email",
-		Text:    "This is a test email from goSign. If you received this, your SMTP settings are configured correctly.",
+		Subject: "Firmisto Test Email",
+		Text:    "This is a test email from Firmisto. If you received this, your SMTP settings are configured correctly.",
 	})
 	if failure, ok := errors.AsType[*mail.Error](err); ok {
 		if failure.Stage == mail.StageSettings {

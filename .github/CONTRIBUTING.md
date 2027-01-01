@@ -1,14 +1,14 @@
 # Contributing
 
-> goSign does not accept code from outside contributors yet. First we need a contributor license agreement (CLA). Until then, please open an [issue](https://github.com/shurco/gosign/issues) with your bug report or idea instead of a pull request.
+> Firmisto does not accept code from outside contributors yet. First we need a contributor license agreement (CLA). Until then, please open an [issue](https://github.com/shurco/firmisto/issues) with your bug report or idea instead of a pull request.
 
-Before you start on a change, describe it in an [issue](https://github.com/shurco/gosign/issues) or comment on an existing one.
+Before you start on a change, describe it in an [issue](https://github.com/shurco/firmisto/issues) or comment on an existing one.
 
-Please follow the [code of conduct](CODE_OF_CONDUCT.md) in everything you do in the `goSign` project.
+Please follow the [code of conduct](CODE_OF_CONDUCT.md) in everything you do in the `Firmisto` project.
 
 ## Pull requests and commits
 
-Until the CLA is in place, pull requests are for people who already work on goSign, and for Dependabot.
+Until the CLA is in place, pull requests are for people who already work on Firmisto, and for Dependabot.
 
 A commit title starts with an emoji, a type and, if useful, a scope:
 
@@ -28,7 +28,7 @@ A feature or a fix needs unit tests.
 These rules apply to everyone who changes the repository, and to code written with AI tools.
 
 - Write the code yourself, or take it from a project with a license compatible with GPL-3.0, such as MIT, BSD, ISC or Apache-2.0. Name the source and keep its copyright notice. If you copy the code into the repository, add it to [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-- Do not bring in code from DocuSeal or UniDoc products, and do not translate or rewrite their code for goSign. Those projects have their own license terms.
+- Do not bring in code from DocuSeal or UniDoc products, and do not translate or rewrite their code for Firmisto. Those projects have their own license terms.
 - Do not use decompiled code from any program.
 - Add a font or an image only if its license allows distribution. Put the source and the license into `THIRD_PARTY_NOTICES.md` in the same commit.
 - If you are not sure where a piece of code came from, leave it out and ask in an issue.
@@ -56,9 +56,9 @@ bun run build
 
 # 👍 Contribute
 
-If you want to say **thank you** and/or support the active development of `goSign`:
+If you want to say **thank you** and/or support the active development of `Firmisto`:
 
-1. Add a [GitHub Star](https://github.com/shurco/gosign/stargazers) to the project.
-2. Tweet about the project [on your Twitter](https://twitter.com/intent/tweet?text=%E2%9C%8D%EF%B8%8F%20Sign%20documents%20without%20stress%20on%20%23Go%20https%3A%2F%2Fgithub.com%2Fshurco%2Fgosign).
+1. Add a [GitHub Star](https://github.com/shurco/firmisto/stargazers) to the project.
+2. Tweet about the project [on your Twitter](https://twitter.com/intent/tweet?text=%E2%9C%8D%EF%B8%8F%20Sign%20documents%20without%20stress%20on%20%23Go%20https%3A%2F%2Fgithub.com%2Fshurco%2Ffirmisto).
 3. Write a review or tutorial on [Medium](https://medium.com/), [Dev.to](https://dev.to/) or personal blog.
 4. Support the project by donating a [cup of coffee](https://github.com/sponsors/shurco).
