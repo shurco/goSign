@@ -19,12 +19,12 @@ import (
 
 const instances = 2
 
-// start gives the tests one engine: with the race detector its start takes many seconds. The time limit is
-// for the files that never end, everything else here needs a fraction of it.
+// start gives the tests one engine: with the race detector its start takes many seconds. It has the time limit
+// of the server: drawing a large page takes a second here and several on a busy machine with the race detector,
+// and those tests are about memory.
 var start = sync.OnceValues(func() (*engine.Engine, error) {
 	c := engine.Defaults
 	c.Instances = instances
-	c.Timeout = 5 * time.Second
 	return engine.New(context.Background(), c)
 })
 
@@ -52,8 +52,15 @@ func assertAlive(t *testing.T, e *engine.Engine) {
 	}
 }
 
+// The file never ends, so this test waits for the whole limit: a short one, on an engine of its own.
 func TestEngine_Timeout(t *testing.T) {
-	e := testEngine(t)
+	c := engine.Defaults
+	c.Timeout = 5 * time.Second
+	e, err := engine.New(t.Context(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.Close() })
 	if err := e.Do(t.Context(), endless(), draw); !errors.Is(err, engine.ErrTimeout) {
 		t.Errorf("error = %v, want ErrTimeout", err)
 	}
