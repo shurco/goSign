@@ -103,9 +103,10 @@ func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, f
 		return nil, none, fieldsRefused(problems)
 	}
 
-	// A wrong tag of a document refuses it, and a tag can only name a signer of the request. Without a signer the
-	// pages keep the PDF forms as they look: there is nobody to give their fields to.
-	options.Strict, options.OnlySigners = true, make([]string, 0, len(in.Signers))
+	// A wrong tag of a document refuses it, and a tag can only name a signer of the request. A signer is not asked
+	// again what a PDF form answers already. Without a signer the pages keep the forms as they look: there is nobody
+	// to give their fields to.
+	options.Strict, options.BlankOnly, options.OnlySigners = true, true, make([]string, 0, len(in.Signers))
 	for _, signer := range in.Signers {
 		if !slices.Contains(options.OnlySigners, signer.RoleID) {
 			options.OnlySigners = append(options.OnlySigners, signer.RoleID)

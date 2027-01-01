@@ -20,7 +20,7 @@ type Facts struct {
 const maxObjects = 100_000
 
 // Facts reads the file without changing it. The values of the widgets in kept are taken over by somebody, so
-// LostValue is not about them.
+// LostValue is not about them, unless a widget has another value than its field.
 func (d *Doc) Facts(kept ...Annot) (Facts, error) {
 	var facts Facts
 	var err error
@@ -91,8 +91,8 @@ func (d *Doc) annotationFacts(facts *Facts, kept []Annot) error {
 				facts.HasLinks = true
 			case enums.FPDF_ANNOT_SUBTYPE_WIDGET:
 				facts.HasForm = true
-				if facts.LostValue == "" && !taken[Annot{Page: page, Index: a.index}] {
-					facts.LostValue, err = form.lostValue(a)
+				if facts.LostValue == "" {
+					facts.LostValue, err = form.lostValue(a, taken[Annot{Page: page, Index: a.index}])
 				}
 			}
 			return err

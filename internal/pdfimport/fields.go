@@ -21,9 +21,9 @@ const warningFields = "fields_not_imported"
 const maxValue = 10_000
 
 // formFields reads the fields of the file that become fields of a template, as many as c takes. A field
-// that is not among them stays a part of its page: a read-only one, which nobody could fill, and one whose
-// value or places a field of a template cannot hold. skipped tells that the fields, their places or their
-// choices were too many: then none of them is taken.
+// that is not among them stays a part of its page: a read-only one, which nobody could fill, one that the file
+// answers if c takes blank ones only, and one whose value or places a field of a template cannot hold. skipped
+// tells that the fields, their places or their choices were too many: then none of them is taken.
 func (i *Importer) formFields(ctx context.Context, data []byte, c *collector) (fields []form.Field, skipped bool, err error) {
 	fields, err = form.Fields(ctx, i.engine, data)
 	if errors.Is(err, engine.ErrTooManyFields) {
@@ -34,7 +34,9 @@ func (i *Importer) formFields(ctx context.Context, data []byte, c *collector) (f
 	}
 	fields = slices.DeleteFunc(fields, func(f form.Field) bool {
 		value, _ := f.Value.(string)
-		return f.ReadOnly || utf8.RuneCountInString(value) > maxValue || len(f.Places) > docform.MaxPages
+		answered := f.Value != nil && f.Value != false // a box that is not ticked is no answer
+		return f.ReadOnly || c.options.BlankOnly && answered ||
+			utf8.RuneCountInString(value) > maxValue || len(f.Places) > docform.MaxPages
 	})
 	places, choices := 0, 0
 	for _, f := range fields {
