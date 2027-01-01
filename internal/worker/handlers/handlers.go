@@ -43,8 +43,9 @@ func Register(d Deps) {
 	jobs.Register(jobs.KindDocumentSeal, handle(d.Sealer.Run))
 	jobs.Register(jobs.KindExportBuild, handle(d.Exporter.Run))
 	jobs.Register(jobs.KindExportReady, handle(exportReady))
-	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhooks.Timeout)
-	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers)))
+	private := config.Data().AllowedPrivateNets
+	receivers := netguard.Client(netguard.Public.Allow(private...), webhooks.Timeout)
+	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers, len(private) > 0)))
 }
 
 // handle makes a handler for the queue. It reads the payload and tells the queue when another

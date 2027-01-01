@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
+  import { sectionHead } from "@/composables/useSectionHead.svelte";
   import { useShell } from "@/composables/useShell.svelte";
   import { t } from "@/i18n/index.svelte";
   import Band from "@/ui/Band.svelte";
@@ -21,17 +22,31 @@
 
   const TONES = { account: "lilac", org: "yellow", server: "mint" } as const;
 
-  const tone = $derived(TONES[groups.find((g) => g.items.some((item) => item.id === current))?.group ?? "account"]);
-  const title = $derived(t(`prefs.sections.${current}`));
+  // A page inside the section can have a band of its own, see useSectionHead
+  const head = $derived(sectionHead());
+  const tone = $derived(
+    head?.tone ?? TONES[groups.find((g) => g.items.some((item) => item.id === current))?.group ?? "account"]
+  );
+  const title = $derived(head?.title ?? t(`prefs.sections.${current}`));
+  const back = $derived(head?.back ?? { href: "/settings", label: t("prefs.all") });
 
-  useShell(() => ({ tone, action: null, back: { href: "/settings", label: t("prefs.all") } }));
+  /** "page" on the page of the link itself, "true" on a page inside it */
+  function currentLink(href: string): "page" | "true" | undefined {
+    if (page.url.pathname === href) {
+      return "page";
+    }
+    return page.url.pathname.startsWith(`${href}/`) ? "true" : undefined;
+  }
+
+  useShell(() => ({ tone, action: null, back }));
 </script>
 
 <svelte:head><title>{title} · goSign</title></svelte:head>
 
 <Band {tone}>
-  <a class="all" href="/settings"><span class="arrow" aria-hidden="true">←</span>{t("prefs.all")}</a>
+  <a class="all" href={back.href}><span class="arrow" aria-hidden="true">←</span>{back.label}</a>
   <h1>{title}</h1>
+  {@render head?.content?.()}
 </Band>
 
 <div class="frame">
@@ -39,7 +54,7 @@
     {#each groups as { group, items } (group)}
       <p>{t(`prefs.groups.${group}`)}</p>
       {#each items as item (item.id)}
-        <a href={item.href} aria-current={page.url.pathname === item.href ? "page" : undefined}>
+        <a href={item.href} aria-current={currentLink(item.href)}>
           {t(`prefs.sections.${item.id}`)}
         </a>
       {/each}
@@ -54,6 +69,7 @@
   h1 {
     padding-block: 4px 14px;
     font-size: 76px;
+    overflow-wrap: anywhere;
   }
   .all {
     display: inline-block;

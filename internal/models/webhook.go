@@ -9,6 +9,7 @@ type Webhook struct {
 	URL             string     `json:"url"`
 	Events          []string   `json:"events"` // ["document.created", "document.completed", etc.]
 	Secret          string     `json:"-"`      // signs the deliveries, never goes to a client
+	PreviousSecret  string     `json:"-"`      // signs too for a day after a rotation
 	SecretSet       bool       `json:"secret_set"`
 	Enabled         bool       `json:"enabled"`
 	DisabledReason  string     `json:"disabled_reason,omitempty"` // "gone" or "failing" if the server has switched it off
@@ -48,4 +49,21 @@ type DeliveryAttempt struct {
 	Error      string    `json:"error,omitempty"`
 	DurationMS int64     `json:"duration_ms"`
 	Response   string    `json:"response,omitempty"` // the start of the answer
+	// ResponseNotKept is true if the receiver answered and the log does not keep what it said, because
+	// the server may send webhooks into its internal network.
+	ResponseNotKept bool `json:"response_not_kept,omitempty"`
+}
+
+// DeliverySummary is a line of the log of a webhook: a delivery without its body and its tries.
+type DeliverySummary struct {
+	ID            string     `json:"id"`
+	EventID       string     `json:"event_id"`
+	EventType     string     `json:"event_type"`
+	DocumentID    string     `json:"document_id,omitempty"`
+	State         string     `json:"state"`
+	Tries         int        `json:"tries"`  // in this round
+	Tried         bool       `json:"tried"`  // the log has a try, of this round or of one before
+	Status        int        `json:"status"` // the code of the last answer, 0 without one
+	CreatedAt     time.Time  `json:"created_at"`
+	NextAttemptAt *time.Time `json:"next_attempt_at,omitempty"`
 }

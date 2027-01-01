@@ -154,6 +154,14 @@ The answer `410` disables the webhook at once. The webhook is also disabled if a
 
 At `/settings/webhooks` you can change a webhook and switch it off or on. An empty secret field keeps the stored secret. The API does the same with `PUT /v1/settings/webhooks/:id`: send `url`, `events`, `enabled` and, for a new secret, `secret`.
 
+Each webhook has its own page with the log: the code, the time and the first 1 KB of every answer, and the body that was sent. There you can send a delivery again or every failed one since a date, and send the event `ping` as a test. A delivery that is sent again keeps its `webhook-id`. A new secret of goSign's making replaces the old one without a gap: for 24 hours `webhook-signature` has both signatures, separated by a space. The API:
+
+- `GET /v1/settings/webhooks/:id/deliveries` and `GET …/deliveries/:delivery_id`;
+- `POST …/deliveries/:delivery_id/replay` for one delivery, `POST …/:id/replay` with `{"since": "2026-12-29T00:00:00Z"}` for the failed ones;
+- `POST …/:id/test` and `POST …/:id/rotate-secret`.
+
+If [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) is set, the log keeps no answers at all. Otherwise administrators of an organization could read what hosts of your internal network answer. The codes are still shown.
+
 A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
 
 ### Secrets in the database

@@ -16,6 +16,7 @@ type APIHandlers struct {
 	Documents      *api.DocumentHandler
 	Templates      *api.TemplateHandler
 	Webhooks       *api.WebhookHandler
+	WebhookLog     *api.WebhookLogHandler
 	Settings       *api.SettingsHandler
 	Jobs           *api.JobHandler
 	APIKeys        *api.APIKeyHandler
@@ -178,6 +179,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	}
 	if handlers.Documents != nil {
 		handlers.Documents.RegisterSettingsRoutes(settings.Group("/documents"))
+	}
+	if handlers.WebhookLog != nil {
+		handlers.WebhookLog.RegisterRoutes(settings.Group("/webhooks"))
 	}
 	if handlers.I18n != nil {
 		handlers.I18n.RegisterRoutes(settings.Group("/i18n"))

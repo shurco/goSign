@@ -127,6 +127,12 @@ var privateRoutes = []route{
 	{http.MethodPut, "/v1/settings/documents", authz.OrgUpdate, `{"expire_days":1,"reminder_days":[]}`},
 	{http.MethodGet, "/v1/settings/embed", authz.OrgUpdate, ""},
 	{http.MethodPut, "/v1/settings/embed", authz.OrgUpdate, `{"origins":["https://new.example"]}`},
+	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries", authz.WebhookManage, ""},
+	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}", authz.WebhookManage, ""},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}/replay", authz.WebhookManage, ""},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/replay", authz.WebhookManage, `{"since":"2026-01-01T00:00:00Z"}`},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/test", authz.WebhookManage, ""},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/rotate-secret", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/branding", authz.BrandManage, ""},
 	{http.MethodPut, "/v1/settings/branding", authz.BrandManage, `{"branding":{"logo_url":"new"}}`},
 	{http.MethodGet, "/v1/settings/email/templates", authz.MailTemplateManage, ""},
@@ -155,11 +161,15 @@ var privateRoutes = []route{
 // refusedByEnvironment is the answer of a route that the tests cannot serve: it comes after
 // every check of the request, so the request is a valid one.
 var refusedByEnvironment = map[string]string{
-	"GET /v1/documents/{document}/file":             "file_not_ready",                 // TestDocuments_File has a finished one
-	"POST /v1/documents/{document}/seal":            "file_not_ready",                 // TestSeal_OneFile has a completed one
-	"POST /v1/server/settings/email/test":           "Failed to send test email",      // no mail server
-	"POST /v1/server/settings/sms/test":             "SMS provider is not configured", // no account
-	"POST /v1/server/settings/geolocation/download": "Worker is not available",
+	// The webhook of the stand is switched off, see TestReplay_SameEventID for one that is on.
+	"POST /v1/settings/webhooks/{webhook}/deliveries/{delivery}/replay": "webhook_disabled",
+	"POST /v1/settings/webhooks/{webhook}/replay":                       "webhook_disabled",
+	"POST /v1/settings/webhooks/{webhook}/test":                         "webhook_disabled",
+	"GET /v1/documents/{document}/file":                                 "file_not_ready",                 // TestDocuments_File has a finished one
+	"POST /v1/documents/{document}/seal":                                "file_not_ready",                 // TestSeal_OneFile has a completed one
+	"POST /v1/server/settings/email/test":                               "Failed to send test email",      // no mail server
+	"POST /v1/server/settings/sms/test":                                 "SMS provider is not configured", // no account
+	"POST /v1/server/settings/geolocation/download":                     "Worker is not available",
 }
 
 // publicRoutes is every route without a sign-in, and the reason. USE is a handler that is

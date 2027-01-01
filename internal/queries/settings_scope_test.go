@@ -63,6 +63,11 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 		"SaveAttempt": func() error {
 			return webhooks.SaveAttempt(t.Context(), foreign, &models.WebhookDelivery{ID: delivery, State: models.DeliveryFailed, Tries: 1})
 		},
+		"ResetDelivery": func() error { _, err := webhooks.ResetDelivery(t.Context(), foreign, hook.ID, delivery); return err },
+		"RotateSecret": func() error {
+			_, _, err := webhooks.RotateSecret(t.Context(), foreign, hook.ID, "stolen")
+			return err
+		},
 		"WebhookAdmin":   func() error { _, err := webhooks.WebhookAdmin(t.Context(), foreign, testutil.User1.ID); return err },
 		"UpdateLastUsed": func() error { return keys.UpdateLastUsed(t.Context(), foreign, key.ID, time.Now()) },
 		"SetEnabled":     func() error { return keys.SetEnabled(t.Context(), foreign, key.ID, false) },
@@ -71,6 +76,12 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 		if err := call(); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("%s: %v, want no rows", name, err)
 		}
+	}
+	first, _ := ParseCursor("")
+	listed, _, err := webhooks.ListDeliveries(t.Context(), foreign, hook.ID, first, 10)
+	reset, resetErr := webhooks.ResetFailed(t.Context(), foreign, hook.ID, time.Time{})
+	if err := errors.Join(err, resetErr); err != nil || len(listed)+len(reset) != 0 {
+		t.Errorf("log of a foreign webhook: %d listed, %d reset, %v, want nothing", len(listed), len(reset), err)
 	}
 	// A delivery records its result only in a webhook of the organization of the event.
 	_, disabled := webhooks.DisableFailing(t.Context(), foreign, hook.ID, time.Now().Add(time.Hour))

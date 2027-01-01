@@ -94,6 +94,7 @@ func newApp(d deps) *fiber.App {
 		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files, importer),
 		Templates:      api.NewTemplateHandler(templateQueries, importer, d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
+		WebhookLog:     api.NewWebhookLogHandler(d.pool, len(d.cfg.AllowedPrivateNets) > 0),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),

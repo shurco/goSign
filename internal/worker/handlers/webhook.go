@@ -19,9 +19,9 @@ func webhookEvent(ctx context.Context, _ jobs.Job, p jobs.WebhookEvent) error {
 }
 
 // deliverWebhook takes the pool for each job, as documents does.
-func deliverWebhook(client *http.Client) func(context.Context, jobs.Job, jobs.WebhookDelivery) error {
+func deliverWebhook(client *http.Client, hideAnswers bool) func(context.Context, jobs.Job, jobs.WebhookDelivery) error {
 	return func(ctx context.Context, job jobs.Job, p jobs.WebhookDelivery) error {
-		return webhooks.Deliver(queries.DB.Pool, client)(ctx, job, p)
+		return webhooks.Deliver(queries.DB.Pool, client, hideAnswers)(ctx, job, p)
 	}
 }
 
