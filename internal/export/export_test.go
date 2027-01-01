@@ -1,10 +1,13 @@
 package export
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/signing"
 )
 
 func TestCheck(t *testing.T) {
@@ -23,5 +26,14 @@ func TestCheck(t *testing.T) {
 	}
 	if _, problems := Check(queries.ExportFilter{States: []string{"pending"}}); problems["states"] == "" {
 		t.Error("an unknown state passes")
+	}
+}
+
+// What the sender has stored with a document goes with it.
+func TestFields_Metadata(t *testing.T) {
+	record := fieldsOf(&signing.Archive{Document: &signing.Document{Metadata: map[string]any{"deal": "A-17"}}})
+	raw, err := json.Marshal(record)
+	if err != nil || !strings.Contains(string(raw), `"metadata":{"deal":"A-17"}`) {
+		t.Errorf("fields.json: %v, %s, want the metadata of the document", err, raw)
 	}
 }
