@@ -82,11 +82,22 @@ type BatchQueries struct{ q Querier }
 // NewBatchQueries creates the queries.
 func NewBatchQueries(q Querier) *BatchQueries { return &BatchQueries{q: q} }
 
-const batchColumns = `b.id::text, b.organization_id::text, coalesce(b.template_id::text, ''), coalesce(t.name, ''),
-	b.file_name, b.delimiter, b.columns, b.mapping, b.options, b.form, b.state, b.total,
+// batchSelect is the columns of scanBatch. heavy are those of the file and of its check: the columns, the
+// mapping, the form and the first row, which can be large.
+func batchSelect(heavy [4]string) string {
+	return `b.id::text, b.organization_id::text, coalesce(b.template_id::text, ''), coalesce(t.name, ''),
+	b.file_name, b.delimiter, ` + heavy[0] + `, ` + heavy[1] + `, b.options, ` + heavy[2] + `, b.state, b.total,
 	coalesce(b.started_by::text, ''), b.started_key_id, b.started_ip, b.started_agent, b.created_at,
 	(SELECT coalesce(json_object_agg(state, n), '{}') FROM (SELECT state, count(*) AS n FROM batch_row WHERE batch_id = b.id GROUP BY state) s),
-	(SELECT data FROM batch_row WHERE batch_id = b.id ORDER BY row_no LIMIT 1)`
+	` + heavy[3]
+}
+
+var (
+	batchColumns = batchSelect([4]string{"b.columns", "b.mapping", "b.form",
+		"(SELECT data FROM batch_row WHERE batch_id = b.id ORDER BY row_no LIMIT 1)"})
+	// listColumns are for the list, which answers with none of the heavy ones.
+	listColumns = batchSelect([4]string{"NULL::text[]", "NULL::jsonb", "NULL::jsonb", "NULL::jsonb"})
+)
 
 const batchFrom = ` FROM batch b LEFT JOIN template t ON t.id = b.template_id AND t.organization_id = b.organization_id`
 
@@ -107,8 +118,9 @@ func (q *BatchQueries) Batch(ctx context.Context, orgID, id string) (Batch, erro
 }
 
 // Batches returns a part of the batches of the organization, the newest first, and the cursor of the next part.
+// They have no Columns, Mapping, Form and Sample.
 func (q *BatchQueries) Batches(ctx context.Context, orgID string, after Cursor, limit int) ([]Batch, string, error) {
-	rows, err := q.q.Query(ctx, `SELECT `+batchColumns+batchFrom+`
+	rows, err := q.q.Query(ctx, `SELECT `+listColumns+batchFrom+`
 		WHERE b.organization_id = $1 AND b.created_at <= $2 AND (b.created_at < $2 OR b.id > $3)
 		ORDER BY b.created_at DESC, b.id LIMIT $4
 	`, orgID, after.At, after.ID, limit+1)

@@ -769,7 +769,7 @@
     "forbiddenText": "La liste ne contient aucune adresse : aucun site ne peut donc afficher la page de signature.",
     "listLabel": "Adresses autorisées",
     "field": "Adresse du site",
-    "hint": "Schéma, hôte et port. https est obligatoire, seul localhost fonctionne sans lui. Un masque n’a que la forme https://*.example.com et n’inclut pas example.com.",
+    "hint": "Schéma, hôte et port. https est obligatoire, seul localhost fonctionne sans lui. Un masque n’a que la forme https://*.example.com et n’inclut pas example.com. Un masque admet aussi tout sous-domaine qu'une autre personne peut enregistrer : ne l'utilisez pas sur un domaine partagé comme github.io.",
     "add": "Ajouter",
     "removed": "Adresse supprimée",
     "empty": "Saisissez une adresse.",

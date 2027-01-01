@@ -245,9 +245,15 @@ func (s *Store) Delete(ctx context.Context, orgID, id string) error {
 
 // Discard deletes the bytes of a file that has no row, also if ctx has ended.
 func (s *Store) Discard(ctx context.Context, f File) error {
+	return s.DiscardWith(ctx, s.pool, f)
+}
+
+// DiscardWith is Discard for a caller that holds a transaction: db reads the settings, as with Put,
+// because the pool may have no second connection.
+func (s *Store) DiscardWith(ctx context.Context, db queries.Querier, f File) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteTimeout) // also for the settings
 	defer cancel()
-	_, storage, err := s.backend(ctx, s.pool, f.Backend)
+	_, storage, err := s.backend(ctx, db, f.Backend)
 	if err != nil {
 		return err
 	}

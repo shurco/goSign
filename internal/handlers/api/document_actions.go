@@ -26,12 +26,14 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 // @Tags Documents
 // @Accept json,mpfd
 // @Produce json
+// @Param Idempotency-Key header string false "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed"
 // @Param body body createDocumentRequest true "Document"
 // @Success 201 {object} documentAnswer
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any "The organization has no such template"
+// @Failure 409 {object} map[string]any "idempotency_in_progress: the first request with this Idempotency-Key still runs"
 // @Failure 413 {object} map[string]any "The request without its files is larger than 4 MB"
-// @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used"
+// @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used. idempotency_key_reused: the Idempotency-Key belongs to another request"
 // @Failure 503 {object} map[string]any "Email is not configured, or rate_limited: the server is busy with other files"
 // @Router /v1/documents [post]
 func (h *DocumentHandler) Create(c fiber.Ctx) error {

@@ -61,10 +61,10 @@ describe("GoSign.open", () => {
   });
 
   it("close removes listener", () => {
-    const from = frame().contentWindow;
     embed.close();
 
-    post({ source: "gosign", type: "completed" }, { from });
+    // A removed frame has no window: a listener that is still there would take a message without a source
+    post({ source: "gosign", type: "completed" }, { from: null });
     vi.runAllTimers();
 
     expect(document.querySelector("iframe")).toBeNull();

@@ -18,6 +18,31 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// fieldProblems is what is wrong in fields[] whatever the pages are, by field. It is also asked before
+// the work on the files.
+func fieldProblems(fields []requestField, signers []signing.SignerInput) map[string]string {
+	problems := map[string]string{}
+	if len(fields) > docform.MaxFields {
+		problems["fields"] = fmt.Sprintf("A document has at most %d fields", docform.MaxFields)
+		return problems
+	}
+	for i, in := range fields {
+		id := fmt.Sprintf("fields[%d]", i)
+		if !slices.Contains(fieldTypes, in.Type) {
+			problems[id+".type"] = "The type is one of " + strings.Join(fieldTypes, ", ")
+		}
+		if !slices.ContainsFunc(signers, func(s signing.SignerInput) bool { return s.RoleID == in.Signer }) {
+			problems[id+".signer"] = "No signer has this role"
+		}
+	}
+	return problems
+}
+
+func fieldsRefused(problems map[string]string) error {
+	return webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodeFieldsInvalid,
+		"The document cannot be saved", map[string]any{"fields": problems})
+}
+
 // formOfFields is the form of a document from files: the roles are those of the signers, and every field
 // has one place. The id of a field is fields[i], so that every problem of it names it.
 func formOfFields(fields []requestField, signers []signing.SignerInput, pages []docform.Page) (docform.Form, error) {
@@ -30,19 +55,12 @@ func formOfFields(fields []requestField, signers []signing.SignerInput, pages []
 		}
 	}
 
-	problems := map[string]string{}
+	problems := fieldProblems(fields, signers)
 	if len(fields) > docform.MaxFields {
-		problems["fields"] = fmt.Sprintf("A document has at most %d fields", docform.MaxFields)
 		fields = nil
 	}
 	for i, in := range fields {
 		id := fmt.Sprintf("fields[%d]", i)
-		if !slices.Contains(fieldTypes, in.Type) {
-			problems[id+".type"] = "The type is one of " + strings.Join(fieldTypes, ", ")
-		}
-		if !roles[in.Signer] {
-			problems[id+".signer"] = "No signer has this role"
-		}
 		field := docform.Field{ID: id, Type: in.Type, RoleID: in.Signer, Name: in.Name, Required: in.Required}
 		if in.Page < 1 || in.Page > len(pages) {
 			problems[id+".page"] = fmt.Sprintf("The document has the pages 1 to %d", len(pages))
@@ -55,8 +73,7 @@ func formOfFields(fields []requestField, signers []signing.SignerInput, pages []
 		problems = docform.ByField(form.CheckShape()) // the places on their pages, the lengths, the counts
 	}
 	if len(problems) > 0 {
-		return docform.Form{}, webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodeFieldsInvalid,
-			"The document cannot be saved", map[string]any{"fields": problems})
+		return docform.Form{}, fieldsRefused(problems)
 	}
 	return form, nil
 }
@@ -76,6 +93,13 @@ func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, f
 	// A repeated request is answered before the work on the files.
 	if document, err := h.service.Find(c.Context(), p.OrgID, in.ID); document != nil || err != nil {
 		return document, nil, err
+	}
+	// What does not need the pages is refused before the work on them, which only one request does at a time.
+	if err := signing.CheckBeforePages(in); err != nil {
+		return nil, nil, err
+	}
+	if problems := fieldProblems(fields, in.Signers); len(problems) > 0 {
+		return nil, nil, fieldsRefused(problems)
 	}
 
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)

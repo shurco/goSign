@@ -3217,6 +3217,16 @@
       },
       "post": {
         "description": "Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. Without expires_at the deadline is the one of the organization, 30 days if nobody has changed it, and null is no deadline. Without reminder_days the reminders are those of the organization, 3 and 7 days after the invitation and one the day before the deadline. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
+        "parameters": [
+          {
+            "description": "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3281,6 +3291,16 @@
             },
             "description": "The organization has no such template"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "idempotency_in_progress: the first request with this Idempotency-Key still runs"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3299,7 +3319,7 @@
                 }
               }
             },
-            "description": "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used"
+            "description": "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used. idempotency_key_reused: the Idempotency-Key belongs to another request"
           },
           "503": {
             "content": {
@@ -5472,6 +5492,16 @@
       },
       "post": {
         "description": "Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
+        "parameters": [
+          {
+            "description": "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5526,6 +5556,16 @@
             },
             "description": "Bad Request"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "idempotency_in_progress: the first request with this Idempotency-Key still runs"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -5544,7 +5584,7 @@
                 }
               }
             },
-            "description": "pdf_*: a file cannot be used"
+            "description": "pdf_*: a file cannot be used. idempotency_key_reused: the Idempotency-Key belongs to another request"
           },
           "503": {
             "content": {

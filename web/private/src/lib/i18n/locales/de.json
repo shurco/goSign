@@ -758,7 +758,7 @@
     "forbiddenText": "Die Liste enthält keine Adresse, daher kann keine Website die Unterschriftsseite anzeigen.",
     "listLabel": "Erlaubte Adressen",
     "field": "Adresse der Website",
-    "hint": "Schema, Host und Port. https ist erforderlich, nur localhost geht ohne. Eine Maske hat nur die Form https://*.example.com und umfasst example.com selbst nicht.",
+    "hint": "Schema, Host und Port. https ist erforderlich, nur localhost geht ohne. Eine Maske hat nur die Form https://*.example.com und umfasst example.com selbst nicht. Eine Maske lässt auch jede Subdomain zu, die jemand anderes registrieren kann. Verwenden Sie sie deshalb nicht für eine gemeinsam genutzte Domain wie github.io.",
     "add": "Hinzufügen",
     "removed": "Adresse entfernt",
     "empty": "Geben Sie eine Adresse ein.",

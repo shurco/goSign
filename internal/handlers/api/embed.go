@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
@@ -31,6 +32,10 @@ var originPattern = regexp.MustCompile(`^(?:https://(?:\*\.` + hostLabel + `(?:\
 
 // embedOrigin is the address as it is stored: in small letters and without the port of its scheme.
 func embedOrigin(address string) (string, bool) {
+	// Before ToLower, which turns İ and the Kelvin sign into ASCII letters of another domain.
+	if strings.ContainsFunc(address, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return "", false
+	}
 	origin := strings.ToLower(address)
 	match := originPattern.FindStringSubmatch(origin)
 	if match == nil || len(origin) > maxEmbedOriginLen {

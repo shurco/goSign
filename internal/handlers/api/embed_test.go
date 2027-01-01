@@ -35,7 +35,7 @@ func TestEmbedOrigin(t *testing.T) {
 		"javascript:alert(1)", "data:text/html,x", "example.com", "//example.com", "https://", "https:example.com",
 		"https://-a.example", "https://a-.example", "https://a..example", "https://example.com.", "https://a_b.example",
 		"https://example.com:", "https://example.com:0", "https://example.com:65536", "https://example.com:0443",
-		"https://пример.рф", "https://[::1]", "'none'", "'self'", " https://example.com", "https://example.com ",
+		"https://пример.рф", "https://bankİ.example", "https://\u212aank.example", "https://[::1]", "'none'", "'self'", " https://example.com", "https://example.com ",
 		"https://" + strings.Repeat("a", 100) + ".example",
 	} {
 		if got, ok := embedOrigin(in); ok {

@@ -93,12 +93,12 @@ func Handler(pool *pgxpool.Pool) fiber.Handler {
 		// lease a repeated request finds the object by its id.
 		status := c.Response().StatusCode()
 		if err != nil || status >= fiber.StatusInternalServerError {
-			if failure := keys.Release(c.Context(), orgID, key, first.ResourceID); failure != nil {
+			if failure := keys.Release(c.Context(), orgID, key, first.LockedUntil); failure != nil {
 				log.Error().Err(failure).Msg("Failed to release an idempotency key")
 			}
 			return err
 		}
-		if failure := keys.Save(c.Context(), orgID, key, first.ResourceID, status, c.Response().Body()); failure != nil {
+		if failure := keys.Save(c.Context(), orgID, key, first.LockedUntil, status, c.Response().Body()); failure != nil {
 			log.Error().Err(failure).Msg("Failed to store the answer of an idempotency key")
 		}
 		return nil
@@ -118,7 +118,7 @@ func replay(c fiber.Ctx, first queries.IdempotentRequest, sum []byte) error {
 	return c.Status(first.Status).Send(first.Response)
 }
 
-// requestHash tells one request from another: who sends it, the route and the body. Of a form it takes the
+// requestHash tells one request from another: who sends it, the route with its parameters, and the body. Of a form it takes the
 // fields and the content of the files, because a client makes a new boundary for a repeated one.
 //
 // The sender is part of it, because an answer can have the links of signers: who gets it again is who the
@@ -127,9 +127,17 @@ func requestHash(c fiber.Ctx) ([]byte, error) {
 	h := sha256.New()
 	p := authz.From(c)
 	add(h, p.UserID, p.KeyID, c.Method(), c.Route().Path)
+	// The route is the pattern: without these the same key would answer for another object.
+	for _, name := range c.Route().Params {
+		add(h, "param", name, c.Params(name))
+	}
 
 	if len(c.Request().Header.MultipartFormBoundary()) == 0 {
-		add(h, "body", string(c.Body()))
+		// As add does, but without a copy of a body that can have tens of megabytes.
+		add(h, "body")
+		body := c.Body()
+		h.Write(binary.BigEndian.AppendUint64(nil, uint64(len(body))))
+		h.Write(body)
 		return h.Sum(nil), nil
 	}
 

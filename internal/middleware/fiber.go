@@ -17,6 +17,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -148,6 +149,7 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 			"Accept",
 			"Authorization",
 			"X-API-Key",
+			idempotency.Header,
 		},
 		AllowMethods: []string{
 			"GET",
@@ -157,7 +159,8 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 			"DELETE",
 			"OPTIONS",
 		},
-		ExposeHeaders: []string{fiber.HeaderRetryAfter}, // the web app shows when to try again
+		// Retry-After: the web app shows when to try again.
+		ExposeHeaders: []string{fiber.HeaderRetryAfter, idempotency.ReplayedHeader},
 	}
 	// Credentialed CORS requires an explicit allow-list; without one we fall back
 	// to Fiber v3's default wildcard origin (no credentials).

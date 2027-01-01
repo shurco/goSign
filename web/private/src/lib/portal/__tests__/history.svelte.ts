@@ -2,13 +2,17 @@
 export const screen = $state<{ state: App.PageState }>({ state: {} });
 
 const entries: App.PageState[] = [{}];
+/** The addresses that the page has given to the history */
+export const urls: string[] = [];
 
-export function pushState(_url: string, state: App.PageState): void {
+export function pushState(url: string, state: App.PageState): void {
+  urls.push(url);
   entries.push(state);
   screen.state = state;
 }
 
-export function replaceState(_url: string, state: App.PageState): void {
+export function replaceState(url: string, state: App.PageState): void {
+  urls.push(url);
   entries[entries.length - 1] = state;
   screen.state = state;
 }
@@ -27,6 +31,7 @@ export function go(delta: number): void {
 }
 
 export function reset(): void {
+  urls.length = 0;
   entries.length = 1;
   entries[0] = {};
   screen.state = {};

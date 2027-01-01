@@ -33,6 +33,7 @@ func TestDocumentAPI_ForeignOrg404(t *testing.T) {
 	draft := o.newPaper(t, o.owner, o.template, false, linkSigner("ann", ""))
 	sent := o.newPaper(t, o.owner, o.template, true, mailSigner("ann"))
 	other := foreign.newPaper(t, foreign.owner, foreign.template, true, mailSigner("ann"))
+	app.exec(t, `UPDATE document SET external_id = 'ours' WHERE id = $1`, draft.ID)
 
 	before := app.data(t, "")
 	for name, sender := range map[string]auth{"member": foreign.owner, "key": foreign.key} {
@@ -47,7 +48,7 @@ func TestDocumentAPI_ForeignOrg404(t *testing.T) {
 		if list := app.papers(t, sender, ""); !slices.Equal(list.ids(), []string{other.ID}) {
 			t.Errorf("%s: list = %v, want only the own document", name, list.ids())
 		}
-		for _, query := range []string{"template_id=" + o.template, "status=draft"} {
+		for _, query := range []string{"template_id=" + o.template, "status=draft", "external_id=ours", "created_after=2000-01-01T00:00:00Z&status=draft"} {
 			if list := app.papers(t, sender, query); len(list.Items) != 0 {
 				t.Errorf("%s: list of %s = %v, want nothing of another organization", name, query, list.ids())
 			}

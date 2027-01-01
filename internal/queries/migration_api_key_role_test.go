@@ -41,4 +41,11 @@ func TestAPIKeyRoleMigration_RoundTrip(t *testing.T) {
 	if _, err := migrations.DownTo(t.Context(), before); err != nil {
 		t.Fatalf("down: %v", err)
 	}
+	pool.Reset()
+	// The old code gives every key full rights, so only the one that had them stays on.
+	for name, want := range map[string]string{"old": "true", "new": "false"} {
+		if got := text(t, pool, `SELECT enabled::text FROM api_key WHERE name = $1`, name); got != want {
+			t.Errorf("%s key after down: enabled = %s, want %s", name, got, want)
+		}
+	}
 }

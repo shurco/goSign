@@ -220,9 +220,9 @@ func fits(ctx context.Context, tx pgx.Tx, orgID string, pages []docform.Page, d 
 // one transaction. An error leaves no rows and no files.
 func (i *Importer) write(ctx context.Context, orgID string, d document, o once, row saveRow) error {
 	var stored []files.File
-	discard := func(err error) error {
+	discard := func(db queries.Querier, err error) error {
 		for _, f := range stored {
-			err = errors.Join(err, i.store.Discard(ctx, f))
+			err = errors.Join(err, i.store.DiscardWith(ctx, db, f))
 		}
 		stored = nil
 		return err
@@ -243,7 +243,7 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, o once, 
 			}
 			return row(tx, d, added)
 		}); err != nil {
-			return discard(err)
+			return discard(tx, err)
 		}
 		committing = true
 		return nil
@@ -253,7 +253,7 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, o once, 
 	}
 	// Without an answer to the commit the rows may be there, and then the files must stay.
 	if _, refused := errors.AsType[*pgconn.PgError](err); !committing || refused {
-		err = discard(err)
+		err = discard(i.pool, err)
 	}
 	return err
 }

@@ -50,7 +50,7 @@
   let loader: Loaded;
   let keys = $state<APIKey[]>([]);
   /** The access of the new key */
-  let role = $state<Role>("member");
+  let role = $state<Role>("viewer");
   let creating = $state(false);
   let busy = $state(false);
   let problem = $state("");
@@ -68,7 +68,7 @@
     problem = "";
     form.clear("name");
     form.clear("expires");
-    role = "member";
+    role = "viewer";
   }
 
   async function create(event: SubmitEvent): Promise<void> {
