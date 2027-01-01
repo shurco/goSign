@@ -25,6 +25,11 @@ work=$(mktemp -d "$(dirname "$archive")/.gosign-restore.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 tar -xf "$archive" -C "$work" version database.dump files.tar.gz SHA256SUMS
 (cd "$work" && sha256sum -c SHA256SUMS >/dev/null) || die "the archive is damaged, nothing was changed"
+names=$(tar -tzf "$work/files.tar.gz") || die "the archive is damaged, nothing was changed"
+# Only the folder of the stored files may come out of it.
+if grep -qvE '^lc_files(/|$)' <<<"$names" || grep -qE '(^|/)\.\.(/|$)' <<<"$names"; then
+  die "the archive has files outside lc_files, nothing was changed"
+fi
 
 want=$(cat "$work/version")
 have=$(docker compose run -T --rm --no-deps server version | awk '$1 == "gosign" { print $2 }')

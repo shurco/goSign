@@ -14,6 +14,8 @@ It does not hold:
 
 The archive is not encrypted. Anyone who has it can read your documents, so keep it where only you can.
 
+Restore only archives that you made and kept yourself. An archive is loaded with full rights over the database, and the checksums inside it find damage, not a change that somebody made on purpose.
+
 ## Make a backup
 
 ```sh
@@ -39,7 +41,7 @@ A backup goes back into the same version of goSign. To move to a newer version, 
 
 1. Get the code of the version that made the backup, as in [INSTALL.md](INSTALL.md).
 2. Put your copy of `.env` into the folder. If you have only the key, make a new `.env` as INSTALL.md shows and put the old `GOSIGN_SECRET_KEY` into it. `GOSIGN_VERSION` must be the one of the backup.
-3. Get the image: `docker compose build`.
+3. Get the image: `GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build`.
 4. Restore:
 
    ```sh

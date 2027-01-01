@@ -18,7 +18,7 @@ git checkout v1.0.0-rc.2        # the version you want; without a release: git p
 In `.env` set `GOSIGN_VERSION` to the new version. It is the tag of the image, so a new name keeps the old image for the way back. Then get the image, apply the migrations and start:
 
 ```sh
-docker compose build            # there are no published images yet
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build  # there are no published images yet
 docker compose run --rm migrate
 docker compose up -d --wait --remove-orphans
 docker compose exec server gosign version
@@ -52,6 +52,7 @@ The commands assume the project name `gosign` and the database and user `goSign`
 ```bash
 (
 set -e
+umask 077 # the backup holds documents, password hashes and the keys in .env
 docker compose stop gosign worker
 mkdir ../gosign-backup
 cp .env ../gosign-backup/env
@@ -78,15 +79,15 @@ In `.env`:
 - Add `GOSIGN_VERSION`, the tag that the new image gets, for example `dev`.
 - Set `GOSIGN_APP_URL` to the address that people opened until now, for example `http://app.localhost`. It replaces `APP_DOMAIN`, `PUBLIC_SCHEME` and `API_DOMAIN`. Signing links that you have sent start with this address and keep working only while goSign answers there.
 - The server listens on `127.0.0.1:8088` now, no longer on port 80. Point [your proxy](../README.md#a-proxy-in-front-of-gosign) at it, or use the [`tls` profile](INSTALL.md#with-the-built-in-proxy) for an `https` address. For plain HTTP on port 80, as nginx served it, add `GOSIGN_LISTEN=0.0.0.0:80`.
-- Keep `GOSIGN_JWT_SECRET` and `GOSIGN_SECRET_KEY` as they are.
-- `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are required now. If there was no `POSTGRES_PASSWORD` line, the database has the password `postgresPassword`: write that one. `REDIS_PASSWORD` may be new.
+- Keep `GOSIGN_JWT_SECRET` and `GOSIGN_SECRET_KEY` as they are. One exception: a `GOSIGN_JWT_SECRET` that still says `change_me_in_production`, as the old example did, is known to everybody. Write a new one (`openssl rand -hex 32`).
+- `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are required now. If there was no `POSTGRES_PASSWORD` line, the database has the password `postgresPassword`: write that one. In every case give the password that the database was created with, because a new value in `.env` does not change it. `REDIS_PASSWORD` may be new, and should be if it says `change_me_in_production`.
 
 ### 3. Build the image and move the files
 
 The files get a new volume and a new owner.
 
 ```bash
-docker compose build
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build
 docker compose run -T --rm --no-deps --user root -v gosign_gosign_files:/from:ro \
   --entrypoint sh server -c 'cp -a /from/. /data/lc_files/ && chown -R gosign:gosign /data'
 ```
@@ -104,6 +105,8 @@ docker compose run --rm migrate
 ```bash
 docker compose up -d --wait
 ```
+
+If people register on their own on your server: registration is closed by default now, and [Upgrade a release](#upgrade-a-release) says how to open it.
 
 Sign in and open a few documents. When you are sure that you will not go back, remove the old volumes by hand. goSign does not use `gosign_gosign_files` and `gosign_gosign_base` any more, nor the volumes of earlier versions:
 
@@ -317,6 +320,7 @@ Commit `13d6bff` moved the database from PostgreSQL 17 to 18 and changed the vol
 ```bash
 (
 set -e
+umask 077 # the dump holds documents and password hashes
 docker volume inspect gosign_postgres_data > /dev/null
 if [ -e ../gosign-pg17.sql ]; then echo "../gosign-pg17.sql already exists"; exit 1; fi
 docker run --rm -v gosign_postgres_data:/old:ro postgres:17-alpine grep -x 17 /old/PG_VERSION
