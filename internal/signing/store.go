@@ -21,13 +21,13 @@ func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, er
 func insertDocument(ctx context.Context, tx pgx.Tx, d *Document, at time.Time) (bool, error) {
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO document (id, organization_id, template_id, created_by, title, message, locale, snapshot, expires_at, created_at,
-			external_id, metadata)
+			external_id, metadata, reminder_days)
 		SELECT $1::uuid, id, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5::text, $6::text, coalesce(NULLIF($7, ''), locale),
-			$8::json, $9::timestamptz, $10::timestamptz, $11::text, $12::jsonb
+			$8::json, $9::timestamptz, $10::timestamptz, $11::text, $12::jsonb, $13::int[]
 		FROM organization WHERE id = $2 AND archived_at IS NULL
 		ON CONFLICT (id) DO NOTHING
 	`, d.ID, d.OrganizationID, d.TemplateID, d.CreatedBy, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, at,
-		d.ExternalID, d.Metadata)
+		d.ExternalID, d.Metadata, d.ReminderDays)
 	return tag.RowsAffected() == 1, err
 }
 
@@ -35,9 +35,10 @@ func insertDocument(ctx context.Context, tx pgx.Tx, d *Document, at time.Time) (
 func updateDraft(ctx context.Context, tx pgx.Tx, d *Document) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE document SET template_id = NULLIF($3, '')::uuid, title = $4, message = $5,
-			locale = coalesce(NULLIF($6, ''), organization.locale), snapshot = $7, expires_at = $8
+			locale = coalesce(NULLIF($6, ''), organization.locale), snapshot = $7, expires_at = $8,
+			reminder_days = $9
 		FROM organization WHERE document.id = $1 AND organization.id = document.organization_id AND organization.id = $2
-	`, d.ID, d.OrganizationID, d.TemplateID, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt)
+	`, d.ID, d.OrganizationID, d.TemplateID, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, d.ReminderDays)
 	if err != nil {
 		return err
 	}
@@ -61,6 +62,11 @@ func markSent(ctx context.Context, tx pgx.Tx, docID string, snapshot, hash []byt
 	_, err := tx.Exec(ctx, `
 		UPDATE document SET status = 'sent', snapshot = $2, snapshot_sha256 = $3, sent_at = $4 WHERE id = $1
 	`, docID, snapshot, hash, at)
+	return err
+}
+
+func updateTerms(ctx context.Context, tx pgx.Tx, d *Document) error {
+	_, err := tx.Exec(ctx, `UPDATE document SET expires_at = $2, reminder_days = $3 WHERE id = $1`, d.ID, d.ExpiresAt, d.ReminderDays)
 	return err
 }
 

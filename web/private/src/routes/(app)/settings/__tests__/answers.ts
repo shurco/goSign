@@ -12,6 +12,7 @@ export const answers = (members = 1): Record<string, unknown> => ({
   "/settings/email/templates": { templates: [{ custom: true }, { custom: false }] },
   "/settings/webhooks": { items: [{ enabled: true }, { enabled: false }] },
   "/settings/api": { items: [] },
+  "/settings/documents": { expire_days: 30, reminder_days: [3, 7] },
   "/server/settings": {
     email: { smtp_host: "mail.example.com", from_email: "a@example.com" },
     sms: { twilio_enabled: false },

@@ -10,6 +10,7 @@ import (
 	"io"
 	"mime/multipart"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -41,6 +42,8 @@ type createDocumentRequest struct {
 	Values     map[string]any `json:"values"` // by the id or the name of a field
 	ExternalID string         `json:"external_id"`
 	Metadata   map[string]any `json:"metadata"`
+
+	noDeadline bool // expires_at is null
 }
 
 // createSigner is a signer of a new document, who can also be told with role and order.
@@ -84,15 +87,17 @@ func (r createDocumentRequest) input() signing.CreateInput {
 		in.Signers = append(in.Signers, signer.SignerInput)
 	}
 	in.Values, in.ExternalID, in.Metadata = r.Values, r.ExternalID, r.Metadata
+	in.NoDeadline = r.noDeadline
 	return in
 }
 
 // readCreate reads the request, which is JSON or a form, and the files that it brings. A body without
 // expires_at gets the default deadline, and null means none.
-func (h *DocumentHandler) readCreate(c fiber.Ctx) (createDocumentRequest, []pdfimport.Upload, error) {
+func readCreate(c fiber.Ctx) (createDocumentRequest, []pdfimport.Upload, error) {
 	var request createDocumentRequest
-	deadline := h.service.DefaultDeadline()
-	request.ExpiresAt = &deadline
+	// The body writes over this time: null takes the pointer away, and a body without expires_at leaves it zero.
+	var unset time.Time
+	request.ExpiresAt = &unset
 
 	var uploads []pdfimport.Upload
 	var err error
@@ -100,6 +105,12 @@ func (h *DocumentHandler) readCreate(c fiber.Ctx) (createDocumentRequest, []pdfi
 		uploads, err = readCreateForm(c, &request)
 	} else {
 		uploads, err = readCreateJSON(c, &request)
+	}
+	switch {
+	case request.ExpiresAt == nil:
+		request.noDeadline = true
+	case request.ExpiresAt.IsZero():
+		request.ExpiresAt = nil
 	}
 	if err == nil && len(uploads) > maxDocumentFiles {
 		err = fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("A document has at most %d files", maxDocumentFiles))

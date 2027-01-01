@@ -24,6 +24,7 @@ type Document struct {
 	Status         string
 	Form           *docform.Form // the frozen form, or the own form of a draft; nil for a draft with a template
 	ExpiresAt      *time.Time
+	ReminderDays   []int // days after an invitation, empty for no automatic reminders
 	SentAt         *time.Time
 	FinishedAt     *time.Time
 	FileID         string // the finished file, empty until it is sealed
@@ -128,11 +129,11 @@ func readDocument(ctx context.Context, q queries.Querier, orgID, docID, locking 
 	err := q.QueryRow(ctx, `
 		SELECT id::text, organization_id::text, coalesce(template_id::text, ''), coalesce(created_by::text, ''),
 			title, message, locale, status, snapshot, expires_at, sent_at, finished_at, coalesce(file_id::text, ''),
-			created_at, updated_at, external_id, metadata
+			created_at, updated_at, external_id, metadata, reminder_days
 		FROM document WHERE id = $1 AND organization_id = $2
 	`+locking, docID, orgID).Scan(&d.ID, &d.OrganizationID, &d.TemplateID, &d.CreatedBy,
 		&d.Title, &d.Message, &d.Locale, &d.Status, &d.Form, &d.ExpiresAt, &d.SentAt, &d.FinishedAt, &d.FileID,
-		&d.CreatedAt, &d.UpdatedAt, &d.ExternalID, &d.Metadata)
+		&d.CreatedAt, &d.UpdatedAt, &d.ExternalID, &d.Metadata, &d.ReminderDays)
 	if err != nil {
 		return nil, notFound(err)
 	}

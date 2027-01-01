@@ -305,6 +305,7 @@
       "team": "Mitglieder",
       "brand": "Marke",
       "emails": "E-Mails",
+      "documents": "Dokumente",
       "webhooks": "Webhooks",
       "api-keys": "API-Schlüssel",
       "smtp": "E-Mail-Versand, SMTP",
@@ -1486,5 +1487,21 @@
       "member": "Kann außerdem Dokumente und Vorlagen erstellen, ändern und versenden.",
       "admin": "Kann außerdem Webhooks, das Erscheinungsbild und E-Mail-Texte ändern."
     }
+  },
+  "reminders": {
+    "intro": "Frist und Erinnerungen, mit denen ein neues Dokument beginnt. Vorhandene Dokumente behalten ihre.",
+    "field": "Erinnern nach, Tage",
+    "fieldHint": "Zum Beispiel 3, 7. Eine weitere Erinnerung geht am Tag vor Ablauf der Frist raus. Leer: keine Erinnerungen.",
+    "fieldError": "Tage von 1 bis 365 angeben, höchstens 10, durch Kommas getrennt",
+    "expireDays": "Tage zum Unterschreiben",
+    "expireHint": "Gezählt ab dem Tag, an dem das Dokument erstellt wird. 0: keine Frist.",
+    "expireError": "Eine ganze Zahl von 0 bis 365",
+    "status": {
+      "one": "{count} Tag zum Unterschreiben",
+      "other": "{count} Tage zum Unterschreiben"
+    },
+    "statusNone": "Keine Frist",
+    "deadlineChanged": "Die Frist wurde geändert",
+    "noDeadlineHint": "Leer: keine Frist."
   }
 }

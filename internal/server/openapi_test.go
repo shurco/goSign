@@ -72,6 +72,8 @@ var undocumented = []string{
 	"GET /v1/settings/signing-keys/{id}/certificate",
 	"GET /v1/settings/branding",
 	"PUT /v1/settings/branding",
+	"GET /v1/settings/documents",
+	"PUT /v1/settings/documents",
 	"GET /v1/settings/email/templates",
 	"GET /v1/settings/email/templates/{name}",
 	"PUT /v1/settings/email/templates/{name}",

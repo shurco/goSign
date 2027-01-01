@@ -36,7 +36,7 @@ func (a accessApp) jobs(t *testing.T) []job {
 	var jobs []job
 	if err := a.pool.QueryRow(t.Context(), `
 		SELECT COALESCE(jsonb_agg(jsonb_build_object('Kind', kind, 'Status', status, 'LastError', COALESCE(last_error, ''), 'Attempts', attempts) ORDER BY created_at), '[]') FROM job
-		WHERE kind NOT LIKE 'webhook.%' AND kind <> 'document.seal'
+		WHERE kind NOT LIKE 'webhook.%' AND kind NOT IN ('document.seal', 'document.expire', 'signer.remind')
 	`).Scan(&jobs); err != nil {
 		t.Fatalf("read jobs: %v", err)
 	}

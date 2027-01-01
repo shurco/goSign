@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,13 +11,6 @@ import (
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/queries"
 )
-
-// defaultLife is how long a new document can be signed if its sender says nothing about it.
-const defaultLife = 30 * 24 * time.Hour
-
-// DefaultDeadline is the deadline of a new document whose sender says nothing about it. Who makes a
-// document for a sender asks here: Create takes no deadline as none.
-func (s *Service) DefaultDeadline() time.Time { return s.opts.Now().Add(defaultLife) }
 
 // Find is Document for an id that may be free: the result is nil then.
 func (s *Service) Find(ctx context.Context, orgID, docID string) (*Document, error) {
@@ -45,6 +37,9 @@ func findDocument(ctx context.Context, q queries.Querier, orgID, docID string) (
 // CreateIn is Create in the transaction that stores the pages of the document. in has its own Form and
 // an ID that Reserve has just found free.
 func (s *Service) CreateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in CreateInput, m Meta) (*Document, error) {
+	if err := s.applyDefaults(ctx, tx, p.OrgID, &in); err != nil {
+		return nil, err
+	}
 	draft, form, err := s.newDraft(ctx, p.OrgID, in) // asks the database nothing for an own form
 	if err != nil {
 		return nil, err

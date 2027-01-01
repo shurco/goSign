@@ -20,7 +20,8 @@ const TITLES: Record<string, string> = {
   "signer.notified": "history.event.notified",
   "signer.reminded": "history.event.reminded",
   "signer.changed": "history.event.changed",
-  "signer.link_issued": "history.event.linkIssued"
+  "signer.link_issued": "history.event.linkIssued",
+  "document.deadline_changed": "reminders.deadlineChanged"
 };
 
 export const EVENT_TYPES = Object.keys(TITLES);

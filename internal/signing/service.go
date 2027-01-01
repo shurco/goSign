@@ -13,8 +13,8 @@
 // VerifyChain compares the form, the signers with their roles and order, the answers, the consents, the
 // hash of the finished file and the states. It does not compare the other columns: title, message and deadline of the document, and
 // name, address, IP address, place and times of a signer. The columns are the last state for lists and
-// emails. Evidence is what the events say, except for the message and the deadline, which no event has. The
-// finished file shows nothing else.
+// emails. Evidence is what the events say, except for the message and the deadline of the sending, which no
+// event has: only a later change of the deadline has one. The finished file shows nothing else.
 package signing
 
 import (
@@ -82,6 +82,8 @@ const (
 	EventSignerReminded     = "signer.reminded"
 	EventSignerChanged      = "signer.changed"
 	EventSignerLinkIssued   = "signer.link_issued"
+
+	EventDocumentDeadlineChanged = "document.deadline_changed"
 )
 
 var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Document not found")

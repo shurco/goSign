@@ -16,19 +16,21 @@ import (
 
 // documentRequest is a whole draft. signing checks it.
 type documentRequest struct {
-	TemplateID string                `json:"template_id"`
-	Form       *docform.Form         `json:"form"` // instead of a template
-	Title      string                `json:"title"`
-	Message    string                `json:"message"`
-	Locale     string                `json:"locale"`
-	ExpiresAt  *time.Time            `json:"expires_at"`
-	Signers    []signing.SignerInput `json:"signers"`
+	TemplateID string        `json:"template_id"`
+	Form       *docform.Form `json:"form"` // instead of a template
+	Title      string        `json:"title"`
+	Message    string        `json:"message"`
+	Locale     string        `json:"locale"`
+	ExpiresAt  *time.Time    `json:"expires_at"`
+	// ReminderDays are the days after an invitation for a reminder, [] for none.
+	ReminderDays []int                 `json:"reminder_days"`
+	Signers      []signing.SignerInput `json:"signers"`
 }
 
 func (r documentRequest) input() signing.CreateInput {
 	return signing.CreateInput{
 		TemplateID: r.TemplateID, Form: r.Form, Title: r.Title, Message: r.Message, Locale: r.Locale, ExpiresAt: r.ExpiresAt,
-		Signers: r.Signers,
+		ReminderDays: r.ReminderDays, Signers: r.Signers,
 	}
 }
 
@@ -38,6 +40,7 @@ func patchOf(draft *signing.Document, body []byte) (signing.CreateInput, error) 
 	// The own form is not here, or a new one would be mixed with it.
 	request := documentRequest{
 		TemplateID: draft.TemplateID, Title: draft.Title, Message: draft.Message, Locale: draft.Locale, ExpiresAt: draft.ExpiresAt,
+		ReminderDays: draft.ReminderDays,
 	}
 	for _, s := range draft.Signers {
 		request.Signers = append(request.Signers, signing.SignerInput{
@@ -69,7 +72,7 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 
 // Create makes a document
 // @Summary Create a document
-// @Description Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. expires_at is 30 days ahead if the body does not name it, null for none. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
+// @Description Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. Without expires_at the deadline is the one of the organization, 30 days if nobody has changed it, and null is no deadline. Without reminder_days the reminders are those of the organization, 3 and 7 days after the invitation and one the day before the deadline. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
 // @Tags Documents
 // @Accept json,mpfd
 // @Produce json
@@ -82,7 +85,7 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 // @Failure 503 {object} map[string]any "Email is not configured, or rate_limited: the server is busy with other files"
 // @Router /v1/documents [post]
 func (h *DocumentHandler) Create(c fiber.Ctx) error {
-	request, uploads, err := h.readCreate(c)
+	request, uploads, err := readCreate(c)
 	if err != nil {
 		return err
 	}
@@ -112,9 +115,9 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusCreated, "document", answer)
 }
 
-// Update changes a draft
-// @Summary Change a draft
-// @Description What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent cannot be changed.
+// Update changes a draft, or the terms of a sent document
+// @Summary Change a document
+// @Description What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent takes only expires_at, which must be in the future, and reminder_days: its signatures stay.
 // @Tags Documents
 // @Accept json
 // @Produce json
@@ -125,7 +128,8 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any "already_sent, or draft_changed: somebody has changed the draft at the same moment"
 // @Failure 413 {object} map[string]any "The request is larger than 4 MB"
-// @Failure 422 {object} map[string]any "fields_invalid: the form is over a limit"
+// @Failure 410 {object} map[string]any "The deadline of the sent document has passed, or it was withdrawn"
+// @Failure 422 {object} map[string]any "fields_invalid: the form is over a limit, or expires_at or reminder_days is wrong"
 // @Router /v1/documents/{id} [patch]
 func (h *DocumentHandler) Update(c fiber.Ctx) error {
 	if err := checkFormBody(c); err != nil {
@@ -134,6 +138,9 @@ func (h *DocumentHandler) Update(c fiber.Ctx) error {
 	draft, err := h.document(c)
 	if err != nil {
 		return err
+	}
+	if draft.Status != signing.DocumentDraft {
+		return h.updateSent(c, draft)
 	}
 	in, err := patchOf(draft, c.Body())
 	if err != nil {

@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"fmt"
 	"strings"
 	"time"
 )
@@ -17,6 +18,7 @@ const (
 	KindWebhookDeliver  = "webhook.deliver"
 	KindWebhookDisabled = "webhook.disabled"
 	KindDocumentExpire  = "document.expire"
+	KindSignerRemind    = "signer.remind"
 	KindSigningNotify   = "signing.notify"
 	KindDocumentSeal    = "document.seal"
 )
@@ -116,6 +118,20 @@ type WebhookDisabled struct {
 // needs a second job.
 type DocumentExpire struct {
 	DocumentID string `json:"document_id"`
+}
+
+// SignerRemind reminds a signer who has not signed, at the time that the job was planned for.
+type SignerRemind struct {
+	DocumentID string    `json:"document_id"`
+	SignerID   string    `json:"signer_id"`
+	InvitedAt  time.Time `json:"invited_at"`        // of the invitation that the reminder belongs to
+	Days       int       `json:"days,omitzero"`     // after the invitation, 0 for the reminder before the deadline
+	Deadline   time.Time `json:"deadline,omitzero"` // of that reminder: a moved deadline has another job
+}
+
+// DedupKey keeps a change of a document from planning a reminder twice.
+func (p SignerRemind) DedupKey() string {
+	return fmt.Sprintf("%s:%d:%d:%d", p.SignerID, p.InvitedAt.UnixMicro(), p.Days, p.Deadline.UnixMicro())
 }
 
 // DocumentSeal makes the finished file of a completed document. It has no DedupKey: who asks again after

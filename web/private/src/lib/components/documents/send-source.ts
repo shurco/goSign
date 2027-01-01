@@ -6,6 +6,7 @@ import { loadTemplate } from "@/editor/api";
 import { ApiError, apiGet } from "@/services/api";
 import { sessionIds } from "@/utils/auth";
 import type { DocumentDetail } from "./detail";
+import { formatDays, type DocumentDefaults } from "./reminders";
 import { dayIn, peopleOf, type Mode, type Person } from "./send";
 
 export interface Source {
@@ -22,6 +23,8 @@ export interface Source {
   locale: string;
   /** YYYY-MM-DD or empty */
   date: string;
+  /** Days of the automatic reminders as typed, "3, 7" */
+  reminders: string;
   mode: Mode;
   people: Person[];
   /** The screen has what is stored nowhere yet, so it is written at once */
@@ -34,6 +37,7 @@ export interface Kept {
   id: string;
   message: string;
   date: string;
+  reminders: string;
   mode: Mode;
   people: Person[];
 }
@@ -43,6 +47,7 @@ interface Stored extends DocumentDetail {
   message: string;
   locale: string;
   form: Form | null;
+  reminder_days?: number[];
 }
 
 const keptKey = (): string => {
@@ -101,6 +106,11 @@ export async function loadSource(params: URLSearchParams, zone: string): Promise
     return kept ? loadSource(params, zone) : { sent: doc.id };
   }
 
+  // A new document starts with the deadline and the reminders of the organization
+  const defaults = draftId || kept ? null : (await apiGet<DocumentDefaults>("/settings/documents")).data;
+  const deadline = defaults?.expire_days ? dayIn(Date.now() + defaults.expire_days * 86_400_000, zone) : "";
+  const start = draftId && doc?.expires_at ? dayIn(new Date(doc.expires_at), zone) : deadline;
+
   // A template that the sender has just chosen takes the place of what the draft has
   const own = chosen ? null : (doc?.form ?? null);
   let templateId = own ? "" : chosen || (doc?.template_id ?? "");
@@ -124,7 +134,8 @@ export async function loadSource(params: URLSearchParams, zone: string): Promise
     title: (chosen ? "" : doc?.title) || found?.name || "",
     message: kept?.message ?? doc?.message ?? "",
     locale: doc?.locale ?? "",
-    date: kept?.date ?? (draftId && doc?.expires_at ? dayIn(new Date(doc.expires_at), zone) : ""),
+    date: kept?.date ?? start,
+    reminders: kept?.reminders ?? formatDays((draftId ? doc : defaults)?.reminder_days),
     mode: kept?.mode ?? (together ? "parallel" : "sequential"),
     people: form ? peopleOf(form.roles, people) : people,
     unsaved: !!kept && !!form

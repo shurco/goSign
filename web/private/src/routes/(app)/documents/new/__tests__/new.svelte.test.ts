@@ -36,6 +36,7 @@ let server: {
   mail: boolean;
   template: ReturnType<typeof signed>;
   document: Record<string, unknown>;
+  defaults: { expire_days: number; reminder_days: number[] };
 };
 
 const sentDocument = (delivery: "email" | "link") => ({
@@ -72,12 +73,21 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   setLocale("en");
-  server = { role: "member", mail: true, template: signed(["Tenant"]), document: {} };
+  server = {
+    role: "member",
+    mail: true,
+    template: signed(["Tenant"]),
+    document: {},
+    defaults: { expire_days: 0, reminder_days: [] }
+  };
   apiGet.mockImplementation(async (path: string) => {
     if (path === "/users/me") {
       const organization = { id: "o1", role: server.role, timezone: "UTC" };
       const user = { first_name: "Me", last_name: "Myself", email: "me@x.test" };
       return { data: { user, organization, server_admin: false, mail_ready: server.mail } };
+    }
+    if (path === "/settings/documents") {
+      return { data: server.defaults };
     }
     if (path === "/templates/t1") {
       return { data: { id: "t1", name: "Lease", content: server.template, documents: [] } };
@@ -269,4 +279,55 @@ it("names a refused field without a name by what the editor calls it", async () 
   await settle();
 
   expect(document.body.textContent).toContain('Field "Signature 1" has no room');
+});
+
+it("starts with the deadline and the reminders of the organization and sends them", async () => {
+  vi.setSystemTime(new Date("2026-12-20T12:00:00Z"));
+  server.defaults = { expire_days: 30, reminder_days: [3, 7] };
+  await open();
+
+  expect(inputs("date")[0].value).toBe("2027-01-19");
+  expect(document.querySelector<HTMLInputElement>('[data-field="reminders"] input')!.value).toBe("3, 7");
+
+  type(inputs("email")[0], "a@x.test");
+  button("Send")!.click();
+  await settle();
+
+  const [, body] = posted("/documents")[0];
+  expect(body.expires_at).toBe("2027-01-19T23:59:59.000Z");
+  expect(body.reminder_days).toEqual([3, 7]);
+});
+
+it("does not send reminders that are not days", async () => {
+  await open();
+  type(inputs("email")[0], "a@x.test");
+  type(document.querySelector<HTMLInputElement>('[data-field="reminders"] input')!, "tomorrow");
+
+  button("Send")!.click();
+  await settle();
+
+  expect(document.querySelector(".problems")?.textContent).toContain("Write days from 1 to 365");
+  expect(posted("/documents")).toHaveLength(0);
+});
+
+it("sends no deadline once the sender has cleared the date", async () => {
+  server.defaults = { expire_days: 30, reminder_days: [] };
+  await open();
+  type(inputs("date")[0], "");
+  type(inputs("email")[0], "a@x.test");
+
+  button("Send")!.click();
+  await settle();
+
+  expect(posted("/documents")[0][1].expires_at).toBeNull();
+});
+
+it("does not store a day that has passed as no deadline", async () => {
+  await open();
+  type(inputs("date")[0], "2000-01-01");
+  type(inputs("text")[0], "Ann");
+  await vi.advanceTimersByTimeAsync(1000);
+
+  expect(posted("/documents")).toHaveLength(1);
+  expect(posted("/documents")[0][1].expires_at).toBeUndefined();
 });

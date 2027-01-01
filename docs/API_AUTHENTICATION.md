@@ -613,7 +613,7 @@ This finds a change that somebody made in the database past goSign. It does not 
 - Whoever controls the server can calculate the whole chain again after a change.
 - The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
 - The name, email address, IP address, place and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
-- The message and the deadline are in no event, so a change of them stays unknown.
+- The message and the deadline of the sending are in no event, so a change made to them in the database stays unknown. Moving the deadline through goSign adds `document.deadline_changed`.
 
 ### The Finished PDF
 

@@ -173,6 +173,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	if handlers.Webhooks != nil {
 		handlers.Webhooks.RegisterRoutes(settings.Group("/webhooks"))
 	}
+	if handlers.Documents != nil {
+		handlers.Documents.RegisterSettingsRoutes(settings.Group("/documents"))
+	}
 	if handlers.I18n != nil {
 		handlers.I18n.RegisterRoutes(settings.Group("/i18n"))
 	}

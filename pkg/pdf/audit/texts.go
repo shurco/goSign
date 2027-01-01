@@ -49,6 +49,8 @@ var eventTexts = map[string]string{
 	"signer.link_issued": "Link for the signer issued",
 	"signer.opened":      "Document opened",
 	"signer.signed":      "Document signed",
+
+	"document.deadline_changed": "Deadline changed",
 }
 
 // eventText is the type itself if there is no text for it.

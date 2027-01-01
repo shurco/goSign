@@ -42,8 +42,12 @@ type CreateInput struct {
 	Message    string
 	Locale     string // of the organization if empty
 	ExpiresAt  *time.Time
-	Signers    []SignerInput `validate:"dive"`
-	Send       bool          // send it at once; if that is refused, nothing is stored
+	NoDeadline bool // with a nil ExpiresAt: none, and not the default of the organization
+	// ReminderDays are the days after an invitation for a reminder, empty for none. A new document
+	// with nil takes those of the organization.
+	ReminderDays []int
+	Signers      []SignerInput `validate:"dive"`
+	Send         bool          // send it at once; if that is refused, nothing is stored
 	// Values is where the signing page starts, see docform.Form.Prefill. The document keeps them in a form of
 	// its own, so a later change of the template does not matter to it.
 	Values map[string]any
@@ -72,6 +76,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in CreateInput,
 		}
 	}
 
+	if err := s.applyDefaults(ctx, s.pool, p.OrgID, &in); err != nil {
+		return nil, err
+	}
 	draft, form, err := s.newDraft(ctx, p.OrgID, in)
 	if err != nil {
 		return nil, err
@@ -187,10 +194,14 @@ func (s *Service) newDraft(ctx context.Context, orgID string, in CreateInput) (*
 	if data, err := json.Marshal(in.Metadata); err != nil || len(data) > maxMetadata {
 		return fail(fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("metadata is larger than %d KB", maxMetadata>>10)))
 	}
+	days, err := checkReminderDays(in.ReminderDays)
+	if err != nil {
+		return fail(err)
+	}
 
 	draft := &Document{
 		OrganizationID: orgID, TemplateID: in.TemplateID, Form: in.Form, Message: in.Message, Locale: in.Locale,
-		Status: DocumentDraft, ExpiresAt: in.ExpiresAt, Signers: signers,
+		Status: DocumentDraft, ExpiresAt: in.ExpiresAt, ReminderDays: days, Signers: signers,
 		ExternalID: in.ExternalID, Metadata: in.Metadata,
 	}
 	form, err := s.formOf(ctx, draft)
