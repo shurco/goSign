@@ -28,6 +28,7 @@ var noOrganization = map[string][]string{
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
 		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.HasSignedInFrom",
 		"UserQueries.UserByIdentity", "UserQueries.IdentityEmail", "UserQueries.LinkIdentity", "UserQueries.CreateIdentityUser",
+		"UserQueries.UnlinkIdentities",
 		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
 		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
