@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: ["main"]
   workflow_call:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -46,6 +49,84 @@ jobs:
             test "$(docker compose exec -T "$service" id -u)" != 0
             if docker compose exec -T "$service" touch /usr/local/bin/probe; then exit 1; fi
           done
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs --tail 200
+
+  # docs/BACKUP.md every night: the volumes are lost and one archive brings everything back.
+  restore:
+    name: Back up, lose the volumes, restore
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install pdfsig
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - name: Install goSign, as docs/INSTALL.md shows
+        run: |
+          awk '$0 == "```bash" { on = 1; next } $0 == "```" { on = 0 } on' docs/INSTALL.md > "$RUNNER_TEMP/install.sh"
+          bash -euxo pipefail "$RUNNER_TEMP/install.sh"
+
+      - name: Sign one document and keep a draft
+        shell: bash
+        run: |
+          awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
+               on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
+          export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          SETUP_TOKEN=$(docker compose logs server | sed -n 's/.*setup?token=\([0-9a-f]*\).*/\1/p' | tail -n 1)
+          export SETUP_TOKEN
+          cd "$RUNNER_TEMP"
+          source sign.sh
+          DRAFT_ID=$(curl -sS --fail-with-body "$GOSIGN/v1/documents" -H "X-API-Key: $API_KEY" \
+            -F "file=@$PDF" -F 'data={
+              "name": "Draft",
+              "signers": [{"role": "client", "name": "Ann Lee", "email": "ann@example.com", "delivery": "link"}],
+              "fields": [{"type": "signature", "name": "Signature", "signer": "client", "page": 1, "x": 0.1, "y": 0.8, "w": 0.3, "h": 0.06, "required": true}]
+            }' | jq -er .data.id)
+          printf '%s\n' "GOSIGN=$GOSIGN" "EMAIL=$EMAIL" "PASSWORD=$PASSWORD" "API_KEY=$API_KEY" \
+            "DOCUMENT_ID=$DOCUMENT_ID" "DRAFT_ID=$DRAFT_ID" >> "$GITHUB_ENV"
+
+      - name: Back up, then lose the volumes
+        run: |
+          scripts/backup "$RUNNER_TEMP/backups"
+          docker compose down -v
+
+      - name: A restore with another GOSIGN_SECRET_KEY says why goSign does not start
+        shell: bash
+        run: |
+          cp .env "$RUNNER_TEMP/env"
+          { grep -v '^GOSIGN_SECRET_KEY=' "$RUNNER_TEMP/env"; echo "GOSIGN_SECRET_KEY=$(openssl rand -base64 32)"; } > .env
+          if scripts/restore "$RUNNER_TEMP"/backups/gosign-*.tar > "$RUNNER_TEMP/restore.log" 2>&1; then exit 1; fi
+          cat "$RUNNER_TEMP/restore.log"
+          grep -q 'GOSIGN_SECRET_KEY is not the key' "$RUNNER_TEMP/restore.log"
+          cp "$RUNNER_TEMP/env" .env
+
+      - name: Restore
+        run: |
+          if scripts/restore "$RUNNER_TEMP"/backups/gosign-*.tar; then exit 1; fi # it has users now
+          scripts/restore --force "$RUNNER_TEMP"/backups/gosign-*.tar
+
+      - name: Check what came back
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sS --fail-with-body -o /dev/null "$GOSIGN/v1/auth/signin" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
+          curl -sS --fail-with-body -o restored.pdf "$GOSIGN/v1/documents/$DOCUMENT_ID/file" -H "X-API-Key: $API_KEY"
+          cmp signed.pdf restored.pdf
+          report=$(pdfsig restored.pdf)
+          echo "$report"
+          grep -q 'Signature is Valid' <<<"$report"
+          grep -q 'Total document signed' <<<"$report"
+          curl -sS --fail-with-body "$GOSIGN/v1/documents/$DOCUMENT_ID/events" -H "X-API-Key: $API_KEY" |
+            jq -e '.data.chain.ok and .data.chain.events > 0'
+          curl -sS --fail-with-body -X POST "$GOSIGN/v1/documents/$DRAFT_ID/send" -H "X-API-Key: $API_KEY" |
+            jq -e '.data.status == "sent"'
 
       - name: Show the logs
         if: failure()

@@ -225,7 +225,7 @@ When an organization seals its first document, goSign makes a key with a self-si
 
 Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` inside the volume `gosign_data`. A server administrator can send new files to S3 at `/settings/storage` instead.
 
-The database refers to these files, so back up both together. The first block under [Upgrading](#upgrading) dumps the database and packs `lc_files`, and [Back to the version before](#back-to-the-version-before) restores both. That block does not copy an S3 bucket, so copy it yourself. It is written for an upgrade. For a backup alone, move `../gosign-backup/env`, which holds `GOSIGN_SECRET_KEY`, to another place, and start the two services again with `docker compose start server worker`.
+The database refers to these files, so back up both together: `scripts/backup` writes both into one archive and `scripts/restore` puts it back, see [Backup and restore](docs/BACKUP.md). For files in S3 read [Files in S3](docs/BACKUP.md#files-in-s3).
 
 Keep `GOSIGN_SECRET_KEY` apart from the backups. It opens the private keys in the database. Without it the finished PDFs stay valid, but these keys [cannot seal anything new](#secrets-that-cannot-be-read).
 

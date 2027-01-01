@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Writes one archive with the database and the files of goSign. How to use it: docs/BACKUP.md.
+set -euo pipefail
+umask 077 # the archive holds documents and personal data
+
+if [ $# -gt 1 ]; then
+  echo "usage: scripts/backup [FOLDER]" >&2
+  exit 2
+fi
+root=$(cd "$(dirname "$0")/.." && pwd)
+folder=${1:-$root/../gosign-backups}
+mkdir -p "$folder"
+folder=$(cd "$folder" && pwd)
+cd "$root"
+
+work=$(mktemp -d "$folder/.gosign-backup.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+docker compose up -d --wait --no-recreate postgres
+version=$(docker compose run -T --rm --no-deps server version | awk '$1 == "gosign" { print $2 }')
+[ -n "$version" ]
+echo "$version" >"$work/version"
+
+# The database first, then the files: a file never changes, so a later copy of the files fits an
+# earlier dump. lc_files/tmp has half-written files that can vanish under tar.
+docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' >"$work/database.dump"
+docker compose run -T --rm --no-deps --entrypoint tar server \
+  -cz -C /data --exclude lc_files/tmp lc_files >"$work/files.tar.gz"
+
+(cd "$work" && sha256sum version database.dump files.tar.gz >SHA256SUMS)
+tar -cf "$work/archive.tar" -C "$work" version database.dump files.tar.gz SHA256SUMS
+archive="$folder/gosign-$(date -u +%Y%m%dT%H%M%SZ).tar"
+mv "$work/archive.tar" "$archive" # the archive is there as a whole or not at all
+
+echo "Backup of goSign $version: $archive"
+echo "GOSIGN_SECRET_KEY is not in it. Keep the key apart from the backups: a restore needs it."
