@@ -33,7 +33,7 @@ A nightly run from cron, as a user who may run Docker:
 
 ## Restore
 
-A backup goes back into the same version of goSign. To move to a newer version, restore first and then [upgrade](../README.md#upgrading).
+A backup goes back into the same version of goSign. To move to a newer version, restore first and then [upgrade](UPGRADE.md).
 
 ### On a new machine
 

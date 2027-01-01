@@ -534,7 +534,7 @@ The column "API key" says what a key can do at all: it also needs a role that ha
 
 `GET /v1/users/me` lists in `permissions` what the user may do in the current organization, for example `document.write` or `member.manage`. The list of a server administrator also has `server.manage`. The web app shows only what is in the list.
 
-The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
+The addresses and answers that changed with organizations are listed in the upgrade notes under [Accounts became organizations](UPGRADE.md#accounts-became-organizations).
 
 ### For Developers
 - Protect a route with `authz.Require(action)` after `middleware.Protected()`
