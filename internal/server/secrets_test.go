@@ -117,7 +117,7 @@ func TestTwoFactor_UnreadableSecret(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read README: %v", err)
 	}
-	if !strings.Contains(string(readme), "gosign-server reset-2fa ") || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
+	if !strings.Contains(string(readme), "gosign reset-2fa ") || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
 		t.Error("README has no section with the command for the operator")
 	}
 	if err := queries.NewUserQueries(app.pool).ResetTwoFactor(t.Context(), testutil.User1.Email, func(queries.Querier, string) error { return nil }); err != nil {

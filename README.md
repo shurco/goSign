@@ -42,72 +42,38 @@ The [roadmap](#roadmap) lists what is planned.
 
 ## Quick start with Docker
 
-No release has been published yet, so build the images first:
+[docs/INSTALL.md](docs/INSTALL.md) goes from a clean machine to a signed PDF. In short, with Docker Compose:
 
 ```bash
 git clone https://github.com/shurco/gosign.git
 cd gosign
-
-docker build -t ghcr.io/shurco/gosign-server:latest   -f docker/Dockerfile.server .
-docker build -t ghcr.io/shurco/gosign-worker:latest   -f docker/Dockerfile.worker .
-docker build -t ghcr.io/shurco/gosign-migrate:latest  -f docker/Dockerfile.migrate .
-```
-
-`compose.yaml` uses these image names. After the first release, `docker compose pull` will download them from GitHub Container Registry and replace your local builds.
-
-Create the configuration and replace every `change_me_in_production` in it. `openssl rand -hex 32` makes a suitable value. The PostgreSQL password goes into a URL, so use only letters and digits.
-
-```bash
-cp .env.example .env
-```
-
-Set `GOSIGN_SECRET_KEY` to the output of `openssl rand -base64 32`. The key encrypts the SMTP password and the other secrets in the database. Keep a copy of it, apart from the database backups: without the key nobody can read the secrets, and [getting out of that](#secrets-that-cannot-be-read) takes manual work.
-
-Start the stack:
-
-```bash
+cp .env.example .env      # fill in the empty values, the file says how
+docker compose build      # no release has been published yet
 docker compose up -d
 ```
 
-The web app is at `http://app.localhost`, and the API is on the same address under `/v1`. The stack serves plain HTTP on port 80. For a public server, set `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`. Then [tell goSign about the proxy](#a-proxy-in-front-of-nginx).
+The web app is at `http://localhost:8088`, and the API is on the same address under `/v1`. Only the machine itself reaches it until you add a proxy: either the Caddy of the `tls` profile, which gets a certificate by itself, or [your own](#a-proxy-in-front-of-gosign).
 
-`APP_DOMAIN` is a host name without a port: with a port in it, nginx answers nothing. To use another port, for example 8480, create `compose.override.yaml` (`!override` needs Docker Compose 2.24.4 or newer) and run `docker compose up -d`:
+### A proxy in front of goSign
 
-```yaml
-services:
-  nginx:
-    ports: !override
-      - 8480:80
-  gosign:
-    environment:
-      GOSIGN_APP_URL: http://app.localhost:8480
-      GOSIGN_CORS_ALLOWED_ORIGINS: http://app.localhost:8480
-  worker:
-    environment:
-      GOSIGN_APP_URL: http://app.localhost:8480
-```
+Point your proxy at port 8088 and set `GOSIGN_APP_URL` to the public address.
 
-### A proxy in front of nginx
-
-goSign writes the address of every signer into the signing history. Proxies pass it on in `X-Forwarded-For`, and anyone can send that header, so goSign accepts it only from the proxies it knows. `compose.yaml` names the nginx of the stack. If one more proxy stands in front, all visitors have the address of that proxy until you add it to `.env`:
+goSign writes the address of every signer into the signing history. Proxies pass it on in `X-Forwarded-For`, and anyone can send that header, so goSign accepts it only from the proxies it knows. `compose.yaml` names its own Caddy. Add yours to `.env`:
 
 ```bash
 GOSIGN_TRUSTED_PROXIES=192.0.2.7
 ```
 
-Several addresses and subnets are separated by commas. Apply the change:
-
-```bash
-docker compose up -d gosign
-docker compose restart nginx
-```
+Several addresses and subnets are separated by commas. Apply the change with `docker compose up -d`.
 
 - The proxy must add the address of its visitor to the end of `X-Forwarded-For` or replace the header with it, as an address without a port.
 - goSign warns in the log once after a start if the header comes from an address it does not trust. `sender` in that line is the address of your proxy, or of a visitor who sent the header themselves. Add only addresses you know.
-- For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Before you add it, close port 80 to everyone except the proxy: Docker can show visitors who come to that port directly, over IPv6 for example, with the same address, and they could then forge theirs.
-- The import of a large PDF can take almost 5 minutes, and nginx in the stack waits 300 seconds for it. Many proxies give up after 60. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file`, `/v1/templates/:id/from-file` and `/v1/templates/:id/pages`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
+- For a proxy on the same machine, `sender` is usually `10.21.0.1`, the gateway of the Docker network. Keep `GOSIGN_LISTEN` at its default, `127.0.0.1:8088`, then: Docker can show visitors who come to an open port directly, over IPv6 for example, with the same address, and they could forge theirs.
+- The import of a large PDF can take almost 5 minutes. Many proxies give up after 60 seconds. Let yours wait 300 seconds for an answer to `POST /v1/templates/from-file`, `/v1/templates/:id/from-file` and `/v1/templates/:id/pages`. If it gives up earlier, the import goes on, and a second try makes a second template. The check of a signed file, `POST /v1/verify/pdf`, can take 100 seconds.
+- Keep signing links out of the access log: whoever reads one can open the document. `docker/Caddyfile` shows which paths carry a token.
+- Do not add `X-Frame-Options`, `Content-Security-Policy` or `Referrer-Policy` in the proxy: goSign sets them for each page.
 
-Without a proxy in front, visitors who come over IPv6 can all have the same address in the signing history, `10.21.0.1`, and the log does not warn about it. They also share the [request limits](docs/API_AUTHENTICATION.md#rate-limiting) of one client.
+Without a proxy that tells the address, visitors who come over IPv6 can all have the same one in the signing history, `10.21.0.1`, and the log does not warn about it. They also share the [request limits](docs/API_AUTHENTICATION.md#rate-limiting) of one client.
 
 ### First user and administrators
 
@@ -130,7 +96,7 @@ After the first user the link stops working and registration is closed: a new pe
 To make another existing user an administrator:
 
 ```bash
-docker compose exec gosign /app/gosign-server make-admin user@example.com
+docker compose exec server gosign make-admin user@example.com
 ```
 
 The role applies at once, with no new sign-in. If that user has the web app open, they must reload the page.
@@ -146,7 +112,7 @@ A user with two-factor authentication who has lost the phone, and still has a re
 With no recovery codes left, whoever runs the server turns it off, after they have made sure that the request comes from that person:
 
 ```bash
-docker compose exec gosign /app/gosign-server reset-2fa user@example.com
+docker compose exec server gosign reset-2fa user@example.com
 ```
 
 The user then signs in without a code. All their sessions end, and they get an email about it. A server administrator who has lost the phone needs the same command.
@@ -157,7 +123,7 @@ The [worker](#what-needs-the-worker) sends the emails. If the mail server is dow
 
 Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, password reset, a change of the email address, invitations to an organization and sign-up without an invitation (where [registration is open](docs/API_AUTHENTICATION.md#who-can-register)) answer `503`.
 
-An administrator enters the SMTP settings at `/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
+An administrator enters the SMTP settings at `/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`.
 
 | Encryption | Usual port | What goSign does |
 | --- | --- | --- |
@@ -205,7 +171,7 @@ If you have the old key, set it in `.env` and start the server and the worker ag
 docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
 DELETE FROM setting WHERE key = 'secret_key_check';
 SQL
-docker compose up -d gosign worker
+docker compose up -d server worker
 ```
 
 Codes from the apps of users with two-factor authentication stop working, and so do their recovery codes. Turn it off for them, one user at a time, with the [command for a lost phone](#lost-phone), and make sure first that the request comes from that person. If every administrator uses it, begin with one of them.
@@ -218,20 +184,24 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 
 ### Services
 
+goSign is one image, `ghcr.io/shurco/gosign`, which `compose.yaml` starts in three ways. `GOSIGN_VERSION` in `.env` chooses its tag.
+
 | Service | Image | Purpose |
 | --- | --- | --- |
-| `gosign` | `ghcr.io/shurco/gosign-server` | Web app and HTTP API |
-| `worker` | `ghcr.io/shurco/gosign-worker` | Finished PDFs, emails, SMS, webhooks and background maintenance |
-| `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
-| `nginx` | `nginx:alpine` | Passes the domain to `gosign`, port 80 |
+| `server` | `ghcr.io/shurco/gosign` | Web app and HTTP API |
+| `worker` | `ghcr.io/shurco/gosign` | Finished PDFs, emails, SMS, webhooks and background maintenance |
+| `migrate` | `ghcr.io/shurco/gosign` | Applies the database migrations and exits |
+| `caddy` | `caddy:2-alpine` | Only with the `tls` profile: a certificate, ports 80 and 443 |
 | `postgres` | `postgres:18-alpine` | Database |
 | `redis` | `redis:7-alpine` | Counters of the request limits and short-lived secrets of the sign-in |
+
+The containers of goSign run as the user `gosign` (10001) on a read-only file system: they write to the volume at `/data` and to `/tmp`.
 
 Migrations run on every start. To run them by hand:
 
 ```bash
-docker compose run --rm migrate                       # up
-GOOSE_COMMAND=status docker compose run --rm migrate  # status
+docker compose run --rm migrate                  # apply
+docker compose run --rm migrate migrate status   # list
 ```
 
 ### What needs the worker
@@ -253,9 +223,9 @@ When an organization seals its first document, goSign makes a key with a self-si
 
 ### Files and backups
 
-Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` the volume `gosign_files`. A server administrator can send new files to S3 at `/settings/storage` instead.
+Uploaded PDFs, the pictures of their pages and the finished PDFs are in the folder `lc_files`, in `compose.yaml` inside the volume `gosign_data`. A server administrator can send new files to S3 at `/settings/storage` instead.
 
-The database refers to these files, so back up both together. The first block under [Upgrading](#upgrading) dumps the database and packs `lc_files`, and [Back to the version before](#back-to-the-version-before) restores both. That block does not copy an S3 bucket, so copy it yourself. It is written for an upgrade. For a backup alone, move `../gosign-backup/env`, which holds `GOSIGN_SECRET_KEY`, to another place, and start the two services again with `docker compose start gosign worker`.
+The database refers to these files, so back up both together. The first block under [Upgrading](#upgrading) dumps the database and packs `lc_files`, and [Back to the version before](#back-to-the-version-before) restores both. That block does not copy an S3 bucket, so copy it yourself. It is written for an upgrade. For a backup alone, move `../gosign-backup/env`, which holds `GOSIGN_SECRET_KEY`, to another place, and start the two services again with `docker compose start server worker`.
 
 Keep `GOSIGN_SECRET_KEY` apart from the backups. It opens the private keys in the database. Without it the finished PDFs stay valid, but these keys [cannot seal anything new](#secrets-that-cannot-be-read).
 
@@ -291,38 +261,52 @@ Stop the server and the worker, and make a backup:
 ```bash
 (
 set -e
-docker compose stop gosign worker
+docker compose stop server worker
 mkdir ../gosign-backup
 cp .env ../gosign-backup/env
 docker compose exec -T postgres pg_dump -U goSign goSign > ../gosign-backup/gosign.sql
 grep -q 'PostgreSQL database dump complete' ../gosign-backup/gosign.sql
-docker compose run -T --rm --no-deps --user root --entrypoint sh gosign \
-  -c 'cd /app && tar -cz lc_*' > ../gosign-backup/files.tar.gz
+docker compose run -T --rm --no-deps --user root --entrypoint sh server \
+  -c 'cd /data && tar -cz lc_*' > ../gosign-backup/files.tar.gz
 tar -tzf ../gosign-backup/files.tar.gz > /dev/null
 echo done
 )
 ```
 
-Installations from before commit `8ab70b7` have no `worker` service. Leave the word `worker` out there, or the first command fails.
+If your `compose.yaml` still has an `nginx` service, the names in this block are different: follow [From a version with nginx](#from-a-version-with-nginx) first.
 
-If this block stops at an error, `docker compose start gosign worker` brings the old version back (without `worker` in those installations).
+If this block stops at an error, `docker compose start server worker` brings the old version back.
 
-Get the new code and build the images as in the quick start. Go through the sections below that apply to you, and then start the new version. The migrations run first, and the server waits for them:
+Get the new code and build the image as in the quick start, with a new `GOSIGN_VERSION` in `.env`. Go through the sections below that apply to you, and then start the new version. The migrations run first, and the server waits for them:
 
 ```bash
 docker compose up -d --remove-orphans
-docker compose restart nginx
 ```
 
-nginx keeps the old container addresses until it restarts, and may answer `502` before that.
+`--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volume, not in MinIO.
 
-`--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
+### From a version with nginx
 
-The server now serves the web app itself, on the address in `GOSIGN_APP_URL`. There is no `frontend` service any more, and `--remove-orphans` removes its container. The separate address of the API is gone too: remove `API_DOMAIN` from `.env`, and change the programs that call the API to the address of the web app.
+Versions with an `nginx` service had three images and called the server `gosign`. Do these steps in this order.
 
-The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads`, `gosign_lc_tmp` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
+1. With the old code, make the backup of the block above, with `gosign` in place of `server` and `/app` in place of `/data`. Installations from before commit `8ab70b7` have no `worker` service: leave that word out.
+2. Still with the old code, run `docker compose down`. It removes the old networks, which would be in the way of the new one.
+3. Get the new code. In `.env`, set `GOSIGN_VERSION`, and set `GOSIGN_APP_URL` to the address of the web app. It replaces `APP_DOMAIN`, `PUBLIC_SCHEME` and `API_DOMAIN`. Programs that call the API use this address too.
+4. Build the image and copy the files to the new volume:
+
+   ```bash
+   docker compose build
+   docker compose run -T --rm --no-deps --user root -v gosign_gosign_files:/from:ro \
+     --entrypoint sh server -c 'cp -a /from/. /data/lc_files/ && chown -R gosign:gosign /data'
+   ```
+
+   Installations with the volumes `gosign_lc_pages`, `gosign_lc_signed` and `gosign_lc_uploads` are older than the file store. Their templates and documents are [not carried over](#documents-of-earlier-versions), so there is nothing to copy.
+5. Start with `docker compose up -d`. The server answers on `127.0.0.1:8088`, no longer on port 80: choose the `tls` profile or point [your proxy](#a-proxy-in-front-of-gosign) at it.
+
+When you are sure that you will not go back, remove the old volumes by hand. goSign does not use `gosign_gosign_files` and `gosign_gosign_base` any more, nor the volumes of earlier versions:
 
 ```bash
+docker volume rm gosign_gosign_files gosign_gosign_base
 docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc_uploads gosign_gosign_lc_tmp gosign_gosign_assets
 ```
 
@@ -334,20 +318,17 @@ When you enter the SMTP password, check the encryption and the sign-in on the sa
 
 The copy of `.env` in the backup above was made before you added the key, so save the key separately. Later copies of `.env` contain it: do not keep them together with a dump of the database.
 
-The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it.
+The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` takes it from `.env`.
 
 The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and a webhook that fails for three days is disabled. [docs/WEBHOOKS.md](docs/WEBHOOKS.md#delivery) tells how to enable it again.
 
-If you do not use our `compose.yaml` and nginx template, change your own setup too:
+If you do not use our `compose.yaml`, change your own setup too:
 
-- Give the server and the worker the same files folder, `lc_files` next to the program. In containers that is one volume for both, writable for the user `gosign`.
+- Give the server and the worker the same data folder, `GOSIGN_DATA_DIR`, by default the folder of the program. In containers that is one volume for both, writable for the user `gosign`.
 - Give each of them 1 GB of memory, see [Limits for PDF files](#limits-for-pdf-files).
 - Start the worker with the same `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_POSTGRES_URL`, `GOSIGN_APP_URL` and `GOSIGN_ALLOWED_PRIVATE_NETS` as the server.
-- Send everything on your domain to the server, which has the web app and the API. Do not add `X-Frame-Options`, `Content-Security-Policy` or `Referrer-Policy` in the proxy: the server sets them for each page.
+- Send everything on your domain to the server, which has the web app and the API, and set up the proxy as [A proxy in front of goSign](#a-proxy-in-front-of-gosign) says.
 - If you build the server without our Dockerfile, build the web app first, see [Development](#development).
-- Set `GOSIGN_TRUSTED_PROXIES` to the address of your proxy, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx). Otherwise every signer has the address of the proxy in the signing history, and all visitors share one [request limit](docs/API_AUTHENTICATION.md#rate-limiting).
-- Keep signing links out of the access log of your proxy: whoever reads one can open the document. `docker/nginx/default.conf.template` shows how with `map` and `log_format`.
-- Let your proxy wait 300 seconds for the answer to an upload of a PDF, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx).
 
 Only administrators can open the server settings now. An installation that already has users does not get an administrator automatically, so use [`make-admin`](#first-user-and-administrators).
 
@@ -511,19 +492,19 @@ set -e
 grep -q 'PostgreSQL database dump complete' ../gosign-backup/gosign.sql
 tar -tzf ../gosign-backup/files.tar.gz > /dev/null
 cp ../gosign-backup/env .env
-docker compose stop gosign worker
+docker compose stop server worker
 docker compose up -d --wait postgres
 docker compose exec -T postgres dropdb -U goSign --force goSign
 docker compose exec -T postgres createdb -U goSign goSign
 docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 --single-transaction \
   -U goSign -d goSign < ../gosign-backup/gosign.sql > /dev/null
-docker compose run -T --rm --no-deps --user root --entrypoint tar gosign \
-  -xz -C /app < ../gosign-backup/files.tar.gz
+docker compose run -T --rm --no-deps --user root --entrypoint tar server \
+  -xz -C /data < ../gosign-backup/files.tar.gz
 echo done
 )
 ```
 
-Leave the word `worker` out if the old version has no such service. After `done`, start the old version with `docker compose up -d --remove-orphans` and `docker compose restart nginx`.
+For an old version with nginx, use `gosign` in place of `server` and `/app` in place of `/data`, and leave the word `worker` out if that version has no such service. Run `docker compose down` with the new code first. After `done`, start the old version with `docker compose up -d --remove-orphans`, and `docker compose restart nginx` if it has nginx.
 
 ### PostgreSQL 17 to 18
 
@@ -588,18 +569,6 @@ echo done
 
 Do not start again from block 1 after block 2 has printed `done`: the old data is then in `gosign_postgres_data_17` and in the dump. Sign in and open a few documents. When everything is there, delete both.
 
-### Volumes owned by root
-
-Images built before commit `259da59` ran as root, so root owns the files in their volumes. The current images run as the user `gosign` and cannot write there, so uploads fail. Change the owner once:
-
-```bash
-docker compose stop gosign worker
-docker compose run --rm --no-deps --user root --entrypoint chown gosign \
-  -R gosign:gosign /app/base
-docker compose up -d
-docker compose restart nginx
-```
-
 ## Development
 
 You need:
@@ -613,18 +582,18 @@ You need:
 ### Backend
 
 ```bash
-cp .env.example .env            # set GOSIGN_SECRET_KEY in it
+cp .env.dev.example .env        # set GOSIGN_SECRET_KEY in it
 docker compose -f compose.dev.yaml up -d postgres redis
 ./scripts/migration up
 
 set -a; . ./.env; set +a        # the binaries do not read .env themselves
-go build -o bin/gosign-server ./cmd/server
-./bin/gosign-server             # http://localhost:8088
+go build -o bin/gosign ./cmd/server
+./bin/gosign                    # http://localhost:8088
 ```
 
 The server keeps uploaded and finished files next to its binary, so here they are in `bin/`. With `go run`, that is a temporary folder: set `GOSIGN_DATA_DIR` to an absolute path if you prefer `go run`.
 
-Build the worker with `go build -o bin/gosign-worker ./cmd/worker` and start it with the same environment, if you work on something that [needs it](#what-needs-the-worker).
+Start `./bin/gosign worker` with the same environment, if you work on something that [needs it](#what-needs-the-worker).
 
 `compose.dev.yaml` also has Mailpit, which shows the emails at http://localhost:8025 and delivers nothing. In the SMTP settings enter the port 1025, the encryption None and the sign-in None.
 
@@ -719,7 +688,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address where the server listens, for the web app and the API |
 | `GOSIGN_APP_URL` | none, required | Public address of the web app and the API with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
-| `GOSIGN_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. goSign takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own nginx, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx) |
+| `GOSIGN_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. goSign takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own Caddy, see [A proxy in front of goSign](#a-proxy-in-front-of-gosign) |
 | `GOSIGN_ALLOWED_PRIVATE_NETS` | empty | Internal addresses and subnets where webhooks may go, separated by commas, for example `10.0.5.0/24`. By default a webhook cannot go to a private or local address, so it does not reach the server itself or its network. Everyone who manages webhooks can reach what you add. The metadata services of clouds stay closed. The server and the worker need the same value, and a wrong one stops the start |
 | `GOSIGN_DEV_MODE` | `false` | For local work. If no origins are set, allow the usual localhost ports. `GOSIGN_APP_URL` is then `http://localhost:5173` by default |
 | `GOSIGN_POSTGRES_URL` | `postgres://goSign:postgresPassword@localhost:5432/goSign?pool_max_conns=10` | PostgreSQL connection |
@@ -727,9 +696,9 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_REDIS_PASSWORD` | `redisPassword` | Redis password |
 | `GOSIGN_WORKER_GRPC_ADDR` | `127.0.0.1:8089` | The worker listens here and the server connects to it. Do not expose it to the internet. |
 | `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
-| `GOSIGN_DATA_DIR` | folder of the binary | Where `lc_files` and the GeoLite2 database are |
+| `GOSIGN_DATA_DIR` | folder of the binary, `/data` in the image | Where `lc_files` and the GeoLite2 database are |
 
-`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_APP_URL`, `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`, which must be set, and `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `POSTGRES_USER`, `POSTGRES_DB` and `TZ`. It also reads three settings of its own: `GOSIGN_VERSION` (required, the tag of the image), `GOSIGN_LISTEN` (`127.0.0.1:8088` by default) and `COMPOSE_PROFILES=tls`.
 
 ## API
 
@@ -869,15 +838,17 @@ The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.j
 
 ## Architecture
 
-- `gosign-server` is the HTTP API (Fiber v3). By default it keeps files on its own disk. Run one instance.
-- `gosign-worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
+goSign is one program, `gosign`.
+
+- `gosign server` is the HTTP API (Fiber v3) with the web app. By default it keeps files on its own disk. Run one instance.
+- `gosign worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Vite), built to static files.
 - PostgreSQL holds the data and the sessions, Redis the counters of the request limits and short-lived secrets such as the one of a 2FA setup. While Redis is down, the limits do not work.
 
-The server and the worker do not run migrations. They stop with an error if the database schema is missing.
+The server and the worker do not run migrations: `gosign migrate` does. They stop with an error if the database schema is missing.
 
 ```
-cmd/server, cmd/worker   entry points
+cmd/server               entry point of gosign: server, worker, migrate, operator commands
 internal/
   authz/                 who sends a request, and the table of rights
   brand/                 how an organization shows itself to signers
@@ -905,7 +876,7 @@ pkg/
 web/private/             web app
 migrations/              SQL migrations (goose)
 fixtures/                test data
-docker/                  Dockerfiles and nginx configuration
+docker/                  Dockerfile and Caddy configuration
 scripts/                 development scripts
 ```
 

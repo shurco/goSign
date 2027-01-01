@@ -1,3 +1,5 @@
+version: 2
+
 before:
   hooks:
     - go mod tidy
@@ -6,14 +8,13 @@ before:
     - sh -c "cd web/private && bun install --frozen-lockfile && bun run build && cp -R dist/. ../../internal/web/dist/"
 
 builds:
-  - id: server
+  - id: gosign
     env:
       - CGO_ENABLED=0
       - GO111MODULE=on
     goos:
       - linux
       - darwin
-      - windows
     goarch:
       - amd64
       - arm64
@@ -23,31 +24,10 @@ builds:
       - -X "main.gitCommit={{.ShortCommit}}"
       - -X "main.buildDate={{.Now.Format "2006-01-02"}}"
     main: ./cmd/server
-    binary: gosign-server
-  - id: worker
-    env:
-      - CGO_ENABLED=0
-      - GO111MODULE=on
-    goos:
-      - linux
-      - darwin
-      - windows
-    goarch:
-      - amd64
-      - arm64
-    ldflags:
-      - -s -w
-      - -X "main.version=v{{.Version}}"
-      - -X "main.gitCommit={{.ShortCommit}}"
-      - -X "main.buildDate={{.Now.Format "2006-01-02"}}"
-    main: ./cmd/worker
-    binary: gosign-worker
+    binary: gosign
 
 archives:
-  - format: tar.gz
-    format_overrides:
-      - goos: windows
-        format: zip
+  - formats: [tar.gz]
     name_template: '{{.ProjectName}}_{{.Version}}_{{.Os}}-{{.Arch}}'
     files:
       - README.md
@@ -60,19 +40,7 @@ checksum:
   name_template: 'checksums.txt'
 
 snapshot:
-  name_template: '{{ .Tag }}-next'
-
-brews:
-  - repository:
-      owner: shurco
-      name: homebrew-tap
-      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
-    homepage: https://github.com/shurco/gosign
-    description: '✍️ Sign documents without stress'
-    license: 'MIT'
-
-upx:
-  - enabled: false
+  version_template: '{{ .Tag }}-next'
 
 changelog:
   sort: asc
@@ -120,9 +88,3 @@ release:
   name_template: "v{{ .Version }}"
   footer: |
     **Full Changelog**: https://github.com/shurco/gosign/compare/{{ .PreviousTag }}...{{ .Tag }}
-    
-announce:
-  mastodon:
-    enabled: true
-    message_template: "#gosign {{ .Tag }} is out! Check it out: https://github.com/shurco/gosign/releases/tag/{{ .Tag }}"
-    server: https://mastodon.social

@@ -60,7 +60,7 @@ func Run() error {
 	}
 	defer pool.Close()
 
-	// migrations are applied externally (scripts/migration or migrate container)
+	// migrations are applied before the start (scripts/migration or `gosign migrate`)
 	if err := queries.CheckSchema(context.Background(), pool); err != nil {
 		log.Err(err).Send()
 		return err

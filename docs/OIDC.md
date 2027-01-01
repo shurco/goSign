@@ -51,7 +51,7 @@ The client is a confidential one with the authorization code flow. goSign sends 
 
 The names below are those of the Keycloak 26.8 documentation. Other versions can differ.
 
-To try it on your own computer, start a Keycloak for tests and run goSign from source: the server and the web app, both **Backend** and **Frontend** in [Development](../README.md#development). Open goSign at `http://localhost:5173`, the `GOSIGN_APP_URL` of `.env.example`. The pages named below, such as `/auth/signin`, are on that address, and the return address is `http://localhost:5173/v1/auth/oidc/callback`. A goSign in the containers of `compose.yaml` cannot reach a Keycloak on your `localhost`.
+To try it on your own computer, start a Keycloak for tests and run goSign from source: the server and the web app, both **Backend** and **Frontend** in [Development](../README.md#development). Open goSign at `http://localhost:5173`, the `GOSIGN_APP_URL` of `.env.dev.example`. The pages named below, such as `/auth/signin`, are on that address, and the return address is `http://localhost:5173/v1/auth/oidc/callback`. A goSign in the containers of `compose.yaml` cannot reach a Keycloak on your `localhost`.
 
 ```
 docker run --name gosign-keycloak -p 127.0.0.1:8180:8080 \
@@ -137,15 +137,15 @@ When an account that already exists is linked for the first time, goSign sends i
 There is no button for it. On the server, one command removes the link of one account, or with `--all` of every account, and ends all sessions of those people:
 
 ```bash
-docker compose exec gosign /app/gosign-server unlink-oidc user@example.com
-docker compose exec gosign /app/gosign-server unlink-oidc --all
+docker compose exec server gosign unlink-oidc user@example.com
+docker compose exec server gosign unlink-oidc --all
 ```
 
 With goSign run from source, use your build of the server in the folder of the repository:
 
 ```bash
 set -a; . ./.env; set +a
-./bin/gosign-server unlink-oidc user@example.com
+./bin/gosign unlink-oidc user@example.com
 ```
 
 The next sign-in through the provider links the account by its email address again, under the rules above. Use it after you have replaced the app registration or moved the people to new accounts at the provider, and when somebody was linked who should not be. Until they are linked again, people without a goSign password cannot sign in if the provider is gone; they set a password with "Forgot password".
@@ -191,7 +191,7 @@ Without a provider (an empty issuer) passwords work for everybody.
 Every sign-in that the provider or goSign refuses leaves a line `Sign-in with the provider failed` in the server log, with a request number and the reason. The page "That did not work" and a refused confirmation on the security page show that number. "An account with this email already exists" and "You need an invitation" show none: find their line by its time.
 
 ```
-docker compose logs gosign | grep "Sign-in with the provider failed"
+docker compose logs server | grep "Sign-in with the provider failed"
 ```
 
 With goSign run from source, the log is what the server prints in its terminal.

@@ -55,13 +55,16 @@ func changeOne(ctx context.Context, q Querier, query string, args ...any) error 
 	return nil
 }
 
+// SchemaTable is the table where goose keeps the versions of the applied migrations.
+const SchemaTable = "migrate_db_version"
+
 // CheckSchema verifies that database migrations have been applied.
-// Migrations are managed externally: `./scripts/migration up` locally
-// or the `migrate` compose service in Docker.
+// The server does not apply them itself: `./scripts/migration up` locally,
+// `gosign migrate` (the `migrate` compose service) with the image.
 func CheckSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	var exists bool
 	err := pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'migrate_db_version')`,
+		`SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = $1)`, SchemaTable,
 	).Scan(&exists)
 	if err != nil {
 		return fmt.Errorf("queries: check schema: %w", err)

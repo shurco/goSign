@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/shurco/gosign/internal/server"
+	"github.com/shurco/gosign/internal/worker"
 )
 
 var (
@@ -13,25 +14,58 @@ var (
 	buildDate = "14.12.2023"
 )
 
+const usage = `usage: gosign <command>
+  server                  the web app and the API (the default)
+  worker                  the job queue and the scheduled tasks
+  migrate [status]        apply the database migrations, or list them
+  make-admin <email>      make a user an administrator of the server
+  reset-2fa <email>       turn two-factor authentication off for a user
+  unlink-oidc <email>|--all
+                          remove the link to the sign-in provider
+  version`
+
 func main() {
+	command, args := "server", []string(nil)
 	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "version", "-v", "--version":
-			fmt.Printf("gosign-server %s (%s) from %s\n", version, gitCommit, buildDate)
-			return
-		case "make-admin":
-			runForUser("make-admin", os.Args[2:], server.MakeAdmin, "is now an admin. If the web app is open, reload the page")
-			return
-		case "reset-2fa":
-			runForUser("reset-2fa", os.Args[2:], server.ResetTwoFactor, "signs in with the password only now. All sessions of the user have ended")
-			return
-		case "unlink-oidc":
-			unlinkOIDC(os.Args[2:])
-			return
-		}
+		command, args = os.Args[1], os.Args[2:]
 	}
 
-	if err := server.Run(); err != nil {
+	switch command {
+	case "version", "-v", "--version":
+		fmt.Printf("gosign %s (%s) from %s\n", version, gitCommit, buildDate)
+	case "server":
+		serve(server.Run)
+	case "worker":
+		serve(worker.Run)
+	case "migrate":
+		migrate(args)
+	case "make-admin":
+		runForUser(command, args, server.MakeAdmin, "is now an admin. If the web app is open, reload the page")
+	case "reset-2fa":
+		runForUser(command, args, server.ResetTwoFactor, "signs in with the password only now. All sessions of the user have ended")
+	case "unlink-oidc":
+		unlinkOIDC(args)
+	default:
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
+	}
+}
+
+// serve runs the server or the worker. Both log their errors themselves.
+func serve(run func() error) {
+	if err := run(); err != nil {
+		os.Exit(1)
+	}
+}
+
+// migrate runs `migrate [up|status]`.
+func migrate(args []string) {
+	command := "up"
+	if len(args) > 0 {
+		command = args[0]
+	}
+	if err := server.Migrate(command); err != nil {
+		fmt.Fprintf(os.Stderr, "migrate: %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -39,7 +73,7 @@ func main() {
 // unlinkOIDC runs `unlink-oidc <email>|--all`, like runForUser.
 func unlinkOIDC(args []string) {
 	if len(args) != 1 || args[0] == "" {
-		fmt.Fprintln(os.Stderr, "usage: gosign-server unlink-oidc <email>|--all")
+		fmt.Fprintln(os.Stderr, "usage: gosign unlink-oidc <email>|--all")
 		os.Exit(2)
 	}
 	unlinked, err := server.UnlinkOIDC(args[0])
@@ -53,7 +87,7 @@ func unlinkOIDC(args []string) {
 // runForUser runs `<command> <email>`: exit code 2 on wrong usage, 1 on failure.
 func runForUser(command string, args []string, run func(email string) error, done string) {
 	if len(args) != 1 {
-		fmt.Fprintf(os.Stderr, "usage: gosign-server %s <email>\n", command)
+		fmt.Fprintf(os.Stderr, "usage: gosign %s <email>\n", command)
 		os.Exit(2)
 	}
 	if err := run(args[0]); err != nil {
