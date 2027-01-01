@@ -33,10 +33,10 @@ func NewTemplateHandler(templateQueries *queries.TemplateQueries, importer *pdfi
 
 // Get returns a template of the organization
 // @Summary Get template by ID
-// @Tags templates
+// @Tags Templates
 // @Produce json
 // @Param id path string true "Template ID"
-// @Success 200 {object} queries.StoredTemplate "content and revision"
+// @Success 200 {object} answeredTemplate "content and revision"
 // @Failure 404 {object} map[string]any
 // @Router /v1/templates/{id} [get]
 func (h *TemplateHandler) Get(c fiber.Ctx) error {
@@ -73,11 +73,11 @@ type CreateTemplateRequest struct {
 // Create creates an empty template
 // @Summary Create template
 // @Description Creates a template without pages. Pages come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file
-// @Tags templates
+// @Tags Templates
 // @Accept json
 // @Produce json
 // @Param body body CreateTemplateRequest true "Create template request"
-// @Success 201 {object} queries.StoredTemplate
+// @Success 201 {object} answeredTemplate
 // @Failure 400 {object} map[string]any
 // @Router /v1/templates [post]
 func (h *TemplateHandler) Create(c fiber.Ctx) error {
@@ -119,12 +119,12 @@ type CopyTemplateRequest struct {
 // Copy makes a copy of a template
 // @Summary Copy template
 // @Description Makes a copy in the same folder. Both templates show the same pages, which never change: a change of one template does not touch the other. It is not a favorite.
-// @Tags templates
+// @Tags Templates
 // @Accept json
 // @Produce json
 // @Param id path string true "Template ID"
 // @Param body body CopyTemplateRequest true "Name of the copy"
-// @Success 201 {object} models.Template
+// @Success 201 {object} answeredTemplate
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Router /v1/templates/{id}/copy [post]
@@ -149,9 +149,9 @@ func (h *TemplateHandler) Copy(c fiber.Ctx) error {
 // Delete deletes a template
 // @Summary Delete template
 // @Description Nobody can use the template any more. The documents that were made from it still open.
-// @Tags templates
+// @Tags Templates
 // @Param id path string true "Template ID"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{id=string}
 // @Failure 404 {object} map[string]any
 // @Router /v1/templates/{id} [delete]
 func (h *TemplateHandler) Delete(c fiber.Ctx) error {
@@ -175,9 +175,10 @@ type ValidateConditionsRequest struct {
 // ValidateConditions validates field conditions
 // @Summary Validate conditions
 // @Description Validates field conditions for logical errors
-// @Tags templates
+// @Tags Templates
 // @Accept json
 // @Produce json
+// @Param template_id path string true "Template ID"
 // @Param body body ValidateConditionsRequest true "Fields with conditions"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any

@@ -13,7 +13,7 @@ import (
 // List returns a part of the templates of the organization
 // @Summary List templates
 // @Description Returns the templates of the organization that match every filter, the last changed first. The answer has the limit that was used and the total, so a client can load the rest with offset.
-// @Tags templates
+// @Tags Templates
 // @Produce json
 // @Param query query string false "Part of the name"
 // @Param category query string false "Category"

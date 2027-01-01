@@ -4,11 +4,9 @@ package main
 // @version 1.0
 // @description API for goSign digital document signing platform
 // @description
-// @description Key features:
-// @description - Multi-signer documents through signing links, and a notice when everybody has signed
-// @description - 12 field types for filling (signature, initials, text, date, number, checkbox, radio, select, multi_select, file, image, cells)
-// @description - Webhook integrations for events
-// @description - Audit trail for each document
+// @description Every route needs an API key in X-API-Key or an access token in "Authorization: Bearer".
+// @description An answer in JSON is {"success", "message", "data"}. An error has success false and a code, and can be
+// @description 401, 403 or 429 on every route.
 
 // @contact.name goSign Support
 // @contact.email support@gosign.local
@@ -16,33 +14,27 @@ package main
 // @license.name GPL-3.0
 // @license.url https://www.gnu.org/licenses/gpl-3.0.html
 
-// @host localhost:8088
-// @BasePath /
-
 // @securityDefinitions.apikey BearerAuth
 // @in header
 // @name Authorization
-// @description JWT token in format: Bearer {token}
+// @description Access token in the form: Bearer {token}
 
 // @securityDefinitions.apikey ApiKeyAuth
 // @in header
 // @name X-API-Key
 // @description API key for service authentication
 
-// @tag.name Auth
-// @tag.description Authentication and authorization
+// @security BearerAuth
+// @security ApiKeyAuth
 
-// @tag.name documents
+// @tag.name Documents
 // @tag.description Documents for signing and their signers
 
-// @tag.name sign
-// @tag.description What a signer does with the link, without an account
+// @tag.name Templates
+// @tag.description Templates of documents and their folders
 
-// @tag.name templates
-// @tag.description Document template management
+// @tag.name Webhooks
+// @tag.description Calls to your server about documents
 
-// @tag.name webhooks
-// @tag.description Webhook integration management
-
-// @tag.name settings
-// @tag.description Application settings (SMTP, Storage, Branding)
+// @tag.name Files
+// @tag.description Pictures of pages and files that signers have attached

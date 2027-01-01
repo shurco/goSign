@@ -15,7 +15,7 @@ import (
 // CreateFolder creates a new template folder
 // @Summary Create template folder
 // @Description Create a new folder for organizing templates
-// @Tags templates
+// @Tags Templates
 // @Accept json
 // @Produce json
 // @Param body body map[string]string true "Folder data (name, parent_id)"
@@ -54,9 +54,9 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 // GetFolders returns the template folders of the organization
 // @Summary Get template folders
 // @Description Get all folders for organizing templates
-// @Tags templates
+// @Tags Templates
 // @Produce json
-// @Success 200 {object} map[string]any
+// @Success 200 {array} models.TemplateFolder
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/folders [get]
 func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
@@ -72,12 +72,12 @@ func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
 // UpdateFolder updates a template folder
 // @Summary Update template folder
 // @Description Update folder name
-// @Tags templates
+// @Tags Templates
 // @Accept json
 // @Produce json
 // @Param folder_id path string true "Folder ID"
 // @Param body body map[string]string true "Folder data (name)"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{folder_id=string}
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 404 {object} map[string]any
@@ -109,9 +109,9 @@ func (h *TemplateHandler) UpdateFolder(c fiber.Ctx) error {
 // DeleteFolder deletes a template folder
 // @Summary Delete template folder
 // @Description Delete folder and move templates to root
-// @Tags templates
+// @Tags Templates
 // @Param folder_id path string true "Folder ID"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{folder_id=string}
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 404 {object} map[string]any
@@ -135,12 +135,12 @@ func (h *TemplateHandler) DeleteFolder(c fiber.Ctx) error {
 // MoveTemplate moves a template to a different folder
 // @Summary Move template to folder
 // @Description Move template to a different folder or root
-// @Tags templates
+// @Tags Templates
 // @Accept json
 // @Produce json
 // @Param template_id path string true "Template ID"
 // @Param body body map[string]string true "Move data (folder_id)"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{template_id=string,folder_id=string}
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 404 {object} map[string]any

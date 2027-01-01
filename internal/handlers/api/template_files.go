@@ -27,13 +27,13 @@ const importTimeLimit = 280 * time.Second
 //
 // @Summary Attach file to template
 // @Description Sets the pages of the template from a PDF file, with append=true adds them behind its pages. 422 with a code pdf_* if the file cannot be used
-// @Tags templates
+// @Tags Templates
 // @Accept multipart/form-data
 // @Produce json
 // @Param template_id path string true "Template ID"
 // @Param file formData file true "PDF file, at most 50 MB"
 // @Param append formData bool false "Add the pages behind those of the template"
-// @Success 200 {object} models.Template "with warnings: links_removed, fonts_not_embedded"
+// @Success 200 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded"
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 422 {object} map[string]any
@@ -61,7 +61,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 // CreateFromType creates a template from a PDF file.
 // @Summary Create template from file
 // @Description Creates a template with the pages of a PDF file. 422 with a code pdf_* if the file cannot be used
-// @Tags templates
+// @Tags Templates
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "PDF file, at most 50 MB"
@@ -69,7 +69,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 // @Param description formData string false "Description"
 // @Param category formData string false "Category"
 // @Param settings formData string false "Settings as JSON"
-// @Success 201 {object} models.Template "with warnings: links_removed, fonts_not_embedded"
+// @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded"
 // @Failure 400 {object} map[string]any
 // @Failure 422 {object} map[string]any
 // @Failure 503 {object} map[string]any "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
@@ -104,7 +104,7 @@ type addedPages struct {
 //
 // @Summary Upload pages for a template
 // @Description Stores the pages of a PDF file and returns them with their pictures. The template does not change: PUT /v1/templates/{id} with these pages in content adds them. 422 with a code pdf_* if the file cannot be used
-// @Tags templates
+// @Tags Templates
 // @Accept multipart/form-data
 // @Produce json
 // @Param id path string true "Template ID"
