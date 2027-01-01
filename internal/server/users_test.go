@@ -27,7 +27,10 @@ func TestMe_Shape(t *testing.T) {
 	app := newAccessApp(t)
 	acme := app.organization(t, models.OrganizationRoleViewer)
 	app.exec(t, `UPDATE "user" SET first_name = 'Ann', last_name = NULL, preferred_locale = 'de' WHERE id = $1`, testutil.User2.ID)
-	user := map[string]any{"id": testutil.User2.ID, "first_name": "Ann", "last_name": "", "email": testutil.User2.Email, "locale": "de"}
+	user := map[string]any{
+		"id": testutil.User2.ID, "first_name": "Ann", "last_name": "", "email": testutil.User2.Email, "locale": "de",
+		"has_password": true, "two_factor": false, "recovery_codes_left": float64(0),
+	}
 
 	want := map[string]any{
 		"user": user, "server_admin": false, "mail_ready": false,

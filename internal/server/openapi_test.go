@@ -58,6 +58,8 @@ var undocumented = []string{
 	"GET /v1/members",
 	"PUT /v1/members/{member_id}",
 	"DELETE /v1/members/{member_id}",
+	"POST /v1/members/transfer",
+	"POST /v1/members/leave",
 	"GET /v1/members/invitations",
 	"POST /v1/members/invitations",
 	"DELETE /v1/members/invitations/{invitation_id}",

@@ -128,6 +128,9 @@ func TestRoutes_NoToken401(t *testing.T) {
 	app.assertUnchanged(t, "requests without a sign-in", "", before)
 
 	for r := range publicRoutes {
+		if r == "POST /v1/auth/refresh" {
+			continue // its sign-in is the cookie, without which it answers 401
+		}
 		method, path, _ := strings.Cut(r, " ")
 		if method == "USE" {
 			method, path = http.MethodGet, path+"/x"
@@ -151,7 +154,7 @@ func TestRoutes_OtherRoles(t *testing.T) {
 
 // Lists without a name or an id of the organization. The one of the jobs is for all of them.
 var nameless = map[string]bool{
-	"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/settings/tsa": true, "/v1/server/jobs": true,
+	"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/settings/tsa": true, "/v1/server/settings/oidc": true, "/v1/server/jobs": true,
 	"/v1/settings/signing-keys/{signing}/certificate": true,
 	"/v1/settings/documents":                          true, // only numbers
 }
