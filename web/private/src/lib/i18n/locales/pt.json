@@ -1816,5 +1816,45 @@
       "many": "{count} de arquivos prontos",
       "other": "{count} arquivos prontos"
     }
+  },
+  "importNote": {
+    "found": {
+      "one": "{count} campo encontrado: {form} no formulário PDF, {tags} em tags.",
+      "many": "{count} de campos encontrados: {form} no formulário PDF, {tags} em tags.",
+      "other": "{count} campos encontrados: {form} no formulário PDF, {tags} em tags."
+    },
+    "foundForm": {
+      "one": "{count} campo encontrado no formulário PDF.",
+      "many": "{count} de campos encontrados no formulário PDF.",
+      "other": "{count} campos encontrados no formulário PDF."
+    },
+    "foundTags": {
+      "one": "{count} campo encontrado em tags.",
+      "many": "{count} de campos encontrados em tags.",
+      "other": "{count} campos encontrados em tags."
+    },
+    "nothing": "Nenhum campo encontrado.",
+    "repeated": "Não há campos novos. Os campos deste arquivo já estão no modelo e não foram adicionados outra vez.",
+    "problems": "Problemas: {count}",
+    "fold": "Ocultar",
+    "remove": "Remover os campos encontrados",
+    "removed": "Campos removidos: {count}",
+    "close": "Fechar o resumo da importação",
+    "page": "pág. {page}",
+    "show": "Mostrar na página {page}: {reason}",
+    "assigned": "Os campos do formulário foram atribuídos ao signatário “{name}”.",
+    "codes": {
+      "broken_tag": "A tag não tem chaves de fechamento na sua linha.",
+      "unknown_type": "Não existe campo deste tipo.",
+      "unknown_parameter": "Este tipo de campo não tem esse parâmetro.",
+      "invalid_value": "Um parâmetro tem um valor incorreto ou aparece duas vezes.",
+      "missing_options": "Falta a lista de opções.",
+      "unknown_signer": "Nenhum signatário do documento corresponde a signer=.",
+      "too_many_signers": "Um documento não pode ter tantos signatários.",
+      "too_many_fields": "Não há espaço para mais campos.",
+      "outside_page": "A tag sai da página.",
+      "too_much_text": "A página tem texto demais e as suas tags não foram lidas.",
+      "tilted_tag": "O texto da tag está inclinado ou na vertical."
+    }
   }
 }

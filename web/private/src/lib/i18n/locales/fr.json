@@ -1816,5 +1816,45 @@
       "many": "{count} d’archives prêtes",
       "other": "{count} archives prêtes"
     }
+  },
+  "importNote": {
+    "found": {
+      "one": "{count} champ trouvé : {form} dans le formulaire PDF, {tags} dans les balises.",
+      "many": "{count} de champs trouvés : {form} dans le formulaire PDF, {tags} dans les balises.",
+      "other": "{count} champs trouvés : {form} dans le formulaire PDF, {tags} dans les balises."
+    },
+    "foundForm": {
+      "one": "{count} champ trouvé dans le formulaire PDF.",
+      "many": "{count} de champs trouvés dans le formulaire PDF.",
+      "other": "{count} champs trouvés dans le formulaire PDF."
+    },
+    "foundTags": {
+      "one": "{count} champ trouvé dans les balises.",
+      "many": "{count} de champs trouvés dans les balises.",
+      "other": "{count} champs trouvés dans les balises."
+    },
+    "nothing": "Aucun champ trouvé.",
+    "repeated": "Aucun nouveau champ. Les champs de ce fichier sont déjà dans le modèle, nous ne les avons pas ajoutés une seconde fois.",
+    "problems": "Problèmes : {count}",
+    "fold": "Masquer",
+    "remove": "Retirer les champs trouvés",
+    "removed": "Champs retirés : {count}",
+    "close": "Fermer le résumé de l’importation",
+    "page": "p. {page}",
+    "show": "Afficher à la page {page} : {reason}",
+    "assigned": "Les champs du formulaire ont été attribués au signataire « {name} ».",
+    "codes": {
+      "broken_tag": "La balise n’a pas d’accolades fermantes sur sa ligne.",
+      "unknown_type": "Ce type de champ n’existe pas.",
+      "unknown_parameter": "Ce type de champ n’a pas ce paramètre.",
+      "invalid_value": "Un paramètre a une valeur incorrecte ou figure deux fois.",
+      "missing_options": "La liste des choix manque.",
+      "unknown_signer": "Aucun signataire du document ne correspond à signer=.",
+      "too_many_signers": "Un document ne peut pas avoir autant de signataires.",
+      "too_many_fields": "Il n’y a plus de place pour d’autres champs.",
+      "outside_page": "La balise dépasse la page.",
+      "too_much_text": "La page contient trop de texte, ses balises n’ont pas été lues.",
+      "tilted_tag": "Le texte de la balise est incliné ou vertical."
+    }
   }
 }

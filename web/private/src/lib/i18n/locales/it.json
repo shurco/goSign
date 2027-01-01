@@ -1816,5 +1816,45 @@
       "many": "{count} di archivi pronti",
       "other": "{count} archivi pronti"
     }
+  },
+  "importNote": {
+    "found": {
+      "one": "{count} campo trovato: {form} nel modulo PDF, {tags} nei tag.",
+      "many": "{count} di campi trovati: {form} nel modulo PDF, {tags} nei tag.",
+      "other": "{count} campi trovati: {form} nel modulo PDF, {tags} nei tag."
+    },
+    "foundForm": {
+      "one": "{count} campo trovato nel modulo PDF.",
+      "many": "{count} di campi trovati nel modulo PDF.",
+      "other": "{count} campi trovati nel modulo PDF."
+    },
+    "foundTags": {
+      "one": "{count} campo trovato nei tag.",
+      "many": "{count} di campi trovati nei tag.",
+      "other": "{count} campi trovati nei tag."
+    },
+    "nothing": "Nessun campo trovato.",
+    "repeated": "Nessun campo nuovo. I campi di questo file sono già nel modello e non li abbiamo aggiunti di nuovo.",
+    "problems": "Problemi: {count}",
+    "fold": "Nascondi",
+    "remove": "Rimuovi i campi trovati",
+    "removed": "Campi rimossi: {count}",
+    "close": "Chiudi il riepilogo dell’importazione",
+    "page": "pag. {page}",
+    "show": "Mostra a pagina {page}: {reason}",
+    "assigned": "I campi del modulo sono stati assegnati al firmatario «{name}».",
+    "codes": {
+      "broken_tag": "Il tag non ha le parentesi di chiusura sulla sua riga.",
+      "unknown_type": "Questo tipo di campo non esiste.",
+      "unknown_parameter": "Questo tipo di campo non ha questo parametro.",
+      "invalid_value": "Un parametro ha un valore errato o compare due volte.",
+      "missing_options": "Manca l’elenco delle scelte.",
+      "unknown_signer": "Nessun firmatario del documento corrisponde a signer=.",
+      "too_many_signers": "Un documento non può avere così tanti firmatari.",
+      "too_many_fields": "Non c’è posto per altri campi.",
+      "outside_page": "Il tag esce dalla pagina.",
+      "too_much_text": "La pagina ha troppo testo e i suoi tag non sono stati letti.",
+      "tilted_tag": "Il testo del tag è inclinato o verticale."
+    }
   }
 }

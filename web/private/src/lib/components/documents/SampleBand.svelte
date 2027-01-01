@@ -4,6 +4,7 @@
 -->
 <script module lang="ts">
   import { goto } from "$app/navigation";
+  import { keepImport, type ImportSummary } from "@/editor/import-note.svelte";
   import { t } from "@/i18n/index.svelte";
   import { apiPost } from "@/services/api";
   import type { Template } from "@/models";
@@ -27,11 +28,13 @@
         }
         busy = from;
         try {
-          const { data } = await apiPost<Template & { warnings?: string[] }>(
+          const sent = await file();
+          const { data } = await apiPost<Template & { warnings?: string[]; import?: ImportSummary }>(
             "/templates/from-file",
-            pdfForm(await file(), { name: name.slice(0, NAME_LIMIT) })
+            pdfForm(sent, { name: name.slice(0, NAME_LIMIT) })
           );
           alertUploadWarnings(data.warnings);
+          keepImport(data.id, sent, data.import);
           await goto(`/templates/${data.id}/edit`);
         } catch (error) {
           console.error("Failed to create a template:", error);

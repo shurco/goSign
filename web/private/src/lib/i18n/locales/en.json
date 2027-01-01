@@ -1789,5 +1789,42 @@
       "one": "{count} archive ready",
       "other": "{count} archives ready"
     }
+  },
+  "importNote": {
+    "found": {
+      "one": "Found {count} field: {form} in the PDF form, {tags} in tags.",
+      "other": "Found {count} fields: {form} in the PDF form, {tags} in tags."
+    },
+    "foundForm": {
+      "one": "Found {count} field in the PDF form.",
+      "other": "Found {count} fields in the PDF form."
+    },
+    "foundTags": {
+      "one": "Found {count} field in tags.",
+      "other": "Found {count} fields in tags."
+    },
+    "nothing": "No fields found.",
+    "repeated": "No new fields. The fields of this file are already in the template, so we did not add them again.",
+    "problems": "Problems: {count}",
+    "fold": "Hide",
+    "remove": "Remove found fields",
+    "removed": "Fields removed: {count}",
+    "close": "Close the import summary",
+    "page": "p. {page}",
+    "show": "Show on page {page}: {reason}",
+    "assigned": "The fields of the form went to the signer “{name}”.",
+    "codes": {
+      "broken_tag": "The tag has no closing braces on its line.",
+      "unknown_type": "There is no field of this type.",
+      "unknown_parameter": "This type of field has no such parameter.",
+      "invalid_value": "A parameter has a wrong value or stands twice.",
+      "missing_options": "The list of choices is missing.",
+      "unknown_signer": "No signer of the document matches signer=.",
+      "too_many_signers": "A document cannot have so many signers.",
+      "too_many_fields": "There is no room for more fields.",
+      "outside_page": "The tag is outside the page.",
+      "too_much_text": "The page has too much text, so its tags were not read.",
+      "tilted_tag": "The text of the tag is tilted or vertical."
+    }
   }
 }

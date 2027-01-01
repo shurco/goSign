@@ -2,11 +2,10 @@
 import { errorText } from "@/services/api-errors";
 import { alertUploadWarnings, pdfRefusal } from "@/utils/file";
 import { uploadPages } from "./api";
-import { addPages } from "./commands/pages";
 import type { Files } from "./files.svelte";
-import type { Editor } from "./state.svelte";
+import type { Imports } from "./import-note.svelte";
 
-export function createUpload(templateId: string, editor: Editor, files: Files) {
+export function createUpload(templateId: string, files: Files, imports: Imports) {
   let busy = $state(false);
   let error = $state("");
 
@@ -31,7 +30,7 @@ export function createUpload(templateId: string, editor: Editor, files: Files) {
       try {
         const added = await uploadPages(templateId, file);
         files.add(added.documents);
-        editor.run(addPages(added.pages, added.fields, added.field_signers));
+        imports.add(file, added);
         alertUploadWarnings(added.warnings);
       } catch (failure) {
         console.error("Failed to add pages:", failure);
