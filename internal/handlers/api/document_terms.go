@@ -53,7 +53,10 @@ func (h *DocumentHandler) PutSettings(c fiber.Ctx) error {
 
 // updateSent puts the body over the terms of a sent document. Anything else is what only a draft takes.
 func (h *DocumentHandler) updateSent(c fiber.Ctx, document *signing.Document) error {
-	terms := signing.Terms{ExpiresAt: document.ExpiresAt, ReminderDays: document.ReminderDays}
+	terms := signing.Terms{
+		ExpiresAt: document.ExpiresAt, ReminderDays: document.ReminderDays,
+		ExternalID: document.ExternalID, Metadata: document.Metadata,
+	}
 	if err := json.Unmarshal(c.Body(), &terms, json.RejectUnknownMembers(true)); errors.Is(err, json.ErrUnknownName) {
 		return document.DraftOnly()
 	} else if err != nil {

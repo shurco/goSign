@@ -2,64 +2,14 @@ package api
 
 import (
 	"cmp"
-	"encoding/json/v2"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
-
-// documentRequest is a whole draft. signing checks it.
-type documentRequest struct {
-	TemplateID string        `json:"template_id"`
-	Form       *docform.Form `json:"form"` // instead of a template
-	Title      string        `json:"title"`
-	Message    string        `json:"message"`
-	Locale     string        `json:"locale"`
-	ExpiresAt  *time.Time    `json:"expires_at"`
-	// ReminderDays are the days after an invitation for a reminder, [] for none.
-	ReminderDays []int                 `json:"reminder_days"`
-	Signers      []signing.SignerInput `json:"signers"`
-}
-
-func (r documentRequest) input() signing.CreateInput {
-	return signing.CreateInput{
-		TemplateID: r.TemplateID, Form: r.Form, Title: r.Title, Message: r.Message, Locale: r.Locale, ExpiresAt: r.ExpiresAt,
-		ReminderDays: r.ReminderDays, Signers: r.Signers,
-	}
-}
-
-// patchOf puts the body of a request over a draft. What the body does not name stays, null clears it,
-// and a list of signers replaces the old one.
-func patchOf(draft *signing.Document, body []byte) (signing.CreateInput, error) {
-	// The own form is not here, or a new one would be mixed with it.
-	request := documentRequest{
-		TemplateID: draft.TemplateID, Title: draft.Title, Message: draft.Message, Locale: draft.Locale, ExpiresAt: draft.ExpiresAt,
-		ReminderDays: draft.ReminderDays,
-	}
-	for _, s := range draft.Signers {
-		request.Signers = append(request.Signers, signing.SignerInput{
-			RoleID: s.RoleID, Name: s.Name, Email: s.Email, Phone: s.Phone, Delivery: s.Delivery, Position: s.Position,
-		})
-	}
-	// Version 2, because version 1 ignores null for a text and mixes new signers with the old ones.
-	if err := json.Unmarshal(body, &request); err != nil {
-		return signing.CreateInput{}, fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
-	}
-
-	switch {
-	case request.Form != nil && request.TemplateID == draft.TemplateID:
-		request.TemplateID = "" // the form takes the place of the template
-	case request.Form == nil && request.TemplateID == "":
-		request.Form = draft.Form
-	}
-	return request.input(), nil
-}
 
 // answer returns the document as it is after a change.
 func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
@@ -117,7 +67,7 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 
 // Update changes a draft, or the terms of a sent document
 // @Summary Change a document
-// @Description What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent takes only expires_at, which must be in the future, and reminder_days: its signatures stay.
+// @Description What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent takes only expires_at, which must be in the future, reminder_days, external_id and metadata: its signatures stay. metadata replaces the old object.
 // @Tags Documents
 // @Accept json
 // @Produce json
@@ -155,13 +105,13 @@ func (h *DocumentHandler) Update(c fiber.Ctx) error {
 
 // Send sends a draft
 // @Summary Send a draft
-// @Description Copies the form, so that later changes of the template do not matter, and invites the first signers.
+// @Description Copies the form, so that later changes of the template do not matter, and invites the first signers. A document that is not a draft any more answers 409 with its state in data.status, and nothing is sent again.
 // @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
 // @Success 200 {object} documentAnswer
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any
+// @Failure 409 {object} map[string]any "already_sent, completed, declined, expired or voided, with data.status. draft_changed"
 // @Failure 422 {object} map[string]any "fields_invalid: what is missing"
 // @Failure 503 {object} map[string]any "Email is not configured"
 // @Router /v1/documents/{id}/send [post]
@@ -171,7 +121,7 @@ func (h *DocumentHandler) Send(c fiber.Ctx) error {
 		return err
 	}
 	if err := h.service.Send(c.Context(), authz.From(c), id, signing.MetaOf(c)); err != nil {
-		return err
+		return h.refusedByState(c, id, err, signing.DocumentDraft)
 	}
 	return h.answer(c, id)
 }
@@ -182,7 +132,7 @@ type voidRequest struct {
 
 // Void withdraws a document
 // @Summary Withdraw a document
-// @Description Nobody can sign it any more. A document that was sent needs a reason, a draft does not.
+// @Description Nobody can sign it any more. A document that was sent needs a reason, a draft does not. A document that is finished, withdrawn or expired answers 409 with its state in data.status.
 // @Tags Documents
 // @Accept json
 // @Produce json
@@ -191,8 +141,7 @@ type voidRequest struct {
 // @Success 200 {object} documentAnswer
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any
-// @Failure 410 {object} map[string]any
+// @Failure 409 {object} map[string]any "completed, declined, expired or voided, with data.status"
 // @Router /v1/documents/{id}/void [post]
 func (h *DocumentHandler) Void(c fiber.Ctx) error {
 	id, err := webutil.UUIDParam(c, "id")
@@ -204,7 +153,7 @@ func (h *DocumentHandler) Void(c fiber.Ctx) error {
 		return err
 	}
 	if err := h.service.Void(c.Context(), authz.From(c), id, request.Reason, signing.MetaOf(c)); err != nil {
-		return err
+		return h.refusedByState(c, id, err, signing.DocumentDraft, signing.DocumentSent)
 	}
 	return h.answer(c, id)
 }

@@ -1,17 +1,10 @@
 package api
 
 import (
-	"cmp"
-	"time"
-
 	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
-	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/queries"
@@ -62,53 +55,6 @@ func (h *TemplateHandler) answer(c fiber.Ctx, status int, id string, warnings []
 	}
 	h.store.Address(template.Documents)
 	return webutil.Response(c, status, "template", answeredTemplate{template, warnings})
-}
-
-// CreateTemplateRequest request body for creating empty template
-type CreateTemplateRequest struct {
-	Name     string  `json:"name" validate:"required,max=255"`
-	Category *string `json:"category,omitempty" validate:"omitempty,max=100"`
-}
-
-// Create creates an empty template
-// @Summary Create template
-// @Description Creates a template without pages. Pages come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file
-// @Tags Templates
-// @Accept json
-// @Produce json
-// @Param body body CreateTemplateRequest true "Create template request"
-// @Success 201 {object} answeredTemplate
-// @Failure 400 {object} map[string]any
-// @Router /v1/templates [post]
-func (h *TemplateHandler) Create(c fiber.Ctx) error {
-	var req CreateTemplateRequest
-	if err := webutil.BindJSON(c, &req); err != nil {
-		return err
-	}
-
-	// Create empty template with all required fields
-	template := &models.Template{
-		ID:        cmp.Or(idempotency.ResourceID(c), uuid.New().String()),
-		Slug:      uuid.New().String(),
-		Name:      req.Name,
-		Source:    "web",                      // Required field - source of template creation
-		Settings:  &models.TemplateSettings{}, // Required field - initialize with default settings
-		CreatedAt: time.Now(),
-		UpdatedAt: time.Now(),
-	}
-
-	// Set category if provided
-	if req.Category != nil && *req.Category != "" {
-		template.Category = *req.Category
-	}
-
-	content := docform.Form{Version: docform.Version}
-	if err := h.templateQueries.CreateTemplate(c.Context(), authz.From(c).OrgID, template, content); err != nil {
-		log.Error().Err(err).Msg("Failed to create empty template")
-		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create template", nil)
-	}
-
-	return h.answer(c, fiber.StatusCreated, template.ID, nil)
 }
 
 // CopyTemplateRequest request body for copying a template

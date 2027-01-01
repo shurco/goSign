@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/docform"
@@ -76,6 +77,16 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*Stor
 	}
 
 	return stored, nil
+}
+
+// ReserveTemplate lets no other transaction make the template with this id until tx ends, and tells
+// whether it is there already, also an archived one.
+func (q *TemplateQueries) ReserveTemplate(ctx context.Context, tx pgx.Tx, orgID, id string) (exists bool, err error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, orgID+"template/"+id); err != nil {
+		return false, err
+	}
+	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM template WHERE id = $1 AND organization_id = $2)`, id, orgID).Scan(&exists)
+	return exists, err
 }
 
 // CreateTemplate creates a new template with the form in the organization.

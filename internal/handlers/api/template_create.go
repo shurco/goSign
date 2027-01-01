@@ -1,0 +1,112 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/rs/zerolog/log"
+
+	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/idempotency"
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/pdfimport"
+	"github.com/shurco/gosign/pkg/utils/webutil"
+)
+
+// CreateTemplateRequest request body for creating a template
+type CreateTemplateRequest struct {
+	Name     string  `json:"name" validate:"required,max=255"`
+	Category *string `json:"category,omitempty" validate:"omitempty,max=100"`
+	// Files give the template its pages. Without them it has none.
+	Files []requestFile `json:"files,omitempty"`
+}
+
+// readTemplate reads the request, which is JSON or a form, and the files that it brings.
+func readTemplate(c fiber.Ctx) (request CreateTemplateRequest, uploads []pdfimport.Upload, err error) {
+	if len(c.Request().Header.MultipartFormBoundary()) > 0 {
+		uploads, err = readForm(c, &request, &request.Files)
+		return request, uploads, err
+	}
+	if err := checkDocumentBody(c.Body()); err != nil {
+		return request, nil, err
+	}
+	if err := webutil.BindJSON(c, &request); err != nil {
+		return request, nil, err
+	}
+	uploads, err = contentUploads(request.Files)
+	return request, uploads, err
+}
+
+// Create creates a template
+// @Summary Create template
+// @Description Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file
+// @Tags Templates
+// @Accept json,mpfd
+// @Produce json
+// @Param body body CreateTemplateRequest true "Create template request"
+// @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded"
+// @Failure 400 {object} map[string]any
+// @Failure 413 {object} map[string]any "The request without its files is larger than 4 MB"
+// @Failure 422 {object} map[string]any "pdf_*: a file cannot be used"
+// @Failure 503 {object} map[string]any "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
+// @Router /v1/templates [post]
+func (h *TemplateHandler) Create(c fiber.Ctx) error {
+	req, uploads, err := readTemplate(c)
+	if err != nil {
+		return err
+	}
+
+	// Create empty template with all required fields
+	template := &models.Template{
+		ID:        cmp.Or(idempotency.ResourceID(c), uuid.New().String()),
+		Slug:      uuid.New().String(),
+		Name:      req.Name,
+		Source:    "web",                      // Required field - source of template creation
+		Settings:  &models.TemplateSettings{}, // Required field - initialize with default settings
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+
+	// Set category if provided
+	if req.Category != nil && *req.Category != "" {
+		template.Category = *req.Category
+	}
+
+	if len(uploads) > 0 {
+		return h.createFromFiles(c, template, uploads)
+	}
+
+	content := docform.Form{Version: docform.Version}
+	if err := h.templateQueries.CreateTemplate(c.Context(), authz.From(c).OrgID, template, content); err != nil {
+		log.Error().Err(err).Msg("Failed to create empty template")
+		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to create template", nil)
+	}
+
+	return h.answer(c, fiber.StatusCreated, template.ID, nil)
+}
+
+// createFromFiles stores a new template whose pages are those of the files. The ids of the stored files
+// follow from the id of the template, so a retry after a crash writes no second set of them.
+func (h *TemplateHandler) createFromFiles(c fiber.Ctx, template *models.Template, uploads []pdfimport.Upload) error {
+	orgID := authz.From(c).OrgID
+	template.Source = "pdf"
+
+	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
+	defer cancel()
+	warnings, err := h.importer.Pages(ctx, orgID, "template/"+template.ID, uploads,
+		func(tx pgx.Tx) (bool, error) {
+			return h.templateQueries.ReserveTemplate(ctx, tx, orgID, template.ID)
+		},
+		func(tx pgx.Tx, pages []docform.Page) error {
+			return h.templateQueries.InsertTemplate(ctx, orgID, tx, template, docform.Form{Version: docform.Version, Pages: pages})
+		})
+	if err != nil {
+		return importFailure(c, err)
+	}
+	return h.answer(c, fiber.StatusCreated, template.ID, warnings)
+}

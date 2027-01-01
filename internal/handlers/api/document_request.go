@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -21,12 +22,62 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-const maxDocumentFiles = 10
+const maxFiles = 10 // of one document or template
 
 // fieldTypes are the types of fields[]: the other ones need options or cells, which a field there has not.
 var fieldTypes = []string{
 	docform.TypeText, docform.TypeNumber, docform.TypeSignature, docform.TypeInitials, docform.TypeDate,
 	docform.TypeImage, docform.TypeFile, docform.TypeCheckbox, docform.TypeStamp, docform.TypePhone,
+}
+
+// documentRequest is a whole draft. signing checks it.
+type documentRequest struct {
+	TemplateID string        `json:"template_id"`
+	Form       *docform.Form `json:"form"` // instead of a template
+	Title      string        `json:"title"`
+	Message    string        `json:"message"`
+	Locale     string        `json:"locale"`
+	ExpiresAt  *time.Time    `json:"expires_at"`
+	// ReminderDays are the days after an invitation for a reminder, [] for none.
+	ReminderDays []int                 `json:"reminder_days"`
+	Signers      []signing.SignerInput `json:"signers"`
+	// What a program keeps with its document. metadata replaces what was there.
+	ExternalID string           `json:"external_id"`
+	Metadata   signing.Metadata `json:"metadata"`
+}
+
+func (r documentRequest) input() signing.CreateInput {
+	return signing.CreateInput{
+		TemplateID: r.TemplateID, Form: r.Form, Title: r.Title, Message: r.Message, Locale: r.Locale, ExpiresAt: r.ExpiresAt,
+		ReminderDays: r.ReminderDays, Signers: r.Signers, ExternalID: r.ExternalID, Metadata: r.Metadata,
+	}
+}
+
+// patchOf puts the body of a request over a draft. What the body does not name stays, null clears it,
+// and a list of signers replaces the old one.
+func patchOf(draft *signing.Document, body []byte) (signing.CreateInput, error) {
+	// The own form is not here, or a new one would be mixed with it.
+	request := documentRequest{
+		TemplateID: draft.TemplateID, Title: draft.Title, Message: draft.Message, Locale: draft.Locale, ExpiresAt: draft.ExpiresAt,
+		ReminderDays: draft.ReminderDays, ExternalID: draft.ExternalID, Metadata: draft.Metadata,
+	}
+	for _, s := range draft.Signers {
+		request.Signers = append(request.Signers, signing.SignerInput{
+			RoleID: s.RoleID, Name: s.Name, Email: s.Email, Phone: s.Phone, Delivery: s.Delivery, Position: s.Position,
+		})
+	}
+	// Version 2, because version 1 ignores null for a text and mixes new signers with the old ones.
+	if err := jsonv2.Unmarshal(body, &request); err != nil {
+		return signing.CreateInput{}, fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
+	}
+
+	switch {
+	case request.Form != nil && request.TemplateID == draft.TemplateID:
+		request.TemplateID = "" // the form takes the place of the template
+	case request.Form == nil && request.TemplateID == "":
+		request.Form = draft.Form
+	}
+	return request.input(), nil
 }
 
 type createDocumentRequest struct {
@@ -39,9 +90,7 @@ type createDocumentRequest struct {
 	Files  []requestFile  `json:"files"`  // instead of a template or a form
 	Fields []requestField `json:"fields"` // of the files
 
-	Values     map[string]any `json:"values"` // by the id or the name of a field
-	ExternalID string         `json:"external_id"`
-	Metadata   map[string]any `json:"metadata"`
+	Values map[string]any `json:"values"` // by the id or the name of a field
 
 	noDeadline bool // expires_at is null
 }
@@ -86,7 +135,7 @@ func (r createDocumentRequest) input() signing.CreateInput {
 	for _, signer := range r.Signers {
 		in.Signers = append(in.Signers, signer.SignerInput)
 	}
-	in.Values, in.ExternalID, in.Metadata = r.Values, r.ExternalID, r.Metadata
+	in.Values = r.Values
 	in.NoDeadline = r.noDeadline
 	return in
 }
@@ -102,7 +151,7 @@ func readCreate(c fiber.Ctx) (createDocumentRequest, []pdfimport.Upload, error) 
 	var uploads []pdfimport.Upload
 	var err error
 	if len(c.Request().Header.MultipartFormBoundary()) > 0 {
-		uploads, err = readCreateForm(c, &request)
+		uploads, err = readForm(c, &request, &request.Files, request.normalize)
 	} else {
 		uploads, err = readCreateJSON(c, &request)
 	}
@@ -111,9 +160,6 @@ func readCreate(c fiber.Ctx) (createDocumentRequest, []pdfimport.Upload, error) 
 		request.noDeadline = true
 	case request.ExpiresAt.IsZero():
 		request.ExpiresAt = nil
-	}
-	if err == nil && len(uploads) > maxDocumentFiles {
-		err = fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("A document has at most %d files", maxDocumentFiles))
 	}
 	return request, uploads, err
 }
@@ -126,18 +172,24 @@ func readCreateJSON(c fiber.Ctx, request *createDocumentRequest) ([]pdfimport.Up
 	if err := webutil.BindJSON(c, request, request.normalize); err != nil {
 		return nil, err
 	}
+	return contentUploads(request.Files)
+}
+
+// contentUploads are the files of files[].content_base64.
+func contentUploads(files []requestFile) ([]pdfimport.Upload, error) {
 	var uploads []pdfimport.Upload
-	for i, file := range request.Files {
+	for i, file := range files {
 		if len(file.ContentBase64) == 0 {
 			return nil, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("files[%d].content_base64 is required: a file is not taken from an address", i))
 		}
 		uploads = append(uploads, func() ([]byte, error) { return file.ContentBase64, nil })
 	}
-	return uploads, nil
+	return checkFileCount(uploads)
 }
 
-// readCreateForm reads a multipart form: the files are the parts named file, the rest is JSON in data.
-func readCreateForm(c fiber.Ctx, request *createDocumentRequest) ([]pdfimport.Upload, error) {
+// readForm reads a multipart form: the files are the parts named file, the rest is JSON in data, which is
+// read into request. files is where request keeps files[], which a form must not have.
+func readForm(c fiber.Ctx, request any, files *[]requestFile, prepare ...func()) ([]pdfimport.Upload, error) {
 	form, err := c.MultipartForm()
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
@@ -150,11 +202,13 @@ func readCreateForm(c fiber.Ctx, request *createDocumentRequest) ([]pdfimport.Up
 	if middleware.BrokenJSON(data) || json.Unmarshal(data, request) != nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "Invalid request body")
 	}
-	request.normalize()
+	for _, f := range prepare {
+		f()
+	}
 	if err := webutil.ValidateStruct(request); err != nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	if len(request.Files) > 0 {
+	if len(*files) > 0 {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "Send the files of a form as its parts named file")
 	}
 
@@ -164,6 +218,13 @@ func readCreateForm(c fiber.Ctx, request *createDocumentRequest) ([]pdfimport.Up
 	}
 	if len(uploads) == 0 {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "Send the PDF file as the form field file")
+	}
+	return checkFileCount(uploads)
+}
+
+func checkFileCount(uploads []pdfimport.Upload) ([]pdfimport.Upload, error) {
+	if len(uploads) > maxFiles {
+		return nil, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("A request has at most %d files", maxFiles))
 	}
 	return uploads, nil
 }

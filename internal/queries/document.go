@@ -14,16 +14,50 @@ type DocumentQueries struct {
 	*pgxpool.Pool
 }
 
-// DocumentRow is a document in the list.
+// DocumentFields is what every answer about a document has, in the list and alone.
+type DocumentFields struct {
+	ID         string     `json:"id"`
+	Title      string     `json:"title"`
+	Message    string     `json:"message"`
+	Locale     string     `json:"locale"`
+	Status     string     `json:"status"`
+	Sealed     bool       `json:"sealed"`      // the finished file is there
+	TemplateID *string    `json:"template_id"` // null for a document with its own form
+	ExpiresAt  *time.Time `json:"expires_at"`
+	// ReminderDays are the days after an invitation for an automatic reminder, empty for none.
+	ReminderDays []int          `json:"reminder_days"`
+	SentAt       *time.Time     `json:"sent_at"`
+	FinishedAt   *time.Time     `json:"finished_at"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	ExternalID   string         `json:"external_id"`
+	Metadata     map[string]any `json:"metadata"`
+}
+
+// SignerFields is what every answer about a signer has. A link to sign is never part of it.
+type SignerFields struct {
+	ID            string     `json:"id"`
+	RoleID        string     `json:"role_id"`
+	Position      int        `json:"position"`
+	Name          string     `json:"name"`
+	Email         string     `json:"email"`
+	Phone         string     `json:"phone"`
+	Delivery      string     `json:"delivery"`
+	State         string     `json:"state"`
+	InvitedAt     *time.Time `json:"invited_at"`
+	OpenedAt      *time.Time `json:"opened_at"`
+	SignedAt      *time.Time `json:"signed_at"`
+	DeclinedAt    *time.Time `json:"declined_at"`
+	DeclineReason string     `json:"decline_reason"`
+	IP            string     `json:"ip"` // of the last thing they did, with the place
+	Location      string     `json:"location"`
+}
+
+// DocumentRow is a document in the list, without its form.
 type DocumentRow struct {
-	ID         string           `json:"id"`
-	Title      string           `json:"title"`
-	Status     string           `json:"status"`
-	TemplateID *string          `json:"template_id"` // null for a document with its own form
-	ExpiresAt  *time.Time       `json:"expires_at"`
-	CreatedAt  time.Time        `json:"created_at"`
-	LastEvent  *LastEvent       `json:"last_event"`
-	Signers    []DocumentSigner `json:"signers"` // in the order of signing
+	DocumentFields
+	LastEvent *LastEvent       `json:"last_event"`
+	Signers   []DocumentSigner `json:"signers"` // in the order of signing
 }
 
 // LastEvent is the newest line of the journal of a document.
@@ -35,10 +69,8 @@ type LastEvent struct {
 
 // DocumentSigner is a signer in the list of documents.
 type DocumentSigner struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	State string `json:"state"`
-	IsMe  bool   `json:"is_me"`
+	SignerFields
+	IsMe bool `json:"is_me"`
 }
 
 // DocumentCounts is how many documents each group of the organization has.
@@ -66,12 +98,16 @@ const (
 
 var documentGroups = map[string]string{"": "true", "mine": mineSQL, "others": othersSQL, "draft": draftSQL, "archive": archiveSQL}
 
-// DocumentFilter chooses the documents of a list. An empty Group has all of them, an empty Search too.
+// DocumentFilter chooses the documents of a list. Every empty field leaves all of them in.
 type DocumentFilter struct {
-	Group  string // mine, others, draft or archive
-	Search string // a part of the title, or of the name or the address of a signer
-	After  Cursor
-	Limit  int
+	Group        string // mine, others, draft or archive
+	Search       string // a part of the title, or of the name or the address of a signer
+	Status       string
+	ExternalID   string // the whole text
+	TemplateID   string // a UUID
+	CreatedAfter *time.Time
+	After        Cursor
+	Limit        int
 }
 
 // IsDocumentGroup tells whether a list can be asked for this group.
@@ -84,26 +120,36 @@ func IsDocumentGroup(name string) bool {
 func (q *DocumentQueries) Documents(ctx context.Context, orgID, userID string, f DocumentFilter) ([]DocumentRow, string, error) {
 	// The page is cut before the signers and the events are read, or a large organization waits for all of them.
 	// strpos and not LIKE, where %, _ and \ of the user have a meaning of their own.
+	// ponytail: external_id is looked up among the documents of the organization. A partial index on
+	// (organization_id, external_id) if one has hundreds of thousands.
 	rows, err := q.Query(ctx, `
 		WITH page AS (
-			SELECT d.id, d.title, d.status, d.template_id, d.expires_at, d.created_at
+			SELECT d.id, d.title, d.message, d.locale, d.status, d.file_id, d.template_id, d.expires_at, d.reminder_days,
+				d.sent_at, d.finished_at, d.created_at, d.updated_at, d.external_id, d.metadata
 			FROM document d
 			WHERE d.organization_id = $1 AND `+documentGroups[f.Group]+`
 				AND (strpos(lower(d.title), lower($3)) > 0 OR EXISTS (
 					SELECT 1 FROM signer s
 					WHERE s.document_id = d.id AND (strpos(lower(s.name), lower($3)) > 0 OR strpos(lower(s.email), lower($3)) > 0)))
 				AND d.created_at <= $4 AND (d.created_at < $4 OR d.id > $5)
+				AND ($7::text = '' OR d.status = $7) AND ($8::text = '' OR d.external_id = $8)
+				AND ($9::text = '' OR d.template_id = NULLIF($9, '')::uuid) AND ($10::timestamptz IS NULL OR d.created_at > $10)
 			ORDER BY d.created_at DESC, d.id
 			LIMIT $6
 		)
-		SELECT page.id::text, page.title, page.status, page.template_id::text, page.expires_at, page.created_at,
+		SELECT page.id::text, page.title, page.message, page.locale, page.status, page.file_id IS NOT NULL, page.template_id::text,
+			page.expires_at, page.reminder_days, page.sent_at, page.finished_at, page.created_at, page.updated_at,
+			page.external_id, page.metadata,
 			(SELECT json_build_object('type', e.type, 'at', e.at, 'signer_id', e.signer_id)
 			 FROM document_event e WHERE e.document_id = page.id ORDER BY e.seq DESC LIMIT 1),
-			(SELECT coalesce(json_agg(json_build_object('id', s.id, 'name', s.name, 'state', s.status, 'is_me', coalesce(`+isUserSQL+`, false))
+			(SELECT coalesce(json_agg(json_build_object('id', s.id, 'role_id', s.role_id, 'position', s.position, 'name', s.name,
+				'email', s.email, 'phone', s.phone, 'delivery', s.delivery, 'state', s.status, 'invited_at', s.invited_at,
+				'opened_at', s.opened_at, 'signed_at', s.signed_at, 'declined_at', s.declined_at,
+				'decline_reason', s.decline_reason, 'ip', s.ip, 'location', s.location, 'is_me', coalesce(`+isUserSQL+`, false))
 			 ORDER BY s.position, s.role_id), '[]') FROM signer s WHERE s.document_id = page.id)
 		FROM page
 		ORDER BY page.created_at DESC, page.id
-	`, orgID, userID, f.Search, f.After.At, f.After.ID, f.Limit+1)
+	`, orgID, userID, f.Search, f.After.At, f.After.ID, f.Limit+1, f.Status, f.ExternalID, f.TemplateID, f.CreatedAfter)
 	if err != nil {
 		return nil, "", err
 	}
