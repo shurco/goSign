@@ -42,7 +42,7 @@ func (s *Service) SendRow(ctx context.Context, p jobs.BatchRow, last bool) error
 	// The time of the job can be what has run out.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failTimeout)
 	defer cancel()
-	failure := queries.NewBatchQueries(s.pool).FinishRow(ctx, p.BatchID, p.Row, queries.RowFailed,
+	failure := queries.NewBatchQueries(s.pool).FinishRow(ctx, p.OrgID, p.BatchID, p.Row, queries.RowFailed,
 		[]queries.RowError{{Code: codeSendFailed, Message: message}})
 	if failure != nil {
 		return errors.Join(err, failure)
@@ -63,7 +63,7 @@ func (s *Service) sendRow(ctx context.Context, tx pgx.Tx, p jobs.BatchRow) error
 	if err != nil || state != queries.BatchRunning {
 		return err
 	}
-	row, err := q.LockRow(ctx, p.BatchID, p.Row)
+	row, err := q.LockRow(ctx, p.OrgID, p.BatchID, p.Row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -95,7 +95,7 @@ func (s *Service) sendRow(ctx context.Context, tx pgx.Tx, p jobs.BatchRow) error
 			return err
 		}
 	}
-	return q.FinishRow(ctx, p.BatchID, p.Row, queries.RowSent, nil)
+	return q.FinishRow(ctx, p.OrgID, p.BatchID, p.Row, queries.RowSent, nil)
 }
 
 // sender is whoever has started the batch, with the rights of now: a member who has left, and a key that

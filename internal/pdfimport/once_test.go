@@ -30,6 +30,7 @@ func TestImport_PagesOfOneKey(t *testing.T) {
 		return nil
 	}
 
+	b.exec(`DELETE FROM file`) // the counts below are of this import, without the rows of the fixtures
 	if err := run(free, keep); err != nil {
 		t.Fatal(err)
 	}

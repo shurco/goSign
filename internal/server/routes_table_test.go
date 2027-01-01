@@ -186,6 +186,7 @@ var refusedByEnvironment = map[string]string{
 var publicRoutes = map[string]string{
 	"GET /health":          "monitoring has no account",
 	"GET /v1/openapi.json": "the description of the API has nothing of an organization",
+	"USE /embed":           "the limit of requests of the signing page, which the web app answers",
 
 	"POST /v1/auth/signup":               "there is no account yet",
 	"POST /v1/auth/signin":               "the password is the proof",

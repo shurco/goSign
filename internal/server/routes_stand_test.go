@@ -43,7 +43,7 @@ SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, tr
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
 WHERE u.email = 'user1@gosign.local';
-INSERT INTO organization (id, name) VALUES ('{organization}', 'Organization {mark}');
+INSERT INTO organization (id, name, settings) VALUES ('{organization}', 'Organization {mark}', '{"embed_origins": ["https://{mark}.example"]}');
 INSERT INTO organization_member (organization_id, user_id, role) VALUES
 	('{organization}', '{viewer}', 'viewer'), ('{organization}', '{member}', 'member'), ('{organization}', '{admin}', 'admin'),
 	('{organization}', '{owner}', 'owner'), ('{organization}', '{server}', 'viewer');

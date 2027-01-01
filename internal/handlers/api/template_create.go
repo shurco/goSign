@@ -102,7 +102,7 @@ func (h *TemplateHandler) createFromFiles(c fiber.Ctx, template *models.Template
 	defer cancel()
 	warnings, err := h.importer.Pages(ctx, orgID, "template/"+template.ID, uploads,
 		func(tx pgx.Tx) (bool, error) {
-			return h.templateQueries.ReserveTemplate(ctx, tx, orgID, template.ID)
+			return h.templateQueries.ReserveTemplate(ctx, orgID, tx, template.ID)
 		},
 		func(tx pgx.Tx, pages []docform.Page) error {
 			return h.templateQueries.InsertTemplate(ctx, orgID, tx, template, docform.Form{Version: docform.Version, Pages: pages})

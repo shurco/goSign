@@ -137,12 +137,12 @@ func (q *BatchQueries) Batches(ctx context.Context, orgID string, after Cursor, 
 }
 
 // Insert stores a batch with its rows. It stores nothing if the id is taken. Use it in a transaction.
-func (q *BatchQueries) Insert(ctx context.Context, b Batch, createdBy string, rows []BatchRow) error {
+func (q *BatchQueries) Insert(ctx context.Context, orgID string, b Batch, createdBy string, rows []BatchRow) error {
 	tag, err := q.q.Exec(ctx, `
 		INSERT INTO batch (id, organization_id, template_id, created_by, file_name, delimiter, columns, total)
 		VALUES ($1, $2, $3, NULLIF($4, '')::uuid, $5, $6, $7, $8)
 		ON CONFLICT (id) DO NOTHING
-	`, b.ID, b.OrganizationID, b.TemplateID, createdBy, b.FileName, b.Delimiter, b.Columns, b.Total)
+	`, b.ID, orgID, b.TemplateID, createdBy, b.FileName, b.Delimiter, b.Columns, b.Total)
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
@@ -188,10 +188,10 @@ func (q *BatchQueries) Rows(ctx context.Context, orgID, batchID, state string, a
 
 // SaveCheck stores how the columns are used and what has come out of the check of the rows. The caller
 // holds the lock of the batch.
-func (q *BatchQueries) SaveCheck(ctx context.Context, b Batch, rows []BatchRow) error {
+func (q *BatchQueries) SaveCheck(ctx context.Context, orgID string, b Batch, rows []BatchRow) error {
 	_, err := q.q.Exec(ctx, `
-		UPDATE batch SET mapping = $2, options = $3, form = $4, state = 'checked' WHERE id = $1
-	`, b.ID, b.Mapping, b.Options, b.Form)
+		UPDATE batch SET mapping = $3, options = $4, form = $5, state = 'checked' WHERE id = $1 AND organization_id = $2
+	`, b.ID, orgID, b.Mapping, b.Options, b.Form)
 	if err != nil {
 		return err
 	}
@@ -206,27 +206,29 @@ func (q *BatchQueries) SaveCheck(ctx context.Context, b Batch, rows []BatchRow) 
 	}
 	_, err = q.q.Exec(ctx, `
 		UPDATE batch_row r SET state = c.state, errors = c.errors
-		FROM jsonb_to_recordset($2::jsonb) c (no int, state text, errors jsonb)
+		FROM jsonb_to_recordset($3::jsonb) c (no int, state text, errors jsonb)
 		WHERE r.batch_id = $1 AND r.row_no = c.no
-	`, b.ID, list)
+		  AND EXISTS (SELECT 1 FROM batch WHERE id = $1 AND organization_id = $2)
+	`, b.ID, orgID, list)
 	return err
 }
 
 // Cancel stops a batch: the rows that have not gone are cancelled. The caller holds the lock of the batch.
-func (q *BatchQueries) Cancel(ctx context.Context, batchID string) error {
-	if _, err := q.q.Exec(ctx, `UPDATE batch SET state = 'cancelled', ended_at = now() WHERE id = $1`, batchID); err != nil {
+func (q *BatchQueries) Cancel(ctx context.Context, orgID, batchID string) error {
+	if err := changeOne(ctx, q.q, `UPDATE batch SET state = 'cancelled', ended_at = now() WHERE id = $1 AND organization_id = $2`, batchID, orgID); err != nil {
 		return err
 	}
 	_, err := q.q.Exec(ctx, `UPDATE batch_row SET state = 'cancelled' WHERE batch_id = $1 AND state IN ('new', 'ready')`, batchID)
 	return err
 }
 
-// LockRow returns a row and holds it until the end of the transaction. The caller has checked that the
-// batch is of the organization.
-func (q *BatchQueries) LockRow(ctx context.Context, batchID string, rowNo int) (BatchRow, error) {
+// LockRow returns a row of a batch of the organization and holds it until the end of the transaction.
+func (q *BatchQueries) LockRow(ctx context.Context, orgID, batchID string, rowNo int) (BatchRow, error) {
 	rows, err := q.q.Query(ctx, `
-		SELECT row_no, data, state, document_id::text, errors FROM batch_row WHERE batch_id = $1 AND row_no = $2 FOR UPDATE
-	`, batchID, rowNo)
+		SELECT r.row_no, r.data, r.state, r.document_id::text, r.errors
+		FROM batch_row r JOIN batch b ON b.id = r.batch_id
+		WHERE r.batch_id = $1 AND r.row_no = $2 AND b.organization_id = $3 FOR UPDATE OF r
+	`, batchID, rowNo, orgID)
 	if err != nil {
 		return BatchRow{}, err
 	}
@@ -234,9 +236,10 @@ func (q *BatchQueries) LockRow(ctx context.Context, batchID string, rowNo int) (
 }
 
 // FinishRow ends a ready row as sent or failed. A row in another state stays.
-func (q *BatchQueries) FinishRow(ctx context.Context, batchID string, rowNo int, state string, problems []RowError) error {
+func (q *BatchQueries) FinishRow(ctx context.Context, orgID, batchID string, rowNo int, state string, problems []RowError) error {
 	_, err := q.q.Exec(ctx, `
 		UPDATE batch_row SET state = $3, errors = $4 WHERE batch_id = $1 AND row_no = $2 AND state = 'ready'
-	`, batchID, rowNo, state, append([]RowError{}, problems...))
+		  AND EXISTS (SELECT 1 FROM batch WHERE id = $1 AND organization_id = $5)
+	`, batchID, rowNo, state, append([]RowError{}, problems...), orgID)
 	return err
 }
