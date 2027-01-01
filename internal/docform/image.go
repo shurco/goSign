@@ -7,6 +7,8 @@ import (
 	_ "image/jpeg" // for image.Decode
 	_ "image/png"
 	"strings"
+
+	"github.com/shurco/gosign/pkg/pdf/picture"
 )
 
 const (
@@ -49,6 +51,9 @@ func checkImage(url string, budget *int64) string {
 	}
 	if *budget -= pixels; *budget < 0 {
 		return "The images have too many pixels together"
+	}
+	if picture.TooManyScans(raw) { // before the decoder, which has no limit
+		return msgImageBroken
 	}
 	if _, _, err := image.Decode(bytes.NewReader(raw)); err != nil {
 		return msgImageBroken

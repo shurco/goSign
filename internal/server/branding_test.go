@@ -98,6 +98,8 @@ func TestBrand_Values(t *testing.T) {
 		"color with CSS":        `{"branding":{"color":"#abcdef;}"}}`,
 		"line in the name":      `{"branding":{"name":"A\r\nBcc: x@example.com"}}`,
 		"line in the sender":    `{"branding":{"sender_name":"A\nB"}}`,
+		"disguised name":        `{"branding":{"name":"Acme \u202etxt"}}`,
+		"disguised sender":      `{"branding":{"sender_name":"\u2066Acme"}}`,
 		"line in the address":   `{"branding":{"reply_to":"a@example.com\nBcc: x@example.com"}}`,
 		"address with a name":   `{"branding":{"reply_to":"Ann <ann@example.com>"}}`,
 		"zero byte":             `{"branding":{"email_footer":"a\u0000"}}`,

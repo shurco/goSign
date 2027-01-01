@@ -6,11 +6,15 @@ import (
 	"errors"
 	"hash/crc32"
 	"image"
+	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"math/rand/v2"
 	"runtime"
 	"testing"
+
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
 func encoded(t *testing.T, format string, width, height int) []byte {
@@ -110,6 +114,43 @@ func TestLogo_HugeDimensionsRejected(t *testing.T) {
 		}
 		if took := after.TotalAlloc - before.TotalAlloc; took > 1<<20 {
 			t.Errorf("%s: %d bytes of memory, the pixels were read", name, took)
+		}
+	}
+}
+
+func TestLogo_ManyScansRejected(t *testing.T) {
+	if _, err := Logo(testpdf.ScannedJPEG(t, 1000)); !errors.Is(err, ErrLogo) {
+		t.Errorf("%v, want ErrLogo", err)
+	}
+}
+
+// A file with one byte for a pixel is written with four, and then it is too large for a logo.
+func TestLogo_LargeResultRejected(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 0))
+	colors := make(color.Palette, 256)
+	for i := range colors {
+		colors[i] = color.NRGBA{R: byte(random.Uint32()), G: byte(random.Uint32()), B: byte(random.Uint32()), A: 255}
+	}
+	img := image.NewPaletted(image.Rect(0, 0, 2000, 400), colors)
+	for i := range img.Pix {
+		img.Pix[i] = byte(random.Uint32())
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil || out.Len() > MaxLogoBytes {
+		t.Fatalf("the file has %d bytes, %v, want one that may be uploaded", out.Len(), err)
+	}
+	if _, err := Logo(out.Bytes()); !errors.Is(err, ErrLogo) {
+		t.Errorf("%v, want ErrLogo", err)
+	}
+}
+
+func TestUnsafeName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"Acme": false, "شرکت\u200cها": false, "क्\u200dष": false,
+		"a\nb": true, "Acme \u202etxt.exe": true, "a\u2066b": true, "a\u200fb": true,
+	} {
+		if got := UnsafeName(name); got != want {
+			t.Errorf("%q: %t, want %t", name, got, want)
 		}
 	}
 }
