@@ -73,6 +73,14 @@ export const STATUSES: Record<string, Source> = {
         ? { mark: "ok", text: t("embed.status", { count: origins.length }) }
         : { mark: "off", text: t("embed.statusNone") }
   },
+  exports: {
+    path: "/exports",
+    list: true,
+    read: ({ items }) => {
+      const count = items.filter((item: { state: string }) => item.state === "ready").length;
+      return count ? { mark: "ok", text: t("exports.status", { count }) } : status("off", "none");
+    }
+  },
   smtp: {
     path: SERVER,
     read: ({ email }) =>

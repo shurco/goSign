@@ -312,7 +312,8 @@
       "smtp": "Mail, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Storage",
-      "geolocation": "Geolocation"
+      "geolocation": "Geolocation",
+      "exports": "Export"
     },
     "noAccess": "No access",
     "noAccessText": "Your role does not open this section.",
@@ -1729,6 +1730,61 @@
       "ended": "30 days after the sending ended, the data of the rows was erased: names, addresses, values and errors. The counts and the documents stay.",
       "unstarted": "This list was not sent within 30 days, so the data of its rows was erased. To send it, upload the file again.",
       "upload": "Upload a file"
+    }
+  },
+  "exports": {
+    "intro": "All documents in one ZIP file. It stays with you also if you leave goSign.",
+    "from": "From date",
+    "to": "To date",
+    "datesHint": "By the day a document was created. An empty date is no limit.",
+    "which": "Which documents",
+    "states": {
+      "completed": "Signed by all",
+      "sent": "Sent",
+      "declined": "Declined",
+      "expired": "Expired",
+      "voided": "Voided",
+      "draft": "Draft"
+    },
+    "allDocuments": "all documents",
+    "build": "Build archive",
+    "refused": {
+      "export_in_progress": "One archive is built at a time. Wait until this one is done.",
+      "export_limit": "Three archives are ready already. Delete one, or wait until one expires."
+    },
+    "badDate": "Enter the whole date.",
+    "endsBeforeStart": "This date is before the first one.",
+    "chooseState": "Choose at least one state of documents.",
+    "list": "Exports",
+    "none": "No exports yet.",
+    "since": "From {date}",
+    "until": "Until {date}",
+    "allTime": "All time",
+    "ready": "{documents} · {size} · download until {date}",
+    "documents": {
+      "one": "{count} document",
+      "other": "{count} documents"
+    },
+    "expired": "Expired on {date}. An archive is kept for 7 days.",
+    "failed": {
+      "storage": "Not built: the file storage does not answer.",
+      "file_damaged": "Not built: a file that belongs to the archive is missing or damaged.",
+      "other": "Not built: something went wrong."
+    },
+    "collected": "Documents collected: {done} of {total}",
+    "waiting": "Waiting to start.",
+    "email": "We will email you when it is ready.",
+    "download": "Download",
+    "rebuild": "Build again",
+    "gone": "This archive is not there any more.",
+    "deleteTitle": "Delete the export?",
+    "deleteText": "The documents stay, and the archive can be built again.",
+    "insideTitle": "What is inside",
+    "insideText": "A document that not everybody has signed has its pages in place of signed.pdf.",
+    "check": "You can check the archive without goSign: README.txt has the commands for sha256sum and pdfsig.",
+    "status": {
+      "one": "{count} archive ready",
+      "other": "{count} archives ready"
     }
   }
 }

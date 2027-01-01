@@ -312,7 +312,8 @@
       "smtp": "E-Mail-Versand, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Speicher",
-      "geolocation": "Geolokalisierung"
+      "geolocation": "Geolokalisierung",
+      "exports": "Export"
     },
     "noAccess": "Kein Zugriff",
     "noAccessText": "Ihre Rolle öffnet diesen Bereich nicht.",
@@ -1729,6 +1730,61 @@
       "ended": "30 Tage nach dem Ende des Versands wurden die Daten der Zeilen gelöscht: Namen, Adressen, Werte und Fehler. Die Zahlen und die Dokumente bleiben.",
       "unstarted": "Diese Liste wurde 30 Tage lang nicht versendet, deshalb wurden die Daten ihrer Zeilen gelöscht. Laden Sie die Datei erneut hoch, um sie zu versenden.",
       "upload": "Datei hochladen"
+    }
+  },
+  "exports": {
+    "intro": "Alle Dokumente in einer ZIP-Datei. Sie bleibt bei Ihnen, auch wenn Sie goSign verlassen.",
+    "from": "Ab Datum",
+    "to": "Bis Datum",
+    "datesHint": "Nach dem Tag, an dem ein Dokument erstellt wurde. Ein leeres Datum begrenzt nicht.",
+    "which": "Welche Dokumente",
+    "states": {
+      "completed": "Von allen unterschrieben",
+      "sent": "Gesendet",
+      "declined": "Abgelehnt",
+      "expired": "Abgelaufen",
+      "voided": "Zurückgezogen",
+      "draft": "Entwurf"
+    },
+    "allDocuments": "alle Dokumente",
+    "build": "Archiv erstellen",
+    "refused": {
+      "export_in_progress": "Es wird immer nur ein Archiv erstellt. Warten Sie, bis dieses fertig ist.",
+      "export_limit": "Es liegen schon drei Archive bereit. Löschen Sie eines oder warten Sie, bis eines abläuft."
+    },
+    "badDate": "Geben Sie das ganze Datum ein.",
+    "endsBeforeStart": "Dieses Datum liegt vor dem ersten.",
+    "chooseState": "Wählen Sie mindestens einen Status.",
+    "list": "Exporte",
+    "none": "Noch keine Exporte.",
+    "since": "Ab {date}",
+    "until": "Bis {date}",
+    "allTime": "Gesamter Zeitraum",
+    "ready": "{documents} · {size} · herunterladen bis {date}",
+    "documents": {
+      "one": "{count} Dokument",
+      "other": "{count} Dokumente"
+    },
+    "expired": "Abgelaufen am {date}. Ein Archiv wird 7 Tage aufbewahrt.",
+    "failed": {
+      "storage": "Nicht erstellt: Der Dateispeicher antwortet nicht.",
+      "file_damaged": "Nicht erstellt: Eine Datei des Archivs fehlt oder ist beschädigt.",
+      "other": "Nicht erstellt: Etwas ist schiefgegangen."
+    },
+    "collected": "Gesammelte Dokumente: {done} von {total}",
+    "waiting": "Wartet auf den Start.",
+    "email": "Wir schreiben Ihnen eine E-Mail, wenn es fertig ist.",
+    "download": "Herunterladen",
+    "rebuild": "Erneut erstellen",
+    "gone": "Dieses Archiv gibt es nicht mehr.",
+    "deleteTitle": "Export löschen?",
+    "deleteText": "Die Dokumente bleiben, und das Archiv kann erneut erstellt werden.",
+    "insideTitle": "Was enthalten ist",
+    "insideText": "Ein Dokument, das nicht alle unterschrieben haben, enthält seine Seiten statt signed.pdf.",
+    "check": "Sie können das Archiv ohne goSign prüfen: README.txt enthält die Befehle für sha256sum und pdfsig.",
+    "status": {
+      "one": "{count} Archiv bereit",
+      "other": "{count} Archive bereit"
     }
   }
 }
