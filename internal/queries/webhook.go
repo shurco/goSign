@@ -117,7 +117,8 @@ func (q *WebhookQueries) CreateWebhook(ctx context.Context, orgID string, webhoo
 
 // UpdateWebhook changes a webhook of the organization and fills the model with the stored row,
 // pgx.ErrNoRows if the organization has no such webhook. An empty secret keeps the stored one.
-// To enable a disabled webhook also resets its failure counter and why it was disabled.
+// To enable a disabled webhook also resets its failure counter and why it was disabled. A new secret
+// also ends the time of the one before a rotation.
 func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID string, webhook *models.Webhook) error {
 	eventsJSON, err := json.Marshal(webhook.Events)
 	if err != nil {
@@ -131,6 +132,7 @@ func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID string, webhoo
 	stored, err := scanWebhook(q.db.QueryRow(ctx, `
 		UPDATE webhook
 		SET url = $3, events = $4::jsonb, secret = COALESCE(NULLIF($5, ''), secret), enabled = $6, updated_at = NOW(),
+		    previous_secret = CASE WHEN $5 = '' THEN previous_secret ELSE '' END,
 		    failure_count = CASE WHEN $6 AND NOT enabled THEN 0 ELSE failure_count END,
 		    disabled_reason = CASE WHEN $6 THEN '' ELSE disabled_reason END
 		WHERE id = $1 AND organization_id = $2
@@ -141,6 +143,25 @@ func (q *WebhookQueries) UpdateWebhook(ctx context.Context, orgID string, webhoo
 	}
 	*webhook = *stored
 	return nil
+}
+
+// RotateSecret gives a webhook of the organization a new secret and keeps the one before for a day:
+// until then both sign the deliveries. It returns the webhook and the end of that day, nil if there
+// was no secret before. It gives pgx.ErrNoRows if the organization has no such webhook.
+func (q *WebhookQueries) RotateSecret(ctx context.Context, orgID, id, secret string) (*models.Webhook, *time.Time, error) {
+	sealed, err := sealSecret(secret)
+	if err != nil {
+		return nil, nil, fmt.Errorf("queries: rotate the secret: %w", err)
+	}
+	var until *time.Time
+	webhook, err := scanWebhook(q.db.QueryRow(ctx, `
+		UPDATE webhook
+		SET previous_secret = secret, previous_secret_until = CASE WHEN secret <> '' THEN NOW() + interval '24 hours' END,
+		    secret = $3, updated_at = NOW()
+		WHERE id = $1 AND organization_id = $2
+		RETURNING `+webhookColumns+`, previous_secret_until
+	`, id, orgID, sealed), &until)
+	return webhook, until, err
 }
 
 // DeleteWebhook removes a webhook, pgx.ErrNoRows if the organization has no such webhook.
@@ -166,20 +187,23 @@ func (q *WebhookQueries) EnabledWebhooksForEvent(ctx context.Context, orgID, eve
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// WebhookForDelivery returns a webhook with its secret, as no other query does. It gives
+// WebhookForDelivery returns a webhook with its secrets, as no other query does. It gives
 // pgx.ErrNoRows if the webhook is deleted or disabled or its organization is archived, and
 // ErrSecretUnreadable.
 func (q *WebhookQueries) WebhookForDelivery(ctx context.Context, orgID, id string) (*models.Webhook, error) {
-	var stored string
+	var stored, previous string
 	webhook, err := scanWebhook(q.db.QueryRow(ctx, `
-		SELECT `+webhookColumns+`, secret
+		SELECT `+webhookColumns+`, secret, CASE WHEN previous_secret_until > NOW() THEN previous_secret ELSE '' END
 		FROM webhook
 		WHERE id = $1 AND organization_id = $2 AND `+openWebhookSQL+`
-	`, id, orgID), &stored)
+	`, id, orgID), &stored, &previous)
 	if err != nil {
 		return nil, err
 	}
 	webhook.Secret, err = openSecret("webhook", webhook.ID, stored)
+	// A secret before that cannot be read does not stop the deliveries: a rotation is the way out of
+	// an unreadable secret.
+	webhook.PreviousSecret, _ = openSecret("webhook", webhook.ID, previous)
 	return webhook, err
 }
 

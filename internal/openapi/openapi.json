@@ -552,6 +552,25 @@
         },
         "type": "object"
       },
+      "api.replayAnswer": {
+        "properties": {
+          "replayed": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.replayRequest": {
+        "properties": {
+          "since": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "since"
+        ],
+        "type": "object"
+      },
       "api.requestField": {
         "properties": {
           "h": {
@@ -589,6 +608,57 @@
         "properties": {
           "content_base64": {
             "format": "base64",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.rotatedWebhook": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "disabled_reason": {
+            "description": "\"gone\" or \"failing\" if the server has switched it off",
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "description": "[\"document.created\", \"document.completed\", etc.]",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "failure_count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_triggered_at": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "previous_until": {
+            "description": "until then the secret before signs too",
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "secret_set": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "url": {
             "type": "string"
           }
         },
@@ -671,6 +741,14 @@
           "revision": {
             "description": "of the template that the change was made from",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.testAnswer": {
+        "properties": {
+          "delivery_id": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -1111,6 +1189,70 @@
           "ConditionIsEmpty",
           "ConditionIsNotEmpty"
         ]
+      },
+      "models.DeliveryAttempt": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "response": {
+            "description": "the start of the answer",
+            "type": "string"
+          },
+          "response_not_kept": {
+            "description": "ResponseNotKept is true if the receiver answered and the log does not keep what it said, because\nthe server may send webhooks into its internal network.",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "the code of the answer, 0 without one",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "models.DeliverySummary": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "document_id": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "status": {
+            "description": "the code of the last answer, 0 without one",
+            "type": "integer"
+          },
+          "tried": {
+            "description": "the log has a try, of this round or of one before",
+            "type": "boolean"
+          },
+          "tries": {
+            "description": "in this round",
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "models.DocMetadata": {
         "properties": {
@@ -1621,6 +1763,54 @@
         },
         "type": "object"
       },
+      "models.WebhookDelivery": {
+        "properties": {
+          "attempts": {
+            "description": "the last ones, the newest at the end",
+            "items": {
+              "$ref": "#/components/schemas/models.DeliveryAttempt"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "delivered_at": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "payload": {
+            "description": "the body, as it is sent",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "tries": {
+            "description": "in this round",
+            "type": "integer"
+          },
+          "webhook_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "queries.DocumentCounts": {
         "properties": {
           "archive": {
@@ -1890,6 +2080,21 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/api.signerAnswer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webutil.List-models_DeliverySummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/models.DeliverySummary"
             },
             "type": "array",
             "uniqueItems": false
@@ -3797,6 +4002,447 @@
           }
         },
         "summary": "Update webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/settings/webhooks/{id}/deliveries": {
+      "get": {
+        "description": "Returns what was sent to the webhook in the last 30 days, the newest first. next_cursor is empty at the end of the list.",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of deliveries, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/webutil.List-models_DeliverySummary"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "List webhook deliveries",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/settings/webhooks/{id}/deliveries/{delivery_id}": {
+      "get": {
+        "description": "Returns the body that was sent and the last ten tries, with the first 1 KB of each answer. The answers are not kept if the server may send webhooks into its internal network",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Delivery ID",
+            "in": "path",
+            "name": "delivery_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/models.WebhookDelivery"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get webhook delivery",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/settings/webhooks/{id}/deliveries/{delivery_id}/replay": {
+      "post": {
+        "description": "Sends a delivery again with the same header webhook-id: a delivered or failed one in another round of tries, a waiting one at once. 409 webhook_disabled if the webhook is switched off",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Delivery ID",
+            "in": "path",
+            "name": "delivery_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Replay webhook delivery",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/settings/webhooks/{id}/replay": {
+      "post": {
+        "description": "Sends again every failed delivery of an event from since on. 409 webhook_disabled if the webhook is switched off",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.replayRequest",
+                "description": "From when, RFC 3339",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "From when, RFC 3339",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.replayAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Replay failed webhook deliveries",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/settings/webhooks/{id}/rotate-secret": {
+      "post": {
+        "description": "Makes a new secret and returns it this once. For 24 hours every delivery has two signatures, of the new secret and of the one before",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.rotatedWebhook"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Rotate webhook secret",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/settings/webhooks/{id}/test": {
+      "post": {
+        "description": "Sends the event ping to the webhook. The delivery of the answer shows what came of it. 409 webhook_disabled if the webhook is switched off",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.testAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Test webhook",
         "tags": [
           "Webhooks"
         ]

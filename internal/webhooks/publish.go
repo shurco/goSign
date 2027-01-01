@@ -46,26 +46,36 @@ func Publish(ctx context.Context, pool *pgxpool.Pool, e jobs.WebhookEvent) error
 	}
 	data := map[string]any{"seq": e.Seq}
 	maps.Copy(data, e.Data)
-	return add(ctx, pool, e.OrgID, hooks, body{ID: e.EventID, Type: e.Type, Timestamp: e.OccurredAt, Data: data})
+	_, err = add(ctx, pool, e.OrgID, hooks, body{ID: e.EventID, Type: e.Type, Timestamp: e.OccurredAt, Data: data})
+	return err
 }
 
-// Ping sends a test event to one webhook. It gives pgx.ErrNoRows if the organization has no such
-// webhook.
-func Ping(ctx context.Context, pool *pgxpool.Pool, orgID, webhookID string) error {
-	if _, err := queries.NewWebhookQueries(pool).GetWebhook(ctx, orgID, webhookID); err != nil {
-		return err
+// Ping sends a test event to one webhook and returns the id of its delivery. It gives pgx.ErrNoRows
+// if the organization has no such webhook, and ErrDisabled.
+func Ping(ctx context.Context, pool *pgxpool.Pool, orgID, webhookID string) (string, error) {
+	if err := enabled(ctx, pool, orgID, webhookID); err != nil {
+		return "", err
 	}
 	event := body{ID: "ping_" + rand.Text(), Type: eventPing, Timestamp: time.Now(), Data: map[string]any{}}
-	return add(ctx, pool, orgID, []string{webhookID}, event)
+	ids, err := add(ctx, pool, orgID, []string{webhookID}, event)
+	if err != nil {
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", pgx.ErrNoRows // deleted just now
+	}
+	return ids[0], nil
 }
 
-// add stores the deliveries and their first tries, all or none.
-func add(ctx context.Context, pool *pgxpool.Pool, orgID string, hooks []string, event body) error {
+// add stores the deliveries and their first tries, all or none, and returns the ids of the new ones.
+func add(ctx context.Context, pool *pgxpool.Pool, orgID string, hooks []string, event body) ([]string, error) {
 	payload, err := json.Marshal(event)
 	if err != nil {
-		return jobs.Permanent(err)
+		return nil, jobs.Permanent(err)
 	}
-	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+	var ids []string
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		ids = nil
 		q := queries.NewWebhookQueries(tx)
 		for _, webhookID := range hooks {
 			id, err := q.AddDelivery(ctx, orgID, webhookID, event.ID, event.Type, string(payload))
@@ -75,13 +85,20 @@ func add(ctx context.Context, pool *pgxpool.Pool, orgID string, hooks []string, 
 			if err != nil {
 				return err
 			}
-			try := jobs.WebhookDelivery{OrgID: orgID, DeliveryID: id, Try: 1}
-			if err := jobs.Enqueue(ctx, tx, jobs.KindWebhookDeliver, try, time.Time{}); err != nil {
+			if err := enqueueTry(ctx, tx, orgID, id, 1); err != nil {
 				return err
 			}
+			ids = append(ids, id)
 		}
 		return nil
 	})
+	return ids, err
+}
+
+// enqueueTry adds the job of a try that is due now.
+func enqueueTry(ctx context.Context, tx pgx.Tx, orgID, deliveryID string, number int) error {
+	try := jobs.WebhookDelivery{OrgID: orgID, DeliveryID: deliveryID, Try: number}
+	return jobs.Enqueue(ctx, tx, jobs.KindWebhookDeliver, try, time.Time{})
 }
 
 // Purge forgets the deliveries that are older than the log.

@@ -33,10 +33,11 @@ func TestPublish_Body(t *testing.T) {
 
 func TestPing(t *testing.T) {
 	b := newBench(t)
-	if err := Ping(t.Context(), b.pool, testutil.User2.OrganizationID, b.hook); !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := Ping(t.Context(), b.pool, testutil.User2.OrganizationID, b.hook); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("ping of a foreign organization: %v, want no rows", err)
 	}
-	if err := Ping(t.Context(), b.pool, b.org, b.hook); err != nil {
+	id, err := Ping(t.Context(), b.pool, b.org, b.hook)
+	if err != nil {
 		t.Fatal(err)
 	}
 	var p jobs.WebhookDelivery
@@ -44,8 +45,22 @@ func TestPing(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.try(p)
+	if p.DeliveryID != id {
+		t.Errorf("ping returned %s, its job has %s", id, p.DeliveryID)
+	}
 	if len(b.got) != 1 || !strings.HasPrefix(b.got[0], "ping_") || !strings.Contains(b.got[0], `"type":"ping"`) {
 		t.Errorf("requests = %q, want one ping", b.got)
+	}
+}
+
+func TestPing_Disabled(t *testing.T) {
+	b := newBench(t)
+	b.exec(`UPDATE webhook SET enabled = false`)
+	if _, err := Ping(t.Context(), b.pool, b.org, b.hook); !errors.Is(err, ErrDisabled) {
+		t.Errorf("ping of a webhook that is off: %v, want ErrDisabled", err)
+	}
+	if n := b.count(`SELECT count(*) FROM webhook_delivery`); n != 0 {
+		t.Errorf("%d deliveries, want none", n)
 	}
 }
 

@@ -32,6 +32,7 @@ type stand struct {
 var standObjects = []string{
 	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing", "export",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
+	"delivery", // the ids follow the order, so a new object goes to the end
 }
 
 const standTOTP = "JBSWY3DPEHPK3PXP"
@@ -78,6 +79,8 @@ INSERT INTO api_key (id, organization_id, name, key_hash, role) VALUES ('{key}',
 INSERT INTO signing_key (id, organization_id, kind, name, cert_der, private_key, fingerprint, not_before, not_after, active)
 VALUES ('{signing}', '{organization}', 'imported', 'Key {mark}', '{certificate}', 'encrypted', '{mark}', now(), now() + interval '1 year', true);
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
+INSERT INTO webhook_delivery (id, organization_id, webhook_id, event_id, event_type, payload, state)
+VALUES ('{delivery}', '{organization}', '{webhook}', 'event-{mark}', 'ping', '{"data":{"document_id":"{mark}"}}', 'failed');
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
 INSERT INTO export (id, organization_id, filter, state, error)

@@ -38,11 +38,12 @@ const maxTries = len(retryDelays) + 1
 
 // Deliver runs one try of a delivery. The job succeeds also if the receiver did not take the event:
 // the next try is a new job. It fails only if the try could not be made or saved, and then the queue
-// runs it again.
+// runs it again. With hideAnswers the log does not keep what receivers say: a server that may send into
+// its internal network would show the answers of those hosts to administrators of organizations.
 //
 // ponytail: a delivery whose job fails all attempts of the queue stays pending and nothing wakes it.
 // That needs a database that does not answer for a day.
-func Deliver(pool *pgxpool.Pool, client *http.Client) func(context.Context, jobs.Job, jobs.WebhookDelivery) error {
+func Deliver(pool *pgxpool.Pool, client *http.Client, hideAnswers bool) func(context.Context, jobs.Job, jobs.WebhookDelivery) error {
 	return func(ctx context.Context, _ jobs.Job, p jobs.WebhookDelivery) error {
 		q := queries.NewWebhookQueries(pool)
 		d, err := q.GetDelivery(ctx, p.OrgID, p.DeliveryID)
@@ -70,8 +71,11 @@ func Deliver(pool *pgxpool.Pool, client *http.Client) func(context.Context, jobs
 			return err
 		}
 
-		attempt.Status, attempt.Response, err = post(ctx, client, hook.URL, hook.Secret, d, attempt.At)
+		attempt.Status, attempt.Response, err = post(ctx, client, hook, d, attempt.At)
 		attempt.DurationMS = time.Since(attempt.At).Milliseconds()
+		if hideAnswers && attempt.Status != 0 {
+			attempt.Response, attempt.ResponseNotKept = "", true
+		}
 		if err != nil {
 			if attempt.Status == 0 && ctx.Err() != nil {
 				return err // the worker stops, the try does not count
@@ -164,14 +168,22 @@ func disableFailing(ctx context.Context, tx pgx.Tx, orgID, webhookID string, sin
 // post sends the body and returns the code and the start of the answer. Its errors are fit for the
 // log: they have the code or the kind of the failure, and never the address, which can have a token,
 // or what the receiver said. Redirects are not followed, see netguard.Client.
-func post(ctx context.Context, client *http.Client, address, secret string, d *models.WebhookDelivery, at time.Time) (int, string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(d.Payload))
+func post(ctx context.Context, client *http.Client, hook *models.Webhook, d *models.WebhookDelivery, at time.Time) (int, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hook.URL, strings.NewReader(d.Payload))
 	if err != nil {
 		return 0, "", errors.New("the address is not a valid URL")
 	}
-	signature, err := sign(secret, d.EventID, at, d.Payload)
+	signature, err := sign(hook.Secret, d.EventID, at, d.Payload)
 	if err != nil {
 		return 0, "", err
+	}
+	if hook.PreviousSecret != "" {
+		// A receiver accepts the request if it knows one of the two.
+		previous, err := sign(hook.PreviousSecret, d.EventID, at, d.Payload)
+		if err != nil {
+			return 0, "", err
+		}
+		signature += " " + previous
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "goSign-Webhook/1.0")

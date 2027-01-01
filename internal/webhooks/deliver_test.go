@@ -46,7 +46,7 @@ func newBench(t *testing.T) *bench {
 		b.got = append(b.got, r.Header.Get("webhook-id")+" "+string(sent))
 		return &http.Response{StatusCode: b.status, Body: io.NopCloser(strings.NewReader("noted\x00")), Request: r}, nil
 	})}
-	b.send = Deliver(b.pool, client)
+	b.send = Deliver(b.pool, client, false)
 	return b
 }
 
@@ -223,6 +223,22 @@ func TestDeliver_WorkerRestart(t *testing.T) {
 	}
 }
 
+// A server that may send into its internal network keeps no answer of any receiver.
+func TestDeliver_HiddenAnswer(t *testing.T) {
+	b := newBench(t)
+	p := b.publish("doc:2")
+	client := &http.Client{Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("inside")), Request: r}, nil
+	})}
+	if err := Deliver(b.pool, client, true)(t.Context(), jobs.Job{Attempt: 1}, p); err != nil {
+		t.Fatal(err)
+	}
+	got := b.delivery(p).Attempts[0]
+	if got.Response != "" || !got.ResponseNotKept || got.Status != http.StatusOK {
+		t.Errorf("try = %+v, want the code and no answer", got)
+	}
+}
+
 // The receiver wants nothing more, and the worker stops at the moment of its answer.
 func TestDeliver_GoneWhileStopping(t *testing.T) {
 	b := newBench(t)
@@ -232,7 +248,7 @@ func TestDeliver_GoneWhileStopping(t *testing.T) {
 		stop()
 		return &http.Response{StatusCode: http.StatusGone, Body: http.NoBody, Request: r}, nil
 	})}
-	if err := Deliver(b.pool, client)(ctx, jobs.Job{Attempt: 1}, p); err != nil {
+	if err := Deliver(b.pool, client, false)(ctx, jobs.Job{Attempt: 1}, p); err != nil {
 		t.Fatal(err)
 	}
 	if b.webhook().Enabled {
@@ -249,7 +265,7 @@ func TestDeliver_StoppedBeforeAnswer(t *testing.T) {
 		stop()
 		return nil, r.Context().Err()
 	})}
-	if err := Deliver(b.pool, client)(ctx, jobs.Job{Attempt: 1}, p); err == nil {
+	if err := Deliver(b.pool, client, false)(ctx, jobs.Job{Attempt: 1}, p); err == nil {
 		t.Error("no error, so the job is done and nothing sends the event")
 	}
 	if d := b.delivery(p); d.Tries != 0 || d.State != models.DeliveryPending {

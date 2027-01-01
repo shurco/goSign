@@ -11,10 +11,12 @@
     enabled: boolean;
     /** The second line */
     children: Snippet;
+    /** Between the text and the switch */
+    aside?: Snippet;
     actions: Snippet;
   }
 
-  let { name, status, enabled = $bindable(), children, actions }: Props = $props();
+  let { name, status, enabled = $bindable(), children, aside, actions }: Props = $props();
 </script>
 
 <li>
@@ -22,6 +24,7 @@
     <b>{name}</b>
     <small>{@render children()}</small>
   </div>
+  {@render aside?.()}
   <small>{status}</small>
   <Switch label={t("orgPrefs.enabledLabel", { name })} bind:checked={enabled} />
   {@render actions()}

@@ -24,6 +24,7 @@ const (
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
 	CodePasswordNotSet          = "password_not_set"
 	CodeWebhookURLForbidden     = "webhook_url_forbidden"
+	CodeWebhookDisabled         = "webhook_disabled"
 	CodeSMTPAuthInsecure        = "smtp_auth_insecure"
 	CodeSMTPPasswordRequired    = "smtp_password_required"
 	CodeSMTPFailed              = "smtp_failed"
