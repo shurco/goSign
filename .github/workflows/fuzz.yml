@@ -26,6 +26,10 @@ jobs:
             package: ./pkg/pdf/page
           - test: FuzzFields
             package: ./pkg/pdf/form
+          - test: FuzzErase
+            package: ./pkg/pdf/page
+          - test: FuzzTags
+            package: ./pkg/pdf/detect
           - test: FuzzVerify
             package: ./pkg/pdf/verify
     steps:

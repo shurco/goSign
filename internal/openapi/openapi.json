@@ -46,6 +46,10 @@
             "type": "array",
             "uniqueItems": false
           },
+          "import": {
+            "$ref": "#/components/schemas/api.importRequest",
+            "description": "Import says what of the files becomes fields."
+          },
           "name": {
             "maxLength": 255,
             "type": "string"
@@ -81,13 +85,23 @@
             "type": "array",
             "uniqueItems": false
           },
+          "field_signers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "FieldSigners has for the id of a field the signer= of its tag: a name, or a number from 1. A field\nwithout an entry is for the first signer.",
+            "type": "object"
+          },
           "fields": {
-            "description": "of the PDF form, without a signer",
+            "description": "of the PDF form and the tags, without a signer",
             "items": {
               "$ref": "#/components/schemas/docform.Field"
             },
             "type": "array",
             "uniqueItems": false
+          },
+          "import": {
+            "$ref": "#/components/schemas/pdfimport.Summary"
           },
           "pages": {
             "items": {
@@ -97,7 +111,7 @@
             "uniqueItems": false
           },
           "warnings": {
-            "description": "links_removed, fonts_not_embedded, fields_not_imported",
+            "description": "links_removed, fonts_not_embedded, fields_not_imported, tags_covered",
             "items": {
               "type": "string"
             },
@@ -142,6 +156,9 @@
           },
           "id": {
             "type": "string"
+          },
+          "import": {
+            "$ref": "#/components/schemas/pdfimport.Summary"
           },
           "is_favorite": {
             "type": "boolean"
@@ -193,7 +210,7 @@
             "type": "integer"
           },
           "warnings": {
-            "description": "links_removed, fonts_not_embedded",
+            "description": "links_removed, fonts_not_embedded, fields_not_imported, tags_covered",
             "items": {
               "type": "string"
             },
@@ -411,6 +428,10 @@
             "description": "a UUID that the client has made, for a request that can be repeated",
             "type": "string"
           },
+          "import": {
+            "$ref": "#/components/schemas/api.importRequest",
+            "description": "what of the files becomes fields"
+          },
           "locale": {
             "type": "string"
           },
@@ -563,6 +584,9 @@
           "id": {
             "type": "string"
           },
+          "import": {
+            "$ref": "#/components/schemas/pdfimport.Summary"
+          },
           "locale": {
             "type": "string"
           },
@@ -613,7 +637,7 @@
             "type": "string"
           },
           "warnings": {
-            "description": "about the files of a new document: links_removed, fonts_not_embedded",
+            "description": "Warnings and Import are about the files of a new document: links_removed, fonts_not_embedded,\nfields_not_imported, tags_covered, and what the files have given besides their pages.",
             "items": {
               "type": "string"
             },
@@ -723,6 +747,19 @@
           "url": {
             "description": "URL downloads the archive without a sign-in for one minute. Only GET /v1/exports/{id} gives it.",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.importRequest": {
+        "properties": {
+          "form": {
+            "description": "the fields of PDF forms",
+            "type": "boolean"
+          },
+          "tags": {
+            "description": "the tags in the text, see docs/TEXT_TAGS.md",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -2032,6 +2069,60 @@
         },
         "type": "object"
       },
+      "pdfimport.Problem": {
+        "properties": {
+          "code": {
+            "description": "see pkg/pdf/detect",
+            "type": "string"
+          },
+          "h": {
+            "type": "number"
+          },
+          "page": {
+            "description": "from 1, over the pages of all files of the request",
+            "type": "integer"
+          },
+          "page_id": {
+            "description": "of the stored page; none if the files are refused",
+            "type": "string"
+          },
+          "text": {
+            "description": "the tag, cut after 200 characters",
+            "type": "string"
+          },
+          "w": {
+            "type": "number"
+          },
+          "x": {
+            "description": "its place in parts 0..1 of the page",
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "pdfimport.Summary": {
+        "properties": {
+          "form_fields": {
+            "description": "fields from PDF forms",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/pdfimport.Problem"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "tag_fields": {
+            "description": "fields from tags; tags with one name are one field",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "queries.BatchOptions": {
         "properties": {
           "expires_at": {
@@ -3240,7 +3331,7 @@
         ]
       },
       "post": {
-        "description": "Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. Without expires_at the deadline is the one of the organization, 30 days if nobody has changed it, and null is no deadline. Without reminder_days the reminders are those of the organization, 3 and 7 days after the invitation and one the day before the deadline. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
+        "description": "Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. Without expires_at the deadline is the one of the organization, 30 days if nobody has changed it, and null is no deadline. Without reminder_days the reminders are those of the organization, 3 and 7 days after the invitation and one the day before the deadline. The answer of a sent document has signing_url of the signers with the delivery link. The fields of PDF forms and the tags in the text of the files (docs/TEXT_TAGS.md) become fields too, and import turns either off. A tag names a signer by role_id or by their number in the list. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
         "parameters": [
           {
             "description": "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed",
@@ -3343,7 +3434,7 @@
                 }
               }
             },
-            "description": "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used. idempotency_key_reused: the Idempotency-Key belongs to another request"
+            "description": "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used. tags_invalid: data.problems has the wrong tags. idempotency_key_reused: the Idempotency-Key belongs to another request"
           },
           "503": {
             "content": {
@@ -5531,7 +5622,7 @@
         ]
       },
       "post": {
-        "description": "Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and the fields of their PDF forms, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
+        "description": "Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and the fields of their PDF forms and of the tags in their text (see docs/TEXT_TAGS.md; import turns either off), 422 with a code pdf_* if a file cannot be used, and 422 tags_invalid with data.problems for a wrong tag. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
         "parameters": [
           {
             "description": "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed",
@@ -5584,7 +5675,7 @@
                 }
               }
             },
-            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported"
+            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported, tags_covered"
           },
           "400": {
             "content": {
@@ -5624,7 +5715,7 @@
                 }
               }
             },
-            "description": "pdf_*: a file cannot be used. idempotency_key_reused: the Idempotency-Key belongs to another request"
+            "description": "pdf_*: a file cannot be used. tags_invalid: data.problems has the wrong tags. idempotency_key_reused: the Idempotency-Key belongs to another request"
           },
           "503": {
             "content": {
@@ -5966,7 +6057,7 @@
     },
     "/v1/templates/from-file": {
       "post": {
-        "description": "Creates a template with the pages of a PDF file and the fields of its PDF form. 422 with a code pdf_* if the file cannot be used",
+        "description": "Creates a template with the pages of a PDF file and the fields of its PDF form and its tags (docs/TEXT_TAGS.md). 422 with a code pdf_* if the file cannot be used",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -6028,7 +6119,7 @@
                 }
               }
             },
-            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported"
+            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported, tags_covered; import counts the fields and lists the wrong tags"
           },
           "400": {
             "content": {
@@ -6381,7 +6472,7 @@
     },
     "/v1/templates/{id}/pages": {
       "post": {
-        "description": "Stores the pages of a PDF file and returns them with their pictures and the fields of its PDF form. The template does not change: PUT /v1/templates/{id} with these pages and fields in content adds them, each field with the role_id of a signer. 422 with a code pdf_* if the file cannot be used",
+        "description": "Stores the pages of a PDF file and returns them with their pictures and the fields of its PDF form and its tags (docs/TEXT_TAGS.md). The template does not change: PUT /v1/templates/{id} with these pages and fields in content adds them, each field with the role_id of a signer. 422 with a code pdf_* if the file cannot be used",
         "parameters": [
           {
             "description": "Template ID",
@@ -6570,7 +6661,7 @@
     },
     "/v1/templates/{template_id}/from-file": {
       "post": {
-        "description": "Sets the pages of the template from a PDF file, with append=true adds them behind its pages. The fields of a PDF form become fields of the first signer. 422 with a code pdf_* if the file cannot be used",
+        "description": "Sets the pages of the template from a PDF file, with append=true adds them behind its pages. The fields of a PDF form become fields of the first signer, and the tags in the text (docs/TEXT_TAGS.md) fields of the signers that they name. 422 with a code pdf_* if the file cannot be used",
         "parameters": [
           {
             "description": "Template ID",
@@ -6630,7 +6721,7 @@
                 }
               }
             },
-            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported"
+            "description": "with warnings: links_removed, fonts_not_embedded, fields_not_imported, tags_covered; import counts the fields and lists the wrong tags"
           },
           "400": {
             "content": {

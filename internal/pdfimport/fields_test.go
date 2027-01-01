@@ -92,10 +92,11 @@ func TestImport_FieldsOfAddedPages(t *testing.T) {
 	b := newBench(t)
 	id := b.create(onePage("", testpdf.File{})).ID
 
-	pages, fields, _, err := b.importer.AddPages(t.Context(), org, id, upload(fillable))
+	pages, imported, _, err := b.importer.AddPages(t.Context(), org, id, upload(fillable))
 	if err != nil {
 		t.Fatalf("add pages: %v", err)
 	}
+	fields := imported.Fields
 	if len(fields) != 2 || fields[0].RoleID != "" || fields[0].Places[0].PageID != pages[0].ID {
 		t.Errorf("fields = %+v", fields)
 	}
@@ -112,14 +113,14 @@ func TestImport_TooManyFields(t *testing.T) {
 	}
 	b := newBench(t)
 	template := newTemplate()
-	warnings, err := b.importer.Create(t.Context(), org, template, upload(testpdf.AcroForm(testpdf.Page{W: 612, H: 792}, objects...).Build()))
+	report, err := b.importer.Create(t.Context(), org, template, upload(testpdf.AcroForm(testpdf.Page{W: 612, H: 792}, objects...).Build()))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if content := b.template(template.ID).Content; len(content.Fields) != 0 || len(content.Roles) != 0 {
 		t.Errorf("%d fields, %d roles, want none", len(content.Fields), len(content.Roles))
 	}
-	if !slices.Contains(warnings, warningFields) {
-		t.Errorf("warnings = %v", warnings)
+	if !slices.Contains(report.Warnings, warningFields) {
+		t.Errorf("warnings = %v", report.Warnings)
 	}
 }

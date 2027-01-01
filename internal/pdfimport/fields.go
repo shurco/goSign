@@ -16,10 +16,6 @@ import (
 // pages show them as they were.
 const warningFields = "fields_not_imported"
 
-// NoFields as the room of an import keeps the forms on the pages without a warning: there is nobody to
-// give their fields to.
-const NoFields = -1
-
 // maxValue is how many characters a value of a form may have to become the value of a field.
 const maxValue = 10_000
 
@@ -27,9 +23,6 @@ const maxValue = 10_000
 // that is not among them stays a part of its page: a read-only one, which nobody could fill, and one whose
 // value or places a field of a template cannot hold. skipped tells that the fields were too many.
 func (i *Importer) formFields(ctx context.Context, data []byte, room int) (fields []form.Field, skipped bool, err error) {
-	if room < 0 {
-		return nil, false, nil
-	}
 	fields, err = form.Fields(ctx, i.engine, data)
 	if errors.Is(err, engine.ErrTooManyFields) {
 		return nil, true, nil
@@ -65,7 +58,7 @@ func widgetsOf(fields []form.Field) []engine.Annot {
 
 // templateFields are the fields on the stored pages, whose order is that of the pages of the files.
 // They belong to no signer yet.
-func templateFields(found []form.Field, pages []docform.Page) []docform.Field {
+func templateFields(found []fileField, pages []docform.Page) []docform.Field {
 	fields := make([]docform.Field, len(found))
 	for n, in := range found {
 		f := docform.Field{
@@ -73,7 +66,7 @@ func templateFields(found []form.Field, pages []docform.Page) []docform.Field {
 			Name: docform.CutName(in.Label), ExternalName: docform.CutExternalName(in.Name),
 			Required: in.Required, Default: in.Value,
 			Translations: map[string]string{}, Options: []docform.Option{}, Rules: []docform.Rule{},
-			Look: docform.Look{Methods: []string{}, Reasons: []string{}},
+			Look: docform.Look{Format: in.format, Methods: []string{}, Reasons: []string{}},
 		}
 		if f.Name == "" {
 			f.Name = docform.CutName(in.Name)
@@ -86,12 +79,7 @@ func templateFields(found []form.Field, pages []docform.Page) []docform.Field {
 		default:
 			f.Default = ""
 		}
-		if f.Type == docform.TypeSignature {
-			// Forms seldom mark it required, and a signature that can be skipped is not what the field is for.
-			f.Required = true
-			f.Look.Methods = []string{docform.MethodDrawn, docform.MethodTyped, docform.MethodUpload}
-			f.Look.ShowID = true
-		}
+		setLook(&f)
 		for _, label := range in.Options {
 			f.Options = append(f.Options, docform.Option{ID: uuid.NewV4().String(), Label: label})
 		}
@@ -107,17 +95,16 @@ func templateFields(found []form.Field, pages []docform.Page) []docform.Field {
 	return fields
 }
 
-// Assign adds the fields to the form for its first signer, who is added if the form has none. The name of
-// such a signer is empty: the screens name them in the language of their reader.
-func Assign(content *docform.Form, fields []docform.Field) {
-	if len(fields) == 0 {
-		return
+// setLook gives the field what the editor gives a new one of its type.
+func setLook(f *docform.Field) {
+	switch f.Type {
+	case docform.TypeNumber:
+		f.Check.Kind = docform.CheckNumber
+	case docform.TypeSignature, docform.TypeInitials:
+		f.Look.Methods = []string{docform.MethodDrawn, docform.MethodTyped, docform.MethodUpload}
+		f.Look.ShowID = true
+	case docform.TypeStamp:
+		f.Look.Methods = []string{docform.MethodUpload}
+		f.Look.ShowID, f.Look.WithLogo = true, true
 	}
-	if len(content.Roles) == 0 {
-		content.Roles = []docform.Role{{ID: uuid.NewV4().String()}}
-	}
-	for n := range fields {
-		fields[n].RoleID = content.Roles[0].ID
-	}
-	content.Fields = append(content.Fields, fields...)
 }

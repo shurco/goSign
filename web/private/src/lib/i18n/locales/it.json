@@ -422,6 +422,7 @@
     "email_template_invalid": "Il testo dell’email contiene un errore. Controlla le parti tra doppie parentesi graffe.",
     "email_template_protected": "Questa email dà accesso, perciò il suo testo non si può modificare.",
     "fields_invalid": "Alcuni campi non sono compilati correttamente. Controllali.",
+    "tags_invalid": "Il testo del file contiene tag che non possono diventare campi. Correggili e invia di nuovo il file.",
     "not_sent": "Il documento non è ancora stato inviato.",
     "already_sent": "Il documento è già stato inviato.",
     "draft_changed": "Qualcuno ha appena modificato il documento. Controllalo e riprova.",
@@ -495,7 +496,8 @@
     "pdfWarnings": {
       "links_removed": "I collegamenti del file sono stati rimossi. Nelle pagine non si possono cliccare.",
       "fonts_not_embedded": "Alcuni font non sono nel file. Controlla che nelle pagine non manchino lettere.",
-      "fields_not_imported": "Il modulo del file ha troppi campi per portarli nel modello. Le pagine mostrano il modulo com'era."
+      "fields_not_imported": "Il modulo del file ha troppi campi per portarli nel modello. Le pagine mostrano il modulo com'era.",
+      "tags_covered": "Alcuni tag sono stati solo coperti. Sulle pagine non si vedono, ma il loro testo si può ancora leggere nel file."
     }
   },
   "organizationMembers": {

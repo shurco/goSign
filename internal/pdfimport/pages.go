@@ -28,10 +28,9 @@ const (
 type document struct {
 	sources  [][]byte
 	pages    []picturedPage
-	fields   []form.Field // of the forms of the files; their pages count over all of them
-	pictures *album       // of the pages
-	size     int64        // of the files of the pages together
-	warnings []string     // what the file loses or may show wrong
+	pictures *album   // of the pages
+	size     int64    // of the files of the pages together
+	warnings []string // what the file loses or may show wrong
 }
 
 // picturedPage is a page as its own file, with its pictures.
@@ -71,12 +70,6 @@ func (a *album) read(p picture) ([]byte, error) {
 
 // add puts the pages of another file behind those of d. Together they have the limits of one.
 func (d *document) add(more document) error {
-	for _, f := range more.fields {
-		for i := range f.Places {
-			f.Places[i].Page += len(d.pages)
-		}
-		d.fields = append(d.fields, f)
-	}
 	d.sources = append(d.sources, more.sources...)
 	d.pages = append(d.pages, more.pages...)
 	d.pictures = more.pictures
@@ -96,19 +89,19 @@ func (d *document) add(more document) error {
 }
 
 // read does all the work of PDFium. It needs no database, so no transaction waits for it.
-func (i *Importer) read(ctx context.Context, file Upload, pictures *album, room int) (document, error) {
+func (i *Importer) read(ctx context.Context, file Upload, pictures *album, c *collector) (document, error) {
 	data, err := file()
 	if err != nil {
 		return document{}, err
 	}
-	d, err := i.split(ctx, data, pictures, room)
+	d, err := i.split(ctx, data, pictures, c)
 	if err != nil {
 		return document{}, refused(err)
 	}
 	return d, nil
 }
 
-func (i *Importer) split(ctx context.Context, data []byte, pictures *album, room int) (document, error) {
+func (i *Importer) split(ctx context.Context, data []byte, pictures *album, c *collector) (document, error) {
 	info, err := page.Inspect(ctx, i.engine, data)
 	if err != nil {
 		return document{}, err
@@ -120,14 +113,19 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album, room
 	// The fields are read before the pages are made, which keep nothing of a form but its look.
 	var fields []form.Field
 	var tooMany bool
-	if info.HasForm {
-		if fields, tooMany, err = i.formFields(ctx, data, room); err != nil {
+	if info.HasForm && c.options.Form {
+		if fields, tooMany, err = i.formFields(ctx, data, c.left()); err != nil {
 			return document{}, err
 		}
 	}
+	c.addForm(fields)
+	var find page.Finder // reads the tags while the pages are made
+	if c.options.Tags {
+		find = c.finder(info.Pages)
+	}
 
 	// The source is stored as it is: what a later version reads from its forms and texts, it can read then.
-	normalized, err := page.Normalize(ctx, i.engine, data, widgetsOf(fields)...)
+	normalized, covered, err := page.NormalizeErasing(ctx, i.engine, data, find, widgetsOf(fields)...)
 	if err != nil {
 		return document{}, err
 	}
@@ -141,7 +139,8 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album, room
 		return document{}, err
 	}
 
-	d := document{sources: [][]byte{data}, pictures: pictures, fields: fields}
+	c.pages += len(singles)
+	d := document{sources: [][]byte{data}, pictures: pictures}
 	for _, single := range singles {
 		d.size += int64(len(single))
 	}
@@ -157,6 +156,9 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album, room
 	}
 	if info.LooseFonts {
 		d.warnings = append(d.warnings, "fonts_not_embedded")
+	}
+	if covered {
+		d.warnings = append(d.warnings, warningCovered)
 	}
 	if tooMany {
 		d.warnings = append(d.warnings, warningFields)

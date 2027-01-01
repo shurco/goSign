@@ -75,7 +75,7 @@ func TestImport_TimeLimit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 0)
 	defer cancel()
 
-	_, err := b.importer.read(ctx, upload(onePage("", testpdf.File{})), nil, 0)
+	_, err := b.importer.read(ctx, upload(onePage("", testpdf.File{})), nil, newCollector(everything, 0, nil))
 	if status, code, _ := answerOf(t, err); status != 422 || code != "pdf_damaged" {
 		t.Errorf("answer = %d %q (%v), want 422 pdf_damaged", status, code, err)
 	}

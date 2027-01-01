@@ -414,6 +414,7 @@
     "email_template_invalid": "Der E-Mail-Text enthält einen Fehler. Prüfen Sie die Platzhalter in doppelten geschweiften Klammern.",
     "email_template_protected": "Diese E-Mail gewährt Zugang, deshalb kann ihr Text nicht geändert werden.",
     "fields_invalid": "Einige Felder sind falsch ausgefüllt. Prüfen Sie sie.",
+    "tags_invalid": "Der Text der Datei hat Tags, aus denen keine Felder werden können. Korrigieren Sie sie und senden Sie die Datei erneut.",
     "not_sent": "Das Dokument wurde noch nicht gesendet.",
     "already_sent": "Das Dokument wurde bereits gesendet.",
     "draft_changed": "Jemand hat das Dokument gerade geändert. Prüfen Sie es und versuchen Sie es erneut.",
@@ -487,7 +488,8 @@
     "pdfWarnings": {
       "links_removed": "Die Links in der Datei wurden entfernt. Auf den Seiten sind sie nicht anklickbar.",
       "fonts_not_embedded": "Einige Schriften sind nicht in der Datei enthalten. Prüfen Sie, ob auf den Seiten Buchstaben fehlen.",
-      "fields_not_imported": "Das Formular in der Datei hat zu viele Felder, um sie in die Vorlage zu übernehmen. Die Seiten zeigen das Formular wie bisher."
+      "fields_not_imported": "Das Formular in der Datei hat zu viele Felder, um sie in die Vorlage zu übernehmen. Die Seiten zeigen das Formular wie bisher.",
+      "tags_covered": "Einige Tags konnten nur übermalt werden. Auf den Seiten sind sie nicht zu sehen, aber ihr Text lässt sich noch aus der Datei lesen."
     }
   },
   "organizationMembers": {

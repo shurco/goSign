@@ -7,6 +7,7 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/idempotency"
+	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -22,7 +23,7 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 
 // Create makes a document
 // @Summary Create a document
-// @Description Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. Without expires_at the deadline is the one of the organization, 30 days if nobody has changed it, and null is no deadline. Without reminder_days the reminders are those of the organization, 3 and 7 days after the invitation and one the day before the deadline. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
+// @Description Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. Without expires_at the deadline is the one of the organization, 30 days if nobody has changed it, and null is no deadline. Without reminder_days the reminders are those of the organization, 3 and 7 days after the invitation and one the day before the deadline. The answer of a sent document has signing_url of the signers with the delivery link. The fields of PDF forms and the tags in the text of the files (docs/TEXT_TAGS.md) become fields too, and import turns either off. A tag names a signer by role_id or by their number in the list. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
 // @Tags Documents
 // @Accept json,mpfd
 // @Produce json
@@ -33,7 +34,7 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 // @Failure 404 {object} map[string]any "The organization has no such template"
 // @Failure 409 {object} map[string]any "idempotency_in_progress: the first request with this Idempotency-Key still runs"
 // @Failure 413 {object} map[string]any "The request without its files is larger than 4 MB"
-// @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used. idempotency_key_reused: the Idempotency-Key belongs to another request"
+// @Failure 422 {object} map[string]any "fields_invalid: data.fields has a text for each field, and for the document under an empty key. pdf_*: a file cannot be used. tags_invalid: data.problems has the wrong tags. idempotency_key_reused: the Idempotency-Key belongs to another request"
 // @Failure 503 {object} map[string]any "Email is not configured, or rate_limited: the server is busy with other files"
 // @Router /v1/documents [post]
 func (h *DocumentHandler) Create(c fiber.Ctx) error {
@@ -45,12 +46,12 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 	in.ID, in.Send = cmp.Or(request.ID, idempotency.ResourceID(c)), request.Send
 
 	var document *signing.Document
-	var warnings []string
+	var report pdfimport.Report
 	switch {
 	case len(uploads) > 0 && (in.TemplateID != "" || in.Form != nil):
 		return fiber.NewError(fiber.StatusBadRequest, "A document has files, a template or a form, and only one of them")
 	case len(uploads) > 0:
-		document, warnings, err = h.createFromFiles(c, in, request.Fields, uploads)
+		document, report, err = h.createFromFiles(c, in, request.Fields, request.Import.options(), uploads)
 	case len(request.Fields) > 0:
 		return fiber.NewError(fiber.StatusBadRequest, "fields go with files: a template and a form have their own")
 	default:
@@ -63,7 +64,7 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	answer.Warnings = warnings
+	answer.Warnings, answer.Import = report.Warnings, report.Summary
 	return webutil.Response(c, fiber.StatusCreated, "document", answer)
 }
 

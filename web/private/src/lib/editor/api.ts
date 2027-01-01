@@ -27,8 +27,10 @@ export interface TemplateData {
 
 export interface UploadedPages {
   pages: Page[];
-  /** Of the PDF form of the file; they have no signer yet */
+  /** Of the PDF form of the file and its tags; they have no signer yet */
   fields?: Field[];
+  /** By the id of a field the signer that its tag names: a name, or a number from 1 */
+  field_signers?: Record<string, string>;
   documents: PageDocument[];
   warnings?: string[];
 }

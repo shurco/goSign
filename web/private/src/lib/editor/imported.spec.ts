@@ -1,4 +1,4 @@
-// Fields that come with the pages of a file with a PDF form.
+// Fields that come with the pages of a file with a PDF form or tags.
 import { describe, expect, it } from "vitest";
 import { addPages } from "./commands/pages";
 import { createEditor } from "./state.svelte";
@@ -18,6 +18,17 @@ describe("imported fields", () => {
     ]);
     editor.undo();
     expect(editor.form).toBe(before);
+  });
+
+  it("go to the signers that their tags name, who are added once", () => {
+    const editor = createEditor(form([], { roles: [{ id: "r1", name: "Client" }] }));
+    const found = ["a", "b", "c", "d"].map((id) => field(id, "text", { role_id: "" }));
+    editor.run(addPages([page], found, { a: "client", b: "Owner", c: "3", d: "owner" }));
+    const [client, owner, third] = editor.form.roles;
+    expect(editor.form.roles.map((role) => role.name).slice(0, 2)).toEqual(["Client", "Owner"]);
+    expect(editor.form.fields.map((item) => item.role_id)).toEqual([client.id, owner.id, third.id, owner.id]);
+    editor.undo();
+    expect(editor.form.roles).toHaveLength(1);
   });
 
   it("give their nameless signer a name", () => {
