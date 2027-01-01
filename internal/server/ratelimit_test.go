@@ -180,8 +180,8 @@ func TestRateLimit_SpoofedHeader(t *testing.T) {
 		if i == 10 {
 			want = http.StatusTooManyRequests
 			// The web app on another domain cannot read the header without this.
-			if got := resp.Header.Get("Access-Control-Expose-Headers"); got != "Retry-After" {
-				t.Errorf("Access-Control-Expose-Headers = %q, want Retry-After", got)
+			if got := resp.Header.Get("Access-Control-Expose-Headers"); got != "Retry-After, Idempotency-Replayed" {
+				t.Errorf("Access-Control-Expose-Headers = %q, want Retry-After, Idempotency-Replayed", got)
 			}
 		}
 		if resp.StatusCode != want {

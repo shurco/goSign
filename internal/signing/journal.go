@@ -54,7 +54,7 @@ func appendEvent(ctx context.Context, tx pgx.Tx, orgID, docID string, e entry) (
 	if err != nil {
 		return fail(err)
 	}
-	meta := e.Meta.clean()
+	meta := e.Meta.Clean()
 	event.Body, err = json.Marshal(body{
 		Version: bodyVersion, DocumentID: event.DocumentID, Seq: event.Seq, Type: event.Type, At: event.At,
 		Actor: e.Actor, SignerID: event.SignerID, IP: meta.IP, Location: meta.Location, UserAgent: meta.UserAgent, Data: data,

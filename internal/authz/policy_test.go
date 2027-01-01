@@ -10,7 +10,8 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// The whole table of rights, written out so that a change of the policy is seen here.
+// The whole table of rights, written out so that a change of the policy is seen here. key is a
+// key with the role admin, see TestPolicy_KeyRoles for the others.
 func TestPolicy_Matrix(t *testing.T) {
 	matrix := map[Action]struct{ viewer, member, admin, owner, key bool }{
 		TemplateRead:       {true, true, true, true, true},
@@ -29,6 +30,7 @@ func TestPolicy_Matrix(t *testing.T) {
 		OrgDelete:          {false, false, false, true, false},
 		AdminManage:        {false, false, false, true, false},
 		ProfileManage:      {true, true, true, true, false},
+		ExportManage:       {false, false, true, true, true},
 	}
 
 	for action := range policy {
@@ -45,13 +47,37 @@ func TestPolicy_Matrix(t *testing.T) {
 			{Principal{Kind: KindUser, Role: RoleMember}, want.member},
 			{Principal{Kind: KindUser, Role: RoleAdmin}, want.admin},
 			{Principal{Kind: KindUser, Role: RoleOwner}, want.owner},
-			{Principal{Kind: KindAPIKey}, want.key},
+			{Principal{Kind: KindAPIKey, Role: RoleAdmin}, want.key},
+			{Principal{Kind: KindAPIKey}, false}, // a key without a role may do nothing
 			// The rights in an organization come only from the role in it.
 			{Principal{Kind: KindUser, ServerAdmin: true}, false},
 			{Principal{}, false},
 		} {
 			if got := c.who.Can(action); got != c.want {
 				t.Errorf("%+v can %s = %t, want %t", c.who, action, got, c.want)
+			}
+		}
+	}
+}
+
+// A key does what a person with its role does, of the actions that are open to keys.
+func TestPolicy_KeyRoles(t *testing.T) {
+	for _, role := range []Role{RoleViewer, RoleMember, RoleAdmin} {
+		for action, rule := range policy {
+			want := rule.apiKey && (Principal{Kind: KindUser, Role: role}).Can(action)
+			if got := (Principal{Kind: KindAPIKey, Role: role}).Can(action); got != want {
+				t.Errorf("a %s key can %s = %t, want %t", role, action, got, want)
+			}
+		}
+	}
+}
+
+func TestAPIKey_RoleNotAboveCreator(t *testing.T) {
+	roles := []Role{RoleViewer, RoleMember, RoleAdmin}
+	for creator, most := range map[Role]int{RoleViewer: 1, RoleMember: 2, RoleAdmin: 3, RoleOwner: 3} {
+		for i, role := range roles {
+			if got := (Principal{Kind: KindUser, Role: creator}).MayGiveKey(role); got != (i < most) {
+				t.Errorf("%s gives a %s key = %t, want %t", creator, role, got, i < most)
 			}
 		}
 	}

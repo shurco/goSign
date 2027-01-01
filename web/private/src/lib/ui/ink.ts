@@ -14,6 +14,14 @@ export interface InkPart {
   dotted: boolean;
 }
 
+const SEGMENTS = 10;
+
+/** A line of how far a job is: the part `done` of `total` in segments of `gone`, the others of `rest`. */
+export function progressSteps(done: number, total: number, gone: InkStep["state"], rest: InkStep["state"]): InkStep[] {
+  const drawn = total ? Math.floor((SEGMENTS * done) / total) : 0;
+  return Array.from({ length: SEGMENTS }, (_, i) => ({ label: String(i), state: i < drawn ? gone : rest }));
+}
+
 interface Box {
   x: number;
   y: number; // the base line, the ink goes up from it

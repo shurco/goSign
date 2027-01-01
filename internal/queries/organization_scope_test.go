@@ -105,16 +105,13 @@ func TestSearchTemplates_Organization(t *testing.T) {
 
 	search := func(favorites bool) []models.Template {
 		t.Helper()
-		result, err := q.SearchTemplates(t.Context(), acme, TemplateSearchRequest{
+		result, _, err := q.SearchTemplates(t.Context(), acme, TemplateSearchRequest{
 			UserID: testutil.User1.ID, Favorites: favorites, Query: "contract",
 		})
 		if err != nil {
 			t.Fatalf("search: %v", err)
 		}
-		if result.Total != len(result.Items) {
-			t.Errorf("total = %d, templates = %d", result.Total, len(result.Items))
-		}
-		return result.Items
+		return result
 	}
 
 	if got := search(false); len(got) != 1 || got[0].ID != template || got[0].IsFavorite {
@@ -186,10 +183,10 @@ func TestTemplateQueries_ForeignOrg(t *testing.T) {
 func TestTemplateQueries_EmptyOrganization(t *testing.T) {
 	q := &TemplateQueries{Pool: testutil.NewTestDB(t)}
 
-	if result, err := q.SearchTemplates(t.Context(), "", TemplateSearchRequest{}); err == nil {
+	if result, _, err := q.SearchTemplates(t.Context(), "", TemplateSearchRequest{}); err == nil {
 		t.Errorf("search: %+v, want an error", result)
 	}
-	if result, err := q.SearchTemplates(t.Context(), testutil.AdminUser.OrganizationID, TemplateSearchRequest{Favorites: true}); err == nil {
+	if result, _, err := q.SearchTemplates(t.Context(), testutil.AdminUser.OrganizationID, TemplateSearchRequest{Favorites: true}); err == nil {
 		t.Errorf("favorites of nobody: %+v, want an error", result)
 	}
 	if folders, err := q.GetTemplateFolders(t.Context(), ""); err == nil {

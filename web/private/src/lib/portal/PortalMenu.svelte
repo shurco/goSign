@@ -17,13 +17,13 @@
   /** The menu is an entry of the history: what it opens takes its place */
   function read(): void {
     portal.open();
-    replaceState("", { portal: { ...page.state.portal!, over: "document" } });
+    replaceState(location.hash, { portal: { ...page.state.portal!, over: "document" } });
   }
 
   const open = $derived(portal.data?.form && portal.data.me.state !== "signed" && portal.data.me.state !== "declined");
 
   function decline(): void {
-    replaceState("", { portal: { ...page.state.portal!, over: "decline" } });
+    replaceState(location.hash, { portal: { ...page.state.portal!, over: "decline" } });
   }
 
   function choose(event: Event & { currentTarget: HTMLSelectElement }): void {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/shurco/gosign/internal/docform"
@@ -78,12 +79,23 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*Stor
 	return stored, nil
 }
 
+// ReserveTemplate lets no other transaction make the template with this id until tx ends, and tells
+// whether it is there already, also an archived one.
+func (q *TemplateQueries) ReserveTemplate(ctx context.Context, orgID string, tx pgx.Tx, id string) (exists bool, err error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, orgID+"template/"+id); err != nil {
+		return false, err
+	}
+	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM template WHERE id = $1 AND organization_id = $2)`, id, orgID).Scan(&exists)
+	return exists, err
+}
+
 // CreateTemplate creates a new template with the form in the organization.
 func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, template *models.Template, content docform.Form) error {
 	return q.InsertTemplate(ctx, orgID, q.Pool, template, content)
 }
 
-// InsertTemplate is CreateTemplate through db, which can be a transaction.
+// InsertTemplate is CreateTemplate through db, which can be a transaction. If the id is taken, it
+// stores nothing: a repeated request has made the template already, see internal/idempotency.
 func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Querier, template *models.Template, content docform.Form) error {
 	template.OrganizationID = orgID
 	query := `
@@ -92,6 +104,7 @@ func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Q
 			"category", "tags", "is_favorite", "preview_image_id", "settings",
 			"created_at", "updated_at"
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		ON CONFLICT ("id") DO NOTHING
 	`
 
 	// Handle UUID fields - convert empty strings to nil

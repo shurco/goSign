@@ -13,6 +13,7 @@ import (
 var documentRequests = []struct{ method, path, body string }{
 	{http.MethodGet, "", ""},
 	{http.MethodPatch, "", `{"title":"New"}`},
+	{http.MethodPatch, "", `{"external_id":"x","metadata":{"a":1}}`},
 	{http.MethodPost, "/send", ""},
 	{http.MethodPost, "/void", `{"reason":"no"}`},
 	{http.MethodPost, "/remind", ""},
@@ -24,7 +25,7 @@ var documentRequests = []struct{ method, path, body string }{
 	{http.MethodPost, "/signers/{signer}/link", ""},
 }
 
-func TestDocuments_ForeignOrg(t *testing.T) {
+func TestDocumentAPI_ForeignOrg404(t *testing.T) {
 	useDataDir(t)
 	app := newAccessApp(t)
 	o, foreign := newOffice(t, app, "ann"), newOffice(t, app, "ann")
@@ -32,6 +33,7 @@ func TestDocuments_ForeignOrg(t *testing.T) {
 	draft := o.newPaper(t, o.owner, o.template, false, linkSigner("ann", ""))
 	sent := o.newPaper(t, o.owner, o.template, true, mailSigner("ann"))
 	other := foreign.newPaper(t, foreign.owner, foreign.template, true, mailSigner("ann"))
+	app.exec(t, `UPDATE document SET external_id = 'ours' WHERE id = $1`, draft.ID)
 
 	before := app.data(t, "")
 	for name, sender := range map[string]auth{"member": foreign.owner, "key": foreign.key} {
@@ -45,6 +47,11 @@ func TestDocuments_ForeignOrg(t *testing.T) {
 		}
 		if list := app.papers(t, sender, ""); !slices.Equal(list.ids(), []string{other.ID}) {
 			t.Errorf("%s: list = %v, want only the own document", name, list.ids())
+		}
+		for _, query := range []string{"template_id=" + o.template, "status=draft", "external_id=ours", "created_after=2000-01-01T00:00:00Z&status=draft"} {
+			if list := app.papers(t, sender, query); len(list.Items) != 0 {
+				t.Errorf("%s: list of %s = %v, want nothing of another organization", name, query, list.ids())
+			}
 		}
 		body := `{"template_id":"` + o.template + `","signers":[` + linkSigner("ann", "") + `]}`
 		app.assert(t, sender, http.MethodPost, "/v1/documents", body, http.StatusNotFound, "not_found")

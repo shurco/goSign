@@ -153,6 +153,7 @@ func TestRoutes_OtherRoles(t *testing.T) {
 var nameless = map[string]bool{
 	"/v1/stats": true, "/v1/settings/i18n/locales": true, "/v1/server/settings": true, "/v1/server/settings/tsa": true, "/v1/server/jobs": true,
 	"/v1/settings/signing-keys/{signing}/certificate": true,
+	"/v1/settings/documents":                          true, // only numbers
 }
 
 // assertRights sends every request to the own organization. It is refused or it succeeds, as the

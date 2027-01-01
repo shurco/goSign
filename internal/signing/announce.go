@@ -62,7 +62,12 @@ func readChannels(ctx context.Context) channels {
 func announce(ctx context.Context, tx pgx.Tx, doc *Document, can channels) (skipped int, err error) {
 	for _, n := range doc.news {
 		if slices.Contains(WebhookEvents, n.Type) {
-			if err := jobs.Enqueue(ctx, tx, jobs.KindWebhookEvent, webhookEvent(doc.OrganizationID, n.Event), time.Time{}); err != nil {
+			if err := jobs.Enqueue(ctx, tx, jobs.KindWebhookEvent, webhookEvent(doc, n.Event), time.Time{}); err != nil {
+				return 0, err
+			}
+		}
+		if n.Type == EventSignerInvited {
+			if err := scheduleReminders(ctx, tx, doc, n.SignerID, n.At, n.At); err != nil {
 				return 0, err
 			}
 		}
@@ -78,16 +83,16 @@ func announce(ctx context.Context, tx pgx.Tx, doc *Document, can channels) (skip
 	return skipped, nil
 }
 
-// webhookEvent has only ids and the new state, of the document or of the signer: the data in the
-// journal has names, addresses and reasons.
-func webhookEvent(orgID string, event Event) jobs.WebhookEvent {
+// webhookEvent has only ids, the new state, of the document or of the signer, and what the sender has put
+// on the document for their own systems: the data in the journal has names, addresses and reasons.
+func webhookEvent(doc *Document, event Event) jobs.WebhookEvent {
 	status := cmp.Or(effects[event.Type].to, DocumentCompleted) // only document.sealed has none of its own
-	data := map[string]any{"document_id": event.DocumentID, "status": status}
+	data := map[string]any{"document_id": event.DocumentID, "status": status, "external_id": doc.ExternalID, "metadata": doc.Metadata}
 	if event.SignerID != "" {
 		data["signer_id"], data["status"] = event.SignerID, effects[event.Type].signerTo
 	}
 	return jobs.WebhookEvent{
-		EventID: fmt.Sprintf("%s:%d", event.DocumentID, event.Seq), OrgID: orgID, Type: event.Type, OccurredAt: event.At, Data: data,
+		EventID: fmt.Sprintf("%s:%d", event.DocumentID, event.Seq), OrgID: doc.OrganizationID, Type: event.Type, Seq: event.Seq, OccurredAt: event.At, Data: data,
 	}
 }
 

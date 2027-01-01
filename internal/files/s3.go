@@ -1,7 +1,6 @@
 package files
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -72,10 +71,32 @@ func newS3(cfg Config) (s3Bucket, error) {
 	return s3Bucket{client: client, bucket: cfg.Bucket}, nil
 }
 
-func (s s3Bucket) put(ctx context.Context, key, mime string, data []byte) error {
-	// The size must be the real one: with -1 the library takes 500 MB of memory for a part.
-	_, err := s.client.PutObject(ctx, s.bucket, key, bytes.NewReader(data), int64(len(data)), minio.PutObjectOptions{ContentType: mime})
+// partSize is what is in memory of an upload whose size nobody knows. It allows objects up to 160 GB.
+const partSize = 16 << 20
+
+func (s s3Bucket) put(ctx context.Context, key, mime string, data io.Reader, size int64) error {
+	options := minio.PutObjectOptions{ContentType: mime}
+	if size < 0 {
+		options.PartSize = partSize // without it the library takes 500 MB of memory for a part
+	}
+	_, err := s.client.PutObject(ctx, s.bucket, key, data, size, options)
 	return err
+}
+
+func (s s3Bucket) open(ctx context.Context, key string) (io.ReadCloser, error) {
+	object, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, err
+	}
+	// The refusal of the server comes with the first request.
+	if _, err := object.Stat(); err != nil {
+		_ = object.Close()
+		if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+			return nil, fmt.Errorf("%w: %w", fs.ErrNotExist, err)
+		}
+		return nil, err
+	}
+	return object, nil
 }
 
 func (s s3Bucket) get(ctx context.Context, key string, limit int64) ([]byte, error) {

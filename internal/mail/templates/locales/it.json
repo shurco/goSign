@@ -44,5 +44,13 @@
   "org_invite.subject": "Invito a {{.OrganizationName}}",
   "org_invite.intro": "Sei stato invitato a lavorare nell'organizzazione \"{{.OrganizationName}}\" in goSign. Apri questo link per accettare:",
   "org_invite.button": "Accetta invito",
-  "org_invite.note": "Il link è valido per 7 giorni. Se non aspettavi questo invito, ignora questa email."
+  "org_invite.note": "Il link è valido per 7 giorni. Se non aspettavi questo invito, ignora questa email.",
+  "webhook_disabled.subject": "Un webhook di {{.OrganizationName}} è stato disattivato",
+  "webhook_disabled.intro": "Per tre giorni goSign non è riuscito a consegnare nulla a un webhook dell'organizzazione \"{{.OrganizationName}}\", quindi il webhook è disattivato.",
+  "webhook_disabled.button": "Apri Webhooks",
+  "webhook_disabled.note": "Controlla l'indirizzo e riattiva il webhook.",
+  "export_ready.subject": "L'esportazione di {{.OrganizationName}} è pronta",
+  "export_ready.intro": "L'archivio con i documenti dell'organizzazione «{{.OrganizationName}}» è pronto. Accedi per scaricarlo.",
+  "export_ready.button": "Apri le esportazioni",
+  "export_ready.note": "L'archivio viene eliminato dopo 7 giorni. I documenti restano."
 }

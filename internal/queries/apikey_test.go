@@ -8,7 +8,7 @@ import (
 	"github.com/shurco/gosign/internal/testutil"
 )
 
-// The column has no time zone: a server east of UTC must not keep a key valid for longer.
+// A server east of UTC must not keep a key valid for longer.
 func TestAPIKeyCreate_ExpiresAt(t *testing.T) {
 	keys := NewAPIKeyRepository(testutil.NewTestDB(t))
 	expires := time.Date(2027, time.January, 31, 23, 59, 59, 0, time.FixedZone("CET", 3600))

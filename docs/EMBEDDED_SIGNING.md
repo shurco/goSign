@@ -1,353 +1,98 @@
-> Status: not working end to end yet. See the roadmap in README.
+# Embedded signing
 
-# Embedded Signing - Documentation
+You can show the signing page of goSign inside your own site, in a frame. A small script that your goSign server serves at `/embed.js` does the work and has no dependencies. A working page is in [examples/embed](../examples/embed/).
 
-## Introduction
+## Allowed sites
 
-GoSign supports embedding the document signing interface into your application via iframe. This allows users to sign documents without navigating to a separate website.
+A browser shows the signing page in a frame only on the sites that the organization of the document has listed. The list starts empty, so no site can. An owner or an administrator sets it under Settings, Embedding, or through the API:
 
-## Quick Start
+```bash
+curl -sS --fail-with-body -X PUT "$GOSIGN/v1/settings/embed" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"origins":["https://app.example.com","https://*.example.org","http://localhost:5173"]}'
+```
 
-### 1. SDK Integration
+`GOSIGN` is the address of your server and `ACCESS_TOKEN` comes from [signing in](API.md#1-get-an-api-key). `GET` of the same path reads the list. An API key cannot change the list.
+
+An address is a scheme, a host and a port, without a path. It needs `https`; `http` works only for `localhost`. `https://*.example.org` stands for the subdomains of `example.org` and not for `example.org` itself. The list takes up to 20 addresses. It applies to `/embed/<token>` and to `/s/<token>`, and every page above the frame has to be on it.
+
+## The signing address
+
+Every signer has a token of their own. Create the document with `delivery: "link"` for that signer, and take the token from the end of the `signing_url` in the answer, which looks like `https://sign.example.com/s/<token>`. The address for the frame is `https://sign.example.com/embed/<token>`.
+
+The token is the proof of the signer: whoever has it can sign. Give it only to the page that this signer sees.
+
+## Open the page
 
 ```html
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Embedded Signing Example</title>
-</head>
-<body>
-    <!-- Container for iframe -->
-    <div id="signing-container"></div>
-
-    <!-- Include SDK -->
-    <script src="https://yourdomain.com/gosign-embed.js"></script>
-
-    <script>
-        // Initialize embedded signing
-        const signer = new GoSignEmbed({
-            slug: 'abc123xyz', // Token of the signing link
-            container: '#signing-container',
-            width: '100%',
-            height: '800px',
-
-            // Event callbacks
-            onReady: function(data) {
-                console.log('Signing interface ready:', data);
-            },
-
-            onCompleted: function(data) {
-                console.log('Document completed:', data);
-                alert('Document signed successfully!');
-            },
-
-            onDeclined: function(data) {
-                console.log('Document declined:', data);
-                alert('Signing declined');
-            },
-
-            onError: function(error) {
-                console.error('Error:', error);
-            }
-        });
-    </script>
-</body>
-</html>
-```
-
-### 2. React Example
-
-```jsx
-import React, { useEffect, useRef } from 'react';
-
-function SigningComponent({ slug }) {
-  const containerRef = useRef(null);
-  const embedRef = useRef(null);
-
-  useEffect(() => {
-    // Create GoSignEmbed instance
-    embedRef.current = new window.GoSignEmbed({
-      slug: slug,
-      container: containerRef.current,
-      width: '100%',
-      height: '800px',
-
-      onReady: (data) => {
-        console.log('Ready:', data);
-      },
-
-      onCompleted: (data) => {
-        console.log('Completed:', data);
-        // Update your app state
-      },
-
-      onDeclined: (data) => {
-        console.log('Declined:', data);
+<div id="signing"></div>
+<script src="https://sign.example.com/embed.js"></script>
+<script>
+  const signing = GoSign.open({
+    url: "https://sign.example.com/embed/TOKEN",
+    container: document.querySelector("#signing"),
+    onEvent: (event) => {
+      if (event.type === "signed") {
+        // show your own "thank you"
       }
-    });
-
-    // Cleanup on unmount
-    return () => {
-      if (embedRef.current) {
-        embedRef.current.destroy();
-      }
-    };
-  }, [slug]);
-
-  return <div ref={containerRef} />;
-}
-
-export default SigningComponent;
-```
-
-### 3. Vue 3 Example
-
-```vue
-<template>
-  <div ref="containerRef"></div>
-</template>
-
-<script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
-
-const props = defineProps({
-  slug: {
-    type: String,
-    required: true
-  }
-});
-
-const containerRef = ref(null);
-let embedInstance = null;
-
-onMounted(() => {
-  embedInstance = new window.GoSignEmbed({
-    slug: props.slug,
-    container: containerRef.value,
-    width: '100%',
-    height: '800px',
-
-    onReady: (data) => {
-      console.log('Ready:', data);
-    },
-
-    onCompleted: (data) => {
-      console.log('Completed:', data);
-    },
-
-    onDeclined: (data) => {
-      console.log('Declined:', data);
     }
   });
-});
-
-onUnmounted(() => {
-  if (embedInstance) {
-    embedInstance.destroy();
-  }
-});
 </script>
 ```
 
-## API Reference
+`GoSign.open` takes three options:
 
-### Constructor Options
+| Option      | Meaning                                                               |
+| ----------- | --------------------------------------------------------------------- |
+| `url`       | `https://<your goSign server>/embed/<token>`. Required.               |
+| `container` | The element that receives the frame. Required.                        |
+| `onEvent`   | A function that receives every event.                                 |
 
-| Option | Type | Required | Default | Description |
-|--------|------|----------|---------|-------------|
-| `slug` | string | Yes | - | Token of the signing link: the last part of `/s/<token>` |
-| `container` | string\|Element | No | document.body | CSS selector or DOM element |
-| `width` | string | No | '100%' | Iframe width |
-| `height` | string | No | '600px' | Iframe height |
-| `baseURL` | string | No | window.location.origin | GoSign server base URL |
-| `onReady` | function | No | null | Callback when ready |
-| `onOpened` | function | No | null | Callback when document opened |
-| `onFieldFilled` | function | No | null | Callback when field filled |
-| `onCompleted` | function | No | null | Callback when completed |
-| `onDeclined` | function | No | null | Callback when declined |
-| `onError` | function | No | null | Callback on error |
+With the [Quick start](../README.md#quick-start-with-docker) the server is `http://app.localhost`, and a page on `http://localhost` can frame it: put that address where the examples have `https://sign.example.com`. On a public site use `https` for both, because a browser blocks an `http` script or frame on an `https` page.
 
-### Methods
+The frame is as wide as the container. It starts 600 pixels high and then follows the height of its content.
 
-#### `sendMessage(event, data)`
-Sends custom message to iframe.
+It returns an object with one method. `signing.close()` removes the frame and stops listening. Call it when your own view goes away:
 
-```javascript
-signer.sendMessage('custom_event', { foo: 'bar' });
-```
-
-#### `destroy()`
-Removes iframe and cleans up event listeners.
-
-```javascript
-signer.destroy();
-```
-
-#### `resize(width, height)`
-Changes iframe size.
-
-```javascript
-signer.resize('100%', '1000px');
+```js
+useEffect(() => {
+  const signing = window.GoSign.open({ url, container: ref.current, onEvent });
+  return () => signing.close();
+}, [url]);
 ```
 
 ## Events
 
-At the moment only `ready` arrives. The signing page sends none of the other events, so their callbacks never run. To learn what a signer has done, use a [webhook](../README.md#webhooks).
+An event is an object with a `type`. It tells what happens while the page is open, so a document that was signed last week sends no `signed` when somebody opens its link again. No event carries the value of a field.
 
-### ready
-Called when iframe is fully loaded and ready to work.
+| `type`      | When                                                          | Also     |
+| ----------- | ------------------------------------------------------------- | -------- |
+| `ready`     | The document has loaded.                                      |          |
+| `resize`    | The height of the page has changed. The frame already has it. | `height` |
+| `signed`    | This signer has signed.                                       |          |
+| `completed` | This signature was the last one. Follows `signed`.            |          |
+| `declined`  | This signer has declined.                                     |          |
+| `expired`   | The deadline of the document has passed.                      |          |
+| `error`     | The document did not load.                                    | `code`   |
 
-```javascript
-onReady: function(data) {
-  console.log('Slug:', data.slug);
-}
+The `code` of an `error` is the code of the API, for example `rate_limited`, or `network` when the server did not answer. The code `no_answer` comes from the script itself: nothing arrived from the frame in 20 seconds. Either your site is not on the list of allowed sites, or the token in `url` is wrong or no longer exists. A browser then leaves the frame empty and tells no script why, so look into its console.
+
+Somebody can fake an event in the browser. Use it to change what your page shows. Before you act on a signature, confirm it with a [webhook](WEBHOOKS.md) or a request to the [API](API.md#documents) from your server.
+
+## How the messages travel
+
+The script puts the origin of your page into the fragment of the frame address (`#origin=…`), which a browser never sends to a server. The page in the frame posts its messages to that origin only. The script accepts a message only if it comes from its own frame and from the origin in `url`. That is why:
+
+- `url` has to be the address that the server answers on. A redirect to another host loses every event.
+- A frame that you make yourself, without the script, shows the page and hears nothing unless you add the fragment.
+
+## Your own security headers
+
+If your site sends a Content Security Policy, allow the goSign server in it:
+
+```text
+script-src https://sign.example.com; frame-src https://sign.example.com
 ```
 
-### opened
-Called when signer opens document for the first time.
-
-```javascript
-onOpened: function(data) {
-  console.log('Document opened at:', data.timestamp);
-}
-```
-
-### field_filled
-Called when each field is filled.
-
-```javascript
-onFieldFilled: function(data) {
-  console.log('Field filled:', data.field_id, data.value);
-}
-```
-
-### completed
-Called when document is successfully signed.
-
-```javascript
-onCompleted: function(data) {
-  console.log('Submission ID:', data.submission_id);
-  console.log('Completed at:', data.completed_at);
-
-  // Show success message
-  showSuccessNotification();
-}
-```
-
-### declined
-Called when signer declines the document.
-
-```javascript
-onDeclined: function(data) {
-  console.log('Declined reason:', data.reason);
-}
-```
-
-### error
-Called on any error.
-
-```javascript
-onError: function(error) {
-  console.error('Error:', error.message);
-  showErrorNotification(error.message);
-}
-```
-
-## Security
-
-### CORS
-Make sure your site is added to CORS whitelist on GoSign server.
-
-### Content Security Policy
-Add GoSign domain to CSP policy:
-
-```html
-<meta http-equiv="Content-Security-Policy"
-      content="frame-src https://yourdomain.com">
-```
-
-### X-Frame-Options
-GoSign automatically sets correct headers for embedding.
-
-## Styling
-
-You can style the iframe container:
-
-```css
-#signing-container {
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-  overflow: hidden;
-}
-```
-
-## Use Case Examples
-
-### 1. Embedding in Admin Panel
-
-```javascript
-const signer = new GoSignEmbed({
-  slug: userSlug,
-  container: '#admin-signing-panel',
-  onCompleted: function(data) {
-    // Update status in admin panel
-    updateUserStatus(userId, 'signed');
-    // Close modal
-    closeModal();
-  }
-});
-```
-
-### 2. Multi-step Form
-
-```javascript
-// Step 1: Data filling
-// Step 2: Embedded signing
-// Step 3: Confirmation
-
-function showSigningStep() {
-  const signer = new GoSignEmbed({
-    slug: generatedSlug,
-    container: '#step-2-container',
-    onCompleted: function(data) {
-      // Proceed to next step
-      showStep3();
-    }
-  });
-}
-```
-
-### 3. Mobile Responsive
-
-```javascript
-function createResponsiveSigner() {
-  const isMobile = window.innerWidth < 768;
-
-  return new GoSignEmbed({
-    slug: slug,
-    container: '#signing-container',
-    width: '100%',
-    height: isMobile ? '100vh' : '800px'
-  });
-}
-```
-
-## FAQ
-
-**Q: Can the appearance be customized?**
-A: Yes, you can style the container via CSS. For deep customization, use the API to create your own UI.
-
-**Q: Does it work on mobile devices?**
-A: Yes, iframe is fully responsive and supports touch events.
-
-**Q: Is authentication required?**
-A: No. The token in the link is the proof, so whoever has it can sign. Every signer has another one. After the signature, or once the document is closed, `/embed/<token>` answers 410.
-
-**Q: Can progress be tracked?**
-A: Yes, use the `onFieldFilled` event to track each field being filled.
-
-## Support
-
-For questions and support: support@yourdomain.com
-
+The goSign server answers a signing page with `Content-Security-Policy: frame-ancestors` and the allowed sites. A token that opens nothing gets `frame-ancestors 'none'`.

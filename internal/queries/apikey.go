@@ -23,7 +23,7 @@ func NewAPIKeyRepository(pool *pgxpool.Pool) *APIKeyRepository {
 // or its organization is archived.
 func (r *APIKeyRepository) GetByKeyHash(ctx context.Context, keyHash string) (*models.APIKey, error) {
 	const query = `
-		SELECT k.id, k.name, k.key_hash, k.organization_id, k.enabled, k.last_used_at, k.expires_at, k.created_at, k.updated_at
+		SELECT k.id, k.name, k.key_hash, k.organization_id, k.enabled, k.last_used_at, k.expires_at, k.created_at, k.updated_at, k.role, k.hint
 		FROM api_key k
 		JOIN organization o ON o.id = k.organization_id AND o.archived_at IS NULL
 		WHERE k.key_hash = $1
@@ -39,6 +39,8 @@ func (r *APIKeyRepository) GetByKeyHash(ctx context.Context, keyHash string) (*m
 		&apiKey.ExpiresAt,
 		&apiKey.CreatedAt,
 		&apiKey.UpdatedAt,
+		&apiKey.Role,
+		&apiKey.Hint,
 	)
 	if err != nil {
 		return nil, err
@@ -54,9 +56,9 @@ func (r *APIKeyRepository) UpdateLastUsed(ctx context.Context, orgID, keyID stri
 // Create inserts a new API key of the organization and fills its ID and organization.
 func (r *APIKeyRepository) Create(ctx context.Context, orgID string, apiKey *models.APIKey) error {
 	const query = `
-		INSERT INTO api_key (name, key_hash, organization_id, enabled, expires_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5::timestamptz AT TIME ZONE 'UTC', $6, $7)
-		RETURNING id, organization_id
+		INSERT INTO api_key (name, key_hash, organization_id, enabled, expires_at, created_at, updated_at, role, hint)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE(NULLIF($8, ''), 'viewer'), $9)
+		RETURNING id, organization_id, role
 	`
 	return r.pool.QueryRow(
 		ctx,
@@ -68,7 +70,9 @@ func (r *APIKeyRepository) Create(ctx context.Context, orgID string, apiKey *mod
 		apiKey.ExpiresAt,
 		apiKey.CreatedAt,
 		apiKey.UpdatedAt,
-	).Scan(&apiKey.ID, &apiKey.OrganizationID)
+		apiKey.Role,
+		apiKey.Hint,
+	).Scan(&apiKey.ID, &apiKey.OrganizationID, &apiKey.Role)
 }
 
 // SetEnabled enables or disables a key; returns pgx.ErrNoRows if the organization has no such key.
@@ -85,7 +89,7 @@ func (r *APIKeyRepository) Delete(ctx context.Context, orgID, keyID string) erro
 // List returns all API keys of the organization ordered by creation date.
 func (r *APIKeyRepository) List(ctx context.Context, orgID string) ([]*models.APIKey, error) {
 	const query = `
-		SELECT id, name, key_hash, organization_id, enabled, last_used_at, expires_at, created_at, updated_at
+		SELECT id, name, key_hash, organization_id, enabled, last_used_at, expires_at, created_at, updated_at, role, hint
 		FROM api_key
 		WHERE organization_id = $1
 		ORDER BY created_at DESC
@@ -109,6 +113,8 @@ func (r *APIKeyRepository) List(ctx context.Context, orgID string) ([]*models.AP
 			&key.ExpiresAt,
 			&key.CreatedAt,
 			&key.UpdatedAt,
+			&key.Role,
+			&key.Hint,
 		); err != nil {
 			return nil, err
 		}

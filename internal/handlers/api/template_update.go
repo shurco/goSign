@@ -19,10 +19,12 @@ const (
 	maxFormBody     = 4 << 20 // bytes of a request with a form. 500 fields take far less.
 )
 
+var errBodyTooLarge = fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 4 MB")
+
 // checkFormBody refuses a request that may have a form and is too large, before it is read as JSON.
 func checkFormBody(c fiber.Ctx) error {
 	if len(c.Body()) > maxFormBody { // the size is the one after decompression
-		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 4 MB")
+		return errBodyTooLarge
 	}
 	return nil
 }
@@ -87,12 +89,12 @@ func (change templateChange) check() error {
 //
 // @Summary Update template
 // @Description Changes what the body has. content is the whole form and needs revision. 409 template_changed: somebody has changed the template since that revision. 422 fields_invalid: data.fields has a text for each wrong field, and for the form as a whole under an empty key
-// @Tags templates
+// @Tags Templates
 // @Accept json
 // @Produce json
 // @Param id path string true "Template ID"
 // @Param body body templateChange true "name, content, revision, category"
-// @Success 200 {object} map[string]any "id, and the new revision if name or content changed"
+// @Success 200 {object} object{id=string,revision=int} "id, and the new revision if name or content changed"
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any

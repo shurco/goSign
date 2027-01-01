@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Runs the bash blocks of the API docs, in order and in one shell, against a goSign server that has no
+# users yet. The receivers of docs/WEBHOOKS.md are written to files first, so that the blocks run them.
+#
+# Needs: curl, jq, openssl, go, node, python3, and a running server and worker with
+# GOSIGN_ALLOWED_PRIVATE_NETS=127.0.0.1, for the webhook examples. A mail server without sign-in must
+# listen at SMTP_HOST:SMTP_PORT (localhost:1025, as Mailpit). GOSIGN is the address of the server.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+export PDF=${PDF:-$root/fixtures/testfiles/testfile14.pdf}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# block LANGUAGE FILE prints the code blocks of one language in a file of docs/.
+block() {
+  awk -v open="\`\`\`$1" '$0 == open { on = 1; next } $0 == "```" { on = 0 } on' "$root/docs/$2"
+}
+
+block go WEBHOOKS.md >"$work/receive.go"
+block js WEBHOOKS.md >"$work/receive.mjs"
+block python WEBHOOKS.md >"$work/receive.py"
+
+{
+  # shellcheck disable=SC2016 # it runs in the examples
+  echo 'trap '\''kill $(jobs -p) 2>/dev/null || true'\'' EXIT' # receivers of a failed run
+  for doc in API WEBHOOKS EMBEDDED_SIGNING API_AUTHENTICATION; do
+    echo ": === docs/$doc.md ==="
+    block bash "$doc.md"
+  done
+} >"$work/examples.sh"
+
+cd "$work"
+bash -euxo pipefail examples.sh

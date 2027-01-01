@@ -60,7 +60,7 @@ func as(t *testing.T, user testutil.FixtureUser, orgID string) auth {
 func (a accessApp) asKey(t *testing.T, orgID string) auth {
 	t.Helper()
 
-	key, _, err := services.NewAPIKeyService(queries.NewAPIKeyRepository(a.pool)).CreateAPIKey(t.Context(), orgID, "test", nil)
+	key, _, err := services.NewAPIKeyService(queries.NewAPIKeyRepository(a.pool)).CreateAPIKey(t.Context(), orgID, "test", models.OrganizationRoleAdmin, nil)
 	if err != nil {
 		t.Fatalf("create api key: %v", err)
 	}

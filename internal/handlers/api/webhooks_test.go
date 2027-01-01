@@ -134,6 +134,13 @@ func TestWebhookHandler_CRUD(t *testing.T) {
 			wantStatus: http.StatusBadRequest,
 		},
 		{
+			name:       "Create with a secret that cannot sign returns 400",
+			method:     http.MethodPost,
+			path:       "/settings/webhooks/",
+			body:       []byte(`{"url":"https://x","events":["*"],"secret":"whsec_short"}`),
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name:       "Get not found returns 404",
 			method:     http.MethodGet,
 			path:       "/settings/webhooks/bad-id",

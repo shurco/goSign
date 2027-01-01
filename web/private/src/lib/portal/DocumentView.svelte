@@ -1,7 +1,6 @@
 <!-- The pages of the document with the answers on them. A strip shows only the place of the question. -->
 <script lang="ts">
   import { t } from "@/i18n/index.svelte";
-  import { fileUrl } from "@/services/api-base";
   import { questionTitle } from "./display";
   import { marksFor, type Mark } from "./marks";
   import type { PortalState } from "./state.svelte";
@@ -48,7 +47,7 @@
   {#each shown as sheet (sheet.id)}
     <div class="page" style:aspect-ratio="{sheet.width} / {sheet.height}" style:--middle="{middle}%">
       <img
-        src={fileUrl(sheet.preview_url)}
+        src={sheet.preview_url}
         alt={t("portal.document.page", { n: pages.indexOf(sheet) + 1, total: pages.length })}
         onerror={() => portal.refreshPages()}
       />

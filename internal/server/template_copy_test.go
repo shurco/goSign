@@ -97,7 +97,7 @@ func TestCloneTemplate_SharedPages(t *testing.T) {
 	if got := app.fileCount(t); got != files {
 		t.Errorf("%d files, want the %d of before: pages are shared", got, files)
 	}
-	if list := app.templates(t, admin, "favorites=true"); list.Total != 1 || list.Items[0].ID != fixtureTemplate {
+	if list := app.templates(t, admin, "favorites=true"); len(list.Items) != 1 || list.Items[0].ID != fixtureTemplate {
 		t.Errorf("favorites = %+v, want only the original", list)
 	}
 
@@ -123,7 +123,7 @@ func TestCloneTemplate_DeletedMeanwhile(t *testing.T) {
 	release(1)
 	wg.Wait()
 
-	if list := app.templates(t, admin, ""); list.Total != 0 {
+	if list := app.templates(t, admin, ""); len(list.Items) != 0 {
 		t.Errorf("templates = %+v, want no copy", list)
 	}
 }
@@ -221,7 +221,7 @@ func TestDeleteTemplate_DocumentStillOpens(t *testing.T) {
 		t.Errorf("%d files, want all %d", got, files)
 	}
 
-	if list := app.templates(t, admin, ""); list.Total != 0 {
+	if list := app.templates(t, admin, ""); len(list.Items) != 0 {
 		t.Errorf("templates = %+v, want none", list)
 	}
 	app.assert(t, admin, http.MethodDelete, path, "", http.StatusNotFound, "not_found")

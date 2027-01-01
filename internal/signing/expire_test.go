@@ -92,7 +92,9 @@ func TestExpire_TooEarly(t *testing.T) {
 
 func TestExpire_NothingToDo(t *testing.T) {
 	d := newDesk(t, "ann")
-	draft, endless := d.create(d.input("ann")), d.sent("ann")
+	in := d.input("ann")
+	in.NoDeadline = true
+	draft, endless := d.create(in), d.send(d.create(in).ID)
 
 	for _, doc := range []*Document{draft, endless} {
 		before := d.rows(doc.ID)

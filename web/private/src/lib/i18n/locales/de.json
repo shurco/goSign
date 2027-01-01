@@ -305,12 +305,15 @@
       "team": "Mitglieder",
       "brand": "Marke",
       "emails": "E-Mails",
+      "documents": "Dokumente",
       "webhooks": "Webhooks",
       "api-keys": "API-Schlüssel",
+      "embed": "Einbettung",
       "smtp": "E-Mail-Versand, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Speicher",
-      "geolocation": "Geolokalisierung"
+      "geolocation": "Geolokalisierung",
+      "exports": "Export"
     },
     "noAccess": "Kein Zugriff",
     "noAccessText": "Ihre Rolle öffnet diesen Bereich nicht.",
@@ -439,7 +442,17 @@
     "certificate_expired": "Das Zertifikat ist abgelaufen.",
     "certificate_not_yet_valid": "Das Zertifikat ist noch nicht gültig.",
     "certificate_not_for_signing": "Das Zertifikat ist nicht zum Unterschreiben von Dokumenten bestimmt.",
-    "template_changed": "Jemand anderes hat die Vorlage geändert. Laden Sie die Seite neu und wiederholen Sie Ihre Änderung."
+    "template_changed": "Jemand anderes hat die Vorlage geändert. Laden Sie die Seite neu und wiederholen Sie Ihre Änderung.",
+    "batch_running": "Gerade wird eine andere Liste versendet. Es läuft immer nur ein Versand.",
+    "batch_erased": "Die Daten dieser Liste wurden gelöscht, daraus lässt sich nichts mehr versenden.",
+    "webhook_disabled": "Dieser Webhook ist ausgeschaltet. Schalten Sie ihn zuerst ein.",
+    "idempotency_key_reused": "Dieser Anfrageschlüssel wurde schon für eine andere Anfrage verwendet. Versuchen Sie es noch einmal.",
+    "idempotency_in_progress": "Dieselbe Anfrage wird noch bearbeitet. Warten Sie kurz und versuchen Sie es dann noch einmal.",
+    "export_in_progress": "Es wird immer nur ein Archiv erstellt. Warten Sie, bis dieses fertig ist.",
+    "export_limit": "Es liegen schon drei Archive bereit. Löschen Sie eines oder warten Sie, bis eines abläuft.",
+    "csv_invalid": "Die Datei ließ sich nicht lesen. Nötig ist eine CSV mit den Spaltennamen in der ersten Zeile, darunter höchstens 1.000 Zeilen und höchstens 100 Spalten.",
+    "csv_encoding": "Die Datei ist nicht in UTF-8. Wählen Sie ihre Kodierung.",
+    "batch_state": "Diese Liste hat sich inzwischen geändert."
   },
   "templates": {
     "title": "Vorlagen",
@@ -571,6 +584,66 @@
     "signUpAccepted": "Sie gehören jetzt zur Organisation. Melden Sie sich an, um sie zu öffnen.",
     "signUpMismatch": "Die Einladung ist für {email} und bleibt offen. Melden Sie sich mit dieser Adresse an, um sie anzunehmen."
   },
+  "webhookLog": {
+    "journal": "Protokoll",
+    "offGone": "Von goSign abgeschaltet: Die Adresse hat 410 geantwortet.",
+    "offFailing": "Von goSign abgeschaltet: Keine Zustellung kam an.",
+    "lastDeliveries": "Letzte Zustellungen: {total}. Warten auf neuen Versuch: {waiting}. Nicht zugestellt: {failed}.",
+    "disabledTitle": "Adresse abgeschaltet",
+    "lastDelivery": "letzte Zustellung {when}",
+    "noDelivery": "noch keine Zustellungen",
+    "eventCount": {
+      "one": "{count} Ereignis",
+      "other": "{count} Ereignisse"
+    },
+    "test": "Test senden",
+    "rotate": "Geheimnis ändern",
+    "enable": "Wieder einschalten",
+    "goneText": "Die Adresse hat 410 geantwortet. Mit diesem Code bittet der Empfänger, nichts mehr zu senden.",
+    "failingText": "In 75 Stunden kam keine Zustellung an. goSign hat die Adresse abgeschaltet und dem Inhaber und den Administratoren geschrieben.",
+    "rotateTitle": "Geheimnis ändern?",
+    "rotateText": "goSign erzeugt ein neues Geheimnis und zeigt es einmal. Einen Tag lang ist jede Anfrage mit beiden signiert: dem alten und dem neuen.",
+    "bothSign": "Bis {until} trägt jede Anfrage zwei Signaturen: die alte und die neue.",
+    "testOk": "Test zugestellt: Antwort {code}.",
+    "testFailed": "Der Test kam nicht an: Antwort {code}.",
+    "testNoAnswer": "Der Test kam nicht an: keine Antwort.",
+    "testWaiting": "Der Test steht in der Warteschlange. Das Ergebnis erscheint im Protokoll.",
+    "testNote": "Das Ereignis ping steht im Protokoll.",
+    "since": "Fehlgeschlagen seit",
+    "sinceRequired": "Wählen Sie ein Datum.",
+    "replayFailed": "Fehlgeschlagene erneut senden",
+    "replayed": {
+      "one": "{count} Zustellung wird erneut gesendet",
+      "other": "{count} Zustellungen werden erneut gesendet"
+    },
+    "nothingToReplay": "Seit diesem Datum ist nichts fehlgeschlagen.",
+    "enableFirst": "Schalten Sie zum erneuten Senden zuerst die Adresse ein.",
+    "logLabel": "Zustellprotokoll",
+    "when": "Wann",
+    "event": "Ereignis",
+    "code": "Code",
+    "state": "Status",
+    "delivered": "Zugestellt",
+    "queued": "In der Warteschlange",
+    "retrying": "Wartet auf neuen Versuch, {tries} von {max}",
+    "failed": "Nicht zugestellt, {tries} von {max}",
+    "noAnswer": "keine Antwort",
+    "ping": "Test",
+    "keptDays": "Das Protokoll wird 30 Tage aufbewahrt.",
+    "empty": "Noch keine Zustellungen.",
+    "more": "Mehr anzeigen",
+    "attempt": "Versuch",
+    "status": "Antwortcode",
+    "next": "Nächster Versuch: {time}. Bis zu {max} Versuche in 75 Stunden.",
+    "answer": "Antwort der Adresse",
+    "firstKB": "Das erste KB wird angezeigt.",
+    "emptyAnswer": "Die Adresse hat ohne Text geantwortet.",
+    "notKept": "goSign speichert keine Antworten: Der Serveradministrator hat Webhooks in das interne Netz erlaubt.",
+    "sent": "Gesendeter Inhalt",
+    "replayNow": "Jetzt erneut senden",
+    "replayNote": "Der Empfänger sieht dieselbe webhook-id und erkennt die Wiederholung.",
+    "replayQueued": "In die Warteschlange gestellt."
+  },
   "orgPrefs": {
     "events": {
       "document": {
@@ -689,6 +762,33 @@
     "you": "Sie",
     "textWhite": "Der Text ist weiß: So ist er auf dieser Farbe lesbar.",
     "textDark": "Der Text ist dunkel: So ist er auf dieser Farbe lesbar."
+  },
+  "embed": {
+    "intro": "Die Unterschriftsseite kann in Ihrer eigenen Website angezeigt werden, aber nur unter den Adressen dieser Liste. Jede Seite über dem Frame muss darin stehen.",
+    "forbiddenTitle": "Einbettung ist nicht erlaubt",
+    "forbiddenText": "Die Liste enthält keine Adresse, daher kann keine Website die Unterschriftsseite anzeigen.",
+    "listLabel": "Erlaubte Adressen",
+    "field": "Adresse der Website",
+    "hint": "Schema, Host und Port. https ist erforderlich, nur localhost geht ohne. Eine Maske hat nur die Form https://*.example.com und umfasst example.com selbst nicht. Eine Maske lässt auch jede Subdomain zu, die jemand anderes registrieren kann. Verwenden Sie sie deshalb nicht für eine gemeinsam genutzte Domain wie github.io.",
+    "add": "Hinzufügen",
+    "removed": "Adresse entfernt",
+    "empty": "Geben Sie eine Adresse ein.",
+    "tooMany": "Höchstens {count} Adressen.",
+    "codeTitle": "Code für die Website",
+    "token": "Setzen Sie an die Stelle von TOKEN den Token des Unterzeichners: Er steht am Ende seiner signing_url. Unterzeichner mit delivery: \"link\" erhalten einen solchen Link.",
+    "events": "Ereignisse: {events}. Sie enthalten keine Feldwerte.",
+    "forged": "Ein Ereignis im Browser kann gefälscht werden. Bestätigen Sie eine Unterschrift mit einem Webhook oder einer Anfrage an die API.",
+    "status": {
+      "one": "{count} Adresse",
+      "other": "{count} Adressen"
+    },
+    "statusNone": "Nicht erlaubt",
+    "refused": {
+      "mask": "Nennen Sie eine bestimmte Adresse. Eine Maske hat nur die Form https://*.example.com.",
+      "https": "https ist erforderlich. Nur localhost geht ohne.",
+      "path": "Entfernen Sie den Pfad: Nur Schema, Host und Port sind nötig.",
+      "address": "Das ist keine Website-Adresse. Beginnen Sie mit https://."
+    }
   },
   "serverPrefs": {
     "smtp": {
@@ -1477,6 +1577,214 @@
       "noEmail": "Unterzeichner {n} hat keine E-Mail-Adresse: Geben Sie den Link selbst weiter",
       "noSignature": "Das Dokument hat kein Unterschriftsfeld",
       "drawnOnly": "Die Unterschrift kann nur gezeichnet werden: mit Finger, Maus oder Stift"
+    }
+  },
+  "apiKeys": {
+    "access": "Zugriff",
+    "can": {
+      "viewer": "Kann Dokumente und Vorlagen lesen.",
+      "member": "Kann außerdem Dokumente und Vorlagen erstellen, ändern und versenden.",
+      "admin": "Kann außerdem Webhooks, das Erscheinungsbild und E-Mail-Texte ändern."
+    }
+  },
+  "reminders": {
+    "intro": "Frist und Erinnerungen, mit denen ein neues Dokument beginnt. Vorhandene Dokumente behalten ihre.",
+    "field": "Erinnern nach, Tage",
+    "fieldHint": "Zum Beispiel 3, 7. Eine weitere Erinnerung geht am Tag vor Ablauf der Frist raus. Leer: keine Erinnerungen.",
+    "fieldError": "Tage von 1 bis 365 angeben, höchstens 10, durch Kommas getrennt",
+    "expireDays": "Tage zum Unterschreiben",
+    "expireHint": "Gezählt ab dem Tag, an dem das Dokument erstellt wird. 0: keine Frist.",
+    "expireError": "Eine ganze Zahl von 0 bis 365",
+    "status": {
+      "one": "{count} Tag zum Unterschreiben",
+      "other": "{count} Tage zum Unterschreiben"
+    },
+    "statusNone": "Keine Frist",
+    "deadlineChanged": "Die Frist wurde geändert",
+    "noDeadlineHint": "Leer: keine Frist."
+  },
+  "batches": {
+    "title": "Versand an eine Liste",
+    "stepsLabel": "Schritt {n} von 4: {name}",
+    "steps": {
+      "file": "Datei",
+      "columns": "Spalten",
+      "check": "Prüfung",
+      "send": "Versand"
+    },
+    "template": "Vorlage",
+    "chooseTemplate": "Vorlage wählen",
+    "noTemplates": "Erstellen Sie zuerst eine Vorlage.",
+    "toTemplates": "Zu den Vorlagen",
+    "noSigners": "Die Vorlage hat keine Unterzeichner oder keine Seiten. Öffnen Sie sie im Editor.",
+    "chooseFile": "CSV wählen oder hierher ziehen",
+    "otherFile": "Andere Datei wählen",
+    "noFile": "Wählen Sie eine CSV-Datei.",
+    "chosenFile": "Gewählte Datei: {name}",
+    "limits": "Bis 1.000 Zeilen und 2 MB. Das Trennzeichen erkennen wir selbst: Komma, Semikolon oder Tabulator.",
+    "next": "Weiter",
+    "tooLarge": "Die Datei ist größer als 2 MB.",
+    "split": "Teilen Sie die Datei und versenden Sie sie in Teilen.",
+    "notFound": "Diese Liste gibt es in dieser Organisation nicht.",
+    "encoding": {
+      "title": "Die Datei ist nicht in UTF-8",
+      "text": "Wählen Sie die Kodierung, in der die Namen richtig zu lesen sind.",
+      "label": "Kodierung",
+      "cyrillic": "Windows-1251, Kyrillisch",
+      "latin": "Windows-1252, Lateinisch",
+      "preview": "Erste Zeile: {text}",
+      "continue": "Fortfahren"
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} Zeile. Wählen Sie, welche Spalte jedes Feld füllt.",
+        "other": "{file}, {count} Zeilen. Wählen Sie, welche Spalte jedes Feld füllt."
+      },
+      "column": "Spalte {n}",
+      "name": "Name",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "label": "{role}: {what}",
+      "choose": "Spalte wählen",
+      "skip": "Nicht ausfüllen",
+      "found": "Am Namen erkannt.",
+      "example": "Zum Beispiel: {value}",
+      "unused": "Nicht verwendet: {names}.",
+      "required": "Wählen Sie eine Spalte.",
+      "check": "Prüfen",
+      "gone": "Die Vorlage dieser Liste gibt es nicht mehr. Laden Sie die Datei mit einer anderen Vorlage erneut hoch."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} Zeile ist bereit.",
+        "other": "{count} Zeilen sind bereit."
+      },
+      "invalid": "Mit Fehlern: {count}.",
+      "noErrors": "Keine Fehler.",
+      "noDocuments": "Die Prüfung erstellt keine Dokumente.",
+      "nothing": "Nichts zu versenden: Jede Zeile hat Fehler.",
+      "listLabel": "Zeilen mit Fehlern",
+      "row": "Zeile {n}",
+      "value": "{field}: {value}",
+      "empty": "leer",
+      "download": "Fehlerhafte Zeilen herunterladen",
+      "reupload": "Korrigierte Datei hochladen",
+      "skip": "Ohne sie weiter",
+      "later": "Eine korrigierte Datei wird eine neue Liste. Diese bleibt unter dem Hochladen, und ihre bereiten Zeilen lassen sich weiterhin versenden."
+    },
+    "why": {
+      "required": "Das ist erforderlich.",
+      "invalid_email": "Das ist keine E-Mail-Adresse.",
+      "invalid_value": "Der Wert passt nicht zum Feld.",
+      "too_long": "Zu lang: höchstens 255 Zeichen.",
+      "too_many_cells": "Die Zeile hat mehr Zellen, als die Datei Spalten hat.",
+      "send_failed": "Das Dokument ließ sich nicht versenden.",
+      "invalid": "Die Vorlage lässt den Versand dieses Dokuments nicht zu. Prüfen Sie sie im Editor."
+    },
+    "review": {
+      "file": "Datei",
+      "documents": "Dokumente",
+      "skipped": "Übersprungene Zeilen mit Fehlern",
+      "note": "Jede Person bekommt eine E-Mail mit einem eigenen Link.",
+      "send": {
+        "one": "{count} Dokument versenden",
+        "other": "{count} Dokumente versenden"
+      }
+    },
+    "progress": {
+      "running": "{sent} von {total} versendet",
+      "keep": "Sie können die Seite schließen, der Versand läuft weiter.",
+      "return": "Zurück kommen Sie über die Adresse dieser Seite oder die Liste der Sendungen.",
+      "stop": "Versand anhalten",
+      "stopTitle": "Versand anhalten?",
+      "stopText": "Bereits versendet: {count}. Noch nicht versendete Zeilen gehen nicht raus.",
+      "stopConfirm": "Anhalten",
+      "goOn": "Weiter versenden",
+      "done": {
+        "one": "{count} Dokument versendet",
+        "other": "{count} Dokumente versendet"
+      },
+      "stopped": "Versand angehalten",
+      "stoppedText": "Versendet: {sent}. Nicht versendet: {cancelled}. Versendete Dokumente lassen sich einzeln zurückziehen.",
+      "skipped": "Übersprungene Zeilen mit Fehlern: {count}.",
+      "failed": "Nicht versendbar: {count}.",
+      "failedList": "Nicht versendete Zeilen",
+      "download": "result.csv herunterladen",
+      "toDocuments": "Zu den Dokumenten"
+    },
+    "list": {
+      "title": "Frühere Sendungen",
+      "sent": "{sent} von {total} versendet",
+      "invalid": "mit Fehlern: {count}",
+      "failed": "nicht versendet: {count}",
+      "noTemplate": "Vorlage entfernt",
+      "state": {
+        "draft": "Nicht geprüft",
+        "checked": "Noch nicht versendet",
+        "running": "Wird versendet",
+        "done": "Versendet",
+        "cancelled": "Angehalten"
+      },
+      "erased": "Daten gelöscht"
+    },
+    "running": {
+      "open": "«{file}» öffnen"
+    },
+    "erased": {
+      "ended": "30 Tage nach dem Ende des Versands wurden die Daten der Zeilen gelöscht: Namen, Adressen, Werte und Fehler. Die Zahlen und die Dokumente bleiben.",
+      "unstarted": "Diese Liste wurde 30 Tage lang nicht versendet, deshalb wurden die Daten ihrer Zeilen gelöscht. Laden Sie die Datei erneut hoch, um sie zu versenden.",
+      "upload": "Datei hochladen"
+    }
+  },
+  "exports": {
+    "intro": "Alle Dokumente in einer ZIP-Datei. Sie bleibt bei Ihnen, auch wenn Sie goSign verlassen.",
+    "from": "Ab Datum",
+    "to": "Bis Datum",
+    "datesHint": "Nach dem Tag, an dem ein Dokument erstellt wurde. Ein leeres Datum begrenzt nicht.",
+    "which": "Welche Dokumente",
+    "states": {
+      "completed": "Von allen unterschrieben",
+      "sent": "Gesendet",
+      "declined": "Abgelehnt",
+      "expired": "Abgelaufen",
+      "voided": "Zurückgezogen",
+      "draft": "Entwurf"
+    },
+    "allDocuments": "alle Dokumente",
+    "build": "Archiv erstellen",
+    "badDate": "Geben Sie das ganze Datum ein.",
+    "endsBeforeStart": "Dieses Datum liegt vor dem ersten.",
+    "chooseState": "Wählen Sie mindestens einen Status.",
+    "list": "Exporte",
+    "none": "Noch keine Exporte.",
+    "since": "Ab {date}",
+    "until": "Bis {date}",
+    "allTime": "Gesamter Zeitraum",
+    "ready": "{documents} · {size} · herunterladen bis {date}",
+    "documents": {
+      "one": "{count} Dokument",
+      "other": "{count} Dokumente"
+    },
+    "expired": "Abgelaufen am {date}. Ein Archiv wird 7 Tage aufbewahrt.",
+    "failed": {
+      "storage": "Nicht erstellt: Der Dateispeicher antwortet nicht.",
+      "file_damaged": "Nicht erstellt: Eine Datei des Archivs fehlt oder ist beschädigt.",
+      "failed": "Nicht erstellt: Etwas ist schiefgegangen."
+    },
+    "collected": "Gesammelte Dokumente: {done} von {total}",
+    "waiting": "Wartet auf den Start.",
+    "email": "Wir schreiben Ihnen eine E-Mail, wenn es fertig ist.",
+    "download": "Herunterladen",
+    "rebuild": "Erneut erstellen",
+    "gone": "Dieses Archiv gibt es nicht mehr.",
+    "deleteTitle": "Export löschen?",
+    "deleteText": "Die Dokumente bleiben, und das Archiv kann erneut erstellt werden.",
+    "insideTitle": "Was enthalten ist",
+    "insideText": "Ein Dokument, das nicht alle unterschrieben haben, enthält seine Seiten statt signed.pdf.",
+    "check": "Sie können das Archiv ohne goSign prüfen: README.txt enthält die Befehle für sha256sum und pdfsig.",
+    "status": {
+      "one": "{count} Archiv bereit",
+      "other": "{count} Archive bereit"
     }
   }
 }

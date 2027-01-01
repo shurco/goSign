@@ -9,11 +9,13 @@
     names?: boolean;
     /** Index of the step that is being drawn now */
     fresh?: number;
+    /** Index of the step whose name stands out, besides the ones that are next */
+    current?: number;
     /** Text for a screen reader instead of the default one about signatures, "" for a decoration */
     label?: string;
   }
 
-  let { steps, size, names = size !== "row", fresh, label }: Props = $props();
+  let { steps, size, names = size !== "row", fresh, current, label }: Props = $props();
 
   const SIZES = {
     row: { height: 34, stroke: 2.6 },
@@ -82,7 +84,7 @@
   {#if withNames}
     <div class="names" style:--steps={steps.length}>
       {#each steps as step, i (i)}
-        <span class={["name", { next: step.state === "next" }]}>
+        <span class={["name", { next: step.state === "next" || i === current }]}>
           {nameOf(step)}
           {#if step.state === "declined"}
             <span class="word">{t("ui.declined")}</span>

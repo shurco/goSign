@@ -30,8 +30,9 @@ type stand struct {
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing", "export", "batch",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
+	"delivery", // the ids follow the order, so a new object goes to the end
 }
 
 const standTOTP = "JBSWY3DPEHPK3PXP"
@@ -42,7 +43,7 @@ SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, tr
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
 WHERE u.email = 'user1@gosign.local';
-INSERT INTO organization (id, name) VALUES ('{organization}', 'Organization {mark}');
+INSERT INTO organization (id, name, settings) VALUES ('{organization}', 'Organization {mark}', '{"embed_origins": ["https://{mark}.example"]}');
 INSERT INTO organization_member (organization_id, user_id, role) VALUES
 	('{organization}', '{viewer}', 'viewer'), ('{organization}', '{member}', 'member'), ('{organization}', '{admin}', 'admin'),
 	('{organization}', '{owner}', 'owner'), ('{organization}', '{server}', 'viewer');
@@ -74,12 +75,19 @@ INSERT INTO signer (document_id, role_id, position, name, delivery) VALUES ('{dr
 INSERT INTO document_event (document_id, organization_id, seq, type, at, body, prev_hash, hash)
 SELECT id, organization_id, 1, 'document.created', now(), '{"actor":{"name":"Owner {mark}"}}', '\x00', '\x00'
 FROM document WHERE organization_id = '{organization}';
-INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'));
+INSERT INTO api_key (id, organization_id, name, key_hash, role) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'), 'admin');
 INSERT INTO signing_key (id, organization_id, kind, name, cert_der, private_key, fingerprint, not_before, not_after, active)
 VALUES ('{signing}', '{organization}', 'imported', 'Key {mark}', '{certificate}', 'encrypted', '{mark}', now(), now() + interval '1 year', true);
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
+INSERT INTO webhook_delivery (id, organization_id, webhook_id, event_id, event_type, payload, state)
+VALUES ('{delivery}', '{organization}', '{webhook}', 'event-{mark}', 'ping', '{"data":{"document_id":"{mark}"}}', 'failed');
+INSERT INTO batch (id, organization_id, template_id, file_name, delimiter, columns, state, total)
+VALUES ('{batch}', '{organization}', '{template}', '{mark}.csv', ',', '["name","email"]', 'checked', 1);
+INSERT INTO batch_row (batch_id, row_no, data, state) VALUES ('{batch}', 2, '["Row {mark}","row-{mark}@example.com"]', 'ready');
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
+INSERT INTO export (id, organization_id, filter, state, error)
+VALUES ('{export}', '{organization}', '{"from": "", "to": "", "states": ["completed"]}', 'failed', '{mark}');
 INSERT INTO job (id, kind, payload, status, attempts, run_at, finished_at) VALUES ('{job}', 'test', '{"name":"{mark}"}', 'dead', 7, now(), now());
 `
 
@@ -130,6 +138,10 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return totpCode(t, standTOTP)
 		case "pdfform": // both routes of an upload take it: the other fields are ignored
 			return form(t, []byte(s.pdf), map[string]string{"name": "New"})
+		case "csvform":
+			return formWith(t, "file", "people.csv", []byte("name,email\nAnn,ann@example.com\n"), map[string]string{"template_id": s.id("template")})
+		case "mapping":
+			return `{"mapping":{"signer.` + s.id("signer") + `.name":0,"signer.` + s.id("signer") + `.email":1}}`
 		case "certificate": // as PostgreSQL reads bytes
 			return fmt.Sprintf(`\x%x`, standCert().Raw)
 		case "keyfile":

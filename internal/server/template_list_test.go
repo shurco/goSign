@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -14,10 +13,8 @@ import (
 )
 
 type templateList struct {
-	Items  []models.Template `json:"items"`
-	Total  int               `json:"total"`
-	Limit  int               `json:"limit"`
-	Offset int               `json:"offset"`
+	Items      []models.Template `json:"items"`
+	NextCursor string            `json:"next_cursor"`
 }
 
 // names returns the names of the templates, sorted, so that the order does not matter.
@@ -48,14 +45,14 @@ func TestTemplates_List(t *testing.T) {
 	app.newTemplate(t, as(t, testutil.User2, ""))
 
 	for _, query := range []string{"", "limit=0", "limit=-1&offset=-1", "limit=x&offset=x", "query=min"} {
-		if got := app.templates(t, key, query); got.Total != 1 || len(got.Items) != 1 || got.Items[0].ID != want || got.Limit != 20 || got.Offset != 0 {
+		if got := app.templates(t, key, query); len(got.Items) != 1 || got.Items[0].ID != want || got.NextCursor != "" {
 			t.Errorf("%q: %+v, want only %s", query, got, want)
 		}
 	}
 
-	// A page after the last one is an empty list, not null.
-	if got := app.send(t, key, http.MethodGet, "/v1/templates?offset=1", ""); !strings.Contains(got.body, `"items":[]`) || !strings.Contains(got.body, `"total":1`) {
-		t.Errorf("after the end: %s", got.body)
+	// A list without a match is an empty list, not null.
+	if got := app.send(t, key, http.MethodGet, "/v1/templates?query=nothing", ""); !strings.Contains(got.body, `"items":[]`) {
+		t.Errorf("no match: %s", got.body)
 	}
 	for _, path := range []string{"/v1/templates/search", "/v1/templates/favorites"} {
 		app.assert(t, key, http.MethodGet, path, "", http.StatusNotFound, "not_found")
@@ -75,14 +72,15 @@ func TestListTemplates_Paging(t *testing.T) {
 	for _, sort := range []string{"", "name", "created_at", "updated_at"} {
 		for _, order := range []string{"asc", "desc"} {
 			seen := map[string]bool{}
-			for offset := 0; offset < total; offset += 10 {
-				page := app.templates(t, user, "sort_by="+sort+"&sort_order="+order+"&limit=10&offset="+strconv.Itoa(offset))
-				if page.Total != total || page.Limit != 10 || page.Offset != offset {
-					t.Fatalf("page at %d: total %d, limit %d, offset %d", offset, page.Total, page.Limit, page.Offset)
+			for cursor, pages := "", 0; pages == 0 || cursor != ""; pages++ {
+				page := app.templates(t, user, "sort_by="+sort+"&sort_order="+order+"&limit=10&cursor="+cursor)
+				if len(page.Items) > 10 || pages > total {
+					t.Fatalf("page %d of sort by %q %s: %d items", pages, sort, order, len(page.Items))
 				}
 				for _, item := range page.Items {
 					seen[item.ID] = true
 				}
+				cursor = page.NextCursor
 			}
 			if len(seen) != total {
 				t.Errorf("sort by %q %s: %d different templates on the pages, want %d", sort, order, len(seen), total)
@@ -91,8 +89,8 @@ func TestListTemplates_Paging(t *testing.T) {
 	}
 
 	// The answer says that the limit was cut and that there is more.
-	if got := app.templates(t, user, "limit=1000"); len(got.Items) != 100 || got.Limit != 100 || got.Total != total {
-		t.Errorf("limit=1000: %d items, limit %d, total %d", len(got.Items), got.Limit, got.Total)
+	if got := app.templates(t, user, "limit=1000"); len(got.Items) != 100 || got.NextCursor == "" {
+		t.Errorf("limit=1000: %d items, next_cursor %q", len(got.Items), got.NextCursor)
 	}
 }
 
@@ -116,8 +114,8 @@ func TestListTemplates_Filters(t *testing.T) {
 		"query=lease&category=business&tags=rent": {"Lease 100%"},
 		"favorites=true":                          {},
 	} {
-		if got := app.templates(t, user, query); !slices.Equal(got.names(), want) || got.Total != len(want) {
-			t.Errorf("%s: %v, total %d, want %v", query, got.names(), got.Total, want)
+		if got := app.templates(t, user, query); !slices.Equal(got.names(), want) {
+			t.Errorf("%s: %v, want %v", query, got.names(), want)
 		}
 	}
 }
@@ -131,7 +129,7 @@ func TestFavorites_List(t *testing.T) {
 	assert := func(step string, sender auth, want ...string) {
 		t.Helper()
 		got := app.templates(t, sender, "favorites=true")
-		if got.Total != len(want) || len(got.Items) != len(want) || len(want) == 1 && (got.Items[0].ID != want[0] || !got.Items[0].IsFavorite) {
+		if len(got.Items) != len(want) || len(want) == 1 && (got.Items[0].ID != want[0] || !got.Items[0].IsFavorite) {
 			t.Errorf("%s: %+v, want %v", step, got, want)
 		}
 	}

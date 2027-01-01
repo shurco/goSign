@@ -17,6 +17,7 @@ import (
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/mail"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -42,7 +43,7 @@ func (s *Service) Send(ctx context.Context, p authz.Principal, docID string, m M
 	if err != nil {
 		return err
 	}
-	if form, err = s.prepare(ctx, draft, form); err != nil {
+	if form, err = s.prepare(ctx, draft, form, s.opts.Pages); err != nil {
 		return err
 	}
 
@@ -61,11 +62,14 @@ func (s *Service) Send(ctx context.Context, p authz.Principal, docID string, m M
 	})
 }
 
-// prepare does what must not happen in a transaction: it checks the draft, the settings of the
+// pagesOf is Options.Pages.
+type pagesOf func(ctx context.Context, orgID string, ids []string) (map[string]queries.File, error)
+
+// prepare does what is best done outside of a transaction: it checks the draft, the settings of the
 // mail and the pages. It returns the form with the hashes of its pages.
-func (s *Service) prepare(ctx context.Context, draft *Document, form docform.Form) (docform.Form, error) {
+func (s *Service) prepare(ctx context.Context, draft *Document, form docform.Form, read pagesOf) (docform.Form, error) {
 	problems := s.problems(draft, form)
-	pageProblems, err := s.checkPages(ctx, draft.OrganizationID, &form)
+	pageProblems, err := checkPages(ctx, draft.OrganizationID, &form, read)
 	if err != nil {
 		return docform.Form{}, err
 	}
@@ -84,10 +88,10 @@ func (s *Service) prepare(ctx context.Context, draft *Document, form docform.For
 // checkPages finds what is wrong with the pages and with the texts that go on them. It puts into the form
 // the hash of every page, which the store has calculated when it wrote the file. A form without a template
 // comes from the client and can name any file: only the pages of the own organization are found.
-func (s *Service) checkPages(ctx context.Context, orgID string, form *docform.Form) ([]docform.Problem, error) {
+func checkPages(ctx context.Context, orgID string, form *docform.Form, read pagesOf) ([]docform.Problem, error) {
 	form.Pages = slices.Clone(form.Pages)
 	ids := pageFiles(*form)
-	pages, err := s.opts.Pages(ctx, orgID, ids)
+	pages, err := read(ctx, orgID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("signing: read the pages: %w", err)
 	}

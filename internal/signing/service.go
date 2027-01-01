@@ -13,8 +13,8 @@
 // VerifyChain compares the form, the signers with their roles and order, the answers, the consents, the
 // hash of the finished file and the states. It does not compare the other columns: title, message and deadline of the document, and
 // name, address, IP address, place and times of a signer. The columns are the last state for lists and
-// emails. Evidence is what the events say, except for the message and the deadline, which no event has. The
-// finished file shows nothing else.
+// emails. Evidence is what the events say, except for the message and the deadline of the sending, which no
+// event has: only a later change of the deadline has one. The finished file shows nothing else.
 package signing
 
 import (
@@ -44,6 +44,11 @@ const (
 	DocumentExpired   = "expired"
 	DocumentVoided    = "voided"
 )
+
+// DocumentStates are all the states of a document.
+var DocumentStates = []string{
+	DocumentDraft, DocumentSent, DocumentCompleted, DocumentDeclined, DocumentExpired, DocumentVoided,
+}
 
 // States of a signer. They stay as they are when the document is closed.
 const (
@@ -82,6 +87,8 @@ const (
 	EventSignerReminded     = "signer.reminded"
 	EventSignerChanged      = "signer.changed"
 	EventSignerLinkIssued   = "signer.link_issued"
+
+	EventDocumentDeadlineChanged = "document.deadline_changed"
 )
 
 var errNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Document not found")
@@ -122,9 +129,9 @@ func MetaOf(c fiber.Ctx) Meta { return Meta{IP: c.IP(), UserAgent: c.Get(fiber.H
 // maxMeta is the longest text of Meta in bytes.
 const maxMeta = 512
 
-// clean makes the texts fit for the database: a client can send any bytes in a header, and
+// Clean makes the texts fit for the database: a client can send any bytes in a header, and
 // PostgreSQL refuses some of them.
-func (m Meta) clean() Meta {
+func (m Meta) Clean() Meta {
 	for _, text := range []*string{&m.IP, &m.UserAgent, &m.Location} {
 		valid := strings.ToValidUTF8(strings.ReplaceAll(*text, "\x00", ""), "")
 		*text = strings.ToValidUTF8(valid[:min(len(valid), maxMeta)], "")

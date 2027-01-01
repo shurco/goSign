@@ -4,10 +4,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/batch"
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
+	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/queries"
@@ -17,6 +20,7 @@ import (
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/gosign/internal/web"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/pdf/engine"
@@ -83,18 +87,24 @@ func newApp(d deps) *fiber.App {
 	signHandler := public.NewSignHandler(signingService, d.files, geoLocator, d.engine, largeFile)
 	signingKeys := sealing.NewKeys(d.pool, nil)
 
+	importer := pdfimport.New(d.pool, d.files, d.engine, largeFile)
+	embedHandler := api.NewEmbedHandler(signingService, organizationQueries)
+
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
-		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files),
-		Templates:      api.NewTemplateHandler(templateQueries, pdfimport.New(d.pool, d.files, d.engine, largeFile), d.files),
+		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files, importer),
+		Batches:        api.NewBatchHandler(batch.New(d.pool, signingService), queries.NewBatchQueries(d.pool)),
+		Templates:      api.NewTemplateHandler(templateQueries, importer, d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
+		WebhookLog:     api.NewWebhookLogHandler(d.pool, len(d.cfg.AllowedPrivateNets) > 0),
 		Settings:       api.NewSettingsHandler(d.worker, settingQueries, userQueries),
 		Jobs:           api.NewJobHandler(queries.NewJobQueries(d.pool)),
 		APIKeys:        api.NewAPIKeyHandler(apiKeyService),
 		SigningKeys:    api.NewSigningKeyHandler(signingKeys),
 		Stats:          api.NewStatsHandler(documentQueries),
 		Events:         api.NewEventHandler(documentQueries),
-		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool)),
+		Files:          api.NewFileHandler(d.files, queries.NewFileQueries(d.pool), queries.NewExportQueries(d.pool)),
+		Exports:        api.NewExportHandler(export.New(d.pool, d.files, signingService), queries.NewExportQueries(d.pool)),
 		Organizations:  api.NewOrganizationHandler(organizationQueries, userQueries),
 		Members:        api.NewMemberHandler(organizationQueries),
 		Invitations:    api.NewInvitationHandler(organizationQueries),
@@ -103,11 +113,14 @@ func newApp(d deps) *fiber.App {
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
 		Sign:           signHandler,
-		Embed:          public.NewEmbedHandler(signingService),
+		Embed:          embedHandler,
 		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile),
+		Idempotency:    idempotency.Handler(d.pool),
 	}
 
 	routes.APIRoutes(app, apiHandlers)
+	// The web app takes every GET that no route above has taken, except under /v1.
+	app.Use(web.Handler(web.Dist(), embedHandler.FrameAncestors))
 	routes.NotFoundRoute(app)
 
 	return app

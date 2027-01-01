@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -64,6 +66,10 @@ func refuseCompressedBody(c fiber.Ctx) error {
 	}
 	return c.Next()
 }
+
+// BrokenJSON tells whether a JSON text has what PostgreSQL cannot store. It is for the JSON of a part of a
+// form, which refuseBrokenText does not read.
+func BrokenJSON(text []byte) bool { return isBrokenText(text) || hasZeroEscape(text) }
 
 var errBrokenText = fiber.NewError(fiber.StatusBadRequest, "The request has a zero byte or broken UTF-8")
 
@@ -123,6 +129,14 @@ func hasZeroEscape(body []byte) bool {
 	}
 }
 
+// isDownload is true for the files that are downloaded, which can be too large for the memory, see
+// files.Download. The pictures of pages have a variant.
+func isDownload(c fiber.Ctx) bool {
+	const prefix = "/v1/files/" // the router does not look at the case of letters
+	path := c.Path()
+	return len(path) > len(prefix) && strings.EqualFold(path[:len(prefix)], prefix) && c.Query("variant") == ""
+}
+
 // Fiber applies common middleware to the Fiber app.
 // With GOSIGN_CORS_ALLOWED_ORIGINS (or dev defaults when GOSIGN_DEV_MODE), credentialed
 // cross-origin requests are allowed for those origins only. Otherwise credentials are off
@@ -135,6 +149,7 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 			"Accept",
 			"Authorization",
 			"X-API-Key",
+			idempotency.Header,
 		},
 		AllowMethods: []string{
 			"GET",
@@ -144,7 +159,8 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 			"DELETE",
 			"OPTIONS",
 		},
-		ExposeHeaders: []string{fiber.HeaderRetryAfter}, // the web app shows when to try again
+		// Retry-After: the web app shows when to try again.
+		ExposeHeaders: []string{fiber.HeaderRetryAfter, idempotency.ReplayedHeader},
 	}
 	// Credentialed CORS requires an explicit allow-list; without one we fall back
 	// to Fiber v3's default wildcard origin (no credentials).
@@ -159,9 +175,10 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 		cors.New(corsCfg),
 		earlydata.New(),
 		helmet.New(),
-		etag.New(),
+		etag.New(etag.Config{Next: isDownload}), // it would read the whole file into memory
 
 		compress.New(compress.Config{
+			Next:  isDownload, // an archive is compressed already
 			Level: compress.LevelBestSpeed,
 		}),
 
@@ -174,11 +191,4 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 
 	// Only the API: the page of a customer may add a parameter in another encoding to /embed.
 	a.Use("/v1", refuseBrokenText)
-
-	// Customer sites frame /embed, and /embed frames the signing page of the web app.
-	a.Use("/embed", func(c fiber.Ctx) error {
-		c.Response().Header.Del(fiber.HeaderXFrameOptions)
-		c.Response().Header.Del("Cross-Origin-Embedder-Policy")
-		return c.Next()
-	})
 }

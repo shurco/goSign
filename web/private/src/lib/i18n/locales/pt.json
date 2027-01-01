@@ -311,12 +311,15 @@
       "team": "Membros",
       "brand": "Marca",
       "emails": "E-mails",
+      "documents": "Documentos",
       "webhooks": "Webhooks",
       "api-keys": "Chaves de API",
+      "embed": "Incorporação",
       "smtp": "E-mail, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Armazenamento",
-      "geolocation": "Geolocalização"
+      "geolocation": "Geolocalização",
+      "exports": "Exportação"
     },
     "noAccess": "Sem acesso",
     "noAccessText": "Sua função não abre esta seção.",
@@ -447,7 +450,17 @@
     "certificate_expired": "O certificado expirou.",
     "certificate_not_yet_valid": "O certificado ainda não é válido.",
     "certificate_not_for_signing": "O certificado não se destina a assinar documentos.",
-    "template_changed": "Outra pessoa alterou o modelo. Recarregue a página e repita a sua alteração."
+    "template_changed": "Outra pessoa alterou o modelo. Recarregue a página e repita a sua alteração.",
+    "batch_running": "Outra lista está sendo enviada agora. Só uma lista é enviada por vez.",
+    "batch_erased": "Os dados desta lista foram apagados, então nada mais pode ser enviado dela.",
+    "webhook_disabled": "Este webhook está desativado. Ative-o primeiro.",
+    "idempotency_key_reused": "Esta chave de solicitação já foi usada em outra solicitação. Tente novamente.",
+    "idempotency_in_progress": "A mesma solicitação ainda está sendo processada. Aguarde um momento e tente novamente.",
+    "export_in_progress": "Um arquivo é criado por vez. Espere este terminar.",
+    "export_limit": "Já há três arquivos prontos. Exclua um ou espere até que um expire.",
+    "csv_invalid": "Não foi possível ler o arquivo. É preciso um CSV com os nomes das colunas na primeira linha, no máximo 1.000 linhas abaixo e 100 colunas.",
+    "csv_encoding": "O arquivo não está em UTF-8. Escolha a codificação.",
+    "batch_state": "Esta lista mudou nesse meio-tempo."
   },
   "templates": {
     "title": "Modelos",
@@ -581,6 +594,68 @@
     "signUpAccepted": "Você já está na organização. Entre para abri-la.",
     "signUpMismatch": "O convite é para {email} e continua aberto. Para aceitá-lo, entre com esse endereço."
   },
+  "webhookLog": {
+    "journal": "Registo",
+    "offGone": "O goSign desativou-o: o endereço respondeu 410.",
+    "offFailing": "O goSign desativou-o: nenhum envio chegou.",
+    "lastDeliveries": "Últimos envios: {total}. À espera de nova tentativa: {waiting}. Não entregues: {failed}.",
+    "disabledTitle": "Endereço desativado",
+    "lastDelivery": "último envio {when}",
+    "noDelivery": "ainda sem envios",
+    "eventCount": {
+      "one": "{count} evento",
+      "many": "{count} de eventos",
+      "other": "{count} eventos"
+    },
+    "test": "Enviar teste",
+    "rotate": "Mudar o segredo",
+    "enable": "Ativar de novo",
+    "goneText": "O endereço respondeu 410. Com este código o recetor pede que não se envie mais nada.",
+    "failingText": "Em 75 horas nenhum envio chegou. O goSign desativou o endereço e escreveu ao proprietário e aos administradores.",
+    "rotateTitle": "Mudar o segredo?",
+    "rotateText": "O goSign cria um segredo novo e mostra-o uma só vez. Durante um dia cada pedido é assinado com os dois: o antigo e o novo.",
+    "bothSign": "Até {until} cada pedido leva duas assinaturas: a antiga e a nova.",
+    "testOk": "Teste entregue: resposta {code}.",
+    "testFailed": "O teste não chegou: resposta {code}.",
+    "testNoAnswer": "O teste não chegou: sem resposta.",
+    "testWaiting": "O teste está na fila. O resultado aparecerá no registo.",
+    "testNote": "O evento ping está no registo.",
+    "since": "Falhados desde",
+    "sinceRequired": "Escolha uma data.",
+    "replayFailed": "Reenviar falhados",
+    "replayed": {
+      "one": "A reenviar {count} envio",
+      "many": "A reenviar {count} de envios",
+      "other": "A reenviar {count} envios"
+    },
+    "nothingToReplay": "Nada falhou desde esta data.",
+    "enableFirst": "Para reenviar, ative primeiro o endereço.",
+    "logLabel": "Registo de envios",
+    "when": "Quando",
+    "event": "Evento",
+    "code": "Código",
+    "state": "Estado",
+    "delivered": "Entregue",
+    "queued": "Na fila",
+    "retrying": "À espera de nova tentativa, {tries} de {max}",
+    "failed": "Não entregue, {tries} de {max}",
+    "noAnswer": "sem resposta",
+    "ping": "Teste",
+    "keptDays": "O registo é guardado durante 30 dias.",
+    "empty": "Ainda sem envios.",
+    "more": "Mostrar mais",
+    "attempt": "Tentativa",
+    "status": "Código de resposta",
+    "next": "Próxima tentativa: {time}. Até {max} tentativas em 75 horas.",
+    "answer": "Resposta do endereço",
+    "firstKB": "Mostra-se o primeiro 1 KB.",
+    "emptyAnswer": "O endereço respondeu sem texto.",
+    "notKept": "O goSign não guarda as respostas: o administrador do servidor permitiu webhooks para a rede interna.",
+    "sent": "O que foi enviado",
+    "replayNow": "Reenviar agora",
+    "replayNote": "O recetor vê o mesmo webhook-id e reconhece a repetição.",
+    "replayQueued": "Posto na fila."
+  },
   "orgPrefs": {
     "events": {
       "document": {
@@ -700,6 +775,34 @@
     "you": "Você",
     "textWhite": "O texto ficou branco: assim é legível nesta cor.",
     "textDark": "O texto ficou escuro: assim é legível nesta cor."
+  },
+  "embed": {
+    "intro": "A página de assinatura pode ser exibida dentro do seu site, mas somente nos endereços desta lista. Todas as páginas acima do quadro precisam estar nela.",
+    "forbiddenTitle": "A incorporação não é permitida",
+    "forbiddenText": "A lista não tem nenhum endereço, por isso nenhum site pode exibir a página de assinatura.",
+    "listLabel": "Endereços permitidos",
+    "field": "Endereço do site",
+    "hint": "Esquema, host e porta. O https é obrigatório, só localhost funciona sem ele. Uma máscara só pode ser como https://*.example.com e não inclui example.com. Uma máscara também admite qualquer subdomínio que outra pessoa possa registar, por isso não a use num domínio partilhado como github.io.",
+    "add": "Adicionar",
+    "removed": "Endereço removido",
+    "empty": "Digite um endereço.",
+    "tooMany": "No máximo {count} endereços.",
+    "codeTitle": "Código para o site",
+    "token": "Coloque o token do signatário no lugar de TOKEN: ele está no final da signing_url dele. Signatários com delivery: \"link\" recebem esse link.",
+    "events": "Eventos: {events}. Eles não trazem valores de campos.",
+    "forged": "Um evento no navegador pode ser falsificado. Confirme uma assinatura com um webhook ou uma requisição à API.",
+    "status": {
+      "one": "{count} endereço",
+      "many": "{count} endereços",
+      "other": "{count} endereços"
+    },
+    "statusNone": "Não permitida",
+    "refused": {
+      "mask": "Informe um endereço específico. Uma máscara só pode ser como https://*.example.com.",
+      "https": "O https é obrigatório. Só localhost funciona sem ele.",
+      "path": "Remova o caminho: só são necessários o esquema, o host e a porta.",
+      "address": "Isto não é o endereço de um site. Comece com https://."
+    }
   },
   "serverPrefs": {
     "smtp": {
@@ -1494,6 +1597,221 @@
       "noEmail": "O signatário {n} não tem e-mail: entregue-lhe a ligação",
       "noSignature": "O documento não tem campo de assinatura",
       "drawnOnly": "A assinatura só pode ser desenhada: é preciso um dedo, um rato ou uma caneta"
+    }
+  },
+  "apiKeys": {
+    "access": "Acesso",
+    "can": {
+      "viewer": "Pode ler documentos e modelos.",
+      "member": "Também pode criar, alterar e enviar documentos e modelos.",
+      "admin": "Também pode alterar webhooks, a marca e os textos dos e-mails."
+    }
+  },
+  "reminders": {
+    "intro": "O prazo e os lembretes com que um documento novo começa. Os documentos existentes mantêm os seus.",
+    "field": "Lembrar após, dias",
+    "fieldHint": "Por exemplo, 3, 7. Outro lembrete é enviado no dia anterior ao fim do prazo. Vazio: sem lembretes.",
+    "fieldError": "Escreva dias de 1 a 365, no máximo 10, separados por vírgulas",
+    "expireDays": "Dias para assinar",
+    "expireHint": "Contados a partir do dia em que o documento é criado. 0: sem prazo.",
+    "expireError": "Um número inteiro de 0 a 365",
+    "status": {
+      "one": "{count} dia para assinar",
+      "many": "{count} de dias para assinar",
+      "other": "{count} dias para assinar"
+    },
+    "statusNone": "Sem prazo",
+    "deadlineChanged": "O prazo foi alterado",
+    "noDeadlineHint": "Vazio: sem prazo."
+  },
+  "batches": {
+    "title": "Envio para uma lista",
+    "stepsLabel": "Passo {n} de 4: {name}",
+    "steps": {
+      "file": "Arquivo",
+      "columns": "Colunas",
+      "check": "Verificação",
+      "send": "Envio"
+    },
+    "template": "Modelo",
+    "chooseTemplate": "Escolha um modelo",
+    "noTemplates": "Primeiro crie um modelo.",
+    "toTemplates": "Para os modelos",
+    "noSigners": "O modelo não tem signatários ou não tem páginas. Abra-o no editor.",
+    "chooseFile": "Escolha um CSV ou solte aqui",
+    "otherFile": "Escolher outro arquivo",
+    "noFile": "Escolha um arquivo CSV.",
+    "chosenFile": "Arquivo escolhido: {name}",
+    "limits": "Até 1.000 linhas e 2 MB. Reconhecemos o separador: vírgula, ponto e vírgula ou tabulação.",
+    "next": "Avançar",
+    "tooLarge": "O arquivo tem mais de 2 MB.",
+    "split": "Divida o arquivo e envie em partes.",
+    "notFound": "Não há essa lista nesta organização.",
+    "encoding": {
+      "title": "O arquivo não está em UTF-8",
+      "text": "Escolha a codificação em que os nomes aparecem corretamente.",
+      "label": "Codificação",
+      "cyrillic": "Windows-1251, cirílico",
+      "latin": "Windows-1252, latino",
+      "preview": "Primeira linha: {text}",
+      "continue": "Continuar"
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} linha. Indique qual coluna preenche cada campo.",
+        "many": "{file}, {count} de linhas. Indique qual coluna preenche cada campo.",
+        "other": "{file}, {count} linhas. Indique qual coluna preenche cada campo."
+      },
+      "column": "Coluna {n}",
+      "name": "nome",
+      "email": "email",
+      "phone": "telefone",
+      "label": "{role}: {what}",
+      "choose": "Escolha uma coluna",
+      "skip": "Não preencher",
+      "found": "Encontrada pelo nome.",
+      "example": "Por exemplo: {value}",
+      "unused": "Não usadas: {names}.",
+      "required": "Escolha uma coluna.",
+      "check": "Verificar",
+      "gone": "O modelo desta lista não existe mais. Envie o arquivo de novo com outro modelo."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} linha está pronta.",
+        "many": "{count} de linhas estão prontas.",
+        "other": "{count} linhas estão prontas."
+      },
+      "invalid": "Com erros: {count}.",
+      "noErrors": "Sem erros.",
+      "noDocuments": "A verificação não cria documentos.",
+      "nothing": "Nada a enviar: todas as linhas têm erros.",
+      "listLabel": "Linhas com erros",
+      "row": "Linha {n}",
+      "value": "{field}: {value}",
+      "empty": "vazio",
+      "download": "Baixar as linhas com erros",
+      "reupload": "Enviar um arquivo corrigido",
+      "skip": "Continuar sem elas",
+      "later": "O arquivo corrigido vira uma lista nova. Esta fica abaixo do envio do arquivo e as linhas prontas ainda podem ser enviadas."
+    },
+    "why": {
+      "required": "É obrigatório.",
+      "invalid_email": "Não é um endereço de email.",
+      "invalid_value": "O valor não serve para o campo.",
+      "too_long": "Longo demais: no máximo 255 caracteres.",
+      "too_many_cells": "A linha tem mais células que as colunas do arquivo.",
+      "send_failed": "Não foi possível enviar o documento.",
+      "invalid": "O modelo não permite enviar este documento. Verifique-o no editor."
+    },
+    "review": {
+      "file": "Arquivo",
+      "documents": "Documentos",
+      "skipped": "Linhas com erros ignoradas",
+      "note": "Cada pessoa recebe um email com o próprio link.",
+      "send": {
+        "one": "Enviar {count} documento",
+        "many": "Enviar {count} de documentos",
+        "other": "Enviar {count} documentos"
+      }
+    },
+    "progress": {
+      "running": "Enviados {sent} de {total}",
+      "keep": "Pode fechar a página, o envio continua.",
+      "return": "Volte pelo endereço desta página ou pela lista de envios.",
+      "stop": "Parar o envio",
+      "stopTitle": "Parar o envio?",
+      "stopText": "Já enviados: {count}. As linhas que ainda não saíram não serão enviadas.",
+      "stopConfirm": "Parar",
+      "goOn": "Continuar",
+      "done": {
+        "one": "{count} documento enviado",
+        "many": "{count} de documentos enviados",
+        "other": "{count} documentos enviados"
+      },
+      "stopped": "Envio interrompido",
+      "stoppedText": "Enviados: {sent}. Não enviados: {cancelled}. Os documentos enviados podem ser anulados um a um.",
+      "skipped": "Linhas com erros ignoradas: {count}.",
+      "failed": "Não foi possível enviar: {count}.",
+      "failedList": "Linhas não enviadas",
+      "download": "Baixar result.csv",
+      "toDocuments": "Para os documentos"
+    },
+    "list": {
+      "title": "Envios anteriores",
+      "sent": "enviados {sent} de {total}",
+      "invalid": "com erros: {count}",
+      "failed": "não enviados: {count}",
+      "noTemplate": "Modelo removido",
+      "state": {
+        "draft": "Não verificado",
+        "checked": "Ainda não enviado",
+        "running": "Enviando",
+        "done": "Enviado",
+        "cancelled": "Interrompido"
+      },
+      "erased": "dados apagados"
+    },
+    "running": {
+      "open": "Abrir «{file}»"
+    },
+    "erased": {
+      "ended": "30 dias depois do fim do envio, os dados das linhas foram apagados: nomes, endereços, valores e erros. Os números e os documentos permanecem.",
+      "unstarted": "Esta lista não foi enviada em 30 dias, por isso os dados das linhas foram apagados. Para enviá-la, carregue o arquivo de novo.",
+      "upload": "Carregar um arquivo"
+    }
+  },
+  "exports": {
+    "intro": "Todos os documentos em um arquivo ZIP. Ele continua com você mesmo se deixar o goSign.",
+    "from": "Da data",
+    "to": "Até a data",
+    "datesHint": "Pelo dia em que o documento foi criado. Uma data vazia não limita.",
+    "which": "Quais documentos",
+    "states": {
+      "completed": "Assinado por todos",
+      "sent": "Enviado",
+      "declined": "Recusado",
+      "expired": "Expirado",
+      "voided": "Anulado",
+      "draft": "Rascunho"
+    },
+    "allDocuments": "todos os documentos",
+    "build": "Criar arquivo",
+    "badDate": "Digite a data completa.",
+    "endsBeforeStart": "Esta data é anterior à primeira.",
+    "chooseState": "Escolha pelo menos um estado de documento.",
+    "list": "Exportações",
+    "none": "Ainda não há exportações.",
+    "since": "Desde {date}",
+    "until": "Até {date}",
+    "allTime": "Todo o período",
+    "ready": "{documents} · {size} · baixar até {date}",
+    "documents": {
+      "one": "{count} documento",
+      "many": "{count} de documentos",
+      "other": "{count} documentos"
+    },
+    "expired": "Expirou em {date}. Um arquivo é guardado por 7 dias.",
+    "failed": {
+      "storage": "Não foi criado: o armazenamento não responde.",
+      "file_damaged": "Não foi criado: falta uma parte do arquivo ou ela está danificada.",
+      "failed": "Não foi criado: algo deu errado."
+    },
+    "collected": "Documentos reunidos: {done} de {total}",
+    "waiting": "Aguardando o início.",
+    "email": "Enviaremos um e-mail quando estiver pronto.",
+    "download": "Baixar",
+    "rebuild": "Criar de novo",
+    "gone": "Este arquivo não existe mais.",
+    "deleteTitle": "Excluir a exportação?",
+    "deleteText": "Os documentos ficam, e o arquivo pode ser criado de novo.",
+    "insideTitle": "O que há dentro",
+    "insideText": "Um documento que nem todos assinaram traz as suas páginas no lugar de signed.pdf.",
+    "check": "Você pode verificar o arquivo sem o goSign: README.txt tem os comandos de sha256sum e pdfsig.",
+    "status": {
+      "one": "{count} arquivo pronto",
+      "many": "{count} de arquivos prontos",
+      "other": "{count} arquivos prontos"
     }
   }
 }

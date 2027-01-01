@@ -177,3 +177,11 @@ it("offers no draft of a document that is signed", async () => {
   expect(button("Read the whole document")).toBeUndefined();
   expect(button("Download the draft")).toBeUndefined();
 });
+
+it("opens the check of the document outside the frame of another site", async () => {
+  const signed = { ...data, state: "completed", me: { ...data.me, state: "signed" } };
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ data: signed }))));
+  vi.stubGlobal("parent", {});
+  await open();
+  expect(document.querySelector('a[href="/verify"]')!.getAttribute("target")).toBe("_blank");
+});

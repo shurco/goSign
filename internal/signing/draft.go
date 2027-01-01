@@ -4,10 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
-	"slices"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/gofiber/fiber/v3"
@@ -20,30 +17,6 @@ import (
 )
 
 var errTemplateNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Template not found")
-
-// SignerInput is a signer of a draft. The Position is 1, 2, 3 for signers one after another and
-// 1, 1, 1 for signers at the same time. Without positions they sign in the order of the list.
-type SignerInput struct {
-	RoleID   string `json:"role_id" validate:"required"`
-	Name     string `json:"name"`
-	Email    string `json:"email" validate:"omitempty,email"`
-	Phone    string `json:"phone"`
-	Delivery string `json:"delivery" validate:"oneof=email link"`
-	Position int    `json:"position"`
-}
-
-// CreateInput is a whole draft. It has a TemplateID or a Form, and not both.
-type CreateInput struct {
-	ID         string // chosen by the client, so that a repeated request makes no second document
-	TemplateID string
-	Form       *docform.Form
-	Title      string // of the template or the form if empty
-	Message    string
-	Locale     string // of the organization if empty
-	ExpiresAt  *time.Time
-	Signers    []SignerInput `validate:"dive"`
-	Send       bool          // send it at once; if that is refused, nothing is stored
-}
 
 // Create makes a draft, or a sent document with in.Send. If the organization already has a
 // document with in.ID, it returns that one and changes nothing.
@@ -61,36 +34,28 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in CreateInput,
 		}
 	}
 
+	if err := s.applyDefaults(ctx, s.pool, p.OrgID, &in); err != nil {
+		return nil, err
+	}
 	draft, form, err := s.newDraft(ctx, p.OrgID, in)
 	if err != nil {
 		return nil, err
 	}
 	draft.ID, draft.CreatedBy = in.ID, p.UserID
 	if in.Send {
-		if form, err = s.prepare(ctx, draft, form); err != nil {
+		if form, err = s.prepare(ctx, draft, form, s.opts.Pages); err != nil {
 			return nil, err
 		}
 	}
 
 	var created *Document
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		added, err := s.addDraft(ctx, tx, p, draft, m)
-		if err != nil {
-			return err
-		}
-		if in.Send && added {
-			stored, err := lockDocument(ctx, tx, p.OrgID, draft.ID)
-			if err != nil {
-				return err
-			}
-			if err := s.send(ctx, tx, p, stored, form, m); err != nil {
-				return err
-			}
-		}
-		// If it was not added, the same request has just added it, or the id is a foreign one.
-		created, err = loadDocument(ctx, tx, p.OrgID, draft.ID)
+		created, err = s.store(ctx, tx, p, draft, form, in.Send, m)
 		return err
 	})
+	if errors.Is(err, ErrTaken) { // the same request has just added it, or the id is a foreign one: a 404
+		return loadDocument(ctx, s.pool, p.OrgID, draft.ID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -126,10 +91,16 @@ func (s *Service) UpdateDraft(ctx context.Context, p authz.Principal, before *Do
 	if err := checkState(before.Status, DocumentDraft); err != nil { // else a sent one can say that its template is gone
 		return nil, err
 	}
+	// A draft that was filled in advance has a form of its own beside the template. It stays while the template does.
+	templateID := ""
+	if in.Form == nil && in.TemplateID != "" && in.TemplateID == before.TemplateID && before.Form != nil {
+		templateID, in.TemplateID, in.Form = in.TemplateID, "", before.Form
+	}
 	draft, _, err := s.newDraft(ctx, p.OrgID, in)
 	if err != nil {
 		return nil, err
 	}
+	draft.TemplateID = cmp.Or(templateID, draft.TemplateID)
 
 	var updated *Document
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -164,9 +135,9 @@ func (s *Service) UpdateDraft(ctx context.Context, p authz.Principal, before *Do
 func (s *Service) newDraft(ctx context.Context, orgID string, in CreateInput) (*Document, docform.Form, error) {
 	fail := func(err error) (*Document, docform.Form, error) { return nil, docform.Form{}, err }
 
-	in.trim()
-	if err := webutil.ValidateStruct(in); err != nil {
-		return fail(fiber.NewError(fiber.StatusBadRequest, err.Error()))
+	signers, days, err := checkInput(&in)
+	if err != nil {
+		return fail(err)
 	}
 	if (in.TemplateID == "") == (in.Form == nil) {
 		return fail(fiber.NewError(fiber.StatusBadRequest, "A document needs a template or a form, and not both"))
@@ -177,67 +148,31 @@ func (s *Service) newDraft(ctx context.Context, orgID string, in CreateInput) (*
 			return fail(fieldsInvalid("The document cannot be saved", docform.ByField(problems)))
 		}
 	}
-	signers, err := newSigners(in.Signers)
-	if err != nil {
-		return fail(err)
-	}
 
 	draft := &Document{
 		OrganizationID: orgID, TemplateID: in.TemplateID, Form: in.Form, Message: in.Message, Locale: in.Locale,
-		Status: DocumentDraft, ExpiresAt: in.ExpiresAt, Signers: signers,
+		Status: DocumentDraft, ExpiresAt: in.ExpiresAt, ReminderDays: days, Signers: signers,
+		ExternalID: in.ExternalID, Metadata: in.Metadata,
 	}
 	form, err := s.formOf(ctx, draft)
 	if err != nil {
 		return fail(err)
 	}
+	if len(in.Values) > 0 {
+		filled, problems := form.Prefill(in.Values)
+		if len(problems) > 0 {
+			byKey := make(map[string]string, len(problems))
+			for key, text := range problems {
+				byKey[strings.TrimSuffix("values."+key, ".")] = text // an empty key is about all values
+			}
+			return fail(fieldsInvalid("The document cannot be saved", byKey))
+		}
+		form, draft.Form = filled, &filled
+	}
 	if draft.Title = cmp.Or(in.Title, strings.TrimSpace(form.Title)); draft.Title == "" {
-		return fail(fiber.NewError(fiber.StatusBadRequest, "Title is required"))
+		return fail(errNoTitle)
 	}
 	return draft, form, nil
-}
-
-func (in *CreateInput) trim() {
-	in.Signers = slices.Clone(in.Signers) // the list belongs to the caller
-	texts := []*string{&in.Title, &in.Message, &in.Locale}
-	for i := range in.Signers {
-		signer := &in.Signers[i]
-		texts = append(texts, &signer.Name, &signer.Email, &signer.Phone)
-	}
-	for _, text := range texts {
-		*text = strings.TrimSpace(*text)
-	}
-}
-
-// newSigners makes positions without gaps: 10, 20, 20 becomes 1, 2, 2.
-func newSigners(inputs []SignerInput) ([]Signer, error) {
-	var steps []int // the positions, each once
-	roles := map[string]bool{}
-	for _, in := range inputs {
-		if roles[in.RoleID] {
-			return nil, fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Two signers have the role %q", in.RoleID))
-		}
-		roles[in.RoleID] = true
-		steps = append(steps, in.Position)
-	}
-	slices.Sort(steps)
-	steps = slices.Compact(steps)
-	byList := len(steps) == 1 && steps[0] == 0
-	if len(steps) > 0 && steps[0] < 1 && !byList {
-		return nil, fiber.NewError(fiber.StatusBadRequest, "Give every signer a position from 1, or none of them")
-	}
-
-	signers := make([]Signer, len(inputs))
-	for i, in := range inputs {
-		position := i
-		if !byList {
-			position, _ = slices.BinarySearch(steps, in.Position)
-		}
-		signers[i] = Signer{
-			RoleID: in.RoleID, Position: position + 1, Name: in.Name, Email: in.Email, Phone: in.Phone,
-			Status: SignerWaiting, Delivery: in.Delivery,
-		}
-	}
-	return signers, nil
 }
 
 // formOf gives the form of a draft as it is now: its own or the one of its template. It uses a

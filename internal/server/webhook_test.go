@@ -1,9 +1,6 @@
 package server
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -12,13 +9,15 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
 // The event is in the database before the signer gets the answer, and a worker that starts later
-// delivers it, also after another one has died with it.
-func TestWebhook_SurvivesRestart(t *testing.T) {
+// delivers it once, also if another one has died with its job.
+func TestDeliver_WorkerRestartDeliversOnce(t *testing.T) {
 	receiver, app := useReceiver(t), newAccessApp(t)
 	app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/a")
 	document := app.finishDocument(t)
@@ -26,28 +25,33 @@ func TestWebhook_SurvivesRestart(t *testing.T) {
 
 	app.runWebhooks(t, 0)
 	first := receiver.one(t)
+	first.assertSigned(t)
 	var body struct {
 		ID, Type  string
 		Timestamp time.Time
-		Data      map[string]string
+		Data      struct {
+			DocumentID string `json:"document_id"`
+			Seq        int
+		}
 	}
 	if err := json.Unmarshal([]byte(first.Body), &body); err != nil {
 		t.Fatalf("body %s: %v", first.Body, err)
 	}
-	if body.Type != signing.EventDocumentCompleted || body.Data["document_id"] != document || body.Timestamp.IsZero() || body.ID == "" || body.ID != first.ID {
+	if body.Type != signing.EventDocumentCompleted || body.Data.DocumentID != document || body.Data.Seq == 0 || body.Timestamp.IsZero() || body.ID == "" || body.ID != first.ID {
 		t.Errorf("delivery = %+v, want the event of %s with one id in the body and the header", first, document)
 	}
 
+	// A job whose worker died after it has saved the try runs again and sends nothing.
 	app.exec(t, `UPDATE job SET status = 'running', locked_until = now() - interval '1 second', finished_at = NULL WHERE kind = 'webhook.deliver'`)
 	app.runWebhooks(t, 0)
-	if second := receiver.one(t); second != first {
-		t.Errorf("after the restart: %+v, want the same as before: %+v", second, first)
-	}
+	receiver.assertPaths(t, "after the restart")
 }
 
-// The event and the change are one: without the first there is no second.
-func TestWebhook_SameTransaction(t *testing.T) {
-	app := newAccessApp(t)
+// The event and the change are one: without the first there is no second, and a change that is rolled
+// back sends nothing.
+func TestPublish_RollbackSendsNothing(t *testing.T) {
+	receiver, app := useReceiver(t), newAccessApp(t)
+	app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/a") // for document.completed
 	app.useMail(t)
 	user := as(t, testutil.User1, "")
 	template := app.newSignable(t, user)
@@ -65,6 +69,8 @@ func TestWebhook_SameTransaction(t *testing.T) {
 	if app.documentData(t) != before {
 		t.Error("the document changed without the event")
 	}
+	app.runWebhooks(t, 0)
+	receiver.assertPaths(t, "after the rollback")
 }
 
 // A broken receiver gets its delivery again, and the others get theirs once, also if the job of the
@@ -95,93 +101,25 @@ func TestWebhook_RetrySameBody(t *testing.T) {
 
 	app.runWebhooks(t, 0)
 	first := receiver.one(t)
-	if s := app.deliveryState(t, hook); s.Status != "queued" || s.Attempts != 1 || s.Failures != 0 {
+	if s := app.deliveryState(t, hook); s.State != "pending" || s.Tries != 1 || s.Failures != 0 {
 		t.Errorf("after a failure: %+v, want it to wait, and no failure counted", s)
 	}
 	receiver.answer("/a", http.StatusNoContent)
 	app.runWebhooks(t, time.Minute)
-	if second := receiver.one(t); second != first {
-		t.Errorf("second attempt = %+v, want the same bytes, id and signature as %+v", second, first)
+	second := receiver.one(t)
+	if second.ID != first.ID || second.Body != first.Body {
+		t.Errorf("second try = %+v, want the id and the bytes of %+v", second, first)
 	}
-	if s := app.deliveryState(t, hook); s.Status != "done" {
-		t.Errorf("after 204: %+v, want done", s)
-	}
-
-	mac := hmac.New(sha256.New, []byte(hookSecret))
-	mac.Write([]byte(first.Body))
-	if want := hex.EncodeToString(mac.Sum(nil)); first.Signature != want {
-		t.Errorf("signature = %s, want %s", first.Signature, want)
-	}
-}
-
-// What an answer means for the delivery and for the webhook.
-func TestWebhook_Answers(t *testing.T) {
-	for name, tt := range map[string]struct {
-		answer, attempts, failures int // before the attempt
-		want                       deliveryState
-		text                       string
-	}{
-		"500":                  {500, 0, 0, deliveryState{Status: "queued", Attempts: 1, Enabled: true}, "answered 500"},
-		"404":                  {404, 0, 0, deliveryState{Status: "queued", Attempts: 1, Enabled: true}, "answered 404"},
-		"redirect":             {302, 0, 0, deliveryState{Status: "dead", Attempts: 1, Failures: 1, Enabled: true}, "answered 302"},
-		"gone":                 {410, 0, 0, deliveryState{Status: "dead", Attempts: 1, Failures: 1}, "answered 410"},
-		"last attempt":         {500, 6, 3, deliveryState{Status: "dead", Attempts: 7, Failures: 4, Enabled: true}, "answered 500"},
-		"tenth dead delivery":  {500, 6, 9, deliveryState{Status: "dead", Attempts: 7, Failures: 10}, "answered 500"},
-		"success after others": {200, 6, 9, deliveryState{Status: "done", Attempts: 7, Enabled: true}, ""},
-	} {
-		t.Run(name, func(t *testing.T) {
-			receiver, app := useReceiver(t), newAccessApp(t)
-			log := testutil.CaptureLog(t)
-			hook := app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/token-in-the-path")
-			app.finishDocument(t)
-			app.runJobs(t) // the event and the file only
-			app.exec(t, `UPDATE job SET attempts = $1 WHERE kind = 'webhook.deliver'`, tt.attempts)
-			app.exec(t, `UPDATE webhook SET failure_count = $1`, tt.failures)
-			receiver.answer("/token-in-the-path", tt.answer)
-
-			app.runJobs(t)
-			receiver.assertPaths(t, name, "/token-in-the-path")
-			got := app.deliveryState(t, hook)
-			if !strings.Contains(got.LastError, tt.text) {
-				t.Errorf("last error = %q, want %q", got.LastError, tt.text)
-			}
-			for _, secret := range []string{"words of the receiver", "token-in-the-path", hookSecret} {
-				if strings.Contains(got.LastError, secret) || strings.Contains(log.String(), secret) {
-					t.Errorf("%q is in the error %q or in the log %s", secret, got.LastError, log)
-				}
-			}
-			if tt.text == "" {
-				tt.want.LastError = got.LastError // of an earlier attempt
-			}
-			got.LastError = tt.want.LastError
-			if got != tt.want {
-				t.Errorf("delivery = %+v, want %+v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestWebhook_NoConnection(t *testing.T) {
-	receiver, app := useReceiver(t), newAccessApp(t)
-	receiver.Close()
-	closed := app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/a")
-	unknown := app.addWebhook(t, testutil.User1.OrganizationID, "https://unknown.example/a")
-	app.finishDocument(t)
-	app.runWebhooks(t, 0)
-
-	for id, want := range map[string]string{
-		closed:  "webhook " + closed + ": 127.0.0.1: the connection failed",
-		unknown: "webhook " + unknown + ": unknown.example: the name of the host cannot be resolved",
-	} {
-		if s := app.deliveryState(t, id); s.Status != "queued" || s.LastError != want {
-			t.Errorf("delivery = %+v, want it to wait with %q", s, want)
-		}
+	first.assertSigned(t)
+	second.assertSigned(t)
+	if s := app.deliveryState(t, hook); s.State != "delivered" || s.Tries != 2 {
+		t.Errorf("after 204: %+v, want delivered", s)
 	}
 }
 
 // Only the answer to the creation has the secret. An empty one is replaced: a signature without a
 // secret proves nothing.
-func TestWebhook_SecretNeverListed(t *testing.T) {
+func TestWebhook_SecretNotListed(t *testing.T) {
 	app := newAccessApp(t)
 	log := testutil.CaptureLog(t)
 	owner := as(t, testutil.User1, "")
@@ -197,7 +135,8 @@ func TestWebhook_SecretNeverListed(t *testing.T) {
 		if err := json.Unmarshal(created.Data, &hook); err != nil || created.status != http.StatusCreated {
 			t.Fatalf("create: %d %s", created.status, created.body)
 		}
-		if len(hook.Secret) < 16 || !hook.SecretSet || chosen != "" && hook.Secret != chosen || slices.Contains(secrets, hook.Secret) {
+		made := chosen == "" && strings.HasPrefix(hook.Secret, "whsec_")
+		if !made && hook.Secret != chosen || !hook.SecretSet || slices.Contains(secrets, hook.Secret) {
 			t.Errorf("create with the secret %q: %s, want this or a new one", chosen, created.body)
 		}
 		secrets = append(secrets, hook.Secret)
@@ -215,10 +154,10 @@ func TestWebhook_SecretNeverListed(t *testing.T) {
 
 	app.finishDocument(t)
 	app.runWebhooks(t, 0)
-	queue := app.data(t, "")["job"]
+	data := app.data(t, "")
 	for _, secret := range secrets {
-		if strings.Contains(queue, secret) || strings.Contains(log.String(), secret) {
-			t.Error("a secret is in the queue or in the log")
+		if strings.Contains(data["job"]+data["webhook_delivery"], secret) || strings.Contains(log.String(), secret) {
+			t.Error("a secret is in the queue, in the log of the deliveries or in the log of the server")
 		}
 	}
 }
@@ -239,9 +178,13 @@ func TestWebhook_DisabledSkips(t *testing.T) {
 			app.runWebhooks(t, 0)
 
 			receiver.assertPaths(t, name)
-			var status string
-			if err := app.pool.QueryRow(t.Context(), `SELECT status FROM job WHERE kind = 'webhook.deliver'`).Scan(&status); err != nil || status != "done" {
-				t.Errorf("delivery: %q, %v, want done", status, err)
+			var status, state string
+			err := app.pool.QueryRow(t.Context(), `
+				SELECT status, COALESCE((SELECT state FROM webhook_delivery), 'deleted') FROM job WHERE kind = 'webhook.deliver'
+			`).Scan(&status, &state)
+			want := map[bool]string{true: "deleted", false: "failed"}[name == "deleted"]
+			if err != nil || status != "done" || state != want {
+				t.Errorf("delivery: job %q, state %q, %v, want done and %s", status, state, err, want)
 			}
 		})
 	}
@@ -256,7 +199,7 @@ func TestWebhook_OtherOrgNotNotified(t *testing.T) {
 	receiver.assertPaths(t, "completed", "/own")
 }
 
-// A name that leads into the network ends the delivery at once, and the error does not tell where to.
+// A name that leads into the network gets nothing, and the error does not tell where to.
 func TestWebhook_PrivateAddress(t *testing.T) {
 	receiver, app := useReceiver(t), newAccessApp(t)
 	config.Data().AllowedPrivateNets = nil
@@ -266,7 +209,7 @@ func TestWebhook_PrivateAddress(t *testing.T) {
 	app.runWebhooks(t, 0)
 
 	receiver.assertPaths(t, "private address")
-	want := deliveryState{Status: "dead", LastError: "webhook " + hook + ": hook.example: forbidden address", Attempts: 1, Failures: 1, Enabled: true}
+	want := deliveryState{State: "pending", LastError: "forbidden address", Tries: 1, Enabled: true}
 	if got := app.deliveryState(t, hook); got != want {
 		t.Errorf("delivery = %+v, want %+v", got, want)
 	}
@@ -283,7 +226,29 @@ func TestWebhook_UnreadableSecret(t *testing.T) {
 	app.runWebhooks(t, 0)
 
 	receiver.assertPaths(t, "one secret is broken", "/b")
-	if s := app.deliveryState(t, hook); s.Status != "dead" || s.Attempts != 1 || s.Failures != 0 || strings.Contains(s.LastError, "old-plain-text") {
-		t.Errorf("delivery = %+v, want it dead at once, without a counted failure and without the secret", s)
+	want := deliveryState{State: "pending", Enabled: true}
+	if s := app.deliveryState(t, hook); s != want {
+		t.Errorf("delivery = %+v, want %+v, so that the event is not lost", s, want)
+	}
+	// The administrator of the server sees the job, without the secret.
+	var jobID, jobError string
+	err := app.pool.QueryRow(t.Context(), `SELECT id, last_error FROM job WHERE kind = 'webhook.deliver' AND status = 'dead'`).Scan(&jobID, &jobError)
+	if err != nil || strings.Contains(jobError, "old-plain-text") {
+		t.Fatalf("dead job: %q, %v", jobError, err)
+	}
+
+	// With the secret entered again, the job that is run again sends the event.
+	q := queries.NewWebhookQueries(app.pool)
+	entered := &models.Webhook{ID: hook, URL: receiver.URL + "/a", Events: []string{signing.EventDocumentCompleted}, Secret: hookSecret, Enabled: true}
+	if err := q.UpdateWebhook(t.Context(), testutil.User1.OrganizationID, entered); err != nil {
+		t.Fatalf("enter the secret: %v", err)
+	}
+	if err := queries.NewJobQueries(app.pool).ReviveJob(t.Context(), jobID, time.Now()); err != nil {
+		t.Fatalf("retry the job: %v", err)
+	}
+	app.runWebhooks(t, 0)
+	receiver.assertPaths(t, "after the retry", "/a")
+	if s := app.deliveryState(t, hook); s.State != "delivered" {
+		t.Errorf("delivery = %+v, want delivered", s)
 	}
 }

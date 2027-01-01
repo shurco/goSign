@@ -2,6 +2,8 @@
 // Message format is identical to the previous setup: nested JSON with
 // `{name}` named interpolation. A key with plural forms holds an object, see t().
 
+import { pageStorage } from "@/utils/page-storage";
+
 // Supported UI languages (7 total)
 export const SUPPORTED_LOCALES = {
   en: "English",
@@ -20,7 +22,7 @@ type MessageTree = { [key: string]: string | MessageTree };
 /** The language kept by the cabinet. A blocked storage throws on any access, also on `typeof`. */
 function storedLocale(): string | null {
   try {
-    return localStorage.getItem("locale");
+    return pageStorage()?.getItem("locale") ?? null;
   } catch {
     return null;
   }
@@ -69,7 +71,7 @@ export function showLocale(locale: Locale): void {
 export function setLocale(locale: Locale): void {
   showLocale(locale);
   try {
-    localStorage.setItem("locale", locale);
+    pageStorage()?.setItem("locale", locale);
   } catch {
     // No storage: the choice lasts as long as the page
   }

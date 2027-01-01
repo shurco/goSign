@@ -26,9 +26,13 @@ var signIn = []string{"verify_email", "password_reset", "change_email", "org_inv
 // notices tell about something that has happened, without a link.
 var notices = []string{"email_changed"}
 
+// alerts tell the people who look after an organization that something needs them. Each has its
+// own markup with a link.
+var alerts = []string{"webhook_disabled", "export_ready"}
+
 // Names are all emails, and Locales the languages in which each of them exists.
 var (
-	Names   = slices.Concat(editable, signIn, notices)
+	Names   = slices.Concat(editable, signIn, notices, alerts)
 	Locales = slices.Sorted(maps.Keys(builtIn))
 )
 

@@ -31,6 +31,8 @@ var effects = map[string]effect{
 	// The document stays completed: only its file is new.
 	EventDocumentSealed:     {from: []string{DocumentCompleted}},
 	EventDocumentSealFailed: {from: []string{DocumentCompleted}},
+	// The signers keep their places and signatures.
+	EventDocumentDeadlineChanged: {from: onlySent},
 
 	// The sender can give the place of a signer whose turn it is to another person, who starts again.
 	EventSignerInvited:  {from: onlySent, signerFrom: []string{SignerWaiting, SignerInvited, SignerOpened}, signerTo: SignerInvited},

@@ -20,12 +20,14 @@ func loadTimezone(ctx context.Context, tx pgx.Tx, orgID string) (zone string, er
 // organization is gone.
 func insertDocument(ctx context.Context, tx pgx.Tx, d *Document, at time.Time) (bool, error) {
 	tag, err := tx.Exec(ctx, `
-		INSERT INTO document (id, organization_id, template_id, created_by, title, message, locale, snapshot, expires_at, created_at)
+		INSERT INTO document (id, organization_id, template_id, created_by, title, message, locale, snapshot, expires_at, created_at,
+			external_id, metadata, reminder_days)
 		SELECT $1::uuid, id, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5::text, $6::text, coalesce(NULLIF($7, ''), locale),
-			$8::json, $9::timestamptz, $10::timestamptz
+			$8::json, $9::timestamptz, $10::timestamptz, $11::text, $12::jsonb, $13::int[]
 		FROM organization WHERE id = $2 AND archived_at IS NULL
 		ON CONFLICT (id) DO NOTHING
-	`, d.ID, d.OrganizationID, d.TemplateID, d.CreatedBy, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, at)
+	`, d.ID, d.OrganizationID, d.TemplateID, d.CreatedBy, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, at,
+		d.ExternalID, d.Metadata, d.ReminderDays)
 	return tag.RowsAffected() == 1, err
 }
 
@@ -33,9 +35,11 @@ func insertDocument(ctx context.Context, tx pgx.Tx, d *Document, at time.Time) (
 func updateDraft(ctx context.Context, tx pgx.Tx, d *Document) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE document SET template_id = NULLIF($3, '')::uuid, title = $4, message = $5,
-			locale = coalesce(NULLIF($6, ''), organization.locale), snapshot = $7, expires_at = $8
+			locale = coalesce(NULLIF($6, ''), organization.locale), snapshot = $7, expires_at = $8,
+			reminder_days = $9, external_id = $10, metadata = $11
 		FROM organization WHERE document.id = $1 AND organization.id = document.organization_id AND organization.id = $2
-	`, d.ID, d.OrganizationID, d.TemplateID, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt)
+	`, d.ID, d.OrganizationID, d.TemplateID, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, d.ReminderDays,
+		d.ExternalID, d.Metadata)
 	if err != nil {
 		return err
 	}
@@ -62,6 +66,13 @@ func markSent(ctx context.Context, tx pgx.Tx, docID string, snapshot, hash []byt
 	return err
 }
 
+func updateTerms(ctx context.Context, tx pgx.Tx, d *Document) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE document SET expires_at = $2, reminder_days = $3, external_id = $4, metadata = $5 WHERE id = $1
+	`, d.ID, d.ExpiresAt, d.ReminderDays, d.ExternalID, d.Metadata)
+	return err
+}
+
 // markInvited also clears what a person who had this place before has left.
 func markInvited(ctx context.Context, tx pgx.Tx, signerID string, at time.Time) error {
 	_, err := tx.Exec(ctx, `
@@ -79,7 +90,7 @@ func setToken(ctx context.Context, tx pgx.Tx, signerID string, version int) (str
 
 // markOpened also keeps where the signer was: the columns have the last action, the journal has all.
 func markOpened(ctx context.Context, tx pgx.Tx, e entry) error {
-	meta := e.Meta.clean()
+	meta := e.Meta.Clean()
 	_, err := tx.Exec(ctx, `
 		UPDATE signer SET status = 'opened', opened_at = $2, ip = $3, user_agent = $4, location = $5 WHERE id = $1
 	`, e.SignerID, e.At, meta.IP, meta.UserAgent, meta.Location)
@@ -87,7 +98,7 @@ func markOpened(ctx context.Context, tx pgx.Tx, e entry) error {
 }
 
 func markSigned(ctx context.Context, tx pgx.Tx, values, hash []byte, consent acceptedConsent, e entry) error {
-	meta := e.Meta.clean()
+	meta := e.Meta.Clean()
 	_, err := tx.Exec(ctx, `
 		UPDATE signer SET status = 'signed', signed_at = $2, ip = $3, user_agent = $4, location = $5,
 			"values" = $6, values_sha256 = $7, consent = $8
@@ -97,7 +108,7 @@ func markSigned(ctx context.Context, tx pgx.Tx, values, hash []byte, consent acc
 }
 
 func markDeclined(ctx context.Context, tx pgx.Tx, reason string, e entry) error {
-	meta := e.Meta.clean()
+	meta := e.Meta.Clean()
 	_, err := tx.Exec(ctx, `
 		UPDATE signer SET status = 'declined', declined_at = $2, ip = $3, user_agent = $4, location = $5, decline_reason = $6 WHERE id = $1
 	`, e.SignerID, e.At, meta.IP, meta.UserAgent, meta.Location, reason)

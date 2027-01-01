@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/pkg/pdf/engine"
@@ -22,9 +23,9 @@ const (
 	maxPicturesSize = 1 << 30
 )
 
-// document is an uploaded file that passed the checks.
+// document is the uploaded files that passed the checks.
 type document struct {
-	source   []byte
+	sources  [][]byte
 	pages    []picturedPage
 	pictures *album   // of the pages
 	size     int64    // of the files of the pages together
@@ -66,6 +67,26 @@ func (a *album) read(p picture) ([]byte, error) {
 	return data, err
 }
 
+// add puts the pages of another file behind those of d. Together they have the limits of one.
+func (d *document) add(more document) error {
+	d.sources = append(d.sources, more.sources...)
+	d.pages = append(d.pages, more.pages...)
+	d.pictures = more.pictures
+	d.size += more.size
+	for _, warning := range more.warnings {
+		if !slices.Contains(d.warnings, warning) {
+			d.warnings = append(d.warnings, warning)
+		}
+	}
+	switch {
+	case len(d.pages) > files.MaxPages:
+		return errTooManyPages
+	case d.size > files.MaxPagesSize:
+		return errTooLarge
+	}
+	return nil
+}
+
 // read does all the work of PDFium. It needs no database, so no transaction waits for it.
 func (i *Importer) read(ctx context.Context, file Upload, pictures *album) (document, error) {
 	data, err := file()
@@ -103,7 +124,7 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album) (doc
 		return document{}, err
 	}
 
-	d := document{source: data, pictures: pictures}
+	d := document{sources: [][]byte{data}, pictures: pictures}
 	for _, single := range singles {
 		d.size += int64(len(single))
 	}

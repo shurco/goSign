@@ -7,6 +7,7 @@ import type { Form } from "@/editor/form";
 import { displayName } from "@/editor/naming";
 import { ApiError, apiGet, apiPatch, apiPost } from "@/services/api";
 import { errorText } from "@/services/api-errors";
+import { parseDays } from "./reminders";
 import { checkSend, dayIn, draftBody, endOfDay, peopleOf, sendWarnings, type Way } from "./send";
 import { forget, keep, type Source } from "./send-source";
 
@@ -42,7 +43,13 @@ export function createSending(source: Source, { zone, onstored }: SendingOptions
   let title = $state(source.title);
   let own = $state.raw(source.own);
   let form = $state.raw(source.form);
-  const values = $state({ mode: source.mode, date: source.date, message: source.message, people: source.people });
+  const values = $state({
+    mode: source.mode,
+    date: source.date,
+    reminders: source.reminders,
+    message: source.message,
+    people: source.people
+  });
   let way = $state<Way>("send");
   let attempted = $state<Way | null>(null);
   let busy = $state<Way | null>(null);
@@ -59,8 +66,10 @@ export function createSending(source: Source, { zone, onstored }: SendingOptions
     own,
     title,
     message: values.message,
-    // A day that has passed is not stored
-    expires_at: values.date && values.date >= today() ? endOfDay(values.date, timezone) : null,
+    // Null is the choice of no deadline. A day that has passed is not stored: the draft keeps what it has.
+    expires_at: !values.date ? null : values.date >= today() ? endOfDay(values.date, timezone) : undefined,
+    // Days that are not finished yet are not sent, and the draft keeps those it has
+    reminder_days: parseDays(values.reminders) ?? undefined,
     signers: draftBody(values.people, values.mode, way)
   });
 
@@ -142,9 +151,7 @@ export function createSending(source: Source, { zone, onstored }: SendingOptions
     },
     /** What stops the last way of sending that was pressed */
     get problems() {
-      return attempted
-        ? checkSend({ chosen, people: values.people, date: values.date, today: today() }, attempted)
-        : [];
+      return attempted ? checkSend({ ...values, chosen, today: today() }, attempted) : [];
     },
     get warnings() {
       return form ? sendWarnings(values.people, form) : [];
@@ -207,7 +214,7 @@ export function createSending(source: Source, { zone, onstored }: SendingOptions
       attempted = how;
       refusal = "";
       refused = [];
-      if (checkSend({ chosen, people: values.people, date: values.date, today: today() }, how).length) {
+      if (checkSend({ ...values, chosen, today: today() }, how).length) {
         return null;
       }
       busy = how;
