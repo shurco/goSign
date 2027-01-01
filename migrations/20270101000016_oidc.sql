@@ -26,9 +26,10 @@ CREATE TABLE user_identity (
   subject    text NOT NULL,
   email      text NOT NULL, -- what the provider has told at the last sign-in
   created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (issuer, subject)
+  PRIMARY KEY (issuer, subject),
+  -- A second subject with the address of the account may be another person.
+  UNIQUE (user_id, issuer)
 );
-CREATE INDEX user_identity_user_id ON user_identity (user_id);
 
 ALTER TABLE "user" ALTER COLUMN password DROP NOT NULL;
 UPDATE "user" SET password = NULL WHERE password = '';

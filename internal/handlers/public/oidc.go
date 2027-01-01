@@ -23,6 +23,7 @@ const (
 	oidcFailed             = "failed"
 	oidcEmailUnverified    = "email_unverified"
 	oidcInvitationRequired = "invitation_required"
+	oidcNoAuthTime         = "no_auth_time"
 )
 
 // AuthMethods tells the sign-in page how people sign in on this server.
@@ -102,6 +103,9 @@ func OIDCCallback(c fiber.Ctx) error {
 		return refuseOIDC(c, confirm, oidcFailed, errors.New("no provider is set up"))
 	}
 	identity, err := settings.Identify(ctx, pending.Flow, c.Query("code"))
+	if errors.Is(err, oidc.ErrNoAuthTime) {
+		return refuseOIDC(c, confirm, oidcNoAuthTime, err)
+	}
 	if err != nil {
 		return refuseOIDC(c, confirm, oidcFailed, err)
 	}

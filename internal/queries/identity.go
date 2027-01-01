@@ -36,8 +36,10 @@ func (q *UserQueries) IdentityEmail(ctx context.Context, userID, issuer string) 
 // LinkIdentity links the user to the subject of the provider, or keeps the address of a link that
 // there is. The provider has proved that the person owns the address of the user. So at the first
 // link of an account whose address nobody had confirmed, the password goes: whoever has signed up
-// with it may not be this person. The sessions go with it.
-func (q *UserQueries) LinkIdentity(ctx context.Context, userID, issuer, subject, email string) error {
+// with it may not be this person. The sessions go with it. An account has one subject of an issuer:
+// another one with the same address may be another person, and is refused.
+// inTx, if not nil, runs in the transaction of the link.
+func (q *UserQueries) LinkIdentity(ctx context.Context, userID, issuer, subject, email string, inTx func(tx Querier) error) error {
 	return pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		// The user is locked first, as for every change of the credentials, see lockForSession.
 		var verified bool
@@ -46,6 +48,11 @@ func (q *UserQueries) LinkIdentity(ctx context.Context, userID, issuer, subject,
 		}
 		if err := insertIdentity(ctx, tx, userID, issuer, subject, email); err != nil {
 			return err
+		}
+		if inTx != nil {
+			if err := inTx(tx); err != nil {
+				return err
+			}
 		}
 		if verified {
 			return nil
@@ -100,7 +107,8 @@ func (q *UserQueries) CreateIdentityUser(ctx context.Context, n IdentityUser) (*
 	return user, nil
 }
 
-// insertIdentity refuses a subject that is linked to another user.
+// insertIdentity refuses a subject that is linked to another user, and a second subject of the issuer
+// for the user (a constraint of the table).
 func insertIdentity(ctx context.Context, tx Querier, userID, issuer, subject, email string) error {
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO user_identity (user_id, issuer, subject, email) VALUES ($1, $2, $3, $4)

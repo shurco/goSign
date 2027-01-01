@@ -15,6 +15,10 @@ import (
 // freshLogin is how old the sign-in at the provider may be when a person confirms who they are.
 const freshLogin = 5 * time.Minute
 
+// ErrNoAuthTime tells that the ID token does not say when the person signed in (auth_time), so nobody can tell
+// whether the provider has asked again.
+var ErrNoAuthTime = errors.New("oidc: the ID token has no auth_time")
+
 // Flow is what stays on the server between the way to the provider and the way back.
 type Flow struct {
 	Nonce    string `json:"nonce"`
@@ -83,9 +87,14 @@ func (s Settings) Identify(ctx context.Context, flow Flow, code string) (Identit
 	if idToken.Subject == "" {
 		return Identity{}, errors.New("oidc: the ID token has no subject")
 	}
-	// A provider that does not tell when the person signed in cannot be checked here.
-	if flow.Confirm && claims.AuthTime != 0 && time.Since(time.Unix(claims.AuthTime, 0)) > freshLogin {
-		return Identity{}, errors.New("oidc: the provider has not asked the person to sign in again")
+	if flow.Confirm {
+		// A provider that keeps quiet may have confirmed from its own session.
+		if claims.AuthTime == 0 {
+			return Identity{}, ErrNoAuthTime
+		}
+		if time.Since(time.Unix(claims.AuthTime, 0)) > freshLogin {
+			return Identity{}, errors.New("oidc: the provider has not asked the person to sign in again")
+		}
 	}
 
 	id := Identity{

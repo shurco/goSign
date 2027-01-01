@@ -86,6 +86,9 @@ func (p *OIDCProvider) Authorize(t *testing.T, address string, claims map[string
 		"iss": p.Issuer, "aud": OIDCClientID, "nonce": q.Get("nonce"),
 		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(),
 	}
+	if q.Get("max_age") != "" { // a provider that is asked for a new sign-in says when it was
+		all["auth_time"] = time.Now().Unix()
+	}
 	maps.Copy(all, claims)
 	code = rand.Text()
 	p.mu.Lock()

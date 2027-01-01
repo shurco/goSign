@@ -13,7 +13,7 @@
   import Button from "@/ui/Button.svelte";
   import { toast } from "@/ui/toast.svelte";
   import { takeFragment } from "@/utils/fragment";
-  import { confirmWithProvider } from "@/utils/oidc";
+  import { confirmWithProvider, requestNumber } from "@/utils/oidc";
   import NewCodes from "./NewCodes.svelte";
   import ProofDialog from "./ProofDialog.svelte";
   import TwoFactorSetup from "./TwoFactorSetup.svelte";
@@ -44,8 +44,11 @@
   const proven = $derived(passwordless ? confirmation : "");
   /** An account without a password has to confirm before a change */
   const unconfirmed = $derived(passwordless && !confirmation);
+  const refused = returned.get("error");
+  /** The provider cannot confirm anybody: only a password is a way to a change */
+  const silent = refused === "no_auth_time";
   let problem = $state(
-    returned.get("error") ? t("oidc.confirmFailed", { request: returned.get("request") ?? "" }) : ""
+    refused ? t(silent ? "oidc.confirmNoTime" : "oidc.confirmFailed", { request: requestNumber(returned) ?? "" }) : ""
   );
 
   let codes = $state<string[]>([]);
@@ -99,7 +102,7 @@
 </script>
 
 {#snippet confirm()}
-  {#if provider}
+  {#if provider && !silent}
     <p>{t("oidc.confirmText", { label: provider })}</p>
     <div><Button onclick={confirmWithProvider}>{t("oidc.confirm", { label: provider })}</Button></div>
   {:else}

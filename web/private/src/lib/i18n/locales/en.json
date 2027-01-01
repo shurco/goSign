@@ -1894,6 +1894,7 @@
     "confirm": "Confirm with {label}",
     "confirmText": "The account has no password. To change the code at sign-in, confirm who you are with {label}.",
     "confirmFailed": "The confirmation did not work. Try again. Request number {request}.",
+    "confirmNoTime": "The sign-in provider does not say when you signed in, so it cannot confirm that it is you. Set a password with the link by email and use it for this change. Request number {request}.",
     "provider": "Provider",
     "issuer": "Provider address (issuer)",
     "issuerHint": "Starts with https://",

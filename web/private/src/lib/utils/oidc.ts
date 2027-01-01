@@ -27,3 +27,10 @@ export function takeRedirect(): string | null {
 export function confirmWithProvider(): void {
   window.location.assign(apiUrl("/auth/oidc/login?confirm=1"));
 }
+
+/**
+ * The request number of a refused way, which the administrator finds in the log. Anybody can write
+ * the address, so only what the server makes is shown.
+ */
+export const requestNumber = (returned: URLSearchParams): string | undefined =>
+  /^[A-Z0-9]{4,40}$/.exec(returned.get("request") ?? "")?.[0];

@@ -1894,6 +1894,7 @@
     "confirm": "Über {label} bestätigen",
     "confirmText": "Das Konto hat kein Passwort. Um den Code bei der Anmeldung zu ändern, bestätigen Sie Ihre Identität über {label}.",
     "confirmFailed": "Die Bestätigung ist fehlgeschlagen. Versuchen Sie es erneut. Anfragenummer {request}.",
+    "confirmNoTime": "Der Anmeldeanbieter teilt nicht mit, wann Sie sich angemeldet haben, und kann Ihre Identität deshalb nicht bestätigen. Legen Sie per E-Mail ein Passwort fest und verwenden Sie es für diese Änderung. Anfragenummer {request}.",
     "provider": "Anbieter",
     "issuer": "Adresse des Anbieters (Issuer)",
     "issuerHint": "Beginnt mit https://",

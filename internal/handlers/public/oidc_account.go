@@ -25,7 +25,7 @@ func oidcUser(ctx context.Context, settings oidc.Settings, identity oidc.Identit
 	user, err := queries.DB.UserByIdentity(ctx, identity.Issuer, identity.Subject)
 	if err == nil {
 		if identity.Email != "" { // for the page that shows the link
-			err = queries.DB.LinkIdentity(ctx, user.ID, identity.Issuer, identity.Subject, identity.Email)
+			err = queries.DB.LinkIdentity(ctx, user.ID, identity.Issuer, identity.Subject, identity.Email, nil)
 		}
 		return user, err
 	}
@@ -42,7 +42,8 @@ func oidcUser(ctx context.Context, settings oidc.Settings, identity oidc.Identit
 	case err == nil && !verified:
 		return nil, errOIDCEmailUnverified
 	case err == nil:
-		if err := queries.DB.LinkIdentity(ctx, existing.ID, identity.Issuer, identity.Subject, identity.Email); err != nil {
+		// The owner of the account is told: the link stays when the password changes.
+		if err := queries.DB.LinkIdentity(ctx, existing.ID, identity.Issuer, identity.Subject, identity.Email, notice(ctx, existing.ID, "sign_in_linked")); err != nil {
 			return nil, err
 		}
 		logging.Log.Info().Str("user_id", existing.ID).Msg("Account linked to the sign-in provider")

@@ -1921,6 +1921,7 @@
     "confirm": "Confirmar com {label}",
     "confirmText": "A conta não tem senha. Para alterar o código no acesso, confirme a sua identidade com {label}.",
     "confirmFailed": "A confirmação não deu certo. Tente novamente. Número da solicitação {request}.",
+    "confirmNoTime": "O fornecedor de acesso não diz quando iniciou sessão, por isso não pode confirmar que é você. Defina uma senha por e-mail e use-a para esta alteração. Número da solicitação {request}.",
     "provider": "Provedor",
     "issuer": "Endereço do provedor (issuer)",
     "issuerHint": "Começa com https://",
