@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -10,6 +11,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/files"
+	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/queries"
@@ -86,7 +88,7 @@ func (h *TemplateHandler) Create(c fiber.Ctx) error {
 
 	// Create empty template with all required fields
 	template := &models.Template{
-		ID:        uuid.New().String(),
+		ID:        cmp.Or(idempotency.ResourceID(c), uuid.New().String()),
 		Slug:      uuid.New().String(),
 		Name:      req.Name,
 		Source:    "web",                      // Required field - source of template creation
@@ -203,7 +205,7 @@ func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
 }
 
 // RegisterRoutes registers all routes for templates
-func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
+func (h *TemplateHandler) RegisterRoutes(router fiber.Router, once fiber.Handler) {
 	// IMPORTANT: Register specific routes BEFORE /:id
 	// Otherwise, routes like /folders will be matched by /:id pattern
 
@@ -234,7 +236,7 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router) {
 	router.Post("/:id/pages", write, h.AddPages)
 
 	router.Get("/", read, h.List)
-	router.Post("/", write, h.Create)
+	router.Post("/", write, once, h.Create)
 	router.Get("/:id", read, h.Get)
 	router.Put("/:id", write, h.UpdateTemplate)
 	router.Delete("/:id", write, h.Delete)

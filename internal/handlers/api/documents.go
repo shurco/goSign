@@ -27,11 +27,11 @@ func NewDocumentHandler(service *signing.Service, documents *queries.DocumentQue
 	return &DocumentHandler{service: service, documents: documents, files: files}
 }
 
-// RegisterRoutes registers the routes of documents.
-func (h *DocumentHandler) RegisterRoutes(router fiber.Router) {
+// RegisterRoutes registers the routes of documents. once is idempotency.Handler, for the route that creates.
+func (h *DocumentHandler) RegisterRoutes(router fiber.Router, once fiber.Handler) {
 	read, write := authz.Require(authz.DocumentRead), authz.Require(authz.DocumentWrite)
 	router.Get("/", read, h.List)
-	router.Post("/", write, h.Create)
+	router.Post("/", write, once, h.Create)
 	router.Get("/:id", read, h.Get)
 	router.Patch("/:id", write, h.Update)
 	router.Post("/:id/send", write, h.Send)

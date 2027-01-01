@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -94,7 +96,7 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 		return err
 	}
 	in := request.input()
-	in.ID, in.Send = request.ID, request.Send
+	in.ID, in.Send = cmp.Or(request.ID, idempotency.ResourceID(c)), request.Send
 	document, err := h.service.Create(c.Context(), authz.From(c), in, signing.MetaOf(c))
 	if err != nil {
 		return err
