@@ -5,7 +5,7 @@ YEAR/MONTH/NAME_ID/       one document, by the month of its creation
   signed.pdf              the finished file, only for a document that everybody has signed
   page-001.pdf ...        without a finished file: the pages, one PDF file for each page, not filled in
   events.json             the journal: a chain of hashes
-  fields.json             the signers, the fields and the answers
+  fields.json             the signers, the fields, the answers and the metadata
   attachments/            the files that signers have attached
 templates/NAME_ID/        one template: its form and its pages, one PDF file for each page
 SHA256SUMS                the checksum of every other file

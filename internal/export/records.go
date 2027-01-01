@@ -39,12 +39,14 @@ func journalOf(a *signing.Archive) journal {
 	return j
 }
 
-// record is fields.json: who was asked what, and what those who have signed answered.
+// record is fields.json: who was asked what, what those who have signed answered, and what the sender has
+// stored with the document.
 type record struct {
-	DocumentID string   `json:"document_id"`
-	Title      string   `json:"title"`
-	Signers    []signer `json:"signers"`
-	Fields     []field  `json:"fields"`
+	DocumentID string         `json:"document_id"`
+	Title      string         `json:"title"`
+	Metadata   map[string]any `json:"metadata,omitempty"`
+	Signers    []signer       `json:"signers"`
+	Fields     []field        `json:"fields"`
 }
 
 type signer struct {
@@ -67,7 +69,7 @@ type field struct {
 
 func fieldsOf(a *signing.Archive) record {
 	doc := a.Document
-	r := record{DocumentID: doc.ID, Title: doc.Title, Signers: make([]signer, len(doc.Signers)), Fields: []field{}}
+	r := record{DocumentID: doc.ID, Title: doc.Title, Metadata: doc.Metadata, Signers: make([]signer, len(doc.Signers)), Fields: []field{}}
 	for i, s := range doc.Signers {
 		r.Signers[i] = signer{
 			ID: s.ID, RoleID: s.RoleID, Name: s.Name, Email: s.Email, Phone: s.Phone, Status: s.Status, SignedAt: s.SignedAt,
