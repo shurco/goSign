@@ -486,7 +486,8 @@
     },
     "pdfWarnings": {
       "links_removed": "Die Links in der Datei wurden entfernt. Auf den Seiten sind sie nicht anklickbar.",
-      "fonts_not_embedded": "Einige Schriften sind nicht in der Datei enthalten. Prüfen Sie, ob auf den Seiten Buchstaben fehlen."
+      "fonts_not_embedded": "Einige Schriften sind nicht in der Datei enthalten. Prüfen Sie, ob auf den Seiten Buchstaben fehlen.",
+      "fields_not_imported": "Das Formular in der Datei hat zu viele Felder, um sie in die Vorlage zu übernehmen. Die Seiten zeigen das Formular wie bisher."
     }
   },
   "organizationMembers": {

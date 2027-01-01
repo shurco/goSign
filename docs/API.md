@@ -98,7 +98,7 @@ What goes into `data`:
 | `signers[]` | `role` (your own word for this signer), `name`, `email`, `delivery`, and `order`: 1, 2, 3 for one after another, 1, 1, 1 for all at once. Without `order` they sign in the order of the list |
 | `signers[].delivery` | `email`: goSign emails the link, so the server needs [email](../README.md#email). `link`: no email, the answer has `signing_url` and you pass it on |
 | `fields[]` | `type` (`signature`, `initials`, `text`, `number`, `date`, `checkbox`, `phone`, `image`, `file`, `stamp`), `name`, `signer` (a role), `page`, `x`, `y`, `w`, `h`, `required` |
-| `values` | Answers to fill in ahead, by the name or the id of a field. A field of `fields[]` has the id `fields[0]`, `fields[1]` and so on. Not for signatures, images and files |
+| `values` | Answers to fill in ahead, by the id, the name or the `external_name` of a field. A field of `fields[]` has the id `fields[0]`, `fields[1]` and so on. Not for signatures, images and files |
 | `send` | `false` (the default) keeps a draft |
 | `expires_at` | Deadline in RFC 3339. Left out: the default of the organization, 30 days unless somebody has changed it. `null`: none |
 | `reminder_days` | Days after the invitation for a reminder, `[]` for none |
@@ -107,6 +107,8 @@ What goes into `data`:
 `page` counts from 1 across all files. `x`, `y`, `w` and `h` are parts of the page from 0 to 1, from its top left corner. A wrong field is named in the answer, for example `fields[0].page`.
 
 Instead of multipart you can send JSON with `"files": [{"content_base64": "..."}]` and the same keys. A request can have up to 10 files and at most 51 MB in all. goSign does not fetch a file from an address.
+
+If a file has a PDF form, its fields become fields of the document, next to `fields[]`, and go to the first signer. The tooltip of a field is its name, and `external_name` keeps the name it has in the form, so `values` can use that one. Read-only fields and buttons stay part of the page. A file whose form would take the document past 500 fields keeps the form on its pages, and the answer has the warning `fields_not_imported`. A template made from such a file gets the fields the same way.
 
 goSign refuses a PDF that is encrypted, signed already or damaged, among others: the code starts with `pdf_`, see [limits for PDF files](../README.md#limits-for-pdf-files).
 

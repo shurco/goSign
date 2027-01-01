@@ -494,7 +494,8 @@
     },
     "pdfWarnings": {
       "links_removed": "Os links do arquivo foram removidos. Não é possível clicar neles nas páginas.",
-      "fonts_not_embedded": "Algumas fontes não estão no arquivo. Verifique se não faltam letras nas páginas."
+      "fonts_not_embedded": "Algumas fontes não estão no arquivo. Verifique se não faltam letras nas páginas.",
+      "fields_not_imported": "O formulário do arquivo tem campos demais para passar para o modelo. As páginas mostram o formulário como estava."
     }
   },
   "organizationMembers": {

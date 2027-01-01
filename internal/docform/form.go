@@ -70,7 +70,8 @@ const (
 )
 
 // Form is the form of one document. Its JSON is the snapshot of a sent document, which
-// is never changed afterwards: a new key needs a new Version.
+// is never changed afterwards: a new key needs a new Version, unless it is left out when
+// empty and changes nothing of how a document is shown or signed.
 type Form struct {
 	Version  int     `json:"version"`
 	Title    string  `json:"title"`
@@ -103,10 +104,12 @@ type Page struct {
 
 // Field is one question to a signer.
 type Field struct {
-	ID           string            `json:"id"`
-	Type         string            `json:"type"`
-	RoleID       string            `json:"role_id"`
-	Name         string            `json:"name"`
+	ID     string `json:"id"`
+	Type   string `json:"type"`
+	RoleID string `json:"role_id"`
+	Name   string `json:"name"`
+	// ExternalName is the name that a program knows the field by, such as that of a field of a PDF form.
+	ExternalName string            `json:"external_name,omitempty"`
 	Translations map[string]string `json:"translations"` // locale -> name
 	Hint         Hint              `json:"hint"`
 	Required     bool              `json:"required"`

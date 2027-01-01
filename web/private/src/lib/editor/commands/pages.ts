@@ -1,11 +1,20 @@
 // Commands over the pages of a form.
-import type { Form, Page } from "../form";
+import type { Field, Form, Page } from "../form";
 import { removeFields, type Command } from "./fields";
 
+/**
+ * Pages of a file with the fields of its PDF form, which go to the first signer. No limit of fields is
+ * checked here: a field that is left out would be lost, and the server asks to remove some.
+ */
 export const addPages =
-  (pages: Page[]): Command =>
-  (form) =>
-    pages.length ? { ...form, pages: [...form.pages, ...pages] } : form;
+  (pages: Page[], found: Field[] = []): Command =>
+  (form) => {
+    if (!pages.length) {
+      return form;
+    }
+    const fields = found.map((field) => ({ ...field, role_id: form.roles[0].id }));
+    return { ...form, pages: [...form.pages, ...pages], fields: [...form.fields, ...fields] };
+  };
 
 export const renamePage =
   (id: string, name: string): Command =>

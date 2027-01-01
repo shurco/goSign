@@ -102,19 +102,26 @@ func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, f
 		return nil, nil, fieldsRefused(problems)
 	}
 
+	// The fields of the PDF forms go to the first signer. Without a signer the pages keep the forms as they look.
+	room := pdfimport.NoFields
+	if len(in.Signers) > 0 {
+		room = docform.MaxFields - len(fields)
+	}
+
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()
 	var document *signing.Document
-	warnings, err := h.importer.Pages(ctx, p.OrgID, "document/"+in.ID, uploads,
+	warnings, err := h.importer.Pages(ctx, p.OrgID, "document/"+in.ID, uploads, room,
 		func(tx pgx.Tx) (done bool, err error) {
 			document, err = h.service.Reserve(ctx, tx, p.OrgID, in.ID)
 			return document != nil, err
 		},
-		func(tx pgx.Tx, pages []docform.Page) error {
+		func(tx pgx.Tx, pages []docform.Page, found []docform.Field) error {
 			form, err := formOfFields(fields, in.Signers, pages)
 			if err != nil {
 				return err
 			}
+			pdfimport.Assign(&form, found) // the roles of the form are those of the signers, in their order
 			in.Form = &form
 			document, err = h.service.CreateIn(ctx, tx, p, in, meta)
 			return err

@@ -46,3 +46,13 @@ func TestPrefill_KindAndSize(t *testing.T) {
 		t.Errorf("6 MB of values: %v", problems)
 	}
 }
+
+func TestForm_PrefillByExternalName(t *testing.T) {
+	form := Form{Fields: []Field{{ID: "f1", Type: TypeText, Name: "Your name", ExternalName: "client.name"}}}
+
+	filled, problems := form.Prefill(map[string]any{"client.name": "Ann"})
+
+	if len(problems) > 0 || filled.Fields[0].Default != "Ann" {
+		t.Errorf("default = %v, problems %v", filled.Fields[0].Default, problems)
+	}
+}

@@ -44,13 +44,13 @@ func readTemplate(c fiber.Ctx) (request CreateTemplateRequest, uploads []pdfimpo
 
 // Create creates a template
 // @Summary Create template
-// @Description Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file
+// @Description Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and the fields of their PDF forms, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file
 // @Tags Templates
 // @Accept json,mpfd
 // @Produce json
 // @Param Idempotency-Key header string false "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed"
 // @Param body body CreateTemplateRequest true "Create template request"
-// @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded"
+// @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded, fields_not_imported"
 // @Failure 400 {object} map[string]any
 // @Failure 409 {object} map[string]any "idempotency_in_progress: the first request with this Idempotency-Key still runs"
 // @Failure 413 {object} map[string]any "The request without its files is larger than 4 MB"
@@ -100,12 +100,14 @@ func (h *TemplateHandler) createFromFiles(c fiber.Ctx, template *models.Template
 
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()
-	warnings, err := h.importer.Pages(ctx, orgID, "template/"+template.ID, uploads,
+	warnings, err := h.importer.Pages(ctx, orgID, "template/"+template.ID, uploads, docform.MaxFields,
 		func(tx pgx.Tx) (bool, error) {
 			return h.templateQueries.ReserveTemplate(ctx, orgID, tx, template.ID)
 		},
-		func(tx pgx.Tx, pages []docform.Page) error {
-			return h.templateQueries.InsertTemplate(ctx, orgID, tx, template, docform.Form{Version: docform.Version, Pages: pages})
+		func(tx pgx.Tx, pages []docform.Page, fields []docform.Field) error {
+			content := docform.Form{Version: docform.Version, Pages: pages}
+			pdfimport.Assign(&content, fields)
+			return h.templateQueries.InsertTemplate(ctx, orgID, tx, template, content)
 		})
 	if err != nil {
 		return importFailure(c, err)

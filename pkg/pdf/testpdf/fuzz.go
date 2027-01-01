@@ -35,6 +35,7 @@ func Seeds() [][]byte {
 		Build(contract, Page{W: 200, H: 300, Crop: [4]float64{10, 20, 110, 220}, Rotate: 90}),
 		File{Pages: []Page{contract}, XrefStream: true}.Build(),
 		form.Build(),
+		Choices().Build(),
 		Packed(),
 	}
 }

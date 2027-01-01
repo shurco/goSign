@@ -44,9 +44,15 @@ func Inspect(ctx context.Context, e *engine.Engine, data []byte) (Info, error) {
 }
 
 // Normalize draws the pages into a new file: fields and annotations become content, a rotation becomes part of the
-// content too. Actions, links, attachments and the title and author of the file stay behind.
-func Normalize(ctx context.Context, e *engine.Engine, data []byte) ([]byte, error) {
+// content too. Actions, links, attachments and the title and author of the file stay behind. So do the
+// annotations in without: nothing of them is drawn.
+func Normalize(ctx context.Context, e *engine.Engine, data []byte, without ...engine.Annot) ([]byte, error) {
 	return build(ctx, e, data, func(d, out *engine.Doc) error {
+		for _, a := range without {
+			if err := d.Hide(a.Page, a.Index); err != nil {
+				return err
+			}
+		}
 		flat, err := d.Flatten()
 		if err != nil {
 			return err

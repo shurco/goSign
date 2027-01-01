@@ -8,7 +8,7 @@ import (
 )
 
 // Prefill puts the values of the sender into the fields, so that the signing page starts with them; the
-// signer can change them. A key is the id of a field, else the name of one or more fields. The form of the
+// signer can change them. A key is the id of a field, else the name or the external name of one or more fields. The form of the
 // caller does not change. The problems are by the key, and with problems the form is not to be used.
 //
 // A signature, initials, a stamp, a picture and an attached file are never given in advance. The values
@@ -25,7 +25,7 @@ func (f Form) Prefill(values map[string]any) (Form, map[string]string) {
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		matches := func(field Field) bool { return field.ID == key }
 		if !slices.ContainsFunc(f.Fields, matches) {
-			matches = func(field Field) bool { return field.Name == key }
+			matches = func(field Field) bool { return field.Name == key || field.ExternalName == key }
 		}
 		value := values[key]
 		raw, err := json.Marshal(value)

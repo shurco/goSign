@@ -1,7 +1,7 @@
 // What the editor asks the server.
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/api";
 import { pdfForm } from "@/utils/file";
-import type { Form, Page } from "./form";
+import type { Field, Form, Page } from "./form";
 
 export interface PagePicture {
   id: string;
@@ -27,6 +27,8 @@ export interface TemplateData {
 
 export interface UploadedPages {
   pages: Page[];
+  /** Of the PDF form of the file; they have no signer yet */
+  fields?: Field[];
   documents: PageDocument[];
   warnings?: string[];
 }

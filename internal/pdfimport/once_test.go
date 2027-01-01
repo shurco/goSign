@@ -18,12 +18,12 @@ func TestImport_PagesOfOneKey(t *testing.T) {
 	b := newBench(t)
 	key, data := uuid.NewV4().String(), onePage("", testpdf.File{})
 	free := func(pgx.Tx) (bool, error) { return false, nil }
-	run := func(lock func(pgx.Tx) (bool, error), use func(pgx.Tx, []docform.Page) error) error {
-		_, err := b.importer.Pages(t.Context(), org, key, []Upload{upload(data), upload(data)}, lock, use)
+	run := func(lock func(pgx.Tx) (bool, error), use func(pgx.Tx, []docform.Page, []docform.Field) error) error {
+		_, err := b.importer.Pages(t.Context(), org, key, []Upload{upload(data), upload(data)}, 0, lock, use)
 		return err
 	}
 	var ids []string
-	keep := func(_ pgx.Tx, pages []docform.Page) error {
+	keep := func(_ pgx.Tx, pages []docform.Page, _ []docform.Field) error {
 		for _, page := range pages {
 			ids = append(ids, page.FileID)
 		}
@@ -44,11 +44,11 @@ func TestImport_PagesOfOneKey(t *testing.T) {
 	}
 
 	made := func(pgx.Tx) (bool, error) { return true, nil }
-	if err := run(made, func(pgx.Tx, []docform.Page) error { t.Error("use of a made document"); return nil }); err != nil {
+	if err := run(made, func(pgx.Tx, []docform.Page, []docform.Field) error { t.Error("use of a made document"); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	b.exec(`DELETE FROM file`)
-	if err := run(free, func(pgx.Tx, []docform.Page) error { return errors.New("refused") }); err == nil {
+	if err := run(free, func(pgx.Tx, []docform.Page, []docform.Field) error { return errors.New("refused") }); err == nil {
 		t.Fatal("the refusal of use is lost")
 	}
 	if _, again, disk := b.stored(); again != 0 || disk != 0 {
