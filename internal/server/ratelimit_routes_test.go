@@ -23,7 +23,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"signup:" + client, 20, []string{"POST /v1/auth/signup"}},
 		{"signin:" + client, 20, []string{"POST /v1/auth/signin"}},
 		{"challenge:" + client, 20, []string{"POST /v1/auth/2fa/challenge"}},
-		{"refresh:" + client, 20, []string{"POST /v1/auth/refresh"}},
+		{"refresh:" + client, 60, []string{"POST /v1/auth/refresh"}},
 		{"link:" + client, 20, []string{"POST /v1/auth/verify-email", "POST /v1/auth/change-email", "POST /v1/auth/password/reset"}},
 		{"forgot:" + client, 30, []string{"POST /v1/auth/password/forgot"}},
 		{"methods:" + client, 60, []string{"GET /v1/auth/methods"}},
