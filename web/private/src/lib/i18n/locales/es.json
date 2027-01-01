@@ -1495,5 +1495,13 @@
       "noSignature": "El documento no tiene campo de firma",
       "drawnOnly": "La firma solo se puede dibujar: hace falta un dedo, un ratón o un lápiz"
     }
+  },
+  "apiKeys": {
+    "access": "Acceso",
+    "can": {
+      "viewer": "Puede leer documentos y plantillas.",
+      "member": "Además puede crear, cambiar y enviar documentos y plantillas.",
+      "admin": "Además puede cambiar los webhooks, la marca y los textos de los correos."
+    }
   }
 }

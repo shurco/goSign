@@ -6,7 +6,8 @@
   import ToggleRow from "@/components/settings/ToggleRow.svelte";
   import { isRemoved, onFailedRemoval, removeLater } from "@/components/teams/removals";
   import { t } from "@/i18n/index.svelte";
-  import { apiGet, apiPut } from "@/services/api";
+  import { apiPut } from "@/services/api";
+  import { loadAll, type ListPart } from "@/services/list";
   import Button from "@/ui/Button.svelte";
   import { toastError } from "@/ui/toast.svelte";
   import WebhookForm, { eventName, type WebhookDraft } from "./WebhookForm.svelte";
@@ -31,7 +32,7 @@
   const dirty = $derived(!!draft && JSON.stringify(draft) !== unchanged);
 
   async function load(): Promise<void> {
-    webhooks = (await apiGet<{ items: Webhook[] | null }>("/settings/webhooks")).data.items ?? [];
+    webhooks = (await loadAll<ListPart<Webhook>>("/settings/webhooks")).items;
   }
 
   function edit(webhook?: Webhook): void {

@@ -1478,5 +1478,13 @@
       "noSignature": "The document has no signature field",
       "drawnOnly": "A signature can only be drawn: it takes a finger, a mouse or a pen"
     }
+  },
+  "apiKeys": {
+    "access": "Access",
+    "can": {
+      "viewer": "Can read documents and templates.",
+      "member": "Can also create, change and send documents and templates.",
+      "admin": "Can also change webhooks, branding and email texts."
+    }
   }
 }

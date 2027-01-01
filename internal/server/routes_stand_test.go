@@ -74,7 +74,7 @@ INSERT INTO signer (document_id, role_id, position, name, delivery) VALUES ('{dr
 INSERT INTO document_event (document_id, organization_id, seq, type, at, body, prev_hash, hash)
 SELECT id, organization_id, 1, 'document.created', now(), '{"actor":{"name":"Owner {mark}"}}', '\x00', '\x00'
 FROM document WHERE organization_id = '{organization}';
-INSERT INTO api_key (id, organization_id, name, key_hash) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'));
+INSERT INTO api_key (id, organization_id, name, key_hash, role) VALUES ('{key}', '{organization}', 'Key {mark}', encode(sha256('key-{mark}'), 'hex'), 'admin');
 INSERT INTO signing_key (id, organization_id, kind, name, cert_der, private_key, fingerprint, not_before, not_after, active)
 VALUES ('{signing}', '{organization}', 'imported', 'Key {mark}', '{certificate}', 'encrypted', '{mark}', now(), now() + interval '1 year', true);
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);

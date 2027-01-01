@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -53,10 +54,13 @@ func (h *TemplateHandler) CreateFolder(c fiber.Ctx) error {
 
 // GetFolders returns the template folders of the organization
 // @Summary Get template folders
-// @Description Get all folders for organizing templates
+// @Description Returns the folders for organizing templates, by name. next_cursor is empty at the end of the list.
 // @Tags Templates
 // @Produce json
-// @Success 200 {array} models.TemplateFolder
+// @Param limit query int false "Number of folders, at most 100" default(100)
+// @Param cursor query string false "next_cursor of the answer before"
+// @Success 200 {object} webutil.List[models.TemplateFolder]
+// @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Router /v1/templates/folders [get]
 func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
@@ -66,7 +70,11 @@ func (h *TemplateHandler) GetFolders(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to get folders", nil)
 	}
 
-	return webutil.Response(c, fiber.StatusOK, "folders", folders)
+	list, err := pageOf(c, folders, func(f models.TemplateFolder) string { return strings.ToLower(f.Name) + "\x00" + f.ID })
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "folders", list)
 }
 
 // UpdateFolder updates a template folder

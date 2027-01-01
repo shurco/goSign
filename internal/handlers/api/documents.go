@@ -218,11 +218,14 @@ func (h *DocumentHandler) File(c fiber.Ctx) error {
 
 // Events returns the journal
 // @Summary Get the journal of a document
-// @Description Returns everything that has happened to the document, the oldest first. chain tells whether the journal, the form, the answers, the finished PDF and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not.
+// @Description Returns what has happened to the document, the oldest first. chain is about the whole journal and tells whether the journal, the form, the answers, the finished PDF and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not. next_cursor is empty at the end of the list.
 // @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
-// @Success 200 {object} object{items=[]queries.JournalEvent,chain=object{ok=bool,events=int,head=string,broken_at=int,reason=string}}
+// @Param limit query int false "Number of events, at most 100" default(100)
+// @Param cursor query string false "next_cursor of the answer before"
+// @Success 200 {object} object{items=[]queries.JournalEvent,next_cursor=string,chain=object{ok=bool,events=int,head=string,broken_at=int,reason=string}}
+// @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Router /v1/documents/{id}/events [get]
 func (h *DocumentHandler) Events(c fiber.Ctx) error {
@@ -239,8 +242,12 @@ func (h *DocumentHandler) Events(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	list, err := pageOf(c, events, func(e queries.JournalEvent) string { return ordinal(e.Seq, "") })
+	if err != nil {
+		return err
+	}
 	return webutil.Response(c, fiber.StatusOK, "events", map[string]any{
-		"items": events,
+		"items": list.Items, "next_cursor": list.NextCursor,
 		"chain": map[string]any{
 			"ok": chain.OK, "events": chain.Events, "head": hex.EncodeToString(chain.Head), "broken_at": chain.BrokenAt, "reason": chain.Reason,
 		},
@@ -249,10 +256,14 @@ func (h *DocumentHandler) Events(c fiber.Ctx) error {
 
 // Signers returns the signers
 // @Summary List the signers of a document
+// @Description Returns the signers in the order of signing. next_cursor is empty at the end of the list.
 // @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
-// @Success 200 {object} object{items=[]signerAnswer}
+// @Param limit query int false "Number of signers, at most 100" default(100)
+// @Param cursor query string false "next_cursor of the answer before"
+// @Success 200 {object} webutil.List[signerAnswer]
+// @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
 // @Router /v1/documents/{id}/signers [get]
 func (h *DocumentHandler) Signers(c fiber.Ctx) error {
@@ -260,5 +271,10 @@ func (h *DocumentHandler) Signers(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return webutil.Response(c, fiber.StatusOK, "signers", map[string]any{"items": newDocumentAnswer(document).Signers})
+	// The order of the signers of a document: by position, then by role.
+	list, err := pageOf(c, newDocumentAnswer(document).Signers, func(s signerAnswer) string { return ordinal(s.Position, s.RoleID) })
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "signers", list)
 }

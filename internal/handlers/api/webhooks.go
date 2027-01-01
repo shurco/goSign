@@ -78,10 +78,13 @@ func (r *webhookRequest) enabledOrDefault() bool {
 
 // List returns all webhooks of the organization
 // @Summary List webhooks
-// @Description Returns all webhooks of the current organization
+// @Description Returns the webhooks of the current organization, the newest first. next_cursor is empty at the end of the list.
 // @Tags Webhooks
 // @Produce json
-// @Success 200 {object} object{items=[]models.Webhook,total=int}
+// @Param limit query int false "Number of webhooks, at most 100" default(100)
+// @Param cursor query string false "next_cursor of the answer before"
+// @Success 200 {object} webutil.List[models.Webhook]
+// @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Router /v1/settings/webhooks [get]
 func (h *WebhookHandler) List(c fiber.Ctx) error {
@@ -90,10 +93,11 @@ func (h *WebhookHandler) List(c fiber.Ctx) error {
 		return queryFailure(c, err, webhookNotFound, "Failed to retrieve webhooks")
 	}
 
-	return webutil.Response(c, fiber.StatusOK, "webhooks", map[string]any{
-		"items": webhooks,
-		"total": len(webhooks),
-	})
+	list, err := pageOf(c, webhooks, func(w models.Webhook) string { return newestFirst(w.CreatedAt, w.ID) })
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "webhooks", list)
 }
 
 // Get returns a webhook by ID

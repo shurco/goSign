@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
@@ -148,7 +149,7 @@ func apiKeyFixture(t *testing.T, caller testutil.FixtureUser) (*fiber.App, *serv
 	t.Helper()
 
 	service := services.NewAPIKeyService(queries.NewAPIKeyRepository(testutil.NewTestDB(t)))
-	_, key, err := service.CreateAPIKey(t.Context(), testutil.User1.OrganizationID, "fixture", nil)
+	_, key, err := service.CreateAPIKey(t.Context(), testutil.User1.OrganizationID, "fixture", authz.RoleAdmin, nil)
 	if err != nil {
 		t.Fatalf("create api key: %v", err)
 	}

@@ -189,6 +189,7 @@ Content-Type: application/json
 
 {
   "name": "Production Integration",
+  "role": "member",         // viewer (default), member or admin
   "expires_at": 1893456000  // Unix timestamp in the future (optional)
 }
 ```
@@ -199,12 +200,14 @@ Content-Type: application/json
   "success": true,
   "message": "API key created successfully. Save this key securely - it won't be shown again.",
   "data": {
-    "key": "abc123...xyz",  // Save this value!
+    "key": "gs_live_abc123...wxyz",  // Save this value!
     "api_key": {
       "id": "uuid",
       "organization_id": "uuid",
       "name": "Production Integration",
       "enabled": true,
+      "role": "member",
+      "hint": "wxyz",
       "expires_at": "2030-01-01T00:00:00Z",
       "created_at": "2024-12-01T00:00:00Z"
     }
@@ -215,19 +218,24 @@ Content-Type: application/json
 ### Using an API Key
 
 ```bash
-X-API-Key: abc123...xyz
+X-API-Key: gs_live_abc123...wxyz
 ```
 
-A key works in the organization it was created in. It can:
-- read and edit templates and documents
-- manage webhooks, branding and email templates
-- read the organization and its members
+A key works in the organization it was created in, with the rights of its role:
+
+| Role of the key | What it can do |
+| --- | --- |
+| `viewer` | Read templates, documents, events, counters, the organization and its members |
+| `member` | Also create, change, send and void documents and templates, and see the signing links |
+| `admin` | Also manage webhooks, branding and email templates |
+
+A key cannot have a role above the role of whoever makes it. Keys that were made before roles have `admin`.
 
 A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, the list of organizations, favorites, 2FA). These answer 403.
 
 A document that a key creates has no author. The list of documents, the counters, the events and the finished PDF cover the whole organization, for keys and for members.
 
-Whoever has a signing link can sign. The answers have `links` and `slug` only for a key, a member, an administrator or an owner. A viewer gets the documents without them.
+Whoever has a signing link can sign. Only `POST /v1/documents/:id/signers/:signer_id/link` gives one, to a member, an administrator, an owner or a key with the role `member` or `admin`.
 
 ### Managing API Keys
 
@@ -238,6 +246,8 @@ Owners and administrators of the organization manage its keys, with a JWT token.
 GET /v1/settings/api
 Authorization: Bearer <jwt_token>
 ```
+
+The list has the `role` of each key and its `hint`, the last four characters, which is empty for an old key. It answers like every [list](#lists).
 
 #### Enable / Disable Key
 ```bash
@@ -253,6 +263,24 @@ Content-Type: application/json
 DELETE /v1/settings/api/{id}
 Authorization: Bearer <jwt_token>
 ```
+
+## Lists
+
+A list of documents, their signers and journal, templates, folders, webhooks, events or API keys answers with a part of it:
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [],
+    "next_cursor": ""
+  }
+}
+```
+
+`limit` says how many items a part has, at most 100. Send `next_cursor` back as `cursor` to get the next part. It is empty at the end of the list. Documents, templates and events give 20, 20 and 10 items without a `limit`, the other lists 100. A cursor belongs to the list, the filters and the order that it came with.
+
+The part begins after the last item of the one before, so what is added to a list in the meantime does not move it. Templates in the default order, the last changed first, are the exception: a template that changes between two requests moves.
 
 ## Rate Limiting
 
@@ -308,7 +336,7 @@ curl -H "Authorization: Bearer <token>" \
 
 #### With API Key
 ```bash
-curl -H "X-API-Key: abc123...xyz" \
+curl -H "X-API-Key: gs_live_abc123...wxyz" \
      https://api.example.com/v1/templates
 ```
 
@@ -330,10 +358,9 @@ curl -H "X-API-Key: abc123...xyz" \
 ## Technical Details
 
 ### API Key Generation
-- Length: 32 bytes (43 characters base64)
-- Algorithm: crypto/rand
-- Storage: SHA256 hash in database
-- Format: base64 URL-safe encoding
+- Length: 32 random bytes from crypto/rand
+- Format: `gs_live_` and 43 characters of URL-safe base64. Keys made before have 44 characters and no prefix, and work as before
+- Storage: SHA256 hash in database, and the last four characters
 
 ### Rate Limiter
 - Counters are in Redis, shared by all server processes. A window starts with the first request
@@ -371,7 +398,7 @@ The role and the session version are read on every request. If the user was remo
 type Principal struct {
     UserID      string // empty for an API key
     OrgID       string
-    Role        Role   // owner, admin, member or viewer; empty for an API key
+    Role        Role   // owner, admin, member or viewer; of an API key the role of the key
     ServerAdmin bool
     Kind        Kind   // "user" | "api_key"
 }
@@ -391,7 +418,7 @@ type Principal struct {
 | Delete the organization | no | no | no | yes | no |
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
-A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
+The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
 
 The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
 
@@ -493,7 +520,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `already_identified` | The sender has given the name and the email address of the signer |
 | `not_sent`, `already_sent` | The document is still a draft, or no longer one |
 | `completed`, `declined`, `expired`, `voided` | The document has ended this way. For `POST /v1/documents/:id/seal`, `completed` means that the finished PDF is already there |
-| `too_soon` | Reminder: the signer was invited or reminded less than 5 minutes ago |
+| `too_soon` | Reminder, status 429: the signer was invited or reminded less than 5 minutes ago |
 | `signer_no_email` | Reminder: the signer has no email address, or gets the link from the sender |
 | `draft_changed` | Sending or changing a draft: somebody else has changed it at the same moment |
 | `already_member` | Invitation of a person who is in the organization |
