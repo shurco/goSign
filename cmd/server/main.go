@@ -25,12 +25,29 @@ func main() {
 		case "reset-2fa":
 			runForUser("reset-2fa", os.Args[2:], server.ResetTwoFactor, "signs in with the password only now. All sessions of the user have ended")
 			return
+		case "unlink-oidc":
+			unlinkOIDC(os.Args[2:])
+			return
 		}
 	}
 
 	if err := server.Run(); err != nil {
 		os.Exit(1)
 	}
+}
+
+// unlinkOIDC runs `unlink-oidc <email>|--all`, like runForUser.
+func unlinkOIDC(args []string) {
+	if len(args) != 1 || args[0] == "" {
+		fmt.Fprintln(os.Stderr, "usage: gosign-server unlink-oidc <email>|--all")
+		os.Exit(2)
+	}
+	unlinked, err := server.UnlinkOIDC(args[0])
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "unlink-oidc: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Accounts unlinked from the sign-in provider: %d. Their sessions have ended\n", unlinked)
 }
 
 // runForUser runs `<command> <email>`: exit code 2 on wrong usage, 1 on failure.

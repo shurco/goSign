@@ -36,3 +36,37 @@ func TestReset2FA_Command(t *testing.T) {
 		t.Errorf("email = %q", got.Subject)
 	}
 }
+
+// The command for a provider that names people anew: the link goes, the sessions end and the next
+// sign-in links the account again.
+func TestUnlinkOIDC_Command(t *testing.T) {
+	app, idp := oidcApp(t, nil)
+	sessionFrom(t, app.oidcSignIn(t, idp, person("s-1", testutil.User1.Email)))
+	sessionFrom(t, app.oidcSignIn(t, idp, person("s-2", testutil.User2.Email)))
+	testutil.SetServerEnv(t, app.pool)
+	t.Setenv("GOSIGN_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))))
+	live := func(userID string) string {
+		return app.number(t, `SELECT count(*) FROM session WHERE user_id = $1 AND revoked_at IS NULL`, userID)
+	}
+
+	for _, who := range []string{"nobody@example.com", testutil.AdminUser.Email} {
+		if _, err := UnlinkOIDC(who); err == nil {
+			t.Errorf("unlink of %s succeeded", who)
+		}
+	}
+	users, err := UnlinkOIDC(strings.ToUpper(testutil.User1.Email))
+	if err != nil || users != 1 {
+		t.Fatalf("unlink: %d, %v", users, err)
+	}
+	if live(testutil.User1.ID) != "0" || live(testutil.User2.ID) == "0" {
+		t.Errorf("sessions: %s of the unlinked, %s of the other", live(testutil.User1.ID), live(testutil.User2.ID))
+	}
+	if users, err = UnlinkOIDC(AllAccounts); err != nil || users != 1 {
+		t.Fatalf("unlink of everybody: %d, %v", users, err)
+	}
+	if app.number(t, `SELECT count(*) FROM user_identity`) != "0" || live(testutil.User2.ID) != "0" {
+		t.Error("a link or a session is left")
+	}
+	// A new subject with the same address takes the account now.
+	sessionFrom(t, app.oidcSignIn(t, idp, person("s-new", testutil.User1.Email)))
+}
