@@ -49,7 +49,7 @@ The token is the proof of the signer: whoever has it can sign. Give it only to t
 | `container` | The element that receives the frame. Required.                        |
 | `onEvent`   | A function that receives every event.                                 |
 
-With the [Quick start](../README.md#quick-start-with-docker) the server is `http://app.localhost`, and a page on `http://localhost` can frame it: put that address where the examples have `https://sign.example.com`. On a public site use `https` for both, because a browser blocks an `http` script or frame on an `https` page.
+With the [Quick start](../README.md#quick-start-with-docker) the server is `http://localhost:8088`, and a page on `http://localhost` can frame it: put that address where the examples have `https://sign.example.com`. On a public site use `https` for both, because a browser blocks an `http` script or frame on an `https` page.
 
 The frame is as wide as the container. It starts 600 pixels high and then follows the height of its content.
 

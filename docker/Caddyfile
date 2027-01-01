@@ -1,0 +1,19 @@
+# The proxy of the `tls` profile of compose.yaml: a certificate for GOSIGN_APP_URL, and from there
+# everything to the server, which has the web app and the API.
+{
+	# Caddy writes the whole request into the log when the server does not answer. The token of a
+	# signing link is a part of the path, and a query can carry the code of the way back from the
+	# sign-in provider: neither may stay there. Headers can carry API keys. There is no access log.
+	# LogPath in Go has the same list of paths.
+	log default {
+		format filter {
+			request>uri regexp "(?i)^(/+(?:s|embed|v1/+(?:public/+)?sign)/+)[^/?]+|\?.*" "${1}***"
+			request>headers delete
+		}
+	}
+}
+
+{$GOSIGN_APP_URL} {
+	# The server sets the security headers itself, for each page.
+	reverse_proxy server:8088
+}

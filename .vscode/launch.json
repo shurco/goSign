@@ -15,7 +15,8 @@
       "type": "go",
       "request": "launch",
       "mode": "auto",
-      "program": "${workspaceFolder}/cmd/worker",
+      "program": "${workspaceFolder}/cmd/server",
+      "args": ["worker"],
       "envFile": "${workspaceFolder}/.env",
       "cwd": "${workspaceFolder}"
     },

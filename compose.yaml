@@ -1,18 +1,5 @@
-networks:
-  public:
-    driver: bridge
-  private:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.21.0.0/16
-          gateway: 10.21.0.1
-
-volumes:
-  postgres_data: {}
-  redis_data: {}
-  gosign_files: {} # the files of organizations: the server and the worker write and read them
-  gosign_base: {}
+# goSign for one machine. How to install it: docs/INSTALL.md. Settings come from .env.
+name: gosign
 
 x-logging: &default-logging
   driver: json-file
@@ -21,86 +8,99 @@ x-logging: &default-logging
     max-file: "10"
     tag: "{{.ImageName}}|{{.Name}}"
 
-x-resources:
-  xsmall: &res-xsmall
-    limits:
-      memory: 64M
-  small: &res-small
-    limits:
-      memory: 256M
-  large: &res-large
-    limits:
-      memory: 1G
+# The one image of goSign, for the server, the worker and the migrations.
+x-gosign: &gosign
+  image: ghcr.io/shurco/gosign:${GOSIGN_VERSION:?set GOSIGN_VERSION in .env, see docs/INSTALL.md}
+  build: # until there is a release: `docker compose build`
+    context: .
+    dockerfile: docker/Dockerfile
+    args:
+      VERSION: ${GOSIGN_VERSION}
+  read_only: true # goSign writes to the volume and to /tmp only
+  tmpfs:
+    - /tmp
+  environment: &gosign-env
+    TZ: ${TZ:-UTC}
+    GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env, see docs/INSTALL.md}"
+    # The same key for the server and the worker: it encrypts the secrets in the database.
+    GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
+    GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=10"
+    GOSIGN_REDIS_ADDRESS: "redis:6379"
+    GOSIGN_REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+    # Public URL of the server: used in signing links, the sign-in provider, /embed iframe.
+    GOSIGN_APP_URL: "${GOSIGN_APP_URL:?set GOSIGN_APP_URL in .env, for example https://sign.example.com}"
+    GOSIGN_CORS_ALLOWED_ORIGINS: "${GOSIGN_APP_URL}"
+    # Bearer token for server->worker gRPC calls (defaults to the JWT secret).
+    GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
+    # Caddy, and what .env adds. Not the whole network: Docker shows some visitors (over IPv6, for
+    # example) as its gateway 10.21.0.1, and they could forge their address.
+    GOSIGN_TRUSTED_PROXIES: "10.21.255.254,${GOSIGN_TRUSTED_PROXIES:-}"
+    # Internal networks where webhooks may go.
+    GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
+  logging: *default-logging
 
 services:
   postgres:
     image: postgres:18-alpine
-    container_name: service.postgres
     restart: always
     environment:
+      TZ: ${TZ:-UTC}
       POSTGRES_USER: ${POSTGRES_USER:-goSign}
       POSTGRES_DB: ${POSTGRES_DB:-goSign}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgresPassword}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
-      - /etc/localtime:/etc/localtime:ro
-      - /etc/timezone:/etc/timezone:ro
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-goSign}"]
-      interval: 10s
+      # TCP, because the temporary server of the first start listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-goSign}"]
+      interval: 5s
       timeout: 3s
-      retries: 3
+      retries: 10
     deploy:
-      resources: *res-large
-    networks:
-      - private
+      resources:
+        limits:
+          memory: 1G
     logging: *default-logging
 
   redis:
     image: redis:7-alpine
-    container_name: service.redis
     restart: always
+    environment:
+      TZ: ${TZ:-UTC}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env} # for the healthcheck
     volumes:
       - redis_data:/data
-    command: redis-server --requirepass "${REDIS_PASSWORD:-redisPassword}"
+    command: redis-server --requirepass "${REDIS_PASSWORD}"
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redisPassword}", "ping"]
-      interval: 10s
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
+      interval: 5s
       timeout: 3s
-      retries: 3
+      retries: 10
     deploy:
-      resources: *res-small
-    networks:
-      - private
+      resources:
+        limits:
+          memory: 256M
     logging: *default-logging
 
-  # Self-contained migration image (goose + SQL migrations baked in).
-  # Manual usage:
+  # Applies the migrations built into the image and exits. By hand:
   #   docker compose run --rm migrate
-  #   GOOSE_COMMAND=status docker compose run --rm migrate
-  #   GOOSE_COMMAND=down docker compose run --rm migrate
+  #   docker compose run --rm migrate migrate status
   migrate:
-    image: ghcr.io/shurco/gosign-migrate:latest
-    container_name: service.migrate
+    <<: *gosign
+    command: ["migrate"]
     restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
-    environment:
-      GOOSE_DRIVER: postgres
-      GOOSE_DBSTRING: "host=postgres port=5432 user=${POSTGRES_USER:-goSign} password=${POSTGRES_PASSWORD:-postgresPassword} dbname=${POSTGRES_DB:-goSign} sslmode=disable"
-      GOOSE_TABLE: migrate_db_version
-      GOOSE_COMMAND: ${GOOSE_COMMAND:-up}
     deploy:
-      resources: *res-xsmall
-    networks:
-      - private
-    logging: *default-logging
+      resources:
+        limits:
+          memory: 256M
 
-  # The API and the web app, on one address.
-  gosign:
-    image: ghcr.io/shurco/gosign-server:latest
-    container_name: service.gosign
+  # The web app and the API, on one address.
+  server:
+    <<: *gosign
+    command: ["server"]
     restart: always
     depends_on:
       postgres:
@@ -110,103 +110,83 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      GOMEMLIMIT: 350MiB # without the 512 MB of PDFium, see resources below
-      GOSIGN_HTTP_ADDR: "0.0.0.0:8088"
-      # Worker gRPC endpoint (private network only, port is not published).
-      # dns:/// + round robin spreads calls across worker replicas
-      # (docker compose up --scale worker=N).
+      <<: *gosign-env
+      # dns:/// and round robin spread the calls across replicas of the worker.
       GOSIGN_WORKER_GRPC_ADDR: "dns:///worker:8089"
-      # Bearer token for server->worker gRPC calls (defaults to JWT secret).
-      GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
-      GOSIGN_DEV_MODE: "false"
-      GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
-      # The same key for the server and the worker: it encrypts the secrets in the database.
-      GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
-      GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=10"
-      GOSIGN_REDIS_ADDRESS: "redis:6379"
-      GOSIGN_REDIS_PASSWORD: "${REDIS_PASSWORD:-redisPassword}"
-      # Public URL of the server: used in signing links, the sign-in provider, /embed iframe.
-      GOSIGN_APP_URL: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
-      GOSIGN_CORS_ALLOWED_ORIGINS: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
-      # nginx, and what .env adds. Not the whole private network: Docker shows some visitors
-      # (over IPv6, for example) as its gateway 10.21.0.1, and they could forge their address.
-      GOSIGN_TRUSTED_PROXIES: "10.21.255.254,${GOSIGN_TRUSTED_PROXIES:-}"
-      # The same for the server and the worker: internal networks where webhooks may go.
-      GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
+    ports:
+      # Only this machine by default: your own proxy is in front, or Caddy of the `tls` profile.
+      - "${GOSIGN_LISTEN:-127.0.0.1:8088}:8088"
     volumes:
-      - gosign_files:/app/lc_files
-      - gosign_base:/app/base
+      - data:/data
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/health || exit 1"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
       retries: 3
-      start_period: 15s
+      start_period: 30s
     deploy:
-      resources: *res-large
-    networks:
-      - private
-    logging: *default-logging
+      resources:
+        limits:
+          memory: 1G
 
-  # Background worker: the job queue (four jobs at a time in every replica),
-  # GeoLite2 (download + IP lookups over gRPC) and Adobe trust lists. Serves
-  # authenticated gRPC requests from the API server and opens no public web
-  # ports (8089 is reachable only inside the private network, never published).
-  # Scalable: docker compose up --scale worker=N; a Postgres advisory lock
-  # guarantees only one replica updates the shared database file at a time
-  # (no container_name so replicas can start).
+  # The job queue (finished PDFs, emails, webhooks) and the scheduled tasks. It has no port outside:
+  # the server calls it over gRPC inside the network. More of them: docker compose up -d --scale worker=3
   worker:
-    image: ghcr.io/shurco/gosign-worker:latest
+    <<: *gosign
+    command: ["worker"]
     restart: always
     depends_on:
       migrate:
         condition: service_completed_successfully
     environment:
-      GOMEMLIMIT: 350MiB # like for the server
-      GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env}"
-      # The same key for the server and the worker: it encrypts the secrets in the database.
-      GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
-      GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:-postgresPassword}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=8"
+      <<: *gosign-env
       GOSIGN_WORKER_GRPC_ADDR: "0.0.0.0:8089"
-      GOSIGN_APP_URL: "${PUBLIC_SCHEME:-http}://${APP_DOMAIN:-app.localhost}"
-      GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
-      # The same for the server and the worker: internal networks where webhooks may go.
-      GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
-    expose:
-      - "8089"
     volumes:
-      - gosign_files:/app/lc_files
-      - gosign_base:/app/base
+      - data:/data
     deploy:
-      resources: *res-large
-    networks:
-      - private
-    logging: *default-logging
+      resources:
+        limits:
+          memory: 1G
 
-  # Edge proxy: <domain> -> gosign.
-  nginx:
-    image: nginx:alpine
-    container_name: service.nginx
+  # TLS with a certificate from Let's Encrypt for the name in GOSIGN_APP_URL. Only with the profile:
+  # set COMPOSE_PROFILES=tls in .env. Without it put your own proxy in front.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
     restart: always
     depends_on:
-      gosign:
+      server:
         condition: service_healthy
-    ports:
-      - 80:80
     environment:
-      APP_DOMAIN: "${APP_DOMAIN:-app.localhost}"
+      TZ: ${TZ:-UTC}
+      GOSIGN_APP_URL: ${GOSIGN_APP_URL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
     volumes:
-      - ./docker/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    deploy:
-      resources: *res-xsmall
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     networks:
-      private:
-        ipv4_address: 10.21.255.254 # in GOSIGN_TRUSTED_PROXIES of gosign
-      public:
+      default:
+        ipv4_address: 10.21.255.254 # in GOSIGN_TRUSTED_PROXIES of the server
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     logging: *default-logging
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.21.0.0/16
+          gateway: 10.21.0.1
+
+volumes:
+  postgres_data: {}
+  redis_data: {}
+  data: {} # the files of organizations and the GeoLite2 database: the server and the worker write and read them
+  caddy_data: {} # the certificates
+  caddy_config: {}

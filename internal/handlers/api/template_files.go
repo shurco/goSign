@@ -20,7 +20,7 @@ import (
 )
 
 // importTimeLimit is for one upload, with the wait for those before it. The context of Fiber never ends, and the
-// answer has to come before nginx gives up after 300 seconds: see docker/nginx/default.conf.template.
+// answer has to come before a proxy that waits 300 seconds, as README.md asks, gives up.
 const importTimeLimit = 280 * time.Second
 
 // AttachFileToTemplate sets the pages of a template from a PDF file, or adds them behind its pages.

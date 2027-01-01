@@ -35,7 +35,7 @@ A request from a program carries an API key in `X-API-Key`. A person signed in t
 
 ### 1. Get an API key
 
-Set the address of your server and a PDF of yours. The default address below is the one of the [development setup](../README.md#development). With the [Quick start](../README.md#quick-start-with-docker), run `export GOSIGN=http://app.localhost` first.
+Set the address of your server and a PDF of yours. The default address below is the one of the [Quick start](../README.md#quick-start-with-docker) and of the [development setup](../README.md#development).
 
 ```bash
 GOSIGN=${GOSIGN:-http://localhost:8088}
