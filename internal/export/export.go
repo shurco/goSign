@@ -1,6 +1,6 @@
 // Package export makes one ZIP file with the whole archive of an organization: its documents with their
 // finished files or, without one, their pages, journals, answers and attachments, its templates, an index
-// and the checksums. It can be checked without goSign, see README.txt.
+// and the checksums. It can be checked without Firmisto, see README.txt.
 //
 // A request adds a row of the table export and the job export.build. The worker writes the archive straight
 // into the storage, so its size does not matter to the memory. A failure begins it again from the start.
@@ -15,10 +15,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
 )
 
 // Kept is how long a finished archive can be downloaded.

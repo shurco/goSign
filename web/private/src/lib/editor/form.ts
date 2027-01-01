@@ -1,7 +1,7 @@
 // The shape of a template form. Its owner is internal/docform, the keys here are its JSON keys.
 
 /** The kind of data of a field type that is dragged onto a page. */
-export const TYPE_DATA = "application/x-gosign-type";
+export const TYPE_DATA = "application/x-firmisto-type";
 
 /** The default value that becomes the date of signing. */
 export const SIGNING_DATE = "{{date}}";

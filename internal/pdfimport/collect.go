@@ -6,12 +6,12 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/pdf/detect"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/form"
-	"github.com/shurco/gosign/pkg/pdf/text"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/pdf/detect"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/form"
+	"github.com/shurco/firmisto/pkg/pdf/text"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const (

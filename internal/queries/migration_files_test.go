@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // Down keeps the table while there is a file. The file of a document may come after it was sent.

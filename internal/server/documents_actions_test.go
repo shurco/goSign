@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // documentRequests are all routes of a document with a signer in the path, and valid bodies.

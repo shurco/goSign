@@ -5,13 +5,13 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/queries"
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/utils"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/queries"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/utils"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // SettingsHandler handles the settings of the whole server.

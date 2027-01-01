@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // A new user signs up and sends a contract. Two people sign it one after another, with the links from

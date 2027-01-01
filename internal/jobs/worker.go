@@ -16,9 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 const (

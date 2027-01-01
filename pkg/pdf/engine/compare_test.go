@@ -3,7 +3,7 @@ package engine_test
 import (
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // A page that was written anew has every letter of the old one but those that were removed.

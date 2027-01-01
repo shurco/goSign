@@ -36,7 +36,7 @@ jobs:
           awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
                on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
           export PDF=$PWD/fixtures/testfiles/testfile14.pdf
-          # In the folder of goSign: the first block reads the setup token with docker compose.
+          # In the folder of Firmisto: the first block reads the setup token with docker compose.
           bash -euo pipefail "$RUNNER_TEMP/sign.sh"
           report=$(pdfsig signed.pdf)
           echo "$report"
@@ -49,7 +49,7 @@ jobs:
           if ./scripts/setup http://other.example.com; then exit 1; fi
           cmp .env "$RUNNER_TEMP/env.before"
 
-      - name: Check that goSign runs without root and cannot write outside its volume and /tmp
+      - name: Check that Firmisto runs without root and cannot write outside its volume and /tmp
         run: |
           for service in server worker; do
             test "$(docker compose exec -T "$service" id -u)" != 0
@@ -73,7 +73,7 @@ jobs:
       - name: Install pdfsig
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
-      - name: Install goSign, as docs/INSTALL.md shows
+      - name: Install Firmisto, as docs/INSTALL.md shows
         run: |
           awk '$0 == "```bash" { on = 1; next } $0 == "```" { on = 0 } on' docs/INSTALL.md > "$RUNNER_TEMP/install.sh"
           bash -euxo pipefail "$RUNNER_TEMP/install.sh"
@@ -88,13 +88,13 @@ jobs:
           export SETUP_TOKEN
           cd "$RUNNER_TEMP"
           source sign.sh
-          DRAFT_ID=$(curl -sS --fail-with-body "$GOSIGN/v1/documents" -H "X-API-Key: $API_KEY" \
+          DRAFT_ID=$(curl -sS --fail-with-body "$FIRMISTO/v1/documents" -H "X-API-Key: $API_KEY" \
             -F "file=@$PDF" -F 'data={
               "name": "Draft",
               "signers": [{"role": "client", "name": "Ann Lee", "email": "ann@example.com", "delivery": "link"}],
               "fields": [{"type": "signature", "name": "Signature", "signer": "client", "page": 1, "x": 0.1, "y": 0.8, "w": 0.3, "h": 0.06, "required": true}]
             }' | jq -er .data.id)
-          printf '%s\n' "GOSIGN=$GOSIGN" "EMAIL=$EMAIL" "PASSWORD=$PASSWORD" "API_KEY=$API_KEY" \
+          printf '%s\n' "FIRMISTO=$FIRMISTO" "EMAIL=$EMAIL" "PASSWORD=$PASSWORD" "API_KEY=$API_KEY" \
             "DOCUMENT_ID=$DOCUMENT_ID" "DRAFT_ID=$DRAFT_ID" >> "$GITHUB_ENV"
 
       - name: Back up, then lose the volumes
@@ -102,36 +102,36 @@ jobs:
           scripts/backup "$RUNNER_TEMP/backups"
           docker compose down -v
 
-      - name: A restore with another GOSIGN_SECRET_KEY says why goSign does not start
+      - name: A restore with another FIRMISTO_SECRET_KEY says why Firmisto does not start
         shell: bash
         run: |
           cp .env "$RUNNER_TEMP/env"
-          { grep -v '^GOSIGN_SECRET_KEY=' "$RUNNER_TEMP/env"; echo "GOSIGN_SECRET_KEY=$(openssl rand -base64 32)"; } > .env
-          if scripts/restore "$RUNNER_TEMP"/backups/gosign-*.tar > "$RUNNER_TEMP/restore.log" 2>&1; then exit 1; fi
+          { grep -v '^FIRMISTO_SECRET_KEY=' "$RUNNER_TEMP/env"; echo "FIRMISTO_SECRET_KEY=$(openssl rand -base64 32)"; } > .env
+          if scripts/restore "$RUNNER_TEMP"/backups/firmisto-*.tar > "$RUNNER_TEMP/restore.log" 2>&1; then exit 1; fi
           cat "$RUNNER_TEMP/restore.log"
-          grep -q 'GOSIGN_SECRET_KEY is not the key' "$RUNNER_TEMP/restore.log"
+          grep -q 'FIRMISTO_SECRET_KEY is not the key' "$RUNNER_TEMP/restore.log"
           cp "$RUNNER_TEMP/env" .env
 
       - name: Restore
         run: |
-          if scripts/restore "$RUNNER_TEMP"/backups/gosign-*.tar; then exit 1; fi # it has users now
-          scripts/restore --force "$RUNNER_TEMP"/backups/gosign-*.tar
+          if scripts/restore "$RUNNER_TEMP"/backups/firmisto-*.tar; then exit 1; fi # it has users now
+          scripts/restore --force "$RUNNER_TEMP"/backups/firmisto-*.tar
 
       - name: Check what came back
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
-          curl -sS --fail-with-body -o /dev/null "$GOSIGN/v1/auth/signin" -H "Content-Type: application/json" \
+          curl -sS --fail-with-body -o /dev/null "$FIRMISTO/v1/auth/signin" -H "Content-Type: application/json" \
             -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
-          curl -sS --fail-with-body -o restored.pdf "$GOSIGN/v1/documents/$DOCUMENT_ID/file" -H "X-API-Key: $API_KEY"
+          curl -sS --fail-with-body -o restored.pdf "$FIRMISTO/v1/documents/$DOCUMENT_ID/file" -H "X-API-Key: $API_KEY"
           cmp signed.pdf restored.pdf
           report=$(pdfsig restored.pdf)
           echo "$report"
           grep -q 'Signature is Valid' <<<"$report"
           grep -q 'Total document signed' <<<"$report"
-          curl -sS --fail-with-body "$GOSIGN/v1/documents/$DOCUMENT_ID/events" -H "X-API-Key: $API_KEY" |
+          curl -sS --fail-with-body "$FIRMISTO/v1/documents/$DOCUMENT_ID/events" -H "X-API-Key: $API_KEY" |
             jq -e '.data.chain.ok and .data.chain.events > 0'
-          curl -sS --fail-with-body -X POST "$GOSIGN/v1/documents/$DRAFT_ID/send" -H "X-API-Key: $API_KEY" |
+          curl -sS --fail-with-body -X POST "$FIRMISTO/v1/documents/$DRAFT_ID/send" -H "X-API-Key: $API_KEY" |
             jq -e '.data.status == "sent"'
 
       - name: Show the logs
@@ -148,7 +148,7 @@ jobs:
     env:
       PREVIOUS: 36b4c02eca6276a9ab80bdd16ab5d1d37ac86aac
       # The address of the old installation. The links that it has sent must still open after the upgrade.
-      GOSIGN: http://app.localhost
+      FIRMISTO: http://app.localhost
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -168,11 +168,11 @@ jobs:
           git rev-parse HEAD > "$RUNNER_TEMP/new"
           git checkout "$PREVIOUS"
           for image in server worker migrate; do
-            docker build -t "ghcr.io/shurco/gosign-$image:latest" -f "docker/Dockerfile.$image" .
+            docker build -t "ghcr.io/shurco/firmisto-$image:latest" -f "docker/Dockerfile.$image" .
           done
           cp .env.example .env
           sed -i -e "s/change_me_in_production/$(openssl rand -hex 24)/g" \
-            -e "s|^GOSIGN_SECRET_KEY=.*|GOSIGN_SECRET_KEY=$(openssl rand -base64 32)|" .env
+            -e "s|^FIRMISTO_SECRET_KEY=.*|FIRMISTO_SECRET_KEY=$(openssl rand -base64 32)|" .env
           docker compose up -d --wait
 
       - name: Create documents, a template and a webhook
@@ -183,10 +183,10 @@ jobs:
           export PDF=$PWD/fixtures/testfiles/testfile14.pdf
           cd "$RUNNER_TEMP"
           source sign.sh
-          post() { curl -sS --fail-with-body "$GOSIGN$1" -H "X-API-Key: $API_KEY" "${@:2}"; }
+          post() { curl -sS --fail-with-body "$FIRMISTO$1" -H "X-API-Key: $API_KEY" "${@:2}"; }
           # A name that never resolves: the deliveries stay in the log, and nothing leaves the machine.
           WEBHOOK_ID=$(post /v1/settings/webhooks -H "Content-Type: application/json" \
-            -d '{"url":"https://hooks.invalid/gosign","events":["document.sent","document.completed"]}' | jq -er .data.id)
+            -d '{"url":"https://hooks.invalid/firmisto","events":["document.sent","document.completed"]}' | jq -er .data.id)
           TEMPLATE_ID=$(post /v1/templates -F "file=@$PDF" -F 'data={"name": "Welcome letter"}' | jq -er .data.id)
           SENT_URL=$(post /v1/documents -F "file=@$PDF" -F 'data={
               "name": "Waiting for a signature", "send": true,
@@ -202,8 +202,8 @@ jobs:
       - name: Step 2, get the new code and change .env
         run: |
           git checkout "$(cat "$RUNNER_TEMP/new")"
-          sed -i "s|^GOSIGN_APP_URL=.*|GOSIGN_APP_URL=$GOSIGN|" .env
-          printf '%s\n' GOSIGN_VERSION=dev GOSIGN_LISTEN=127.0.0.1:80 >> .env
+          sed -i "s|^FIRMISTO_APP_URL=.*|FIRMISTO_APP_URL=$FIRMISTO|" .env
+          printf '%s\n' FIRMISTO_VERSION=dev FIRMISTO_LISTEN=127.0.0.1:80 >> .env
 
       - name: Step 3, build the image and move the files
         run: bash -euxo pipefail "$RUNNER_TEMP/step3.sh"
@@ -213,7 +213,7 @@ jobs:
         run: |
           # Rows of every table, but for the versions of the schema and the tables that the upgrade drops.
           rows() {
-            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U goSign -d goSign -c \
+            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U firmisto -d firmisto -c \
               "SELECT tablename, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%I', tablename), false, true, '')))[1]::text
                FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrate_db_version' AND tablename NOT LIKE 'legacy\_%'
                ORDER BY tablename"
@@ -226,7 +226,7 @@ jobs:
           done
           if timeout 60 docker compose run -T --rm --no-deps server > "$RUNNER_TEMP/refused.log" 2>&1; then exit 1; fi
           cat "$RUNNER_TEMP/refused.log"
-          grep -q 'gosign migrate' "$RUNNER_TEMP/refused.log"
+          grep -q 'firmisto migrate' "$RUNNER_TEMP/refused.log"
           bash -euxo pipefail "$RUNNER_TEMP/step4.sh"
           diff "$RUNNER_TEMP/before" <(rows)
 
@@ -238,18 +238,18 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           get() { curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$@"; }
-          curl -sS --fail-with-body -o /dev/null "$GOSIGN/v1/auth/signin" -H "Content-Type: application/json" \
+          curl -sS --fail-with-body -o /dev/null "$FIRMISTO/v1/auth/signin" -H "Content-Type: application/json" \
             -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
-          get -o upgraded.pdf "$GOSIGN/v1/documents/$DOCUMENT_ID/file"
+          get -o upgraded.pdf "$FIRMISTO/v1/documents/$DOCUMENT_ID/file"
           cmp signed.pdf upgraded.pdf
           report=$(pdfsig upgraded.pdf)
           echo "$report"
           grep -q 'Signature is Valid' <<<"$report"
           grep -q 'Total document signed' <<<"$report"
           curl -sS --fail-with-body -o /dev/null "$SENT_URL"
-          curl -sS --fail-with-body "$GOSIGN/v1/sign/${SENT_URL##*/}" | jq -e .data.consent.version
-          get -o /dev/null "$GOSIGN/v1/templates/$TEMPLATE_ID"
-          get -o /dev/null "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID"
+          curl -sS --fail-with-body "$FIRMISTO/v1/sign/${SENT_URL##*/}" | jq -e .data.consent.version
+          get -o /dev/null "$FIRMISTO/v1/templates/$TEMPLATE_ID"
+          get -o /dev/null "$FIRMISTO/v1/settings/webhooks/$WEBHOOK_ID"
 
       - name: Show the logs
         if: failure()

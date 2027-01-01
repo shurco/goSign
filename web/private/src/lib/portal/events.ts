@@ -28,7 +28,7 @@ export function parentTeller(view: Window = window): (event: PortalEvent) => voi
   const origin = originOf(new URLSearchParams(view.location.hash.slice(1)).get("origin") ?? "");
   return (event) => {
     if (origin && view.parent !== view) {
-      view.parent.postMessage({ source: "gosign", ...event }, origin);
+      view.parent.postMessage({ source: "firmisto", ...event }, origin);
     }
   };
 }

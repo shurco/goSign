@@ -10,7 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // HTTPResponse represents response body of API

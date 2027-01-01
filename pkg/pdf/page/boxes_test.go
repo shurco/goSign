@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // letterBox is what testpdf writes for a page of 612 x 792 points.

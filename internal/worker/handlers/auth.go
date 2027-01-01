@@ -7,10 +7,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // The texts of the emails name these times too. See also queries.EmailChangeTTL.

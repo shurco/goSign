@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	filestore "github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	filestore "github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // logo stores an empty picture of this size and makes it the logo of the organization.
@@ -53,7 +53,7 @@ func TestMail_LogoInline(t *testing.T) {
 	theirs := p.logo(t, store, other, 40, 40)
 	p.exec(t, `UPDATE brand SET sender_name = 'Acme Office', reply_to = 'office@example.com' WHERE organization_id = $1`, p.org)
 
-	const img = `<img src="cid:logo@gosign" width="120"`
+	const img = `<img src="cid:logo@firmisto" width="120"`
 	send := func(vars Vars) []byte {
 		t.Helper()
 		before := len(p.server.Mails())
@@ -61,13 +61,13 @@ func TestMail_LogoInline(t *testing.T) {
 			t.Fatal(err)
 		}
 		letter := p.server.Mails()[before].Read(t)
-		if shown := strings.Contains(letter.HTML, "cid:logo@gosign"); shown != (letter.Images["logo@gosign"] != nil) {
+		if shown := strings.Contains(letter.HTML, "cid:logo@firmisto"); shown != (letter.Images["logo@firmisto"] != nil) {
 			t.Errorf("the page shows the logo: %t, the message has %d pictures: %s", shown, len(letter.Images), letter.HTML)
 		}
-		if !strings.Contains(letter.HTML, "Signed via goSign") || !strings.Contains(letter.Text, "Signed via goSign") {
-			t.Errorf("no line of goSign: %s", letter.HTML)
+		if !strings.Contains(letter.HTML, "Signed via Firmisto") || !strings.Contains(letter.Text, "Signed via Firmisto") {
+			t.Errorf("no line of Firmisto: %s", letter.HTML)
 		}
-		return letter.Images["logo@gosign"]
+		return letter.Images["logo@firmisto"]
 	}
 
 	data := map[string]any{"SigningLink": "https://app.example.com/s/1"}

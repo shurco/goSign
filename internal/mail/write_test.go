@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func TestMailSend_BrokenOverrideFallsBack(t *testing.T) {

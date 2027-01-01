@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func TestSeal_Pdfsig(t *testing.T) {
@@ -161,9 +161,9 @@ func TestSeal_BadOptions(t *testing.T) {
 // Files for the DSS of the European Commission, which tells their PAdES level. It runs outside, see
 // scripts/dss/run.sh.
 func TestSeal_FilesForDSS(t *testing.T) {
-	dir := os.Getenv("GOSIGN_DSS_DIR")
+	dir := os.Getenv("FIRMISTO_DSS_DIR")
 	if dir == "" {
-		t.Skip("GOSIGN_DSS_DIR is not set")
+		t.Skip("FIRMISTO_DSS_DIR is not set")
 	}
 	bT := options(testutil.RSAKey())
 	bT.TSA = &TSA{URL: testutil.NewTSA(t, nil)}

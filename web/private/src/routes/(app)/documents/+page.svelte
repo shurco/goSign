@@ -149,7 +149,7 @@
 </script>
 
 <svelte:head>
-  <title>{t("docs.title")} · goSign</title>
+  <title>{t("docs.title")} · Firmisto</title>
 </svelte:head>
 
 <div class="ui documents">

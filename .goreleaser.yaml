@@ -8,7 +8,7 @@ before:
     - sh -c "cd web/private && bun install --frozen-lockfile && bun run build && cp -R dist/. ../../internal/web/dist/"
 
 builds:
-  - id: gosign
+  - id: firmisto
     env:
       - CGO_ENABLED=0
       - GO111MODULE=on
@@ -24,7 +24,7 @@ builds:
       - -X "main.gitCommit={{.ShortCommit}}"
       - -X "main.buildDate={{.Now.Format "2006-01-02"}}"
     main: ./cmd/server
-    binary: gosign
+    binary: firmisto
 
 archives:
   - formats: [tar.gz]
@@ -87,4 +87,4 @@ changelog:
 release:
   name_template: "v{{ .Version }}"
   footer: |
-    **Full Changelog**: https://github.com/shurco/gosign/compare/{{ .PreviousTag }}...{{ .Tag }}
+    **Full Changelog**: https://github.com/shurco/firmisto/compare/{{ .PreviousTag }}...{{ .Tag }}

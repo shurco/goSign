@@ -14,8 +14,8 @@ import (
 
 	"software.sslmate.com/src/go-pkcs12"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const filePassword = "пароль 1"

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 var fillable = testpdf.AcroForm(testpdf.Page{W: 612, H: 792},

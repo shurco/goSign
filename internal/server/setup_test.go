@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/config"
-	public "github.com/shurco/gosign/internal/handlers/public"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/config"
+	public "github.com/shurco/firmisto/internal/handlers/public"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const (

@@ -9,11 +9,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/export"
-	"github.com/shurco/gosign/internal/idempotency"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/export"
+	"github.com/shurco/firmisto/internal/idempotency"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const exportNotFound = "Export not found"

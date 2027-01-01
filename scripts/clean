@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Cleanup script for goSign project artifacts and local processes
+# Cleanup script for Firmisto project artifacts and local processes
 # Usage: ./scripts/clean
 
 set -euo pipefail

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // The command for who has lost the phone and the recovery codes: the password is enough again, the
@@ -17,7 +17,7 @@ func TestReset2FA_Command(t *testing.T) {
 	app.enableTwoFactor(t, app.signIn(t, testutil.User1.Email, "user123"))
 	mail.Run(t)
 	testutil.SetServerEnv(t, app.pool)
-	t.Setenv("GOSIGN_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))))
+	t.Setenv("FIRMISTO_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))))
 
 	if err := ResetTwoFactor("nobody@example.com"); err == nil {
 		t.Error("reset of an unknown address succeeded")
@@ -32,7 +32,7 @@ func TestReset2FA_Command(t *testing.T) {
 		t.Errorf("%d sessions after the reset (%v), want none", live, err)
 	}
 	app.assertAlive(t, "sign-in with the password", app.signIn(t, testutil.User1.Email, "user123"))
-	if got := mail.One(t, testutil.User1.Email); got.Subject != "The code at sign-in to goSign is turned off" {
+	if got := mail.One(t, testutil.User1.Email); got.Subject != "The code at sign-in to Firmisto is turned off" {
 		t.Errorf("email = %q", got.Subject)
 	}
 }
@@ -44,7 +44,7 @@ func TestUnlinkOIDC_Command(t *testing.T) {
 	sessionFrom(t, app.oidcSignIn(t, idp, person("s-1", testutil.User1.Email)))
 	sessionFrom(t, app.oidcSignIn(t, idp, person("s-2", testutil.User2.Email)))
 	testutil.SetServerEnv(t, app.pool)
-	t.Setenv("GOSIGN_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))))
+	t.Setenv("FIRMISTO_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))))
 	live := func(userID string) string {
 		return app.number(t, `SELECT count(*) FROM session WHERE user_id = $1 AND revoked_at IS NULL`, userID)
 	}

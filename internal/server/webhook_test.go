@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // The event is in the database before the signer gets the answer, and a worker that starts later

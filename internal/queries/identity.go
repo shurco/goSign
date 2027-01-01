@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // UserByIdentity returns the user that the provider knows as the subject. The error wraps

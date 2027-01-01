@@ -1,19 +1,19 @@
 # Embedded signing
 
-You can show the signing page of goSign inside your own site, in a frame. A small script that your goSign server serves at `/embed.js` does the work and has no dependencies. A working page is in [examples/embed](../examples/embed/).
+You can show the signing page of Firmisto inside your own site, in a frame. A small script that your Firmisto server serves at `/embed.js` does the work and has no dependencies. A working page is in [examples/embed](../examples/embed/).
 
 ## Allowed sites
 
 A browser shows the signing page in a frame only on the sites that the organization of the document has listed. The list starts empty, so no site can. An owner or an administrator sets it under Settings, Embedding, or through the API:
 
 ```bash
-curl -sS --fail-with-body -X PUT "$GOSIGN/v1/settings/embed" \
+curl -sS --fail-with-body -X PUT "$FIRMISTO/v1/settings/embed" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"origins":["https://app.example.com","https://*.example.org","http://localhost:5173"]}'
 ```
 
-`GOSIGN` is the address of your server and `ACCESS_TOKEN` comes from [signing in](API.md#1-get-an-api-key). `GET` of the same path reads the list. An API key cannot change the list.
+`FIRMISTO` is the address of your server and `ACCESS_TOKEN` comes from [signing in](API.md#1-get-an-api-key). `GET` of the same path reads the list. An API key cannot change the list.
 
 An address is a scheme, a host and a port, without a path. It needs `https`; `http` works only for `localhost`. `https://*.example.org` stands for the subdomains of `example.org` and not for `example.org` itself. The list takes up to 20 addresses. It applies to `/embed/<token>` and to `/s/<token>`, and every page above the frame has to be on it.
 
@@ -29,7 +29,7 @@ The token is the proof of the signer: whoever has it can sign. Give it only to t
 <div id="signing"></div>
 <script src="https://sign.example.com/embed.js"></script>
 <script>
-  const signing = GoSign.open({
+  const signing = Firmisto.open({
     url: "https://sign.example.com/embed/TOKEN",
     container: document.querySelector("#signing"),
     onEvent: (event) => {
@@ -41,11 +41,11 @@ The token is the proof of the signer: whoever has it can sign. Give it only to t
 </script>
 ```
 
-`GoSign.open` takes three options:
+`Firmisto.open` takes three options:
 
 | Option      | Meaning                                                               |
 | ----------- | --------------------------------------------------------------------- |
-| `url`       | `https://<your goSign server>/embed/<token>`. Required.               |
+| `url`       | `https://<your Firmisto server>/embed/<token>`. Required.               |
 | `container` | The element that receives the frame. Required.                        |
 | `onEvent`   | A function that receives every event.                                 |
 
@@ -57,7 +57,7 @@ It returns an object with one method. `signing.close()` removes the frame and st
 
 ```js
 useEffect(() => {
-  const signing = window.GoSign.open({ url, container: ref.current, onEvent });
+  const signing = window.Firmisto.open({ url, container: ref.current, onEvent });
   return () => signing.close();
 }, [url]);
 ```
@@ -89,10 +89,10 @@ The script puts the origin of your page into the fragment of the frame address (
 
 ## Your own security headers
 
-If your site sends a Content Security Policy, allow the goSign server in it:
+If your site sends a Content Security Policy, allow the Firmisto server in it:
 
 ```text
 script-src https://sign.example.com; frame-src https://sign.example.com
 ```
 
-The goSign server answers a signing page with `Content-Security-Policy: frame-ancestors` and the allowed sites. A token that opens nothing gets `frame-ancestors 'none'`.
+The Firmisto server answers a signing page with `Content-Security-Policy: frame-ancestors` and the allowed sites. A token that opens nothing gets `frame-ancestors 'none'`.

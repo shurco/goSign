@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // File is a row of the table file. The bytes are in the storage that Backend names, see internal/files.

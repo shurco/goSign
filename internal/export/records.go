@@ -4,7 +4,7 @@ import (
 	"encoding/hex"
 	"time"
 
-	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/firmisto/internal/signing"
 )
 
 // journal is events.json. Body is the exact text that was hashed, so that anybody can check the chain.

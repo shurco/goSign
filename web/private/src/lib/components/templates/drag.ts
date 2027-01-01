@@ -2,7 +2,7 @@
 
 import type { Attachment } from "svelte/attachments";
 
-const TYPE = "application/x-gosign-template";
+const TYPE = "application/x-firmisto-template";
 
 export function dragTemplate(event: DragEvent, id: string): void {
   event.dataTransfer?.setData(TYPE, id);

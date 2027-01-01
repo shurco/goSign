@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // endless is a page that is filled 100,000 times with a gradient. It needs many minutes and little memory.

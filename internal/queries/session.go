@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // SessionQueries reads and writes the sessions. The database keeps only the hash of a refresh token.

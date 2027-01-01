@@ -10,17 +10,17 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/export"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/worker/handlers"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/export"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/worker/handlers"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // AppURL is where the links in the emails lead.

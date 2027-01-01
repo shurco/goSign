@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# goSign in one image: `gosign server` (the API and the web app), `gosign worker`, `gosign migrate`
+# Firmisto in one image: `firmisto server` (the API and the web app), `firmisto worker`, `firmisto migrate`
 # and the commands of the operator.
 
 ### Web app: static files, the same for every platform
@@ -41,7 +41,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags="-s -w -X main.version=$VERSION -X main.gitCommit=$GIT_COMMIT -X main.buildDate=${BUILD_DATE:-$(date -u +%F)}" \
-    -o /out/gosign ./cmd/server
+    -o /out/firmisto ./cmd/server
 
 ### Runtime stage
 FROM alpine:3.25
@@ -50,18 +50,18 @@ FROM alpine:3.25
 # missing path becomes a root-owned volume. lc_files holds the files of people. The ids are fixed,
 # so that a folder of the host can be given to the same user.
 RUN apk add --no-cache ca-certificates tzdata && \
-    addgroup -S -g 10001 gosign && adduser -S -u 10001 -G gosign gosign && \
+    addgroup -S -g 10001 firmisto && adduser -S -u 10001 -G firmisto firmisto && \
     mkdir -p /data/base && mkdir -m 700 /data/lc_files && \
-    chown -R gosign:gosign /data
+    chown -R firmisto:firmisto /data
 
-COPY --from=builder /out/gosign /usr/local/bin/gosign
-COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt internal/assets/fonts/OFL-*.txt web/private/src/lib/assets/fonts/OFL-MarckScript.txt /usr/share/licenses/gosign/
-COPY licenses /usr/share/licenses/gosign/third-party
+COPY --from=builder /out/firmisto /usr/local/bin/firmisto
+COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt internal/assets/fonts/OFL-*.txt web/private/src/lib/assets/fonts/OFL-MarckScript.txt /usr/share/licenses/firmisto/
+COPY licenses /usr/share/licenses/firmisto/third-party
 
-# goSign writes to GOSIGN_DATA_DIR and to /tmp only, so the image runs with a read-only file
+# Firmisto writes to FIRMISTO_DATA_DIR and to /tmp only, so the image runs with a read-only file
 # system. GOMEMLIMIT is for a container of 1 GB: PDFium takes up to 512 MB outside of the memory
 # that Go counts here.
-ENV GOSIGN_DATA_DIR=/data \
+ENV FIRMISTO_DATA_DIR=/data \
     GOMEMLIMIT=350MiB
 
 WORKDIR /data
@@ -69,5 +69,5 @@ USER 10001:10001
 
 EXPOSE 8088
 
-ENTRYPOINT ["gosign"]
+ENTRYPOINT ["firmisto"]
 CMD ["server"]

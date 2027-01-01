@@ -4,7 +4,7 @@
 
 ## Overview
 
-The goSign frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit 2 (static SPA, `ssr = false`), TypeScript and Vite. It has no CSS framework and no component library: every component styles itself.
+The Firmisto frontend lives in `web/private/` and uses Svelte 5 (runes), SvelteKit 2 (static SPA, `ssr = false`), TypeScript and Vite. It has no CSS framework and no component library: every component styles itself.
 
 ## Structure
 

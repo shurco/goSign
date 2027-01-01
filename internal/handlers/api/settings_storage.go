@@ -10,9 +10,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/pkg/utils"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/pkg/utils"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // storageCheckTimeout is how long the administrator waits for the answer of the storage.

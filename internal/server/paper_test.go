@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // paper is a document of /v1/documents.

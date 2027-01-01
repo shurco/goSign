@@ -3,10 +3,10 @@ package queries
 import (
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
-// Only the address that goSign itself wrote goes away.
+// Only the address that Firmisto itself wrote goes away.
 func TestGeolocationURLMigration_RoundTrip(t *testing.T) {
 	const (
 		migration = 20261225000008 // the migration under test

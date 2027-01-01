@@ -8,7 +8,7 @@ import (
 	"github.com/digitorus/pdfsign"
 	"github.com/digitorus/pkcs7"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A signature without a time stamp that was good when it claims to be made says when that ended.

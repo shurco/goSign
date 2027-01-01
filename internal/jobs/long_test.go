@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A long job renews its lease while it runs, and no ordinary runner takes it.

@@ -13,11 +13,11 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/storage/redis"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // redisTimeout is what a limit may add to a request while Redis does not answer.

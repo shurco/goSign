@@ -9,8 +9,8 @@ import (
 
 	"github.com/digitorus/pdfsign"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // The signature is right and nobody changed the file. But one program shows another contract than the next.

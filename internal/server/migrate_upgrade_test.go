@@ -12,12 +12,12 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/migrations"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/migrations"
 )
 
-// databaseOfVersion is a database as `gosign migrate` of the release with that last migration left it.
+// databaseOfVersion is a database as `firmisto migrate` of the release with that last migration left it.
 func databaseOfVersion(t *testing.T, version int64) *pgxpool.Pool {
 	t.Helper()
 	pool := testutil.NewTestDBAt(t, 20240108201452)
@@ -70,7 +70,7 @@ func TestMigrate_InterruptedIsRepeated(t *testing.T) {
 	}
 }
 
-// An older goSign must not call the database of a newer one up to date.
+// An older Firmisto must not call the database of a newer one up to date.
 func TestMigrate_NewerDatabase(t *testing.T) {
 	pool := databaseOfVersion(t, math.MaxInt64) // every migration that this program has
 	if _, err := pool.Exec(t.Context(),
@@ -78,7 +78,7 @@ func TestMigrate_NewerDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	if err := migrate(t.Context(), pool, "up", &out); err == nil || !strings.Contains(err.Error(), "newer goSign") {
+	if err := migrate(t.Context(), pool, "up", &out); err == nil || !strings.Contains(err.Error(), "newer Firmisto") {
 		t.Errorf("up: %v, printed %q", err, out.String())
 	}
 }

@@ -31,7 +31,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS unique_account_template_name_locale
   WHERE account_id IS NOT NULL;
 
 -- 3. Insert default global settings with values from config
--- These values match the defaults from gosign.toml and config.Default()
+-- These values match the defaults from firmisto.toml and config.Default()
 INSERT INTO "public"."setting" ("key", "value", "category") VALUES
   ('smtp', '{
     "provider": "smtp",
@@ -39,8 +39,8 @@ INSERT INTO "public"."setting" ("key", "value", "category") VALUES
     "smtp_port": "1025",
     "smtp_user": "",
     "smtp_pass": "",
-    "from_email": "noreply@gosign.local",
-    "from_name": "goSign"
+    "from_email": "noreply@firmisto.local",
+    "from_name": "Firmisto"
   }'::jsonb, 'email'),
   ('sms', '{
     "twilio_enabled": "false",

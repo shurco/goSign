@@ -14,11 +14,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 // Timeout is for a whole request. A receiver that is silent holds a runner of the queue for this long.
@@ -213,7 +213,7 @@ func post(ctx context.Context, client *http.Client, hook *models.Webhook, d *mod
 		signature += " " + previous
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "goSign-Webhook/1.0")
+	req.Header.Set("User-Agent", "Firmisto-Webhook/1.0")
 	req.Header.Set("webhook-id", d.EventID)
 	req.Header.Set("webhook-timestamp", strconv.FormatInt(at.Unix(), 10))
 	req.Header.Set("webhook-signature", signature)

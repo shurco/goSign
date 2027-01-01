@@ -3,7 +3,7 @@ package queries
 import (
 	"testing"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 func TestTenantUp_TemplateOwner(t *testing.T) {

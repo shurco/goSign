@@ -18,7 +18,7 @@ import (
 
 	"github.com/digitorus/pkcs7"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 var makeFixtures = flag.Bool("openssl", false, "write testdata with the openssl program")

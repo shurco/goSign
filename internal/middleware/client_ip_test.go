@@ -39,7 +39,7 @@ func clientIPLog(t *testing.T, trusted string, headers ...string) string {
 // When all clients of a proxy get one address, the log says why.
 func TestClientIP_Warning(t *testing.T) {
 	const (
-		notTrusted   = "GOSIGN_TRUSTED_PROXIES"
+		notTrusted   = "FIRMISTO_TRUSTED_PROXIES"
 		notAnAddress = "not an IP address"
 	)
 

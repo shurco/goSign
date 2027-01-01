@@ -9,7 +9,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/pkg/security/password"
+	"github.com/shurco/firmisto/pkg/security/password"
 )
 
 var validate *validator.Validate

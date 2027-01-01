@@ -7,8 +7,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 func TestCreate_Draft(t *testing.T) {
@@ -29,7 +29,7 @@ func TestCreate_Draft(t *testing.T) {
 	if got := d.events(doc.ID); got != EventDocumentCreated {
 		t.Errorf("events = %q", got)
 	}
-	want := `{"kind":"user","id":"` + user1.UserID + `","name":"User One","email":"user1@gosign.local","key_id":""}`
+	want := `{"kind":"user","id":"` + user1.UserID + `","name":"User One","email":"user1@firmisto.local","key_id":""}`
 	if got := d.text(`SELECT body->>'actor' FROM document_event WHERE document_id = $1`, doc.ID); got != want {
 		t.Errorf("actor = %s, want %s", got, want)
 	}

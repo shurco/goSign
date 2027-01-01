@@ -29,12 +29,12 @@
   const lastDone = $derived(steps?.findLastIndex((step) => step.state === "done"));
 </script>
 
-<svelte:head><title>{title} · goSign</title></svelte:head>
+<svelte:head><title>{title} · Firmisto</title></svelte:head>
 
 <Band {tone} class="ui">
   <main class="screen">
     <header>
-      <b>goSign</b>
+      <b>Firmisto</b>
       {@render ask?.()}
     </header>
     <h1 class={{ large }}>{title}</h1>

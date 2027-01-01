@@ -11,9 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // section of the README tells what to do about a secret that cannot be read.
@@ -61,8 +61,8 @@ func TestSecrets_TwoServersFirstStart(t *testing.T) {
 	}
 	t.Cleanup(func() { testutil.UseSecretKey(t) })
 	setKey(t, 1)
-	if err := CheckSecretKey(t.Context(), pool); err == nil || !strings.Contains(err.Error(), "GOSIGN_SECRET_KEY") || !strings.Contains(err.Error(), section) {
-		t.Errorf("start with another key: %v, want an error that names GOSIGN_SECRET_KEY and the way out", err)
+	if err := CheckSecretKey(t.Context(), pool); err == nil || !strings.Contains(err.Error(), "FIRMISTO_SECRET_KEY") || !strings.Contains(err.Error(), section) {
+		t.Errorf("start with another key: %v, want an error that names FIRMISTO_SECRET_KEY and the way out", err)
 	}
 	if text(t, pool, stored) != before {
 		t.Error("a later start changed the check record")

@@ -16,7 +16,7 @@ import (
 
 	"github.com/digitorus/pkcs7"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // Algorithms that nothing here can check. Each has the length of the one that it takes the place of.

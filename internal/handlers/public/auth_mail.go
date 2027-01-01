@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // enqueueVerification puts the email with the link that verifies the address of the user into the

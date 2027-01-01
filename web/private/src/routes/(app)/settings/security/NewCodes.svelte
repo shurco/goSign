@@ -8,7 +8,7 @@
   let { codes, ondone }: { codes: string[]; ondone: () => void } = $props();
 
   function download(): void {
-    save(new Blob([codes.join("\n") + "\n"], { type: "text/plain" }), "gosign-recovery-codes.txt");
+    save(new Blob([codes.join("\n") + "\n"], { type: "text/plain" }), "firmisto-recovery-codes.txt");
   }
 </script>
 

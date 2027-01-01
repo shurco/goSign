@@ -7,7 +7,7 @@ SET value = (value - 'smtp_port') || '{"smtp_host": "", "from_email": ""}'
 WHERE key = 'smtp'
   AND value->>'smtp_host' = 'localhost'
   AND value->>'smtp_port' = '1025'
-  AND value->>'from_email' = 'noreply@gosign.local'
+  AND value->>'from_email' = 'noreply@firmisto.local'
   AND value->>'smtp_user' = ''
   AND NOT value ? 'smtp_auth';
 

@@ -34,7 +34,7 @@ linters:
         - os.RemoveAll
         - (github.com/jackc/pgx/v5.Tx).Rollback
         - (github.com/jackc/pgx/v5.BatchResults).Close
-        - (github.com/shurco/gosign/pkg/storage/redis.Handler).Close
+        - (github.com/shurco/firmisto/pkg/storage/redis.Handler).Close
     revive:
       rules:
         - name: var-naming
@@ -85,7 +85,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/shurco/gosign
+        - github.com/shurco/firmisto
   exclusions:
     paths:
       - web/

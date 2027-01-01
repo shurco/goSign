@@ -1,5 +1,5 @@
 // Package secrets encrypts what must not lie open in the database: passwords, API keys and other
-// secrets that goSign has to send to somebody. The key comes from GOSIGN_SECRET_KEY.
+// secrets that Firmisto has to send to somebody. The key comes from FIRMISTO_SECRET_KEY.
 //
 // Only internal/queries encrypts and decrypts, so the rest of the code sees plain values.
 package secrets
@@ -44,7 +44,7 @@ func SetKey(key [KeySize]byte) error {
 	if err != nil {
 		return err
 	}
-	encryptionKey, err := hkdf.Expand(sha256.New, root, "gosign encryption", KeySize)
+	encryptionKey, err := hkdf.Expand(sha256.New, root, "firmisto encryption", KeySize)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func MAC(purpose string, data []byte) []byte {
 	if k == nil {
 		panic(errNoKey)
 	}
-	key, err := hkdf.Expand(sha256.New, k.root, "gosign mac "+purpose, KeySize)
+	key, err := hkdf.Expand(sha256.New, k.root, "firmisto mac "+purpose, KeySize)
 	if err != nil {
 		panic(err) // only for a length that HKDF cannot give
 	}

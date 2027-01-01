@@ -18,9 +18,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const (
@@ -32,7 +32,7 @@ var (
 	// ErrKeyExpired stops the sealing: the organization has loaded a certificate, and nobody may
 	// replace it with a self-signed one without a word.
 	ErrKeyExpired = webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodeSigningKeyExpired,
-		"The certificate has expired. Load a new one, or let goSign make one")
+		"The certificate has expired. Load a new one, or let Firmisto make one")
 
 	errKeyNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Signing key not found")
 )
@@ -75,7 +75,7 @@ func NewKeys(pool *pgxpool.Pool, now func() time.Time) *Keys {
 }
 
 // Active returns the key that seals the documents of the organization. The first document makes one,
-// and an expired key that goSign has made is replaced. An expired one that was loaded is ErrKeyExpired.
+// and an expired key that Firmisto has made is replaced. An expired one that was loaded is ErrKeyExpired.
 func (k *Keys) Active(ctx context.Context, orgID string) (*Key, error) {
 	saved, found, err := k.usable(ctx, k.queries(), orgID)
 	if err != nil {
@@ -114,7 +114,7 @@ func (k *Keys) CanSeal(ctx context.Context, orgID string) error {
 	return err
 }
 
-// usable returns the active key. It is not found if goSign has to make one.
+// usable returns the active key. It is not found if Firmisto has to make one.
 func (k *Keys) usable(ctx context.Context, q *queries.SigningKeyQueries, orgID string) (saved queries.SigningKey, found bool, err error) {
 	saved, err = q.ActiveKey(ctx, orgID)
 	switch {

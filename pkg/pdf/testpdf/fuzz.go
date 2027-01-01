@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // FuzzLimits are the limits of the engine of a fuzz test: small, so that one bad input does not stop the run.

@@ -16,12 +16,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/geolocation"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 // SyncGeoLite2 downloads or refreshes the GeoLite2 database when needed:

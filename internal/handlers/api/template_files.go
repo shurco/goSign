@@ -11,12 +11,12 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/pdfimport"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/pdfimport"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // importTimeLimit is for one upload, with the wait for those before it. The context of Fiber never ends, and the

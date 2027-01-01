@@ -11,7 +11,7 @@ import (
 
 	goredis "github.com/redis/go-redis/v9"
 
-	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/storage/redis"
 )
 
 const (

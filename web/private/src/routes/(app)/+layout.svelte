@@ -16,8 +16,8 @@
   onMount(() => {
     // Sent when a session ends, see utils/auth
     const look = () => (hasSession = signedIn());
-    window.addEventListener("gosign:clear-admin-cache", look);
-    return () => window.removeEventListener("gosign:clear-admin-cache", look);
+    window.addEventListener("firmisto:clear-admin-cache", look);
+    return () => window.removeEventListener("firmisto:clear-admin-cache", look);
   });
 </script>
 

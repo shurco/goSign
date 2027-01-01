@@ -41,7 +41,7 @@
   useShell(() => ({ tone, action: null, back }));
 </script>
 
-<svelte:head><title>{title} · goSign</title></svelte:head>
+<svelte:head><title>{title} · Firmisto</title></svelte:head>
 
 <Band {tone}>
   <a class="all" href={back.href}><span class="arrow" aria-hidden="true">←</span>{back.label}</a>

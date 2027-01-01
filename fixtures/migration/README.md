@@ -7,28 +7,28 @@ This directory contains SQL migration files for populating the database with tes
 The following test users are created by the migration `20241030000001_test_users.sql`:
 
 ### Administrator
-- **Email**: `admin@gosign.local`
+- **Email**: `admin@firmisto.local`
 - **Password**: `admin123`
 - **Role**: Admin (3)
 - **Personal organization**: Admin Account
 - **Email Verified**: Yes
 
 ### User 1
-- **Email**: `user1@gosign.local`
+- **Email**: `user1@firmisto.local`
 - **Password**: `user123`
 - **Role**: User (1)
 - **Personal organization**: User1 Account
 - **Email Verified**: Yes
 
 ### User 2
-- **Email**: `user2@gosign.local`
+- **Email**: `user2@firmisto.local`
 - **Password**: `user234`
 - **Role**: User (1)
 - **Personal organization**: User2 Account
 - **Email Verified**: Yes
 
 ### Company user
-- **Email**: `company@gosign.local`
+- **Email**: `company@firmisto.local`
 - **Password**: none, this user cannot sign in
 - **Role**: Admin (3)
 - **Personal organization**: CompanyName

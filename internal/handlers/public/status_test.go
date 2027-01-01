@@ -7,9 +7,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/shurco/gosign/internal/queries"
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/queries"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // aliveWorker answers when it is asked for its status; it has no other method.

@@ -12,7 +12,7 @@ import (
 	pdfsign "github.com/digitorus/pdfsign/verify"
 	"github.com/digitorus/pkcs7"
 
-	"github.com/shurco/gosign/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
 )
 
 // timestampFilter marks a signature that is the time stamp of a document.

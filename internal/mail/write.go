@@ -14,11 +14,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/brand"
-	filestore "github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/internal/brand"
+	filestore "github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // permanent is a fault in the request to send an email.
@@ -112,10 +112,10 @@ func valuesFor(name string, data map[string]any) (map[string]any, error) {
 // The largest logo in an email, in CSS pixels.
 const logoWidth, logoHeight = 300, 60
 
-// brandValues gives the frame of an email the brand of the organization. An email without one looks like goSign.
+// brandValues gives the frame of an email the brand of the organization. An email without one looks like Firmisto.
 func brandValues(b brand.Brand, logo *brand.Picture) map[string]any {
 	values := map[string]any{
-		"CompanyName":     cmp.Or(b.Name, "goSign"),
+		"CompanyName":     cmp.Or(b.Name, "Firmisto"),
 		"PrimaryColor":    cmp.Or(b.Color, "#160a06"),
 		"TextColor":       cmp.Or(b.TextColor, "#ffffff"),
 		"LogoURL":         template.URL(""),
@@ -195,7 +195,7 @@ func (s sender) works(name, language string, err error) bool {
 // organization in the language of the recipient, the file in this language, the text of the
 // organization in its own language, the English file. The frame has the language of the text. A
 // text of the organization that does not work is skipped: the email is more important. The line
-// "Signed via goSign" is not part of the frame: no organization can leave it out.
+// "Signed via Firmisto" is not part of the frame: no organization can leave it out.
 func writeOwn(from sender, name, locale string, values map[string]any) (subject, html string, err error) {
 	language := Locale(cmp.Or(locale, from.org.Locale))
 	ifMissing := language
@@ -222,7 +222,7 @@ func writeOwn(from sender, name, locale string, values map[string]any) (subject,
 	return subject, signed(html, language), err
 }
 
-// signed puts the line of goSign at the end of the page.
+// signed puts the line of Firmisto at the end of the page.
 func signed(page, language string) string {
 	line := BuiltIn(nameSignature, language).Content
 	if at := strings.LastIndex(page, "</body>"); at >= 0 {

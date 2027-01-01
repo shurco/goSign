@@ -1,4 +1,4 @@
-# EU DSS (LGPL 2.1) as a web service, only for run.sh next to this file. goSign does not ship it and links
+# EU DSS (LGPL 2.1) as a web service, only for run.sh next to this file. Firmisto does not ship it and links
 # nothing of it. The recipe is testfiles/dss/Dockerfile.dss of pdfsign, see THIRD_PARTY_NOTICES.md.
 FROM maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
 

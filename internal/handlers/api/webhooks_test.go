@@ -13,10 +13,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // memWebhookStore is an in-memory WebhookStore for handler tests.

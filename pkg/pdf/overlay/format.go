@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/pdf/font"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/pdf/font"
 )
 
 const defaultDateFormat = "DD/MM/YYYY"

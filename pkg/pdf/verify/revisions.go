@@ -6,7 +6,7 @@ import (
 
 	"github.com/digitorus/pdf"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // comparison walks a file as it was signed and as it is now, both from the catalog. Allowed are only a

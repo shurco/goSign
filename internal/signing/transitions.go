@@ -10,8 +10,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var errExpired = webutil.NewError(fiber.StatusGone, webutil.CodeExpired, "The deadline of the document has passed")

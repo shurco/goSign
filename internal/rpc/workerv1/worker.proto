@@ -1,14 +1,14 @@
 // Internal server <-> worker contract. The worker exposes this service on a
-// private gRPC address (GOSIGN_WORKER_GRPC_ADDR); it must never be published
+// private gRPC address (FIRMISTO_WORKER_GRPC_ADDR); it must never be published
 // on a public network. Every call must carry a bearer token
-// (GOSIGN_WORKER_GRPC_TOKEN). Regenerate Go code with: ./scripts/proto
+// (FIRMISTO_WORKER_GRPC_TOKEN). Regenerate Go code with: ./scripts/proto
 syntax = "proto3";
 
-package gosign.worker.v1;
+package firmisto.worker.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/shurco/gosign/internal/rpc/workerv1;workerv1";
+option go_package = "github.com/shurco/firmisto/internal/rpc/workerv1;workerv1";
 
 // WorkerService serves requests coming from the API server. Workers may run
 // as multiple replicas: mutating operations are serialized with a Postgres

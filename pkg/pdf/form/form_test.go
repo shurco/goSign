@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/form"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/form"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 var letter = testpdf.Page{W: 612, H: 792}

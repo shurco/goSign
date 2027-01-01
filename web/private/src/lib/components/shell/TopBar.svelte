@@ -26,7 +26,7 @@
   {#if back}
     <a class="back" href={back.href}><span class="arrow" aria-hidden="true">←</span>{back.label}</a>
   {/if}
-  <a class="brand" href="/documents">goSign</a>
+  <a class="brand" href="/documents">Firmisto</a>
   <nav class="sections" aria-label={t("shell.sections")}>
     {#each sections as section (section.href)}
       <a href={section.href} aria-current={section.href === current ? "page" : undefined}>{section.label}</a>

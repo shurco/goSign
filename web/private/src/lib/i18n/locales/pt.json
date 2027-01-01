@@ -69,7 +69,7 @@
     "verifyEmailAction": "Verificar o endereço",
     "verifyEmailDone": "Seu e-mail está verificado. Você já pode entrar.",
     "changeEmailTitle": "Novo endereço de e-mail",
-    "changeEmailText": "A partir de agora, você entrará no goSign com este endereço. Todas as suas sessões abertas serão encerradas.",
+    "changeEmailText": "A partir de agora, você entrará no Firmisto com este endereço. Todas as suas sessões abertas serão encerradas.",
     "changeEmailAction": "Usar este endereço",
     "changeEmailDone": "O seu e-mail foi alterado. Entre com o novo.",
     "changeEmailTaken": "Outra conta já usa este endereço. O seu não foi alterado."
@@ -496,9 +496,9 @@
     "invalidFileType": "Apenas arquivos PDF são suportados",
     "removeFile": "Remover arquivo",
     "pdfErrors": {
-      "pdf_encrypted": "Este arquivo tem senha ou restrições. O goSign não remove a proteção de um arquivo.",
+      "pdf_encrypted": "Este arquivo tem senha ou restrições. O Firmisto não remove a proteção de um arquivo.",
       "pdf_signed": "Este arquivo já está assinado. Dividi-lo em páginas destruiria a assinatura.",
-      "pdf_xfa": "Este arquivo tem um formulário XFA que o goSign não consegue ler. Imprima-o em um novo PDF e envie esse.",
+      "pdf_xfa": "Este arquivo tem um formulário XFA que o Firmisto não consegue ler. Imprima-o em um novo PDF e envie esse.",
       "pdf_damaged": "O arquivo está danificado, é complexo demais ou demora demais para ser lido.",
       "pdf_too_large": "O arquivo é grande demais. Um arquivo pode ter no máximo 50 MB, as páginas de um modelo 40 MB no total e as imagens das páginas de um arquivo 1 GB no total.",
       "pdf_too_many_pages": "Um modelo pode ter no máximo 500 páginas.",
@@ -606,14 +606,14 @@
     "mismatch": "Você entrou como {email}. Saia e entre com o endereço para o qual o convite foi enviado.",
     "alreadyMember": "Você já é membro de {organization}. Sua função não muda.",
     "signInAgain": "Você já é membro de {organization}. Entre novamente para abrir a organização.",
-    "openApp": "Abrir o goSign",
+    "openApp": "Abrir o Firmisto",
     "signUpAccepted": "Você já está na organização. Entre para abri-la.",
     "signUpMismatch": "O convite é para {email} e continua aberto. Para aceitá-lo, entre com esse endereço."
   },
   "webhookLog": {
     "journal": "Registo",
-    "offGone": "O goSign desativou-o: o endereço respondeu 410.",
-    "offFailing": "O goSign desativou-o: nenhum envio chegou.",
+    "offGone": "O Firmisto desativou-o: o endereço respondeu 410.",
+    "offFailing": "O Firmisto desativou-o: nenhum envio chegou.",
     "lastDeliveries": "Últimos envios: {total}. À espera de nova tentativa: {waiting}. Não entregues: {failed}.",
     "disabledTitle": "Endereço desativado",
     "lastDelivery": "último envio {when}",
@@ -627,9 +627,9 @@
     "rotate": "Mudar o segredo",
     "enable": "Ativar de novo",
     "goneText": "O endereço respondeu 410. Com este código o recetor pede que não se envie mais nada.",
-    "failingText": "Em 75 horas nenhum envio chegou. O goSign desativou o endereço e escreveu ao proprietário e aos administradores.",
+    "failingText": "Em 75 horas nenhum envio chegou. O Firmisto desativou o endereço e escreveu ao proprietário e aos administradores.",
     "rotateTitle": "Mudar o segredo?",
-    "rotateText": "O goSign cria um segredo novo e mostra-o uma só vez. Durante um dia cada pedido é assinado com os dois: o antigo e o novo.",
+    "rotateText": "O Firmisto cria um segredo novo e mostra-o uma só vez. Durante um dia cada pedido é assinado com os dois: o antigo e o novo.",
     "bothSign": "Até {until} cada pedido leva duas assinaturas: a antiga e a nova.",
     "testOk": "Teste entregue: resposta {code}.",
     "testFailed": "O teste não chegou: resposta {code}.",
@@ -666,7 +666,7 @@
     "answer": "Resposta do endereço",
     "firstKB": "Mostra-se o primeiro 1 KB.",
     "emptyAnswer": "O endereço respondeu sem texto.",
-    "notKept": "O goSign não guarda as respostas: o administrador do servidor permitiu webhooks para a rede interna.",
+    "notKept": "O Firmisto não guarda as respostas: o administrador do servidor permitiu webhooks para a rede interna.",
     "sent": "O que foi enviado",
     "replayNow": "Reenviar agora",
     "replayNote": "O recetor vê o mesmo webhook-id e reconhece a repetição.",
@@ -700,7 +700,7 @@
     "urlRequired": "Informe o endereço.",
     "urlForbidden": "Este endereço não é permitido. Informe um endereço http ou https na Internet, sem nome de usuário nem senha. O administrador do servidor pode permitir endereços internos.",
     "secret": "Segredo para verificar a assinatura",
-    "secretHint": "Vazio: o goSign cria um.",
+    "secretHint": "Vazio: o Firmisto cria um.",
     "secretStored": "segredo salvo",
     "secretTitle": "Copie o segredo agora",
     "secretText": "O seu servidor verifica com ele a assinatura de cada solicitação. Não o mostraremos de novo.",
@@ -854,7 +854,7 @@
       "testHeading": "Teste",
       "testTo": "Número de telefone",
       "message": "Mensagem",
-      "messagePlaceholder": "SMS de teste do goSign",
+      "messagePlaceholder": "SMS de teste do Firmisto",
       "testNote": "O teste usa as configurações salvas e não salva nada. Salve primeiro as alterações.",
       "test": "Enviar SMS de teste",
       "sent": "Foi enviado um SMS para {to}.",
@@ -871,7 +871,7 @@
       "testNote": "A verificação escreve, lê e apaga um arquivo pequeno e não salva nada.",
       "test": "Verificar o acesso",
       "passed": "O armazenamento funciona: um arquivo de teste foi escrito, lido e apagado.",
-      "notDeleted": "O armazenamento funciona, mas o goSign não conseguiu apagar o arquivo de teste ({reason}). Verifique a permissão para apagar.",
+      "notDeleted": "O armazenamento funciona, mas o Firmisto não conseguiu apagar o arquivo de teste ({reason}). Verifique a permissão para apagar.",
       "moveTitle": "Mudar o armazenamento?",
       "moveText": "Os arquivos já salvos não são movidos automaticamente. Se mudar o bucket ou o endereço S3, copie os arquivos antigos para o novo local, caso contrário não abrirão.",
       "moveConfirm": "Mudar"
@@ -925,7 +925,7 @@
     "expired": "Um certificado desta assinatura expirou em {date}, e nenhum carimbo do tempo comprova quando ela foi feita.",
     "addedToPage": "Esta assinatura acrescenta algo à página {page}. Os signatários anteriores não viram isso, e pode encobrir o que assinaram.",
     "addedLater": "Uma assinatura posterior acrescenta algo a uma página. O aviso está abaixo, junto dessa assinatura.",
-    "otherPrograms": "Os programas de PDF podem mostrar de formas diferentes um arquivo que não foi criado com o goSign, mesmo que ninguém o tenha alterado depois da assinatura.",
+    "otherPrograms": "Os programas de PDF podem mostrar de formas diferentes um arquivo que não foi criado com o Firmisto, mesmo que ninguém o tenha alterado depois da assinatura.",
     "document": "Documento deste servidor",
     "documentMissing": "Este servidor não tem esse documento.",
     "completedAt": "Concluído",
@@ -1777,7 +1777,7 @@
     }
   },
   "exports": {
-    "intro": "Todos os documentos em um arquivo ZIP. Ele continua com você mesmo se deixar o goSign.",
+    "intro": "Todos os documentos em um arquivo ZIP. Ele continua com você mesmo se deixar o Firmisto.",
     "from": "Da data",
     "to": "Até a data",
     "datesHint": "Pelo dia em que o documento foi criado. Uma data vazia não limita.",
@@ -1822,7 +1822,7 @@
     "deleteText": "Os documentos ficam, e o arquivo pode ser criado de novo.",
     "insideTitle": "O que há dentro",
     "insideText": "Um documento que nem todos assinaram traz as suas páginas no lugar de signed.pdf.",
-    "check": "Você pode verificar o arquivo sem o goSign: README.txt tem os comandos de sha256sum e pdfsig.",
+    "check": "Você pode verificar o arquivo sem o Firmisto: README.txt tem os comandos de sha256sum e pdfsig.",
     "status": {
       "one": "{count} arquivo pronto",
       "many": "{count} de arquivos prontos",
@@ -1887,7 +1887,7 @@
   "brand": {
     "nameHint": "Vazio: o nome da organização.",
     "logoHint": "PNG ou JPEG, com no máximo 1 MB e 2000 × 2000 píxeis.",
-    "defaultColor": "Usar as cores do goSign",
+    "defaultColor": "Usar as cores do Firmisto",
     "senderName": "Nome do remetente",
     "senderHint": "O nome de onde chegam os e-mails.",
     "replyTo": "Endereço de resposta",
@@ -1929,7 +1929,7 @@
     "recoveryInvalid": "Um código de recuperação tem dez caracteres"
   },
   "brandMark": {
-    "via": "Assinado com o goSign"
+    "via": "Assinado com o Firmisto"
   },
   "security": {
     "on": "Ativado",
@@ -2063,7 +2063,7 @@
     "address": {
       "text": "Este endereço aparece nos links dos e-mails.",
       "insecure": "O endereço não usa https: o login funciona, mas a conexão não é criptografada.",
-      "how": "O endereço é definido por GOSIGN_APP_URL no arquivo .env. Para mudar, edite o arquivo e reinicie o servidor.",
+      "how": "O endereço é definido por FIRMISTO_APP_URL no arquivo .env. Para mudar, edite o arquivo e reinicie o servidor.",
       "right": "O endereço está certo"
     },
     "team": {

@@ -10,7 +10,7 @@ CREATE TABLE signing_key (
   name text NOT NULL DEFAULT '',
   cert_der bytea NOT NULL,
   chain_der bytea[] NOT NULL DEFAULT '{}', -- the issuers of the certificate, without the root
-  private_key text NOT NULL, -- PKCS#8, encrypted with GOSIGN_SECRET_KEY
+  private_key text NOT NULL, -- PKCS#8, encrypted with FIRMISTO_SECRET_KEY
   fingerprint text NOT NULL, -- SHA-256 of the certificate in hex
   not_before timestamptz NOT NULL,
   not_after timestamptz NOT NULL,

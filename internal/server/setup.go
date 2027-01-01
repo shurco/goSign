@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 
-	"github.com/shurco/gosign/internal/config"
-	public "github.com/shurco/gosign/internal/handlers/public"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/internal/config"
+	public "github.com/shurco/firmisto/internal/handlers/public"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // logSetupLink writes the link that creates the administrator into the log, while the server has no user.

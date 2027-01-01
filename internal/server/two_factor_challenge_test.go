@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A challenge that waits for its code ends when 2FA is turned off or reset.
@@ -60,7 +60,7 @@ func TestChallenge_WrongCodesMail(t *testing.T) {
 	}
 	second := app.challenge(t)
 	wrong(second, 1)
-	if got := mail.One(t, testutil.User1.Email); got.Subject != "Wrong codes at sign-in to your goSign account" {
+	if got := mail.One(t, testutil.User1.Email); got.Subject != "Wrong codes at sign-in to your Firmisto account" {
 		t.Errorf("email = %q", got.Subject)
 	}
 	wrong(second, 4) // ends the second challenge

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/openapi"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/openapi"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // listIDs reads one part of a list.

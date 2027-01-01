@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/firmisto/internal/authz"
 )
 
 // entry is what a change tells the journal.

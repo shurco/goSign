@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // maxSizeDifference is how many points the sizes of a page and of its layer may differ.

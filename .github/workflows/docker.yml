@@ -38,7 +38,7 @@ jobs:
       - uses: docker/metadata-action@v6
         id: meta
         with:
-          images: ghcr.io/${{ github.repository_owner }}/gosign
+          images: ghcr.io/${{ github.repository_owner }}/firmisto
           tags: type=semver,pattern={{version}}
       - run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
         id: build
@@ -61,6 +61,6 @@ jobs:
           cache-to: type=gha,mode=max
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-name: ghcr.io/${{ github.repository_owner }}/gosign
+          subject-name: ghcr.io/${{ github.repository_owner }}/firmisto
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true

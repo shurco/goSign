@@ -1,4 +1,4 @@
--- The tokens of Google and GitHub were stored as plain text, and nothing reads them: goSign asks the
+-- The tokens of Google and GitHub were stored as plain text, and nothing reads them: Firmisto asks the
 -- provider who the person is at sign-in and never calls it again. They go without a check for filled
 -- rows, because nobody entered them and every sign-in brings new ones. The links to the accounts stay.
 

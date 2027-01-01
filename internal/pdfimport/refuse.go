@@ -7,18 +7,18 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/verify"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/verify"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // The refusals of a file. A message never has the name or the content of the file.
 var (
-	errEncrypted     = refusal(webutil.CodePDFEncrypted, "The file has a password or restrictions. goSign does not remove the protection of a file.")
+	errEncrypted     = refusal(webutil.CodePDFEncrypted, "The file has a password or restrictions. Firmisto does not remove the protection of a file.")
 	errSigned        = refusal(webutil.CodePDFSigned, "The file is already signed. Splitting it into pages would destroy the signature.")
 	errXFA           = refusal(webutil.CodePDFXFA, "The file has an XFA form, which cannot be read")
 	errDamaged       = refusal(webutil.CodePDFDamaged, "The file is damaged or too complex to read")

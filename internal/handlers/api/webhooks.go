@@ -8,12 +8,12 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/webhooks"
-	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/webhooks"
+	"github.com/shurco/firmisto/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // WebhookStore is the persistence contract used by WebhookHandler.

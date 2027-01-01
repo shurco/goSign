@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/geolocation"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 const goodDatabase = "the database before" // only its bytes are compared

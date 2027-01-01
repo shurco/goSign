@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const (
@@ -25,7 +25,7 @@ var testMessage = Message{To: "to@example.com", Subject: "Hello", Text: "plain t
 func configFor(s *testutil.SMTPServer) SMTPConfig {
 	config := SMTPConfig{
 		Host: "127.0.0.1", Port: s.Port, TLS: s.TLS, Auth: AuthNone,
-		FromEmail: "from@example.com", FromName: `goSign "Привет"`,
+		FromEmail: "from@example.com", FromName: `Firmisto "Привет"`,
 	}
 	if s.Auth != "" {
 		config.Auth, config.User, config.Password = AuthPlain, testUser, testPass
@@ -221,7 +221,7 @@ func TestSMTP_Headers(t *testing.T) {
 	message := testMessage
 	message.ID, message.Subject = "job-1", `Договор "№ 5" подписан, все стороны получили письмо с готовым документом`
 	got := send(message)
-	if from, err := got.Header.AddressList("From"); err != nil || len(from) != 1 || from[0].Name != `goSign "Привет"` || from[0].Address != "from@example.com" {
+	if from, err := got.Header.AddressList("From"); err != nil || len(from) != 1 || from[0].Name != `Firmisto "Привет"` || from[0].Address != "from@example.com" {
 		t.Errorf("From = %v, %v", from, err)
 	}
 	if subject(got) != message.Subject {
@@ -248,7 +248,7 @@ func TestSMTP_MessageIDOfNonASCIIDomain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compose: %v", err)
 	}
-	if id := msg.GetMessageID(); id != "<job-1@gosign>" {
+	if id := msg.GetMessageID(); id != "<job-1@firmisto>" {
 		t.Errorf("Message-ID = %q, want one in ASCII", id)
 	}
 }

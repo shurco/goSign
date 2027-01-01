@@ -5,7 +5,7 @@ import (
 	"image"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 func TestTooManyScans(t *testing.T) {

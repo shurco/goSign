@@ -4,7 +4,7 @@ package preview
 import (
 	"context"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // JPEG draws a page, counted from 0, and returns the picture with its real size. A page that would have too many

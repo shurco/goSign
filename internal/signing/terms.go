@@ -11,9 +11,9 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // Terms are what can still change in a document that was sent. Both are the new values, also the ones

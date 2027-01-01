@@ -6,8 +6,8 @@ import (
 
 	"github.com/signintech/gopdf"
 
-	"github.com/shurco/gosign/internal/assets"
-	"github.com/shurco/gosign/pkg/pdf/font"
+	"github.com/shurco/firmisto/internal/assets"
+	"github.com/shurco/firmisto/pkg/pdf/font"
 )
 
 // face is a font of the page. The brand fonts have Latin and Cyrillic letters only, so a text with other characters
