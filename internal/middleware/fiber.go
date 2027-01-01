@@ -65,6 +65,10 @@ func refuseCompressedBody(c fiber.Ctx) error {
 	return c.Next()
 }
 
+// BrokenJSON tells whether a JSON text has what PostgreSQL cannot store. It is for the JSON of a part of a
+// form, which refuseBrokenText does not read.
+func BrokenJSON(text []byte) bool { return isBrokenText(text) || hasZeroEscape(text) }
+
 var errBrokenText = fiber.NewError(fiber.StatusBadRequest, "The request has a zero byte or broken UTF-8")
 
 // refuseBrokenText answers 400 to a text that PostgreSQL cannot store, or the query would fail

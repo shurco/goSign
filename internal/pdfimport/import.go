@@ -5,10 +5,12 @@ package pdfimport
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -83,7 +85,7 @@ type Upload func() ([]byte, error)
 // Create stores t as a new template of the organization with the pages of the file. t has the name and
 // the settings. It returns the warnings about the file. An error leaves no template.
 func (i *Importer) Create(ctx context.Context, orgID string, t *models.Template, file Upload) (warnings []string, err error) {
-	return i.run(ctx, orgID, file, func(tx pgx.Tx, _ document, added []docform.Page) error {
+	return i.run(ctx, orgID, []Upload{file}, once{}, func(tx pgx.Tx, _ document, added []docform.Page) error {
 		return i.templates.InsertTemplate(ctx, orgID, tx, t, docform.Form{Version: docform.Version, Pages: added})
 	})
 }
@@ -95,7 +97,7 @@ func (i *Importer) Import(ctx context.Context, orgID, templateID string, file Up
 	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
 		return nil, err
 	}
-	return i.run(ctx, orgID, file, func(tx pgx.Tx, d document, added []docform.Page) error {
+	return i.run(ctx, orgID, []Upload{file}, once{}, func(tx pgx.Tx, d document, added []docform.Page) error {
 		// The row is locked, so of two people who add pages at the same time neither loses any.
 		content, err := i.templates.LockTemplateContent(ctx, orgID, tx, templateID)
 		if err != nil {
@@ -119,7 +121,7 @@ func (i *Importer) AddPages(ctx context.Context, orgID, templateID string, file 
 	if _, err := i.templates.Template(ctx, orgID, templateID); err != nil {
 		return nil, nil, err
 	}
-	warnings, err = i.run(ctx, orgID, file, func(tx pgx.Tx, d document, added []docform.Page) error {
+	warnings, err = i.run(ctx, orgID, []Upload{file}, once{}, func(tx pgx.Tx, d document, added []docform.Page) error {
 		content, err := i.templates.LockTemplateContent(ctx, orgID, tx, templateID)
 		if err != nil {
 			return err
@@ -133,11 +135,40 @@ func (i *Importer) AddPages(ctx context.Context, orgID, templateID string, file 
 	return pages, warnings, nil
 }
 
+// Pages stores the files as the pages of one document and calls use, with the pages of all files in their
+// order, in the transaction that adds their rows. An error of use leaves no rows and no files.
+//
+// The document has the id key, and the ids of the stored files follow from it: an attempt after a crash
+// writes over the bytes that the one before it has left. So two attempts must never write at the same time.
+// lock runs first in the transaction, waits for whoever else makes this document and tells that it is made:
+// then nothing is stored and use is not called.
+func (i *Importer) Pages(ctx context.Context, orgID, key string, uploads []Upload, lock func(pgx.Tx) (done bool, err error), use func(pgx.Tx, []docform.Page) error) (warnings []string, err error) {
+	return i.run(ctx, orgID, uploads, once{key, lock}, func(tx pgx.Tx, _ document, added []docform.Page) error {
+		return use(tx, added)
+	})
+}
+
+// once is what keeps a repeated request from storing the files of a document again. It is empty for a
+// template, whose files get random ids.
+type once struct {
+	key  string
+	lock func(pgx.Tx) (done bool, err error)
+}
+
+// fileID is the id of the n-th file of a kind for the key, or empty for a random one.
+func (o once) fileID(orgID, kind string, n int) string {
+	if o.key == "" {
+		return ""
+	}
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s/%s/%s/%d", orgID, o.key, kind, n))
+	return uuid.UUID(sum[:16]).String()
+}
+
 // saveRow saves the template with the new pages, or checks that it can take them.
 type saveRow func(tx pgx.Tx, d document, added []docform.Page) error
 
 // run does the whole import when its turn comes.
-func (i *Importer) run(ctx context.Context, orgID string, file Upload, row saveRow) (warnings []string, err error) {
+func (i *Importer) run(ctx context.Context, orgID string, uploads []Upload, o once, row saveRow) (warnings []string, err error) {
 	done, err := i.turn(ctx)
 	if err != nil {
 		return nil, err
@@ -148,11 +179,18 @@ func (i *Importer) run(ctx context.Context, orgID string, file Upload, row saveR
 		return nil, fmt.Errorf("pdfimport: a file for the pictures: %w", err)
 	}
 	defer remove()
-	d, err := i.read(ctx, file, &album{file: disk, left: i.picturesLimit})
-	if err != nil {
-		return nil, err
+	pictures := &album{file: disk, left: i.picturesLimit}
+	var d document
+	for _, upload := range uploads {
+		more, err := i.read(ctx, upload, pictures)
+		if err != nil {
+			return nil, err
+		}
+		if err := d.add(more); err != nil {
+			return nil, err
+		}
 	}
-	return d.warnings, i.write(ctx, orgID, d, row)
+	return d.warnings, i.write(ctx, orgID, d, o, row)
 }
 
 // fits refuses pages that would make the template too long or too large.
@@ -178,44 +216,34 @@ func fits(ctx context.Context, tx pgx.Tx, orgID string, pages []docform.Page, d 
 	return nil
 }
 
-// write stores the files of the document and then calls row, which saves the template with the new
-// pages, all in one transaction. An error leaves no rows and no files.
-func (i *Importer) write(ctx context.Context, orgID string, d document, row saveRow) error {
+// write stores the files of the document and then calls row, which saves what has the new pages, all in
+// one transaction. An error leaves no rows and no files.
+func (i *Importer) write(ctx context.Context, orgID string, d document, o once, row saveRow) error {
 	var stored []files.File
+	discard := func(err error) error {
+		for _, f := range stored {
+			err = errors.Join(err, i.store.Discard(ctx, f))
+		}
+		stored = nil
+		return err
+	}
 	committing := false
 	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
-		put := func(in files.In) (files.File, error) {
-			in.OrgID = orgID
-			f, err := i.store.Put(ctx, tx, in)
-			if err != nil {
-				return files.File{}, err
+		if o.lock != nil {
+			if done, err := o.lock(tx); done || err != nil {
+				return err
 			}
-			stored = append(stored, f)
-			return f, nil
 		}
-		if _, err := put(files.In{Kind: files.KindSource, MIME: pdfMIME, Data: d.source}); err != nil {
-			return err
-		}
-		added := make([]docform.Page, len(d.pages))
-		for n, p := range d.pages {
-			single, err := put(files.In{Kind: files.KindPage, MIME: pdfMIME, Data: p.pdf, Width: p.size.W, Height: p.size.H})
+		// A savepoint: after a failure the bytes go while the lock of o is still held, so that no other attempt
+		// has written them again.
+		if err := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
+			added, err := i.put(ctx, tx, orgID, d, o, &stored)
 			if err != nil {
 				return err
 			}
-			for kind, pic := range map[string]picture{files.KindPreview: p.preview, files.KindThumb: p.thumb} {
-				data, err := d.pictures.read(pic)
-				if err != nil {
-					return err
-				}
-				if _, err := put(files.In{Kind: kind, ParentID: single.ID, MIME: jpegMIME, Data: data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
-					return err
-				}
-			}
-			// No name: the screens say "Page 1" in the language of the reader
-			added[n] = docform.Page{ID: single.ID, FileID: single.ID, SHA256: hex.EncodeToString(single.SHA256)}
-		}
-		if err := row(tx, d, added); err != nil {
-			return err
+			return row(tx, d, added)
+		}); err != nil {
+			return discard(err)
 		}
 		committing = true
 		return nil
@@ -225,9 +253,46 @@ func (i *Importer) write(ctx context.Context, orgID string, d document, row save
 	}
 	// Without an answer to the commit the rows may be there, and then the files must stay.
 	if _, refused := errors.AsType[*pgconn.PgError](err); !committing || refused {
-		for _, f := range stored {
-			err = errors.Join(err, i.store.Discard(ctx, f))
-		}
+		err = discard(err)
 	}
 	return err
+}
+
+// put stores the sources, the pages and their pictures, and appends to stored every file that it has written.
+func (i *Importer) put(ctx context.Context, tx pgx.Tx, orgID string, d document, o once, stored *[]files.File) ([]docform.Page, error) {
+	count := map[string]int{}
+	put := func(in files.In) (files.File, error) {
+		in.OrgID, in.ID = orgID, o.fileID(orgID, in.Kind, count[in.Kind])
+		count[in.Kind]++
+		f, err := i.store.Put(ctx, tx, in)
+		if err != nil {
+			return files.File{}, err
+		}
+		*stored = append(*stored, f)
+		return f, nil
+	}
+	for _, source := range d.sources {
+		if _, err := put(files.In{Kind: files.KindSource, MIME: pdfMIME, Data: source}); err != nil {
+			return nil, err
+		}
+	}
+	added := make([]docform.Page, len(d.pages))
+	for n, p := range d.pages {
+		single, err := put(files.In{Kind: files.KindPage, MIME: pdfMIME, Data: p.pdf, Width: p.size.W, Height: p.size.H})
+		if err != nil {
+			return nil, err
+		}
+		for kind, pic := range map[string]picture{files.KindPreview: p.preview, files.KindThumb: p.thumb} {
+			data, err := d.pictures.read(pic)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := put(files.In{Kind: kind, ParentID: single.ID, MIME: jpegMIME, Data: data, Width: float64(pic.w), Height: float64(pic.h)}); err != nil {
+				return nil, err
+			}
+		}
+		// No name: the screens say "Page 1" in the language of the reader
+		added[n] = docform.Page{ID: single.ID, FileID: single.ID, SHA256: hex.EncodeToString(single.SHA256)}
+	}
+	return added, nil
 }

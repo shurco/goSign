@@ -118,11 +118,15 @@ func replay(c fiber.Ctx, first queries.IdempotentRequest, sum []byte) error {
 	return c.Status(first.Status).Send(first.Response)
 }
 
-// requestHash tells one request from another: the route and the body. Of a form it takes the fields
-// and the content of the files, because a client makes a new boundary for a repeated one.
+// requestHash tells one request from another: who sends it, the route and the body. Of a form it takes the
+// fields and the content of the files, because a client makes a new boundary for a repeated one.
+//
+// The sender is part of it, because an answer can have the links of signers: who gets it again is who the
+// journal of the document has named for it.
 func requestHash(c fiber.Ctx) ([]byte, error) {
 	h := sha256.New()
-	add(h, c.Method(), c.Route().Path)
+	p := authz.From(c)
+	add(h, p.UserID, p.KeyID, c.Method(), c.Route().Path)
 
 	if len(c.Request().Header.MultipartFormBoundary()) == 0 {
 		add(h, "body", string(c.Body()))

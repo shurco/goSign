@@ -19,10 +19,12 @@ const (
 	maxFormBody     = 4 << 20 // bytes of a request with a form. 500 fields take far less.
 )
 
+var errBodyTooLarge = fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 4 MB")
+
 // checkFormBody refuses a request that may have a form and is too large, before it is read as JSON.
 func checkFormBody(c fiber.Ctx) error {
 	if len(c.Body()) > maxFormBody { // the size is the one after decompression
-		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "The request is larger than 4 MB")
+		return errBodyTooLarge
 	}
 	return nil
 }

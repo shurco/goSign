@@ -3,6 +3,7 @@ package signing
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -43,7 +44,17 @@ type CreateInput struct {
 	ExpiresAt  *time.Time
 	Signers    []SignerInput `validate:"dive"`
 	Send       bool          // send it at once; if that is refused, nothing is stored
+	// Values is where the signing page starts, see docform.Form.Prefill. The document keeps them in a form of
+	// its own, so a later change of the template does not matter to it.
+	Values map[string]any
+
+	// What follows stays as it is when a draft changes.
+	ExternalID string         `validate:"max=255"`
+	Metadata   map[string]any // at most maxMetadata bytes of JSON
 }
+
+// maxMetadata is the longest metadata of a document in bytes of JSON.
+const maxMetadata = 16 << 10
 
 // Create makes a draft, or a sent document with in.Send. If the organization already has a
 // document with in.ID, it returns that one and changes nothing.
@@ -67,28 +78,14 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in CreateInput,
 	}
 	draft.ID, draft.CreatedBy = in.ID, p.UserID
 	if in.Send {
-		if form, err = s.prepare(ctx, draft, form); err != nil {
+		if form, err = s.prepare(ctx, draft, form, s.opts.Pages); err != nil {
 			return nil, err
 		}
 	}
 
 	var created *Document
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		added, err := s.addDraft(ctx, tx, p, draft, m)
-		if err != nil {
-			return err
-		}
-		if in.Send && added {
-			stored, err := lockDocument(ctx, tx, p.OrgID, draft.ID)
-			if err != nil {
-				return err
-			}
-			if err := s.send(ctx, tx, p, stored, form, m); err != nil {
-				return err
-			}
-		}
-		// If it was not added, the same request has just added it, or the id is a foreign one.
-		created, err = loadDocument(ctx, tx, p.OrgID, draft.ID)
+		created, err = s.store(ctx, tx, p, draft, form, in.Send, m)
 		return err
 	})
 	if err != nil {
@@ -126,10 +123,16 @@ func (s *Service) UpdateDraft(ctx context.Context, p authz.Principal, before *Do
 	if err := checkState(before.Status, DocumentDraft); err != nil { // else a sent one can say that its template is gone
 		return nil, err
 	}
+	// A draft that was filled in advance has a form of its own beside the template. It stays while the template does.
+	templateID := ""
+	if in.Form == nil && in.TemplateID != "" && in.TemplateID == before.TemplateID && before.Form != nil {
+		templateID, in.TemplateID, in.Form = in.TemplateID, "", before.Form
+	}
 	draft, _, err := s.newDraft(ctx, p.OrgID, in)
 	if err != nil {
 		return nil, err
 	}
+	draft.TemplateID = cmp.Or(templateID, draft.TemplateID)
 
 	var updated *Document
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -181,14 +184,29 @@ func (s *Service) newDraft(ctx context.Context, orgID string, in CreateInput) (*
 	if err != nil {
 		return fail(err)
 	}
+	if data, err := json.Marshal(in.Metadata); err != nil || len(data) > maxMetadata {
+		return fail(fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("metadata is larger than %d KB", maxMetadata>>10)))
+	}
 
 	draft := &Document{
 		OrganizationID: orgID, TemplateID: in.TemplateID, Form: in.Form, Message: in.Message, Locale: in.Locale,
 		Status: DocumentDraft, ExpiresAt: in.ExpiresAt, Signers: signers,
+		ExternalID: in.ExternalID, Metadata: in.Metadata,
 	}
 	form, err := s.formOf(ctx, draft)
 	if err != nil {
 		return fail(err)
+	}
+	if len(in.Values) > 0 {
+		filled, problems := form.Prefill(in.Values)
+		if len(problems) > 0 {
+			byKey := make(map[string]string, len(problems))
+			for key, text := range problems {
+				byKey[strings.TrimSuffix("values."+key, ".")] = text // an empty key is about all values
+			}
+			return fail(fieldsInvalid("The document cannot be saved", byKey))
+		}
+		form, draft.Form = filled, &filled
 	}
 	if draft.Title = cmp.Or(in.Title, strings.TrimSpace(form.Title)); draft.Title == "" {
 		return fail(fiber.NewError(fiber.StatusBadRequest, "Title is required"))

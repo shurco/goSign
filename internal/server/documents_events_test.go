@@ -56,19 +56,21 @@ func TestDocuments_Events(t *testing.T) {
 		}
 	}
 	want := []string{
-		"1 document.created user User One", "2 document.sent user User One", "3 signer.invited user User One", "4 signer.link_issued api_key ",
-		"5 signer.opened signer Signer ann", "6 signer.signed signer Signer ann", "7 document.completed signer Signer ann",
+		"1 document.created user User One", "2 document.sent user User One", "3 signer.invited user User One",
+		// The answer to the creation has signing_url, and then the test asks for the link once more.
+		"4 signer.link_issued user User One", "5 signer.link_issued api_key ",
+		"6 signer.opened signer Signer ann", "7 signer.signed signer Signer ann", "8 document.completed signer Signer ann",
 	}
 	if !slices.Equal(lines, want) {
 		t.Errorf("events = %q, want %q", lines, want)
 	}
-	if last := got.Items[6]; !got.Chain.OK || got.Chain.Events != 7 || got.Chain.Head != last.Hash || last.IP != "192.0.2.7" {
+	if last := got.Items[7]; !got.Chain.OK || got.Chain.Events != 8 || got.Chain.Head != last.Hash || last.IP != "192.0.2.7" {
 		t.Errorf("chain = %+v, last event = %+v", got.Chain, last)
 	}
 
 	o.exec(t, `ALTER TABLE document_event DISABLE TRIGGER USER`)
 	o.exec(t, `UPDATE document_event SET body = '{}' WHERE document_id = $1 AND seq = 6`, p.ID)
-	if got := read(); got.Chain.OK || got.Chain.BrokenAt != 6 || got.Chain.Reason != "hash" || len(got.Items) != 7 {
+	if got := read(); got.Chain.OK || got.Chain.BrokenAt != 6 || got.Chain.Reason != "hash" || len(got.Items) != 8 {
 		t.Errorf("changed journal: chain = %+v with %d events, want a break at 6", got.Chain, len(got.Items))
 	}
 }
@@ -146,10 +148,10 @@ func TestEvents_Feed(t *testing.T) {
 		return lines
 	}
 
-	// 3 is signer.invited and 4 signer.link_issued, they stay in the journal.
+	// 3 is signer.invited, 4 and 5 are signer.link_issued, they stay in the journal.
 	want := []string{
-		second.ID + ":1 submission_created", first.ID + ":7 submission_completed", first.ID + ":6 submitter_completed",
-		first.ID + ":5 submitter_opened", first.ID + ":2 submission_sent", first.ID + ":1 submission_created",
+		second.ID + ":1 submission_created", first.ID + ":8 submission_completed", first.ID + ":7 submitter_completed",
+		first.ID + ":6 submitter_opened", first.ID + ":2 submission_sent", first.ID + ":1 submission_created",
 	}
 	for name, sender := range map[string]auth{"viewer": o.viewer, "key": o.key} {
 		got := read(sender, "")
