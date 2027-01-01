@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -26,17 +27,17 @@ func limitApp(t *testing.T) accessApp {
 }
 
 // signInFrom tries to sign in from the address.
-func (a accessApp) signInFrom(t *testing.T, address, email, password, code string) answer {
+func (a accessApp) signInFrom(t *testing.T, address, email, password string) answer {
 	t.Helper()
 	return a.send(t, auth{}, http.MethodPost, "/v1/auth/signin",
-		fmt.Sprintf(`{"email":%q,"password":%q,"code":%q}`, email, password, code), "X-Forwarded-For", address)
+		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password), "X-Forwarded-For", address)
 }
 
 func (a accessApp) failFrom(t *testing.T, address, email string, times int) {
 	t.Helper()
 	for i := range times {
 		assertAnswer(t, fmt.Sprintf("wrong password %d from %s", i+1, address),
-			a.signInFrom(t, address, email, "Wrong-Passw0rd", ""), http.StatusBadRequest, "invalid_credentials")
+			a.signInFrom(t, address, email, "Wrong-Passw0rd"), http.StatusBadRequest, "invalid_credentials")
 	}
 }
 
@@ -46,7 +47,7 @@ func TestSignIn_LockAndReset(t *testing.T) {
 	email := testutil.User1.Email
 	signIn := func(step, address, password string, wantStatus int, wantCode string) {
 		t.Helper()
-		assertAnswer(t, step, app.signInFrom(t, address, email, password, ""), wantStatus, wantCode)
+		assertAnswer(t, step, app.signInFrom(t, address, email, password), wantStatus, wantCode)
 	}
 
 	// A sign-in forgets the mistakes before it.
@@ -68,7 +69,7 @@ func TestSignIn_LockAndReset(t *testing.T) {
 	signIn("locked account", newPlace, "user123", http.StatusTooManyRequests, "rate_limited")
 	signIn("locked account, wrong password", "203.0.113.5", "Wrong-Passw0rd", http.StatusTooManyRequests, "rate_limited")
 	signIn("the address of the last sign-in", "198.51.100.1", "user123", http.StatusOK, "")
-	assertAnswer(t, "another account", app.signInFrom(t, newPlace, testutil.User2.Email, "user234", ""), http.StatusOK, "")
+	assertAnswer(t, "another account", app.signInFrom(t, newPlace, testutil.User2.Email, "user234"), http.StatusOK, "")
 
 	// The link from the email opens the account again, for a locked client too.
 	reset := app.send(t, auth{}, http.MethodPost, "/v1/auth/password/reset",
@@ -86,7 +87,7 @@ func TestSignIn_ParallelGuesses(t *testing.T) {
 	app := limitApp(t)
 	var checked atomic.Int32
 	atOnce(20, func(int) int {
-		got := app.signInFrom(t, "203.0.113.1", testutil.User1.Email, "Wrong-Passw0rd", "")
+		got := app.signInFrom(t, "203.0.113.1", testutil.User1.Email, "Wrong-Passw0rd")
 		if got.status == http.StatusBadRequest {
 			checked.Add(1)
 		}
@@ -102,7 +103,7 @@ func TestSignIn_DatabaseFailureNotCounted(t *testing.T) {
 	app := limitApp(t)
 	try := func() answer {
 		t.Helper()
-		return app.signInFrom(t, "203.0.113.1", testutil.User1.Email, "user123", "")
+		return app.signInFrom(t, "203.0.113.1", testutil.User1.Email, "user123")
 	}
 	app.exec(t, `ALTER TABLE "user" RENAME TO unreachable`)
 	for range 11 {
@@ -116,29 +117,50 @@ func TestSignIn_DatabaseFailureNotCounted(t *testing.T) {
 func TestSignIn_LockUnknownAddress(t *testing.T) {
 	app := limitApp(t)
 	app.failFrom(t, "203.0.113.1", "nobody@example.com", 10)
-	assertAnswer(t, "locked client", app.signInFrom(t, "203.0.113.1", "nobody@example.com", "Wrong-Passw0rd", ""), http.StatusTooManyRequests, "rate_limited")
+	assertAnswer(t, "locked client", app.signInFrom(t, "203.0.113.1", "nobody@example.com", "Wrong-Passw0rd"), http.StatusTooManyRequests, "rate_limited")
 }
 
+// Wrong codes count against the address as wrong passwords do: new challenges give no more guesses.
 func TestSignIn_LockTwoFactor(t *testing.T) {
 	app := limitApp(t)
 	secret, err := secrets.Encrypt([]byte(standTOTP))
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.exec(t, `UPDATE "user" SET otp_enabled = true, otp_secret = jsonb_build_object('secret', $2::text) WHERE id = $1`, testutil.User1.ID, secret)
-	try := func(address, code string) answer {
+	app.exec(t, `UPDATE "user" SET otp_enabled = true, otp_secret = $2 WHERE id = $1`, testutil.User1.ID, secret)
+	try := func(address string) answer {
 		t.Helper()
-		return app.signInFrom(t, address, testutil.User1.Email, "user123", code)
+		return app.signInFrom(t, address, testutil.User1.Email, "user123")
+	}
+	challenge := func(address string) string {
+		t.Helper()
+		var data struct {
+			Challenge string `json:"challenge"`
+		}
+		got := try(address)
+		if err := json.Unmarshal(got.Data, &data); err != nil || data.Challenge == "" {
+			t.Fatalf("no challenge in %d %s", got.status, got.body)
+		}
+		return data.Challenge
+	}
+	answerFrom := func(address, challenge, code string) answer {
+		t.Helper()
+		return app.send(t, auth{}, http.MethodPost, "/v1/auth/2fa/challenge",
+			fmt.Sprintf(`{"challenge":%q,"code":%q}`, challenge, code), "X-Forwarded-For", address)
 	}
 
-	for range 12 { // the web app asks for the code this way
-		assertAnswer(t, "right password without a code", try("203.0.113.1", ""), http.StatusOK, "")
+	for range 12 { // the right password is not a failure
+		assertAnswer(t, "right password", try("203.0.113.1"), http.StatusOK, "")
 	}
-	for range 10 {
-		assertAnswer(t, "wrong code", try("203.0.113.2", "abcdef"), http.StatusBadRequest, "invalid_2fa_code")
+	for range 2 {
+		pending := challenge("203.0.113.2")
+		for range 4 {
+			assertAnswer(t, "wrong code", answerFrom("203.0.113.2", pending, "abcdefghij"), http.StatusBadRequest, "invalid_2fa_code")
+		}
+		assertAnswer(t, "last wrong code", answerFrom("203.0.113.2", pending, "abcdefghij"), http.StatusBadRequest, "sign_in_expired")
 	}
-	assertAnswer(t, "locked client", try("203.0.113.2", totpCode(t, standTOTP)), http.StatusTooManyRequests, "rate_limited")
-	assertAnswer(t, "another client", try("203.0.113.1", totpCode(t, standTOTP)), http.StatusOK, "")
+	assertAnswer(t, "locked client", try("203.0.113.2"), http.StatusTooManyRequests, "rate_limited")
+	assertAnswer(t, "another client", answerFrom("203.0.113.1", challenge("203.0.113.1"), totpCode(t, standTOTP)), http.StatusOK, "")
 }
 
 // Whoever reads Redis must not learn who signs in here, and no counter may stay for ever.

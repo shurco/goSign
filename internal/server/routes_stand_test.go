@@ -41,7 +41,7 @@ const standTOTP = "JBSWY3DPEHPK3PXP"
 
 const standSQL = `
 INSERT INTO "user" (id, first_name, last_name, email, role, email_verified, password, otp_secret)
-SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{"secret":"{totp}"}'
+SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{totp}'
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
 WHERE u.email = 'user1@gosign.local';
@@ -107,7 +107,7 @@ func (a accessApp) newStand(t *testing.T, redis *testutil.StubRedis, pdf string)
 		t.Fatal(err)
 	}
 	for _, user := range []string{"viewer", "member", "admin", "owner", "server"} {
-		_ = redis.Set("2fa_setup:"+s.id(user), standTOTP, time.Minute) // the stub never fails
+		_ = redis.Set("2fa_setup:"+s.id(user), s.fill(t, "{totp}", ""), time.Minute) // the stub never fails
 	}
 	return s
 }

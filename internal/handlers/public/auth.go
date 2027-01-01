@@ -20,6 +20,7 @@ var (
 	errInvalidCredentials = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalidCredentials, "Invalid email or password")
 	errInvalid2FACode     = webutil.NewError(fiber.StatusBadRequest, webutil.CodeInvalid2FACode, "Invalid 2FA code")
 	errInvalidPassword    = webutil.NewError(fiber.StatusBadRequest, webutil.CodeCurrentPasswordInvalid, "Invalid password")
+	errSignInExpired      = webutil.NewError(fiber.StatusBadRequest, webutil.CodeSignInExpired, "Sign in again")
 	errLinkInvalid        = webutil.NewError(fiber.StatusBadRequest, webutil.CodeTokenInvalid, "Invalid or expired token")
 )
 
@@ -27,6 +28,9 @@ var (
 func SignUp(c fiber.Ctx) error {
 	request := &models.SignUp{}
 	if err := webutil.BindJSON(c, request); err != nil {
+		return err
+	}
+	if err := webutil.CheckNewPassword(request.Password); err != nil {
 		return err
 	}
 

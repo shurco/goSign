@@ -24,8 +24,9 @@ var editable = []string{nameBase, "invitation", "reminder", "completed", "declin
 // like [[.intro]] stands for the text of the email, for example verify_email.intro.
 var signIn = []string{"verify_email", "password_reset", "change_email", "org_invite"}
 
-// notices tell about something that has happened, without a link.
-var notices = []string{"email_changed"}
+// notices tell about something that has happened, without a link. They share the markup of notice.html
+// as the sign-in emails share theirs.
+var notices = []string{"email_changed", "two_factor_on", "two_factor_off", "recovery_code_used"}
 
 // alerts tell the people who look after an organization that something needs them. Each has its
 // own markup with a link.
@@ -99,8 +100,11 @@ func translate(files fs.FS, locale string, texts map[string]string) (map[string]
 			return nil, err
 		}
 		names := []string{strings.TrimSuffix(path.Base(markup), ".html")}
-		if names[0] == "sign_in" {
+		switch names[0] {
+		case "sign_in":
 			names = signIn
+		case "notice":
+			names = notices
 		}
 		for _, name := range names {
 			source := place.ReplaceAllStringFunc(string(file), func(found string) string {

@@ -71,14 +71,14 @@ func (s session) with(t *testing.T, got answer) session {
 	return next
 }
 
-func (a accessApp) trySignIn(t *testing.T, email, password, code string) answer {
+func (a accessApp) trySignIn(t *testing.T, email, password string) answer {
 	t.Helper()
-	return a.send(t, auth{}, http.MethodPost, "/v1/auth/signin", fmt.Sprintf(`{"email":%q,"password":%q,"code":%q}`, email, password, code))
+	return a.send(t, auth{}, http.MethodPost, "/v1/auth/signin", fmt.Sprintf(`{"email":%q,"password":%q}`, email, password))
 }
 
 func (a accessApp) signIn(t *testing.T, email, password string) session {
 	t.Helper()
-	return sessionFrom(t, a.trySignIn(t, email, password, ""))
+	return sessionFrom(t, a.trySignIn(t, email, password))
 }
 
 // refresh renews a session as a browser does: the cookie is the proof.
@@ -304,7 +304,7 @@ func TestPasswordChange_RevokesOthers(t *testing.T) {
 
 	app.assertAlive(t, "the session of the change", current)
 	app.assertEnded(t, "other session", other)
-	assertAnswer(t, "old password", app.trySignIn(t, testutil.User2.Email, "user234", ""), http.StatusBadRequest, "invalid_credentials")
+	assertAnswer(t, "old password", app.trySignIn(t, testutil.User2.Email, "user234"), http.StatusBadRequest, "invalid_credentials")
 	app.assertAlive(t, "new password", app.signIn(t, testutil.User2.Email, newPassword))
 
 	// Who has an old link must not undo the change.
@@ -354,17 +354,17 @@ func TestAccount_AddressCase(t *testing.T) {
 			t.Errorf("sign up as %s: %d %s, want email_taken", email, got.status, got.body)
 		}
 	}
-	app.exec(t, `UPDATE "user" SET email_verified = true WHERE email = 'Ann@Example.com'`)
+	app.exec(t, `UPDATE "user" SET email_verified = true WHERE email = 'ann@example.com'`) // stored in lower case
 	for _, email := range []string{"Ann@Example.com", "ann@example.com", "ANN@EXAMPLE.COM"} {
 		app.signIn(t, email, "SecureP@ss1")
 	}
 	app.assert(t, auth{}, http.MethodPost, "/v1/auth/password/forgot", `{"email":"ann@example.COM"}`, http.StatusOK, "")
-	if got := mail.One(t, "Ann@Example.com"); got.Subject != "Reset your password" {
+	if got := mail.One(t, "ann@example.com"); got.Subject != "Reset your password" {
 		t.Errorf("email %q, want the link for a new password", got.Subject)
 	}
 
 	// An archived user keeps the address.
-	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE email = 'Ann@Example.com'`)
+	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE email = 'ann@example.com'`)
 	if got := signUp("ann@example.com"); got.status != http.StatusBadRequest || got.Code != "email_taken" {
 		t.Errorf("sign up as an archived user: %d %s, want email_taken", got.status, got.body)
 	}

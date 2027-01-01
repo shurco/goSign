@@ -36,6 +36,7 @@ func Register(d Deps) {
 	jobs.Register(jobs.KindPasswordReset, handle(passwordReset))
 	jobs.Register(jobs.KindChangeEmail, handle(changeEmail))
 	jobs.Register(jobs.KindEmailChanged, handle(emailChanged))
+	jobs.Register(jobs.KindSecurityNotice, handle(securityNotice))
 	jobs.Register(jobs.KindInvite, handle(invite))
 	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
 	jobs.Register(jobs.KindWebhookDisabled, handle(webhookDisabled))

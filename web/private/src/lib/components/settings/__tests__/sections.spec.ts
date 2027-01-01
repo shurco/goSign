@@ -3,7 +3,7 @@ import { sections } from "../sections";
 import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const user = (role: string, server_admin = false) => ({
-  user: { id: "u1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", locale: "en" },
+  user: { id: "u1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", locale: "en", two_factor: false },
   organization: { id: "o1", name: "Studio", role, personal: false, timezone: "UTC" },
   server_admin,
   permissions: permissionsOf(role, server_admin),

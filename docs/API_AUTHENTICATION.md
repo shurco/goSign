@@ -82,6 +82,50 @@ Set-Cookie: gosign_refresh=eyJhbGc...; path=/v1; HttpOnly; SameSite=Strict
 }
 ```
 
+### Two-Factor Authentication
+
+With two-factor authentication on, the right email and password give no session yet:
+
+```json
+{
+  "success": true,
+  "message": "2FA code required",
+  "data": {
+    "two_factor": true,
+    "challenge": "K7Q2..."
+  }
+}
+```
+
+The second request has the six digits from the app, or a recovery code. It answers like a sign-in, with the access token and the cookie:
+
+```http
+POST /v1/auth/2fa/challenge
+Content-Type: application/json
+
+{
+  "challenge": "K7Q2...",
+  "code": "123456"
+}
+```
+
+A challenge lasts 5 minutes and works once. Five wrong codes end it, and so does a change of the password. An ended challenge answers 400 `sign_in_expired`: sign in with the password again. A wrong code answers 400 `invalid_2fa_code` and counts as a failed sign-in.
+
+The server takes the code of the current 30 seconds and of the step before or after it. It takes each code once, so a second sign-in within the same 30 seconds has to wait for the next code.
+
+A signed-in user manages their own two-factor authentication, on the security page of the web app or with these requests, which take `Authorization: Bearer`:
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /v1/auth/2fa/setup` | `password` | `secret` and `qr_code`, a PNG as a data URL. The secret waits 10 minutes for its first code |
+| `POST /v1/auth/2fa/enable` | `password`, `code` from the app | `recovery_codes`, ten of them |
+| `POST /v1/auth/2fa/disable` | `password`, `code` | |
+| `POST /v1/auth/2fa/recovery-codes` | `password`, `code` | ten new `recovery_codes`. The old ones stop working |
+
+`setup` and `enable` answer 400 while it is on already. `enable` and `disable` close the other sessions of the user. For `disable` and `recovery-codes` the `code` can be a recovery code. Each recovery code works once, and the server shows them only in these two answers. The user gets an email when two-factor authentication is turned on or off and when a recovery code is used. An account without a password answers 400 `password_not_set`.
+
+For a lost phone with no recovery codes left, whoever runs the server turns it off with [`reset-2fa`](../README.md#lost-phone).
+
 ### Refreshing a Token
 
 ```http
@@ -316,6 +360,7 @@ The part begins after the last item of the one before, so what is added to a lis
 | Failed sign-ins (wrong password or 2FA code) | email address and client | 10 in 15 minutes |
 | Failed sign-ins | email address | 50 in an hour |
 | `POST /v1/auth/signin` | client | 20 a minute |
+| `POST /v1/auth/2fa/challenge` | client | 20 a minute |
 | `POST /v1/auth/signup` | client | 20 a minute |
 | `GET /v1/auth/oauth/google` and `/github` | client | 20 a minute |
 | `POST /v1/auth/refresh` | user of the token in the cookie, or client if the token is not valid | 20 a minute |
@@ -323,7 +368,7 @@ The part begins after the last item of the one before, so what is added to a lis
 | `POST /v1/auth/password/forgot` | client | 30 in an hour |
 | `POST /v1/auth/password/forgot` | email address | 5 in an hour |
 | Emails with a new verification link after a sign-in | email address | 5 in an hour |
-| `/v1/auth/2fa/*`, `/v1/users/me/password` and `/v1/users/me/email`, together | user | 10 in 15 minutes |
+| `/v1/auth/2fa/*` without `challenge`, `/v1/users/me/password` and `/v1/users/me/email`, together | user | 10 in 15 minutes |
 | Links for a change of the email address | user, and also the new address | 5 in an hour |
 | `POST /v1/members/invitations` | organization | 50 in an hour |
 | `POST /v1/invitations/preview` | client | 60 a minute |
@@ -412,6 +457,7 @@ The role and the session are read on every request. If the user was removed from
 | Change of the email address, confirmed by the link | All end. The user signs in with the new address |
 | Change of the own password | The others end. The current one goes on |
 | 2FA turned on (first right code) or off | The others end. The current one goes on |
+| 2FA turned off with `reset-2fa` | All end |
 | Sign-out, or closing it in the list | That one ends |
 | A used refresh token sent again after 30 seconds | That one ends |
 | 7 days without a renewal, or 30 days since the sign-in | That one ends |
@@ -460,6 +506,8 @@ The addresses and answers that changed with organizations are listed in the READ
 - Rate limiting is applied automatically to protected routes. Another limit is one `middleware.RateLimit` in `internal/routes/api_routes.go`, or a `middleware.Limit` in a handler if the key is in the body
 
 ## Password Management
+
+A new password has 8 characters at least and 72 bytes at most, and cannot be one of the common ones, such as `password` or `12345678`.
 
 ### Forgot Password
 
@@ -538,7 +586,9 @@ This needs no login, because the link may be opened in another browser. All sess
 | Code | Where |
 | --- | --- |
 | `invalid_credentials` | Sign-in: wrong email or password |
-| `invalid_2fa_code` | Sign-in, 2FA |
+| `invalid_2fa_code` | Second step of a sign-in, 2FA |
+| `sign_in_expired` | Second step of a sign-in: the challenge is over |
+| `password_too_common` | Sign-up, password reset, change of the password |
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
@@ -560,7 +610,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `invitation_email_mismatch` | The invitation is for another address |
 | `token_invalid` | Refresh, email verification, change of the email address, password reset |
 | `current_password_invalid` | Change of the password or the email address, 2FA |
-| `password_not_set` | Change of the password or the email address: the account has no password yet |
+| `password_not_set` | Change of the password or the email address, 2FA: the account has no password yet |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
 | `webhook_url_forbidden` | Creating or changing a webhook: the address is not `http` or `https`, has a user name or a password, or leads into the internal network |
 | `smtp_auth_insecure` | Saving or testing the email settings: a password without encryption |
@@ -694,64 +744,6 @@ In all links from emails the token comes after `#token=`. A browser does not sen
   "message": "Email verified successfully"
 }
 ```
-
-## Two-Factor Authentication (2FA)
-
-The web app has no page for this yet. To move to another phone, disable 2FA and enable it again.
-
-### Enable 2FA
-
-```http
-POST /v1/auth/2fa/enable
-Authorization: Bearer <jwt_token>
-Content-Type: application/json
-
-{
-  "password": "current-password"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "qr_code": "data:image/png;base64,...",
-    "secret": "JBSWY3DPEHPK3PXP"
-  }
-}
-```
-
-The server keeps the secret for 10 minutes. 2FA is not on until the next step. If it is on already, the answer is 400.
-
-### Verify 2FA
-
-The first code from the authenticator app turns 2FA on. It closes the other sessions of the user:
-
-```http
-POST /v1/auth/2fa/verify
-Authorization: Bearer <jwt_token>
-Content-Type: application/json
-
-{
-  "code": "123456"
-}
-```
-
-### Disable 2FA
-
-```http
-POST /v1/auth/2fa/disable
-Authorization: Bearer <jwt_token>
-Content-Type: application/json
-
-{
-  "password": "current-password",
-  "code": "123456"
-}
-```
-
-This closes the other sessions too.
 
 ## OAuth Authentication
 

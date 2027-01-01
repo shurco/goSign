@@ -6,7 +6,6 @@ import "time"
 type SignIn struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,max=128"`
-	Code     string `json:"code,omitempty"` // 2FA code if enabled
 }
 
 // SignUp represents user registration request
@@ -48,26 +47,33 @@ type EmailLink struct {
 	Token string `json:"token" validate:"required,min=32,max=255"`
 }
 
-// Enable2FA represents 2FA enable request
-type Enable2FA struct {
+// SetupTwoFactor asks for a new secret for an authenticator app.
+type SetupTwoFactor struct {
 	Password string `json:"password" validate:"required,max=128"`
 }
 
-// Verify2FA represents 2FA verification request
-type Verify2FA struct {
-	Code string `json:"code" validate:"required,len=6"`
+// TwoFactorProof is both factors: turning 2FA on or off and new recovery codes need them. The code is
+// one of the app; a recovery code also does, except for turning 2FA on.
+type TwoFactorProof struct {
+	Password string `json:"password" validate:"required,max=128"`
+	Code     string `json:"code" validate:"required,max=32"`
 }
 
-// Disable2FA represents 2FA disable request
-type Disable2FA struct {
-	Password string `json:"password" validate:"required,max=128"`
-	Code     string `json:"code" validate:"required,len=6"`
+// TwoFactorChallenge is the second step of a sign-in. The code is one of the app or a recovery code.
+type TwoFactorChallenge struct {
+	Challenge string `json:"challenge" validate:"required,max=64"`
+	Code      string `json:"code" validate:"required,max=32"`
 }
 
 // TwoFactorSetupResponse represents 2FA setup response
 type TwoFactorSetupResponse struct {
 	Secret string `json:"secret"`
 	QRCode string `json:"qr_code"` // Base64 encoded QR code image
+}
+
+// RecoveryCodes are shown once: the database keeps only their hashes.
+type RecoveryCodes struct {
+	RecoveryCodes []string `json:"recovery_codes"`
 }
 
 // OAuthCallback represents OAuth callback data

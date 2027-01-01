@@ -23,6 +23,8 @@ const (
 	CodePersonalOrganization    = "personal_organization"
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
 	CodePasswordNotSet          = "password_not_set"
+	CodePasswordTooCommon       = "password_too_common"
+	CodeSignInExpired           = "sign_in_expired" // the challenge of the second step is over
 	CodeWebhookURLForbidden     = "webhook_url_forbidden"
 	CodeWebhookDisabled         = "webhook_disabled"
 	CodeSMTPAuthInsecure        = "smtp_auth_insecure"

@@ -69,7 +69,8 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 }
 
 // CreateUser creates a new user who owns a personal organization.
-// The first user becomes the server admin with a verified email. It gives ErrEmailTaken.
+// The first user becomes the server admin with a verified email. The address is stored in lower case,
+// see lowerEmail. It gives ErrEmailTaken.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
 	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "", nil)
 }
@@ -103,9 +104,9 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 	var verifiedAt *time.Time
 	err = tx.QueryRow(ctx, `
 		INSERT INTO "user" (id, first_name, last_name, email, password, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
-		RETURNING email_verified_at
-	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt)
+		VALUES ($1, $2, $3, `+lowerEmail("$4")+`, $5, $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
+		RETURNING email_verified_at, email
+	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt, &email)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return nil, ErrEmailTaken
 	}

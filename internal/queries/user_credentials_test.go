@@ -21,10 +21,12 @@ func TestChangesOfEndedSession(t *testing.T) {
 		t.Fatalf("update password: %v", err)
 	}
 
+	nothing := func(Querier) error { return nil }
 	for name, change := range map[string]func() error{
-		"password":    func() error { return q.UpdatePassword(t.Context(), user.ID, other, "third") },
-		"2FA enable":  func() error { return q.Enable2FA(t.Context(), user.ID, other, "secret") },
-		"2FA disable": func() error { return q.Disable2FA(t.Context(), user.ID, other) },
+		"password":       func() error { return q.UpdatePassword(t.Context(), user.ID, other, "third") },
+		"2FA enable":     func() error { return q.Enable2FA(t.Context(), user.ID, other, "secret", 1, nil, nothing) },
+		"2FA disable":    func() error { return q.Disable2FA(t.Context(), user.ID, other, nothing) },
+		"recovery codes": func() error { return q.ReplaceRecoveryCodes(t.Context(), user.ID, other, nil) },
 		"email": func() error {
 			return q.RequestEmailChange(t.Context(), user.ID, other, "new@example.com", func(Querier, string) error { return nil })
 		},
@@ -41,7 +43,7 @@ func TestChangesOfEndedSession(t *testing.T) {
 	if got.Password != "second" || got.OTPEnabled {
 		t.Errorf("password = %q, 2FA = %t, want second, false", got.Password, got.OTPEnabled)
 	}
-	if err := q.Enable2FA(t.Context(), user.ID, mine, "secret"); err != nil {
+	if err := q.Enable2FA(t.Context(), user.ID, mine, "secret", 1, nil, nothing); err != nil {
 		t.Errorf("the session of the change: %v", err)
 	}
 }

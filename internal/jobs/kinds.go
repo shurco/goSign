@@ -13,6 +13,7 @@ const (
 	KindPasswordReset   = "auth.password_reset"
 	KindChangeEmail     = "auth.change_email"
 	KindEmailChanged    = "auth.email_changed"
+	KindSecurityNotice  = "auth.security_notice"
 	KindInvite          = "org.invite"
 	KindWebhookEvent    = "webhook.event"
 	KindWebhookDeliver  = "webhook.deliver"
@@ -79,6 +80,13 @@ func (p ChangeEmail) DedupKey() string { return p.RequestID }
 type EmailChanged struct {
 	Email  string `json:"email"`
 	Locale string `json:"locale"`
+}
+
+// SecurityNotice tells the user about a change of how they sign in. Template is one of the notices of
+// internal/mail, such as two_factor_on.
+type SecurityNotice struct {
+	UserID   string `json:"user_id"`
+	Template string `json:"template"`
 }
 
 // Invite sends the link of an invitation to an organization.

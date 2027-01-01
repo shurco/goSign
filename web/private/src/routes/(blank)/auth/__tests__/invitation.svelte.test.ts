@@ -72,14 +72,14 @@ describe("sign-in", () => {
     page = mount(SignIn, { target: document.body });
     expect(field("email").value).toBe("new@example.com");
     fill("password", "SecureP@ss1");
-    answer = { requires_2fa: true };
+    answer = { two_factor: true, challenge: "pending-1" };
     await submit();
     expect(goto).not.toHaveBeenCalled();
     answer = pair;
     fill("code", "123 456"); // the way the app shows it, pasted
     await submit();
 
-    expect(sent[1]).toMatchObject({ password: "SecureP@ss1", code: "123456" });
+    expect(sent[1]).toEqual({ challenge: "pending-1", code: "123456" });
     expect(goto).toHaveBeenCalledExactlyOnceWith("/invite");
   });
 

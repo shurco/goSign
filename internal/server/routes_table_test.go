@@ -51,9 +51,10 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/users/me/sessions", authz.ProfileManage, ""},
 	{http.MethodDelete, "/v1/users/me/sessions", authz.ProfileManage, ""},
 	{http.MethodDelete, "/v1/users/me/sessions/{session}", authz.ProfileManage, ""},
-	{http.MethodPost, "/v1/auth/2fa/enable", authz.ProfileManage, `{"password":"user123"}`},
-	{http.MethodPost, "/v1/auth/2fa/verify", authz.ProfileManage, `{"code":"{code}"}`},
+	{http.MethodPost, "/v1/auth/2fa/setup", authz.ProfileManage, `{"password":"user123"}`},
+	{http.MethodPost, "/v1/auth/2fa/enable", authz.ProfileManage, `{"password":"user123","code":"{code}"}`},
 	{http.MethodPost, "/v1/auth/2fa/disable", authz.ProfileManage, `{"password":"user123","code":"{code}"}`},
+	{http.MethodPost, "/v1/auth/2fa/recovery-codes", authz.ProfileManage, `{"password":"user123","code":"{code}"}`},
 	{http.MethodPost, "/v1/invitations/accept", authz.ProfileManage, `{"token":"{token}"}`},
 
 	// Organizations and members.
@@ -190,6 +191,8 @@ var refusedByEnvironment = map[string]string{
 	"POST /v1/server/settings/email/test":                               "Failed to send test email",      // no mail server
 	"POST /v1/server/settings/sms/test":                                 "SMS provider is not configured", // no account
 	"POST /v1/server/settings/geolocation/download":                     "Worker is not available",
+	"POST /v1/auth/2fa/disable":                                         "2FA is not enabled", // the users of a stand sign in without a code
+	"POST /v1/auth/2fa/recovery-codes":                                  "2FA is not enabled",
 }
 
 // publicRoutes is every route without a sign-in, and the reason. USE is a handler that is
@@ -201,6 +204,7 @@ var publicRoutes = map[string]string{
 
 	"POST /v1/auth/signup":               "there is no account yet",
 	"POST /v1/auth/signin":               "the password is the proof",
+	"POST /v1/auth/2fa/challenge":        "the challenge of a right password is the proof, with the code",
 	"POST /v1/auth/refresh":              "the refresh token is the proof",
 	"POST /v1/auth/signout":              "the refresh token is the proof, the access token may have expired",
 	"POST /v1/auth/verify-email":         "the token from the email is the proof",

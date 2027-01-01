@@ -56,7 +56,7 @@ func TestSignIn_Cookie(t *testing.T) {
 		config.Data().AppURL = appURL
 		t.Cleanup(func() { config.Data().AppURL = previous })
 
-		got := app.trySignIn(t, testutil.User1.Email, "user123", "")
+		got := app.trySignIn(t, testutil.User1.Email, "user123")
 		cookie := refreshCookie(got.header)
 		if cookie == nil {
 			t.Fatalf("no cookie: %d %s", got.status, got.body)

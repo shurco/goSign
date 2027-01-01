@@ -119,6 +119,16 @@ docker compose exec gosign /app/gosign-server make-admin user@example.com
 
 The role applies at once, with no new sign-in. If that user has the web app open, they must reload the page.
 
+### Lost phone
+
+A user with two-factor authentication who has lost the phone signs in with one of the ten recovery codes and turns it off on the security page. With no codes left, turn it off for them, after you have made sure that the request comes from that person:
+
+```bash
+docker compose exec gosign /app/gosign-server reset-2fa user@example.com
+```
+
+The user then signs in with the password alone. All their sessions end, and they get an email about it.
+
 ### Email
 
 The [worker](#what-needs-the-worker) sends the emails. If the mail server is down or refuses the settings, the worker tries again up to six times, the last time 31 to 38 hours after the first attempt. If the server refuses the recipient or the message with a `5xx` answer, there is no second attempt. A server administrator can list the emails that failed for good and send them again, see `/v1/server/jobs` in the [API](#api).
@@ -156,9 +166,9 @@ A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWE
 - the two-factor secrets of the users
 - the private keys that seal finished PDFs, and the password of the time service
 
-Passwords of users, API keys, the refresh tokens of sessions, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
+Passwords of users, recovery codes, API keys, the refresh tokens of sessions, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
 
-The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the [files](#files-and-backups) on the disk or in S3. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
+The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the [files](#files-and-backups) on the disk or in S3. Whoever has a backup can read them.
 
 goSign has no command that changes the key. With a new key you go through the steps for a lost one below.
 
@@ -175,15 +185,7 @@ SQL
 docker compose up -d gosign worker
 ```
 
-Users with two-factor authentication cannot sign in now and cannot turn it off themselves. Do it for them, one user at a time, and make sure first that the request comes from that person. If every administrator uses it, begin with one of them:
-
-```bash
-docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
-UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE lower(email COLLATE "C") = lower('user@example.com');
-SQL
-```
-
-The answer is `UPDATE 1`, or `UPDATE 0` if no user has this address. The user then signs in with the password alone and can turn two-factor authentication on again.
+Codes from the apps of users with two-factor authentication stop working, and so do their recovery codes. Turn it off for them, one user at a time, with the [command for a lost phone](#lost-phone), and make sure first that the request comes from that person. If every administrator uses it, begin with one of them.
 
 Signing links that were sent before still work with a new key. The next email to a signer, or `POST /v1/documents/:id/signers/:signer_id/link`, makes a new link, and the old one stops working.
 
@@ -303,7 +305,7 @@ docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
-`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). goSign does not use the [secrets](#secrets-in-the-database) that were stored without encryption. After the upgrade, enter those of the server again and create the [webhooks](#webhooks) again, or send their secrets with `PUT /v1/settings/webhooks/:id`. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
+`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). goSign does not use the [secrets](#secrets-in-the-database) that were stored without encryption. After the upgrade, enter those of the server again and create the [webhooks](#webhooks) again, or send their secrets with `PUT /v1/settings/webhooks/:id`. Users with two-factor authentication must turn it off before the upgrade and on again after it: the migration stops while somebody has it on. Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
 
 When you enter the SMTP password, check the encryption and the sign-in on the same page. Settings from before this choice existed count as STARTTLS with PLAIN.
 
@@ -455,6 +457,16 @@ This applies if your code is from before 1 January 2027. The session of a signed
 - Everybody has to sign in again.
 - A program that signs in with a password gets no `refresh_token` in the answer any more. It keeps the cookie, see [Sessions](docs/API_AUTHENTICATION.md#sessions).
 - Sign-in works from the address in `GOSIGN_APP_URL`. Behind a proxy, check that it is the address that people open.
+
+### Two-factor authentication and passwords
+
+This applies to the same versions.
+
+- The upgrade stops while a user has two-factor authentication on, see above.
+- With two-factor authentication on, `POST /v1/auth/signin` takes no `code`. It answers with a challenge, see [Two-factor authentication](docs/API_AUTHENTICATION.md#two-factor-authentication).
+- `POST /v1/auth/2fa/enable` now needs a code, after `POST /v1/auth/2fa/setup`. `POST /v1/auth/2fa/verify` is gone.
+- Email addresses of users are stored in lower case.
+- A new password cannot be one of the common ones.
 
 ### Back to the version before
 
@@ -712,7 +724,9 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | POST | `/v1/users/me/password` | Change the own password, closes the other sessions |
 | GET | `/v1/users/me/sessions` | The [sessions](docs/API_AUTHENTICATION.md#list-and-close-sessions) of the own account |
 | DELETE | `/v1/users/me/sessions`, `/v1/users/me/sessions/:id` | Close the other sessions, or one |
-| POST | `/v1/auth/2fa/enable`, `/verify`, `/disable` | Two-factor authentication: get a secret, turn it on with the first code, turn it off |
+| POST | `/v1/auth/2fa/setup`, `/enable`, `/disable` | Two-factor authentication: get a secret, turn it on with the first code, turn it off |
+| POST | `/v1/auth/2fa/recovery-codes` | Replace the recovery codes |
+| POST | `/v1/auth/2fa/challenge` | Finish a sign-in with a code from the app or a recovery code |
 
 ### Organizations
 

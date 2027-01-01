@@ -5,7 +5,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
-	"github.com/pquerna/otp/totp"
 
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
@@ -24,7 +23,8 @@ var comparePasswords = password.ComparePasswords
 // as long as for a wrong password. It matches nobody; its cost must be password.DefaultCost.
 const absentUserHash = "$2a$10$bBeKwxz2WM2I.WssUom5QO2BRoQdDZSiW2FKH5zGArTJPURBn45Ve"
 
-// SignIn handles user login with optional 2FA
+// SignIn checks the password. It opens the session, or, with 2FA on, answers with a challenge for
+// TwoFactorChallenge.
 func SignIn(c fiber.Ctx) error {
 	request := &models.SignIn{}
 	if err := webutil.BindJSON(c, request); err != nil {
@@ -35,13 +35,13 @@ func SignIn(c fiber.Ctx) error {
 		return err
 	}
 	err := signIn(c, request)
-	if !errors.Is(err, errInvalidCredentials) && !errors.Is(err, errInvalid2FACode) {
+	if !errors.Is(err, errInvalidCredentials) {
 		giveAttemptBack(c, request.Email)
 	}
 	return err
 }
 
-// signIn checks the password and the code.
+// signIn checks the password.
 func signIn(c fiber.Ctx, request *models.SignIn) error {
 	ctx := c.Context()
 
@@ -50,8 +50,9 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 		return err
 	}
 
+	// An account without a password, made by sign-in with another service, must not answer faster.
 	hash := absentUserHash
-	if user != nil {
+	if user != nil && user.Password != "" {
 		hash = user.Password
 	}
 
@@ -79,27 +80,26 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 		return webutil.NewErrorData(fiber.StatusBadRequest, webutil.CodeEmailNotVerified, message, data)
 	}
 
-	// Check 2FA if enabled
 	if user.OTPEnabled {
-		if request.Code == "" {
-			return webutil.Response(c, fiber.StatusOK, "2FA code required", map[string]any{
-				"requires_2fa": true,
-			})
-		}
-
-		// Validate TOTP code
-		secret, err := queries.DB.GetOTPSecret(ctx, user.ID)
+		challenge, err := startChallenge(user)
 		if err != nil {
 			return err
 		}
-		if !totp.Validate(request.Code, secret) {
-			return errInvalid2FACode
-		}
+		return webutil.Response(c, fiber.StatusOK, "2FA code required", map[string]any{
+			"two_factor": true,
+			"challenge":  challenge,
+		})
 	}
 
+	return openSession(c, user)
+}
+
+// openSession signs in whoever has proved who they are with the password, and the code if 2FA is on.
+// user is the row that the password was checked against.
+func openSession(c fiber.Ctx, user *queries.UserRecord) error {
 	access, err := session.Create(c, user, session.Password)
 	if errors.Is(err, middleware.ErrSessionEnded) {
-		// The password was changed after it had been read above.
+		// The password was changed after it had been read.
 		return errInvalidCredentials
 	}
 	if err != nil {
@@ -107,6 +107,6 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	failuresPerClient.Reset(c.Context(), clientKey(c, request.Email))
+	failuresPerClient.Reset(c.Context(), clientKey(c, user.Email))
 	return respondWithToken(c, "Login Successfully", access)
 }

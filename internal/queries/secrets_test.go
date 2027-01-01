@@ -147,7 +147,7 @@ func TestSecrets_PlaintextRejected(t *testing.T) {
 
 	t.Run("user", func(t *testing.T) {
 		q := NewUserQueries(pool)
-		if _, err := pool.Exec(t.Context(), `UPDATE "user" SET otp_secret = jsonb_build_object('secret', $2::text), otp_enabled = true WHERE id = $1`, testutil.User1.ID, plain); err != nil {
+		if _, err := pool.Exec(t.Context(), `UPDATE "user" SET otp_secret = $2, otp_enabled = true WHERE id = $1`, testutil.User1.ID, plain); err != nil {
 			t.Fatalf("store plain text: %v", err)
 		}
 
@@ -156,7 +156,7 @@ func TestSecrets_PlaintextRejected(t *testing.T) {
 		if _, err := q.GetUserByID(t.Context(), testutil.User1.ID); err != nil { // to reset the password, for example
 			t.Errorf("get user: %v", err)
 		}
-		if got := text(t, pool, `SELECT otp_secret->>'secret' FROM "user" WHERE id = $1`, testutil.User1.ID); got != plain {
+		if got := text(t, pool, `SELECT otp_secret FROM "user" WHERE id = $1`, testutil.User1.ID); got != plain {
 			t.Errorf("stored = %q, want it unchanged", got)
 		}
 	})

@@ -152,7 +152,7 @@ func TestInvite_SignUpVerifies(t *testing.T) {
 
 	assertData(t, "sign-up", app.signUp(t, "New@Example.com", token), "invitation", "accepted")
 	assertOrganization(t, app.signIn(t, "New@Example.com", "SecureP@ss1"), org)
-	if role := app.role(t, org, "New@Example.com"); role != "member" {
+	if role := app.role(t, org, "new@example.com"); role != "member" {
 		t.Errorf("role = %q, want member", role)
 	}
 	mail.Up(t)
@@ -180,7 +180,7 @@ func TestInvite_SignUpOtherEmail(t *testing.T) {
 	} {
 		assertData(t, tt.email, app.signUp(t, tt.email, tt.token), "invitation", tt.want)
 		mail.One(t, tt.email).Link(t, verifyLink)
-		assertAnswer(t, tt.email, app.trySignIn(t, tt.email, "SecureP@ss1", ""), http.StatusBadRequest, "email_not_verified")
+		assertAnswer(t, tt.email, app.trySignIn(t, tt.email, "SecureP@ss1"), http.StatusBadRequest, "email_not_verified")
 		if role := app.role(t, org, tt.email); role != "" {
 			t.Errorf("%s has become %s", tt.email, role)
 		}
@@ -297,7 +297,7 @@ func TestInvite_ChangedDuringAccept(t *testing.T) {
 			release := app.holdUntilWaiting(t, change, org)
 			go release(1)
 			assertData(t, "sign-up", app.signUp(t, "new@example.com", token), "invitation", "invitation_invalid")
-			assertAnswer(t, "sign-in", app.trySignIn(t, "new@example.com", "SecureP@ss1", ""), http.StatusBadRequest, "email_not_verified")
+			assertAnswer(t, "sign-in", app.trySignIn(t, "new@example.com", "SecureP@ss1"), http.StatusBadRequest, "email_not_verified")
 			if role := app.role(t, org, "new@example.com"); role != "" {
 				t.Errorf("the person has become %s", role)
 			}
