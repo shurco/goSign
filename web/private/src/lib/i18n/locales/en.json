@@ -415,6 +415,7 @@
     "email_template_invalid": "The email text has a mistake. Check the parts in double braces.",
     "email_template_protected": "This email lets people in, so its text cannot be changed.",
     "fields_invalid": "Some fields are filled in incorrectly. Check them.",
+    "tags_invalid": "The text of the file has tags that cannot become fields. Correct them and send the file again.",
     "not_sent": "The document has not been sent yet.",
     "already_sent": "The document has already been sent.",
     "draft_changed": "Somebody has just changed the document. Check it and try again.",
@@ -491,7 +492,9 @@
     },
     "pdfWarnings": {
       "links_removed": "Links in the file were removed. They cannot be clicked in the pages.",
-      "fonts_not_embedded": "Some fonts are not in the file. Check that no letters are missing on the pages."
+      "fonts_not_embedded": "Some fonts are not in the file. Check that no letters are missing on the pages.",
+      "fields_not_imported": "Some fields of the form in the file, or all of them, could not become fields of the template. The pages show them as they were.",
+      "tags_covered": "Some tags could only be painted over. They do not show on the pages, but their text can still be read from the file."
     }
   },
   "organizationMembers": {
@@ -1789,6 +1792,43 @@
     "status": {
       "one": "{count} archive ready",
       "other": "{count} archives ready"
+    }
+  },
+  "importNote": {
+    "found": {
+      "one": "Found {count} field: {form} in the PDF form, {tags} in tags.",
+      "other": "Found {count} fields: {form} in the PDF form, {tags} in tags."
+    },
+    "foundForm": {
+      "one": "Found {count} field in the PDF form.",
+      "other": "Found {count} fields in the PDF form."
+    },
+    "foundTags": {
+      "one": "Found {count} field in tags.",
+      "other": "Found {count} fields in tags."
+    },
+    "nothing": "No fields found.",
+    "repeated": "No new fields. The fields of this file are already in the template, so we did not add them again. The new pages have no fields.",
+    "problems": "Problems: {count}",
+    "fold": "Hide",
+    "remove": "Remove found fields",
+    "removed": "Fields removed: {count}",
+    "close": "Close the import summary",
+    "page": "p. {page}",
+    "show": "Show on page {page}: {reason}",
+    "assigned": "The fields of the form went to the signer “{name}”.",
+    "codes": {
+      "broken_tag": "The tag has no closing braces on its line.",
+      "unknown_type": "There is no field of this type.",
+      "unknown_parameter": "This type of field has no such parameter.",
+      "invalid_value": "A parameter has a wrong value or stands twice.",
+      "missing_options": "The list of choices is missing.",
+      "unknown_signer": "No signer of the document matches signer=.",
+      "too_many_signers": "A document cannot have so many signers.",
+      "too_many_fields": "There is no room for more fields.",
+      "outside_page": "The tag is outside the page.",
+      "too_much_text": "The page has too much text, so its tags were not read.",
+      "tilted_tag": "The text of the tag is tilted or vertical."
     }
   },
   "access": {

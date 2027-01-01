@@ -38,23 +38,24 @@ func (h *TemplateHandler) Get(c fiber.Ctx) error {
 		return err
 	}
 
-	return h.answer(c, fiber.StatusOK, id, nil)
+	return h.answer(c, fiber.StatusOK, id, pdfimport.Report{})
 }
 
-// answeredTemplate is a template with the warnings about the file that was just imported.
+// answeredTemplate is a template with what the import of a file that was just made tells.
 type answeredTemplate struct {
 	*queries.StoredTemplate
-	Warnings []string `json:"warnings,omitempty"` // links_removed, fonts_not_embedded
+	Warnings []string          `json:"warnings,omitempty"` // links_removed, fonts_not_embedded, fields_not_imported, tags_covered
+	Import   pdfimport.Summary `json:"import,omitzero"`
 }
 
 // answer answers with the stored template and ready addresses of the pictures of its pages.
-func (h *TemplateHandler) answer(c fiber.Ctx, status int, id string, warnings []string) error {
+func (h *TemplateHandler) answer(c fiber.Ctx, status int, id string, report pdfimport.Report) error {
 	template, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, id)
 	if err != nil {
 		return queryFailure(c, err, "Template not found", "Failed to retrieve template")
 	}
 	h.store.Address(template.Documents)
-	return webutil.Response(c, status, "template", answeredTemplate{template, warnings})
+	return webutil.Response(c, status, "template", answeredTemplate{template, report.Warnings, report.Summary})
 }
 
 // CopyTemplateRequest request body for copying a template
@@ -89,7 +90,7 @@ func (h *TemplateHandler) Copy(c fiber.Ctx) error {
 		return queryFailure(c, err, "Template not found", "Failed to copy template")
 	}
 
-	return h.answer(c, fiber.StatusCreated, copied, nil)
+	return h.answer(c, fiber.StatusCreated, copied, pdfimport.Report{})
 }
 
 // Delete deletes a template

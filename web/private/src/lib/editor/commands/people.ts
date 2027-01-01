@@ -20,6 +20,10 @@ export function nextRole(form: Form, id = newId()): Role {
   return newRole(number, id);
 }
 
+/** The server gives the signer of an imported form no name: the screens name them. */
+export const namedRoles = (roles: Role[]): Role[] =>
+  roles.every((role) => role.name) ? roles : roles.map((role, i) => (role.name ? role : newRole(i + 1, role.id)));
+
 export const addRole =
   (role: Role): Command =>
   (form) =>

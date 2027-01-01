@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
-import { firstDataLine, progressOf, rowProblems, stepOf, targetLabel, type Batch } from "../batches";
+import { firstDataLine, namedTargets, progressOf, rowProblems, stepOf, targetLabel, type Batch } from "../batches";
 
 const counts = (over: Partial<Batch["counts"]> = {}) => ({
   ready: 0,
@@ -22,6 +22,21 @@ const batch = {
 
 beforeEach(() => setLocale("en"));
 afterEach(() => setLocale("en"));
+
+describe("namedTargets", () => {
+  it("names the signers of an imported form by their order, and keeps the other names", () => {
+    const targets = [
+      { key: "signer.a.name", role_id: "a", role: "" },
+      { key: "signer.b.name", role_id: "b", role: "Owner" },
+      { key: "signer.c.name", role_id: "c", role: "" },
+      { key: "field.f", role_id: "c", role: "" }
+    ];
+
+    const named = namedTargets({ targets } as unknown as Batch).targets;
+
+    expect(named.map((target) => target.role)).toEqual(["Signer 1", "Owner", "Signer 3", "Signer 3"]);
+  });
+});
 
 describe("stepOf", () => {
   it.each([

@@ -3,6 +3,7 @@
 
 import type { Form } from "@/editor/form";
 import { loadTemplate } from "@/editor/api";
+import { namedRoles } from "@/editor/commands/people";
 import { ApiError, apiGet } from "@/services/api";
 import { sessionIds } from "@/utils/auth";
 import type { DocumentDetail } from "./detail";
@@ -118,7 +119,8 @@ export async function loadSource(params: URLSearchParams, zone: string): Promise
   if (templateId && !found) {
     templateId = "";
   }
-  const form = own ?? found?.content ?? null;
+  const content = own ?? found?.content ?? null;
+  const form = content && { ...content, roles: namedRoles(content.roles) };
 
   const signers = (doc?.signers ?? []).toSorted((a, b) => a.position - b.position);
   const together = signers.length > 1 && new Set(signers.map((s) => s.position)).size === 1;

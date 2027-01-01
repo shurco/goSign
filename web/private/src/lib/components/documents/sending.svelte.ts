@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import { loadTemplate } from "@/editor/api";
 import { createAutosave } from "@/editor/autosave.svelte";
 import { newId } from "@/editor/commands/factory";
+import { namedRoles } from "@/editor/commands/people";
 import type { Form } from "@/editor/form";
 import { displayName } from "@/editor/naming";
 import { ApiError, apiGet, apiPatch, apiPost } from "@/services/api";
@@ -106,9 +107,9 @@ export function createSending(source: Source, { zone, onstored }: SendingOptions
   }
 
   function apply(next: { name: string; content: Form }): void {
-    form = next.content;
+    form = { ...next.content, roles: namedRoles(next.content.roles) };
     templateName = next.name;
-    const people = peopleOf(next.content.roles, values.people);
+    const people = peopleOf(form.roles, values.people);
     if (JSON.stringify(people) !== JSON.stringify(values.people)) {
       values.people = people;
     }
