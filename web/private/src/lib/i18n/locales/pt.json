@@ -311,6 +311,7 @@
       "team": "Membros",
       "brand": "Marca",
       "emails": "E-mails",
+      "documents": "Documentos",
       "webhooks": "Webhooks",
       "api-keys": "Chaves de API",
       "smtp": "E-mail, SMTP",
@@ -1503,5 +1504,22 @@
       "member": "Também pode criar, alterar e enviar documentos e modelos.",
       "admin": "Também pode alterar webhooks, a marca e os textos dos e-mails."
     }
+  },
+  "reminders": {
+    "intro": "O prazo e os lembretes com que um documento novo começa. Os documentos existentes mantêm os seus.",
+    "field": "Lembrar após, dias",
+    "fieldHint": "Por exemplo, 3, 7. Outro lembrete é enviado no dia anterior ao fim do prazo. Vazio: sem lembretes.",
+    "fieldError": "Escreva dias de 1 a 365, no máximo 10, separados por vírgulas",
+    "expireDays": "Dias para assinar",
+    "expireHint": "Contados a partir do dia em que o documento é criado. 0: sem prazo.",
+    "expireError": "Um número inteiro de 0 a 365",
+    "status": {
+      "one": "{count} dia para assinar",
+      "many": "{count} de dias para assinar",
+      "other": "{count} dias para assinar"
+    },
+    "statusNone": "Sem prazo",
+    "deadlineChanged": "O prazo foi alterado",
+    "noDeadlineHint": "Vazio: sem prazo."
   }
 }

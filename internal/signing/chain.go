@@ -121,6 +121,12 @@ type notifiedData struct {
 	Email    string `json:"email"`
 }
 
+// deadlineData is the data of document.deadline_changed. Null is no deadline.
+type deadlineData struct {
+	From *time.Time `json:"from"`
+	To   *time.Time `json:"to"`
+}
+
 // contact is what the name and the address of a signer were.
 type contact struct {
 	Name  string `json:"name" validate:"required,max=255"`

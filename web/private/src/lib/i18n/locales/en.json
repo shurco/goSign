@@ -305,6 +305,7 @@
       "team": "Members",
       "brand": "Brand",
       "emails": "Emails",
+      "documents": "Documents",
       "webhooks": "Webhooks",
       "api-keys": "API keys",
       "smtp": "Mail, SMTP",
@@ -1486,5 +1487,21 @@
       "member": "Can also create, change and send documents and templates.",
       "admin": "Can also change webhooks, branding and email texts."
     }
+  },
+  "reminders": {
+    "intro": "The deadline and the reminders that a new document starts with. Documents that exist keep theirs.",
+    "field": "Remind after, days",
+    "fieldHint": "For example 3, 7. One more reminder goes out the day before the deadline. Empty: no reminders.",
+    "fieldError": "Write days from 1 to 365, at most 10, with commas between them",
+    "expireDays": "Days to sign",
+    "expireHint": "Counted from the day the document is made. 0: no deadline.",
+    "expireError": "A whole number from 0 to 365",
+    "status": {
+      "one": "{count} day to sign",
+      "other": "{count} days to sign"
+    },
+    "statusNone": "No deadline",
+    "deadlineChanged": "The deadline was changed",
+    "noDeadlineHint": "Empty: no deadline."
   }
 }

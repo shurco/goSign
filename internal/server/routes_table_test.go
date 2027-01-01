@@ -116,6 +116,8 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
 	{http.MethodPut, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, `{"url":"https://new.example","events":["*"]}`},
 	{http.MethodDelete, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
+	{http.MethodGet, "/v1/settings/documents", authz.OrgRead, ""},
+	{http.MethodPut, "/v1/settings/documents", authz.OrgUpdate, `{"expire_days":1,"reminder_days":[]}`},
 	{http.MethodGet, "/v1/settings/branding", authz.BrandManage, ""},
 	{http.MethodPut, "/v1/settings/branding", authz.BrandManage, `{"branding":{"logo_url":"new"}}`},
 	{http.MethodGet, "/v1/settings/email/templates", authz.MailTemplateManage, ""},

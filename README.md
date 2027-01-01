@@ -10,7 +10,7 @@ goSign is under development. Read this before you put real documents into it:
 
 Other limits you will meet:
 
-- The web app creates documents and shows their links and states. Drafts, deadlines, reminders and withdrawing a document work only through the [API](#documents) so far.
+- The web app sends documents with a deadline and reminders and shows their links and states. To move the deadline of a sent document you need the [API](#documents).
 - The text that signers agree to before they sign is a draft. No lawyer has checked it.
 - Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
 - Until the worker has downloaded the Adobe trust lists, the best answer of the PDF verification for a signed file is `untrusted`.
@@ -23,7 +23,7 @@ The [roadmap](#roadmap) lists what is planned.
 
 - Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, documents, API keys and webhooks belong to one organization, and other organizations get 404 for them.
 - Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
-- Documents: a document keeps its own copy of the template from the moment it is sent. It can have a deadline, and the sender can withdraw it.
+- Documents: a document keeps its own copy of the template from the moment it is sent. Its deadline is 30 days after it was made, and the signer whose turn it is gets a reminder 3 and 7 days after the invitation and one the day before the deadline. Owners and administrators change these defaults at `/settings/documents`, and each document can have its own. The sender can withdraw a document.
 - Signing links: one link per signer, with no account needed. Signers sign one after another or all at the same time, and the server enforces the order. If email is configured, each gets the link when it is their turn.
 - Journal: every step of a document is stored with its time, person and IP address. A chain of hashes shows changes that were made in the database, [with limits](docs/API_AUTHENTICATION.md#journal-of-a-document).
 - Conditional fields: show, hide, require or disable a field depending on other fields. The page of the signer applies the rules, and the server checks them again when somebody signs. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
@@ -455,7 +455,7 @@ These answers changed:
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
-An API key can create and send documents now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more. To repeat `POST /v1/documents` or `POST /v1/templates` safely, send the header `Idempotency-Key`. For 24 hours the same key with the same body, sent by the same user or API key, returns the first answer and creates nothing. `POST /v1/documents` also takes an `id` that you choose. A document from `POST /v1/documents` can be signed for 30 days if the request has no `expires_at`. Send `null` for no deadline.
+An API key can create and send documents now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more. To repeat `POST /v1/documents` or `POST /v1/templates` safely, send the header `Idempotency-Key`. For 24 hours the same key with the same body, sent by the same user or API key, returns the first answer and creates nothing. `POST /v1/documents` also takes an `id` that you choose. A document from `POST /v1/documents` can be signed for 30 days if the request has no `expires_at` and the organization has not set another time at `/settings/documents`. Send `null` for no deadline.
 
 ### Back to the version before
 
@@ -753,11 +753,11 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET | `/v1/files/:id?variant=preview` | A picture of a page, `preview` or `thumb`. It needs a sign-in in the organization of the page, or the `exp` and `sig` of a signed address |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
-| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one. A `form` can have 500 pages, 500 fields and 10 signers. A field can have a name of 100 characters, 500 places, 500 options, 20 rules and 100 conditions, and a place 40 cells. A form over a limit gets `422` `fields_invalid`, a request over 4 MB gets `413` |
-| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
+| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. `expires_at` is the deadline: without it the default of the organization applies, and `null` means none. `reminder_days` are the days after the invitation for a reminder, `[]` for none. If you choose the `id`, a UUID, a repeated request returns the document of the first one. A `form` can have 500 pages, 500 fields and 10 signers. A field can have a name of 100 characters, 500 places, 500 options, 20 rules and 100 conditions, and a place 40 cells. A form over a limit gets `422` `fields_invalid`, a request over 4 MB gets `413` |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. A sent document takes only `expires_at`, which must be in the future, and `reminder_days`. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
-| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
+| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails. An automatic reminder is left out if the signer got an email less than a day before |
 | GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed and the worker has made it |
 | POST | `/v1/documents/:id/seal` | Let the worker make the finished PDF again after `document.seal_failed`, or end the pause before its next try |
 | GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
@@ -788,6 +788,7 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 | PATCH, DELETE | `/v1/settings/api/:id` | Enable, disable or delete an API key |
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks. Only the answer to the creation has the secret |
 | GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. `secret_set` tells whether it has a secret |
+| GET, PUT | `/v1/settings/documents` | `expire_days` (0 for no deadline) and `reminder_days` of new documents. Owners and administrators change them |
 | GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. The [emails to signers](docs/WHITE_LABEL.md) use some of them, the signing page does not |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
@@ -863,7 +864,7 @@ These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md)
 None of this works from end to end yet. Some items already have code or endpoints.
 
 - [ ] Issuing and revoking certificates (CRL)
-- [ ] Drafts, deadlines, reminders and withdrawing a document in the web app
+- [ ] Moving the deadline of a sent document in the web app
 - [ ] Bulk sending from CSV and XLSX
 - [ ] Two-factor authentication
 - [ ] Sign-in with Google and GitHub

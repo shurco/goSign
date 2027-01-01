@@ -311,6 +311,7 @@
       "team": "Membri",
       "brand": "Marchio",
       "emails": "Email",
+      "documents": "Documenti",
       "webhooks": "Webhooks",
       "api-keys": "Chiavi API",
       "smtp": "Posta, SMTP",
@@ -1503,5 +1504,22 @@
       "member": "Può anche creare, modificare e inviare documenti e modelli.",
       "admin": "Può anche modificare webhook, marchio e testi delle e-mail."
     }
+  },
+  "reminders": {
+    "intro": "La scadenza e i promemoria con cui inizia un nuovo documento. I documenti esistenti mantengono i propri.",
+    "field": "Ricordare dopo, giorni",
+    "fieldHint": "Per esempio 3, 7. Un altro promemoria parte il giorno prima della scadenza. Vuoto: nessun promemoria.",
+    "fieldError": "Scrivere giorni da 1 a 365, al massimo 10, separati da virgole",
+    "expireDays": "Giorni per firmare",
+    "expireHint": "Contati dal giorno in cui si crea il documento. 0: nessuna scadenza.",
+    "expireError": "Un numero intero da 0 a 365",
+    "status": {
+      "one": "{count} giorno per firmare",
+      "many": "{count} di giorni per firmare",
+      "other": "{count} giorni per firmare"
+    },
+    "statusNone": "Nessuna scadenza",
+    "deadlineChanged": "La scadenza è stata modificata",
+    "noDeadlineHint": "Vuoto: nessuna scadenza."
   }
 }

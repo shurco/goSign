@@ -57,6 +57,13 @@ export const STATUSES: Record<string, Source> = {
     read: ({ templates }) =>
       status("ok", "ownTexts", { count: (templates ?? []).filter((template: any) => template.custom).length })
   },
+  documents: {
+    path: "/settings/documents",
+    read: ({ expire_days }) => ({
+      mark: "ok",
+      text: expire_days ? t("reminders.status", { count: expire_days }) : t("reminders.statusNone")
+    })
+  },
   webhooks: { path: "/settings/webhooks", list: true, read: ({ items }) => active(items) },
   "api-keys": { path: "/settings/api", list: true, read: ({ items }) => active(items) },
   smtp: {

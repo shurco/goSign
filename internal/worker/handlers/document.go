@@ -18,6 +18,10 @@ func documentExpire(ctx context.Context, _ jobs.Job, p jobs.DocumentExpire) erro
 	return documents().Expire(ctx, p.DocumentID)
 }
 
+func signerRemind(ctx context.Context, _ jobs.Job, p jobs.SignerRemind) error {
+	return documents().AutoRemind(ctx, p)
+}
+
 func signingNotify(ctx context.Context, job jobs.Job, p jobs.SigningNotify) error {
 	return documents().Notify(ctx, job.ID, p)
 }

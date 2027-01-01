@@ -233,6 +233,14 @@
             "description": "another name of title",
             "type": "string"
           },
+          "reminder_days": {
+            "description": "ReminderDays are the days after an invitation for a reminder, [] for none.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
           "send": {
             "type": "boolean"
           },
@@ -374,6 +382,14 @@
             "additionalProperties": {},
             "type": "object"
           },
+          "reminder_days": {
+            "description": "ReminderDays are the days after an invitation for an automatic reminder, empty for none.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
           "sealed": {
             "description": "the finished file is there",
             "type": "boolean"
@@ -429,6 +445,14 @@
           },
           "message": {
             "type": "string"
+          },
+          "reminder_days": {
+            "description": "ReminderDays are the days after an invitation for a reminder, [] for none.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": false
           },
           "signers": {
             "items": {
@@ -1883,7 +1907,7 @@
         ]
       },
       "post": {
-        "description": "Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. expires_at is 30 days ahead if the body does not name it, null for none. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
+        "description": "Makes a draft from a template, from a form or from PDF files (files[].content_base64, or multipart with parts file and the JSON in data) with fields[]. Without expires_at the deadline is the one of the organization, 30 days if nobody has changed it, and null is no deadline. Without reminder_days the reminders are those of the organization, 3 and 7 days after the invitation and one the day before the deadline. The answer of a sent document has signing_url of the signers with the delivery link. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2042,7 +2066,7 @@
         ]
       },
       "patch": {
-        "description": "What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent cannot be changed.",
+        "description": "What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent takes only expires_at, which must be in the future, and reminder_days: its signatures stay.",
         "parameters": [
           {
             "description": "Document ID",
@@ -2123,6 +2147,16 @@
             },
             "description": "already_sent, or draft_changed: somebody has changed the draft at the same moment"
           },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The deadline of the sent document has passed, or it was withdrawn"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -2141,10 +2175,10 @@
                 }
               }
             },
-            "description": "fields_invalid: the form is over a limit"
+            "description": "fields_invalid: the form is over a limit, or expires_at or reminder_days is wrong"
           }
         },
-        "summary": "Change a draft",
+        "summary": "Change a document",
         "tags": [
           "Documents"
         ]

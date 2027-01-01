@@ -2,6 +2,7 @@
 
 import { t } from "@/i18n/index.svelte";
 import type { Form, Role } from "@/editor/form";
+import { parseDays } from "./reminders";
 
 export interface Person {
   role_id: string;
@@ -15,7 +16,7 @@ export type Mode = "sequential" | "parallel";
 /** "send" writes to those with an address, "links" writes to nobody: the sender passes the links on. */
 export type Way = "send" | "links";
 
-/** `field` is "document", "date" or "signer-<index>-email": the place where the text stands. */
+/** `field` is "document", "date", "reminders" or "signer-<index>-email": the place where the text stands. */
 export interface Problem {
   field: string;
   text: string;
@@ -28,13 +29,15 @@ export interface SendInput {
   /** YYYY-MM-DD or empty, and the current day, both in the zone of the organization */
   date: string;
   today: string;
+  /** The days of the reminders as typed */
+  reminders?: string;
 }
 
 const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:".]+$/;
 
 export const isEmail = (value: string): boolean => EMAIL.test(value.trim());
 
-export function checkSend({ chosen, people, date, today }: SendInput, way: Way): Problem[] {
+export function checkSend({ chosen, people, date, today, reminders = "" }: SendInput, way: Way): Problem[] {
   const problems: Problem[] = [];
   if (!chosen) {
     problems.push({ field: "document", text: t("send.errors.document") });
@@ -51,6 +54,9 @@ export function checkSend({ chosen, people, date, today }: SendInput, way: Way):
   });
   if (date && date < today) {
     problems.push({ field: "date", text: t("send.errors.date") });
+  }
+  if (!parseDays(reminders)) {
+    problems.push({ field: "reminders", text: t("reminders.fieldError") });
   }
   return problems;
 }

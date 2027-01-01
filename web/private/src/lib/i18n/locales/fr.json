@@ -311,6 +311,7 @@
       "team": "Membres",
       "brand": "Marque",
       "emails": "E-mails",
+      "documents": "Documents",
       "webhooks": "Webhooks",
       "api-keys": "Clés API",
       "smtp": "Messagerie, SMTP",
@@ -1503,5 +1504,22 @@
       "member": "Peut aussi créer, modifier et envoyer des documents et des modèles.",
       "admin": "Peut aussi modifier les webhooks, l’image de marque et les textes des e-mails."
     }
+  },
+  "reminders": {
+    "intro": "L’échéance et les relances avec lesquelles un nouveau document commence. Les documents existants gardent les leurs.",
+    "field": "Relancer après, en jours",
+    "fieldHint": "Par exemple 3, 7. Une autre relance part la veille de l’échéance. Vide : aucune relance.",
+    "fieldError": "Indiquez des jours de 1 à 365, au plus 10, séparés par des virgules",
+    "expireDays": "Jours pour signer",
+    "expireHint": "Comptés à partir du jour de création du document. 0 : aucune échéance.",
+    "expireError": "Un nombre entier de 0 à 365",
+    "status": {
+      "one": "{count} jour pour signer",
+      "many": "{count} de jours pour signer",
+      "other": "{count} jours pour signer"
+    },
+    "statusNone": "Aucune échéance",
+    "deadlineChanged": "L’échéance a été modifiée",
+    "noDeadlineHint": "Vide : aucune échéance."
   }
 }

@@ -311,6 +311,7 @@
       "team": "Miembros",
       "brand": "Marca",
       "emails": "Correos",
+      "documents": "Documentos",
       "webhooks": "Webhooks",
       "api-keys": "Claves API",
       "smtp": "Correo, SMTP",
@@ -1503,5 +1504,22 @@
       "member": "Además puede crear, cambiar y enviar documentos y plantillas.",
       "admin": "Además puede cambiar los webhooks, la marca y los textos de los correos."
     }
+  },
+  "reminders": {
+    "intro": "El plazo y los recordatorios con los que empieza un documento nuevo. Los documentos existentes conservan los suyos.",
+    "field": "Recordar a los días",
+    "fieldHint": "Por ejemplo, 3, 7. Se envía otro recordatorio el día antes de que venza el plazo. Vacío: sin recordatorios.",
+    "fieldError": "Escriba días del 1 al 365, como máximo 10, separados por comas",
+    "expireDays": "Días para firmar",
+    "expireHint": "Se cuentan desde el día en que se crea el documento. 0: sin plazo.",
+    "expireError": "Un número entero del 0 al 365",
+    "status": {
+      "one": "{count} día para firmar",
+      "many": "{count} de días para firmar",
+      "other": "{count} días para firmar"
+    },
+    "statusNone": "Sin plazo",
+    "deadlineChanged": "Se cambió el plazo",
+    "noDeadlineHint": "Vacío: sin plazo."
   }
 }

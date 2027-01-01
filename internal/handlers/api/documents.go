@@ -49,21 +49,23 @@ func (h *DocumentHandler) RegisterRoutes(router fiber.Router, once fiber.Handler
 
 // documentAnswer is a document as members see it.
 type documentAnswer struct {
-	ID         string         `json:"id"`
-	Title      string         `json:"title"`
-	Message    string         `json:"message"`
-	Locale     string         `json:"locale"`
-	Status     string         `json:"status"`
-	Sealed     bool           `json:"sealed"` // the finished file is there
-	TemplateID *string        `json:"template_id"`
-	Form       *docform.Form  `json:"form"`     // null for a draft with a template: it is copied when the draft is sent, or at once with values
-	Timezone   string         `json:"timezone"` // of the form that was sent, empty for most drafts
-	ExpiresAt  *time.Time     `json:"expires_at"`
-	SentAt     *time.Time     `json:"sent_at"`
-	FinishedAt *time.Time     `json:"finished_at"`
-	CreatedAt  time.Time      `json:"created_at"`
-	UpdatedAt  time.Time      `json:"updated_at"`
-	Signers    []signerAnswer `json:"signers"`
+	ID         string        `json:"id"`
+	Title      string        `json:"title"`
+	Message    string        `json:"message"`
+	Locale     string        `json:"locale"`
+	Status     string        `json:"status"`
+	Sealed     bool          `json:"sealed"` // the finished file is there
+	TemplateID *string       `json:"template_id"`
+	Form       *docform.Form `json:"form"`     // null for a draft with a template: it is copied when the draft is sent, or at once with values
+	Timezone   string        `json:"timezone"` // of the form that was sent, empty for most drafts
+	ExpiresAt  *time.Time    `json:"expires_at"`
+	// ReminderDays are the days after an invitation for an automatic reminder, empty for none.
+	ReminderDays []int          `json:"reminder_days"`
+	SentAt       *time.Time     `json:"sent_at"`
+	FinishedAt   *time.Time     `json:"finished_at"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	Signers      []signerAnswer `json:"signers"`
 
 	ExternalID string         `json:"external_id"`
 	Metadata   map[string]any `json:"metadata"`
@@ -98,7 +100,7 @@ type signerAnswer struct {
 func newDocumentAnswer(d *signing.Document) documentAnswer {
 	answer := documentAnswer{
 		ID: d.ID, Title: d.Title, Message: d.Message, Locale: d.Locale, Status: d.Status, Sealed: d.FileID != "", Form: d.Form,
-		ExpiresAt: d.ExpiresAt, SentAt: d.SentAt, FinishedAt: d.FinishedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ExpiresAt: d.ExpiresAt, ReminderDays: d.ReminderDays, SentAt: d.SentAt, FinishedAt: d.FinishedAt, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 		Signers: make([]signerAnswer, len(d.Signers)),
 
 		ExternalID: d.ExternalID, Metadata: d.Metadata,
