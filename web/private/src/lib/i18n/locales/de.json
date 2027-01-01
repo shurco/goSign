@@ -1591,5 +1591,133 @@
     "statusNone": "Keine Frist",
     "deadlineChanged": "Die Frist wurde geändert",
     "noDeadlineHint": "Leer: keine Frist."
+  },
+  "batches": {
+    "title": "Versand an eine Liste",
+    "stepsLabel": "Schritt {n} von 4: {name}",
+    "steps": {
+      "file": "Datei",
+      "columns": "Spalten",
+      "check": "Prüfung",
+      "send": "Versand"
+    },
+    "template": "Vorlage",
+    "chooseTemplate": "Vorlage wählen",
+    "noTemplates": "Erstellen Sie zuerst eine Vorlage.",
+    "toTemplates": "Zu den Vorlagen",
+    "noSigners": "Die Vorlage hat keine Unterzeichner oder keine Seiten. Öffnen Sie sie im Editor.",
+    "chooseFile": "CSV wählen oder hierher ziehen",
+    "otherFile": "Andere Datei wählen",
+    "noFile": "Wählen Sie eine CSV-Datei.",
+    "chosenFile": "Gewählte Datei: {name}",
+    "limits": "Bis 1.000 Zeilen und 2 MB. Das Trennzeichen erkennen wir selbst: Komma, Semikolon oder Tabulator.",
+    "next": "Weiter",
+    "tooLarge": "Die Datei ist größer als 2 MB.",
+    "split": "Teilen Sie die Datei und versenden Sie sie in Teilen.",
+    "notFound": "Diese Liste gibt es in dieser Organisation nicht.",
+    "encoding": {
+      "title": "Die Datei ist nicht in UTF-8",
+      "text": "Wählen Sie die Kodierung, in der die Namen richtig zu lesen sind.",
+      "label": "Kodierung",
+      "cyrillic": "Windows-1251, Kyrillisch",
+      "latin": "Windows-1252, Lateinisch",
+      "preview": "Erste Zeile: {text}",
+      "continue": "Fortfahren"
+    },
+    "errors": {
+      "csv_invalid": "Die Datei ließ sich nicht lesen. Nötig ist eine CSV mit den Spaltennamen in der ersten Zeile, darunter höchstens 1.000 Zeilen und höchstens 100 Spalten.",
+      "batch_state": "Diese Liste hat sich inzwischen geändert."
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} Zeile. Wählen Sie, welche Spalte jedes Feld füllt.",
+        "other": "{file}, {count} Zeilen. Wählen Sie, welche Spalte jedes Feld füllt."
+      },
+      "column": "Spalte {n}",
+      "name": "Name",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "label": "{role}: {what}",
+      "choose": "Spalte wählen",
+      "skip": "Nicht ausfüllen",
+      "found": "Am Namen erkannt.",
+      "example": "Zum Beispiel: {value}",
+      "unused": "Nicht verwendet: {names}.",
+      "required": "Wählen Sie eine Spalte.",
+      "check": "Prüfen",
+      "gone": "Die Vorlage dieser Liste gibt es nicht mehr. Laden Sie die Datei mit einer anderen Vorlage erneut hoch."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} Zeile ist bereit.",
+        "other": "{count} Zeilen sind bereit."
+      },
+      "invalid": "Mit Fehlern: {count}.",
+      "noErrors": "Keine Fehler.",
+      "noDocuments": "Die Prüfung erstellt keine Dokumente.",
+      "nothing": "Nichts zu versenden: Jede Zeile hat Fehler.",
+      "listLabel": "Zeilen mit Fehlern",
+      "row": "Zeile {n}",
+      "value": "{field}: {value}",
+      "empty": "leer",
+      "download": "Fehlerhafte Zeilen herunterladen",
+      "reupload": "Korrigierte Datei hochladen",
+      "skip": "Ohne sie weiter",
+      "later": "Eine korrigierte Datei wird eine neue Liste. Diese bleibt unter dem Hochladen, und ihre bereiten Zeilen lassen sich weiterhin versenden."
+    },
+    "why": {
+      "required": "Das ist erforderlich.",
+      "invalid_email": "Das ist keine E-Mail-Adresse.",
+      "invalid_value": "Der Wert passt nicht zum Feld.",
+      "too_long": "Zu lang: höchstens 255 Zeichen.",
+      "too_many_cells": "Die Zeile hat mehr Zellen, als die Datei Spalten hat.",
+      "send_failed": "Das Dokument ließ sich nicht versenden.",
+      "invalid": "Die Vorlage lässt den Versand dieses Dokuments nicht zu. Prüfen Sie sie im Editor."
+    },
+    "review": {
+      "file": "Datei",
+      "documents": "Dokumente",
+      "skipped": "Übersprungene Zeilen mit Fehlern",
+      "note": "Jede Person bekommt eine E-Mail mit einem eigenen Link.",
+      "send": {
+        "one": "{count} Dokument versenden",
+        "other": "{count} Dokumente versenden"
+      }
+    },
+    "progress": {
+      "running": "{sent} von {total} versendet",
+      "keep": "Sie können die Seite schließen, der Versand läuft weiter.",
+      "return": "Zurück kommen Sie über die Adresse dieser Seite oder die Liste der Sendungen.",
+      "stop": "Versand anhalten",
+      "stopTitle": "Versand anhalten?",
+      "stopText": "Bereits versendet: {count}. Noch nicht versendete Zeilen gehen nicht raus.",
+      "stopConfirm": "Anhalten",
+      "goOn": "Weiter versenden",
+      "done": {
+        "one": "{count} Dokument versendet",
+        "other": "{count} Dokumente versendet"
+      },
+      "stopped": "Versand angehalten",
+      "stoppedText": "Versendet: {sent}. Nicht versendet: {cancelled}. Versendete Dokumente lassen sich einzeln zurückziehen.",
+      "skipped": "Übersprungene Zeilen mit Fehlern: {count}.",
+      "failed": "Nicht versendbar: {count}.",
+      "failedList": "Nicht versendete Zeilen",
+      "download": "result.csv herunterladen",
+      "toDocuments": "Zu den Dokumenten"
+    },
+    "list": {
+      "title": "Frühere Sendungen",
+      "sent": "{sent} von {total} versendet",
+      "invalid": "mit Fehlern: {count}",
+      "failed": "nicht versendet: {count}",
+      "noTemplate": "Vorlage entfernt",
+      "state": {
+        "draft": "Nicht geprüft",
+        "checked": "Noch nicht versendet",
+        "running": "Wird versendet",
+        "done": "Versendet",
+        "cancelled": "Angehalten"
+      }
+    }
   }
 }

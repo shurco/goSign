@@ -86,6 +86,15 @@ export async function downloadDocument(id: string, title: string): Promise<void>
   }
 }
 
+/** Save the rows of a bulk send as CSV: all of them, or the wrong ones to correct. */
+export async function downloadBatchRows(id: string, state?: "invalid"): Promise<void> {
+  const query = state ? `?state=${state}` : "";
+  const file = await fetchFile(`/batches/${encodeURIComponent(id)}/result.csv${query}`, "text/csv");
+  if (file) {
+    save(file, state ? "errors.csv" : "result.csv");
+  }
+}
+
 /** Save a file that a signer has attached. Never shown in the browser: anybody could have made it. */
 export async function downloadAttachment(fileId: string, name: string): Promise<void> {
   const file = await fetchFile(`/files/${encodeURIComponent(fileId)}`, "application/octet-stream");
