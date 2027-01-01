@@ -65,8 +65,10 @@ const (
 	CodeIdempotencyInProgress   = "idempotency_in_progress"
 	CodeExportInProgress        = "export_in_progress"
 	CodeCSVInvalid              = "csv_invalid"
-	CodeCSVEncoding             = "csv_encoding" // data.encodings has the ones to choose from
-	CodeBatchState              = "batch_state"  // data.state has the state of the bulk send
+	CodeCSVEncoding             = "csv_encoding"  // data.encodings has the ones to choose from
+	CodeBatchState              = "batch_state"   // data.state has the state of the bulk send
+	CodeBatchRunning            = "batch_running" // data.id and data.file_name have the one that is being sent
+	CodeBatchErased             = "batch_erased"  // the data of the rows is gone, nothing can be sent
 
 	// Refusals of an uploaded PDF.
 	CodePDFEncrypted              = "pdf_encrypted"

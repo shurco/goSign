@@ -45,6 +45,7 @@ const batch = (over: Partial<Batch> = {}): Batch => ({
   sample: ["Ann", "ann@example.com", "Legal"],
   targets: [contact("name"), contact("email")],
   mapping: {},
+  data_erased_at: null,
   ...over
 });
 
@@ -222,4 +223,37 @@ it("gives a viewer the list and no upload", async () => {
 
   expect(document.querySelector('input[type="file"]')).toBeNull();
   expect(document.querySelector('a[href="/documents/import?batch=b1"]')).not.toBeNull();
+});
+
+it("names the list that is being sent and leads to it", async () => {
+  stored = checked();
+  const data = { id: "b2", file_name: "other.csv" };
+  apiPost.mockRejectedValueOnce(new ApiError(409, "busy", "batch_running", data));
+  await open("?batch=b1");
+
+  await press("Continue without them");
+  await press("Send 8 documents");
+
+  expect(text()).toContain("Only one list is sent at a time.");
+  expect(document.querySelector('a[href="/documents/import?batch=b2"]')!.textContent).toBe("Open «other.csv»");
+  expect(button("Send 8 documents")).toBeDefined();
+});
+
+it("does not offer to send a list whose data is erased", async () => {
+  stored = { ...checked(), data_erased_at: "2027-02-01T10:00:00Z" };
+  await open("?batch=b1");
+
+  expect(text()).toContain("the data of its rows was erased");
+  expect(button("Continue without them")).toBeUndefined();
+  expect(document.querySelector('a[href="/documents/import"]')).not.toBeNull();
+});
+
+it("says why a finished list has no data of its rows", async () => {
+  const counts = { ready: 0, invalid: 2, sent: 7, failed: 1, cancelled: 0 };
+  stored = batch({ state: "done", counts, data_erased_at: "2027-02-01T10:00:00Z" });
+  await open("?batch=b1");
+
+  expect(text()).toContain("7 documents sent");
+  expect(text()).toContain("the data of the rows was erased");
+  expect(apiGet).not.toHaveBeenCalledWith(expect.stringContaining("/rows"));
 });

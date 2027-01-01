@@ -203,6 +203,10 @@
           "created_at": {
             "type": "string"
           },
+          "data_erased_at": {
+            "description": "when the columns and the data of the rows were erased, else null",
+            "type": "string"
+          },
           "file_name": {
             "type": "string"
           },
@@ -262,6 +266,10 @@
             "$ref": "#/components/schemas/api.batchCounts"
           },
           "created_at": {
+            "type": "string"
+          },
+          "data_erased_at": {
+            "description": "when the columns and the data of the rows were erased, else null",
             "type": "string"
           },
           "file_name": {
@@ -2684,7 +2692,7 @@
     },
     "/v1/batches/{id}/cancel": {
       "post": {
-        "description": "The rows that are not sent yet are not sent any more. The documents that are sent stay, each can be voided.",
+        "description": "The rows that are not sent yet are not sent any more. The documents that are sent stay, each can be voided. 30 days after a bulk send ends, and 30 days after the upload of one that was never started, the columns and the data and errors of its rows are erased.",
         "parameters": [
           {
             "description": "Bulk send ID",
@@ -2740,7 +2748,7 @@
                 }
               }
             },
-            "description": "batch_state"
+            "description": "batch_state or batch_erased"
           }
         },
         "summary": "Cancel a bulk send",
@@ -2830,7 +2838,7 @@
                 }
               }
             },
-            "description": "batch_state"
+            "description": "batch_state or batch_erased"
           },
           "422": {
             "content": {
@@ -3004,7 +3012,7 @@
     },
     "/v1/batches/{id}/start": {
       "post": {
-        "description": "Sends one document for every ready row, in the background. The invalid rows are left out. Whoever starts it is the sender of the documents.",
+        "description": "Sends one document for every ready row, in the background. The invalid rows are left out. Whoever starts it is the sender of the documents. An organization sends one bulk send at a time: a second one gets 409 batch_running with the id and file_name of the first in data.",
         "parameters": [
           {
             "description": "Bulk send ID",
@@ -3060,7 +3068,7 @@
                 }
               }
             },
-            "description": "batch_state"
+            "description": "batch_state, batch_running or batch_erased"
           },
           "422": {
             "content": {

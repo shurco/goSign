@@ -441,7 +441,9 @@
     "certificate_expired": "Das Zertifikat ist abgelaufen.",
     "certificate_not_yet_valid": "Das Zertifikat ist noch nicht gültig.",
     "certificate_not_for_signing": "Das Zertifikat ist nicht zum Unterschreiben von Dokumenten bestimmt.",
-    "template_changed": "Jemand anderes hat die Vorlage geändert. Laden Sie die Seite neu und wiederholen Sie Ihre Änderung."
+    "template_changed": "Jemand anderes hat die Vorlage geändert. Laden Sie die Seite neu und wiederholen Sie Ihre Änderung.",
+    "batch_running": "Gerade wird eine andere Liste versendet. Es läuft immer nur ein Versand.",
+    "batch_erased": "Die Daten dieser Liste wurden gelöscht, daraus lässt sich nichts mehr versenden."
   },
   "templates": {
     "title": "Vorlagen",
@@ -1717,7 +1719,16 @@
         "running": "Wird versendet",
         "done": "Versendet",
         "cancelled": "Angehalten"
-      }
+      },
+      "erased": "Daten gelöscht"
+    },
+    "running": {
+      "open": "«{file}» öffnen"
+    },
+    "erased": {
+      "ended": "30 Tage nach dem Ende des Versands wurden die Daten der Zeilen gelöscht: Namen, Adressen, Werte und Fehler. Die Zahlen und die Dokumente bleiben.",
+      "unstarted": "Diese Liste wurde 30 Tage lang nicht versendet, deshalb wurden die Daten ihrer Zeilen gelöscht. Laden Sie die Datei erneut hoch, um sie zu versenden.",
+      "upload": "Datei hochladen"
     }
   }
 }

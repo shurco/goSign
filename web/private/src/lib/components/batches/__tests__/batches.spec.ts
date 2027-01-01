@@ -36,6 +36,13 @@ describe("stepOf", () => {
   ] as const)("is %s with the view %s at step %d", (state, view, step) => {
     expect(stepOf(state && ({ state } as Batch), view)).toBe(step);
   });
+
+  it("goes back to the file for a list that was never sent and is erased", () => {
+    const erased = (state: Batch["state"]) => ({ state, data_erased_at: "2027-02-01T10:00:00Z" });
+    expect([stepOf(erased("draft"), null), stepOf(erased("checked"), "send"), stepOf(erased("done"), null)]).toEqual([
+      0, 0, 3
+    ]);
+  });
 });
 
 describe("progressOf", () => {

@@ -449,7 +449,9 @@
     "certificate_expired": "O certificado expirou.",
     "certificate_not_yet_valid": "O certificado ainda não é válido.",
     "certificate_not_for_signing": "O certificado não se destina a assinar documentos.",
-    "template_changed": "Outra pessoa alterou o modelo. Recarregue a página e repita a sua alteração."
+    "template_changed": "Outra pessoa alterou o modelo. Recarregue a página e repita a sua alteração.",
+    "batch_running": "Outra lista está sendo enviada agora. Só uma lista é enviada por vez.",
+    "batch_erased": "Os dados desta lista foram apagados, então nada mais pode ser enviado dela."
   },
   "templates": {
     "title": "Modelos",
@@ -1740,7 +1742,16 @@
         "running": "Enviando",
         "done": "Enviado",
         "cancelled": "Interrompido"
-      }
+      },
+      "erased": "dados apagados"
+    },
+    "running": {
+      "open": "Abrir «{file}»"
+    },
+    "erased": {
+      "ended": "30 dias depois do fim do envio, os dados das linhas foram apagados: nomes, endereços, valores e erros. Os números e os documentos permanecem.",
+      "unstarted": "Esta lista não foi enviada em 30 dias, por isso os dados das linhas foram apagados. Para enviá-la, carregue o arquivo de novo.",
+      "upload": "Carregar um arquivo"
     }
   }
 }
