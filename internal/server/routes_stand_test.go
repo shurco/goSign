@@ -30,7 +30,7 @@ type stand struct {
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing", "export",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing", "export", "batch",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
 	"delivery", // the ids follow the order, so a new object goes to the end
 }
@@ -81,6 +81,9 @@ VALUES ('{signing}', '{organization}', 'imported', 'Key {mark}', '{certificate}'
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
 INSERT INTO webhook_delivery (id, organization_id, webhook_id, event_id, event_type, payload, state)
 VALUES ('{delivery}', '{organization}', '{webhook}', 'event-{mark}', 'ping', '{"data":{"document_id":"{mark}"}}', 'failed');
+INSERT INTO batch (id, organization_id, template_id, file_name, delimiter, columns, state, total)
+VALUES ('{batch}', '{organization}', '{template}', '{mark}.csv', ',', '["name","email"]', 'checked', 1);
+INSERT INTO batch_row (batch_id, row_no, data, state) VALUES ('{batch}', 2, '["Row {mark}","row-{mark}@example.com"]', 'ready');
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
 INSERT INTO export (id, organization_id, filter, state, error)
@@ -135,6 +138,10 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return totpCode(t, standTOTP)
 		case "pdfform": // both routes of an upload take it: the other fields are ignored
 			return form(t, []byte(s.pdf), map[string]string{"name": "New"})
+		case "csvform":
+			return formWith(t, "file", "people.csv", []byte("name,email\nAnn,ann@example.com\n"), map[string]string{"template_id": s.id("template")})
+		case "mapping":
+			return `{"mapping":{"signer.` + s.id("signer") + `.name":0,"signer.` + s.id("signer") + `.email":1}}`
 		case "certificate": // as PostgreSQL reads bytes
 			return fmt.Sprintf(`\x%x`, standCert().Raw)
 		case "keyfile":

@@ -195,6 +195,173 @@
         },
         "type": "object"
       },
+      "api.batchAnswer": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/api.batchCounts"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "description": "draft, checked, running, done or cancelled",
+            "type": "string"
+          },
+          "template_id": {
+            "description": "null if the template is gone",
+            "type": "string"
+          },
+          "template_name": {
+            "type": "string"
+          },
+          "total": {
+            "description": "rows of the file",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.batchCounts": {
+        "properties": {
+          "cancelled": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "invalid": {
+            "type": "integer"
+          },
+          "ready": {
+            "description": "checked, and not sent yet",
+            "type": "integer"
+          },
+          "sent": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.batchDetail": {
+        "properties": {
+          "columns": {
+            "description": "the header of the file",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "counts": {
+            "$ref": "#/components/schemas/api.batchCounts"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "target -> number of a column, from 0",
+            "type": "object"
+          },
+          "options": {
+            "$ref": "#/components/schemas/queries.BatchOptions"
+          },
+          "sample": {
+            "description": "the cells of its first row",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "state": {
+            "description": "draft, checked, running, done or cancelled",
+            "type": "string"
+          },
+          "targets": {
+            "description": "what the columns can give",
+            "items": {
+              "$ref": "#/components/schemas/batch.Target"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "template_id": {
+            "description": "null if the template is gone",
+            "type": "string"
+          },
+          "template_name": {
+            "type": "string"
+          },
+          "total": {
+            "description": "rows of the file",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.batchMappingRequest": {
+        "properties": {
+          "mapping": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "options": {
+            "$ref": "#/components/schemas/queries.BatchOptions"
+          }
+        },
+        "required": [
+          "mapping"
+        ],
+        "type": "object"
+      },
+      "api.batchRowAnswer": {
+        "properties": {
+          "data": {
+            "description": "the cells",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "document_id": {
+            "description": "once it is sent",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/queries.RowError"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "row": {
+            "description": "as a spreadsheet counts: the header is row 1",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "api.createDocumentRequest": {
         "properties": {
           "expires_at": {
@@ -800,6 +967,32 @@
           "events",
           "url"
         ],
+        "type": "object"
+      },
+      "batch.Target": {
+        "properties": {
+          "key": {
+            "description": "of the mapping",
+            "type": "string"
+          },
+          "name": {
+            "description": "of the field, empty for a contact",
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "role": {
+            "description": "the name of the role",
+            "type": "string"
+          },
+          "role_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "docform.Check": {
@@ -1811,6 +2004,30 @@
         },
         "type": "object"
       },
+      "queries.BatchOptions": {
+        "properties": {
+          "expires_at": {
+            "description": "the deadline of the organization if absent",
+            "type": "string"
+          },
+          "locale": {
+            "description": "of the organization if empty",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "reminder_days": {
+            "description": "ReminderDays are the days after an invitation for a reminder, [] for none and those of the\norganization if absent.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          }
+        },
+        "type": "object"
+      },
       "queries.DocumentCounts": {
         "properties": {
           "archive": {
@@ -2021,6 +2238,20 @@
         },
         "type": "object"
       },
+      "queries.RowError": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "signing.AttachedFile": {
         "properties": {
           "field_id": {
@@ -2073,6 +2304,36 @@
         "required": [
           "role_id"
         ],
+        "type": "object"
+      },
+      "webutil.List-api_batchAnswer": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/api.batchAnswer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "webutil.List-api_batchRowAnswer": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/api.batchRowAnswer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "webutil.List-api_signerAnswer": {
@@ -2181,6 +2442,649 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/batches": {
+      "get": {
+        "description": "Returns the bulk sends of the organization, the newest first. next_cursor is empty at the end of the list.",
+        "parameters": [
+          {
+            "description": "Number of bulk sends, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/webutil.List-api_batchAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "List bulk sends",
+        "tags": [
+          "Batches"
+        ]
+      },
+      "post": {
+        "description": "Takes a CSV file with a header, at most 2 MB and 1000 rows, and a template. The delimiter is a comma, a semicolon or a tab. A file that is not UTF-8 gets 422 csv_encoding: send it again with encoding. Nothing is sent: choose the columns next.",
+        "parameters": [
+          {
+            "description": "Makes a repeated request answer like the first one",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "encoding": {
+                    "default": "utf-8",
+                    "description": "utf-8, windows-1251 or windows-1252",
+                    "type": "string"
+                  },
+                  "file": {
+                    "description": "CSV file",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "template_id": {
+                    "description": "Template ID",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "template_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "CSV file"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.batchDetail"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "idempotency_in_progress"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "csv_invalid, csv_encoding, fields_invalid or idempotency_key_reused"
+          }
+        },
+        "summary": "Upload the file of a bulk send",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/v1/batches/{id}": {
+      "get": {
+        "description": "Returns the state and the counts of the rows, the columns of the file with the first row, and the targets that the columns can be mapped to.",
+        "parameters": [
+          {
+            "description": "Bulk send ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.batchDetail"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get a bulk send",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/v1/batches/{id}/cancel": {
+      "post": {
+        "description": "The rows that are not sent yet are not sent any more. The documents that are sent stay, each can be voided.",
+        "parameters": [
+          {
+            "description": "Bulk send ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.batchDetail"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "batch_state"
+          }
+        },
+        "summary": "Cancel a bulk send",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/v1/batches/{id}/mapping": {
+      "put": {
+        "description": "Every signer of the template needs a column for the name and one for the email address. Each row is checked as its document would be, and gets the state ready or invalid with its errors. No document is made. Can be repeated until the start. Without options.expires_at and options.reminder_days each document gets those of the organization, and reminder_days [] is no reminders.",
+        "parameters": [
+          {
+            "description": "Bulk send ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.batchMappingRequest",
+                "description": "Columns and what all documents share",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Columns and what all documents share",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.batchDetail"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "batch_state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "fields_invalid"
+          }
+        },
+        "summary": "Choose the columns and check the rows",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/v1/batches/{id}/result.csv": {
+      "get": {
+        "description": "Returns the file with the row number, the state, the document ID and the errors of every row, with the delimiter of the uploaded file. A cell that a spreadsheet could take for a formula begins with an apostrophe, which the next upload takes off. With state=invalid these are the rows to correct.",
+        "parameters": [
+          {
+            "description": "Bulk send ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "new, ready, invalid, sent, failed or cancelled",
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Download the result of a bulk send",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/v1/batches/{id}/rows": {
+      "get": {
+        "description": "Returns the rows in the order of the file, with their errors. next_cursor is empty at the end of the list.",
+        "parameters": [
+          {
+            "description": "Bulk send ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "new, ready, invalid, sent, failed or cancelled",
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of rows, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/webutil.List-api_batchRowAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "List the rows of a bulk send",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
+    "/v1/batches/{id}/start": {
+      "post": {
+        "description": "Sends one document for every ready row, in the background. The invalid rows are left out. Whoever starts it is the sender of the documents.",
+        "parameters": [
+          {
+            "description": "Bulk send ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.batchDetail"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "batch_state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "fields_invalid: no row can be sent"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "email_not_configured"
+          }
+        },
+        "summary": "Start a bulk send",
+        "tags": [
+          "Batches"
+        ]
+      }
+    },
     "/v1/documents": {
       "get": {
         "description": "Returns the documents of the organization, the newest first, each with its last event and its signers. A document has the same fields as in GET /v1/documents/{id}, without form and timezone. The filters narrow each other. counts is about all documents of the organization and follows none of them. next_cursor is empty at the end of the list.",
@@ -5809,6 +6713,10 @@
     {
       "description": "Documents for signing and their signers",
       "name": "Documents"
+    },
+    {
+      "description": "One template sent to the people of a CSV file",
+      "name": "Batches"
     },
     {
       "description": "Templates of documents and their folders",

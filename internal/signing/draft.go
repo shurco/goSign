@@ -52,6 +52,10 @@ type CreateInput struct {
 	// its own, so a later change of the template does not matter to it.
 	Values map[string]any
 
+	// CopiedFrom is the template that Form was copied from, for CreateIn. The caller has checked that it is
+	// of the organization.
+	CopiedFrom string
+
 	// What a program keeps with its document.
 	ExternalID string         `validate:"max=255"`
 	Metadata   map[string]any // at most maxMetadata bytes of JSON

@@ -31,6 +31,9 @@ package main
 // @tag.name Documents
 // @tag.description Documents for signing and their signers
 
+// @tag.name Batches
+// @tag.description One template sent to the people of a CSV file
+
 // @tag.name Templates
 // @tag.description Templates of documents and their folders
 

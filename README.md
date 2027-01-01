@@ -431,7 +431,7 @@ Programs that use the API have to change these addresses. The old ones answer 40
 | `PUT` and `DELETE /v1/submissions/:id` | `PATCH /v1/documents/:id` for a draft, `POST /v1/documents/:id/void` |
 | `POST /v1/submissions/send` | `POST /v1/documents/:id/send` |
 | `POST /v1/submissions/expire` | `POST /v1/documents/:id/void`, or `expires_at` in the draft |
-| `POST /v1/submissions/bulk` | None. Send `POST /v1/documents` for each person |
+| `POST /v1/submissions/bulk` | `POST /v1/batches` with a CSV file, then choose its columns and start it |
 | `GET /v1/submitters`, `GET /v1/submitters/:id` | `GET /v1/documents/:id/signers` |
 | `PUT /v1/submitters/:id` | `PATCH /v1/documents/:id/signers/:signer_id` |
 | `POST /v1/submitters/resend` | `POST /v1/documents/:id/remind` |

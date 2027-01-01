@@ -14,6 +14,7 @@ import (
 // APIHandlers contains all API handlers
 type APIHandlers struct {
 	Documents      *api.DocumentHandler
+	Batches        *api.BatchHandler
 	Templates      *api.TemplateHandler
 	Webhooks       *api.WebhookHandler
 	WebhookLog     *api.WebhookLogHandler
@@ -134,6 +135,11 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Documents API
 	if handlers.Documents != nil {
 		handlers.Documents.RegisterRoutes(protected("/documents"), handlers.Idempotency)
+	}
+
+	// Bulk sends
+	if handlers.Batches != nil {
+		handlers.Batches.RegisterRoutes(protected("/batches"), handlers.Idempotency)
 	}
 
 	// Templates API
