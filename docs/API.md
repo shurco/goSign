@@ -44,9 +44,11 @@ EMAIL=${EMAIL:-admin@example.com}
 PASSWORD=${PASSWORD:-change-this-password}
 ```
 
-A server without users writes a link `…/setup?token=…` into its log. The token creates the first user, who administers the server and needs no email. Copy it into a variable with `export SETUP_TOKEN=…`. If your server has users already, skip this block.
+A server without users writes a link `…/setup#token=…` into its log. The token creates the first user, who administers the server and needs no email. With Docker Compose, run this block in the folder of goSign: it reads the token from the log. Elsewhere, put the end of the link into a variable first, with `export SETUP_TOKEN=…`. If your server has users already, skip this block.
 
 ```bash
+SETUP_TOKEN=${SETUP_TOKEN:-$(docker compose logs server | grep -o 'setup#token=[0-9a-f]*' | tail -n 1 | cut -d = -f 2)}
+
 curl -sS --fail-with-body "$GOSIGN/v1/auth/setup" \
   -H "Content-Type: application/json" \
   -d "{\"token\":\"$SETUP_TOKEN\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"first_name\":\"Ada\",\"last_name\":\"Admin\"}"

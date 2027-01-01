@@ -26,7 +26,7 @@ var noOrganization = map[string][]string{
 		"JobQueries.ListJobs", "JobQueries.ReviveJob", "JobQueries.RenewJob",
 	},
 	"a user belongs to no organization": {
-		"UserQueries.HasUsers", "UserQueries.CreateFirstAdmin", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
+		"UserQueries.HasUsers", "UserQueries.DatabaseMark", "UserQueries.CreateFirstAdmin", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
 		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.HasSignedInFrom",
 		"UserQueries.UserByIdentity", "UserQueries.IdentityEmail", "UserQueries.LinkIdentity", "UserQueries.CreateIdentityUser",
 		"UserQueries.UnlinkIdentities",

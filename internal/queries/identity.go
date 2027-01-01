@@ -2,6 +2,7 @@ package queries
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -76,12 +77,26 @@ type IdentityUser struct {
 	// Organization is the one the user enters with the Role; empty for none.
 	Organization string
 	Role         models.OrganizationRole
+	// NeedsInvitation refuses the user unless an organization invites the address when it is created.
+	NeedsInvitation bool
 }
 
 // CreateIdentityUser creates the user without a password, with a personal organization, and links
-// them to the provider. It gives ErrEmailTaken. An organization that is gone by now is left out.
+// them to the provider. It gives ErrEmailTaken, and ErrInvitationInvalid if a needed invitation is gone.
+// An organization that is gone by now is left out.
 func (q *UserQueries) CreateIdentityUser(ctx context.Context, n IdentityUser) (*UserRecord, error) {
 	user, err := q.CreateInvitedUser(ctx, n.Email, "", n.FirstName, n.LastName, "", func(ctx context.Context, tx Querier, user *UserRecord) error {
+		if n.NeedsInvitation {
+			// The lock keeps the invitation from being revoked until the user is there.
+			var locked int
+			err := tx.QueryRow(ctx, invitedSQL+` LIMIT 1 FOR SHARE OF i`, user.Email).Scan(&locked)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrInvitationInvalid
+			}
+			if err != nil {
+				return fmt.Errorf("failed to check the invitation: %w", err)
+			}
+		}
 		if _, err := tx.Exec(ctx, `UPDATE "user" SET email_verified = true, email_verified_at = now() WHERE id = $1`, user.ID); err != nil {
 			return fmt.Errorf("failed to confirm the user: %w", err)
 		}
@@ -142,14 +157,15 @@ func (q *UserQueries) UnlinkIdentities(ctx context.Context, email string) (users
 	return users, nil
 }
 
+// invitedSQL selects the invitations of the address $1 that still work. It is a variable because
+// inviterMayGive is one.
+var invitedSQL = `
+	SELECT 1 FROM organization_invitation i JOIN organization o ON o.id = i.organization_id AND o.archived_at IS NULL
+	WHERE ` + lowerEmail("i.email") + ` = ` + lowerEmail("$1") + ` AND i.accepted_at IS NULL AND i.expires_at > now() AND ` + inviterMayGive
+
 // HasOpenInvitation tells whether an organization invites the address, see inviterMayGive.
 func (q *OrganizationQueries) HasOpenInvitation(ctx context.Context, email string) (bool, error) {
 	var found bool
-	err := q.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM organization_invitation i JOIN organization o ON o.id = i.organization_id AND o.archived_at IS NULL
-			WHERE `+lowerEmail("i.email")+` = `+lowerEmail("$1")+` AND i.accepted_at IS NULL AND i.expires_at > now() AND `+inviterMayGive+`
-		)
-	`, email).Scan(&found)
+	err := q.QueryRow(ctx, `SELECT EXISTS (`+invitedSQL+`)`, email).Scan(&found)
 	return found, err
 }

@@ -24,7 +24,7 @@ const ids = (role: string, serverAdmin = false) =>
 
 const account = ["account", ["profile", "security"]];
 const org = ["org", ["team", "brand", "emails", "documents", "webhooks", "api-keys", "embed", "exports"]];
-const server = ["server", ["oidc", "smtp", "sms", "storage", "geolocation"]];
+const server = ["server", ["start", "registration", "oidc", "smtp", "sms", "storage", "geolocation"]];
 
 describe("sections", () => {
   it.each([

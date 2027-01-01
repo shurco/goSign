@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/hmac"
 	"encoding/hex"
 	"errors"
@@ -20,10 +21,15 @@ var (
 	errRegistrationClosed = webutil.NewError(fiber.StatusForbidden, webutil.CodeRegistrationClosed, "Registration is closed. Ask for an invitation")
 )
 
-// SetupToken is the token of the setup link. It comes from the key of the server, so every replica and
-// every start give the same one, and nothing is stored. It stops working with the first user.
-func SetupToken() string {
-	return hex.EncodeToString(secrets.MAC("setup link", nil))
+// SetupToken is the token of the setup link. It comes from the key of the server and from the database,
+// so every replica and every start give the same one, nothing new is stored, and a token from the log of
+// another database is worth nothing. It stops working with the first user.
+func SetupToken(ctx context.Context) (string, error) {
+	mark, err := queries.DB.DatabaseMark(ctx)
+	if err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(secrets.MAC("setup link", mark)), nil
 }
 
 // Setup creates the administrator of a server that has no users, for who has the token from its log:
@@ -37,7 +43,11 @@ func Setup(c fiber.Ctx) error {
 	if err := webutil.CheckNewPassword(request.Password); err != nil {
 		return err
 	}
-	if !hmac.Equal([]byte(request.Token), []byte(SetupToken())) {
+	token, err := SetupToken(c.Context())
+	if err != nil {
+		return err
+	}
+	if !hmac.Equal([]byte(request.Token), []byte(token)) {
 		return errLinkInvalid
 	}
 

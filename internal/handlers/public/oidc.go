@@ -32,7 +32,11 @@ func AuthMethods(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	methods := models.AuthMethods{Password: settings.PasswordAllowed(false)}
+	mode, err := queries.DB.Registration(c.Context())
+	if err != nil {
+		return err
+	}
+	methods := models.AuthMethods{Password: settings.PasswordAllowed(false), Registration: mode == queries.RegistrationOpen}
 	if settings.Enabled() {
 		methods.OIDC = &models.AuthProvider{Label: settings.ButtonLabel}
 	}

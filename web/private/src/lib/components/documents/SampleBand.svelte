@@ -6,7 +6,8 @@
   import { goto } from "$app/navigation";
   import { templateFromFile } from "@/editor/import-note.svelte";
   import { t } from "@/i18n/index.svelte";
-  import { toastError } from "@/ui/toast.svelte";
+  import { toast, toastError } from "@/ui/toast.svelte";
+  import { pdfRefusal } from "@/utils/file";
 
   const NAME_LIMIT = 255;
 
@@ -19,22 +20,33 @@
       get busy() {
         return busy;
       },
-      async create(from: "own" | "sample", name: string, file: () => File | Promise<File>): Promise<void> {
-        if (busy) {
+      create,
+      /** A PDF that the person has chosen */
+      upload(file: File): void {
+        const refusal = pdfRefusal(file);
+        if (refusal) {
+          toast(refusal, { keep: true });
           return;
         }
-        busy = from;
-        try {
-          const data = await templateFromFile(await file(), { name: name.slice(0, NAME_LIMIT) });
-          await goto(`/templates/${data.id}/edit`);
-        } catch (error) {
-          console.error("Failed to create a template:", error);
-          toastError(error);
-        } finally {
-          busy = "";
-        }
+        void create("own", file.name.replace(/\.pdf$/i, "") || file.name, () => file);
       }
     };
+
+    async function create(from: "own" | "sample", name: string, file: () => File | Promise<File>): Promise<void> {
+      if (busy) {
+        return;
+      }
+      busy = from;
+      try {
+        const data = await templateFromFile(await file(), { name: name.slice(0, NAME_LIMIT) });
+        await goto(`/templates/${data.id}/edit`);
+      } catch (error) {
+        console.error("Failed to create a template:", error);
+        toastError(error);
+      } finally {
+        busy = "";
+      }
+    }
   }
 
   async function sample(): Promise<File> {

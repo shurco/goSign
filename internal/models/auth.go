@@ -90,6 +90,8 @@ type RecoveryCodes struct {
 type AuthMethods struct {
 	Password bool          `json:"password"`       // false: only the administrator of the server
 	OIDC     *AuthProvider `json:"oidc,omitempty"` // absent without a provider
+	// Registration is true while anybody can sign up; absent while it takes an invitation.
+	Registration bool `json:"registration,omitempty"`
 }
 
 // AuthProvider is the provider of the sign-in, as the sign-in page names it.
