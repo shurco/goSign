@@ -32,6 +32,18 @@ func (q *BatchQueries) Running(ctx context.Context, orgID string) (id, fileName 
 	return id, fileName, err
 }
 
+// FailLost ends as failed the rows of running batches that no job of the kind will send: their last one has
+// died without marking them. Without it such a batch runs for good and holds back the next one.
+func (q *BatchQueries) FailLost(ctx context.Context, jobKind string, problem RowError) error {
+	_, err := q.q.Exec(ctx, `
+		UPDATE batch_row r SET state = 'failed', errors = $2
+		FROM batch b
+		WHERE b.id = r.batch_id AND b.state = 'running' AND r.state = 'ready' AND (r.batch_id::text, r.row_no::text) NOT IN (
+			SELECT payload->>'batch_id', payload->>'row' FROM job WHERE kind = $1 AND status IN ('queued', 'running'))
+	`, jobKind, []RowError{problem})
+	return err
+}
+
 // End notes the end of the running batches that have no row left to send, of one organization or of all
 // if orgID is empty.
 func (q *BatchQueries) End(ctx context.Context, orgID string) error {

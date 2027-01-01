@@ -54,6 +54,11 @@ func TestExport_SignedAddress(t *testing.T) {
 		app.assert(t, anonymous, http.MethodGet, path, "", http.StatusNotFound, "not_found")
 	}
 
+	// A signature is of one file only.
+	second := app.buildExport(t, o.owner, completedOnly)
+	swapped := strings.Replace(e.URL, e.FileID, second.FileID, 1)
+	app.assert(t, anonymous, http.MethodGet, swapped, "", http.StatusNotFound, "not_found")
+
 	app.exec(t, `UPDATE export SET expires_at = now() WHERE id = $1`, e.ID)
 	app.assert(t, anonymous, http.MethodGet, e.URL, "", http.StatusNotFound, "not_found")
 	if got := app.export(t, o.owner, e.ID); got.URL != "" {

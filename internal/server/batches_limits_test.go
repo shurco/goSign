@@ -182,3 +182,25 @@ func TestBatch_Erase(t *testing.T) {
 	app.assert(t, user, http.MethodPut, "/v1/batches/"+draft.ID+"/mapping", contractColumns, http.StatusConflict, "batch_erased")
 	app.assert(t, user, http.MethodPost, "/v1/batches/"+draft.ID+"/cancel", "", http.StatusConflict, "batch_erased")
 }
+
+// A row whose job died without marking it must not keep the bulk send running for good.
+func TestBatch_LostJob(t *testing.T) {
+	app := newAccessApp(t)
+	app.useMail(t)
+	user := as(t, testutil.User1, "")
+	lost := app.checked(t, user, twoPeople)
+	app.startBulk(t, user, lost.ID)
+	next := app.checked(t, user, twoPeople)
+
+	app.purge(t) // the jobs still wait
+	if b := app.bulk(t, user, lost.ID); b.State != "running" || b.Counts.Ready != 2 {
+		t.Fatalf("with its jobs: %+v", b)
+	}
+
+	app.exec(t, `UPDATE job SET status = 'dead', finished_at = now() WHERE kind = 'batch.row'`)
+	app.purge(t)
+	if b := app.bulk(t, user, lost.ID); b.State != "done" || b.Counts.Failed != 2 {
+		t.Errorf("without its jobs: %+v, want two failed rows and the end", b)
+	}
+	app.startBulk(t, user, next.ID)
+}
