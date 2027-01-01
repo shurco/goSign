@@ -1591,5 +1591,133 @@
     "statusNone": "No deadline",
     "deadlineChanged": "The deadline was changed",
     "noDeadlineHint": "Empty: no deadline."
+  },
+  "batches": {
+    "title": "Send to a list",
+    "stepsLabel": "Step {n} of 4: {name}",
+    "steps": {
+      "file": "File",
+      "columns": "Columns",
+      "check": "Check",
+      "send": "Sending"
+    },
+    "template": "Template",
+    "chooseTemplate": "Choose a template",
+    "noTemplates": "Make a template first.",
+    "toTemplates": "To templates",
+    "noSigners": "The template has no signers or no pages. Open it in the editor.",
+    "chooseFile": "Choose a CSV or drop it here",
+    "otherFile": "Choose another file",
+    "noFile": "Choose a CSV file.",
+    "chosenFile": "Chosen file: {name}",
+    "limits": "Up to 1,000 rows and 2 MB. We find the delimiter ourselves: comma, semicolon or tab.",
+    "next": "Next",
+    "tooLarge": "The file is larger than 2 MB.",
+    "split": "Split the file and send it in parts.",
+    "notFound": "There is no such list in this organization.",
+    "encoding": {
+      "title": "The file is not UTF-8",
+      "text": "Choose the encoding in which the names read correctly.",
+      "label": "Encoding",
+      "cyrillic": "Windows-1251, Cyrillic",
+      "latin": "Windows-1252, Latin",
+      "preview": "First row: {text}",
+      "continue": "Continue"
+    },
+    "errors": {
+      "csv_invalid": "The file could not be read. It has to be a CSV with the column names in the first row, at most 1,000 rows below it and at most 100 columns.",
+      "batch_state": "This list has changed in the meantime."
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} row. Choose which column fills each field.",
+        "other": "{file}, {count} rows. Choose which column fills each field."
+      },
+      "column": "Column {n}",
+      "name": "name",
+      "email": "email",
+      "phone": "phone",
+      "label": "{role}: {what}",
+      "choose": "Choose a column",
+      "skip": "Leave empty",
+      "found": "Found by name.",
+      "example": "For example: {value}",
+      "unused": "Not used: {names}.",
+      "required": "Choose a column.",
+      "check": "Check",
+      "gone": "The template of this list is gone. Upload the file again with another template."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} row is ready.",
+        "other": "{count} rows are ready."
+      },
+      "invalid": "With errors: {count}.",
+      "noErrors": "No errors.",
+      "noDocuments": "The check makes no documents.",
+      "nothing": "Nothing to send: every row has errors.",
+      "listLabel": "Rows with errors",
+      "row": "Row {n}",
+      "value": "{field}: {value}",
+      "empty": "empty",
+      "download": "Download the rows with errors",
+      "reupload": "Upload a corrected file",
+      "skip": "Continue without them",
+      "later": "A corrected file becomes a new list. This one stays below the upload, and its ready rows can still be sent."
+    },
+    "why": {
+      "required": "This is required.",
+      "invalid_email": "This is not an email address.",
+      "invalid_value": "The value does not fit the field.",
+      "too_long": "Too long: at most 255 characters.",
+      "too_many_cells": "The row has more cells than the file has columns.",
+      "send_failed": "The document could not be sent.",
+      "invalid": "The template does not let this document be sent. Check it in the editor."
+    },
+    "review": {
+      "file": "File",
+      "documents": "Documents",
+      "skipped": "Rows with errors that are skipped",
+      "note": "Everyone gets an email with a link of their own.",
+      "send": {
+        "one": "Send {count} document",
+        "other": "Send {count} documents"
+      }
+    },
+    "progress": {
+      "running": "Sent {sent} of {total}",
+      "keep": "You can close the page, the sending goes on.",
+      "return": "Come back by the address of this page or from the list of bulk sends.",
+      "stop": "Stop sending",
+      "stopTitle": "Stop sending?",
+      "stopText": "Already sent: {count}. Rows that are not sent yet will not go.",
+      "stopConfirm": "Stop",
+      "goOn": "Go on",
+      "done": {
+        "one": "{count} document sent",
+        "other": "{count} documents sent"
+      },
+      "stopped": "Sending stopped",
+      "stoppedText": "Sent: {sent}. Not sent: {cancelled}. Sent documents can be voided one by one.",
+      "skipped": "Rows with errors skipped: {count}.",
+      "failed": "Could not be sent: {count}.",
+      "failedList": "Rows that were not sent",
+      "download": "Download result.csv",
+      "toDocuments": "To documents"
+    },
+    "list": {
+      "title": "Earlier lists",
+      "sent": "sent {sent} of {total}",
+      "invalid": "with errors: {count}",
+      "failed": "not sent: {count}",
+      "noTemplate": "Template removed",
+      "state": {
+        "draft": "Not checked",
+        "checked": "Not sent yet",
+        "running": "Sending",
+        "done": "Sent",
+        "cancelled": "Stopped"
+      }
+    }
   }
 }

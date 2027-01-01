@@ -1610,5 +1610,137 @@
     "statusNone": "Sin plazo",
     "deadlineChanged": "Se cambió el plazo",
     "noDeadlineHint": "Vacío: sin plazo."
+  },
+  "batches": {
+    "title": "Envío a una lista",
+    "stepsLabel": "Paso {n} de 4: {name}",
+    "steps": {
+      "file": "Archivo",
+      "columns": "Columnas",
+      "check": "Revisión",
+      "send": "Envío"
+    },
+    "template": "Plantilla",
+    "chooseTemplate": "Elige una plantilla",
+    "noTemplates": "Primero crea una plantilla.",
+    "toTemplates": "A las plantillas",
+    "noSigners": "La plantilla no tiene firmantes o no tiene páginas. Ábrela en el editor.",
+    "chooseFile": "Elige un CSV o arrástralo aquí",
+    "otherFile": "Elegir otro archivo",
+    "noFile": "Elige un archivo CSV.",
+    "chosenFile": "Archivo elegido: {name}",
+    "limits": "Hasta 1000 filas y 2 MB. Detectamos el separador: coma, punto y coma o tabulador.",
+    "next": "Siguiente",
+    "tooLarge": "El archivo supera los 2 MB.",
+    "split": "Divide el archivo y envíalo por partes.",
+    "notFound": "En esta organización no existe esa lista.",
+    "encoding": {
+      "title": "El archivo no está en UTF-8",
+      "text": "Elige la codificación con la que los nombres se leen bien.",
+      "label": "Codificación",
+      "cyrillic": "Windows-1251, cirílico",
+      "latin": "Windows-1252, latino",
+      "preview": "Primera fila: {text}",
+      "continue": "Continuar"
+    },
+    "errors": {
+      "csv_invalid": "No se pudo leer el archivo. Debe ser un CSV con los nombres de las columnas en la primera fila, como máximo 1000 filas debajo y 100 columnas.",
+      "batch_state": "Esta lista ha cambiado mientras tanto."
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} fila. Indica qué columna rellena cada campo.",
+        "many": "{file}, {count} de filas. Indica qué columna rellena cada campo.",
+        "other": "{file}, {count} filas. Indica qué columna rellena cada campo."
+      },
+      "column": "Columna {n}",
+      "name": "nombre",
+      "email": "correo",
+      "phone": "teléfono",
+      "label": "{role}: {what}",
+      "choose": "Elige una columna",
+      "skip": "No rellenar",
+      "found": "Encontrada por el nombre.",
+      "example": "Por ejemplo: {value}",
+      "unused": "No se usan: {names}.",
+      "required": "Elige una columna.",
+      "check": "Revisar",
+      "gone": "La plantilla de esta lista ya no existe. Sube el archivo de nuevo con otra plantilla."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} fila está lista.",
+        "many": "{count} de filas están listas.",
+        "other": "{count} filas están listas."
+      },
+      "invalid": "Con errores: {count}.",
+      "noErrors": "Sin errores.",
+      "noDocuments": "La revisión no crea documentos.",
+      "nothing": "No hay nada que enviar: todas las filas tienen errores.",
+      "listLabel": "Filas con errores",
+      "row": "Fila {n}",
+      "value": "{field}: {value}",
+      "empty": "vacío",
+      "download": "Descargar las filas con errores",
+      "reupload": "Subir un archivo corregido",
+      "skip": "Seguir sin ellas",
+      "later": "El archivo corregido será una lista nueva. Esta queda debajo de la subida y sus filas listas aún se pueden enviar."
+    },
+    "why": {
+      "required": "Es obligatorio.",
+      "invalid_email": "No es una dirección de correo.",
+      "invalid_value": "El valor no sirve para el campo.",
+      "too_long": "Demasiado largo: como máximo 255 caracteres.",
+      "too_many_cells": "La fila tiene más celdas que columnas el archivo.",
+      "send_failed": "No se pudo enviar el documento.",
+      "invalid": "La plantilla no permite enviar este documento. Revísala en el editor."
+    },
+    "review": {
+      "file": "Archivo",
+      "documents": "Documentos",
+      "skipped": "Filas con errores que se omiten",
+      "note": "Cada persona recibe un correo con su propio enlace.",
+      "send": {
+        "one": "Enviar {count} documento",
+        "many": "Enviar {count} de documentos",
+        "other": "Enviar {count} documentos"
+      }
+    },
+    "progress": {
+      "running": "Enviados {sent} de {total}",
+      "keep": "Puedes cerrar la página, el envío continúa.",
+      "return": "Puedes volver con la dirección de esta página o desde la lista de envíos.",
+      "stop": "Detener el envío",
+      "stopTitle": "¿Detener el envío?",
+      "stopText": "Ya enviados: {count}. Las filas que aún no han salido no se enviarán.",
+      "stopConfirm": "Detener",
+      "goOn": "Continuar",
+      "done": {
+        "one": "{count} documento enviado",
+        "many": "{count} de documentos enviados",
+        "other": "{count} documentos enviados"
+      },
+      "stopped": "Envío detenido",
+      "stoppedText": "Enviados: {sent}. Sin enviar: {cancelled}. Los enviados se pueden anular uno por uno.",
+      "skipped": "Filas con errores omitidas: {count}.",
+      "failed": "No se pudieron enviar: {count}.",
+      "failedList": "Filas no enviadas",
+      "download": "Descargar result.csv",
+      "toDocuments": "A los documentos"
+    },
+    "list": {
+      "title": "Envíos anteriores",
+      "sent": "enviados {sent} de {total}",
+      "invalid": "con errores: {count}",
+      "failed": "sin enviar: {count}",
+      "noTemplate": "Plantilla eliminada",
+      "state": {
+        "draft": "Sin revisar",
+        "checked": "Sin enviar",
+        "running": "Enviando",
+        "done": "Enviado",
+        "cancelled": "Detenido"
+      }
+    }
   }
 }

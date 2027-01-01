@@ -1610,5 +1610,137 @@
     "statusNone": "Aucune échéance",
     "deadlineChanged": "L’échéance a été modifiée",
     "noDeadlineHint": "Vide : aucune échéance."
+  },
+  "batches": {
+    "title": "Envoi à une liste",
+    "stepsLabel": "Étape {n} sur 4 : {name}",
+    "steps": {
+      "file": "Fichier",
+      "columns": "Colonnes",
+      "check": "Contrôle",
+      "send": "Envoi"
+    },
+    "template": "Modèle",
+    "chooseTemplate": "Choisissez un modèle",
+    "noTemplates": "Créez d’abord un modèle.",
+    "toTemplates": "Vers les modèles",
+    "noSigners": "Le modèle n’a pas de signataires ou pas de pages. Ouvrez-le dans l’éditeur.",
+    "chooseFile": "Choisissez un CSV ou déposez-le ici",
+    "otherFile": "Choisir un autre fichier",
+    "noFile": "Choisissez un fichier CSV.",
+    "chosenFile": "Fichier choisi : {name}",
+    "limits": "Jusqu’à 1 000 lignes et 2 Mo. Nous reconnaissons le séparateur : virgule, point-virgule ou tabulation.",
+    "next": "Suivant",
+    "tooLarge": "Le fichier dépasse 2 Mo.",
+    "split": "Divisez le fichier et envoyez-le en plusieurs fois.",
+    "notFound": "Cette liste n’existe pas dans cette organisation.",
+    "encoding": {
+      "title": "Le fichier n’est pas en UTF-8",
+      "text": "Choisissez l’encodage avec lequel les noms se lisent correctement.",
+      "label": "Encodage",
+      "cyrillic": "Windows-1251, cyrillique",
+      "latin": "Windows-1252, latin",
+      "preview": "Première ligne : {text}",
+      "continue": "Continuer"
+    },
+    "errors": {
+      "csv_invalid": "Impossible de lire le fichier. Il faut un CSV avec les noms des colonnes en première ligne, au plus 1 000 lignes en dessous et 100 colonnes.",
+      "batch_state": "Cette liste a changé entre-temps."
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} ligne. Indiquez quelle colonne remplit chaque champ.",
+        "many": "{file}, {count} de lignes. Indiquez quelle colonne remplit chaque champ.",
+        "other": "{file}, {count} lignes. Indiquez quelle colonne remplit chaque champ."
+      },
+      "column": "Colonne {n}",
+      "name": "nom",
+      "email": "e-mail",
+      "phone": "téléphone",
+      "label": "{role} : {what}",
+      "choose": "Choisissez une colonne",
+      "skip": "Ne pas remplir",
+      "found": "Trouvée par son nom.",
+      "example": "Par exemple : {value}",
+      "unused": "Non utilisées : {names}.",
+      "required": "Choisissez une colonne.",
+      "check": "Contrôler",
+      "gone": "Le modèle de cette liste n’existe plus. Importez de nouveau le fichier avec un autre modèle."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} ligne est prête.",
+        "many": "{count} de lignes sont prêtes.",
+        "other": "{count} lignes sont prêtes."
+      },
+      "invalid": "Avec des erreurs : {count}.",
+      "noErrors": "Aucune erreur.",
+      "noDocuments": "Le contrôle ne crée aucun document.",
+      "nothing": "Rien à envoyer : toutes les lignes ont des erreurs.",
+      "listLabel": "Lignes avec des erreurs",
+      "row": "Ligne {n}",
+      "value": "{field} : {value}",
+      "empty": "vide",
+      "download": "Télécharger les lignes en erreur",
+      "reupload": "Importer un fichier corrigé",
+      "skip": "Continuer sans elles",
+      "later": "Le fichier corrigé devient une nouvelle liste. Celle-ci reste sous l’import et ses lignes prêtes peuvent encore être envoyées."
+    },
+    "why": {
+      "required": "C’est obligatoire.",
+      "invalid_email": "Ce n’est pas une adresse e-mail.",
+      "invalid_value": "La valeur ne convient pas au champ.",
+      "too_long": "Trop long : 255 caractères au plus.",
+      "too_many_cells": "La ligne a plus de cellules que le fichier n’a de colonnes.",
+      "send_failed": "Le document n’a pas pu être envoyé.",
+      "invalid": "Le modèle ne permet pas d’envoyer ce document. Vérifiez-le dans l’éditeur."
+    },
+    "review": {
+      "file": "Fichier",
+      "documents": "Documents",
+      "skipped": "Lignes en erreur ignorées",
+      "note": "Chacun reçoit un e-mail avec son propre lien.",
+      "send": {
+        "one": "Envoyer {count} document",
+        "many": "Envoyer {count} de documents",
+        "other": "Envoyer {count} documents"
+      }
+    },
+    "progress": {
+      "running": "Envoyés : {sent} sur {total}",
+      "keep": "Vous pouvez fermer la page, l’envoi continue.",
+      "return": "Revenez par l’adresse de cette page ou depuis la liste des envois.",
+      "stop": "Arrêter l’envoi",
+      "stopTitle": "Arrêter l’envoi ?",
+      "stopText": "Déjà envoyés : {count}. Les lignes pas encore envoyées ne partiront pas.",
+      "stopConfirm": "Arrêter",
+      "goOn": "Continuer",
+      "done": {
+        "one": "{count} document envoyé",
+        "many": "{count} de documents envoyés",
+        "other": "{count} documents envoyés"
+      },
+      "stopped": "Envoi arrêté",
+      "stoppedText": "Envoyés : {sent}. Non envoyés : {cancelled}. Les documents envoyés peuvent être annulés un par un.",
+      "skipped": "Lignes en erreur ignorées : {count}.",
+      "failed": "Envoi impossible : {count}.",
+      "failedList": "Lignes non envoyées",
+      "download": "Télécharger result.csv",
+      "toDocuments": "Vers les documents"
+    },
+    "list": {
+      "title": "Envois précédents",
+      "sent": "envoyés : {sent} sur {total}",
+      "invalid": "avec des erreurs : {count}",
+      "failed": "non envoyés : {count}",
+      "noTemplate": "Modèle supprimé",
+      "state": {
+        "draft": "Non contrôlé",
+        "checked": "Pas encore envoyé",
+        "running": "En cours d’envoi",
+        "done": "Envoyé",
+        "cancelled": "Arrêté"
+      }
+    }
   }
 }

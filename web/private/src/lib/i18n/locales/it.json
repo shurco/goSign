@@ -1610,5 +1610,137 @@
     "statusNone": "Nessuna scadenza",
     "deadlineChanged": "La scadenza è stata modificata",
     "noDeadlineHint": "Vuoto: nessuna scadenza."
+  },
+  "batches": {
+    "title": "Invio a un elenco",
+    "stepsLabel": "Passo {n} di 4: {name}",
+    "steps": {
+      "file": "File",
+      "columns": "Colonne",
+      "check": "Controllo",
+      "send": "Invio"
+    },
+    "template": "Modello",
+    "chooseTemplate": "Scegli un modello",
+    "noTemplates": "Prima crea un modello.",
+    "toTemplates": "Ai modelli",
+    "noSigners": "Il modello non ha firmatari o non ha pagine. Aprilo nell’editor.",
+    "chooseFile": "Scegli un CSV o trascinalo qui",
+    "otherFile": "Scegli un altro file",
+    "noFile": "Scegli un file CSV.",
+    "chosenFile": "File scelto: {name}",
+    "limits": "Fino a 1.000 righe e 2 MB. Riconosciamo il separatore: virgola, punto e virgola o tabulazione.",
+    "next": "Avanti",
+    "tooLarge": "Il file supera i 2 MB.",
+    "split": "Dividi il file e invialo in più parti.",
+    "notFound": "In questa organizzazione non c’è questo elenco.",
+    "encoding": {
+      "title": "Il file non è in UTF-8",
+      "text": "Scegli la codifica con cui i nomi si leggono bene.",
+      "label": "Codifica",
+      "cyrillic": "Windows-1251, cirillico",
+      "latin": "Windows-1252, latino",
+      "preview": "Prima riga: {text}",
+      "continue": "Continua"
+    },
+    "errors": {
+      "csv_invalid": "Impossibile leggere il file. Serve un CSV con i nomi delle colonne nella prima riga, al massimo 1.000 righe sotto e 100 colonne.",
+      "batch_state": "Nel frattempo questo elenco è cambiato."
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} riga. Indica quale colonna riempie ogni campo.",
+        "many": "{file}, {count} di righe. Indica quale colonna riempie ogni campo.",
+        "other": "{file}, {count} righe. Indica quale colonna riempie ogni campo."
+      },
+      "column": "Colonna {n}",
+      "name": "nome",
+      "email": "email",
+      "phone": "telefono",
+      "label": "{role}: {what}",
+      "choose": "Scegli una colonna",
+      "skip": "Non compilare",
+      "found": "Trovata dal nome.",
+      "example": "Per esempio: {value}",
+      "unused": "Non usate: {names}.",
+      "required": "Scegli una colonna.",
+      "check": "Controlla",
+      "gone": "Il modello di questo elenco non c’è più. Carica di nuovo il file con un altro modello."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} riga è pronta.",
+        "many": "{count} di righe sono pronte.",
+        "other": "{count} righe sono pronte."
+      },
+      "invalid": "Con errori: {count}.",
+      "noErrors": "Nessun errore.",
+      "noDocuments": "Il controllo non crea documenti.",
+      "nothing": "Niente da inviare: tutte le righe hanno errori.",
+      "listLabel": "Righe con errori",
+      "row": "Riga {n}",
+      "value": "{field}: {value}",
+      "empty": "vuoto",
+      "download": "Scarica le righe con errori",
+      "reupload": "Carica un file corretto",
+      "skip": "Continua senza",
+      "later": "Il file corretto diventa un nuovo elenco. Questo resta sotto il caricamento e le sue righe pronte si possono ancora inviare."
+    },
+    "why": {
+      "required": "È obbligatorio.",
+      "invalid_email": "Non è un indirizzo email.",
+      "invalid_value": "Il valore non va bene per il campo.",
+      "too_long": "Troppo lungo: al massimo 255 caratteri.",
+      "too_many_cells": "La riga ha più celle delle colonne del file.",
+      "send_failed": "Non è stato possibile inviare il documento.",
+      "invalid": "Il modello non permette di inviare questo documento. Controllalo nell’editor."
+    },
+    "review": {
+      "file": "File",
+      "documents": "Documenti",
+      "skipped": "Righe con errori saltate",
+      "note": "Ognuno riceve un’email con il proprio link.",
+      "send": {
+        "one": "Invia {count} documento",
+        "many": "Invia {count} di documenti",
+        "other": "Invia {count} documenti"
+      }
+    },
+    "progress": {
+      "running": "Inviati {sent} di {total}",
+      "keep": "Puoi chiudere la pagina, l’invio continua.",
+      "return": "Puoi tornare con l’indirizzo di questa pagina o dall’elenco degli invii.",
+      "stop": "Ferma l’invio",
+      "stopTitle": "Fermare l’invio?",
+      "stopText": "Già inviati: {count}. Le righe non ancora inviate non partiranno.",
+      "stopConfirm": "Ferma",
+      "goOn": "Continua",
+      "done": {
+        "one": "{count} documento inviato",
+        "many": "{count} di documenti inviati",
+        "other": "{count} documenti inviati"
+      },
+      "stopped": "Invio fermato",
+      "stoppedText": "Inviati: {sent}. Non inviati: {cancelled}. I documenti inviati si possono annullare uno per uno.",
+      "skipped": "Righe con errori saltate: {count}.",
+      "failed": "Non inviati per errore: {count}.",
+      "failedList": "Righe non inviate",
+      "download": "Scarica result.csv",
+      "toDocuments": "Ai documenti"
+    },
+    "list": {
+      "title": "Invii precedenti",
+      "sent": "inviati {sent} di {total}",
+      "invalid": "con errori: {count}",
+      "failed": "non inviati: {count}",
+      "noTemplate": "Modello eliminato",
+      "state": {
+        "draft": "Non controllato",
+        "checked": "Non ancora inviato",
+        "running": "Invio in corso",
+        "done": "Inviato",
+        "cancelled": "Fermato"
+      }
+    }
   }
 }
