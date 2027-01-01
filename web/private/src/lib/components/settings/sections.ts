@@ -35,7 +35,8 @@ export function sections({ organization, server_admin }: Profile): SectionList[]
         ready("emails"),
         ready("documents"),
         ready("webhooks"),
-        ready("api-keys")
+        ready("api-keys"),
+        ready("embed")
       ]
     });
   }

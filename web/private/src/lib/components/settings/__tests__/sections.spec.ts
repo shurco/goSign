@@ -12,7 +12,7 @@ const ids = (role: string, serverAdmin = false) =>
   sections(user(role, serverAdmin)).map(({ group, items }) => [group, items.map((item) => item.id)]);
 
 const account = ["account", ["profile", "security"]];
-const org = ["org", ["team", "brand", "emails", "documents", "webhooks", "api-keys"]];
+const org = ["org", ["team", "brand", "emails", "documents", "webhooks", "api-keys", "embed"]];
 const server = ["server", ["smtp", "sms", "storage", "geolocation"]];
 
 describe("sections", () => {

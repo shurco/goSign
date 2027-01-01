@@ -308,6 +308,7 @@
       "documents": "Documents",
       "webhooks": "Webhooks",
       "api-keys": "API keys",
+      "embed": "Embedding",
       "smtp": "Mail, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Storage",
@@ -750,6 +751,33 @@
     "you": "You",
     "textWhite": "The text turned white: it reads on this colour.",
     "textDark": "The text stayed dark: it reads on this colour."
+  },
+  "embed": {
+    "intro": "The signing page can be shown inside your own site, but only on the addresses of this list. Every page above the frame has to be on it.",
+    "forbiddenTitle": "Embedding is not allowed",
+    "forbiddenText": "The list has no address, so no site can show the signing page.",
+    "listLabel": "Allowed addresses",
+    "field": "Site address",
+    "hint": "Scheme, host and port. https is required, only localhost works without it. A mask is only like https://*.example.com, and it does not include example.com itself.",
+    "add": "Add",
+    "removed": "Address removed",
+    "empty": "Enter an address.",
+    "tooMany": "No more than {count} addresses.",
+    "codeTitle": "Code for the site",
+    "token": "Put the token of the signer in place of TOKEN: it is at the end of their signing_url. Signers with delivery: \"link\" get such a link.",
+    "events": "Events: {events}. They carry no values of fields.",
+    "forged": "An event in the browser can be faked. Confirm a signature with a webhook or a request to the API.",
+    "status": {
+      "one": "{count} address",
+      "other": "{count} addresses"
+    },
+    "statusNone": "Not allowed",
+    "refused": {
+      "mask": "Name a definite address. A mask is only like https://*.example.com.",
+      "https": "https is required. Only localhost works without it.",
+      "path": "Remove the path: only the scheme, the host and the port are needed.",
+      "address": "This is not a site address. Start with https://."
+    }
   },
   "serverPrefs": {
     "smtp": {

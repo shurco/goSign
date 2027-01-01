@@ -308,6 +308,7 @@
       "documents": "Dokumente",
       "webhooks": "Webhooks",
       "api-keys": "API-Schlüssel",
+      "embed": "Einbettung",
       "smtp": "E-Mail-Versand, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Speicher",
@@ -750,6 +751,33 @@
     "you": "Sie",
     "textWhite": "Der Text ist weiß: So ist er auf dieser Farbe lesbar.",
     "textDark": "Der Text ist dunkel: So ist er auf dieser Farbe lesbar."
+  },
+  "embed": {
+    "intro": "Die Unterschriftsseite kann in Ihrer eigenen Website angezeigt werden, aber nur unter den Adressen dieser Liste. Jede Seite über dem Frame muss darin stehen.",
+    "forbiddenTitle": "Einbettung ist nicht erlaubt",
+    "forbiddenText": "Die Liste enthält keine Adresse, daher kann keine Website die Unterschriftsseite anzeigen.",
+    "listLabel": "Erlaubte Adressen",
+    "field": "Adresse der Website",
+    "hint": "Schema, Host und Port. https ist erforderlich, nur localhost geht ohne. Eine Maske hat nur die Form https://*.example.com und umfasst example.com selbst nicht.",
+    "add": "Hinzufügen",
+    "removed": "Adresse entfernt",
+    "empty": "Geben Sie eine Adresse ein.",
+    "tooMany": "Höchstens {count} Adressen.",
+    "codeTitle": "Code für die Website",
+    "token": "Setzen Sie an die Stelle von TOKEN den Token des Unterzeichners: Er steht am Ende seiner signing_url. Unterzeichner mit delivery: \"link\" erhalten einen solchen Link.",
+    "events": "Ereignisse: {events}. Sie enthalten keine Feldwerte.",
+    "forged": "Ein Ereignis im Browser kann gefälscht werden. Bestätigen Sie eine Unterschrift mit einem Webhook oder einer Anfrage an die API.",
+    "status": {
+      "one": "{count} Adresse",
+      "other": "{count} Adressen"
+    },
+    "statusNone": "Nicht erlaubt",
+    "refused": {
+      "mask": "Nennen Sie eine bestimmte Adresse. Eine Maske hat nur die Form https://*.example.com.",
+      "https": "https ist erforderlich. Nur localhost geht ohne.",
+      "path": "Entfernen Sie den Pfad: Nur Schema, Host und Port sind nötig.",
+      "address": "Das ist keine Website-Adresse. Beginnen Sie mit https://."
+    }
   },
   "serverPrefs": {
     "smtp": {
