@@ -21,8 +21,9 @@ export function requiresAuth(url: string): boolean {
   }
 
   const rest = url.slice(API_BASE_URL.length);
-  // Everybody with the link sees an invitation, but only a signed-in person accepts it.
-  if (rest === "/invitations/accept") {
+  // Everybody with the link sees an invitation, but only a signed-in person accepts it. Likewise the
+  // code of 2FA is part of signing in, and the rest of /auth/2fa is the own account.
+  if (rest === "/invitations/accept" || (rest.startsWith("/auth/2fa/") && rest !== "/auth/2fa/challenge")) {
     return true;
   }
   return !PUBLIC_PREFIXES.some((prefix) => rest.startsWith(prefix));

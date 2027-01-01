@@ -33,7 +33,8 @@ var noOrganization = map[string][]string{
 		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
 		"UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
 		"UserQueries.RequestEmailChange", "UserQueries.RenewEmailChangeToken", "UserQueries.UndoEmailChangeToken", "UserQueries.ChangeEmail",
-		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA",
+		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA", "UserQueries.UseOTPStep",
+		"UserQueries.ReplaceRecoveryCodes", "UserQueries.UseRecoveryCode", "UserQueries.ResetTwoFactor",
 	},
 	"a session belongs to a user, who belongs to no organization": {
 		"SessionQueries.CreateSession", "SessionQueries.RotateSession", "SessionQueries.SessionOfUsedToken",

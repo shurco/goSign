@@ -104,6 +104,9 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
+	if err := webutil.CheckNewPassword(req.NewPassword); err != nil {
+		return err
+	}
 
 	principal := authz.From(c)
 	user, err := h.userWithPassword(c, req.CurrentPassword)

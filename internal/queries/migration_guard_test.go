@@ -19,6 +19,8 @@ const (
 	beforeContent        = 20261230000007
 	brandColumns         = 20270101000013
 	beforeBrandColumns   = 20270101000012
+	twoFactor            = 20270101000015
+	beforeTwoFactor      = 20270101000014
 
 	emptyDatabase = "To keep it, restore the backup and run the old version. To go on, start with an empty database."
 )
@@ -69,6 +71,9 @@ var guards = []struct {
 	{"custom domains", brandColumns, beforeBrandColumns, `
 		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
 		INSERT INTO custom_domain (organization_id, domain) SELECT id, 'sign.example.com' FROM org`, "custom_domain", 1, emptyDatabase},
+	{"2FA of the old format", twoFactor, beforeTwoFactor, `
+		INSERT INTO "user" (first_name, last_name, email, password, otp_secret, otp_enabled)
+		VALUES ('a', 'b', 'a@example.com', 'c', '{"secret": "x"}', true), ('a', 'b', 'b@example.com', 'c', '{}', false)`, `"user"`, 1, emptyDatabase},
 }
 
 // The migration stops, says why and leaves everything as it was. Without these rows it goes up, down

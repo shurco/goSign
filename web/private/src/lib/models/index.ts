@@ -130,7 +130,6 @@ export interface APIKey {
 export interface SignIn {
   email: string;
   password: string;
-  code?: string; // 2FA code if enabled
 }
 /**
  * SignUp represents user registration request
@@ -179,22 +178,24 @@ export interface EmailLink {
   token: string;
 }
 /**
- * Enable2FA represents 2FA enable request
+ * SetupTwoFactor asks for a new secret for an authenticator app.
  */
-export interface Enable2FA {
+export interface SetupTwoFactor {
   password: string;
 }
 /**
- * Verify2FA represents 2FA verification request
+ * TwoFactorProof is both factors: turning 2FA on or off and new recovery codes need them. The code is
+ * one of the app; a recovery code also does, except for turning 2FA on.
  */
-export interface Verify2FA {
+export interface TwoFactorProof {
+  password: string;
   code: string;
 }
 /**
- * Disable2FA represents 2FA disable request
+ * TwoFactorChallenge is the second step of a sign-in. The code is one of the app or a recovery code.
  */
-export interface Disable2FA {
-  password: string;
+export interface TwoFactorChallenge {
+  challenge: string;
   code: string;
 }
 /**
@@ -203,6 +204,12 @@ export interface Disable2FA {
 export interface TwoFactorSetupResponse {
   secret: string;
   qr_code: string; // Base64 encoded QR code image
+}
+/**
+ * RecoveryCodes are shown once: the database keeps only their hashes.
+ */
+export interface RecoveryCodes {
+  recovery_codes: string[];
 }
 /**
  * OAuthCallback represents OAuth callback data
@@ -590,6 +597,7 @@ export interface ProfileUser {
   last_name: string;
   email: string;
   locale: string; // empty until the user chooses one
+  two_factor: boolean; // a code is asked at sign-in
 }
 /**
  * ProfileOrganization is the organization the user works in now

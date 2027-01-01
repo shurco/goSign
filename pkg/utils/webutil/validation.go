@@ -7,6 +7,8 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v3"
+
+	"github.com/shurco/gosign/pkg/security/password"
 )
 
 var validate *validator.Validate
@@ -87,4 +89,13 @@ func formatError(err validator.FieldError) string {
 	default:
 		return field + " is invalid"
 	}
+}
+
+// CheckNewPassword refuses a password that everybody tries first. The length is a validate tag of
+// the request.
+func CheckNewPassword(p string) error {
+	if password.IsCommon(p) {
+		return NewError(fiber.StatusBadRequest, CodePasswordTooCommon, "This password is too common. Choose another one")
+	}
+	return nil
 }

@@ -20,7 +20,10 @@ func main() {
 			fmt.Printf("gosign-server %s (%s) from %s\n", version, gitCommit, buildDate)
 			return
 		case "make-admin":
-			makeAdmin(os.Args[2:])
+			runForUser("make-admin", os.Args[2:], server.MakeAdmin, "is now an admin. If the web app is open, reload the page")
+			return
+		case "reset-2fa":
+			runForUser("reset-2fa", os.Args[2:], server.ResetTwoFactor, "signs in with the password only now. All sessions of the user have ended")
 			return
 		}
 	}
@@ -30,15 +33,15 @@ func main() {
 	}
 }
 
-// makeAdmin runs `make-admin <email>`: exit code 2 on wrong usage, 1 on failure.
-func makeAdmin(args []string) {
+// runForUser runs `<command> <email>`: exit code 2 on wrong usage, 1 on failure.
+func runForUser(command string, args []string, run func(email string) error, done string) {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: gosign-server make-admin <email>")
+		fmt.Fprintf(os.Stderr, "usage: gosign-server %s <email>\n", command)
 		os.Exit(2)
 	}
-	if err := server.MakeAdmin(args[0]); err != nil {
-		fmt.Fprintf(os.Stderr, "make-admin: %v\n", err)
+	if err := run(args[0]); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", command, err)
 		os.Exit(1)
 	}
-	fmt.Printf("%s is now an admin. If the web app is open, reload the page\n", args[0])
+	fmt.Printf("%s %s\n", args[0], done)
 }

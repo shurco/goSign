@@ -7,6 +7,7 @@
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
   import { toast } from "@/ui/toast.svelte";
+  import TwoFactor from "./TwoFactor.svelte";
 
   const form = createForm({
     current_password: required("account.passwordRequired"),
@@ -19,6 +20,8 @@
   let problem = $state("");
   /** Who has signed up with Google or GitHub has no password to change */
   let noPassword = $state(false);
+  /** Recovery codes are on the screen: they are shown once */
+  let codesShown = $state(false);
 
   async function submit(event: SubmitEvent): Promise<void> {
     if (!(await form.submit(event)) || busy) {
@@ -49,9 +52,11 @@
 </script>
 
 <!-- A password manager fills the current password by itself: that is not input -->
-<LeaveGuard dirty={!!(form.values.new_password || form.values.repeat)} />
+<LeaveGuard dirty={codesShown || !!(form.values.new_password || form.values.repeat)} />
 
-<!-- 3B adds the code at sign-in above the password and the list of sessions below it -->
+<TwoFactor bind:codesShown />
+
+<!-- 3B-8 adds the list of sessions below the password -->
 <section>
   <h2>{t("auth.password")}</h2>
   <form novalidate onsubmit={submit}>

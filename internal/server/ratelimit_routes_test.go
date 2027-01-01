@@ -22,6 +22,7 @@ func TestRateLimit_Routes(t *testing.T) {
 	}{
 		{"signup:" + client, 20, []string{"POST /v1/auth/signup"}},
 		{"signin:" + client, 20, []string{"POST /v1/auth/signin"}},
+		{"challenge:" + client, 20, []string{"POST /v1/auth/2fa/challenge"}},
 		{"refresh:" + client, 20, []string{"POST /v1/auth/refresh"}},
 		{"link:" + client, 20, []string{"POST /v1/auth/verify-email", "POST /v1/auth/change-email", "POST /v1/auth/password/reset"}},
 		{"forgot:" + client, 30, []string{"POST /v1/auth/password/forgot"}},
@@ -31,7 +32,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		{"signer:" + client, 60, []string{"GET /v1/sign/x", "GET /embed/x"}},
 		{"invitation:" + client, 60, []string{"POST /v1/invitations/preview"}},
 		{"own_secret:" + user, 10, []string{
-			"POST /v1/auth/2fa/enable", "POST /v1/auth/2fa/verify", "POST /v1/auth/2fa/disable",
+			"POST /v1/auth/2fa/setup", "POST /v1/auth/2fa/enable", "POST /v1/auth/2fa/disable", "POST /v1/auth/2fa/recovery-codes",
 			"POST /v1/users/me/password", "POST /v1/users/me/email",
 		}},
 		{"write:/settings:" + user, 10, []string{"POST /v1/settings/webhooks", "DELETE /v1/settings/api/x", "PUT /v1/settings/branding"}},

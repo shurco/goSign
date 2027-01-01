@@ -25,7 +25,8 @@ type ProfileUser struct {
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
 	Email     string `json:"email"`
-	Locale    string `json:"locale"` // empty until the user chooses one
+	Locale    string `json:"locale"`     // empty until the user chooses one
+	TwoFactor bool   `json:"two_factor"` // a code is asked at sign-in
 }
 
 // ProfileOrganization is the organization the user works in now

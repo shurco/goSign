@@ -70,7 +70,7 @@ async function fetchFile(path: string, type = "application/pdf"): Promise<Blob |
 }
 
 /** Saves a file under a name. */
-function save(blob: Blob, name: string): void {
+export function save(blob: Blob, name: string): void {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;

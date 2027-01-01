@@ -73,11 +73,16 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Whoever sits at an open session must not guess the password or the code of its user.
 	ownSecret := middleware.RateLimit("own_secret", 10, 15*time.Minute, middleware.PrincipalKey)
 
-	// Two-factor authentication (protected routes)
+	// The second step of a sign-in: the challenge from the password is the proof. It comes before the
+	// group, whose middleware would ask for a sign-in.
+	auth.Post("/2fa/challenge", middleware.SameOrigin, perClient("challenge", 20, time.Minute), public.TwoFactorChallenge)
+
+	// Two-factor authentication of the own account (protected routes)
 	twoFactor := auth.Group("/2fa", middleware.Protected(), authz.Require(authz.ProfileManage), ownSecret)
+	twoFactor.Post("/setup", public.SetupTwoFactor)
 	twoFactor.Post("/enable", public.Enable2FA)
-	twoFactor.Post("/verify", public.Verify2FA)
 	twoFactor.Post("/disable", public.Disable2FA)
+	twoFactor.Post("/recovery-codes", public.NewRecoveryCodes)
 
 	// OAuth routes. A callback needs the state of a start, so the starts limit both.
 	oauth := auth.Group("/oauth")

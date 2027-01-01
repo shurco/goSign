@@ -125,7 +125,7 @@ func (q *UserQueries) ChangeEmail(ctx context.Context, token string, inTx func(t
 				UPDATE email_verification_token SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL
 			)
 			UPDATE "user"
-			SET email = $2, email_verified = true, email_verified_at = NOW(), updated_at = NOW()
+			SET email = `+lowerEmail("$2")+`, email_verified = true, email_verified_at = NOW(), updated_at = NOW()
 			WHERE id = $1
 		`, before.ID, newEmail)
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {

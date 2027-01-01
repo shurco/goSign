@@ -25,9 +25,18 @@
     { email, password: required("account.passwordRequired") },
     { email: handed?.email ?? openInvitation()?.email, password: handed?.password }
   );
+  /** The second step takes a recovery code in place of one from the app */
+  let recovery = $state(false);
   const second = createForm({
-    code: (value) => (/^\d{6}$/.test(value.replace(/\s/g, "")) ? "" : "account.codeInvalid")
+    code: (value) => {
+      if (recovery) {
+        return value.replace(/[\s-]/g, "").length === 10 ? "" : "twoFactor.recoveryInvalid";
+      }
+      return /^\d{6}$/.test(value.replace(/\s/g, "")) ? "" : "account.codeInvalid";
+    }
   });
+  /** What the server has given for the right password, to send with the code */
+  let challenge = "";
 
   let view = $state<View>("form");
   let busy = $state(false);
@@ -41,16 +50,18 @@
     busy = true;
     problem = "";
     try {
-      const { data } = await apiPost("/auth/signin", {
-        email: credentials.values.email,
-        password: credentials.values.password,
-        code: second.values.code.replace(/\s/g, "") || undefined
-      });
+      const { data } =
+        view === "code"
+          ? await apiPost("/auth/2fa/challenge", { challenge, code: second.values.code.replace(/\s/g, "") })
+          : await apiPost("/auth/signin", {
+              email: credentials.values.email,
+              password: credentials.values.password
+            });
 
-      if (data?.requires_2fa) {
+      if (data?.two_factor) {
+        challenge = data.challenge;
         view = "code";
-        await tick();
-        codeForm?.querySelector("input")?.focus();
+        await focusCode();
         return;
       }
 
@@ -67,13 +78,28 @@
         view = !sent || (view === "form" && !handed) ? "unverified" : "sent";
         return;
       }
-      problem = authErrorText(error);
-      if (error instanceof ApiError && error.code === "invalid_2fa_code") {
+      const code = error instanceof ApiError ? error.code : undefined;
+      if (code === "sign_in_expired") {
+        backToForm(); // the password has to be given again
+      } else if (code === "invalid_2fa_code") {
         second.clear("code");
       }
+      problem = authErrorText(error);
     } finally {
       busy = false;
     }
+  }
+
+  async function focusCode(): Promise<void> {
+    await tick();
+    codeForm?.querySelector("input")?.focus();
+  }
+
+  async function switchCode(): Promise<void> {
+    recovery = !recovery;
+    second.clear("code");
+    problem = "";
+    await focusCode();
   }
 
   async function submit(form: typeof credentials | typeof second, event: SubmitEvent): Promise<void> {
@@ -93,6 +119,7 @@
   function backToForm(): void {
     credentials.clear("password");
     second.clear("code");
+    recovery = false;
     problem = "";
     note = "";
     view = "form";
@@ -114,7 +141,7 @@
   const lead = $derived(
     {
       form: undefined,
-      code: t("account.codeText"),
+      code: t(recovery ? "twoFactor.recoveryText" : "account.codeText"),
       unverified: t(sent ? "account.unverifiedText" : "account.notSentText", { email: credentials.values.email }),
       sent: t("account.checkText", { email: credentials.values.email })
     }[view]
@@ -176,10 +203,10 @@
     <div bind:this={codeForm}>
       <AuthForm onsubmit={(event) => submit(second, event)} action={t("auth.signin")} {busy}>
         <Field
-          label={t("account.codeLabel")}
+          label={t(recovery ? "twoFactor.recoveryLabel" : "account.codeLabel")}
           name="code"
-          autocomplete="one-time-code"
-          inputmode="numeric"
+          autocomplete={recovery ? "off" : "one-time-code"}
+          inputmode={recovery ? "text" : "numeric"}
           spellcheck={false}
           ink={second.good("code")}
           error={second.error("code")}
@@ -195,6 +222,7 @@
       <Button kind="small" href="/auth/password/forgot">{t("auth.forgotPassword")}</Button>
       <!-- The button of sign-in with OIDC belongs here, once the server offers it. -->
     {:else if view === "code"}
+      <Button kind="small" onclick={switchCode}>{t(recovery ? "twoFactor.useApp" : "twoFactor.useRecovery")}</Button>
       <Button kind="small" onclick={backToForm}>{t("account.otherAccount")}</Button>
     {:else if view === "unverified"}
       <Button {busy} onclick={resend}>{t("account.sendNewLink")}</Button>
