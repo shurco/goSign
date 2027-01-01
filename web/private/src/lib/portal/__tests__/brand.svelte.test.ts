@@ -22,7 +22,8 @@ function serve(brand?: object): void {
   vi.stubGlobal("fetch", (url: string) => {
     requests.push(url);
     if (url.endsWith("/logo")) {
-      return Promise.resolve(new Response(new Blob(["png"], { type: "image/png" })));
+      // A Blob of jsdom is not a body for the Response of Node, which would turn it into text
+      return Promise.resolve(new Response("png", { headers: { "Content-Type": "image/png" } }));
     }
     return Promise.resolve(new Response(JSON.stringify({ success: true, data: { ...data, brand } })));
   });
