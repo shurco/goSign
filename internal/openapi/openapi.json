@@ -230,6 +230,10 @@
           "created_at": {
             "type": "string"
           },
+          "disabled_reason": {
+            "description": "\"gone\" or \"failing\" if the server has switched it off",
+            "type": "string"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -1350,6 +1354,10 @@
       "models.Webhook": {
         "properties": {
           "created_at": {
+            "type": "string"
+          },
+          "disabled_reason": {
+            "description": "\"gone\" or \"failing\" if the server has switched it off",
             "type": "string"
           },
           "enabled": {
