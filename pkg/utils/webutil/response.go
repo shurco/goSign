@@ -82,6 +82,16 @@ func NewRetryError(wait time.Duration, code, message string) error {
 	return &codedError{fiberErr: fiber.NewError(fiber.StatusTooManyRequests, message), code: code, retryAfter: wait}
 }
 
+// Conflict is the refusal err as a 409 with data, with the same code and message. An error without a code
+// stays as it is.
+func Conflict(err error, data any) error {
+	coded, ok := errors.AsType[*codedError](err)
+	if !ok {
+		return err
+	}
+	return NewErrorData(fiber.StatusConflict, coded.code, coded.fiberErr.Message, data)
+}
+
 // retryAfter makes every 429 say when to try again. A handler that knows better has set the header.
 func retryAfter(c fiber.Ctx, err error) {
 	fiberErr, ok := errors.AsType[*fiber.Error](err)

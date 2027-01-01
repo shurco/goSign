@@ -38,6 +38,14 @@
             "maxLength": 100,
             "type": "string"
           },
+          "files": {
+            "description": "Files give the template its pages. Without them it has none.",
+            "items": {
+              "$ref": "#/components/schemas/api.requestFile"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
           "name": {
             "maxLength": 255,
             "type": "string"
@@ -193,6 +201,7 @@
             "type": "string"
           },
           "external_id": {
+            "description": "What a program keeps with its document. metadata replaces what was there.",
             "type": "string"
           },
           "fields": {
@@ -226,8 +235,7 @@
             "type": "string"
           },
           "metadata": {
-            "additionalProperties": {},
-            "type": "object"
+            "$ref": "#/components/schemas/signing.Metadata"
           },
           "name": {
             "description": "another name of title",
@@ -408,6 +416,7 @@
             "type": "string"
           },
           "template_id": {
+            "description": "null for a document with its own form",
             "type": "string"
           },
           "timezone": {
@@ -436,6 +445,10 @@
           "expires_at": {
             "type": "string"
           },
+          "external_id": {
+            "description": "What a program keeps with its document. metadata replaces what was there.",
+            "type": "string"
+          },
           "form": {
             "$ref": "#/components/schemas/docform.Form",
             "description": "instead of a template"
@@ -445,6 +458,9 @@
           },
           "message": {
             "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/signing.Metadata"
           },
           "reminder_days": {
             "description": "ReminderDays are the days after an invitation for a reminder, [] for none.",
@@ -1630,11 +1646,42 @@
           "expires_at": {
             "type": "string"
           },
+          "external_id": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
           "last_event": {
             "$ref": "#/components/schemas/queries.LastEvent"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "reminder_days": {
+            "description": "ReminderDays are the days after an invitation for an automatic reminder, empty for none.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "sealed": {
+            "description": "the finished file is there",
+            "type": "boolean"
+          },
+          "sent_at": {
+            "type": "string"
           },
           "signers": {
             "description": "in the order of signing",
@@ -1653,19 +1700,59 @@
           },
           "title": {
             "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
           }
         },
         "type": "object"
       },
       "queries.DocumentSigner": {
         "properties": {
+          "decline_reason": {
+            "type": "string"
+          },
+          "declined_at": {
+            "type": "string"
+          },
+          "delivery": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
           "id": {
+            "type": "string"
+          },
+          "invited_at": {
+            "type": "string"
+          },
+          "ip": {
+            "description": "of the last thing they did, with the place",
             "type": "string"
           },
           "is_me": {
             "type": "boolean"
           },
+          "location": {
+            "type": "string"
+          },
           "name": {
+            "type": "string"
+          },
+          "opened_at": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "role_id": {
+            "type": "string"
+          },
+          "signed_at": {
             "type": "string"
           },
           "state": {
@@ -1762,6 +1849,10 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "signing.Metadata": {
+        "additionalProperties": {},
         "type": "object"
       },
       "signing.SignerInput": {
@@ -1887,7 +1978,7 @@
   "paths": {
     "/v1/documents": {
       "get": {
-        "description": "Returns the documents of the organization, the newest first, each with its last event and its signers. counts is about all documents of the organization and does not follow q. next_cursor is empty at the end of the list.",
+        "description": "Returns the documents of the organization, the newest first, each with its last event and its signers. A document has the same fields as in GET /v1/documents/{id}, without form and timezone. The filters narrow each other. counts is about all documents of the organization and follows none of them. next_cursor is empty at the end of the list.",
         "parameters": [
           {
             "description": "mine: it is the turn of the user, by the confirmed email address. others: it is the turn of somebody else. draft. archive: completed, declined, expired or voided. All documents without it",
@@ -1901,6 +1992,38 @@
             "description": "Part of the title, or of the name or the email address of a signer",
             "in": "query",
             "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "draft, sent, completed, declined, expired or voided",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The whole external_id of a document",
+            "in": "query",
+            "name": "external_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Documents made from this template",
+            "in": "query",
+            "name": "template_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Documents made after this time, as 2027-01-31T15:04:05Z (RFC 3339)",
+            "in": "query",
+            "name": "created_after",
             "schema": {
               "type": "string"
             }
@@ -2139,7 +2262,7 @@
         ]
       },
       "patch": {
-        "description": "What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent takes only expires_at, which must be in the future, and reminder_days: its signatures stay.",
+        "description": "What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent takes only expires_at, which must be in the future, reminder_days, external_id and metadata: its signatures stay. metadata replaces the old object.",
         "parameters": [
           {
             "description": "Document ID",
@@ -2604,7 +2727,7 @@
     },
     "/v1/documents/{id}/send": {
       "post": {
-        "description": "Copies the form, so that later changes of the template do not matter, and invites the first signers.",
+        "description": "Copies the form, so that later changes of the template do not matter, and invites the first signers. A document that is not a draft any more answers 409 with its state in data.status, and nothing is sent again.",
         "parameters": [
           {
             "description": "Document ID",
@@ -2660,7 +2783,7 @@
                 }
               }
             },
-            "description": "Conflict"
+            "description": "already_sent, completed, declined, expired or voided, with data.status. draft_changed"
           },
           "422": {
             "content": {
@@ -2965,7 +3088,7 @@
     },
     "/v1/documents/{id}/void": {
       "post": {
-        "description": "Nobody can sign it any more. A document that was sent needs a reason, a draft does not.",
+        "description": "Nobody can sign it any more. A document that was sent needs a reason, a draft does not. A document that is finished, withdrawn or expired answers 409 with its state in data.status.",
         "parameters": [
           {
             "description": "Document ID",
@@ -3043,17 +3166,7 @@
                 }
               }
             },
-            "description": "Conflict"
-          },
-          "410": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Gone"
+            "description": "completed, declined, expired or voided, with data.status"
           }
         },
         "summary": "Withdraw a document",
@@ -3804,7 +3917,7 @@
         ]
       },
       "post": {
-        "description": "Creates a template without pages. Pages come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
+        "description": "Creates a template. With PDF files (files[].content_base64, or multipart with parts file and the JSON in data) it has their pages, in the order of the files, and 422 with a code pdf_* if a file cannot be used. Without files it has no pages: they come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3812,6 +3925,11 @@
                 "$ref": "#/components/schemas/api.CreateTemplateRequest",
                 "description": "Create template request",
                 "summary": "body"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object"
               }
             }
           },
@@ -3842,7 +3960,7 @@
                 }
               }
             },
-            "description": "Created"
+            "description": "with warnings: links_removed, fonts_not_embedded"
           },
           "400": {
             "content": {
@@ -3853,6 +3971,36 @@
               }
             },
             "description": "Bad Request"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request without its files is larger than 4 MB"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "pdf_*: a file cannot be used"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
           }
         },
         "summary": "Create template",

@@ -52,13 +52,20 @@ type CreateInput struct {
 	// its own, so a later change of the template does not matter to it.
 	Values map[string]any
 
-	// What follows stays as it is when a draft changes.
+	// What a program keeps with its document.
 	ExternalID string         `validate:"max=255"`
 	Metadata   map[string]any // at most maxMetadata bytes of JSON
 }
 
 // maxMetadata is the longest metadata of a document in bytes of JSON.
 const maxMetadata = 16 << 10
+
+func checkMetadata(metadata map[string]any) error {
+	if data, err := json.Marshal(metadata); err != nil || len(data) > maxMetadata {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("metadata is larger than %d KB", maxMetadata>>10))
+	}
+	return nil
+}
 
 // Create makes a draft, or a sent document with in.Send. If the organization already has a
 // document with in.ID, it returns that one and changes nothing.
@@ -194,8 +201,8 @@ func (s *Service) newDraft(ctx context.Context, orgID string, in CreateInput) (*
 	if err != nil {
 		return fail(err)
 	}
-	if data, err := json.Marshal(in.Metadata); err != nil || len(data) > maxMetadata {
-		return fail(fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("metadata is larger than %d KB", maxMetadata>>10)))
+	if err := checkMetadata(in.Metadata); err != nil {
+		return fail(err)
 	}
 	days, err := checkReminderDays(in.ReminderDays)
 	if err != nil {

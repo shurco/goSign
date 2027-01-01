@@ -36,9 +36,10 @@ func updateDraft(ctx context.Context, tx pgx.Tx, d *Document) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE document SET template_id = NULLIF($3, '')::uuid, title = $4, message = $5,
 			locale = coalesce(NULLIF($6, ''), organization.locale), snapshot = $7, expires_at = $8,
-			reminder_days = $9
+			reminder_days = $9, external_id = $10, metadata = $11
 		FROM organization WHERE document.id = $1 AND organization.id = document.organization_id AND organization.id = $2
-	`, d.ID, d.OrganizationID, d.TemplateID, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, d.ReminderDays)
+	`, d.ID, d.OrganizationID, d.TemplateID, d.Title, d.Message, d.Locale, d.Form, d.ExpiresAt, d.ReminderDays,
+		d.ExternalID, d.Metadata)
 	if err != nil {
 		return err
 	}
@@ -66,7 +67,9 @@ func markSent(ctx context.Context, tx pgx.Tx, docID string, snapshot, hash []byt
 }
 
 func updateTerms(ctx context.Context, tx pgx.Tx, d *Document) error {
-	_, err := tx.Exec(ctx, `UPDATE document SET expires_at = $2, reminder_days = $3 WHERE id = $1`, d.ID, d.ExpiresAt, d.ReminderDays)
+	_, err := tx.Exec(ctx, `
+		UPDATE document SET expires_at = $2, reminder_days = $3, external_id = $4, metadata = $5 WHERE id = $1
+	`, d.ID, d.ExpiresAt, d.ReminderDays, d.ExternalID, d.Metadata)
 	return err
 }
 
