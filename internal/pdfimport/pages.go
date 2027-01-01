@@ -118,6 +118,9 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album, c *c
 			return document{}, err
 		}
 	}
+	if err := i.checkValues(ctx, data, info, fields); err != nil {
+		return document{}, err
+	}
 	c.addForm(fields)
 	var find page.Finder // reads the tags while the pages are made
 	if c.options.Tags {

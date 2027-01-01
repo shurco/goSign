@@ -21,7 +21,8 @@ type Info struct {
 }
 
 // Inspect reads the file without changing it. An encrypted file is not an error here, every other refusal is.
-func Inspect(ctx context.Context, e *engine.Engine, data []byte) (Info, error) {
+// kept are the widgets whose value is taken over, see engine.Doc.Facts.
+func Inspect(ctx context.Context, e *engine.Engine, data []byte, kept ...engine.Annot) (Info, error) {
 	var info Info
 	err := e.Do(ctx, data, func(d *engine.Doc) (err error) {
 		for page := range d.Pages() {
@@ -31,7 +32,7 @@ func Inspect(ctx context.Context, e *engine.Engine, data []byte) (Info, error) {
 			}
 			info.Pages = append(info.Pages, size)
 		}
-		info.Facts, err = d.Facts()
+		info.Facts, err = d.Facts(kept...)
 		return err
 	})
 	if errors.Is(err, engine.ErrEncrypted) {

@@ -3,6 +3,7 @@ package pdfimport
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/shurco/gosign/internal/docform"
@@ -123,5 +124,30 @@ func TestImport_TooManyFields(t *testing.T) {
 	}
 	if !slices.Contains(report.Warnings, warningFields) {
 		t.Errorf("warnings = %v", report.Warnings)
+	}
+}
+
+// LibreOffice writes empty appearances and leaves the drawing of the values to the viewer. A value that a field
+// of the template takes over is not lost; one that stays a part of the page is.
+func TestImport_FieldsWithoutAppearance(t *testing.T) {
+	blank := func(entries string) []byte {
+		return testpdf.Form(testpdf.Field{Entries: entries, Appearance: "/Tx BMC EMC"}).Build()
+	}
+	b := newBench(t)
+
+	content := b.create(blank("/FT /Tx /T (name) /V (Ann)")).Content
+	if len(content.Fields) != 1 || content.Fields[0].Default != "Ann" {
+		t.Fatalf("fields = %+v, want one with the value", content.Fields)
+	}
+
+	for name, data := range map[string][]byte{
+		"read-only":                   blank("/FT /Tx /T (name) /Ff 1 /V (Ann)"),
+		"a text that is no choice":    blank("/FT /Ch /Ff 393216 /Opt [(a)] /T (name) /V (own)"),
+		"a value too long for fields": blank("/FT /Tx /T (name) /V (" + strings.Repeat("a", maxValue+1) + ")"),
+	} {
+		_, err := b.importer.Create(t.Context(), org, newTemplate(), upload(data))
+		if status, code, _ := answerOf(t, err); status != 422 || code != "pdf_value_without_appearance" {
+			t.Errorf("%s: %d %q (%v)", name, status, code, err)
+		}
 	}
 }

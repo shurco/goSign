@@ -44,13 +44,20 @@ func check(info page.Info) error {
 		return errXFA
 	case info.HiddenLayers:
 		return errHiddenLayers
-	case info.LostValue != "":
-		return webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodePDFValueWithoutAppearance,
-			"A field of the form has a value that the file does not show", map[string]any{"field": info.LostValue})
 	case len(info.Pages) > files.MaxPages:
 		return errTooManyPages
 	}
 	return nil
+}
+
+// lostValue refuses a file with a value that it does not show and that no field takes over: the pages would
+// lose it without anybody noticing.
+func lostValue(name string) error {
+	if name == "" {
+		return nil
+	}
+	return webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodePDFValueWithoutAppearance,
+		"A field of the form has a value that the file does not show", map[string]any{"field": name})
 }
 
 // fits refuses pages that would make the template too long or too large.
