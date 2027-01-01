@@ -128,3 +128,19 @@ func TestResult_FormulaEscaped(t *testing.T) {
 		t.Errorf("read again: %+v, %v", table, err)
 	}
 }
+
+// A quote after a delimiter does not bring a formula through, also with another list separator than the
+// one of the file.
+func TestResult_QuoteAfterDelimiter(t *testing.T) {
+	const bypass = `x;"=1+1;`
+	out := Result(queries.Batch{Delimiter: ",", Columns: []string{"name"}},
+		[]queries.BatchRow{{No: 2, Cells: []string{bypass}, State: queries.RowReady}})
+
+	if !strings.Contains(string(out), `"x;'""=1+1;"`) {
+		t.Fatalf("result:\n%s", out)
+	}
+	table, err := Parse(out, "")
+	if err != nil || table.Rows[0].Cells[0] != bypass {
+		t.Errorf("read again: %+v, %v", table, err)
+	}
+}

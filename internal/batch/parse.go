@@ -15,6 +15,7 @@ import (
 	"golang.org/x/text/encoding/charmap"
 
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -148,16 +149,12 @@ func delimiter(text []byte) rune {
 	return best
 }
 
-// clean trims the cells, takes off the apostrophe that result.csv has put before a formula, and drops
+// clean trims the cells, takes off the apostrophes that result.csv has put before formulas, and drops
 // the empty cells at the end.
 func clean(record []string) []string {
 	cells := make([]string, len(record))
 	for i, cell := range record {
-		cell = strings.TrimSpace(cell)
-		if rest, found := strings.CutPrefix(cell, "'"); found && isFormula(rest) {
-			cell = rest
-		}
-		cells[i] = cell
+		cells[i] = utils.SpreadsheetText(strings.TrimSpace(cell))
 	}
 	for len(cells) > 0 && cells[len(cells)-1] == "" {
 		cells = cells[:len(cells)-1]
@@ -165,12 +162,8 @@ func clean(record []string) []string {
 	return slices.Clip(cells)
 }
 
-// isFormula tells whether a spreadsheet can take a cell for a formula.
-func isFormula(cell string) bool { return cell != "" && strings.IndexByte("=+-@\t\r", cell[0]) >= 0 }
-
 // Result is the CSV file of the rows of a batch with what has happened to each, for a spreadsheet. Every
-// cell is quoted, so that no other delimiter of a spreadsheet splits one, and a cell that could be taken
-// for a formula gets an apostrophe.
+// cell is quoted, and what could be taken for a formula gets an apostrophe, see utils.SpreadsheetCell.
 func Result(b queries.Batch, rows []queries.BatchRow) []byte {
 	var out bytes.Buffer
 	out.Write(bom) // or Excel reads the file in the encoding of the computer
@@ -179,10 +172,7 @@ func Result(b queries.Batch, rows []queries.BatchRow) []byte {
 			if i > 0 {
 				out.WriteString(b.Delimiter)
 			}
-			if isFormula(cell) {
-				cell = "'" + cell
-			}
-			out.WriteString(`"` + strings.ReplaceAll(cell, `"`, `""`) + `"`)
+			out.WriteString(`"` + strings.ReplaceAll(utils.SpreadsheetCell(cell), `"`, `""`) + `"`)
 		}
 		out.WriteString("\r\n")
 	}

@@ -44,9 +44,4 @@ func TestExport_NamesSafe(t *testing.T) {
 			t.Errorf("splitName(%q) = %q, %q", name, stem, ext)
 		}
 	}
-	for text, want := range map[string]string{"=1+1": "'=1+1", "+1": "'+1", "-1": "'-1", "@x": "'@x", "a=b": "a=b", "": "", "x;=1": "x;'=1", "Ann <a@b.c>": "Ann <a@b.c>"} {
-		if got := cell(text); got != want {
-			t.Errorf("cell(%q) = %q, want %q", text, got, want)
-		}
-	}
 }
