@@ -136,6 +136,9 @@
   p {
     margin: 0;
   }
+  h3 {
+    font-size: 22px;
+  }
   p {
     color: var(--text-2);
     font-variant-numeric: tabular-nums;

@@ -43,6 +43,9 @@
   h3 {
     margin: 0;
   }
+  h3 {
+    font-size: 22px;
+  }
   code {
     font-family: ui-monospace, monospace;
     overflow-wrap: anywhere;

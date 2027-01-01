@@ -69,6 +69,14 @@ it("asks an account without a password to confirm through the provider", () => {
   expect(confirmWithProvider).toHaveBeenCalledOnce();
 });
 
+it("does not speak of a password that the account does not have", () => {
+  enabled = false;
+  open("");
+
+  expect(document.body.textContent).not.toContain("Your password is enough");
+  expect(button("Confirm with Acme ID")).toBeDefined();
+});
+
 it("sends the confirmation in place of a password", async () => {
   open("#oidc=proof-1");
   expect(location.hash).toBe("");
