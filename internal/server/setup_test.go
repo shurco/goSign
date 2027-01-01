@@ -28,6 +28,10 @@ func newEmptyApp(t *testing.T) accessApp {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	app.exec(t, `TRUNCATE "user" CASCADE`)
+	// As a start does: the setup link is bound to what it writes.
+	if err := queries.CheckSecretKey(t.Context(), app.pool); err != nil {
+		t.Fatalf("CheckSecretKey: %v", err)
+	}
 	return app
 }
 

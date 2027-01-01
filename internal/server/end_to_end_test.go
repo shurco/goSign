@@ -16,6 +16,7 @@ func TestEndToEnd(t *testing.T) {
 	app := appWithFiles(t)
 	mail := app.useMail(t)
 
+	testutil.OpenRegistration(t, app.pool)
 	assertAnswer(t, "sign up", app.signUp(t, "sender@example.com", ""), http.StatusOK, "")
 	token := mail.One(t, "sender@example.com").Link(t, verifyLink)
 	app.assert(t, auth{}, http.MethodPost, verifyPath, tokenBody(token), http.StatusOK, "")

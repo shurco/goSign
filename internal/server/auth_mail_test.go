@@ -80,6 +80,7 @@ func TestAuthMail_SMTPDownThenUp(t *testing.T) {
 	mail := app.useMail(t)
 	mail.Down(t)
 
+	testutil.OpenRegistration(t, app.pool)
 	got := app.signUp(t, "new@example.com", "")
 	if got.status != http.StatusOK || !strings.Contains(got.body, "Please check your email") {
 		t.Fatalf("sign up: %d %s, want 200 while the mail server is down", got.status, got.body)
@@ -116,6 +117,7 @@ func TestAuthMail_TokenNotInPayload(t *testing.T) {
 	mail := mailbox.Use(t, app.pool, &testutil.SMTPServer{Replies: map[string]string{"RCPT": "250 ok"}})
 	org := app.organization(t, models.OrganizationRoleMember)
 
+	testutil.OpenRegistration(t, app.pool)
 	app.signUp(t, "new@example.com", "")
 	app.assert(t, auth{}, http.MethodPost, forgotPath, forgotBody(testutil.User1.Email), http.StatusOK, "")
 	app.assert(t, as(t, testutil.User1, org), http.MethodPost, invitePath, inviteBody("a@example.com", "member"), http.StatusCreated, "")
@@ -242,6 +244,7 @@ func TestVerifyJob_Skips(t *testing.T) {
 			testutil.UseRedis(t)
 			app := newAccessApp(t)
 			mail := app.useMail(t)
+			testutil.OpenRegistration(t, app.pool)
 			app.signUp(t, "new@example.com", "")
 			app.exec(t, change)
 			if sent := mail.Run(t); len(sent) != 0 {
@@ -259,6 +262,7 @@ func TestMailJob_PermanentFailure(t *testing.T) {
 	log := testutil.CaptureLog(t)
 	mail := mailbox.Use(t, app.pool, &testutil.SMTPServer{Replies: map[string]string{"END": "554 rejected: https://app.example.com/quoted"}})
 
+	testutil.OpenRegistration(t, app.pool)
 	app.signUp(t, "new@example.com", "")
 	mail.Run(t)
 	app.assertJob(t, "refused", job{"auth.verify_email", "dead", "mail: send: the server answered 554", 1})
