@@ -19,8 +19,9 @@ type Facts struct {
 // ponytail: in a file with more, a loose font on the last pages goes unnoticed. It is only a warning.
 const maxObjects = 100_000
 
-// Facts reads the file without changing it.
-func (d *Doc) Facts() (Facts, error) {
+// Facts reads the file without changing it. The values of the widgets in kept are taken over by somebody, so
+// LostValue is not about them, unless a widget has another value than its field.
+func (d *Doc) Facts(kept ...Annot) (Facts, error) {
 	var facts Facts
 	var err error
 	if facts.Signed, err = d.signed(); err != nil {
@@ -32,7 +33,7 @@ func (d *Doc) Facts() (Facts, error) {
 	}
 	facts.XFA = form.FormType == enums.FPDF_FORMTYPE_XFA_FULL || form.FormType == enums.FPDF_FORMTYPE_XFA_FOREGROUND
 
-	if err := d.annotationFacts(&facts); err != nil {
+	if err := d.annotationFacts(&facts, kept); err != nil {
 		return Facts{}, err
 	}
 
@@ -72,22 +73,26 @@ func (d *Doc) signed() (bool, error) {
 	return false, nil
 }
 
-func (d *Doc) annotationFacts(facts *Facts) error {
+func (d *Doc) annotationFacts(facts *Facts, kept []Annot) error {
 	form, err := d.openForm()
 	if err != nil {
 		return damaged("read the form", err)
 	}
 	defer form.close()
 
+	taken := make(map[Annot]bool, len(kept))
+	for _, a := range kept {
+		taken[a] = true
+	}
 	for page := range d.pages {
-		err := d.eachAnnotation(page, func(a annotation) (err error) {
+		err := d.eachAnnotation(d.page(page), func(a annotation) (err error) {
 			switch a.subtype {
 			case enums.FPDF_ANNOT_SUBTYPE_LINK:
 				facts.HasLinks = true
 			case enums.FPDF_ANNOT_SUBTYPE_WIDGET:
 				facts.HasForm = true
 				if facts.LostValue == "" {
-					facts.LostValue, err = form.lostValue(a)
+					facts.LostValue, err = form.lostValue(a, taken[Annot{Page: page, Index: a.index}])
 				}
 			}
 			return err

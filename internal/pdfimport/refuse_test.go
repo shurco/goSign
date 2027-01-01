@@ -43,7 +43,7 @@ func TestImport_Rejects(t *testing.T) {
 		}.Build(), "pdf_damaged"},
 		"too large":  {make([]byte, engine.Defaults.MaxBytes+1), "pdf_too_large"},
 		"501 pages":  {testpdf.Build(slices.Repeat([]testpdf.Page{{W: 100, H: 100}}, 501)...), "pdf_too_many_pages"},
-		"lost value": {testpdf.Form(testpdf.Field{Entries: "/FT /Tx /T (name) /V (JOHN)"}).Build(), "pdf_value_without_appearance"},
+		"lost value": {testpdf.Form(testpdf.Field{Entries: "/FT /Tx /T (name) /Ff 1 /V (JOHN)"}).Build(), "pdf_value_without_appearance"},
 		"hidden layer": {onePage("", testpdf.File{
 			Catalog: "/OCProperties << /OCGs [4 0 R] /D << /OFF [4 0 R] >> >>", Objects: []string{"<< /Type /OCG /Name (Note) >>"},
 		}), "pdf_hidden_layers"},
@@ -75,7 +75,7 @@ func TestImport_TimeLimit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 0)
 	defer cancel()
 
-	_, err := b.importer.read(ctx, upload(onePage("", testpdf.File{})), nil)
+	_, err := b.importer.read(ctx, upload(onePage("", testpdf.File{})), nil, newCollector(everything, 0, nil))
 	if status, code, _ := answerOf(t, err); status != 422 || code != "pdf_damaged" {
 		t.Errorf("answer = %d %q (%v), want 422 pdf_damaged", status, code, err)
 	}

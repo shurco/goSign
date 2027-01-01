@@ -80,41 +80,54 @@ func formOfFields(fields []requestField, signers []signing.SignerInput, pages []
 
 // createFromFiles makes a document whose pages are those of the files. A request that is refused stores
 // neither the document nor a file.
-func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, fields []requestField, uploads []pdfimport.Upload) (*signing.Document, []string, error) {
+func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, fields []requestField, options pdfimport.Options, uploads []pdfimport.Upload) (*signing.Document, pdfimport.Report, error) {
 	p, meta := authz.From(c), signing.MetaOf(c)
+	var none pdfimport.Report // of a request that has stored no file
 	id := uuid.New()
 	if in.ID != "" {
 		var err error
 		if id, err = uuid.Parse(in.ID); err != nil {
-			return nil, nil, fiber.NewError(fiber.StatusBadRequest, "The id is not a UUID")
+			return nil, none, fiber.NewError(fiber.StatusBadRequest, "The id is not a UUID")
 		}
 	}
 	in.ID = id.String()
 	// A repeated request is answered before the work on the files.
 	if document, err := h.service.Find(c.Context(), p.OrgID, in.ID); document != nil || err != nil {
-		return document, nil, err
+		return document, none, err
 	}
 	// What does not need the pages is refused before the work on them, which only one request does at a time.
 	if err := signing.CheckBeforePages(in); err != nil {
-		return nil, nil, err
+		return nil, none, err
 	}
 	if problems := fieldProblems(fields, in.Signers); len(problems) > 0 {
-		return nil, nil, fieldsRefused(problems)
+		return nil, none, fieldsRefused(problems)
 	}
+
+	// A wrong tag of a document refuses it, and a tag can only name a signer of the request. A signer is not asked
+	// again what a PDF form answers already. Without a signer the pages keep the forms as they look: there is nobody
+	// to give their fields to.
+	options.Strict, options.BlankOnly, options.OnlySigners = true, true, make([]string, 0, len(in.Signers))
+	for _, signer := range in.Signers {
+		if !slices.Contains(options.OnlySigners, signer.RoleID) {
+			options.OnlySigners = append(options.OnlySigners, signer.RoleID)
+		}
+	}
+	options.Form = options.Form && len(in.Signers) > 0
 
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()
 	var document *signing.Document
-	warnings, err := h.importer.Pages(ctx, p.OrgID, "document/"+in.ID, uploads,
+	report, err := h.importer.Pages(ctx, p.OrgID, "document/"+in.ID, uploads, options, docform.MaxFields-len(fields),
 		func(tx pgx.Tx) (done bool, err error) {
 			document, err = h.service.Reserve(ctx, tx, p.OrgID, in.ID)
 			return document != nil, err
 		},
-		func(tx pgx.Tx, pages []docform.Page) error {
+		func(tx pgx.Tx, pages []docform.Page, found pdfimport.Imported) error {
 			form, err := formOfFields(fields, in.Signers, pages)
 			if err != nil {
 				return err
 			}
+			found.Assign(&form) // the roles of the form are those of the signers, in their order
 			in.Form = &form
 			document, err = h.service.CreateIn(ctx, tx, p, in, meta)
 			return err
@@ -122,12 +135,12 @@ func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, f
 	// A request without files has made a document with this id meanwhile. The files of this one are gone again.
 	if errors.Is(err, signing.ErrTaken) {
 		document, err = h.service.Document(c.Context(), p.OrgID, in.ID)
-		return document, nil, err
+		return document, none, err
 	}
 	if err != nil {
-		return nil, nil, importFailure(c, err)
+		return nil, none, importFailure(c, err)
 	}
-	return document, warnings, nil
+	return document, report, nil
 }
 
 // createdAnswer is a new document with the links of the signers who get no email. Only this answer has

@@ -89,6 +89,7 @@ type createDocumentRequest struct {
 
 	Files  []requestFile  `json:"files"`  // instead of a template or a form
 	Fields []requestField `json:"fields"` // of the files
+	Import importRequest  `json:"import"` // what of the files becomes fields
 
 	Values map[string]any `json:"values"` // by the id or the name of a field
 
@@ -104,6 +105,16 @@ type createSigner struct {
 
 type requestFile struct {
 	ContentBase64 []byte `json:"content_base64" swaggertype:"string" format:"base64"`
+}
+
+// importRequest says what of the files of a request becomes fields. Both do without being named.
+type importRequest struct {
+	Form *bool `json:"form,omitempty"` // the fields of PDF forms
+	Tags *bool `json:"tags,omitempty"` // the tags in the text, see docs/TEXT_TAGS.md
+}
+
+func (r importRequest) options() pdfimport.Options {
+	return pdfimport.Options{Form: r.Form == nil || *r.Form, Tags: r.Tags == nil || *r.Tags}
 }
 
 // requestField is a field with one place on a page of the files. The pages of all files count on from 1,

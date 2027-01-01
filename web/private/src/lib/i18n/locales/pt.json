@@ -422,6 +422,7 @@
     "email_template_invalid": "O texto do e-mail tem um erro. Verifique as partes entre chaves duplas.",
     "email_template_protected": "Este e-mail dá acesso, por isso o texto não pode ser alterado.",
     "fields_invalid": "Há campos mal preenchidos. Verifique-os.",
+    "tags_invalid": "O texto do arquivo tem marcações que não podem virar campos. Corrija-as e envie o arquivo novamente.",
     "not_sent": "O documento ainda não foi enviado.",
     "already_sent": "O documento já foi enviado.",
     "draft_changed": "Alguém acabou de alterar o documento. Verifique-o e tente novamente.",
@@ -494,7 +495,9 @@
     },
     "pdfWarnings": {
       "links_removed": "Os links do arquivo foram removidos. Não é possível clicar neles nas páginas.",
-      "fonts_not_embedded": "Algumas fontes não estão no arquivo. Verifique se não faltam letras nas páginas."
+      "fonts_not_embedded": "Algumas fontes não estão no arquivo. Verifique se não faltam letras nas páginas.",
+      "fields_not_imported": "Alguns campos do formulário do arquivo, ou todos, não passaram para o modelo. As páginas os mostram como estavam.",
+      "tags_covered": "Algumas marcações só puderam ser cobertas. Elas não aparecem nas páginas, mas o texto delas ainda pode ser lido no arquivo."
     }
   },
   "organizationMembers": {
@@ -1812,6 +1815,46 @@
       "one": "{count} arquivo pronto",
       "many": "{count} de arquivos prontos",
       "other": "{count} arquivos prontos"
+    }
+  },
+  "importNote": {
+    "found": {
+      "one": "{count} campo encontrado: {form} no formulário PDF, {tags} em tags.",
+      "many": "{count} de campos encontrados: {form} no formulário PDF, {tags} em tags.",
+      "other": "{count} campos encontrados: {form} no formulário PDF, {tags} em tags."
+    },
+    "foundForm": {
+      "one": "{count} campo encontrado no formulário PDF.",
+      "many": "{count} de campos encontrados no formulário PDF.",
+      "other": "{count} campos encontrados no formulário PDF."
+    },
+    "foundTags": {
+      "one": "{count} campo encontrado em tags.",
+      "many": "{count} de campos encontrados em tags.",
+      "other": "{count} campos encontrados em tags."
+    },
+    "nothing": "Nenhum campo encontrado.",
+    "repeated": "Não há campos novos. Os campos deste arquivo já estão no modelo e não foram adicionados outra vez. As páginas novas não têm campos.",
+    "problems": "Problemas: {count}",
+    "fold": "Ocultar",
+    "remove": "Remover os campos encontrados",
+    "removed": "Campos removidos: {count}",
+    "close": "Fechar o resumo da importação",
+    "page": "pág. {page}",
+    "show": "Mostrar na página {page}: {reason}",
+    "assigned": "Os campos do formulário foram atribuídos ao signatário “{name}”.",
+    "codes": {
+      "broken_tag": "A tag não tem chaves de fechamento na sua linha.",
+      "unknown_type": "Não existe campo deste tipo.",
+      "unknown_parameter": "Este tipo de campo não tem esse parâmetro.",
+      "invalid_value": "Um parâmetro tem um valor incorreto ou aparece duas vezes.",
+      "missing_options": "Falta a lista de opções.",
+      "unknown_signer": "Nenhum signatário do documento corresponde a signer=.",
+      "too_many_signers": "Um documento não pode ter tantos signatários.",
+      "too_many_fields": "Não há espaço para mais campos.",
+      "outside_page": "A tag sai da página.",
+      "too_much_text": "A página tem texto demais e as suas tags não foram lidas.",
+      "tilted_tag": "O texto da tag está inclinado ou na vertical."
     }
   }
 }

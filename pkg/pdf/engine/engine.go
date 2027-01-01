@@ -40,6 +40,13 @@ type Config struct {
 	Timeout   time.Duration // time of one Do, without the wait for a free instance
 	MemoryMB  int           // memory of one instance
 	Instances int           // calls of Do that run at the same time
+
+	// MaxObjects is how many objects of pages one Do asks PDFium for, by itself: go-pdfium keeps a handle on the
+	// heap of the server for each until Do returns, which MemoryMB does not count.
+	MaxObjects int
+	// EraseTime is how long after the start of a Do pages are still written anew to remove text. Erase covers
+	// the text of the pages that follow, so that a long document does not run out of Timeout.
+	EraseTime time.Duration
 }
 
 // Defaults are the limits of the server and of the worker. The README lists them.
@@ -51,6 +58,9 @@ var Defaults = Config{
 	Timeout:   60 * time.Second,
 	MemoryMB:  512,
 	Instances: 1,
+
+	MaxObjects: 200_000,
+	EraseTime:  20 * time.Second,
 }
 
 // wasmPagesPerMB: WebAssembly counts memory in pages of 64 KiB.
@@ -128,7 +138,8 @@ func (e *Engine) Do(ctx context.Context, data []byte, fn func(*Doc) error) error
 	defer cancel()
 	stop := context.AfterFunc(work, kill)
 
-	doc, err := (&session{pdfium: instance, limits: e.config}).open(data)
+	one := &session{pdfium: instance, limits: e.config, objects: e.config.MaxObjects, eraseUntil: time.Now().Add(e.config.EraseTime)}
+	doc, err := one.open(data)
 	if err == nil {
 		err = fn(doc)
 	}
