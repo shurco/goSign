@@ -38,7 +38,7 @@ func TestLastOwner_Concurrent(t *testing.T) {
 		method, body string
 		target       int // whose membership: 0 is the own one, 1 is the one of the other owner
 	}{
-		"both leave":         {http.MethodDelete, "", 0},
+		"both leave":         {http.MethodPost, "", 0},
 		"remove each other":  {http.MethodDelete, "", 1},
 		"both step down":     {http.MethodPut, `{"role":"member"}`, 0},
 		"degrade each other": {http.MethodPut, `{"role":"member"}`, 1},
@@ -51,7 +51,11 @@ func TestLastOwner_Concurrent(t *testing.T) {
 
 				var answers [2]answer
 				won := atOnce(2, func(i int) int {
-					answers[i] = app.send(t, senders[i], tt.method, membersPath+"/"+ids[(i+tt.target)%2], tt.body)
+					path := membersPath + "/" + ids[(i+tt.target)%2]
+					if tt.method == http.MethodPost {
+						path = leavePath
+					}
+					answers[i] = app.send(t, senders[i], tt.method, path, tt.body)
 					return answers[i].status
 				})
 
@@ -79,7 +83,7 @@ func TestLastOwner_Refused(t *testing.T) {
 	path := membersPath + "/" + app.memberID(t, org, testutil.User1.ID)
 	before := app.organizationData(t)
 
-	app.assert(t, owner, http.MethodDelete, path, "", http.StatusConflict, "last_owner")
+	app.assert(t, owner, http.MethodPost, leavePath, "", http.StatusConflict, "last_owner")
 	app.assert(t, owner, http.MethodPut, path, `{"role":"admin"}`, http.StatusConflict, "last_owner")
 	if app.organizationData(t) != before {
 		t.Error("the last owner was changed")
@@ -89,10 +93,10 @@ func TestLastOwner_Refused(t *testing.T) {
 	// An owner whose account is archived cannot look after the organization.
 	app.addMember(t, org, testutil.AdminUser.ID, models.OrganizationRoleOwner)
 	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE id = $1`, testutil.AdminUser.ID)
-	app.assert(t, owner, http.MethodDelete, path, "", http.StatusConflict, "last_owner")
+	app.assert(t, owner, http.MethodPost, leavePath, "", http.StatusConflict, "last_owner")
 
 	app.assert(t, owner, http.MethodPut, membersPath+"/"+app.memberID(t, org, testutil.User2.ID), `{"role":"owner"}`, http.StatusOK, "")
-	app.assert(t, owner, http.MethodDelete, path, "", http.StatusOK, "")
+	app.assert(t, owner, http.MethodPost, leavePath, "", http.StatusOK, "")
 }
 
 // A person falls back to the personal organization, so nobody takes it from them, a second owner either.
@@ -100,20 +104,21 @@ func TestMember_PersonalOrganization(t *testing.T) {
 	app := newAccessApp(t)
 	org := testutil.User1.OrganizationID
 	path := membersPath + "/" + app.memberID(t, org, testutil.User1.ID)
-	refused := func(name string, sender auth) {
+	// The person goes by /leave, somebody else removes them by their id.
+	refused := func(name string, sender auth, method, target string) {
 		t.Helper()
-		for method, body := range map[string]string{http.MethodDelete: "", http.MethodPut: `{"role":"viewer"}`} {
-			if got := app.send(t, sender, method, path, body); got.status != http.StatusConflict || got.Code != "personal_organization" {
-				t.Errorf("%s: %s: %d %s, want 409 personal_organization", name, method, got.status, got.body)
+		for _, request := range []struct{ method, path, body string }{{method, target, ""}, {http.MethodPut, path, `{"role":"viewer"}`}} {
+			if got := app.send(t, sender, request.method, request.path, request.body); got.status != http.StatusConflict || got.Code != "personal_organization" {
+				t.Errorf("%s: %s: %d %s, want 409 personal_organization", name, request.method, got.status, got.body)
 			}
 		}
 	}
 
-	refused("the only owner", as(t, testutil.User1, org))
+	refused("the only owner", as(t, testutil.User1, org), http.MethodPost, leavePath)
 	app.addMember(t, org, testutil.User2.ID, models.OrganizationRoleOwner)
 	before := app.organizationData(t)
-	refused("the person", as(t, testutil.User1, org))
-	refused("second owner", as(t, testutil.User2, org))
+	refused("the person", as(t, testutil.User1, org), http.MethodPost, leavePath)
+	refused("second owner", as(t, testutil.User2, org), http.MethodDelete, path)
 	if app.organizationData(t) != before {
 		t.Error("the owner of a personal organization was changed")
 	}
@@ -126,7 +131,7 @@ func TestMember_PersonalOrganization(t *testing.T) {
 	if list := app.send(t, second, http.MethodGet, organizationsPath, ""); strings.Count(list.body, `"personal":true`) != 1 {
 		t.Errorf("organizations of the second owner: %s, want one personal", list.body)
 	}
-	app.assert(t, second, http.MethodDelete, membersPath+"/"+app.memberID(t, org, testutil.User2.ID), "", http.StatusOK, "")
+	app.assert(t, second, http.MethodPost, leavePath, "", http.StatusOK, "")
 }
 
 func TestMember_Leave(t *testing.T) {

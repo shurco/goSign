@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -20,6 +21,13 @@ const invitationTTL = 7 * 24 * time.Hour // the email names it too
 
 var invitationsPerOrganization = middleware.Limit{Name: "invite", Max: 50, Window: time.Hour}
 
+var errInvitationRole = fiber.NewError(fiber.StatusForbidden, "Only an owner changes the invitation of an administrator")
+
+// mayChangeInvitation tells whether the principal may revoke or replace an invitation with the role.
+func mayChangeInvitation(p authz.Principal) func(authz.Role) bool {
+	return func(role authz.Role) bool { return canGiveRole(p, role) }
+}
+
 type inviteRequest struct {
 	Email string     `json:"email" validate:"required,email,max=255"`
 	Role  authz.Role `json:"role" validate:"required,oneof=admin member viewer"`
@@ -27,7 +35,7 @@ type inviteRequest struct {
 
 // InviteMember sends an invitation to join the organization
 // @Summary Invite member
-// @Description Email a link to the current organization. Administrators invite members and viewers, only an owner invites administrators. An address can be invited again: the new link replaces the old one. The email goes out in the background, once a minute at most for an address. Errors: 409 already_member, 429 rate_limited after 50 invitations of the organization in an hour, 503 email_not_configured. After an error nothing is stored
+// @Description Email a link to the current organization. Administrators invite members and viewers, only an owner invites administrators and changes their invitations. The link stops working if the inviter may not give its role any more. An address can be invited again: the new link replaces the old one. The email goes out in the background, once a minute at most for an address. Errors: 409 already_member, 429 rate_limited after 50 invitations of the organization in an hour, 503 email_not_configured. After an error nothing is stored
 // @Tags members
 // @Accept json
 // @Produce json
@@ -73,9 +81,12 @@ func (h *MemberHandler) InviteMember(c fiber.Ctx) error {
 		ExpiresAt:   time.Now().Add(invitationTTL),
 		InvitedByID: principal.UserID,
 	}
-	err = h.organizationQueries.CreateOrganizationInvitation(c.Context(), principal.OrgID, invitation, func(tx queries.Querier) error {
+	err = h.organizationQueries.CreateOrganizationInvitation(c.Context(), principal.OrgID, invitation, mayChangeInvitation(principal), func(tx queries.Querier) error {
 		return jobs.Enqueue(c.Context(), tx, jobs.KindInvite, jobs.Invite{InvitationID: invitation.ID}, time.Time{})
 	})
+	if errors.Is(err, queries.ErrMemberForbidden) {
+		return errInvitationRole
+	}
 	if err != nil {
 		return queryFailure(c, err, "Organization not found", "Failed to create invitation")
 	}
@@ -112,7 +123,7 @@ func (h *MemberHandler) GetOrganizationInvitations(c fiber.Ctx) error {
 
 // RevokeInvitation revokes an invitation (admin/owner only)
 // @Summary Revoke invitation
-// @Description Revoke pending invitation (admin/owner permissions required). The link stops working
+// @Description Revoke pending invitation (administrators and owners, only an owner revokes one of an administrator). The link stops working
 // @Tags members
 // @Produce json
 // @Param invitation_id path string true "Invitation ID"
@@ -127,7 +138,12 @@ func (h *MemberHandler) RevokeInvitation(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := h.organizationQueries.DeleteOrganizationInvitation(c.Context(), authz.From(c).OrgID, invitationID); err != nil {
+	principal := authz.From(c)
+	err = h.organizationQueries.DeleteOrganizationInvitation(c.Context(), principal.OrgID, invitationID, mayChangeInvitation(principal))
+	if errors.Is(err, queries.ErrMemberForbidden) {
+		return errInvitationRole
+	}
+	if err != nil {
 		return queryFailure(c, err, "Invitation not found", "Failed to revoke invitation")
 	}
 	return webutil.Response(c, fiber.StatusOK, "Invitation revoked successfully", nil)

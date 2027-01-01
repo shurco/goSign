@@ -29,6 +29,8 @@ let run = 0;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // A test may have put its own in its place
+  apiGet.mockImplementation(async (path: string) => ({ data: answers[path] }));
   run += 1;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -265,6 +267,20 @@ describe("members", () => {
     expect(dialog.textContent).toContain("Key ci");
     expect(dialog.textContent).not.toContain("Key off");
     expect(dialog.textContent).not.toContain("Key old");
+    await click("Cancel", dialog);
+    expect(names()).toContain("bob@x.test");
+  });
+
+  it("does not let the removal be confirmed while the keys are read", async () => {
+    signedInAs("owner");
+    apiGet.mockImplementation(async (path) =>
+      path === "/settings/api" ? new Promise(() => {}) : { data: answers[path] }
+    );
+    await open(Members);
+    await click("Remove bob@x.test");
+    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+
+    expect(button("Remove", dialog)!.disabled).toBe(true);
     await click("Cancel", dialog);
     expect(names()).toContain("bob@x.test");
   });

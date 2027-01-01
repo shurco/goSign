@@ -33,8 +33,27 @@
     return items.filter((key) => key.enabled && !(key.expires_at && Date.parse(key.expires_at) < Date.now()));
   }
 
-  // Asked anew for every question
-  const keys = $derived(member ? workingKeys() : null);
+  /** Null while they are read */
+  let keys = $state.raw<Key[] | "failed" | null>(null);
+
+  // Asked anew for every question. An answer that comes after it is closed is dropped.
+  $effect(() => {
+    if (!member) {
+      return;
+    }
+    let asked = true;
+    keys = null;
+    workingKeys().then(
+      (found) => asked && (keys = found),
+      (error) => {
+        console.error("Failed to load the API keys:", error);
+        if (asked) {
+          keys = "failed";
+        }
+      }
+    );
+    return () => (asked = false);
+  });
 </script>
 
 <Dialog
@@ -42,28 +61,25 @@
   title={t("access.removeTitle", { name })}
   confirm={t("teams.remove")}
   danger
+  waiting={keys === null}
   onconfirm={() => onremove(member!)}
 >
   <p>{t("access.documentsStay")}</p>
-  {#if keys}
-    {#await keys}
-      <p role="status">{t("common.loading")}</p>
-    {:then found}
-      {#if found.length}
-        <p>{t("access.keysStay", { name })}</p>
-        <ul>
-          {#each found as key (key.id)}
-            <li>
-              {key.name}
-              {#if key.hint}<code>gs_live_…{key.hint}</code>{/if}
-            </li>
-          {/each}
-        </ul>
-        <p><a href="/settings/api-keys">{t("prefs.sections.api-keys")}</a></p>
-      {/if}
-    {:catch}
-      <p role="alert">{t("access.keysUnknown")}</p>
-    {/await}
+  {#if keys === null}
+    <p role="status">{t("common.loading")}</p>
+  {:else if keys === "failed"}
+    <p role="alert">{t("access.keysUnknown")}</p>
+  {:else if keys.length}
+    <p>{t("access.keysStay", { name })}</p>
+    <ul>
+      {#each keys as key (key.id)}
+        <li>
+          {key.name}
+          {#if key.hint}<code>gs_live_…{key.hint}</code>{/if}
+        </li>
+      {/each}
+    </ul>
+    <p><a href="/settings/api-keys">{t("prefs.sections.api-keys")}</a></p>
   {/if}
 </Dialog>
 
