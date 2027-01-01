@@ -45,7 +45,8 @@ func SetupTwoFactor(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
-	user, err := userWithPassword(c, request.Password)
+	// The confirmation is spent by Enable2FA, which asks for it again.
+	user, _, err := provenUser(c, request.Password, request.Confirmation)
 	if err != nil {
 		return err
 	}
@@ -82,7 +83,7 @@ func Enable2FA(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
-	user, err := userWithPassword(c, request.Password)
+	user, spend, err := provenUser(c, request.Password, request.Confirmation)
 	if err != nil {
 		return err
 	}
@@ -107,6 +108,9 @@ func Enable2FA(c fiber.Ctx) error {
 	if claimed == 0 {
 		return errNoSetup
 	}
+	if err := spend(); err != nil {
+		return err
+	}
 
 	codes := twofactor.NewRecoveryCodes()
 	err = queries.DB.Enable2FA(ctx, user.ID, authz.From(c).SessionID, secret, step, codes, notice(ctx, user.ID, "two_factor_on"))
@@ -125,7 +129,7 @@ func Disable2FA(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
-	user, err := proveTwoFactor(c, request.Password, request.Code)
+	user, err := proveTwoFactor(c, request)
 	if err != nil {
 		return err
 	}
@@ -146,7 +150,7 @@ func NewRecoveryCodes(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
-	user, err := proveTwoFactor(c, request.Password, request.Code)
+	user, err := proveTwoFactor(c, request)
 	if err != nil {
 		return err
 	}
@@ -163,32 +167,41 @@ func NewRecoveryCodes(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "New recovery codes", &models.RecoveryCodes{RecoveryCodes: codes})
 }
 
-// userWithPassword returns the user of the request if the password is theirs. Who has no password,
-// having signed up with another service, sets one first.
-func userWithPassword(c fiber.Ctx, given string) (*queries.UserRecord, error) {
-	user, err := queries.DB.GetUserByID(c.Context(), authz.From(c).UserID)
+// provenUser returns the user of the request if they prove who they are: with their password, or,
+// for an account that has none, with a confirmation through the sign-in provider. spend uses the
+// confirmation up, see oidcConfirmation.
+func provenUser(c fiber.Ctx, given, confirmation string) (user *queries.UserRecord, spend func() error, err error) {
+	user, err = queries.DB.GetUserByID(c.Context(), authz.From(c).UserID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if user.Password == "" {
-		return nil, webutil.NewError(fiber.StatusBadRequest, webutil.CodePasswordNotSet, "The account has no password yet. Set one with the link for a forgotten password")
+	spend = func() error { return nil }
+	switch {
+	case user.Password != "":
+		if !password.ComparePasswords(user.Password, given) {
+			return nil, nil, errInvalidPassword
+		}
+	case confirmation != "":
+		spend, err = oidcConfirmation(c.Context(), user, confirmation)
+	default:
+		err = webutil.NewError(fiber.StatusBadRequest, webutil.CodePasswordNotSet, "The account has no password yet. Set one with the link for a forgotten password")
 	}
-	if !password.ComparePasswords(user.Password, given) {
-		return nil, errInvalidPassword
-	}
-	return user, nil
+	return user, spend, err
 }
 
 // proveTwoFactor asks for both factors before a change of 2FA, and uses the code up.
-func proveTwoFactor(c fiber.Ctx, givenPassword, code string) (*queries.UserRecord, error) {
-	user, err := userWithPassword(c, givenPassword)
+func proveTwoFactor(c fiber.Ctx, request *models.TwoFactorProof) (*queries.UserRecord, error) {
+	user, spend, err := provenUser(c, request.Password, request.Confirmation)
 	if err != nil {
 		return nil, err
 	}
 	if !user.OTPEnabled {
 		return nil, errTwoFactorOff
 	}
-	return user, useCode(c.Context(), user.ID, code)
+	if err := useCode(c.Context(), user.ID, request.Code); err != nil {
+		return nil, err
+	}
+	return user, spend()
 }
 
 // useCode uses up a code of the app or a recovery code of the user; errInvalid2FACode if it is none

@@ -71,9 +71,7 @@
     "changeEmailText": "From now on you will sign in to goSign with this address. All your open sessions will end.",
     "changeEmailAction": "Use this address",
     "changeEmailDone": "Your email address has changed. Sign in with the new one.",
-    "changeEmailTaken": "Another account uses this address by now. Your address has not changed.",
-    "callbackLoading": "Signing in...",
-    "callbackFailed": "The sign-in has failed. Please try again."
+    "changeEmailTaken": "Another account uses this address by now. Your address has not changed."
   },
   "account": {
     "codeTitle": "Code",
@@ -313,7 +311,8 @@
       "sms": "SMS, Twilio",
       "storage": "Storage",
       "geolocation": "Geolocation",
-      "exports": "Export"
+      "exports": "Export",
+      "oidc": "Sign-in with OIDC"
     },
     "noAccess": "No access",
     "retry": "Retry",
@@ -454,7 +453,10 @@
     "export_limit": "Three archives are ready already. Delete one, or wait until one expires.",
     "csv_invalid": "The file could not be read. It has to be a CSV with the column names in the first row, at most 1,000 rows below it and at most 100 columns.",
     "csv_encoding": "The file is not UTF-8. Choose its encoding.",
-    "batch_state": "This list has changed in the meantime."
+    "batch_state": "This list has changed in the meantime.",
+    "oidc_confirm_expired": "The confirmation has expired. Confirm again.",
+    "oidc_secret_required": "Enter the client secret again: the saved one works only with the saved provider address.",
+    "oidc_unreachable": "The provider cannot be read. Check the address."
   },
   "templates": {
     "title": "Templates",
@@ -1874,5 +1876,47 @@
     "closeOthersTitle": "Close the other sessions?",
     "closeOthersText": "You will have to sign in again everywhere except in this browser.",
     "othersClosed": "The other sessions are closed"
+  },
+  "oidc": {
+    "signIn": "Sign in with {label}",
+    "or": "or",
+    "adminSignIn": "Server administrator sign-in",
+    "adminOnly": "Only for the server administrator.",
+    "entering": "Signing in…",
+    "checking": "Checking the answer from {label}.",
+    "failedTitle": "That did not work",
+    "failed": "Could not sign in through {label}. Try again.",
+    "requestNumber": "Request number {request}.",
+    "toSignIn": "To sign-in",
+    "invitationTitle": "You need an invitation",
+    "invitationText": "Ask an administrator to send an invitation to your email.",
+    "emailUnverified": "An account with this email already exists, and {label} has not confirmed the address. Sign in with your password.",
+    "confirm": "Confirm with {label}",
+    "confirmText": "The account has no password. To change the code at sign-in, confirm who you are with {label}.",
+    "confirmFailed": "The confirmation did not work. Try again. Request number {request}.",
+    "provider": "Provider",
+    "issuer": "Provider address (issuer)",
+    "issuerHint": "Starts with https://",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "test": "Check the connection",
+    "testOk": "The provider answers. The address is right.",
+    "redirect": "Return address. Enter it at the provider:",
+    "who": "Who may come in",
+    "domains": "Allowed email domains",
+    "domainsHint": "Separated by commas.",
+    "autoCreate": "Create new people",
+    "autoCreateHint": "Someone from an allowed domain gets an account at the first sign-in. Without this they need an invitation.",
+    "organization": "Organization",
+    "otherOrganization": "Another organization",
+    "role": "Role",
+    "trustEmail": "Trust the provider's email",
+    "trustEmailHint": "Link an account by email even if the provider has not confirmed it. Turn this on only if you give people their addresses yourself.",
+    "buttonSection": "Button and password",
+    "buttonLabel": "Name on the button",
+    "buttonLabelHint": "People will see “Sign in with {label}”.",
+    "passwordLogin": "Sign in with a password",
+    "passwordLoginHint": "If off, only the server administrator can use a password. Then a broken provider does not lock everybody out.",
+    "required": "Fill in this field"
   }
 }

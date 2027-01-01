@@ -9,6 +9,7 @@ import (
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/oidc"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/session"
 	"github.com/shurco/gosign/pkg/logging"
@@ -62,6 +63,16 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 		return errInvalidCredentials
 	}
 
+	// With sign-in by password turned off, only the administrator of the server has one that works.
+	// The answer is the one to a wrong password.
+	settings, err := oidc.Load(ctx)
+	if err != nil {
+		return err
+	}
+	if !settings.PasswordAllowed(user.Role == int(models.UserRoleAdmin)) {
+		return errInvalidCredentials
+	}
+
 	// Check if email is verified
 	if !user.EmailVerified {
 		// The password was right, so telling that the server cannot send reveals nothing.
@@ -82,25 +93,33 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 	}
 
 	if user.OTPEnabled {
-		challenge, err := startChallenge(user)
-		if err != nil {
-			return err
-		}
-		return webutil.Response(c, fiber.StatusOK, "2FA code required", map[string]any{
-			"two_factor": true,
-			"challenge":  challenge,
-		})
+		return respondWithChallenge(c, user, session.Password)
 	}
 
-	return openSession(c, user)
+	return openSession(c, user, session.Password)
 }
 
-// openSession signs in whoever has proved who they are with the password, and the code if 2FA is on.
-// user is the row that the password was checked against.
-func openSession(c fiber.Ctx, user *queries.UserRecord) error {
-	access, err := session.Create(c, user, session.Password)
+// respondWithChallenge asks for the code of 2FA before there is a session.
+func respondWithChallenge(c fiber.Ctx, user *queries.UserRecord, method session.Method) error {
+	challenge, err := startChallenge(user, method)
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "2FA code required", map[string]any{
+		"two_factor": true,
+		"challenge":  challenge,
+	})
+}
+
+// openSession signs in whoever has proved who they are with the password or through the provider,
+// and with the code if 2FA is on. user is the row as it was at that proof.
+func openSession(c fiber.Ctx, user *queries.UserRecord, method session.Method) error {
+	access, err := session.Create(c, user, method)
 	if errors.Is(err, middleware.ErrSessionEnded) {
-		// The password was changed after it had been read.
+		// The password or 2FA was changed after it had been read.
+		if method == session.OIDC {
+			return errSignInExpired
+		}
 		return errInvalidCredentials
 	}
 	if err != nil {

@@ -71,9 +71,7 @@
     "changeEmailText": "Vous vous connecterez désormais à goSign avec cette adresse. Toutes vos sessions ouvertes seront fermées.",
     "changeEmailAction": "Utiliser cette adresse",
     "changeEmailDone": "Votre adresse e-mail a changé. Connectez-vous avec la nouvelle.",
-    "changeEmailTaken": "Un autre compte utilise désormais cette adresse. La vôtre n'a pas changé.",
-    "callbackLoading": "Connexion en cours...",
-    "callbackFailed": "La connexion a échoué. Veuillez réessayer."
+    "changeEmailTaken": "Un autre compte utilise désormais cette adresse. La vôtre n'a pas changé."
   },
   "account": {
     "codeTitle": "Code",
@@ -319,7 +317,8 @@
       "sms": "SMS, Twilio",
       "storage": "Stockage",
       "geolocation": "Géolocalisation",
-      "exports": "Export"
+      "exports": "Export",
+      "oidc": "Connexion par OIDC"
     },
     "noAccess": "Accès refusé",
     "retry": "Réessayer",
@@ -462,7 +461,10 @@
     "export_limit": "Trois archives sont déjà prêtes. Supprimez-en une ou attendez qu’elle expire.",
     "csv_invalid": "Impossible de lire le fichier. Il faut un CSV avec les noms des colonnes en première ligne, au plus 1 000 lignes en dessous et 100 colonnes.",
     "csv_encoding": "Le fichier n’est pas en UTF-8. Choisissez son encodage.",
-    "batch_state": "Cette liste a changé entre-temps."
+    "batch_state": "Cette liste a changé entre-temps.",
+    "oidc_confirm_expired": "La confirmation a expiré. Confirmez à nouveau.",
+    "oidc_secret_required": "Saisissez de nouveau le secret client : celui enregistré ne vaut que pour l’adresse enregistrée du fournisseur.",
+    "oidc_unreachable": "Impossible de lire le fournisseur. Vérifiez l’adresse."
   },
   "templates": {
     "title": "Modèles",
@@ -1901,5 +1903,47 @@
     "closeOthersTitle": "Fermer les autres sessions ?",
     "closeOthersText": "Vous devrez vous reconnecter partout, sauf dans ce navigateur.",
     "othersClosed": "Les autres sessions sont fermées"
+  },
+  "oidc": {
+    "signIn": "Se connecter avec {label}",
+    "or": "ou",
+    "adminSignIn": "Connexion de l’administrateur du serveur",
+    "adminOnly": "Réservé à l’administrateur du serveur.",
+    "entering": "Connexion…",
+    "checking": "Vérification de la réponse de {label}.",
+    "failedTitle": "Cela n’a pas marché",
+    "failed": "La connexion avec {label} a échoué. Réessayez.",
+    "requestNumber": "Numéro de requête {request}.",
+    "toSignIn": "Vers la connexion",
+    "invitationTitle": "Il vous faut une invitation",
+    "invitationText": "Demandez à un administrateur d’envoyer une invitation à votre adresse.",
+    "emailUnverified": "Un compte avec cette adresse existe déjà et {label} n’a pas confirmé l’adresse. Connectez-vous avec votre mot de passe.",
+    "confirm": "Confirmer avec {label}",
+    "confirmText": "Le compte n’a pas de mot de passe. Pour modifier le code à la connexion, confirmez votre identité avec {label}.",
+    "confirmFailed": "La confirmation a échoué. Réessayez. Numéro de requête {request}.",
+    "provider": "Fournisseur",
+    "issuer": "Adresse du fournisseur (issuer)",
+    "issuerHint": "Commence par https://",
+    "clientId": "ID client",
+    "clientSecret": "Secret client",
+    "test": "Vérifier la connexion",
+    "testOk": "Le fournisseur répond. L’adresse est bonne.",
+    "redirect": "Adresse de retour. Saisissez-la chez le fournisseur :",
+    "who": "Qui peut entrer",
+    "domains": "Domaines de messagerie autorisés",
+    "domainsHint": "Séparés par des virgules.",
+    "autoCreate": "Créer les nouvelles personnes",
+    "autoCreateHint": "Une personne d’un domaine autorisé reçoit un compte à la première connexion. Sinon il faut une invitation.",
+    "organization": "Organisation",
+    "otherOrganization": "Autre organisation",
+    "role": "Rôle",
+    "trustEmail": "Faire confiance à l’adresse du fournisseur",
+    "trustEmailHint": "Le compte est lié par adresse même si le fournisseur ne l’a pas confirmée. À activer seulement si vous attribuez les adresses vous-même.",
+    "buttonSection": "Bouton et mot de passe",
+    "buttonLabel": "Nom sur le bouton",
+    "buttonLabelHint": "On verra « Se connecter avec {label} ».",
+    "passwordLogin": "Connexion par mot de passe",
+    "passwordLoginHint": "Désactivée, seul l’administrateur du serveur utilise un mot de passe. Une panne du fournisseur ne bloque alors pas tout le monde.",
+    "required": "Remplissez ce champ"
   }
 }

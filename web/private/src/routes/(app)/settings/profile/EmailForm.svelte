@@ -17,7 +17,7 @@
   let sentTo = $state("");
   let problem = $state<{ new_email?: string; password?: string; form?: string }>({});
 
-  /** Who has signed up with Google or GitHub has no password to confirm with */
+  /** An account that the sign-in provider has made has no password to confirm with */
   let noPassword = $state(false);
 
   function explain(error: unknown): typeof problem {

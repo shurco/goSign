@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/oidc"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/security/password"
@@ -89,10 +91,29 @@ func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
 		return queryFailure(c, err, "User not found", "Failed to get user")
 	}
 	profile.Permissions = principal.Permissions()
+	if profile.User.OIDC, err = h.linkedSignIn(c.Context(), principal.UserID); err != nil {
+		return err
+	}
 	// If nobody knows, the send page tries, and the refusal says the rest.
 	ready, err := mail.Ready(c.Context())
 	profile.MailReady = ready || (err != nil && !errors.Is(err, queries.ErrSecretUnreadable))
 	return webutil.Response(c, fiber.StatusOK, message, profile)
+}
+
+// linkedSignIn is the link of the user to the sign-in provider of the server, nil without one.
+func (h *UserHandler) linkedSignIn(ctx context.Context, userID string) (*models.ProfileOIDC, error) {
+	settings, err := oidc.Load(ctx)
+	if err != nil || !settings.Enabled() {
+		return nil, err
+	}
+	email, err := h.userQueries.IdentityEmail(ctx, userID, settings.Issuer)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &models.ProfileOIDC{Label: settings.ButtonLabel, Email: email}, nil
 }
 
 // ChangePassword sets a new password. It ends the other sessions of the user.
@@ -139,8 +160,8 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Password changed", nil)
 }
 
-// userWithPassword returns the user of the request if the password is theirs. Who has signed up with
-// Google or GitHub has none and sets the first one with the link for a forgotten password.
+// userWithPassword returns the user of the request if the password is theirs. An account that the
+// sign-in provider has made has none and sets the first one with the link for a forgotten password.
 func (h *UserHandler) userWithPassword(c fiber.Ctx, given string) (*queries.UserRecord, error) {
 	user, err := h.userQueries.GetUserByID(c.Context(), authz.From(c).UserID)
 	if err != nil {

@@ -1,8 +1,5 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { rememberInvitation } from "@/utils/invitation";
-import { OAUTH_STARTED } from "@/utils/oauth";
-import Callback from "../callback/+page.svelte";
 import ChangeEmail from "../change-email/+page.svelte";
 import Reset from "../password/reset/+page.svelte";
 import VerifyEmail from "../verify-email/+page.svelte";
@@ -130,47 +127,5 @@ describe("new password", () => {
     expect(alertText()).toContain("This link does not work any more");
     await click("Send a new link");
     expect(goto).toHaveBeenCalledExactlyOnceWith("/auth/password/forgot");
-  });
-});
-
-describe("return from Google and GitHub", () => {
-  const token = `header.${btoa(JSON.stringify({ sub: "ann", org: "home" }))}.signature`;
-
-  beforeEach(() => {
-    sessionStorage.setItem(OAUTH_STARTED, "1");
-    answer = () => new Response(JSON.stringify({ data: { access_token: token } }));
-  });
-
-  it.each([
-    ["the documents", false, "/documents"],
-    ["the open invitation", true, "/invite"]
-  ])("renews the session of the cookie and opens %s", async (_, invited, want) => {
-    if (invited) {
-      rememberInvitation({ token: "abc", email: "new@example.com" });
-    }
-    await open(Callback, "");
-
-    expect(sent.map(({ url }) => url)).toEqual(["/v1/auth/refresh"]);
-    expect(store.get("gosign_session")).toBe("ann home");
-    expect(goto).toHaveBeenCalledExactlyOnceWith(want);
-  });
-
-  it("refuses a sign-in that this tab has not asked for", async () => {
-    sessionStorage.removeItem(OAUTH_STARTED);
-    await open(Callback, "");
-
-    expect(alertText()).toContain("The sign-in has failed");
-    expect(buttons()).toEqual(["Sign In"]);
-    expect(sent).toEqual([]);
-    expect(goto).not.toHaveBeenCalled();
-  });
-
-  it("tells that the sign-in has failed when there is no session", async () => {
-    answer = () => new Response("{}", { status: 401 });
-    await open(Callback, "");
-
-    expect(alertText()).toContain("The sign-in has failed");
-    expect(goto).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem(OAUTH_STARTED)).toBeNull();
   });
 });

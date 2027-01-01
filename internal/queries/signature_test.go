@@ -27,7 +27,7 @@ var noOrganization = map[string][]string{
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
 		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.HasSignedInFrom",
-		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
+		"UserQueries.UserByIdentity", "UserQueries.IdentityEmail", "UserQueries.LinkIdentity", "UserQueries.CreateIdentityUser",
 		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
 		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
@@ -54,6 +54,7 @@ var noOrganization = map[string][]string{
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",
 	},
+	"who the provider of sign-in names is invited to some organization": {"OrganizationQueries.HasOpenInvitation"},
 	"the job of an invitation has only its id": {
 		"OrganizationQueries.RenewInvitationToken", "OrganizationQueries.UndoInvitationToken",
 	},

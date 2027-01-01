@@ -71,9 +71,7 @@
     "changeEmailText": "Ab jetzt melden Sie sich mit dieser Adresse bei goSign an. Alle offenen Sitzungen werden beendet.",
     "changeEmailAction": "Diese Adresse verwenden",
     "changeEmailDone": "Ihre E-Mail-Adresse wurde geändert. Melden Sie sich mit der neuen an.",
-    "changeEmailTaken": "Diese Adresse gehört inzwischen zu einem anderen Konto. Ihre Adresse wurde nicht geändert.",
-    "callbackLoading": "Anmeldung läuft...",
-    "callbackFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+    "changeEmailTaken": "Diese Adresse gehört inzwischen zu einem anderen Konto. Ihre Adresse wurde nicht geändert."
   },
   "account": {
     "codeTitle": "Code",
@@ -313,7 +311,8 @@
       "sms": "SMS, Twilio",
       "storage": "Speicher",
       "geolocation": "Geolokalisierung",
-      "exports": "Export"
+      "exports": "Export",
+      "oidc": "Anmeldung über OIDC"
     },
     "noAccess": "Kein Zugriff",
     "retry": "Erneut versuchen",
@@ -454,7 +453,10 @@
     "export_limit": "Es liegen schon drei Archive bereit. Löschen Sie eines oder warten Sie, bis eines abläuft.",
     "csv_invalid": "Die Datei ließ sich nicht lesen. Nötig ist eine CSV mit den Spaltennamen in der ersten Zeile, darunter höchstens 1.000 Zeilen und höchstens 100 Spalten.",
     "csv_encoding": "Die Datei ist nicht in UTF-8. Wählen Sie ihre Kodierung.",
-    "batch_state": "Diese Liste hat sich inzwischen geändert."
+    "batch_state": "Diese Liste hat sich inzwischen geändert.",
+    "oidc_confirm_expired": "Die Bestätigung ist abgelaufen. Bestätigen Sie erneut.",
+    "oidc_secret_required": "Geben Sie das Client-Secret erneut ein: Das gespeicherte gilt nur für die gespeicherte Adresse des Anbieters.",
+    "oidc_unreachable": "Der Anbieter kann nicht gelesen werden. Prüfen Sie die Adresse."
   },
   "templates": {
     "title": "Vorlagen",
@@ -1874,5 +1876,47 @@
     "closeOthersTitle": "Andere Sitzungen beenden?",
     "closeOthersText": "Außer in diesem Browser müssen Sie sich überall neu anmelden.",
     "othersClosed": "Die anderen Sitzungen sind beendet"
+  },
+  "oidc": {
+    "signIn": "Mit {label} anmelden",
+    "or": "oder",
+    "adminSignIn": "Anmeldung des Serveradministrators",
+    "adminOnly": "Nur für den Serveradministrator.",
+    "entering": "Anmeldung läuft…",
+    "checking": "Die Antwort von {label} wird geprüft.",
+    "failedTitle": "Das hat nicht geklappt",
+    "failed": "Die Anmeldung über {label} ist fehlgeschlagen. Versuchen Sie es erneut.",
+    "requestNumber": "Anfragenummer {request}.",
+    "toSignIn": "Zur Anmeldung",
+    "invitationTitle": "Einladung erforderlich",
+    "invitationText": "Bitten Sie einen Administrator, eine Einladung an Ihre E-Mail-Adresse zu senden.",
+    "emailUnverified": "Ein Konto mit dieser E-Mail-Adresse gibt es bereits, und {label} hat die Adresse nicht bestätigt. Melden Sie sich mit dem Passwort an.",
+    "confirm": "Über {label} bestätigen",
+    "confirmText": "Das Konto hat kein Passwort. Um den Code bei der Anmeldung zu ändern, bestätigen Sie Ihre Identität über {label}.",
+    "confirmFailed": "Die Bestätigung ist fehlgeschlagen. Versuchen Sie es erneut. Anfragenummer {request}.",
+    "provider": "Anbieter",
+    "issuer": "Adresse des Anbieters (Issuer)",
+    "issuerHint": "Beginnt mit https://",
+    "clientId": "Client-ID",
+    "clientSecret": "Client-Secret",
+    "test": "Verbindung prüfen",
+    "testOk": "Der Anbieter antwortet. Die Adresse stimmt.",
+    "redirect": "Rücksprungadresse. Tragen Sie sie beim Anbieter ein:",
+    "who": "Wer hinein darf",
+    "domains": "Erlaubte E-Mail-Domains",
+    "domainsHint": "Durch Kommas getrennt.",
+    "autoCreate": "Neue Personen anlegen",
+    "autoCreateHint": "Wer aus einer erlaubten Domain kommt, erhält bei der ersten Anmeldung ein Konto. Sonst ist eine Einladung nötig.",
+    "organization": "Organisation",
+    "otherOrganization": "Andere Organisation",
+    "role": "Rolle",
+    "trustEmail": "E-Mail des Anbieters vertrauen",
+    "trustEmailHint": "Ein Konto wird nach E-Mail verknüpft, auch wenn der Anbieter sie nicht bestätigt hat. Nur einschalten, wenn Sie die Adressen selbst vergeben.",
+    "buttonSection": "Schaltfläche und Passwort",
+    "buttonLabel": "Name auf der Schaltfläche",
+    "buttonLabelHint": "Angezeigt wird „Mit {label} anmelden“.",
+    "passwordLogin": "Anmeldung mit Passwort",
+    "passwordLoginHint": "Wenn ausgeschaltet, nutzt nur der Serveradministrator ein Passwort. So sperrt ein ausgefallener Anbieter nicht alle aus.",
+    "required": "Füllen Sie dieses Feld aus"
   }
 }

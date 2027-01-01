@@ -18,7 +18,7 @@
 
   const current = useCurrentUser();
   // The server leaves `oidc` out while the account has no link to a sign-in provider
-  const oidc = $derived((current.profile?.user as { oidc?: { label: string; email: string } } | undefined)?.oidc);
+  const oidc = $derived(current.profile?.user.oidc);
   let sessions: Sessions;
 
   const form = createForm({
@@ -30,7 +30,7 @@
   let busy = $state(false);
   let wrongPassword = $state("");
   let problem = $state("");
-  /** Who has signed up with Google or GitHub has no password to change */
+  /** An account that the sign-in provider has made has no password to change */
   let noPassword = $state(false);
   /** Recovery codes are on the screen: they are shown once */
   let codesShown = $state(false);

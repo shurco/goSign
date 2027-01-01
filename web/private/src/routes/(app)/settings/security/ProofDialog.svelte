@@ -1,6 +1,7 @@
 <!--
   Both factors before a change of the second one: the password and a code of the app or a recovery
-  code. It is on the page only while it asks.
+  code. An account without a password has confirmed through the sign-in provider and types the code
+  only. It is on the page only while it asks.
 -->
 <script lang="ts">
   import { createForm, required } from "@/components/auth/form.svelte";
@@ -17,15 +18,17 @@
     text: string;
     confirm: string;
     danger?: boolean;
+    /** Stands in for the password of an account without one */
+    confirmation: string;
     /** Sends the proof. The window stays open with the text of what it throws. */
     action: (proof: TwoFactorProof) => Promise<void>;
     onclose: () => void;
   }
 
-  let { title, text, confirm, danger = false, action, onclose }: Props = $props();
+  let { title, text, confirm, danger = false, confirmation, action, onclose }: Props = $props();
 
   const form = createForm({
-    password: required("account.passwordRequired"),
+    password: (value) => (confirmation || value ? "" : "account.passwordRequired"),
     code: required("twoFactor.codeRequired")
   });
   let problem = $state("");
@@ -36,7 +39,8 @@
     }
     problem = "";
     try {
-      await action({ password: form.values.password, code: form.values.code.replace(/\s/g, "") });
+      const proof = confirmation ? { confirmation } : { password: form.values.password };
+      await action({ ...proof, code: form.values.code.replace(/\s/g, "") });
       return true;
     } catch (error) {
       problem = errorText(error);
@@ -51,15 +55,17 @@
 <Dialog bind:open={() => true, onclose} {title} {confirm} {danger} onconfirm={send}>
   <p>{text}</p>
   <div class="fields">
-    <Field
-      label={t("prefs.currentPassword")}
-      type="password"
-      name="two-factor-password"
-      autocomplete="current-password"
-      maxlength={128}
-      bind:value={form.values.password}
-      error={form.error("password")}
-    />
+    {#if !confirmation}
+      <Field
+        label={t("prefs.currentPassword")}
+        type="password"
+        name="two-factor-password"
+        autocomplete="current-password"
+        maxlength={128}
+        bind:value={form.values.password}
+        error={form.error("password")}
+      />
+    {/if}
     <Field
       label={t("twoFactor.appOrRecovery")}
       name="two-factor-code"

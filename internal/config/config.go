@@ -44,7 +44,8 @@ type Config struct {
 	AllowedPrivateNets []netip.Prefix
 	// AppURL is the public URL of the web app (e.g. https://app.example.com).
 	// Used for links that leave the API origin: signing links in emails and in the QR code,
-	// OAuth redirects, the /embed iframe. Never taken from a request: anybody can choose its Host.
+	// the way back from the sign-in provider, the /embed iframe. Never taken from a request:
+	// anybody can choose its Host.
 	AppURL   string
 	Postgres postgres.Config
 	Redis    redis.Config

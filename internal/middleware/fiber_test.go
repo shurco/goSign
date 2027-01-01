@@ -82,13 +82,13 @@ func TestRequestLogger_OmitsQuery(t *testing.T) {
 	logger := zerolog.New(&buf)
 	app := fiber.New()
 	app.Use(requestLogger(&logger))
-	app.Get("/v1/auth/oauth/google/callback", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	app.Get("/v1/auth/oidc/callback", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 
-	if _, err := app.Test(httptest.NewRequest(http.MethodGet, "/v1/auth/oauth/google/callback?code=s3cret", nil)); err != nil {
+	if _, err := app.Test(httptest.NewRequest(http.MethodGet, "/v1/auth/oidc/callback?code=s3cret", nil)); err != nil {
 		t.Fatalf("app.Test: %v", err)
 	}
 
-	if got := buf.String(); strings.Contains(got, "s3cret") || !strings.Contains(got, `"path":"/v1/auth/oauth/google/callback"`) {
+	if got := buf.String(); strings.Contains(got, "s3cret") || !strings.Contains(got, `"path":"/v1/auth/oidc/callback"`) {
 		t.Errorf("log entry = %s, want the path without the code", got)
 	}
 }

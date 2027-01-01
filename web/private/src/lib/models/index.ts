@@ -178,17 +178,21 @@ export interface EmailLink {
   token: string;
 }
 /**
- * SetupTwoFactor asks for a new secret for an authenticator app.
+ * SetupTwoFactor asks for a new secret for an authenticator app. An account without a password
+ * confirms through the sign-in provider instead.
  */
 export interface SetupTwoFactor {
-  password: string;
+  password?: string;
+  confirmation?: string;
 }
 /**
  * TwoFactorProof is both factors: turning 2FA on or off and new recovery codes need them. The code is
- * one of the app; a recovery code also does, except for turning 2FA on.
+ * one of the app; a recovery code also does, except for turning 2FA on. An account without a password
+ * confirms through the sign-in provider instead.
  */
 export interface TwoFactorProof {
-  password: string;
+  password?: string;
+  confirmation?: string;
   code: string;
 }
 /**
@@ -212,12 +216,23 @@ export interface RecoveryCodes {
   recovery_codes: string[];
 }
 /**
- * OAuthCallback represents OAuth callback data
+ * AuthMethods are the ways to sign in on this server.
  */
-export interface OAuthCallback {
-  provider: string;
+export interface AuthMethods {
+  password: boolean; // false: only the administrator of the server
+  oidc?: AuthProvider; // absent without a provider
+}
+/**
+ * AuthProvider is the provider of the sign-in, as the sign-in page names it.
+ */
+export interface AuthProvider {
+  label: string;
+}
+/**
+ * OIDCExchange takes the sign-in that the way back from the provider has prepared.
+ */
+export interface OIDCExchange {
   code: string;
-  state: string;
 }
 /**
  * Session is one sign-in of the own account, as the list of sessions shows it.
@@ -616,6 +631,21 @@ export interface ProfileUser {
    * RecoveryCodesLeft counts the recovery codes that still work, 0 while 2FA is off.
    */
   recovery_codes_left: number /* int */;
+  /**
+   * HasPassword is false for an account that only the sign-in provider opens.
+   */
+  has_password: boolean;
+  /**
+   * OIDC is the link to the sign-in provider of the server, absent without one.
+   */
+  oidc?: ProfileOIDC;
+}
+/**
+ * ProfileOIDC is the link of the user to the sign-in provider.
+ */
+export interface ProfileOIDC {
+  label: string; // the name of the provider
+  email: string; // under which the provider knows the user
 }
 /**
  * ProfileOrganization is the organization the user works in now

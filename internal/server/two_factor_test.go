@@ -215,7 +215,13 @@ func TestSecret_EncryptedAtRest(t *testing.T) {
 func (a accessApp) setUpTwoFactor(t *testing.T, s session) string {
 	t.Helper()
 
-	got := a.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/setup", `{"password":"user123"}`)
+	return setupSecret(t, a.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/setup", `{"password":"user123"}`))
+}
+
+// setupSecret reads the answer of a setup.
+func setupSecret(t *testing.T, got answer) string {
+	t.Helper()
+
 	var setup struct {
 		Secret string `json:"secret"`
 		QRCode string `json:"qr_code"`

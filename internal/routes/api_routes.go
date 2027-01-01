@@ -84,13 +84,13 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	twoFactor.Post("/disable", public.Disable2FA)
 	twoFactor.Post("/recovery-codes", public.NewRecoveryCodes)
 
-	// OAuth routes. A callback needs the state of a start, so the starts limit both.
-	oauth := auth.Group("/oauth")
-	starts := perClient("oauth", 20, time.Minute)
-	oauth.Get("/google", starts, public.GoogleLogin)
-	oauth.Get("/google/callback", public.GoogleCallback)
-	oauth.Get("/github", starts, public.GitHubLogin)
-	oauth.Get("/github/callback", public.GitHubCallback)
+	// Sign-in through the OpenID Connect provider of the server. The way back binds itself to the
+	// browser with a cookie.
+	auth.Get("/methods", perClient("methods", 60, time.Minute), public.AuthMethods)
+	provider := auth.Group("/oidc")
+	provider.Get("/login", perClient("oidc_login", 20, time.Minute), public.OIDCLogin)
+	provider.Get("/callback", perClient("oidc_callback", 20, time.Minute), public.OIDCCallback)
+	provider.Post("/exchange", middleware.SameOrigin, perClient("oidc_exchange", 20, time.Minute), public.OIDCExchange)
 
 	// Requests after the sign-in. Every group of routes has its own counter.
 	perPrincipal := func(prefix string) fiber.Handler {

@@ -1,15 +1,19 @@
 <!--
   The code at sign-in: whether it is on, setting it up, turning it off, and the recovery codes: how
   many are left, new ones, and the new ones on the screen, which is the only time they are shown.
+  An account without a password confirms who it is through the sign-in provider before a change.
 -->
 <script lang="ts">
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import type { RecoveryCodes, TwoFactorProof } from "@/models";
-  import { apiPost } from "@/services/api";
+  import { ApiError, apiPost } from "@/services/api";
+  import { errorText } from "@/services/api-errors";
   import Badge from "@/ui/Badge.svelte";
   import Button from "@/ui/Button.svelte";
   import { toast } from "@/ui/toast.svelte";
+  import { takeFragment } from "@/utils/fragment";
+  import { confirmWithProvider } from "@/utils/oidc";
   import NewCodes from "./NewCodes.svelte";
   import ProofDialog from "./ProofDialog.svelte";
   import TwoFactorSetup from "./TwoFactorSetup.svelte";
@@ -30,6 +34,19 @@
   const current = useCurrentUser();
   /** Undefined until the profile is here */
   const user = $derived(current.profile?.user);
+  const passwordless = $derived(user?.has_password === false);
+
+  // The way back from the provider has put its answer after the "#"
+  const returned = takeFragment();
+  /** The proof that stands in for the password: it works for one change */
+  let confirmation = $state(returned.get("oidc") ?? "");
+  /** Empty for an account with a password, which is asked for it */
+  const proven = $derived(passwordless ? confirmation : "");
+  /** An account without a password has to confirm before a change */
+  const unconfirmed = $derived(passwordless && !confirmation);
+  let problem = $state(
+    returned.get("error") ? t("oidc.confirmFailed", { request: returned.get("request") ?? "" }) : ""
+  );
 
   let codes = $state<string[]>([]);
   /** Which window asks for both factors */
@@ -40,24 +57,55 @@
     codesShown = shown.length > 0;
   }
 
+  /** A confirmation expires: then ask for a new one and say why */
+  function expired(error: unknown): void {
+    if (error instanceof ApiError && error.code === "oidc_confirm_expired") {
+      confirmation = "";
+      asking = null;
+      problem = errorText(error);
+    }
+  }
+
+  /** A change of 2FA that both factors prove */
+  async function change(path: string, proof: TwoFactorProof) {
+    try {
+      return await apiPost<RecoveryCodes>(path, proof);
+    } catch (error) {
+      expired(error);
+      throw error;
+    }
+  }
+
   async function enabled(recoveryCodes: string[]): Promise<void> {
     show(recoveryCodes);
     onswitched?.();
     await current.loadUserData();
+    confirmation = "";
   }
 
   async function turnOff(proof: TwoFactorProof): Promise<void> {
-    await apiPost("/auth/2fa/disable", proof);
+    await change("/auth/2fa/disable", proof);
     toast(t("twoFactor.turnedOff"));
     onswitched?.();
     await current.loadUserData();
+    confirmation = "";
   }
 
   async function renewCodes(proof: TwoFactorProof): Promise<void> {
-    show((await apiPost<RecoveryCodes>("/auth/2fa/recovery-codes", proof)).data.recovery_codes);
+    show((await change("/auth/2fa/recovery-codes", proof)).data.recovery_codes);
     await current.loadUserData();
+    confirmation = "";
   }
 </script>
+
+{#snippet confirm()}
+  {#if provider}
+    <p>{t("oidc.confirmText", { label: provider })}</p>
+    <div><Button onclick={confirmWithProvider}>{t("oidc.confirm", { label: provider })}</Button></div>
+  {:else}
+    <div><Button kind="link" href="/auth/password/forgot">{t("prefs.setPassword")}</Button></div>
+  {/if}
+{/snippet}
 
 {#if codes.length || user}
   <section>
@@ -72,18 +120,32 @@
             {t(user.two_factor ? "security.on" : "security.off")}
           </Badge>
         </p>
+        {#if problem}
+          <p class="problem" role="alert">{problem}</p>
+        {/if}
         {#if user.two_factor}
           <p>{provider ? t("security.askedAfter", { label: provider }) : t("twoFactor.on")}</p>
-          <div><Button kind="small" onclick={() => (asking = "off")}>{t("twoFactor.turnOff")}</Button></div>
+          {#if !unconfirmed}
+            <div><Button kind="small" onclick={() => (asking = "off")}>{t("twoFactor.turnOff")}</Button></div>
+          {/if}
 
           <div class="left" data-tone={user.recovery_codes_left <= FEW_CODES ? "yellow" : undefined}>
             <h3>{t("security.codesLeft", { left: user.recovery_codes_left })}</h3>
             <p>{t(user.recovery_codes_left <= FEW_CODES ? "security.fewCodes" : "security.codesHint")}</p>
-            <div><Button kind="small" onclick={() => (asking = "codes")}>{t("security.newCodes")}</Button></div>
+            {#if !unconfirmed}
+              <div><Button kind="small" onclick={() => (asking = "codes")}>{t("security.newCodes")}</Button></div>
+            {/if}
           </div>
+          {#if unconfirmed}
+            {@render confirm()}
+          {/if}
         {:else}
           <p>{t("twoFactor.off")}</p>
-          <TwoFactorSetup onenabled={enabled} />
+          {#if unconfirmed}
+            {@render confirm()}
+          {:else}
+            <TwoFactorSetup confirmation={proven} onenabled={enabled} onfailed={expired} />
+          {/if}
         {/if}
       </div>
     {/if}
@@ -97,6 +159,7 @@
     text={t("twoFactor.endsSessions")}
     confirm={t("twoFactor.turnOff")}
     danger
+    confirmation={proven}
     action={turnOff}
     onclose={() => (asking = null)}
   />
@@ -105,6 +168,7 @@
     title={t("security.newCodesTitle")}
     text={t("security.newCodesText")}
     confirm={t("security.newCodes")}
+    confirmation={proven}
     action={renewCodes}
     onclose={() => (asking = null)}
   />
@@ -129,5 +193,9 @@
   p,
   h3 {
     margin: 0;
+  }
+  .problem {
+    font-weight: 600;
+    color: var(--error);
   }
 </style>

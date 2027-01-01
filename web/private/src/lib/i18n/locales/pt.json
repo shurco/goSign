@@ -71,9 +71,7 @@
     "changeEmailText": "A partir de agora, você entrará no goSign com este endereço. Todas as suas sessões abertas serão encerradas.",
     "changeEmailAction": "Usar este endereço",
     "changeEmailDone": "O seu e-mail foi alterado. Entre com o novo.",
-    "changeEmailTaken": "Outra conta já usa este endereço. O seu não foi alterado.",
-    "callbackLoading": "Entrando...",
-    "callbackFailed": "Não foi possível entrar. Tente novamente."
+    "changeEmailTaken": "Outra conta já usa este endereço. O seu não foi alterado."
   },
   "account": {
     "codeTitle": "Código",
@@ -319,7 +317,8 @@
       "sms": "SMS, Twilio",
       "storage": "Armazenamento",
       "geolocation": "Geolocalização",
-      "exports": "Exportação"
+      "exports": "Exportação",
+      "oidc": "Acesso com OIDC"
     },
     "noAccess": "Sem acesso",
     "retry": "Tentar de novo",
@@ -462,7 +461,10 @@
     "export_limit": "Já há três arquivos prontos. Exclua um ou espere até que um expire.",
     "csv_invalid": "Não foi possível ler o arquivo. É preciso um CSV com os nomes das colunas na primeira linha, no máximo 1.000 linhas abaixo e 100 colunas.",
     "csv_encoding": "O arquivo não está em UTF-8. Escolha a codificação.",
-    "batch_state": "Esta lista mudou nesse meio-tempo."
+    "batch_state": "Esta lista mudou nesse meio-tempo.",
+    "oidc_confirm_expired": "A confirmação expirou. Confirme novamente.",
+    "oidc_secret_required": "Informe o segredo do cliente novamente: o salvo vale apenas para o endereço salvo do provedor.",
+    "oidc_unreachable": "Não foi possível ler o provedor. Verifique o endereço."
   },
   "templates": {
     "title": "Modelos",
@@ -1901,5 +1903,47 @@
     "closeOthersTitle": "Fechar as outras sessões?",
     "closeOthersText": "Você terá que entrar novamente em todos os lugares, exceto neste navegador.",
     "othersClosed": "As outras sessões foram fechadas"
+  },
+  "oidc": {
+    "signIn": "Entrar com {label}",
+    "or": "ou",
+    "adminSignIn": "Acesso do administrador do servidor",
+    "adminOnly": "Apenas para o administrador do servidor.",
+    "entering": "Entrando…",
+    "checking": "Verificando a resposta de {label}.",
+    "failedTitle": "Não deu certo",
+    "failed": "Não foi possível entrar com {label}. Tente novamente.",
+    "requestNumber": "Número da solicitação {request}.",
+    "toSignIn": "Ir para o acesso",
+    "invitationTitle": "É preciso um convite",
+    "invitationText": "Peça a um administrador que envie um convite para o seu e-mail.",
+    "emailUnverified": "Já existe uma conta com este e-mail e {label} não confirmou o endereço. Entre com a sua senha.",
+    "confirm": "Confirmar com {label}",
+    "confirmText": "A conta não tem senha. Para alterar o código no acesso, confirme a sua identidade com {label}.",
+    "confirmFailed": "A confirmação não deu certo. Tente novamente. Número da solicitação {request}.",
+    "provider": "Provedor",
+    "issuer": "Endereço do provedor (issuer)",
+    "issuerHint": "Começa com https://",
+    "clientId": "ID do cliente",
+    "clientSecret": "Segredo do cliente",
+    "test": "Verificar a conexão",
+    "testOk": "O provedor responde. O endereço está certo.",
+    "redirect": "Endereço de retorno. Informe-o no provedor:",
+    "who": "Quem pode entrar",
+    "domains": "Domínios de e-mail permitidos",
+    "domainsHint": "Separados por vírgulas.",
+    "autoCreate": "Criar pessoas novas",
+    "autoCreateHint": "Quem vier de um domínio permitido recebe uma conta no primeiro acesso. Sem isso é preciso um convite.",
+    "organization": "Organização",
+    "otherOrganization": "Outra organização",
+    "role": "Função",
+    "trustEmail": "Confiar no e-mail do provedor",
+    "trustEmailHint": "A conta é vinculada pelo e-mail mesmo que o provedor não o tenha confirmado. Ative apenas se você mesmo fornece os endereços.",
+    "buttonSection": "Botão e senha",
+    "buttonLabel": "Nome no botão",
+    "buttonLabelHint": "Aparecerá «Entrar com {label}».",
+    "passwordLogin": "Acesso com senha",
+    "passwordLoginHint": "Se desativado, apenas o administrador do servidor usa senha. Assim uma falha do provedor não bloqueia todos.",
+    "required": "Preencha este campo"
   }
 }

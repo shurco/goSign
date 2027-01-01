@@ -47,16 +47,20 @@ type EmailLink struct {
 	Token string `json:"token" validate:"required,min=32,max=255"`
 }
 
-// SetupTwoFactor asks for a new secret for an authenticator app.
+// SetupTwoFactor asks for a new secret for an authenticator app. An account without a password
+// confirms through the sign-in provider instead.
 type SetupTwoFactor struct {
-	Password string `json:"password" validate:"required,max=128"`
+	Password     string `json:"password,omitempty" validate:"required_without=Confirmation,max=128"`
+	Confirmation string `json:"confirmation,omitempty" validate:"max=64"`
 }
 
 // TwoFactorProof is both factors: turning 2FA on or off and new recovery codes need them. The code is
-// one of the app; a recovery code also does, except for turning 2FA on.
+// one of the app; a recovery code also does, except for turning 2FA on. An account without a password
+// confirms through the sign-in provider instead.
 type TwoFactorProof struct {
-	Password string `json:"password" validate:"required,max=128"`
-	Code     string `json:"code" validate:"required,max=32"`
+	Password     string `json:"password,omitempty" validate:"required_without=Confirmation,max=128"`
+	Confirmation string `json:"confirmation,omitempty" validate:"max=64"`
+	Code         string `json:"code" validate:"required,max=32"`
 }
 
 // TwoFactorChallenge is the second step of a sign-in. The code is one of the app or a recovery code.
@@ -76,11 +80,20 @@ type RecoveryCodes struct {
 	RecoveryCodes []string `json:"recovery_codes"`
 }
 
-// OAuthCallback represents OAuth callback data
-type OAuthCallback struct {
-	Provider string `json:"provider" validate:"required,oneof=google github"`
-	Code     string `json:"code" validate:"required"`
-	State    string `json:"state" validate:"required"`
+// AuthMethods are the ways to sign in on this server.
+type AuthMethods struct {
+	Password bool          `json:"password"`       // false: only the administrator of the server
+	OIDC     *AuthProvider `json:"oidc,omitempty"` // absent without a provider
+}
+
+// AuthProvider is the provider of the sign-in, as the sign-in page names it.
+type AuthProvider struct {
+	Label string `json:"label"`
+}
+
+// OIDCExchange takes the sign-in that the way back from the provider has prepared.
+type OIDCExchange struct {
+	Code string `json:"code" validate:"required,max=64"`
 }
 
 // Session is one sign-in of the own account, as the list of sessions shows it.

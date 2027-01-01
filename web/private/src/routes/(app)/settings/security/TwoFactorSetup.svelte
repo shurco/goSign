@@ -3,7 +3,7 @@
   key and the first code of the app.
 -->
 <script lang="ts">
-  import { createForm, required } from "@/components/auth/form.svelte";
+  import { createForm } from "@/components/auth/form.svelte";
   import { t } from "@/i18n/index.svelte";
   import type { TwoFactorSetupResponse } from "@/models";
   import { ApiError, apiPost } from "@/services/api";
@@ -12,7 +12,14 @@
   import Field from "@/ui/Field.svelte";
   import { copyText } from "@/utils/copy";
 
-  let { onenabled }: { onenabled: (recoveryCodes: string[]) => Promise<void> } = $props();
+  interface Props {
+    /** Stands in for the password of an account without one */
+    confirmation: string;
+    onenabled: (recoveryCodes: string[]) => Promise<void>;
+    onfailed: (error: unknown) => void;
+  }
+
+  let { confirmation, onenabled, onfailed }: Props = $props();
 
   /** The secret that waits for its first code */
   let setup = $state<TwoFactorSetupResponse | null>(null);
@@ -20,7 +27,7 @@
   let problem = $state("");
 
   const form = createForm({
-    password: required("account.passwordRequired"),
+    password: (value) => (confirmation || value ? "" : "account.passwordRequired"),
     code: (value) => (!setup || value.trim() ? "" : "twoFactor.codeRequired")
   });
 
@@ -37,20 +44,21 @@
     }
     busy = true;
     problem = "";
-    const password = form.values.password;
+    const proof = confirmation ? { confirmation } : { password: form.values.password };
     try {
       if (setup) {
         const code = form.values.code.replace(/\s/g, "");
-        const { data } = await apiPost("/auth/2fa/enable", { password, code });
+        const { data } = await apiPost("/auth/2fa/enable", { ...proof, code });
         await onenabled(data.recovery_codes);
       } else {
-        setup = (await apiPost<TwoFactorSetupResponse>("/auth/2fa/setup", { password })).data;
+        setup = (await apiPost<TwoFactorSetupResponse>("/auth/2fa/setup", proof)).data;
       }
     } catch (error) {
       problem = errorText(error);
       if (error instanceof ApiError && error.code === "invalid_2fa_code") {
         form.clear("code");
       }
+      onfailed(error);
     } finally {
       busy = false;
     }
@@ -78,7 +86,7 @@
         bind:value={form.values.code}
         error={form.error("code")}
       />
-    {:else}
+    {:else if !confirmation}
       <Field
         label={t("prefs.currentPassword")}
         type="password"
