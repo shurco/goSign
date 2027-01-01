@@ -20,10 +20,11 @@ const warningFields = "fields_not_imported"
 // maxValue is how many characters a value of a form may have to become the value of a field.
 const maxValue = 10_000
 
-// formFields reads the fields of the file that become fields of a template, at most room of them. A field
+// formFields reads the fields of the file that become fields of a template, as many as c takes. A field
 // that is not among them stays a part of its page: a read-only one, which nobody could fill, and one whose
-// value or places a field of a template cannot hold. skipped tells that the fields were too many.
-func (i *Importer) formFields(ctx context.Context, data []byte, room int) (fields []form.Field, skipped bool, err error) {
+// value or places a field of a template cannot hold. skipped tells that the fields, their places or their
+// choices were too many: then none of them is taken.
+func (i *Importer) formFields(ctx context.Context, data []byte, c *collector) (fields []form.Field, skipped bool, err error) {
 	fields, err = form.Fields(ctx, i.engine, data)
 	if errors.Is(err, engine.ErrTooManyFields) {
 		return nil, true, nil
@@ -35,7 +36,11 @@ func (i *Importer) formFields(ctx context.Context, data []byte, room int) (field
 		value, _ := f.Value.(string)
 		return f.ReadOnly || utf8.RuneCountInString(value) > maxValue || len(f.Places) > docform.MaxPages
 	})
-	if len(fields) > room {
+	places, choices := 0, 0
+	for _, f := range fields {
+		places, choices = places+len(f.Places), choices+len(f.Options)
+	}
+	if len(fields) > c.left() || !c.takes(places, choices) {
 		return nil, true, nil
 	}
 	return fields, false, nil

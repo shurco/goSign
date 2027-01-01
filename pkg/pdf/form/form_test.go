@@ -146,3 +146,26 @@ func TestFields_TooMuchText(t *testing.T) {
 		t.Errorf("err = %v, want ErrTooManyFields", err)
 	}
 }
+
+// What a widget shows and a field of a template would not hold stays on the page: a value typed into a
+// drop-down, a first answer of a list that is none of its choices, and a text without a value.
+func TestFields_ShownWithoutAValue(t *testing.T) {
+	const shown = "/AP << /N 10 0 R >> " // the objects after the six widgets
+	got := fields(t, testpdf.AcroForm(letter,
+		testpdf.Widget(72, 700, 272, 720, "/FT /Ch /T (typed) /Ff 393216 /Opt [(Bonn) (Kiel)] /V (Paris) "+shown),
+		testpdf.Widget(72, 660, 272, 680, "/FT /Ch /T (days) /Ff 2097152 /Opt [(Mon) (Tue)] /V (Sun) "+shown),
+		testpdf.Widget(72, 620, 272, 640, "/FT /Tx /T (drawn) "+shown),
+		testpdf.Widget(72, 580, 272, 600, "/FT /Tx /T (empty) /AP << /N 11 0 R >>"),
+		testpdf.Widget(72, 540, 272, 560, "/FT /Ch /T (open) /Ff 393216 /Opt [(Bonn) (Kiel)]"),
+		testpdf.Widget(72, 480, 272, 530, "/FT /Ch /T (box) /Opt [(Bonn) (Kiel)] "+shown),
+		testpdf.ValueAppearance(),
+		testpdf.Stream("/Type /XObject /Subtype /Form /BBox [0 0 200 20]", "/Tx BMC EMC"),
+	))
+	var names []string
+	for _, f := range got {
+		names = append(names, f.Name)
+	}
+	if fmt.Sprint(names) != "[empty open box]" {
+		t.Errorf("fields = %v, want only those that show nothing of their own", names)
+	}
+}

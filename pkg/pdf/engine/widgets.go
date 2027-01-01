@@ -61,6 +61,7 @@ type Widget struct {
 	MultiSelect bool
 	MaxLen      int      // of a text, 0 if the widget does not tell it
 	Value       string   // of a text or a list
+	Drawn       bool     // a text or a drop-down without a value that shows something all the same
 	Options     []string // of a list
 	Selected    []int    // indexes of Options
 	Export      string   // of a check box or a radio button: what it stands for
@@ -211,7 +212,16 @@ func (r *widgetReader) answer(a annotation, w *Widget) error {
 		}
 		w.Value = value
 		if w.Type != WidgetText {
-			return r.choices(a, w)
+			if err := r.choices(a, w); err != nil {
+				return err
+			}
+		}
+		// A list box draws its choices, which says nothing about a value.
+		if value == "" && w.Type != WidgetList {
+			if w.Drawn, err = r.drawn(a, true); errors.Is(err, ErrTooManyFields) {
+				r.full = true
+			}
+			return err
 		}
 	}
 	return nil

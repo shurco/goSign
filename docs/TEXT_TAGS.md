@@ -49,7 +49,7 @@ Tags without a name are separate fields.
 
 In a template, a new name in `signer` adds a signer with that name, in the order in which the tags stand. A number is the place of a signer in the list, and signers up to that number are added. A template has at most 10 signers. Use names or numbers in one document, not both.
 
-In a document made with `POST /v1/documents`, the signers are those of the request. `signer` is the `role_id` of one of them, or their number in the list. A request without signers cannot take tags; send `"import": {"tags": false}` with it.
+In a document made with `POST /v1/documents`, the signers are those of the request. `signer` is the `role_id` of one of them, or their number in the list; a `role_id` that is a number means that signer. A request without signers cannot take tags; send `"import": {"tags": false}` with it.
 
 ## When a tag is wrong
 
@@ -66,8 +66,9 @@ Each problem has `code`, `page` (from 1, over all files of the request), `page_i
 | `missing_options` | `radio`, `select` or `multiple` without `options` |
 | `unknown_signer` | The document has no such signer |
 | `too_many_signers` | More than 10 signers |
-| `too_many_fields` | More than 500 fields |
+| `too_many_fields` | More than 500 fields, or more than 10,000 places or choices in the fields of one request |
 | `outside_page` | The tag is outside the visible page |
+| `tilted_tag` | The tag is in slanted or upright text |
 | `too_much_text` | A page with braces and more than 100,000 characters. Its tags are not read |
 
 Any `{{` in a document counts. If your files have double braces that are not tags, send `"import": {"tags": false}`. The same object turns off the fields of PDF forms with `"form": false`.
@@ -75,6 +76,8 @@ Any `{{` in a document counts. If your files have double braces that are not tag
 ## Covered tags
 
 goSign removes a tag from the file when the editor wrote it as a separate piece of text. Put it in a paragraph or a table cell of its own to get that. A tag that shares a piece of text with other words is painted over with white, and the answer has the warning `tags_covered`. The same happens when removing the text would change how the rest of the page looks.
+
+Removing a tag means writing its page anew. goSign paints over instead on a page larger than about 2,000 × 2,000 points, on the pages of a long document that it reaches after 20 seconds, and once the tagged pages of a file have more than 200,000 objects and characters of tags together.
 
 goSign cannot rewrite the text of a PDF made by the PDF library of macOS (Quartz, used for example by Print, then Save as PDF) without damaging the page. All tags of such a file are covered.
 

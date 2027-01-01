@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"time"
 	"unicode"
 
 	"github.com/klippa-app/go-pdfium/enums"
@@ -21,12 +22,20 @@ type Span struct {
 // only returned if it looks like the page everywhere outside the spans; else it is nil and the page stays as
 // it is. covers are the places of the spans whose characters are still there, for the caller to paint over.
 //
-// ponytail: a copy and two pictures for every page with a tag, about 20 s of the time of one Do for 500 full
-// pages. If long documents run out of time, cover the tags of the later pages without this.
+// The page is not written anew, and all places are to be covered, when it is too large to be compared, when
+// the Do has no budget of objects left, and after EraseTime.
 func (d *Doc) Erase(page int, spans []Span) (clean *Doc, covers []Box, err error) {
 	areas := make([]Box, len(spans))
 	for i, s := range spans {
 		areas[i] = s.Area
+	}
+	size, err := d.Size(page)
+	if err != nil {
+		return nil, nil, err
+	}
+	// A page that cannot be drawn at compareDPI cannot be checked well enough after it was written anew.
+	if d.objects <= 0 || !time.Now().Before(d.eraseUntil) || fitting(size, compareDPI, comparePixels) < compareDPI {
+		return nil, areas, nil
 	}
 	one, err := d.copyPage(page)
 	if err != nil {
@@ -62,13 +71,14 @@ func (d *Doc) copyPage(page int) (*Doc, error) {
 // removeText removes what it can of the spans from the only page of d. removed is false if the page was not
 // changed or looks different afterwards, and then d is of no use.
 func (d *Doc) removeText(spans []Span, areas []Box) (covers []Box, removed bool, err error) {
-	before, err := d.picture()
+	before, text, err := d.look()
 	if err != nil {
 		return nil, false, err
 	}
+	var gone []rune // the characters of the objects that go
 	err = d.onLoadedPage(0, func(page requests.Page) error {
 		var goners []references.FPDF_PAGEOBJECT
-		goners, covers, err = d.textObjects(page, spans)
+		goners, covers, gone, err = d.textObjects(page, spans)
 		if err != nil || len(goners) == 0 {
 			return err
 		}
@@ -79,11 +89,11 @@ func (d *Doc) removeText(spans []Span, areas []Box) (covers []Box, removed bool,
 		return nil, false, err
 	}
 	// The page is read again: a loaded one shows what it had, not what its new content has.
-	after, err := d.picture()
+	after, left, err := d.look()
 	if err != nil {
 		return nil, false, err
 	}
-	return covers, looksSame(before, after, areas), nil
+	return covers, looksSame(before, after, areas) && sameLetters(text, left, gone), nil
 }
 
 // remove takes the objects from the page and writes its content.
@@ -107,43 +117,55 @@ func (d *Doc) remove(page requests.Page, objects []references.FPDF_PAGEOBJECT) e
 type place = responses.FPDFPageObj_GetBounds
 
 // textObjects finds the text objects of the page that have only characters of the spans. Those inside a form
-// object are not among them. covers are the places of the spans that have a character in another object.
-func (d *Doc) textObjects(page requests.Page, spans []Span) (goners []references.FPDF_PAGEOBJECT, covers []Box, err error) {
+// object are not among them. covers are the places of the spans that have a character in another object, and
+// gone are the characters of the objects in goners. Without budget for the objects every span is covered.
+func (d *Doc) textObjects(page requests.Page, spans []Span) (goners []references.FPDF_PAGEOBJECT, covers []Box, gone []rune, err error) {
 	count, err := d.pdfium.FPDFPage_CountObjects(&requests.FPDFPage_CountObjects{Page: page})
 	if err != nil {
-		return nil, nil, damaged("count the objects of a page", err)
+		return nil, nil, nil, damaged("count the objects of a page", err)
+	}
+	handles := count.Count // and one for every character of the spans
+	for _, span := range spans {
+		handles += span.To - span.From
+	}
+	if !d.spend(handles) {
+		return nil, nil, nil, nil
 	}
 	loaded, err := d.pdfium.FPDFText_LoadPage(&requests.FPDFText_LoadPage{Page: page})
 	if err != nil {
-		return nil, nil, damaged("read the text of a page", err)
+		return nil, nil, nil, damaged("read the text of a page", err)
 	}
 	defer func() {
 		_, _ = d.pdfium.FPDFText_ClosePage(&requests.FPDFText_ClosePage{TextPage: loaded.TextPage})
 	}()
 
 	chars := map[place]int{} // of the spans, by their object
-	of := make([][]place, len(spans))
+	type letter struct {
+		at place
+		r  rune
+	}
+	of := make([][]letter, len(spans))
 	lost := make([]bool, len(spans)) // has a character of no object
 	for i, span := range spans {
 		for index := span.From; index < span.To; index++ {
-			at, visible, err := d.objectOf(loaded.TextPage, index)
+			at, r, err := d.objectOf(loaded.TextPage, index)
 			if err != nil {
 				lost[i] = true
 				continue
 			}
-			if visible {
+			if r != 0 {
 				chars[at]++
-				of[i] = append(of[i], at)
+				of[i] = append(of[i], letter{at, r})
 			}
 		}
 	}
 
 	found := map[place][]references.FPDF_PAGEOBJECT{}
 	shared := map[place]bool{}
-	for i := range min(count.Count, maxObjects) {
+	for i := range count.Count {
 		object, at, own, err := d.textObject(page, i, loaded.TextPage, chars)
 		if err != nil {
-			return nil, nil, damaged("read an object of a page", err)
+			return nil, nil, nil, damaged("read an object of a page", err)
 		}
 		if object == "" {
 			continue
@@ -158,31 +180,35 @@ func (d *Doc) textObjects(page requests.Page, spans []Span) (goners []references
 		}
 	}
 	for i, span := range spans {
-		for _, at := range of[i] {
-			lost[i] = lost[i] || !removable(at)
+		for _, c := range of[i] {
+			if removable(c.at) {
+				gone = append(gone, c.r)
+			} else {
+				lost[i] = true
+			}
 		}
 		if lost[i] {
 			covers = append(covers, span.Area)
 		}
 	}
-	return goners, covers, nil
+	return goners, covers, gone, nil
 }
 
-// objectOf is the object of a character. visible is false for a space, which an object may have or not.
-func (d *Doc) objectOf(text references.FPDF_TEXTPAGE, index int) (at place, visible bool, err error) {
+// objectOf is the character with its object. It is 0 for a space, which an object may have or not.
+func (d *Doc) objectOf(text references.FPDF_TEXTPAGE, index int) (at place, r rune, err error) {
 	code, err := d.pdfium.FPDFText_GetUnicode(&requests.FPDFText_GetUnicode{TextPage: text, Index: index})
 	if err != nil || unicode.IsSpace(rune(code.Unicode)) {
-		return place{}, false, err
+		return place{}, 0, err
 	}
 	object, err := d.pdfium.FPDFText_GetTextObject(&requests.FPDFText_GetTextObject{TextPage: text, Index: index})
 	if err != nil {
-		return place{}, false, err
+		return place{}, 0, err
 	}
 	bounds, err := d.pdfium.FPDFPageObj_GetBounds(&requests.FPDFPageObj_GetBounds{PageObject: object.TextObject})
 	if err != nil {
-		return place{}, false, err
+		return place{}, 0, err
 	}
-	return *bounds, true, nil
+	return *bounds, rune(code.Unicode), nil
 }
 
 // textObject is the object number index of the page, if it is a text at one of the places, with the number of

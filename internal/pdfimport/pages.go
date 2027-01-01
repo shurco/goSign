@@ -114,7 +114,7 @@ func (i *Importer) split(ctx context.Context, data []byte, pictures *album, c *c
 	var fields []form.Field
 	var tooMany bool
 	if info.HasForm && c.options.Form {
-		if fields, tooMany, err = i.formFields(ctx, data, c.left()); err != nil {
+		if fields, tooMany, err = i.formFields(ctx, data, c); err != nil {
 			return document{}, err
 		}
 	}

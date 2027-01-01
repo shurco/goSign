@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/klippa-app/go-pdfium"
 	"github.com/klippa-app/go-pdfium/enums"
@@ -32,6 +33,19 @@ type session struct {
 	pdfium pdfium.Pdfium
 	limits Config
 	saved  int64 // bytes of all files that Save returned
+
+	objects    int       // what is left of MaxObjects
+	eraseUntil time.Time // see Config.EraseTime
+}
+
+// spend takes n objects from the budget of the Do, and is false if it has not so many. Then none are left.
+func (s *session) spend(n int) bool {
+	if n > s.objects {
+		s.objects = 0
+		return false
+	}
+	s.objects -= n
+	return true
 }
 
 // damaged marks an error of PDFium as a fault of the file. The lines after the first are a WebAssembly stack.

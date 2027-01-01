@@ -104,7 +104,10 @@ func (f *form) drawn(a annotation, typed bool) (bool, error) {
 	if !typed {
 		return count.Count > 0, nil
 	}
-	for i := range min(count.Count, maxObjects) {
+	for i := range count.Count {
+		if !f.spend(1) {
+			return false, ErrTooManyFields
+		}
 		object, err := f.pdfium.FPDFAnnot_GetObject(&requests.FPDFAnnot_GetObject{Annotation: a.ref, Index: i})
 		if err != nil {
 			return false, err

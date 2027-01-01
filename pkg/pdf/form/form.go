@@ -86,7 +86,8 @@ func byName(widgets []engine.Widget) [][]engine.Widget {
 	return groups
 }
 
-// fieldOf is the field of the widgets, and false for a list that offers nothing.
+// fieldOf is the field of the widgets. It is false for a list that offers nothing, and for a widget whose
+// look a field of a template would lose: such a widget stays a part of its page.
 func fieldOf(widgets []engine.Widget) (Field, bool) {
 	first := widgets[0]
 	f := Field{
@@ -95,6 +96,11 @@ func fieldOf(widgets []engine.Widget) (Field, bool) {
 	}
 	for _, w := range widgets {
 		f.Places = append(f.Places, Place{Annot: w.Annot, Rect: w.Box, Option: -1})
+	}
+
+	// Without a value and with nothing chosen, what is drawn is all that the reader sees of it.
+	if slices.ContainsFunc(widgets, func(w engine.Widget) bool { return w.Drawn && len(w.Selected) == 0 }) {
+		return f, false
 	}
 
 	switch first.Type {
@@ -171,6 +177,7 @@ func (f *Field) list(w engine.Widget) bool {
 			chosen = append(chosen, labels[i])
 		}
 	}
+	typed := line(w.Value)
 	switch {
 	case w.MultiSelect:
 		if len(chosen) > 0 {
@@ -178,10 +185,14 @@ func (f *Field) list(w engine.Widget) bool {
 		}
 	case len(chosen) > 0:
 		f.Value = chosen[0]
-	case seen[line(w.Value)]: // a text that the author has typed into a drop-down is no choice
-		f.Value = line(w.Value)
+	case seen[typed]:
+		f.Value = typed
 	}
-	return len(f.Options) > 0
+	// A value that is no choice, such as a text that the author has typed into a drop-down, is what the page
+	// shows. The field could not hold it.
+	// ponytail: PDFium tells only the first value of a list with several answers, so a later one that is no
+	// choice is not seen.
+	return len(f.Options) > 0 && (typed == "" || seen[typed] || len(chosen) > 0)
 }
 
 // clean drops what a text of a document cannot keep: broken UTF-8 and control characters other than

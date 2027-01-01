@@ -80,11 +80,15 @@ func (im Imported) Assign(content *docform.Form) {
 	content.Fields = append(content.Fields, im.Fields...)
 }
 
-// signerOf is the signer that ref stands for: a name of a role, or a number that counts the roles from 1. It
+// signerOf is the signer that ref stands for: the id or a name of a role, or a number that counts the roles
+// from 1. The id wins over the number: the roles of a document have the ids that its request has chosen. It
 // returns the roles with those that have to be added for ref, and the place of the signer among them, -1 if
 // they would be too many.
 func signerOf(roles []docform.Role, ref string) ([]docform.Role, int) {
 	roles = slices.Clip(roles) // the list of the caller does not change
+	if at := slices.IndexFunc(roles, func(r docform.Role) bool { return r.ID == ref }); at >= 0 {
+		return roles, at
+	}
 	if n, err := strconv.Atoi(ref); err == nil {
 		if n < 1 || n > docform.MaxRoles {
 			return roles, -1

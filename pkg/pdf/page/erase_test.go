@@ -95,3 +95,41 @@ func TestTags_PageKeptWhenRewritingChangesIt(t *testing.T) {
 		t.Error("the page looks different from one without the tag")
 	}
 }
+
+// limited is an engine with other limits than the defaults.
+func limited(t *testing.T, change func(*engine.Config)) *engine.Engine {
+	t.Helper()
+
+	c := engine.Defaults
+	change(&c)
+	e, err := engine.New(t.Context(), c)
+	if err != nil {
+		t.Fatalf("start the engine: %v", err)
+	}
+	t.Cleanup(func() { _ = e.Close() })
+	return e
+}
+
+// A tag that has its object to itself stays and is covered when its removal would cost too much, or when
+// the page is too large to be compared with what it was.
+func TestTags_CoveredWithoutRewriting(t *testing.T) {
+	content := testpdf.Line(72, 700, "{{date}}") + strings.Repeat(testpdf.Line(72, 100, "x"), 60)
+	for name, tc := range map[string]struct {
+		limit func(*engine.Config)
+		side  float64
+	}{
+		"more objects than the budget": {func(c *engine.Config) { c.MaxObjects = 50 }, 792},
+		"no time for it":               {func(c *engine.Config) { c.EraseTime = 0 }, 792},
+		"a page too large to compare":  {func(*engine.Config) {}, 3000},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := testpdf.Build(testpdf.Page{W: tc.side, H: tc.side, Content: content})
+
+			file, covered, err := page.NormalizeErasing(t.Context(), limited(t, tc.limit), data, allTags)
+
+			if err != nil || !covered || !strings.Contains(testpdf.Text(t, file), "{{date}}") {
+				t.Errorf("covered = %v, %v, want the tag covered and still there", covered, err)
+			}
+		})
+	}
+}
