@@ -92,7 +92,7 @@ func NewTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
 	repoRoot := mustRepoRoot(t)
-	return newPool(t, chainedMigrator{
+	pool := newPool(t, chainedMigrator{
 		migrators: []pgtestdb.Migrator{
 			goosemigrator.New("migrations", goosemigrator.WithFS(os.DirFS(repoRoot))),
 			goosemigrator.New(
@@ -104,6 +104,15 @@ func NewTestDB(t *testing.T) *pgxpool.Pool {
 			),
 		},
 	})
+	// Every user of the fixtures has a session with their own id, so that a test can make an access
+	// token without signing in.
+	_, err := pool.Exec(t.Context(), `
+		INSERT INTO session (id, user_id, refresh_hash, method, expires_at)
+		SELECT id, id, '', 'password', now() + interval '1 day' FROM "user"`)
+	if err != nil {
+		t.Fatalf("open the sessions of the fixtures: %v", err)
+	}
+	return pool
 }
 
 // NewTestDBAt is NewTestDB with the schema of the given migration version and without

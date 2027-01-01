@@ -42,7 +42,7 @@ export const STATUSES: Record<string, Source> = {
       text: [`${user.first_name} ${user.last_name}`.trim(), SUPPORTED_LOCALES[getLocale()]].filter(Boolean).join(", ")
     })
   },
-  security: { read: () => status("ok", "password") },
+  security: { read: (_, { user }) => status("ok", user.has_password === false ? "noPassword" : "password") },
   team: {
     path: "/members",
     // Alone in the organization is a step that is still to do
@@ -50,7 +50,7 @@ export const STATUSES: Record<string, Source> = {
   },
   brand: {
     path: "/settings/branding",
-    read: ({ branding }) => (branding?.logo_url ? status("ok", "logoSet") : status("warn", "noLogo"))
+    read: ({ logo_file_id }) => (logo_file_id ? status("ok", "logoSet") : status("warn", "noLogo"))
   },
   emails: {
     path: "/settings/email/templates",
@@ -80,6 +80,11 @@ export const STATUSES: Record<string, Source> = {
       const count = items.filter((item: { state: string }) => item.state === "ready").length;
       return count ? { mark: "ok", text: t("exports.status", { count }) } : status("off", "none");
     }
+  },
+  oidc: {
+    path: `${SERVER}/oidc`,
+    // The host of the provider says which one it is
+    read: ({ issuer }) => (issuer ? { mark: "ok", text: new URL(issuer).host } : status("off", "off"))
   },
   smtp: {
     path: SERVER,

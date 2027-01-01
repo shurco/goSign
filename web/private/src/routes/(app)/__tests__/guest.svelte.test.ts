@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Layout from "../+layout.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const address = vi.hoisted(() => ({ url: new URL("http://localhost/verify") }));
 let asked: string[];
@@ -12,7 +13,8 @@ vi.mock("@/services/api", async (original) => ({
   ...(await original<typeof import("@/services/api")>()),
   apiGet: async (path: string) => {
     asked.push(path);
-    return { data: { user: {}, organization: { id: "o1", name: "Studio", role: "member" }, server_admin: false } };
+    const organization = { id: "o1", name: "Studio", role: "member" };
+    return { data: { user: {}, organization, permissions: permissionsOf("member") } };
   }
 }));
 
@@ -42,17 +44,17 @@ it("shows a guest a bar without the sections of the cabinet", async () => {
 });
 
 it("shows the cabinet to who is signed in", async () => {
-  localStorage.setItem("access_token", "t");
+  localStorage.setItem("gosign_session", "u1 o1");
   await open();
 
   expect(document.querySelector('a[href="/documents"]')).not.toBeNull();
 });
 
 it("turns into the guest bar when the session ends", async () => {
-  localStorage.setItem("access_token", "t");
+  localStorage.setItem("gosign_session", "u1 o1");
   await open();
 
-  localStorage.removeItem("access_token");
+  localStorage.removeItem("gosign_session");
   window.dispatchEvent(new CustomEvent("gosign:clear-admin-cache"));
   flushSync();
 

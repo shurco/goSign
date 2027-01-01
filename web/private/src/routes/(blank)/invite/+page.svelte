@@ -4,7 +4,7 @@
   import { d, t } from "@/i18n/index.svelte";
   import type { InvitationDetails, Profile } from "@/models";
   import { ApiError, apiGet, apiPost, refusalText } from "@/services/api";
-  import { acceptInvitation, logout } from "@/utils/auth";
+  import { acceptInvitation, logout, signedIn } from "@/utils/auth";
   import { forgetInvitation, openInvitation, rememberInvitation } from "@/utils/invitation";
   import { takeFragment } from "@/utils/fragment";
   import AuthScreen from "@/components/auth/AuthScreen.svelte";
@@ -60,7 +60,7 @@
 
     // Before the request below: if the session has ended, it goes to the sign-in page.
     remember();
-    if (!localStorage.getItem("access_token")) {
+    if (!signedIn()) {
       view = "signedOut";
       return;
     }
@@ -69,7 +69,7 @@
     } catch (error) {
       console.error("Failed to load the user:", error);
       problem = refusalText(error, t("invite.failed"));
-      view = localStorage.getItem("access_token") ? "failed" : "signedOut";
+      view = signedIn() ? "failed" : "signedOut";
       return;
     }
     forgetInvitation();

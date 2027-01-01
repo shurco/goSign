@@ -13,6 +13,7 @@ const (
 	KindPasswordReset   = "auth.password_reset"
 	KindChangeEmail     = "auth.change_email"
 	KindEmailChanged    = "auth.email_changed"
+	KindSecurityNotice  = "auth.security_notice"
 	KindInvite          = "org.invite"
 	KindWebhookEvent    = "webhook.event"
 	KindWebhookDeliver  = "webhook.deliver"
@@ -80,6 +81,21 @@ type EmailChanged struct {
 	Email  string `json:"email"`
 	Locale string `json:"locale"`
 }
+
+// SecurityNotice tells the user about a change of how they sign in. Template is one of the notices of
+// internal/mail, such as two_factor_on.
+type SecurityNotice struct {
+	UserID   string `json:"user_id"`
+	Template string `json:"template"`
+}
+
+// WrongCodes is the notice that somebody with the password of the user is guessing the code: one
+// email a day at most.
+type WrongCodes struct{ SecurityNotice }
+
+func (p WrongCodes) DedupKey() string { return p.UserID }
+
+func (WrongCodes) DedupWindow() time.Duration { return 24 * time.Hour }
 
 // Invite sends the link of an invitation to an organization.
 type Invite struct {

@@ -26,17 +26,20 @@ var noOrganization = map[string][]string{
 	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
-		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo", "UserQueries.HasSignedInFrom",
-		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
+		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.HasSignedInFrom",
+		"UserQueries.UserByIdentity", "UserQueries.IdentityEmail", "UserQueries.LinkIdentity", "UserQueries.CreateIdentityUser",
+		"UserQueries.UnlinkIdentities",
 		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
 		"UserQueries.UpdatePassword", "UserQueries.ResetPassword", "UserQueries.CreatePasswordResetToken",
 		"UserQueries.ValidatePasswordResetToken", "UserQueries.MarkPasswordResetTokenAsUsed",
 		"UserQueries.RequestEmailChange", "UserQueries.RenewEmailChangeToken", "UserQueries.UndoEmailChangeToken", "UserQueries.ChangeEmail",
-		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA",
+		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA", "UserQueries.UseOTPStep",
+		"UserQueries.ReplaceRecoveryCodes", "UserQueries.UseRecoveryCode", "UserQueries.ResetTwoFactor",
 	},
-	"finds the organization of a user": {
-		"UserQueries.ResolveSession",
+	"a session belongs to a user, who belongs to no organization": {
+		"SessionQueries.CreateSession", "SessionQueries.RotateSession", "SessionQueries.SessionOfUsedToken",
+		"SessionQueries.RevokeSession", "SessionQueries.ListSessions", "SessionQueries.DeleteEndedSessions",
 	},
 	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
 	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
@@ -52,6 +55,7 @@ var noOrganization = map[string][]string{
 		"OrganizationQueries.GetOrganizationInvitation", "OrganizationQueries.AcceptOrganizationInvitation",
 		"OrganizationQueries.CheckOrganizationInvitation", "UserQueries.CreateInvitedUser",
 	},
+	"who the provider of sign-in names is invited to some organization": {"OrganizationQueries.HasOpenInvitation"},
 	"the job of an invitation has only its id": {
 		"OrganizationQueries.RenewInvitationToken", "OrganizationQueries.UndoInvitationToken",
 	},

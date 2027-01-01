@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -32,17 +33,20 @@ type stand struct {
 var standObjects = []string{
 	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing", "export", "batch",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
-	"delivery", // the ids follow the order, so a new object goes to the end
+	"delivery",
+	"session", // of a person, with the id of its user; the ids follow the order, so a new object goes to the end
 }
 
 const standTOTP = "JBSWY3DPEHPK3PXP"
 
 const standSQL = `
 INSERT INTO "user" (id, first_name, last_name, email, role, email_verified, password, otp_secret)
-SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{"secret":"{totp}"}'
+SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{totp}'
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
 WHERE u.email = 'user1@gosign.local';
+INSERT INTO session (id, user_id, refresh_hash, method, expires_at)
+SELECT id, id, '', 'password', now() + interval '1 day' FROM "user" WHERE email LIKE '%-{mark}@example.com';
 INSERT INTO organization (id, name, settings) VALUES ('{organization}', 'Organization {mark}', '{"embed_origins": ["https://{mark}.example"]}');
 INSERT INTO organization_member (organization_id, user_id, role) VALUES
 	('{organization}', '{viewer}', 'viewer'), ('{organization}', '{member}', 'member'), ('{organization}', '{admin}', 'admin'),
@@ -84,7 +88,7 @@ VALUES ('{delivery}', '{organization}', '{webhook}', 'event-{mark}', 'ping', '{"
 INSERT INTO batch (id, organization_id, template_id, file_name, delimiter, columns, state, total)
 VALUES ('{batch}', '{organization}', '{template}', '{mark}.csv', ',', '["name","email"]', 'checked', 1);
 INSERT INTO batch_row (batch_id, row_no, data, state) VALUES ('{batch}', 2, '["Row {mark}","row-{mark}@example.com"]', 'ready');
-INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
+INSERT INTO brand (organization_id, name) VALUES ('{organization}', 'Brand {mark}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
 INSERT INTO export (id, organization_id, filter, state, error)
 VALUES ('{export}', '{organization}', '{"from": "", "to": "", "states": ["completed"]}', 'failed', '{mark}');
@@ -103,7 +107,7 @@ func (a accessApp) newStand(t *testing.T, redis *testutil.StubRedis, pdf string)
 		t.Fatal(err)
 	}
 	for _, user := range []string{"viewer", "member", "admin", "owner", "server"} {
-		_ = redis.Set("2fa_setup:"+s.id(user), standTOTP, time.Minute) // the stub never fails
+		_ = redis.Set("2fa_setup:"+s.id(user), s.fill(t, "{totp}", ""), time.Minute) // the stub never fails
 	}
 	return s
 }
@@ -126,6 +130,10 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return "invitation?locale=en"
 		case "letter": // the text of an email, in JSON
 			return `{{define \"content\"}}New {{.SigningLink}}{{end}}`
+		case "logoform":
+			return formWith(t, "file", "logo.png", pngFile(t, 8, 8), nil)
+		case "session": // of the sender; of the owner where a foreign one is named
+			return s.id(cmp.Or(sender, "owner"))
 		case "token":
 			return sender + "-" + s.mark
 		case "totp": // as the server stores it

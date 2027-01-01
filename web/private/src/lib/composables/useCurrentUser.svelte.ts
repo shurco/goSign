@@ -1,4 +1,4 @@
-import { OrganizationRoleViewer, type Profile } from "@/models";
+import type { Profile } from "@/models";
 import { apiGet } from "@/services/api";
 
 // Shared by the layouts, so that nothing flickers when they change. It lives only in memory:
@@ -39,10 +39,6 @@ export function useCurrentUser() {
     },
     get organization() {
       return profile?.organization ?? null;
-    },
-    /** A viewer creates nothing. False until the profile is here. The server checks the right. */
-    get canCreate() {
-      return profile !== null && profile.organization.role !== OrganizationRoleViewer;
     },
     loadUserData,
     /** Takes the profile that the server has returned with a change */

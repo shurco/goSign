@@ -12,8 +12,9 @@ import (
 	"strings"
 )
 
-// nameBase is the frame around the text of every email.
-const nameBase = "base"
+// nameBase is the frame around the text of every email, nameSignature the line below the emails of
+// organizations.
+const nameBase, nameSignature = "base", "signature"
 
 // editable are the emails that an organization can write itself. The others are about signing
 // in: with another text such an email could deceive its reader.
@@ -23,8 +24,10 @@ var editable = []string{nameBase, "invitation", "reminder", "completed", "declin
 // like [[.intro]] stands for the text of the email, for example verify_email.intro.
 var signIn = []string{"verify_email", "password_reset", "change_email", "org_invite"}
 
-// notices tell about something that has happened, without a link.
-var notices = []string{"email_changed"}
+// notices tell about something that has happened, without a link. They share the markup of notice.html
+// as the sign-in emails share theirs.
+var notices = []string{"email_changed", "two_factor_on", "two_factor_off", "two_factor_wrong_codes",
+	"recovery_code_used", "recovery_codes_replaced", "sign_in_linked"}
 
 // alerts tell the people who look after an organization that something needs them. Each has its
 // own markup with a link.
@@ -98,8 +101,11 @@ func translate(files fs.FS, locale string, texts map[string]string) (map[string]
 			return nil, err
 		}
 		names := []string{strings.TrimSuffix(path.Base(markup), ".html")}
-		if names[0] == "sign_in" {
+		switch names[0] {
+		case "sign_in":
 			names = signIn
+		case "notice":
+			names = notices
 		}
 		for _, name := range names {
 			source := place.ReplaceAllStringFunc(string(file), func(found string) string {

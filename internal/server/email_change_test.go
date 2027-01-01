@@ -67,7 +67,7 @@ func TestChangeEmail_ConfirmAndConflict(t *testing.T) {
 	assertAnswer(t, "confirm", app.confirmEmail(t, token), http.StatusOK, "")
 	app.assertEnded(t, "caller", caller)
 	app.assertEnded(t, "other", other)
-	assertAnswer(t, "old address", app.trySignIn(t, testutil.User1.Email, "user123", ""), http.StatusBadRequest, "invalid_credentials")
+	assertAnswer(t, "old address", app.trySignIn(t, testutil.User1.Email, "user123"), http.StatusBadRequest, "invalid_credentials")
 	app.assertAlive(t, "new address", app.signIn(t, "new@example.com", "user123"))
 	assertAnswer(t, "second use", app.confirmEmail(t, token), http.StatusBadRequest, "token_invalid")
 	assertAnswer(t, "reset link in the old mailbox", app.resetPassword(t, reset, newPassword), http.StatusBadRequest, "token_invalid")
@@ -177,8 +177,8 @@ func TestChangeEmail_LastRequestCounts(t *testing.T) {
 	assertAnswer(t, "link of a sign-up", app.confirmEmail(t, verify), http.StatusBadRequest, "token_invalid")
 
 	assertAnswer(t, "the last link", app.confirmEmail(t, right), http.StatusOK, "")
-	if got := app.email(t, testutil.User1.ID); got != "Right@example.com" {
-		t.Errorf("email = %s, want the last spelling", got)
+	if got := app.email(t, testutil.User1.ID); got != "right@example.com" {
+		t.Errorf("email = %s, want it in lower case", got)
 	}
 }
 

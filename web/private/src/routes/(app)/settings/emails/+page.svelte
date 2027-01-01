@@ -16,7 +16,9 @@
   import Loaded from "@/components/settings/Loaded.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { d, SUPPORTED_LOCALES, t } from "@/i18n/index.svelte";
+  import type { BrandSettings } from "@/models";
   import { apiDelete, apiGet } from "@/services/api";
+  import { inkOn } from "@/ui/contrast";
   import { deferred } from "@/ui/toast.svelte";
   import EmailEditor, { type EmailDraft, type EmailTemplate } from "./EmailEditor.svelte";
 
@@ -26,7 +28,9 @@
   let loader: Loaded;
   /** The emails that can be changed, in all languages */
   let templates = $state.raw<EmailTemplate[]>([]);
-  let brand = $state.raw<Record<string, string>>({});
+  let brand = $state.raw<Partial<BrandSettings>>({});
+  /** Stands in for an empty name of the brand */
+  let organization = $state("");
   /** Key of the email in the editor */
   let selected = $state("");
   /** By key. They stay while another email is open, so that nothing typed is lost. */
@@ -53,10 +57,11 @@
     const [emails, branding] = await Promise.all([
       apiGet<{ templates?: EmailTemplate[] }>("/settings/email/templates"),
       // Only the preview needs it
-      apiGet<{ branding?: Record<string, string> }>("/settings/branding").catch(() => null)
+      apiGet<{ branding?: BrandSettings; organization_name?: string }>("/settings/branding").catch(() => null)
     ]);
     templates = (emails.data.templates ?? []).filter((template) => template.editable);
     brand = branding?.data.branding ?? {};
+    organization = branding?.data.organization_name ?? "";
   }
 
   $effect(() => {
@@ -116,7 +121,6 @@
 
   function values(): Record<string, string> {
     const { first_name = "", last_name = "" } = currentUser.userData ?? {};
-    const logo = brand.logo_url ?? "";
     return {
       RecipientName: "Mira",
       DocumentName: t("orgPrefs.sample.documentName"),
@@ -127,9 +131,10 @@
       SignerName: "Mira",
       Reason: t("orgPrefs.sample.reason"),
       // As brandValues of internal/mail does it. What is not here counts as empty in an {{if}}.
-      "Branding.CompanyName": brand.company_name || "goSign",
-      "Branding.PrimaryColor": brand.primary_color || "#4F46E5",
-      "Branding.LogoURL": /^https?:\/\//.test(logo) ? logo : ""
+      "Branding.CompanyName": brand.name || organization || "goSign",
+      "Branding.PrimaryColor": brand.color || "#160a06",
+      "Branding.TextColor": brand.color ? inkOn(brand.color) : "#ffffff",
+      "Branding.EmailFooterText": brand.email_footer ?? ""
     };
   }
 </script>

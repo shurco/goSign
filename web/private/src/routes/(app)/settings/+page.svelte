@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import NextStep from "@/components/settings/NextStep.svelte";
-  import { shownSections } from "@/components/settings/sections";
+  import { sections } from "@/components/settings/sections";
   import { STATUSES, type SectionState } from "@/components/settings/status";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
@@ -12,7 +12,7 @@
 
   const currentUser = useCurrentUser();
 
-  const groups = $derived(currentUser.profile ? shownSections(currentUser.profile) : []);
+  const groups = $derived(currentUser.profile ? sections(currentUser.profile) : []);
 
   /** Answer of every request by its path: absent while it runs, null after a failure */
   const answers = $state<Record<string, { data: any } | null | undefined>>({});

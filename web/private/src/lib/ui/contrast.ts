@@ -14,7 +14,7 @@ export function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** The text colour that reads better on `color`. */
-export function inkOn(color: string): "#fff" | "#160a06" {
-  return contrast("#fff", color) > contrast("#160a06", color) ? "#fff" : "#160a06";
+/** White or black, whichever reads better on `color`. internal/brand has the same rule. */
+export function inkOn(color: string): "#fff" | "#000" {
+  return contrast("#fff", color) > contrast("#000", color) ? "#fff" : "#000";
 }

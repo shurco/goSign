@@ -85,7 +85,7 @@ The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The f
 ```
 
 - Variables: `.RecipientName`, `.DocumentName`, `.SigningLink`, `.ExpiresAt`, `.SenderName`, `.CustomMessage`, `.SignerName`, `.Reason`. A variable without a value is an empty text. In `completed`, `.SigningLink` opens the page where the signer downloads the document. The emails to the author have no link. `.SignerName` and `.Reason` have a value only in `declined`.
-- Brand of the organization: `.Branding.CompanyName`, `.Branding.PrimaryColor`, `.Branding.LogoURL`, `.Branding.CustomCSS`, `.Branding.EmailFooterText`, `.Branding.TermsURL`, `.Branding.PrivacyURL`.
+- Brand of the organization: `.Branding.CompanyName`, `.Branding.PrimaryColor`, `.Branding.TextColor`, `.Branding.LogoURL`, `.Branding.LogoWidth`, `.Branding.EmailFooterText`. The logo is inside the email, `.Branding.LogoURL` points to it. goSign adds the line "Signed via goSign" below every email of an organization, whatever the frame is.
 - Conditions: `{{if}}`, `{{else if}}` and `{{else}}` with `and`, `or`, `not`, `eq` and `ne`. Loops, own variables and other functions are refused.
 - A template and the finished email can have up to 256 KB each, a subject 255 characters.
 - A template can have up to 20,000 `<`, up to 1,000 `\` and backticks together (also when written as `&#92;` or `&#96;`), and up to 32 KB without a `<`. Reading more than that would keep the server busy for seconds. Images belong on a web server, because an image inside the HTML (`data:`) soon reaches the last limit.

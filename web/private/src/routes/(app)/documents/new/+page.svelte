@@ -5,16 +5,18 @@
   import { page } from "$app/state";
   import { loadSource, type Source } from "@/components/documents/send-source";
   import SendForm from "@/components/documents/SendForm.svelte";
+  import NoAccess from "@/components/shell/NoAccess.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { useShell } from "@/composables/useShell.svelte";
   import { t } from "@/i18n/index.svelte";
   import { ApiError, loadErrorText } from "@/services/api";
   import Button from "@/ui/Button.svelte";
+  import { can } from "@/utils/can";
 
   const currentUser = useCurrentUser();
   // The deadline of a draft is a day in the zone of the organization, so the profile comes first
   const zone = $derived(currentUser.organization ? currentUser.organization.timezone || "UTC" : "");
-  const viewer = $derived(!!currentUser.profile && !currentUser.canCreate);
+  const denied = $derived(!!currentUser.profile && !can("document.write"));
 
   let source = $state.raw<Source | null>(null);
   let missing = $state(false);
@@ -50,7 +52,7 @@
 
   $effect(() => {
     void page.url.search;
-    if (zone && !viewer) {
+    if (zone && !denied) {
       untrack(() => void load());
     }
   });
@@ -69,11 +71,10 @@
 </svelte:head>
 
 <div class="ui">
-  {#if viewer}
-    <div class="note">
-      <h1>{t("send.noAccess")}</h1>
+  {#if denied}
+    <NoAccess title={t("send.noAccess")}>
       <Button href="/documents">{t("shell.error.toDocuments")}</Button>
-    </div>
+    </NoAccess>
   {:else if missing}
     <div class="note">
       <h1>{t("shell.error.notFound")}</h1>

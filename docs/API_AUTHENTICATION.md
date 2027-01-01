@@ -45,6 +45,17 @@ The optional field `invitation_token` is the token from the link of an [invitati
 | `invitation_email_mismatch` | The invitation is for another address and stays open |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 
+### Sessions
+
+A sign-in opens a session. It has two tokens:
+
+- The access token is in the answer. It goes into `Authorization: Bearer` and lives 15 minutes.
+- The refresh token is in the cookie `gosign_refresh`, which renews the access token. No answer has it, so a script on a page cannot read it.
+
+The cookie is `HttpOnly`, `SameSite=Strict` and has the path `/v1`. With `https` in `GOSIGN_APP_URL` it is also `Secure`. A program keeps it in a cookie jar, as the [example](#renew-and-sign-out-with-curl) below does.
+
+A session ends after 7 days without a renewal, and 30 days after the sign-in however often it was renewed. The database keeps a hash of the refresh token.
+
 ### Getting a Token
 
 ```http
@@ -58,39 +69,75 @@ Content-Type: application/json
 ```
 
 **Response:**
+```http
+Set-Cookie: gosign_refresh=eyJhbGc...; path=/v1; HttpOnly; SameSite=Strict
+```
 ```json
 {
   "success": true,
   "data": {
     "access_token": "eyJhbGc...",
-    "refresh_token": "eyJhbGc...",
     "token_type": "Bearer"
   }
 }
 ```
+
+### Two-Factor Authentication
+
+With two-factor authentication on, the right email and password give no session yet:
+
+```json
+{
+  "success": true,
+  "message": "2FA code required",
+  "data": {
+    "two_factor": true,
+    "challenge": "K7Q2..."
+  }
+}
+```
+
+The second request has the six digits from the app, or a recovery code. It answers like a sign-in, with the access token and the cookie:
+
+```http
+POST /v1/auth/2fa/challenge
+Content-Type: application/json
+
+{
+  "challenge": "K7Q2...",
+  "code": "123456"
+}
+```
+
+A challenge lasts 5 minutes and works once. Five wrong codes end it, and so does a change of the password. An ended challenge answers 400 `sign_in_expired`: sign in with the password again. A wrong code answers 400 `invalid_2fa_code` and counts as a failed sign-in.
+
+The server takes the code of the current 30 seconds and of the step before or after it. It takes each code once, so a second sign-in within the same 30 seconds has to wait for the next code.
+
+A signed-in user manages their own two-factor authentication, on the security page of the web app or with these requests, which take `Authorization: Bearer`:
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /v1/auth/2fa/setup` | `password` | `secret` and `qr_code`, a PNG as a data URL. The secret waits 10 minutes for its first code |
+| `POST /v1/auth/2fa/enable` | `password`, `code` from the app | `recovery_codes`, ten of them |
+| `POST /v1/auth/2fa/disable` | `password`, `code` | |
+| `POST /v1/auth/2fa/recovery-codes` | `password`, `code` | ten new `recovery_codes`. The old ones stop working |
+
+`setup` and `enable` answer 400 while it is on already. `enable` and `disable` close the other sessions of the user. For `disable` and `recovery-codes` the `code` can be a recovery code. Each recovery code works once, and the server shows them only in these two answers. `GET /v1/users/me` counts the unused ones in `user.recovery_codes_left`. The user gets an email when two-factor authentication is turned on or off, when a recovery code is used and when new ones are made. Five wrong codes at sign-in within a day also send one, at most once a day. An account without a password answers 400 `password_not_set`, see [Sign-in through OIDC](#sign-in-through-oidc).
+
+For a lost phone with no recovery codes left, whoever runs the server turns it off with [`reset-2fa`](../README.md#lost-phone).
 
 ### Refreshing a Token
 
 ```http
 POST /v1/auth/refresh
-Content-Type: application/json
-
-{
-  "refresh_token": "eyJhbGc..."
-}
+Cookie: gosign_refresh=eyJhbGc...
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "access_token": "eyJhbGc...",
-    "refresh_token": "eyJhbGc...",
-    "token_type": "Bearer"
-  }
-}
-```
+The answer has a new access token, as after a sign-in, and a new refresh token in the cookie. A refresh token renews the session once.
+
+Several tabs of a browser share the cookie and may send the same token at once. For 30 seconds after a renewal, the token before the current one still gets an access token, without a new cookie. Later, that token or any older one means that somebody has a copy of it: the session ends and the answer is 401 `token_invalid`.
+
+`/v1/auth/signin`, `/refresh` and `/signout` answer 403 to a browser on a page of another site. They accept the `Origin` of the server itself, of `GOSIGN_APP_URL` and of `GOSIGN_CORS_ALLOWED_ORIGINS`. A program sends no `Origin`.
 
 ### Using a Token
 
@@ -99,39 +146,62 @@ Authorization: Bearer <jwt_token>
 ```
 
 ### Characteristics
-- **Access Token Lifetime**: 15 minutes
-- **Refresh Token Lifetime**: 7 days
-- **Token Refresh**: Automatic refresh via `/v1/auth/refresh` endpoint
-- **Single use**: a refresh token works once. Of parallel requests with the same token one gets the new pair, the others 401
 - **Signature**: HS256
 
 | Claim | Value |
 | --- | --- |
 | `typ` | `access` or `refresh`. One is not accepted in place of the other |
 | `sub` | User id |
-| `org` | Id of the organization the token works in |
-| `sv` | Session version. The token works while the user has the same one |
+| `org` | Id of the organization the access token works in |
+| `sid` | Id of the session. The token works while the session does |
 | `jti` | Random id of the token |
 
-Tokens issued before these claims existed are refused, so everybody signs in once after the update.
+Refresh tokens from before sessions are refused, so everybody signs in once after the update.
+
+### List and Close Sessions
+
+```http
+GET /v1/users/me/sessions
+Authorization: Bearer <jwt_token>
+```
+
+Each item has `id`, `user_agent`, `ip`, `method` (`password` or `oidc`), `created_at`, `last_seen_at` (the last renewal), `expires_at` and `current`. While the server has a geolocation database that knows the address, an item also has `city`. The last used comes first, and it answers like every [list](#lists). API keys are not sessions.
+
+`DELETE /v1/users/me/sessions/{id}` closes one session, also the current one. `DELETE /v1/users/me/sessions` closes all but the current one. A closed session stops at its next request.
 
 ### Organization Context
-Every token works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns tokens for the personal one.
+Every session works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns a token for the personal one.
 
 To work in another organization, any member can switch to it:
 ```http
 POST /v1/organizations/{organization_id}/switch
 Authorization: Bearer <jwt_token>
+```
+
+The answer has an access token for that organization, and the session stays there after a refresh. The next sign-in opens the same organization. `GET /v1/organizations` lists the organizations of the user, `GET /v1/users/me` shows the current one.
+
+A deleted organization is closed for its members and API keys at the next request, and its webhooks stop. Signers can still open their links, sign and download the finished PDF.
+
+### Leaving and handing over
+
+Anyone can leave the organization of their token. To give it to another member, an owner sends the id of that membership, as `GET /v1/members` lists it. The member becomes an owner and the caller an administrator.
+
+```http
+POST /v1/members/leave
+Authorization: Bearer <jwt_token>
+```
+
+```http
+POST /v1/members/transfer
+Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
-  "refresh_token": "eyJhbGc..."
+  "member_id": "<membership id>"
 }
 ```
 
-The answer has a new pair of tokens for that organization, and the refresh token from the body stops working. The next sign-in opens the same organization. `GET /v1/organizations` lists the organizations of the user, `GET /v1/users/me` shows the current one.
-
-A deleted organization is closed for its members and API keys at the next request, and its webhooks stop. Signers can still open their links, sign and download the finished PDF.
+The last owner cannot leave (409 `last_owner`), so they transfer the ownership first. A personal organization stays with its person: both requests answer them 409 `personal_organization`. `DELETE /v1/members/{id}` removes somebody else and needs the right to manage members. API keys can do none of the three.
 
 ### Invitations
 
@@ -148,7 +218,7 @@ Content-Type: application/json
 }
 ```
 
-The server emails a link `/invite#token={token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
+The server emails a link `/invite#token={token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. A link also stops working when whoever sent it may not give its role any more: they were removed, left or were demoted. Only an owner revokes or replaces the invitation of an administrator. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
 
 If the answer is an error, nobody was invited: 409 `already_member` or 503 `email_not_configured`. The worker sends the email after the answer, so a mail server that is down causes no error here.
 
@@ -171,12 +241,11 @@ Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
-  "token": "token-from-the-link",
-  "refresh_token": "eyJhbGc..."
+  "token": "token-from-the-link"
 }
 ```
 
-The answer has a pair of tokens for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. If the answer has no tokens, the person is a member too, but the server could not make a session: they have to sign in again. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
+The answer has an access token for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. If the answer has no token, the person is a member too, but the server could not move the session: they have to sign in again. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
 
 ## API Key Authentication
 
@@ -226,7 +295,7 @@ A key works in the organization it was created in, with the rights of its role:
 | Role of the key | What it can do |
 | --- | --- |
 | `viewer` | Read templates, documents, events, counters, the organization and its members |
-| `member` | Also create, change, send and void documents and templates, and see the signing links |
+| `member` | Also create, change, send and void documents and templates, read and send bulk sends from CSV files, and see the signing links |
 | `admin` | Also manage webhooks, branding and email templates, and export the archive |
 
 A key cannot have a role above the role of whoever makes it. Keys that were made before roles have `admin`.
@@ -291,14 +360,16 @@ The part begins after the last item of the one before, so what is added to a lis
 | Failed sign-ins (wrong password or 2FA code) | email address and client | 10 in 15 minutes |
 | Failed sign-ins | email address | 50 in an hour |
 | `POST /v1/auth/signin` | client | 20 a minute |
+| `POST /v1/auth/2fa/challenge` | client | 20 a minute |
 | `POST /v1/auth/signup` | client | 20 a minute |
-| `GET /v1/auth/oauth/google` and `/github` | client | 20 a minute |
-| `POST /v1/auth/refresh` | user of the token, or client if the token is not valid | 20 a minute |
+| `GET /v1/auth/oidc/login`, `/callback` and `POST /v1/auth/oidc/exchange`, each | client | 20 a minute |
+| `GET /v1/auth/methods` | client | 60 a minute |
+| `POST /v1/auth/refresh` | user of the token in the cookie, or client if the token is not valid | 60 a minute |
 | `POST /v1/auth/verify-email`, `/change-email` and `/password/reset`, together | client | 20 a minute |
 | `POST /v1/auth/password/forgot` | client | 30 in an hour |
 | `POST /v1/auth/password/forgot` | email address | 5 in an hour |
 | Emails with a new verification link after a sign-in | email address | 5 in an hour |
-| `/v1/auth/2fa/*`, `/v1/users/me/password` and `/v1/users/me/email`, together | user | 10 in 15 minutes |
+| `/v1/auth/2fa/*` without `challenge`, `/v1/users/me/password` and `/v1/users/me/email`, together | user | 10 in 15 minutes |
 | Links for a change of the email address | user, and also the new address | 5 in an hour |
 | `POST /v1/members/invitations` | organization | 50 in an hour |
 | `POST /v1/invitations/preview` | client | 60 a minute |
@@ -352,8 +423,8 @@ curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
 ### JWT Tokens
 1. **HTTPS only** - never transmit over unencrypted connections
 2. **Short-lived** - current lifetime is 15 minutes
-3. **Secure storage** - use httpOnly cookies in production
-4. **Refresh strategy** - rotate tokens via `POST /v1/auth/refresh`
+3. **Access token** - keep it in memory, not in the storage of a browser
+4. **Refresh token** - it stays in its `HttpOnly` cookie
 
 ## Technical Details
 
@@ -365,7 +436,7 @@ curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
 ### Rate Limiter
 - Counters are in Redis, shared by all server processes. A window starts with the first request
 - Keys start with `rate:`. An email address is in them only as an HMAC
-- While Redis is down, requests are not limited, and the server logs an error once a minute. Nobody can sign in at that time
+- While Redis is down, requests are not limited, and the server logs an error once a minute
 
 ### Authentication Flow
 
@@ -377,7 +448,7 @@ Request → Check X-API-Key header
                     └─ Not found → 401 Unauthorized
 ```
 
-The role and the session version are read on every request. If the user was removed from the organization of the token, or the session has ended, the answer is 401 with the code `session_revoked`. Refresh the token: a removed member gets one for the personal organization, an ended session gets 401 and has to sign in again.
+The role and the session are read on every request. If the user was removed from the organization of the token, or the session has ended, the answer is 401 with the code `session_revoked`. Refresh the token: a removed member gets one for the personal organization, an ended session gets 401 and has to sign in again.
 
 ### What ends a session
 
@@ -385,9 +456,12 @@ The role and the session version are read on every request. If the user was remo
 | --- | --- |
 | Password reset by the link from the email | All end. The user signs in with the new password |
 | Change of the email address, confirmed by the link | All end. The user signs in with the new address |
-| Change of the own password | All end. The answer has a new pair for the caller |
-| 2FA turned on (first right code) or off | All end. The answer has a new pair for the caller |
-| Sign-out | The refresh token sent in the body stops working. The access token works until it expires |
+| Change of the own password | The others end. The current one goes on |
+| 2FA turned on (first right code) or off | The others end. The current one goes on |
+| 2FA turned off with `reset-2fa` | All end |
+| Sign-out, or closing it in the list | That one ends |
+| A used refresh token sent again after 30 seconds | That one ends |
+| 7 days without a renewal, or 30 days since the sign-in | That one ends |
 
 "End" means at once, for access and refresh tokens.
 
@@ -406,19 +480,24 @@ type Principal struct {
 
 | Right | Viewer | Member | Administrator | Owner | API key |
 | --- | --- | --- | --- | --- | --- |
-| Read templates, documents, events, counters, the organization and its members | yes | yes | yes | yes | yes |
+| Read templates, documents, events, counters, the organization and its members. Download finished PDFs | yes | yes | yes | yes | yes |
 | Create, change and delete templates and folders. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
+| Bulk sends from a CSV file: upload, read, start, cancel, download the result | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
 | Webhooks, branding, email templates | no | no | yes | yes | yes |
-| Change the organization and the sites that may frame its signing pages | no | no | yes | yes | no |
+| Export the archive | no | no | yes | yes | yes |
+| Change the organization | no | no | yes | yes | no |
+| Set the sites that may frame its signing pages | no | no | yes | yes | no |
 | Invite, change and remove members and viewers | no | no | yes | yes | no |
 | Manage API keys | no | no | yes | yes | no |
 | Manage signing keys | no | no | yes | yes | no |
 | Invite, change and remove administrators and owners | no | no | no | yes | no |
-| Delete the organization | no | no | no | yes | no |
+| Delete the organization, transfer its ownership | no | no | no | yes | no |
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
-The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
+The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. A new role works from the next request. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. A server administrator sees the documents of an organization only as a member of it. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
+
+`GET /v1/users/me` lists in `permissions` what the user may do in the current organization, for example `document.write` or `member.manage`. The list of a server administrator also has `server.manage`. The web app shows only what is in the list.
 
 The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
 
@@ -428,6 +507,8 @@ The addresses and answers that changed with organizations are listed in the READ
 - Rate limiting is applied automatically to protected routes. Another limit is one `middleware.RateLimit` in `internal/routes/api_routes.go`, or a `middleware.Limit` in a handler if the key is in the body
 
 ## Password Management
+
+A new password has 8 characters at least and 72 bytes at most, and cannot be one of the common ones, such as `password` or `12345678`.
 
 ### Forgot Password
 
@@ -469,9 +550,9 @@ Content-Type: application/json
 }
 ```
 
-The answer has the same fields as sign-in. The old tokens and the unused password reset links of the user no longer work. A wrong current password answers 400 with the code `current_password_invalid`.
+The current session goes on and the others end. The unused password reset links of the user stop working. A wrong current password answers 400 with the code `current_password_invalid`.
 
-An account that was made with Google or GitHub has no password. This request answers 400 `password_not_set` for it. The person sets the first password with the link for a forgotten one.
+An account that was made by [sign-in through OIDC](#sign-in-through-oidc) has no password. This request answers 400 `password_not_set` for it. The person sets the first password with the link for a forgotten one.
 
 ### Change the Email Address
 
@@ -506,7 +587,12 @@ This needs no login, because the link may be opened in another browser. All sess
 | Code | Where |
 | --- | --- |
 | `invalid_credentials` | Sign-in: wrong email or password |
-| `invalid_2fa_code` | Sign-in, 2FA |
+| `invalid_2fa_code` | Second step of a sign-in, 2FA |
+| `sign_in_expired` | Second step of a sign-in: the challenge is over. Exchange of a sign-in through OIDC: the code is over |
+| `oidc_confirm_expired` | 2FA of an account without a password: the confirmation through the provider is over |
+| `oidc_secret_required` | Saving the sign-in provider: its address has changed, and the client secret is missing |
+| `oidc_unreachable` | Checking the sign-in provider: `data.error` has what went wrong |
+| `password_too_common` | Sign-up, password reset, change of the password |
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
 | `email_not_configured` | Sign-up, forgotten password, change of the email address, invitations, sending a document to signers by email, reminders |
@@ -528,7 +614,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `invitation_email_mismatch` | The invitation is for another address |
 | `token_invalid` | Refresh, email verification, change of the email address, password reset |
 | `current_password_invalid` | Change of the password or the email address, 2FA |
-| `password_not_set` | Change of the password or the email address: the account has no password yet |
+| `password_not_set` | Change of the password or the email address, 2FA: the account has no password yet |
 | `last_owner` | The last owner leaves the organization, is removed or gets another role |
 | `webhook_url_forbidden` | Creating or changing a webhook: the address is not `http` or `https`, has a user name or a password, or leads into the internal network |
 | `smtp_auth_insecure` | Saving or testing the email settings: a password without encryption |
@@ -544,6 +630,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `key_file_invalid` | Loading a signing key: the file is not PKCS#12, is damaged, has more than 64 KB or more than 20 certificates, or takes too many iterations for its password |
 | `key_password_wrong` | Loading a signing key: the password of the file is wrong |
 | `key_missing` | Loading a signing key: the file has no private key for its certificate |
+| `logo_invalid` | Uploading a logo: it is not a PNG or JPEG within [the limits](API.md#brand-of-an-organization) |
 | `key_too_weak` | Loading a signing key: it is not RSA with 2048 to 8192 bits and not ECDSA P-256, P-384 or P-521 |
 | `certificate_expired`, `certificate_not_yet_valid` | Loading a signing key: the certificate is not valid today |
 | `certificate_not_for_signing` | Loading a signing key: the certificate is for something else, for example for a website |
@@ -663,111 +750,49 @@ In all links from emails the token comes after `#token=`. A browser does not sen
 }
 ```
 
-## Two-Factor Authentication (2FA)
+## Sign-in through OIDC
 
-The web app has no page for this yet. To move to another phone, disable 2FA and enable it again.
+A server administrator can set up one OpenID Connect provider, see [OIDC.md](OIDC.md). The web app signs in through it with these routes. They are for a browser: a program signs in with a password or uses an API key.
 
-### Enable 2FA
+| Route | What it does |
+| --- | --- |
+| `GET /v1/auth/methods` | `password`: whether everybody may sign in with a password. `oidc.label`: the name of the provider, absent without one |
+| `GET /v1/auth/oidc/login` | Sends the browser to the provider and sets the cookie `gosign_oidc`. With `?confirm=1` a signed-in person proves again who they are |
+| `GET /v1/auth/oidc/callback` | Where the provider sends the browser back. It redirects to `/auth/callback#code=…` in the web app, or to `/auth/callback#error=…&request=…` |
+| `POST /v1/auth/oidc/exchange` | `code` from the fragment. It answers like a sign-in, or with a challenge when two-factor authentication is on |
 
-```http
-POST /v1/auth/2fa/enable
-Authorization: Bearer <jwt_token>
-Content-Type: application/json
+The way has to end in the browser that started it. It takes at most 10 minutes, the code works once and for one minute. No token is ever in an address. The codes of `error` are `failed`, `email_unverified` and `invitation_required`.
 
-{
-  "password": "current-password"
-}
-```
+An account without a password sends `confirmation`, the code after `#oidc=` from a way with `confirm=1`, in place of `password` to `/v1/auth/2fa/setup`, `/enable`, `/disable` and `/recovery-codes`. It works for 10 minutes and for one change; after that the answer is 400 `oidc_confirm_expired`. A confirmation is refused when the ID token has no `auth_time`, as with Google: the person then [sets a password](#forgot-password).
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "qr_code": "data:image/png;base64,...",
-    "secret": "JBSWY3DPEHPK3PXP"
-  }
-}
-```
-
-The server keeps the secret for 10 minutes. 2FA is not on until the next step. If it is on already, the answer is 400.
-
-### Verify 2FA
-
-The first code from the authenticator app turns 2FA on. The answer has a new pair of tokens, the old ones no longer work:
-
-```http
-POST /v1/auth/2fa/verify
-Authorization: Bearer <jwt_token>
-Content-Type: application/json
-
-{
-  "code": "123456"
-}
-```
-
-### Disable 2FA
-
-```http
-POST /v1/auth/2fa/disable
-Authorization: Bearer <jwt_token>
-Content-Type: application/json
-
-{
-  "password": "current-password",
-  "code": "123456"
-}
-```
-
-The answer has a new pair of tokens here too.
-
-## OAuth Authentication
-
-> Not working yet: there is no way to set the client ID and secret, and both endpoints answer 500.
-
-### Google OAuth
-
-1. **Initiate OAuth:**
-```http
-GET /v1/auth/oauth/google
-```
-
-2. **OAuth Callback:**
-```http
-GET /v1/auth/oauth/google/callback?code=<auth-code>&state=<state>
-```
-
-The server redirects to `/auth/callback#access_token=...&refresh_token=...` in the web app. GitHub works the same way.
-
-### GitHub OAuth
-
-1. **Initiate OAuth:**
-```http
-GET /v1/auth/oauth/github
-```
-
-2. **OAuth Callback:**
-```http
-GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
-```
+When an existing account is linked to the provider for the first time, its owner gets an email. A linked account is not linked by its email address to a second `sub` of the same issuer.
 
 ## Sign Out
 
 ```http
 POST /v1/auth/signout
-Content-Type: application/json
-
-{
-  "refresh_token": "eyJhbGc..."
-}
+Cookie: gosign_refresh=eyJhbGc...
 ```
 
-Revokes the refresh token. The body is required, an access token is not: it may have expired already. The access token stays valid until it expires, at most 15 minutes.
+Closes the session of the cookie and takes the cookie away. It needs no access token, which may have expired already. The access token of the session stops working at once. Without a cookie the answer is 200 and nothing happens.
+
+### Renew and Sign Out with curl
+
+CI runs this block with `GOSIGN`, `EMAIL` and `PASSWORD` of [API.md](API.md). `-c` writes the cookie to a file and `-b` sends it back.
+
+```bash
+curl -sS --fail-with-body -c cookies.txt "$GOSIGN/v1/auth/signin" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
+
+curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$GOSIGN/v1/auth/refresh"
+
+curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$GOSIGN/v1/auth/signout"
+```
 
 ## Roadmap
 
 - [ ] IP whitelist for API keys
 - [ ] Audit log for API key usage
 - [ ] Dashboard with usage statistics
-- [ ] Additional OAuth providers (Microsoft, Apple)
 

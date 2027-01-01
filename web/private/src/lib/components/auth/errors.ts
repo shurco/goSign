@@ -6,7 +6,9 @@ const TEXTS: Record<string, string> = {
   invalid_credentials: "account.wrongCredentials",
   invalid_2fa_code: "account.wrongCode",
   email_not_configured: "account.emailNotConfigured",
-  email_taken: "account.emailTaken"
+  email_taken: "account.emailTaken",
+  password_too_common: "apiErrors.password_too_common",
+  sign_in_expired: "apiErrors.sign_in_expired"
 };
 
 /** What to tell about a refused request of these screens, in the language of the user */

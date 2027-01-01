@@ -19,7 +19,8 @@
             border-bottom: 2px solid {{.Branding.PrimaryColor}};
         }
         .header img {
-            max-height: 60px;
+            max-width: 100%;
+            height: auto;
         }
         .content {
             padding: 20px 0;
@@ -28,7 +29,7 @@
             display: inline-block;
             padding: 12px 24px;
             background-color: {{.Branding.PrimaryColor}};
-            color: white;
+            color: {{.Branding.TextColor}};
             text-decoration: none;
             border-radius: 4px;
             margin: 20px 0;
@@ -41,13 +42,12 @@
             color: #666;
             text-align: center;
         }
-        {{if .Branding.CustomCSS}}{{.Branding.CustomCSS}}{{end}}
     </style>
 </head>
 <body>
     <div class="header">
         {{if .Branding.LogoURL}}
-        <img src="{{.Branding.LogoURL}}" alt="{{.Branding.CompanyName}}">
+        <img src="{{.Branding.LogoURL}}" width="{{.Branding.LogoWidth}}" alt="{{.Branding.CompanyName}}">
         {{else}}
         <h1>{{.Branding.CompanyName}}</h1>
         {{end}}
@@ -59,8 +59,6 @@
     
     <div class="footer">
         {{if .Branding.EmailFooterText}}{{.Branding.EmailFooterText}}{{else}}[[base.footer]]{{end}}
-        {{if .Branding.TermsURL}}<br><a href="{{.Branding.TermsURL}}">[[base.terms]]</a>{{end}}
-        {{if .Branding.PrivacyURL}}<a href="{{.Branding.PrivacyURL}}">[[base.privacy]]</a>{{end}}
     </div>
 </body>
 </html>

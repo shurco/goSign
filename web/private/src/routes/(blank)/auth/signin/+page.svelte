@@ -7,32 +7,50 @@
   import Resend from "@/components/auth/Resend.svelte";
   import { authErrorText } from "@/components/auth/errors";
   import { createForm, email, required } from "@/components/auth/form.svelte";
-  import { takeSignIn } from "@/components/auth/handoff";
+  import { takeFromProvider, takeSignIn } from "@/components/auth/handoff";
   import { t } from "@/i18n/index.svelte";
-  import { ApiError, apiPost } from "@/services/api";
+  import type { AuthMethods } from "@/models";
+  import { ApiError, apiGet, apiPost } from "@/services/api";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
+  import { startSession } from "@/utils/auth";
   import { openInvitation, pageAfterSignIn } from "@/utils/invitation";
+  import { signInWithProvider } from "@/utils/oidc";
 
   /** "sent" and "unverified" tell that the address waits for its link */
   type View = "form" | "code" | "unverified" | "sent";
 
   // Set when the person has just created the account
   const handed = takeSignIn();
+  // Set when the person has come back from the sign-in provider
+  const returned = takeFromProvider();
 
   const credentials = createForm(
     { email, password: required("account.passwordRequired") },
     { email: handed?.email ?? openInvitation()?.email, password: handed?.password }
   );
+  /** The second step takes a recovery code in place of one from the app */
+  let recovery = $state(false);
   const second = createForm({
-    code: (value) => (/^\d{6}$/.test(value.replace(/\s/g, "")) ? "" : "account.codeInvalid")
+    code: (value) => {
+      if (recovery) {
+        return value.replace(/[\s-]/g, "").length === 10 ? "" : "twoFactor.recoveryInvalid";
+      }
+      return /^\d{6}$/.test(value.replace(/\s/g, "")) ? "" : "account.codeInvalid";
+    }
   });
+  /** What the server has given for the right password or the provider, to send with the code */
+  let challenge = returned?.challenge ?? "";
 
-  let view = $state<View>("form");
+  let view = $state<View>(returned?.challenge ? "code" : "form");
+  /** How people sign in on this server; undefined until it answers, and passwords work till then */
+  let methods = $state<AuthMethods>();
+  /** With sign-in by password off, the administrator of the server asks for the form */
+  let asAdmin = $state(false);
   let busy = $state(false);
   /** False if the server has answered that no email is on its way */
   let sent = $state(true);
-  let problem = $state("");
+  let problem = $state(returned?.problem ?? "");
   let note = $state(handed?.note ?? "");
   let codeForm = $state<HTMLElement>();
 
@@ -40,24 +58,23 @@
     busy = true;
     problem = "";
     try {
-      const { data } = await apiPost("/auth/signin", {
-        email: credentials.values.email,
-        password: credentials.values.password,
-        code: second.values.code.replace(/\s/g, "") || undefined
-      });
+      const { data } =
+        view === "code"
+          ? await apiPost("/auth/2fa/challenge", { challenge, code: second.values.code.replace(/\s/g, "") })
+          : await apiPost("/auth/signin", {
+              email: credentials.values.email,
+              password: credentials.values.password
+            });
 
-      if (data?.requires_2fa) {
+      if (data?.two_factor) {
+        challenge = data.challenge;
         view = "code";
-        await tick();
-        codeForm?.querySelector("input")?.focus();
+        await focusCode();
         return;
       }
 
       if (data?.access_token) {
-        localStorage.setItem("access_token", data.access_token);
-      }
-      if (data?.refresh_token) {
-        localStorage.setItem("refresh_token", data.refresh_token);
+        startSession(data.access_token);
       }
 
       await goto(pageAfterSignIn(page.url.searchParams.get("redirect")));
@@ -69,13 +86,28 @@
         view = !sent || (view === "form" && !handed) ? "unverified" : "sent";
         return;
       }
-      problem = authErrorText(error);
-      if (error instanceof ApiError && error.code === "invalid_2fa_code") {
+      const code = error instanceof ApiError ? error.code : undefined;
+      if (code === "sign_in_expired") {
+        backToForm(); // the password has to be given again
+      } else if (code === "invalid_2fa_code") {
         second.clear("code");
       }
+      problem = authErrorText(error);
     } finally {
       busy = false;
     }
+  }
+
+  async function focusCode(): Promise<void> {
+    await tick();
+    codeForm?.querySelector("input")?.focus();
+  }
+
+  async function switchCode(): Promise<void> {
+    recovery = !recovery;
+    second.clear("code");
+    problem = "";
+    await focusCode();
   }
 
   async function submit(form: typeof credentials | typeof second, event: SubmitEvent): Promise<void> {
@@ -95,16 +127,31 @@
   function backToForm(): void {
     credentials.clear("password");
     second.clear("code");
+    recovery = false;
     problem = "";
     note = "";
     view = "form";
   }
+
+  onMount(async () => {
+    if (returned?.challenge) {
+      await focusCode();
+    }
+    try {
+      methods = (await apiGet<AuthMethods>("/auth/methods")).data;
+    } catch (error) {
+      console.error("Failed to ask how to sign in:", error);
+    }
+  });
 
   onMount(() => {
     if (handed) {
       void signIn();
     }
   });
+
+  /** Only the provider is offered */
+  const providerOnly = $derived(view === "form" && methods?.password === false && !asAdmin);
 
   const screens = {
     form: { tone: "lilac", title: "auth.signin" },
@@ -115,8 +162,8 @@
 
   const lead = $derived(
     {
-      form: undefined,
-      code: t("account.codeText"),
+      form: asAdmin ? t("oidc.adminOnly") : undefined,
+      code: t(recovery ? "twoFactor.recoveryText" : "account.codeText"),
       unverified: t(sent ? "account.unverifiedText" : "account.notSentText", { email: credentials.values.email }),
       sent: t("account.checkText", { email: credentials.values.email })
     }[view]
@@ -132,6 +179,14 @@
   );
 </script>
 
+{#snippet provider(kind: "main" | "small")}
+  {#if methods?.oidc}
+    <Button {kind} onclick={() => signInWithProvider(page.url.searchParams.get("redirect"))}>
+      {t("oidc.signIn", { label: methods.oidc.label })}
+    </Button>
+  {/if}
+{/snippet}
+
 <AuthScreen
   tone={screens[view].tone}
   title={t(screens[view].title)}
@@ -142,7 +197,7 @@
   {steps}
 >
   {#snippet ask()}
-    {#if view === "form"}
+    {#if view === "form" && methods?.password !== false}
       <span>{t("auth.dontHaveAccount")}</span>
       <Button kind="link" href="/auth/signup">{t("auth.createAccount")}</Button>
     {:else if view === "sent"}
@@ -151,7 +206,7 @@
     {/if}
   {/snippet}
 
-  {#if view === "form"}
+  {#if view === "form" && !providerOnly}
     <AuthForm onsubmit={(event) => submit(credentials, event)} action={t("auth.signin")} {busy}>
       <Field
         label={t("auth.email")}
@@ -178,10 +233,10 @@
     <div bind:this={codeForm}>
       <AuthForm onsubmit={(event) => submit(second, event)} action={t("auth.signin")} {busy}>
         <Field
-          label={t("account.codeLabel")}
+          label={t(recovery ? "twoFactor.recoveryLabel" : "account.codeLabel")}
           name="code"
-          autocomplete="one-time-code"
-          inputmode="numeric"
+          autocomplete={recovery ? "off" : "one-time-code"}
+          inputmode={recovery ? "text" : "numeric"}
           spellcheck={false}
           ink={second.good("code")}
           error={second.error("code")}
@@ -193,10 +248,16 @@
   {/if}
 
   {#snippet footer()}
-    {#if view === "form"}
+    {#if providerOnly}
+      {@render provider("main")}
+      <Button kind="small" onclick={() => (asAdmin = true)}>{t("oidc.adminSignIn")}</Button>
+    {:else if view === "form"}
       <Button kind="small" href="/auth/password/forgot">{t("auth.forgotPassword")}</Button>
-      <!-- The button of sign-in with OIDC belongs here, once the server offers it. -->
+      {#if methods?.oidc}
+        <span class="or">{t("oidc.or")} {@render provider("small")}</span>
+      {/if}
     {:else if view === "code"}
+      <Button kind="small" onclick={switchCode}>{t(recovery ? "twoFactor.useApp" : "twoFactor.useRecovery")}</Button>
       <Button kind="small" onclick={backToForm}>{t("account.otherAccount")}</Button>
     {:else if view === "unverified"}
       <Button {busy} onclick={resend}>{t("account.sendNewLink")}</Button>
@@ -209,3 +270,15 @@
     {/if}
   {/snippet}
 </AuthScreen>
+
+<style>
+  /* At the right end of the row, and below it when there is no room */
+  .or {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    font-weight: 600;
+  }
+</style>

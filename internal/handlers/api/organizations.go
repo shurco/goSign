@@ -9,10 +9,9 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/internal/session"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
@@ -191,42 +190,23 @@ func (h *OrganizationHandler) DeleteOrganization(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Organization deleted successfully", nil)
 }
 
-type switchRequest struct {
-	RefreshToken string `json:"refresh_token"`
-}
-
-// usedRefreshToken reads the refresh token that openOrganization revokes from the body, which may be empty.
-func usedRefreshToken(c fiber.Ctx) (string, error) {
-	var req switchRequest
-	if len(c.Body()) == 0 {
-		return "", nil
-	}
-	if err := webutil.BindJSON(c, &req); err != nil {
-		return "", err
-	}
-	return req.RefreshToken, nil
-}
-
-// openOrganization returns the data of an answer: a token pair for the person of the request in
-// another organization of theirs. The refresh token they had stops working.
-func openOrganization(c fiber.Ctx, orgID, usedRefreshToken string) (map[string]any, error) {
-	access, refresh, err := services.IssueAuthTokens(c.Context(), authz.From(c).UserID, orgID, middleware.SessionVersion(c))
+// openOrganization returns the data of an answer: an access token for the session of the request in
+// another organization of the person. The session stays there after a refresh.
+func openOrganization(c fiber.Ctx, orgID string) (map[string]any, error) {
+	access, err := session.Switch(c, orgID)
 	if err != nil {
 		return nil, err
 	}
-	// The old token goes last, so that an error above does not sign the user out.
-	services.RevokeRefreshToken(usedRefreshToken)
-	return map[string]any{"access_token": access, "refresh_token": refresh, "token_type": "Bearer"}, nil
+	return map[string]any{"access_token": access, "token_type": "Bearer"}, nil
 }
 
 // SwitchOrganization opens another organization of the user and remembers it for the next sign-in.
 // @Summary Switch organization
-// @Description Get a token pair for another organization of the user. The refresh token in the body, if any, stops working
+// @Description Get an access token for another organization of the user. The session stays in it after a refresh
 // @Tags organizations
 // @Accept json
 // @Produce json
 // @Param organization_id path string true "Organization ID"
-// @Param request body switchRequest false "The refresh token to revoke"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
@@ -238,19 +218,14 @@ func (h *OrganizationHandler) SwitchOrganization(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	refreshToken, err := usedRefreshToken(c)
-	if err != nil {
-		return err
-	}
-
 	if err := h.userQueries.SetLastOrganization(c.Context(), orgID, authz.From(c).UserID); err != nil {
 		return queryFailure(c, err, "Organization not found", "Failed to switch organization")
 	}
-	pair, err := openOrganization(c, orgID, refreshToken)
+	token, err := openOrganization(c, orgID)
 	if err != nil {
 		return err
 	}
-	return webutil.Response(c, fiber.StatusOK, "Organization switched successfully", pair)
+	return webutil.Response(c, fiber.StatusOK, "Organization switched successfully", token)
 }
 
 // RegisterRoutes registers all organization routes

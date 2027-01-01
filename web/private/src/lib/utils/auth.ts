@@ -1,7 +1,17 @@
 import { clearDrafts } from "@/editor/drafts";
+import { t } from "@/i18n/index.svelte";
 import { apiUrl, requiresAuth } from "@/services/api-base";
+import { toast } from "@/ui/toast.svelte";
 
-let isRefreshing = false;
+/**
+ * The access token lives in memory only, and the refresh token in a cookie that scripts cannot read.
+ * The storage keeps who is signed in, as "<user> <organization>". It is no secret: it tells a new tab
+ * that there is a session to renew, and its changes tell the other tabs about a sign-out, another
+ * user or another organization.
+ */
+const SESSION_KEY = "gosign_session";
+let accessToken: string | null = null;
+
 let refreshPromise: Promise<string | null> | null = null;
 let navigateFn: ((path: string) => void | Promise<void>) | null = null;
 
@@ -58,12 +68,12 @@ function redirectToLogin(returnTo?: string): void {
 let tabIdentity: string | null = null;
 
 /**
- * Clear tokens and redirect to login
+ * Forget the session and redirect to login
  */
-function clearTokensAndRedirect(returnTo?: string): void {
+function clearSessionAndRedirect(returnTo?: string): void {
   tabIdentity = null;
-  localStorage.removeItem("access_token");
-  localStorage.removeItem("refresh_token");
+  accessToken = null;
+  localStorage.removeItem(SESSION_KEY);
   clearAdminCache();
   redirectToLogin(returnTo);
 }
@@ -81,84 +91,37 @@ function claimsOf(token: string | null): { sub?: string; org?: string } {
   }
 }
 
-function isSameUser(token: string | null, otherToken: string | null): boolean {
-  return claimsOf(token).sub === claimsOf(otherToken).sub;
-}
-
 /** Tell who sends requests with the token and in which organization. Null if it cannot be read. */
 function identityOf(token: string | null): string | null {
   const { sub, org } = claimsOf(token);
   return sub ? `${sub} ${org}` : null;
 }
 
+/** Tell if somebody is signed in here. The session may have ended meanwhile: the server knows. */
+export function signedIn(): boolean {
+  return localStorage.getItem(SESSION_KEY) !== null;
+}
+
+/** Take the access token of a session that the server has just opened or renewed. */
+export function startSession(token: string): void {
+  accessToken = token;
+  localStorage.setItem(SESSION_KEY, identityOf(token) ?? "");
+}
+
 /** The ids of the user and the organization of this session, "" without one. */
 export function sessionIds(): { user: string; organization: string } {
-  const { sub = "", org = "" } = claimsOf(localStorage.getItem("access_token"));
-  return { user: sub, organization: org };
+  const [user = "", organization = ""] = (localStorage.getItem(SESSION_KEY) ?? "").split(" ");
+  return { user, organization };
 }
 
 /**
  * Tell if another tab has signed this user out, signed another one in or switched the
  * organization. Then this tab must be reloaded: it shows the old data and would send requests
- * with the new token.
+ * with the new session.
  * A tab that has sent nothing as a user, like the page of a signer, is never affected.
  */
 export function sessionChanged(event: StorageEvent): boolean {
-  return tabIdentity !== null && event.key === "access_token" && identityOf(event.newValue) !== tabIdentity;
-}
-
-/**
- * Get the access token of the pair in the storage if it belongs to the user of the refresh token.
- */
-function storedAccessToken(refreshToken: string): string | null {
-  const accessToken = localStorage.getItem("refresh_token") ? localStorage.getItem("access_token") : null;
-  return accessToken && isSameUser(accessToken, refreshToken) ? accessToken : null;
-}
-
-/**
- * Invalidate a refresh token on the server (optional, doesn't wait for the response)
- */
-function revokeRefreshToken(refreshToken: string): void {
-  fetch(apiUrl("/auth/signout"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: refreshToken })
-  }).catch(() => {});
-}
-
-/**
- * Store the new pair that the server has given in place of the old refresh token.
- * @returns false if the user has signed out or got another pair while the server was answering.
- * Storing this one would bring the old session back, so it is revoked.
- */
-function replacePair(oldRefreshToken: string, accessToken: string, refreshToken?: string): boolean {
-  if (localStorage.getItem("refresh_token") !== oldRefreshToken) {
-    if (refreshToken) {
-      revokeRefreshToken(refreshToken);
-    }
-    return false;
-  }
-
-  localStorage.setItem("access_token", accessToken);
-  if (refreshToken) {
-    localStorage.setItem("refresh_token", refreshToken);
-  }
-  return true;
-}
-
-/**
- * Keep the pair that comes with a new password of the own account: the server has ended every
- * other session, also the one of the stored pair. If the user has signed out or another one has
- * signed in while the server was answering, the pair is revoked instead.
- */
-export function keepOwnPair(accessToken: string, refreshToken: string): void {
-  const stored = localStorage.getItem("refresh_token");
-  if (stored && isSameUser(stored, accessToken)) {
-    localStorage.setItem("access_token", accessToken);
-    localStorage.setItem("refresh_token", refreshToken);
-  } else {
-    revokeRefreshToken(refreshToken);
-  }
+  return tabIdentity !== null && event.key === SESSION_KEY && event.newValue !== tabIdentity;
 }
 
 /**
@@ -172,116 +135,67 @@ export async function logout(): Promise<void> {
   if (beforeLeaveFn) {
     await beforeLeaveFn();
   }
-  const refreshToken = localStorage.getItem("refresh_token");
-  if (refreshToken) {
-    revokeRefreshToken(refreshToken);
+  // Awaited: the answer takes the cookie away, and a sign-in that starts before it arrives would
+  // lose its own cookie.
+  const response = await fetch(apiUrl("/auth/signout"), { method: "POST" }).catch(() => null);
+  if (!response?.ok) {
+    // The cookie and the session on the server still work: to show the person as gone would be false.
+    toast(t("auth.signOutFailed"), { keep: true });
+    return;
   }
   clearDrafts();
-  clearTokensAndRedirect();
+  clearSessionAndRedirect();
 }
 
-const OTHER_TAB_WAIT_MS = 1000;
-const OTHER_TAB_POLL_MS = 50;
-
 /**
- * Get the access token of a pair that another tab has stored in place of the refused refresh token.
- * Tabs share one refresh token and it works once, so the refusal can arrive before the other tab
- * has stored its new pair.
- * @returns null if no new pair of the same user appears in time
+ * Renew the session of the cookie
+ * @returns the new access token, null if there is none to use
  */
-async function accessTokenFromOtherTab(refusedToken: string): Promise<string | null> {
-  const deadline = Date.now() + OTHER_TAB_WAIT_MS;
-  for (;;) {
-    if (localStorage.getItem("refresh_token") !== refusedToken) {
-      return storedAccessToken(refusedToken);
-    }
-    // A background tab may wake up late, so the storage is checked once more after the deadline.
-    if (Date.now() >= deadline) {
+async function renewSession(): Promise<string | null> {
+  const before = localStorage.getItem(SESSION_KEY);
+  try {
+    const response = await fetch(apiUrl("/auth/refresh"), { method: "POST" });
+
+    if (!response.ok) {
+      // Only 401 and 403 say that the session is over. After any other failure it may still work.
+      // Somebody may have signed in or out here meanwhile: that is not for this answer to undo.
+      if ((response.status === 401 || response.status === 403) && localStorage.getItem(SESSION_KEY) === before) {
+        // The session has ended by itself, so bring the person back to where they were
+        clearSessionAndRedirect(window.location.pathname + window.location.search);
+      }
       return null;
     }
-    await new Promise((resolve) => setTimeout(resolve, OTHER_TAB_POLL_MS));
+
+    const { data } = await response.json();
+    if (!data?.access_token) {
+      console.error("No access token in the answer to a refresh");
+      return null;
+    }
+    // Signed out, or another one signed in, while the server was answering.
+    const now = localStorage.getItem(SESSION_KEY);
+    if (now !== before && now !== identityOf(data.access_token)) {
+      return null;
+    }
+    startSession(data.access_token);
+    return data.access_token;
+  } catch (error) {
+    // A network error says nothing about the session
+    console.error("Error refreshing token:", error);
+    return null;
   }
 }
 
 /**
- * Refresh access token using refresh token
- * @returns New access token or null if refresh failed
+ * Runs the renewal while no other tab of the browser renews: each one then sends the cookie that the one
+ * before has set, and none is two renewals behind, which would close the session. Without Web Locks,
+ * on plain http, the tabs are on their own.
  */
-async function refreshAccessToken(): Promise<string | null> {
-  if (isRefreshing && refreshPromise) {
-    return refreshPromise;
-  }
+const oneTabAtATime = (renew: () => Promise<string | null>): Promise<string | null> =>
+  navigator.locks ? navigator.locks.request("gosign_refresh", renew) : renew();
 
-  isRefreshing = true;
-  refreshPromise = (async () => {
-    try {
-      const refreshToken = localStorage.getItem("refresh_token");
-      if (!refreshToken) {
-        return null;
-      }
-
-      const response = await fetch(apiUrl("/auth/refresh"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ refresh_token: refreshToken })
-      });
-
-      if (!response.ok) {
-        // Only redirect on auth errors (401/403) - token is invalid
-        // For other errors (network, server errors), don't redirect - might be temporary
-        if (response.status === 401 || response.status === 403) {
-          const newToken = await accessTokenFromOtherTab(refreshToken);
-          if (newToken) {
-            return newToken;
-          }
-          // Token is invalid, clear and redirect, unless another user has signed in meanwhile
-          const storedToken = localStorage.getItem("refresh_token");
-          if (!storedToken || storedToken === refreshToken) {
-            // The session has ended by itself, so bring the person back to where they were
-            clearTokensAndRedirect(window.location.pathname + window.location.search);
-          }
-        }
-        return null;
-      }
-
-      const data = await response.json();
-
-      // Handle different response formats
-      let newAccessToken: string | undefined;
-      let newRefreshToken: string | undefined;
-
-      if (data.data) {
-        // Format: { success: true, message: "...", data: { access_token: "...", refresh_token: "..." } }
-        newAccessToken = data.data.access_token;
-        newRefreshToken = data.data.refresh_token;
-      } else if (data.access_token) {
-        // Format: { access_token: "...", refresh_token: "..." }
-        newAccessToken = data.access_token;
-        newRefreshToken = data.refresh_token;
-      }
-
-      if (!newAccessToken) {
-        console.error("Failed to get access token from refresh response:", data);
-        // Don't redirect here - might be temporary issue with response format
-        // Only redirect if we get 401/403 from the refresh endpoint itself
-        return null;
-      }
-
-      return replacePair(refreshToken, newAccessToken, newRefreshToken)
-        ? newAccessToken
-        : storedAccessToken(refreshToken);
-    } catch (error) {
-      // Only redirect on auth errors, not on network errors
-      console.error("Error refreshing token:", error);
-      // Don't redirect immediately - let the calling code handle it
-      return null;
-    } finally {
-      isRefreshing = false;
-      refreshPromise = null;
-    }
-  })();
-
+/** Renew the session once for all requests that wait for it. */
+export function refreshSession(): Promise<string | null> {
+  refreshPromise ??= oneTabAtATime(renewSession).finally(() => (refreshPromise = null));
   return refreshPromise;
 }
 
@@ -337,9 +251,10 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     return createUnauthorizedResponse();
   }
 
-  // The refresh redirects to login itself if the session has ended. After any other failure the
-  // tokens stay, so the user can retry.
-  const token = localStorage.getItem("access_token") || (await refreshAccessToken());
+  // Signed out here or in another tab: the token in memory has gone with the session. The refresh
+  // redirects to login itself if the session has ended. After any other failure it stays, so the
+  // user can retry.
+  const token = signedIn() ? (accessToken ?? (await refreshSession())) : null;
   if (!token) {
     return createUnauthorizedResponse();
   }
@@ -347,7 +262,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
   // Another user has signed in in this browser, or this one has switched the organization, and
   // the storage event has not arrived yet.
   const identity = identityOf(token);
-  if (tabIdentity !== null && tabIdentity !== identity) {
+  if (localStorage.getItem(SESSION_KEY) !== (identity ?? "") || (tabIdentity !== null && tabIdentity !== identity)) {
     window.location.reload();
     return createUnauthorizedResponse();
   }
@@ -369,10 +284,10 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     return createUnauthorizedResponse();
   }
 
-  // Repeat the request only as the user who has sent it, in the same organization: the storage may
-  // hold tokens of another user by now, so nothing here reads it again. Who has been removed from
-  // the organization gets a token for the personal one.
-  const newToken = await refreshAccessToken();
+  // Repeat the request only as the user who has sent it, in the same organization: the cookie may
+  // be the one of another user by now. Who has been removed from the organization gets a token for
+  // the personal one.
+  const newToken = await refreshSession();
   if (!newToken) {
     return createUnauthorizedResponse();
   }
@@ -383,22 +298,18 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
   return send(newToken);
 }
 
-/**
- * The server has done what it was asked for unless the outcome is "refused". But the pair may be
- * "replaced": the same user has got another one meanwhile; or "lost": there is none in the answer,
- * the user has signed out or somebody else has signed in.
- */
-type PairAnswer = { outcome: "stored" | "replaced" | "lost"; data: any } | { outcome: "refused"; code?: string };
+/** The server has done what it was asked for unless the outcome is "refused". */
+type OrganizationAnswer = { outcome: "stored" | "lost"; data: any } | { outcome: "refused"; code?: string };
 
 /**
- * Send a request that answers with a pair for another organization of the user, and store the pair.
+ * Send a request that moves the session to another organization of the user, and take its token.
+ * "lost": there is no token in the answer, or the user has signed out or somebody else has signed in.
  */
-async function requestPair(path: string, body: object = {}): Promise<PairAnswer> {
-  const refreshToken = localStorage.getItem("refresh_token") ?? "";
+async function requestOrganization(path: string, body: object = {}): Promise<OrganizationAnswer> {
   const response = await fetchWithAuth(apiUrl(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...body, refresh_token: refreshToken })
+    body: JSON.stringify(body)
   });
   if (!response.ok) {
     const { code } = await response.json().catch(() => ({}));
@@ -406,28 +317,11 @@ async function requestPair(path: string, body: object = {}): Promise<PairAnswer>
   }
 
   const { data } = await response.json();
-  if (!data.access_token) {
+  if (!data.access_token || claimsOf(data.access_token).sub !== sessionIds().user) {
     return { outcome: "lost", data };
   }
-  if (replacePair(refreshToken, data.access_token, data.refresh_token)) {
-    return { outcome: "stored", data };
-  }
-  return { outcome: isSameUser(localStorage.getItem("refresh_token"), refreshToken) ? "replaced" : "lost", data };
-}
-
-/**
- * Get a pair for another organization of the user. The page still shows the data of the old one.
- */
-async function openOrganization(organizationId: string): Promise<boolean> {
-  // The pair may be replaced while the server answers: by another tab, or by the refresh of this
-  // very request if the access token has expired. The second try is with the new pair.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { outcome } = await requestPair(`/organizations/${organizationId}/switch`);
-    if (outcome !== "replaced") {
-      return outcome === "stored";
-    }
-  }
-  return false;
+  startSession(data.access_token);
+  return { outcome: "stored", data };
 }
 
 /**
@@ -439,11 +333,12 @@ export async function switchOrganization(organizationId: string): Promise<boolea
   if (beforeLeaveFn) {
     await beforeLeaveFn();
   }
-  const opened = await openOrganization(organizationId);
-  if (opened) {
-    window.location.reload();
+  const { outcome } = await requestOrganization(`/organizations/${organizationId}/switch`);
+  if (outcome !== "stored") {
+    return false;
   }
-  return opened;
+  window.location.reload();
+  return true;
 }
 
 /**
@@ -455,14 +350,9 @@ export async function switchOrganization(organizationId: string): Promise<boolea
 export async function acceptInvitation(
   token: string
 ): Promise<{ joined: true; opened: boolean; alreadyMember: boolean } | { joined: false; code?: string }> {
-  const answer = await requestPair("/invitations/accept", { token });
+  const answer = await requestOrganization("/invitations/accept", { token });
   if (answer.outcome === "refused") {
     return { joined: false, code: answer.code };
   }
-  // The invitation is used up, so the second try is an ordinary switch, and a failure of it is
-  // not a failure to accept.
-  const opened =
-    answer.outcome === "stored" ||
-    (answer.outcome === "replaced" && (await openOrganization(answer.data.organization_id).catch(() => false)));
-  return { joined: true, opened, alreadyMember: answer.data.already_member };
+  return { joined: true, opened: answer.outcome === "stored", alreadyMember: answer.data.already_member };
 }

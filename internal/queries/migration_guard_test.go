@@ -17,6 +17,12 @@ const (
 	beforeDropStorage    = 20261230000004
 	templateContent      = 20261231000001
 	beforeContent        = 20261230000007
+	brandColumns         = 20270101000013
+	beforeBrandColumns   = 20270101000012
+	twoFactor            = 20270101000015
+	beforeTwoFactor      = 20270101000014
+	oidcSignIn           = 20270101000016
+	beforeOIDCSignIn     = 20270101000015
 
 	emptyDatabase = "To keep it, restore the backup and run the old version. To go on, start with an empty database."
 )
@@ -57,6 +63,22 @@ var guards = []struct {
 	{"templates of the old shape", templateContent, beforeContent, `
 		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
 		INSERT INTO template (slug, name, source, organization_id) SELECT 'lease', 'Lease', 'web', id FROM org`, "template", 1, emptyDatabase},
+	{"brand settings", brandColumns, beforeBrandColumns, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme'), ('Empty') RETURNING id, name)
+		INSERT INTO brand (organization_id, settings)
+		SELECT id, CASE name WHEN 'Acme' THEN '{"company_name": "Acme"}'::jsonb ELSE '{}' END FROM org`, "brand", 1, emptyDatabase},
+	{"branding assets", brandColumns, beforeBrandColumns, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
+		INSERT INTO branding_asset (organization_id, type, file_path, mime_type) SELECT id, 'logo', 'a.png', 'image/png' FROM org`, "branding_asset", 1, emptyDatabase},
+	{"custom domains", brandColumns, beforeBrandColumns, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
+		INSERT INTO custom_domain (organization_id, domain) SELECT id, 'example.com' FROM org`, "custom_domain", 1, emptyDatabase},
+	{"2FA of the old format", twoFactor, beforeTwoFactor, `
+		INSERT INTO "user" (first_name, last_name, email, password, otp_secret, otp_enabled)
+		VALUES ('a', 'b', 'a@example.com', 'c', '{"secret": "x"}', true), ('a', 'b', 'b@example.com', 'c', '{}', false)`, `"user"`, 1, emptyDatabase},
+	{"links to Google and GitHub", oidcSignIn, beforeOIDCSignIn, `
+		WITH u AS (INSERT INTO "user" (first_name, last_name, email, password) VALUES ('a', 'b', 'a@example.com', 'c') RETURNING id)
+		INSERT INTO oauth_account (user_id, provider, provider_user_id) SELECT id, 'google', '1' FROM u`, "oauth_account", 1, emptyDatabase},
 }
 
 // The migration stops, says why and leaves everything as it was. Without these rows it goes up, down
@@ -71,7 +93,8 @@ func TestMigrations_StopOnOldData(t *testing.T) {
 			before := text(t, pool, content)
 
 			_, err := migrations.UpTo(t.Context(), tt.migration)
-			want := fmt.Sprintf("%s has %d rows. Data of versions before 1.0 is not carried over. Nothing was deleted.\n%s", tt.table, tt.count, tt.advice)
+			// "user" is a reserved word in SQL; the message names the table without quotes
+			want := fmt.Sprintf("%s has %d rows. Data of versions before 1.0 is not carried over. Nothing was deleted.\n%s", strings.Trim(tt.table, `"`), tt.count, tt.advice)
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("up with old data: %v, want %q", err, want)
 			}

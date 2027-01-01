@@ -48,6 +48,9 @@ func ResetPassword(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
+	if err := webutil.CheckNewPassword(request.NewPassword); err != nil {
+		return err
+	}
 
 	ctx := c.Context()
 

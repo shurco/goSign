@@ -1,53 +1,66 @@
 package handlers
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
+
+	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
 const newPassword = "BrandNewP@ss1"
+
+// sendWithCookie posts the body with the refresh token in the cookie, and returns the refresh token of
+// the cookie in the answer, empty without one.
+func sendWithCookie(t *testing.T, handler fiber.Handler, body, refresh string) (status int, answer, cookie string) {
+	t.Helper()
+
+	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
+	app.Post("/", handler)
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if refresh != "" {
+		req.AddCookie(&http.Cookie{Name: middleware.RefreshCookie, Value: refresh})
+	}
+	resp, err := app.Test(req, testutil.WaitForHandler)
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	for _, c := range resp.Cookies() {
+		if c.Name == middleware.RefreshCookie {
+			cookie = c.Value
+		}
+	}
+	return resp.StatusCode, string(raw), cookie
+}
 
 // signInAs signs a fixture user in and returns the refresh token.
 func signInAs(t *testing.T, email, password string) string {
 	t.Helper()
 
-	status, body := postJSON(t, SignIn, `{"email":"`+email+`","password":"`+password+`"}`)
-	if status != http.StatusOK {
-		t.Fatalf("sign-in: %d %s", status, body)
+	status, body, refresh := sendWithCookie(t, SignIn, `{"email":"`+email+`","password":"`+password+`"}`, "")
+	if status != http.StatusOK || refresh == "" {
+		t.Fatalf("sign-in: %d %s, cookie %q", status, body, refresh)
 	}
-	return refreshTokenFrom(t, body)
+	return refresh
 }
 
-func refreshTokenFrom(t *testing.T, body string) string {
+func refreshWith(t *testing.T, token string) (status int, body, next string) {
 	t.Helper()
-
-	var answer struct {
-		Data struct {
-			RefreshToken string `json:"refresh_token"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal([]byte(body), &answer); err != nil {
-		t.Fatalf("decode %s: %v", body, err)
-	}
-	if answer.Data.RefreshToken == "" {
-		t.Fatalf("no refresh token in %s", body)
-	}
-	return answer.Data.RefreshToken
-}
-
-func refreshWith(t *testing.T, token string) (int, string) {
-	t.Helper()
-	return postJSON(t, RefreshToken, `{"refresh_token":"`+token+`"}`)
+	return sendWithCookie(t, RefreshToken, "", token)
 }
 
 func newResetToken(t *testing.T, userID string) string {
@@ -73,26 +86,25 @@ func TestResetPassword_EndsOldSessions(t *testing.T) {
 	foreign := signInAs(t, testutil.User2.Email, "user234")
 
 	// A refreshed session is an old session too.
-	status, body := refreshWith(t, first)
-	if status != http.StatusOK {
+	status, body, first := refreshWith(t, first)
+	if status != http.StatusOK || first == "" {
 		t.Fatalf("refresh before the reset: %d %s", status, body)
 	}
-	first = refreshTokenFrom(t, body)
 
 	status, body = resetWith(t, newResetToken(t, testutil.User1.ID), newPassword)
 	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
 
 	for _, token := range []string{first, second} {
-		if status, body := refreshWith(t, token); status != http.StatusUnauthorized {
+		if status, body, _ := refreshWith(t, token); status != http.StatusUnauthorized {
 			t.Errorf("old session: %d %s, want 401", status, body)
 		}
 	}
-	if status, body := refreshWith(t, foreign); status != http.StatusOK {
+	if status, body, _ := refreshWith(t, foreign); status != http.StatusOK {
 		t.Errorf("session of another user: %d %s, want 200", status, body)
 	}
 
 	// A sign-in within the same second must not count as an old session.
-	if status, body := refreshWith(t, signInAs(t, testutil.User1.Email, newPassword)); status != http.StatusOK {
+	if status, body, _ := refreshWith(t, signInAs(t, testutil.User1.Email, newPassword)); status != http.StatusOK {
 		t.Errorf("new session: %d %s, want 200", status, body)
 	}
 }
@@ -104,7 +116,7 @@ func TestSignIn_PasswordResetMeanwhile(t *testing.T) {
 	prev := comparePasswords
 	comparePasswords = func(hash, pwd string) bool {
 		ok := prev(hash, pwd)
-		if _, err := pool.Exec(t.Context(), `UPDATE "user" SET session_version = session_version + 1, current_sign_in_ip = NULL WHERE id = $1`, testutil.User1.ID); err != nil {
+		if _, err := pool.Exec(t.Context(), `UPDATE "user" SET password = 'changed', current_sign_in_ip = NULL WHERE id = $1`, testutil.User1.ID); err != nil {
 			t.Errorf("end sessions: %v", err)
 		}
 		return ok
@@ -143,39 +155,4 @@ func TestPasswordLongerThanBcryptTakes(t *testing.T) {
 	status, body = resetWith(t, link, longest)
 	assertResponse(t, status, body, http.StatusOK, "Password reset successfully")
 	signInAs(t, testutil.User1.Email, longest)
-}
-
-// redisWithoutDelete answers every Delete with an error.
-type redisWithoutDelete struct{ redis.Handler }
-
-func (redisWithoutDelete) Delete(context.Context, string) (int64, error) {
-	return 0, errors.New("redis is down")
-}
-
-func TestRefreshToken_RedisErrorKeepsSession(t *testing.T) {
-	useTestDB(t)
-	stub := testutil.UseRedis(t)
-	session := signInAs(t, testutil.User1.Email, "user123")
-
-	stub.FailGet(errors.New("redis is down"))
-	if status, body := refreshWith(t, session); status != http.StatusInternalServerError {
-		t.Errorf("old token not read: %d %s, want 500", status, body)
-	}
-	stub.FailGet(nil)
-
-	stub.FailSet(errors.New("redis is down"))
-	if status, body := refreshWith(t, session); status != http.StatusInternalServerError {
-		t.Errorf("new token not stored: %d %s, want 500", status, body)
-	}
-	stub.FailSet(nil)
-
-	redis.Conn = redisWithoutDelete{stub}
-	if status, body := refreshWith(t, session); status != http.StatusInternalServerError {
-		t.Errorf("old token not deleted: %d %s, want 500", status, body)
-	}
-	redis.Conn = stub
-
-	if status, body := refreshWith(t, session); status != http.StatusOK {
-		t.Errorf("Redis works again: %d %s, want 200", status, body)
-	}
 }

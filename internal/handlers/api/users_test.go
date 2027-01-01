@@ -13,7 +13,7 @@ import (
 
 // The middleware refuses a missing user, so only one who is deleted in between gets here.
 func TestUserHandler_UnknownUser(t *testing.T) {
-	h := NewUserHandler(queries.NewUserQueries(testutil.NewTestDB(t)))
+	h := NewUserHandler(queries.NewUserQueries(testutil.NewTestDB(t)), nil)
 	app := fiber.New()
 	app.Use(testutil.AuthMiddleware(testutil.FixtureUser{ID: "00000000-0000-0000-0000-000000000000"}))
 	app.Get("/users/me", h.GetCurrentUser)

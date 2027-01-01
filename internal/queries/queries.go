@@ -23,6 +23,7 @@ type Base struct {
 	OrganizationQueries
 	BrandQueries
 	SettingQueries
+	SessionQueries
 }
 
 // New creates the global DB instance with all query structs.
@@ -38,6 +39,7 @@ func New(pool *pgxpool.Pool) {
 		OrganizationQueries:  OrganizationQueries{pool},
 		BrandQueries:         BrandQueries{pool},
 		SettingQueries:       SettingQueries{pool},
+		SessionQueries:       SessionQueries{pool},
 	}
 }
 

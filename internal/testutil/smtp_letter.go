@@ -1,18 +1,24 @@
 package testutil
 
 import (
+	"encoding/base64"
 	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net/mail"
+	"net/textproto"
 	"strings"
 	"testing"
 )
 
 // Letter is what a person sees of a message.
-type Letter struct{ ID, Subject, Text, HTML string }
+type Letter struct {
+	ID, Subject, Text, HTML string
+	// Images are the pictures inside the message by their Content-ID, which the HTML names after "cid:".
+	Images map[string][]byte
+}
 
 // Read decodes the message.
 func (m SMTPMail) Read(t *testing.T) Letter {
@@ -26,34 +32,47 @@ func (m SMTPMail) Read(t *testing.T) Letter {
 	if letter.Subject, err = new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject")); err != nil {
 		t.Fatalf("decode subject: %v", err)
 	}
-	add := func(contentType string, body io.Reader) {
+	var walk func(header textproto.MIMEHeader, body io.Reader)
+	walk = func(header textproto.MIMEHeader, body io.Reader) {
+		contentType, parameters, err := mime.ParseMediaType(header.Get("Content-Type"))
+		if err != nil {
+			t.Fatalf("content type: %v", err)
+		}
+		if strings.HasPrefix(contentType, "multipart/") {
+			// NextRawPart, so that every part is decoded by the same code below.
+			for parts := multipart.NewReader(body, parameters["boundary"]); ; {
+				part, err := parts.NextRawPart()
+				if errors.Is(err, io.EOF) {
+					return
+				}
+				if err != nil {
+					t.Fatalf("read part: %v", err)
+				}
+				walk(part.Header, part)
+			}
+		}
+		switch header.Get("Content-Transfer-Encoding") {
+		case "quoted-printable":
+			body = quotedprintable.NewReader(body)
+		case "base64":
+			body = base64.NewDecoder(base64.StdEncoding, body)
+		}
 		content, err := io.ReadAll(body)
 		if err != nil {
 			t.Fatalf("decode body: %v", err)
 		}
-		if strings.HasPrefix(contentType, "text/html") {
+		switch id := header.Get("Content-Id"); {
+		case id != "":
+			if letter.Images == nil {
+				letter.Images = map[string][]byte{}
+			}
+			letter.Images[strings.Trim(id, "<>")] = content
+		case contentType == "text/html":
 			letter.HTML = string(content)
-		} else {
+		default:
 			letter.Text = string(content)
 		}
 	}
-
-	contentType, parameters, err := mime.ParseMediaType(message.Header.Get("Content-Type"))
-	if err != nil {
-		t.Fatalf("content type: %v", err)
-	}
-	if contentType != "multipart/alternative" {
-		add(contentType, quotedprintable.NewReader(message.Body))
-		return letter
-	}
-	for parts := multipart.NewReader(message.Body, parameters["boundary"]); ; {
-		part, err := parts.NextPart() // decodes quoted-printable
-		if errors.Is(err, io.EOF) {
-			return letter
-		}
-		if err != nil {
-			t.Fatalf("read part: %v", err)
-		}
-		add(part.Header.Get("Content-Type"), part)
-	}
+	walk(textproto.MIMEHeader(message.Header), message.Body)
+	return letter
 }

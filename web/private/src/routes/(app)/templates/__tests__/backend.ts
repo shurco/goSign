@@ -4,6 +4,7 @@
 import { SvelteURL } from "svelte/reactivity";
 import { vi } from "vitest";
 import { address } from "./address.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 export interface Stored {
   id: string;
@@ -25,7 +26,9 @@ export const api = (original: object) => ({
   ...original,
   apiGet: async (path: string) => {
     if (path === "/users/me") {
-      return { data: { user: {}, organization: { id: "o1", role: server.role }, server_admin: false } };
+      return {
+        data: { user: {}, organization: { id: "o1", role: server.role }, permissions: permissionsOf(server.role) }
+      };
     }
     if (path === "/templates/folders") {
       return { data: { items: [...server.folders], next_cursor: "" } };

@@ -46,11 +46,11 @@ describe("contrast", () => {
   it("chooses the readable text for a colour of a brand", () => {
     expect(inkOn("#d42c0c")).toBe("#fff");
     expect(inkOn("#160a06")).toBe("#fff");
-    expect(inkOn("#ffc93d")).toBe("#160a06");
-    expect(inkOn("#fff")).toBe("#160a06");
+    expect(inkOn("#ffc93d")).toBe("#000");
+    expect(inkOn("#fff")).toBe("#000");
   });
 
-  // A sample of brand colours. Around #777 neither colour reaches 4.5, no brand can be given that.
+  // A sample of brand colours, with the greys around #777, where ink and white both stay below 4.5.
   it.each([
     "#000000",
     "#ffffff",
@@ -71,7 +71,9 @@ describe("contrast", () => {
     "#64748b",
     "#22c55e",
     "#38bdf8",
-    "#f5f5f4"
+    "#f5f5f4",
+    "#777777",
+    "#7a7a7a"
   ])("keeps the text on %s readable", (color) => {
     expect(contrast(inkOn(color), color)).toBeGreaterThanOrEqual(4.5);
   });

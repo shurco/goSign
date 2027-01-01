@@ -44,7 +44,7 @@ web/private/src/
 
 ## Composables (`lib/composables/`)
 
-- **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `canCreate`, `loadUserData`, `keep`.
+- **useCurrentUser** - The user, the current organization with the role in it, and the rights on the server, from `/users/me`. All components share it. Exposes `profile`, `userData`, `organization`, `loadUserData`, `keep`. What the user may do comes from `can(action)` in `lib/utils/can.ts`, which reads `permissions` of the profile.
 - **useShell** - What a screen asks of the frame around it, for example the colour of the band and the main button.
 
 ## Send Page (`components/documents/`)

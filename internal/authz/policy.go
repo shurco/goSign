@@ -1,6 +1,9 @@
 package authz
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Action is something a principal wants to do in its organization or on the server.
 type Action string
@@ -13,6 +16,7 @@ const (
 	OrgRead            Action = "org.read"
 	OrgUpdate          Action = "org.update"
 	OrgDelete          Action = "org.delete"
+	OrgTransfer        Action = "org.transfer" // give the ownership of the organization to another member
 	MemberRead         Action = "member.read"
 	MemberManage       Action = "member.manage"
 	AdminManage        Action = "admin.manage" // give or take the role of an administrator or an owner
@@ -21,6 +25,8 @@ const (
 	BrandManage        Action = "brand.manage"
 	MailTemplateManage Action = "mail_template.manage"
 	SigningKeyManage   Action = "signing_key.manage"
+	BatchWrite         Action = "batch.write"  // bulk sends from a CSV file, reading them too
+	EmbedManage        Action = "embed.manage" // the sites that may frame the signing pages
 	ExportManage       Action = "export.manage"
 	ProfileManage      Action = "profile.manage" // what belongs to the person: profile, favorites, own organizations
 	ServerManage       Action = "server.manage"  // not in the policy: only Principal.ServerAdmin counts
@@ -47,6 +53,7 @@ var policy = map[Action]rule{
 
 	TemplateWrite: {writers, true},
 	DocumentWrite: {writers, true},
+	BatchWrite:    {writers, true},
 
 	WebhookManage:      {admins, true},
 	BrandManage:        {admins, true},
@@ -57,8 +64,10 @@ var policy = map[Action]rule{
 	MemberManage:     {admins, false},
 	APIKeyManage:     {admins, false},
 	SigningKeyManage: {admins, false},
+	EmbedManage:      {admins, false}, // a leaked key must not let any site show the signing pages
 
 	OrgDelete:   {owners, false},
+	OrgTransfer: {owners, false},
 	AdminManage: {owners, false},
 
 	ProfileManage: {everyone, false},
@@ -74,6 +83,18 @@ func (p Principal) Can(action Action) bool {
 		return false
 	}
 	return slices.Contains(policy[action].roles, p.Role)
+}
+
+// Permissions lists every action the principal may do, sorted. The interface offers only these.
+func (p Principal) Permissions() []string {
+	allowed := []string{} // not null in an answer
+	for _, action := range append(slices.Collect(maps.Keys(policy)), ServerManage) {
+		if p.Can(action) {
+			allowed = append(allowed, string(action))
+		}
+	}
+	slices.Sort(allowed)
+	return allowed
 }
 
 // MayGiveKey reports whether the principal may make an API key with the role: a key must not do

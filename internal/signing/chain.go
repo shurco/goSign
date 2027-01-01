@@ -103,6 +103,22 @@ type signedData struct {
 	Consent      acceptedConsent `json:"consent"`
 }
 
+// completedData is the data of document.completed: the brand that the page of signatures has, as it
+// was at this moment. A later change of the brand changes no finished file.
+type completedData struct {
+	Brand Brand `json:"brand"`
+}
+
+// Brand is the brand of the organization when a document was completed.
+type Brand struct {
+	Name  string `json:"name"` // of the brand, or of the organization
+	Color string `json:"color,omitzero"`
+	// The logo is a file of the organization, both empty without one. The hash is in hex. The file
+	// is kept until the finished file of the document is there, see the branding handler.
+	LogoFileID string `json:"logo_file_id,omitzero"`
+	LogoSHA256 string `json:"logo_sha256,omitzero"`
+}
+
 // reasonData is the data of signer.declined, document.declined, document.voided and
 // document.seal_failed.
 type reasonData struct {

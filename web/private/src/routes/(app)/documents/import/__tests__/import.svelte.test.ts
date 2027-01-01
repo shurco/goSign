@@ -6,6 +6,7 @@ import { setLocale } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import { address } from "../../../templates/__tests__/address.svelte";
 import Page from "../+page.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiPost = vi.hoisted(() => vi.fn());
@@ -113,7 +114,7 @@ beforeEach(() => {
     if (path === "/users/me") {
       const organization = { id: "o1", role, timezone: "UTC" };
       const user = { first_name: "Me", last_name: "Myself", email: "me@example.com" };
-      return { data: { user, organization, server_admin: false, mail_ready: true } };
+      return { data: { user, organization, permissions: permissionsOf(role), mail_ready: true } };
     }
     if (path.startsWith("/templates")) {
       return { data: { items: [{ id: "t1", name: "Consent" }], next_cursor: "" } };
@@ -218,12 +219,14 @@ it("lists the earlier bulk sends under the file", async () => {
   expect(link.textContent).toContain("with errors: 2");
 });
 
-it("gives a viewer the list and no upload", async () => {
+it.each(["", "?batch=b1"])("shows a viewer no bulk send at all, at %s", async (query) => {
   role = "viewer";
-  await open();
+  await open(query);
 
+  expect(document.querySelector("h1")?.textContent).toBe("You have no access to sending");
+  expect(text()).toContain("Ask an owner or an administrator");
   expect(document.querySelector('input[type="file"]')).toBeNull();
-  expect(document.querySelector('a[href="/documents/import?batch=b1"]')).not.toBeNull();
+  expect(apiGet.mock.calls.filter(([path]) => String(path).startsWith("/batches"))).toEqual([]);
 });
 
 it("names the list that is being sent and leads to it", async () => {

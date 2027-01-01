@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -14,27 +15,35 @@ import (
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/oidc"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/pkg/geolocation"
 	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
+// GeoLocator tells where an address is; nil while that is not known, see workerclient.GeoLocator.
+type GeoLocator interface {
+	GetLocation(ip string) *geolocation.Location
+}
+
 // UserHandler handles user-related API requests
 type UserHandler struct {
 	userQueries *queries.UserQueries
+	geo         GeoLocator
 }
 
 // NewUserHandler creates a new user handler
-func NewUserHandler(userQueries *queries.UserQueries) *UserHandler {
+func NewUserHandler(userQueries *queries.UserQueries, geo GeoLocator) *UserHandler {
 	return &UserHandler{
 		userQueries: userQueries,
+		geo:         geo,
 	}
 }
 
 // GetCurrentUser returns current authenticated user's information
 // @Summary Get current user
-// @Description Get the own profile, the current organization with the role in it, and whether the user is an administrator of the server
+// @Description Get the own profile, the current organization with the role in it, what the user may do there (permissions), and whether the user is an administrator of the server
 // @Tags users
 // @Produce json
 // @Success 200 {object} models.Profile
@@ -81,16 +90,35 @@ func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
 	if err != nil {
 		return queryFailure(c, err, "User not found", "Failed to get user")
 	}
+	profile.Permissions = principal.Permissions()
+	if profile.User.OIDC, err = h.linkedSignIn(c.Context(), principal.UserID); err != nil {
+		return err
+	}
 	// If nobody knows, the send page tries, and the refusal says the rest.
 	ready, err := mail.Ready(c.Context())
 	profile.MailReady = ready || (err != nil && !errors.Is(err, queries.ErrSecretUnreadable))
 	return webutil.Response(c, fiber.StatusOK, message, profile)
 }
 
-// ChangePassword sets a new password. It ends all sessions of the user; the caller goes on
-// with the returned token pair, in the same organization.
+// linkedSignIn is the link of the user to the sign-in provider of the server, nil without one.
+func (h *UserHandler) linkedSignIn(ctx context.Context, userID string) (*models.ProfileOIDC, error) {
+	settings, err := oidc.Load(ctx)
+	if err != nil || !settings.Enabled() {
+		return nil, err
+	}
+	email, err := h.userQueries.IdentityEmail(ctx, userID, settings.Issuer)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &models.ProfileOIDC{Label: settings.ButtonLabel, Email: email}, nil
+}
+
+// ChangePassword sets a new password. It ends the other sessions of the user.
 // @Summary Change the own password
-// @Description Set a new password, end all sessions and get new tokens
+// @Description Set a new password and end all other sessions. The current one stays
 // @Tags users
 // @Accept json
 // @Produce json
@@ -105,6 +133,9 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
+	if err := webutil.CheckNewPassword(req.NewPassword); err != nil {
+		return err
+	}
 
 	principal := authz.From(c)
 	user, err := h.userWithPassword(c, req.CurrentPassword)
@@ -116,7 +147,7 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	sessionVersion, err := h.userQueries.UpdatePassword(c.Context(), user.ID, hashedPassword, user.SessionVersion)
+	err = h.userQueries.UpdatePassword(c.Context(), user.ID, principal.SessionID, hashedPassword)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return middleware.ErrSessionEnded
 	}
@@ -124,22 +155,13 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 		return err
 	}
 
-	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), user.ID, principal.OrgID, sessionVersion)
-	if err != nil {
-		return err
-	}
-
 	log.Info().Str("user_id", user.ID).Msg("Password changed")
 
-	return webutil.Response(c, fiber.StatusOK, "Password changed", map[string]string{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"token_type":    "Bearer",
-	})
+	return webutil.Response(c, fiber.StatusOK, "Password changed", nil)
 }
 
-// userWithPassword returns the user of the request if the password is theirs. Who has signed up with
-// Google or GitHub has none and sets the first one with the link for a forgotten password.
+// userWithPassword returns the user of the request if the password is theirs. An account that the
+// sign-in provider has made has none and sets the first one with the link for a forgotten password.
 func (h *UserHandler) userWithPassword(c fiber.Ctx, given string) (*queries.UserRecord, error) {
 	user, err := h.userQueries.GetUserByID(c.Context(), authz.From(c).UserID)
 	if err != nil {
@@ -200,7 +222,7 @@ func (h *UserHandler) RequestEmailChange(c fiber.Ctx) error {
 	}
 
 	// The job looks whether the address is free, so that neither the answer nor its time tells it.
-	err = h.userQueries.RequestEmailChange(ctx, user.ID, req.NewEmail, user.SessionVersion, func(tx queries.Querier, requestID string) error {
+	err = h.userQueries.RequestEmailChange(ctx, user.ID, authz.From(c).SessionID, req.NewEmail, func(tx queries.Querier, requestID string) error {
 		return jobs.Enqueue(ctx, tx, jobs.KindChangeEmail, jobs.ChangeEmail{RequestID: requestID}, time.Time{})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -218,4 +240,7 @@ func (h *UserHandler) RegisterRoutes(router fiber.Router) {
 	router.Patch("/me", authz.Require(authz.ProfileManage), h.UpdateCurrentUser)
 	router.Post("/me/email", authz.Require(authz.ProfileManage), h.RequestEmailChange)
 	router.Post("/me/password", authz.Require(authz.ProfileManage), h.ChangePassword)
+	router.Get("/me/sessions", authz.Require(authz.ProfileManage), h.ListSessions)
+	router.Delete("/me/sessions", authz.Require(authz.ProfileManage), h.RevokeOtherSessions)
+	router.Delete("/me/sessions/:session_id", authz.Require(authz.ProfileManage), h.RevokeSession)
 }

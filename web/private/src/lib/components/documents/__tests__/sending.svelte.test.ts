@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { form } from "@/editor/testing";
+import { startSession } from "@/utils/auth";
 import type { Source } from "../send-source";
 import { createSending } from "../sending.svelte";
 
@@ -26,7 +27,7 @@ const source: Source = {
 };
 
 it("writes an opened draft as the screen shows it before it is sent", async () => {
-  localStorage.setItem("access_token", "token"); // without a session nothing reaches fetch
+  startSession(`h.${btoa(JSON.stringify({ sub: "u1", org: "o1" }))}.s`); // without a session nothing reaches fetch
   const requests: { line: string; body: string }[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     requests.push({ line: `${init?.method} ${url}`, body: String(init?.body ?? "") });

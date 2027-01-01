@@ -56,7 +56,7 @@ func TestAuthMail_UnverifiedSignIn(t *testing.T) {
 	testutil.NewTestRedis(t)
 	app := newAccessApp(t) // without email settings
 	app.exec(t, `UPDATE "user" SET email_verified = false WHERE id = $1`, testutil.User2.ID)
-	signIn := func() answer { return app.trySignIn(t, testutil.User2.Email, "user234", "") }
+	signIn := func() answer { return app.trySignIn(t, testutil.User2.Email, "user234") }
 
 	assertAnswer(t, "no mail server", signIn(), http.StatusServiceUnavailable, "email_not_configured")
 	app.useMail(t)

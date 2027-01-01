@@ -55,9 +55,11 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Basic authentication. SignIn has more limits, for wrong passwords.
 	auth.Post("/signup", perClient("signup", 20, time.Minute), public.SignUp)
-	auth.Post("/signin", perClient("signin", 20, time.Minute), public.SignIn)
-	auth.Post("/refresh", middleware.RateLimit("refresh", 20, time.Minute, middleware.RefreshKey), public.RefreshToken)
-	auth.Post("/signout", public.SignOut) // the refresh token in the body is the proof
+	// The routes that set or read the cookie of the session refuse the pages of other sites.
+	auth.Post("/signin", middleware.SameOrigin, perClient("signin", 20, time.Minute), public.SignIn)
+	// Every load of a page renews: the access token lives in the memory of the tab alone.
+	auth.Post("/refresh", middleware.SameOrigin, middleware.RateLimit("refresh", 60, time.Minute, middleware.RefreshKey), public.RefreshToken)
+	auth.Post("/signout", middleware.SameOrigin, public.SignOut) // the refresh token in the cookie is the proof
 
 	// Links from emails: the token in the body is the proof
 	links := perClient("link", 20, time.Minute)
@@ -72,19 +74,24 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	// Whoever sits at an open session must not guess the password or the code of its user.
 	ownSecret := middleware.RateLimit("own_secret", 10, 15*time.Minute, middleware.PrincipalKey)
 
-	// Two-factor authentication (protected routes)
-	twoFactor := auth.Group("/2fa", middleware.Protected(), authz.Require(authz.ProfileManage), ownSecret)
-	twoFactor.Post("/enable", public.Enable2FA)
-	twoFactor.Post("/verify", public.Verify2FA)
-	twoFactor.Post("/disable", public.Disable2FA)
+	// The second step of a sign-in: the challenge from the password is the proof. It comes before the
+	// group, whose middleware would ask for a sign-in.
+	auth.Post("/2fa/challenge", middleware.SameOrigin, perClient("challenge", 20, time.Minute), public.TwoFactorChallenge)
 
-	// OAuth routes. A callback needs the state of a start, so the starts limit both.
-	oauth := auth.Group("/oauth")
-	starts := perClient("oauth", 20, time.Minute)
-	oauth.Get("/google", starts, public.GoogleLogin)
-	oauth.Get("/google/callback", public.GoogleCallback)
-	oauth.Get("/github", starts, public.GitHubLogin)
-	oauth.Get("/github/callback", public.GitHubCallback)
+	// Two-factor authentication of the own account (protected routes)
+	twoFactor := auth.Group("/2fa", middleware.Protected(), authz.Require(authz.ProfileManage), ownSecret)
+	twoFactor.Post("/setup", public.SetupTwoFactor)
+	twoFactor.Post("/enable", public.Enable2FA)
+	twoFactor.Post("/disable", public.Disable2FA)
+	twoFactor.Post("/recovery-codes", public.NewRecoveryCodes)
+
+	// Sign-in through the OpenID Connect provider of the server. The way back binds itself to the
+	// browser with a cookie.
+	auth.Get("/methods", perClient("methods", 60, time.Minute), public.AuthMethods)
+	provider := auth.Group("/oidc")
+	provider.Get("/login", perClient("oidc_login", 20, time.Minute), public.OIDCLogin)
+	provider.Get("/callback", perClient("oidc_callback", 20, time.Minute), public.OIDCCallback)
+	provider.Post("/exchange", middleware.SameOrigin, perClient("oidc_exchange", 20, time.Minute), public.OIDCExchange)
 
 	// Requests after the sign-in. Every group of routes has its own counter.
 	perPrincipal := func(prefix string) fiber.Handler {

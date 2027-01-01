@@ -67,6 +67,7 @@ func Register(t *testing.T, pool *pgxpool.Pool) {
 	handlers.Register(handlers.Deps{
 		Sealer:   sealing.New(pool, store, testpdf.Engine(t), sealing.NewKeys(pool, nil), documents, settings, appURL),
 		Exporter: export.New(pool, store, documents),
+		Files:    store,
 	})
 }
 

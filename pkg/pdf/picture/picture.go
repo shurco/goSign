@@ -30,7 +30,7 @@ func (c Cache) resize(data []byte, format string, w, h int) ([]byte, error) {
 	if known, found := c[key]; found {
 		return known, nil
 	}
-	small, err := resize(data, format, w, h)
+	small, err := Resize(data, format, w, h)
 	if c != nil && err == nil {
 		c[key] = small
 	}

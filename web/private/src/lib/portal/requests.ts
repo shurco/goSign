@@ -55,6 +55,21 @@ export async function saveDraft(token: string, values: Answers, leaving = false)
   await apiPut(route(token, "/draft"), { values }, leaving && small ? { keepalive: true } : undefined);
 }
 
+/** The logo as a data URL. The screens are built anew at every step, and no cache keeps the answer. */
+export async function fetchLogo(token: string): Promise<string> {
+  const response = await fetch(apiUrl(route(token, "/logo")));
+  if (!response.ok) {
+    throw await apiError(response);
+  }
+  const picture = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(picture);
+  });
+}
+
 /** A PDF of the signer: the document without answers, or the finished one. */
 export async function fetchPdf(token: string, which: "document" | "file"): Promise<Blob> {
   const response = await fetch(apiUrl(route(token, `/${which}`)));

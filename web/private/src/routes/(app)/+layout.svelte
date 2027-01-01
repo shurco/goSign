@@ -4,18 +4,18 @@
   import { page } from "$app/state";
   import GuestShell from "@/components/shell/GuestShell.svelte";
   import Shell from "@/components/shell/Shell.svelte";
+  import { signedIn } from "@/utils/auth";
 
   let { children }: { children?: Snippet } = $props();
 
-  const hasSession = () => localStorage.getItem("access_token") !== null;
-  let signedIn = $state(hasSession());
+  let hasSession = $state(signedIn());
 
   // The load function lets nobody but a guest of /verify in without a session
-  const guest = $derived(!signedIn && page.url.pathname === "/verify");
+  const guest = $derived(!hasSession && page.url.pathname === "/verify");
 
   onMount(() => {
     // Sent when a session ends, see utils/auth
-    const look = () => (signedIn = hasSession());
+    const look = () => (hasSession = signedIn());
     window.addEventListener("gosign:clear-admin-cache", look);
     return () => window.removeEventListener("gosign:clear-admin-cache", look);
   });

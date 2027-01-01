@@ -21,7 +21,9 @@ The [roadmap](#roadmap) lists what is planned.
 
 ## What works
 
-- Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, documents, API keys and webhooks belong to one organization, and other organizations get 404 for them.
+- Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, documents, API keys and webhooks belong to one organization, and other organizations get 404 for them. A viewer only reads, and the web app hides what a role does not allow, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights).
+- Brand of an organization: its name, logo and color on the signing page, in the emails to signers and on the page of signatures, at `/settings/brand`. See [docs/API.md](docs/API.md#brand-of-an-organization).
+- Sign-in: an email address and a password, or [one OpenID Connect provider](docs/OIDC.md) such as Keycloak, Google or Microsoft Entra ID. Two-factor authentication with an app and ten recovery codes. A list of sessions, at `/settings/security`, where any of them can be closed.
 - Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
 - Documents: a document keeps its own copy of the template from the moment it is sent. Its deadline is 30 days after it was made, and the signer whose turn it is gets a reminder 3 and 7 days after the invitation and one the day before the deadline. Owners and administrators change these defaults at `/settings/documents`, and each document can have its own. The sender can withdraw a document.
 - Signing links: one link per signer, with no account needed. Signers sign one after another or all at the same time, and the server enforces the order. If email is configured, each gets the link when it is their turn.
@@ -119,6 +121,22 @@ docker compose exec gosign /app/gosign-server make-admin user@example.com
 
 The role applies at once, with no new sign-in. If that user has the web app open, they must reload the page.
 
+### Lost phone
+
+A user with two-factor authentication who has lost the phone, and still has a recovery code:
+
+1. Signs in as usual, presses **Use a recovery code** where the code from the app is asked, and types one.
+2. Opens `/settings/security`, presses **Turn off** and enters the password and another recovery code. An account without a password [confirms through the sign-in provider](docs/OIDC.md#two-factor-authentication) first, or sets a password if the provider cannot confirm.
+3. Sets up two-factor authentication again with the new phone, and saves the new recovery codes.
+
+With no recovery codes left, whoever runs the server turns it off, after they have made sure that the request comes from that person:
+
+```bash
+docker compose exec gosign /app/gosign-server reset-2fa user@example.com
+```
+
+The user then signs in without a code. All their sessions end, and they get an email about it. A server administrator who has lost the phone needs the same command.
+
 ### Email
 
 The [worker](#what-needs-the-worker) sends the emails. If the mail server is down or refuses the settings, the worker tries again up to six times, the last time 31 to 38 hours after the first attempt. If the server refuses the recipient or the message with a `5xx` answer, there is no second attempt. A server administrator can list the emails that failed for good and send them again, see `/v1/server/jobs` in the [API](#api).
@@ -152,13 +170,14 @@ A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWE
 `GOSIGN_SECRET_KEY` encrypts these values with AES-256-GCM:
 
 - the SMTP password, the Twilio token, the secret key of the storage and the MaxMind license key
+- the client secret of the sign-in provider
 - the secrets of the webhooks
 - the two-factor secrets of the users
 - the private keys that seal finished PDFs, and the password of the time service
 
-Passwords of users, API keys, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
+Passwords of users, recovery codes, API keys, the refresh tokens of sessions, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
 
-The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the [files](#files-and-backups) on the disk or in S3. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
+The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the [files](#files-and-backups) on the disk or in S3. Whoever has a backup can read them.
 
 goSign has no command that changes the key. With a new key you go through the steps for a lost one below.
 
@@ -175,21 +194,13 @@ SQL
 docker compose up -d gosign worker
 ```
 
-Users with two-factor authentication cannot sign in now and cannot turn it off themselves. Do it for them, one user at a time, and make sure first that the request comes from that person. If every administrator uses it, begin with one of them:
-
-```bash
-docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
-UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE lower(email COLLATE "C") = lower('user@example.com');
-SQL
-```
-
-The answer is `UPDATE 1`, or `UPDATE 0` if no user has this address. The user then signs in with the password alone and can turn two-factor authentication on again.
+Codes from the apps of users with two-factor authentication stop working, and so do their recovery codes. Turn it off for them, one user at a time, with the [command for a lost phone](#lost-phone), and make sure first that the request comes from that person. If every administrator uses it, begin with one of them.
 
 Signing links that were sent before still work with a new key. The next email to a signer, or `POST /v1/documents/:id/signers/:signer_id/link`, makes a new link, and the old one stops working.
 
 PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, goSign can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
 
-After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret. A new webhook does not get the events that waited. To send them, keep the old one, enter its secret and retry the dead `webhook.deliver` jobs with `POST /v1/server/jobs/:id/retry`.
+After that an administrator enters the SMTP password, the Twilio token, the storage key, the MaxMind key and the client secret of the [sign-in provider](docs/OIDC.md) again under `/settings`. Until then sign-in through the provider fails, and an administrator signs in with a password. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret. A new webhook does not get the events that waited. To send them, keep the old one, enter its secret and retry the dead `webhook.deliver` jobs with `POST /v1/server/jobs/:id/retry`.
 
 ### Services
 
@@ -200,7 +211,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Passes the domain to `gosign`, port 80 |
 | `postgres` | `postgres:18-alpine` | Database |
-| `redis` | `redis:7-alpine` | Refresh tokens and the counters of the request limits |
+| `redis` | `redis:7-alpine` | Counters of the request limits and short-lived secrets of the sign-in |
 
 Migrations run on every start. To run them by hand:
 
@@ -293,7 +304,7 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
-The server now serves the web app itself, on the address in `GOSIGN_APP_URL`. There is no `frontend` service any more, and `--remove-orphans` removes its container. The separate address of the API is gone too: remove `API_DOMAIN` from `.env`, and change the programs that call the API, and the redirect addresses of sign-in with Google and GitHub, to the address of the web app.
+The server now serves the web app itself, on the address in `GOSIGN_APP_URL`. There is no `frontend` service any more, and `--remove-orphans` removes its container. The separate address of the API is gone too: remove `API_DOMAIN` from `.env`, and change the programs that call the API to the address of the web app.
 
 The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads`, `gosign_lc_tmp` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
 
@@ -303,7 +314,7 @@ docker volume rm gosign_gosign_lc_pages gosign_gosign_lc_signed gosign_gosign_lc
 
 `GOSIGN_JWT_SECRET` must be set in `.env`. Compose stops with an error without it.
 
-`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). goSign does not use the [secrets](#secrets-in-the-database) that were stored without encryption. After the upgrade, enter those of the server again and create the [webhooks](#webhooks) again, or send their secrets with `PUT /v1/settings/webhooks/:id`. Users with two-factor authentication must turn it off before the upgrade and on again after it. If somebody forgot, see [Secrets that cannot be read](#secrets-that-cannot-be-read). Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
+`GOSIGN_SECRET_KEY` must be set too, see the [configuration](#configuration). goSign does not use the [secrets](#secrets-in-the-database) that were stored without encryption. After the upgrade, enter those of the server again and create the [webhooks](#webhooks) again, or send their secrets with `PUT /v1/settings/webhooks/:id`. Users with two-factor authentication must turn it off before the upgrade and on again after it: the migration stops while somebody has it on. Links for password reset, email verification and invitations to an organization that were sent before stop working. Send the invitations again.
 
 When you enter the SMTP password, check the encryption and the sign-in on the same page. Settings from before this choice existed count as STARTTLS with PLAIN.
 
@@ -447,6 +458,32 @@ These answers changed:
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
 An API key can create and send documents now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more. To repeat `POST /v1/documents` or `POST /v1/templates` safely, send the header `Idempotency-Key`. For 24 hours the same key with the same body, sent by the same user or API key, returns the first answer and creates nothing. `POST /v1/documents` also takes an `id` that you choose. A document from `POST /v1/documents` can be signed for 30 days if the request has no `expires_at` and the organization has not set another time at `/settings/documents`. Send `null` for no deadline.
+
+### Sessions moved to the server
+
+This applies if your code is from before 1 January 2027. The session of a signed-in person is a record in the database now, and the browser keeps its refresh token in a cookie.
+
+- Everybody has to sign in again.
+- A program that signs in with a password gets no `refresh_token` in the answer any more. It keeps the cookie, see [Sessions](docs/API_AUTHENTICATION.md#sessions).
+- Sign-in works from the address in `GOSIGN_APP_URL`. Behind a proxy, check that it is the address that people open.
+
+### Two-factor authentication and passwords
+
+This applies to the same versions.
+
+- The upgrade stops while a user has two-factor authentication on, see above.
+- With two-factor authentication on, `POST /v1/auth/signin` takes no `code`. It answers with a challenge, see [Two-factor authentication](docs/API_AUTHENTICATION.md#two-factor-authentication).
+- `POST /v1/auth/2fa/enable` now needs a code, after `POST /v1/auth/2fa/setup`. `POST /v1/auth/2fa/verify` is gone.
+- Email addresses of users are stored in lower case.
+- A new password cannot be one of the common ones.
+
+### Branding
+
+This applies to the same versions. The old branding settings are not carried over, and the upgrade stops while an organization has some. Enter the [brand](docs/API.md#brand-of-an-organization) again after the upgrade. `GET` and `PUT /v1/settings/branding` take other fields now, and custom domains and custom CSS are gone.
+
+### Sign-in with Google and GitHub
+
+This applies to the same versions. The sign-in with Google and GitHub is gone, and one [OpenID Connect provider](docs/OIDC.md) takes its place. The upgrade stops while an account is linked to Google or GitHub.
 
 ### Back to the version before
 
@@ -684,39 +721,44 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 
 [docs/API.md](docs/API.md) goes from an empty server to a signed PDF with `curl`. Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
 
-The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error.
+The tables leave out the routes of [sign-in through OIDC](docs/OIDC.md).
 
 ### Users
 
 | Method | Path | Description |
 | --- | --- | --- |
 | POST | `/v1/auth/signup` | Register |
-| POST | `/v1/auth/signin` | Sign in, returns an access and a refresh token |
-| POST | `/v1/auth/refresh` | Get a new pair of tokens |
-| POST | `/v1/auth/signout` | Revoke the refresh token |
+| POST | `/v1/auth/signin` | Sign in, returns an access token and sets the [cookie of the session](docs/API_AUTHENTICATION.md#sessions) |
+| POST | `/v1/auth/refresh` | Renew the session of the cookie |
+| POST | `/v1/auth/signout` | Close the session of the cookie |
 | POST | `/v1/auth/verify-email` | Confirm the email address with the token from the link |
 | POST | `/v1/auth/change-email` | Use the new email address, with the token from the link |
 | POST | `/v1/auth/password/forgot` | Send a password reset link |
 | POST | `/v1/auth/password/reset` | Set a new password |
-| GET | `/v1/users/me` | Current user, current organization with the role in it, and whether the user is a server administrator |
+| GET | `/v1/users/me` | Current user, current organization with the role in it, the `permissions` of that role, and whether the user is a server administrator |
 | PATCH | `/v1/users/me` | Change the first name, last name or language |
 | POST | `/v1/users/me/email` | Send a link to a new email address. Needs the password |
-| POST | `/v1/users/me/password` | Change the own password, returns a new pair of tokens |
-| POST | `/v1/auth/2fa/enable`, `/verify`, `/disable` | Two-factor authentication: get a secret, turn it on with the first code, turn it off |
+| POST | `/v1/users/me/password` | Change the own password, closes the other sessions |
+| GET | `/v1/users/me/sessions` | The [sessions](docs/API_AUTHENTICATION.md#list-and-close-sessions) of the own account |
+| DELETE | `/v1/users/me/sessions`, `/v1/users/me/sessions/:id` | Close the other sessions, or one |
+| POST | `/v1/auth/2fa/setup`, `/enable`, `/disable` | Two-factor authentication: get a secret, turn it on with the first code, turn it off |
+| POST | `/v1/auth/2fa/recovery-codes` | Replace the recovery codes |
+| POST | `/v1/auth/2fa/challenge` | Finish a sign-in with a code from the app or a recovery code |
 
 ### Organizations
 
 | Method | Path | Description |
 | --- | --- | --- |
 | GET, POST | `/v1/organizations` | List the organizations of the user, or create one |
-| POST | `/v1/organizations/:id/switch` | Work in another organization, returns a new pair of tokens |
+| POST | `/v1/organizations/:id/switch` | Work in another organization, returns an access token for it |
 | GET, PUT, DELETE | `/v1/organizations/:id` | Read, change or delete the current organization. Any other id answers 404 |
 | GET | `/v1/members` | Members of the current organization |
-| PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove them. Everybody may remove themselves |
+| PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove another member |
+| POST | `/v1/members/leave`, `/v1/members/transfer` | [Leave the organization, or hand it over](docs/API_AUTHENTICATION.md#leaving-and-handing-over) |
 | GET, POST | `/v1/members/invitations` | Open invitations of the current organization, or email a new one |
 | DELETE | `/v1/members/invitations/:id` | Revoke an invitation |
 | POST | `/v1/invitations/preview` | What the invitation is for, without login |
-| POST | `/v1/invitations/accept` | Enter the organization, returns a new pair of tokens |
+| POST | `/v1/invitations/accept` | Enter the organization, returns an access token for it |
 
 ### Templates
 
@@ -762,7 +804,8 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/sign/:token` | The document as this signer sees it. Before their turn only the title and the sender, after the end also their name and the date. Changes nothing |
+| GET | `/v1/sign/:token` | The document as this signer sees it, always with the [`brand`](docs/API.md#brand-of-an-organization) of the organization. Before their turn only the title and the sender, after the end also their name and the date. Changes nothing |
+| GET | `/v1/sign/:token/logo` | The logo of the organization, or `404` |
 | POST | `/v1/sign/:token/open` | Mark the document as opened |
 | PUT | `/v1/sign/:token/draft` | Save the answers so far, `{"values": {"<field id>": ...}}` |
 | POST | `/v1/sign/:token/identify` | Set `name` and `email` if the sender did not know both. A new address gets the link if email is configured |
@@ -782,13 +825,16 @@ Bulk sends (`/v1/batches`) and exports (`/v1/exports`) are described in [docs/AP
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks. Only the answer to the creation has the secret |
 | GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. `secret_set` tells whether it has a secret |
 | GET, PUT | `/v1/settings/documents` | `expire_days` (0 for no deadline) and `reminder_days` of new documents. Owners and administrators change them |
-| GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. The [emails to signers](docs/WHITE_LABEL.md) use some of them, the signing page does not |
+| GET, PUT | `/v1/settings/branding` | The [brand of the organization](docs/API.md#brand-of-an-organization). Owners and administrators change it |
+| PUT, DELETE | `/v1/settings/branding/logo` | Set or delete its logo |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
 | PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder`, `completed`, `declined` or `expired` in one language, or go back to the built-in one |
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET, PUT | `/v1/settings/embed` | Sites that may show the [signing page in a frame](docs/EMBEDDED_SIGNING.md#allowed-sites). For owners and administrators, not for API keys |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
+| GET, PUT | `/v1/server/settings/oidc` | The [sign-in provider](docs/OIDC.md) |
+| POST | `/v1/server/settings/oidc/test` | Read the provider at its address |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
 | PUT | `/v1/server/settings/storage` | Choose where new files of the file store go: `local` or `s3`. Nothing is moved, and files in S3 are read with the current settings, so copy the objects before you change the bucket |
 | POST | `/v1/server/settings/email/test`, `/sms/test`, `/storage/test` | Try the settings |
@@ -809,7 +855,7 @@ The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.j
 - `gosign-server` is the HTTP API (Fiber v3). By default it keeps files on its own disk. Run one instance.
 - `gosign-worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Vite), built to static files.
-- PostgreSQL holds the data, Redis the refresh tokens and the counters of the request limits. While Redis is down, nobody can sign in, and the limits do not work.
+- PostgreSQL holds the data and the sessions, Redis the counters of the request limits and short-lived secrets such as the one of a 2FA setup. While Redis is down, the limits do not work.
 
 The server and the worker do not run migrations. They stop with an error if the database schema is missing.
 
@@ -817,6 +863,9 @@ The server and the worker do not run migrations. They stop with an error if the 
 cmd/server, cmd/worker   entry points
 internal/
   authz/                 who sends a request, and the table of rights
+  brand/                 how an organization shows itself to signers
+  oidc/, twofactor/      sign-in through a provider, codes of two-factor authentication
+  session/               sessions of signed-in people
   handlers/              HTTP handlers: api (needs a login) and public
   routes/                route registration
   docform/               the form of a document: fields, rules, checks of the answers
@@ -827,7 +876,7 @@ internal/
   secrets/               encryption of the secrets in the database
   queries/               database queries
   mail/, sms/            SMTP with the texts of the emails, and Twilio
-  services/              API keys, tokens of the sign-in, checks of field values
+  services/              API keys, checks of field values
   jobs/                  the job queue
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists
@@ -848,12 +897,13 @@ scripts/                 development scripts
 - [API: from a PDF to a signed document](docs/API.md)
 - [Webhooks](docs/WEBHOOKS.md)
 - [API authentication](docs/API_AUTHENTICATION.md)
+- [Sign-in through OIDC](docs/OIDC.md)
 - [Conditional fields](docs/CONDITIONAL_FIELDS.md)
 - [Frontend components](docs/FRONTEND_COMPONENTS.md)
 - [OpenAPI description](scripts/openapi/main.go)
 - [Testing](docs/TESTING.md)
 
-These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md), [white label](docs/WHITE_LABEL.md), [languages of the signing page](docs/MULTILINGUAL.md).
+These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md), [languages of the signing page](docs/MULTILINGUAL.md).
 
 ## Roadmap
 
@@ -862,11 +912,9 @@ None of this works from end to end yet. Some items already have code or endpoint
 - [ ] Issuing and revoking certificates (CRL)
 - [ ] Moving the deadline of a sent document in the web app
 - [ ] Bulk sending from XLSX
-- [ ] Two-factor authentication
-- [ ] Sign-in with Google and GitHub
 - [ ] Embedded signing with a JavaScript SDK
 - [ ] More webhook events
-- [ ] White label
+- [ ] White label: own domain, CSS and fonts, and no line "Signed via goSign"
 - [ ] 14 languages on the signing page, right-to-left text
 - [ ] Calculated fields
 - [ ] File storage in Google Cloud Storage and Azure

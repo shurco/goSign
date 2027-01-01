@@ -12,6 +12,7 @@ const apiPatch = vi.fn(async (_path: string, _body: unknown): Promise<unknown> =
 const apiPost = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
 let leave: (navigation: Navigation) => void;
 let page: ReturnType<typeof mount>;
+let passwordless = false;
 
 vi.mock("$app/navigation", () => ({
   beforeNavigate: (callback: typeof leave) => (leave = callback),
@@ -19,7 +20,10 @@ vi.mock("$app/navigation", () => ({
 }));
 vi.mock("@/services/api", async (original) => ({
   ...(await original<object>()),
-  apiGet: async () => ({ data: profile() }),
+  apiGet: async () => {
+    const me = profile();
+    return { data: { ...me, user: { ...me.user, has_password: !passwordless } } };
+  },
   apiPatch: (path: string, body: unknown) => apiPatch(path, body),
   apiPost: (path: string, body: unknown) => apiPost(path, body)
 }));
@@ -49,6 +53,7 @@ beforeEach(async () => {
   apiPatch.mockClear();
   apiPost.mockClear();
   setLocale("en");
+  passwordless = false;
   await useCurrentUser().loadUserData();
   page = mount(Profile, { target: document.body });
   flushSync();
@@ -144,4 +149,14 @@ it("does not take what a password manager fills for unsaved input", () => {
   type("new-email", "new@example.com");
 
   expect(blocked()).toBe(true);
+});
+
+it("offers an account without a password to set one instead of asking for it", async () => {
+  passwordless = true;
+  await useCurrentUser().loadUserData();
+  flushSync();
+
+  expect(input("new-email")).toBeNull();
+  expect(input("password")).toBeNull();
+  expect(document.querySelector('a[href="/auth/password/forgot"]')).not.toBeNull();
 });

@@ -15,7 +15,7 @@ type route struct {
 }
 
 // rights repeats the table in docs/API_AUTHENTICATION.md, so that a mistake in internal/authz/policy.go is seen.
-// Without authz.AdminManage: it depends on the role in the body, see TestMembers_Rights.
+// authz.AdminManage has no route: it depends on the role in the body, see TestMembers_Rights.
 var rights = map[authz.Action]string{
 	authz.TemplateRead:       "viewer member admin owner key",
 	authz.DocumentRead:       "viewer member admin owner key",
@@ -32,6 +32,10 @@ var rights = map[authz.Action]string{
 	authz.SigningKeyManage:   "admin owner",
 	authz.ExportManage:       "admin owner key",
 	authz.OrgDelete:          "owner",
+	authz.OrgTransfer:        "owner",
+	authz.AdminManage:        "owner",
+	authz.BatchWrite:         "member admin owner key",
+	authz.EmbedManage:        "admin owner",
 	authz.ProfileManage:      "viewer member admin owner",
 	authz.ServerManage:       "", // only the administrator of the server
 }
@@ -44,21 +48,27 @@ var privateRoutes = []route{
 	{http.MethodPatch, "/v1/users/me", authz.ProfileManage, `{"first_name":"New"}`},
 	{http.MethodPost, "/v1/users/me/password", authz.ProfileManage, `{"current_password":"user123","new_password":"` + newPassword + `"}`},
 	{http.MethodPost, "/v1/users/me/email", authz.ProfileManage, `{"password":"user123","new_email":"new-{mark}@example.com"}`},
-	{http.MethodPost, "/v1/auth/2fa/enable", authz.ProfileManage, `{"password":"user123"}`},
-	{http.MethodPost, "/v1/auth/2fa/verify", authz.ProfileManage, `{"code":"{code}"}`},
+	{http.MethodGet, "/v1/users/me/sessions", authz.ProfileManage, ""},
+	{http.MethodDelete, "/v1/users/me/sessions", authz.ProfileManage, ""},
+	{http.MethodDelete, "/v1/users/me/sessions/{session}", authz.ProfileManage, ""},
+	{http.MethodPost, "/v1/auth/2fa/setup", authz.ProfileManage, `{"password":"user123"}`},
+	{http.MethodPost, "/v1/auth/2fa/enable", authz.ProfileManage, `{"password":"user123","code":"{code}"}`},
 	{http.MethodPost, "/v1/auth/2fa/disable", authz.ProfileManage, `{"password":"user123","code":"{code}"}`},
-	{http.MethodPost, "/v1/invitations/accept", authz.ProfileManage, `{"token":"{token}","refresh_token":""}`},
+	{http.MethodPost, "/v1/auth/2fa/recovery-codes", authz.ProfileManage, `{"password":"user123","code":"{code}"}`},
+	{http.MethodPost, "/v1/invitations/accept", authz.ProfileManage, `{"token":"{token}"}`},
 
 	// Organizations and members.
 	{http.MethodGet, "/v1/organizations", authz.ProfileManage, ""},
 	{http.MethodPost, "/v1/organizations", authz.ProfileManage, `{"name":"New"}`},
-	{http.MethodPost, "/v1/organizations/{organization}/switch", authz.ProfileManage, `{"refresh_token":""}`},
+	{http.MethodPost, "/v1/organizations/{organization}/switch", authz.ProfileManage, ""},
 	{http.MethodGet, "/v1/organizations/{organization}", authz.OrgRead, ""},
 	{http.MethodPut, "/v1/organizations/{organization}", authz.OrgUpdate, `{"name":"New"}`},
 	{http.MethodDelete, "/v1/organizations/{organization}", authz.OrgDelete, ""},
 	{http.MethodGet, "/v1/members", authz.MemberRead, ""},
 	{http.MethodPut, "/v1/members/{membership}", authz.MemberManage, `{"role":"member"}`},
-	{http.MethodDelete, "/v1/members/{membership}", authz.MemberManage, ""}, // of somebody else: everyone may leave
+	{http.MethodDelete, "/v1/members/{membership}", authz.MemberManage, ""},
+	{http.MethodPost, "/v1/members/transfer", authz.OrgTransfer, `{"member_id":"{membership}"}`},
+	{http.MethodPost, "/v1/members/leave", authz.ProfileManage, ""},
 	{http.MethodGet, "/v1/members/invitations", authz.MemberManage, ""},
 	{http.MethodPost, "/v1/members/invitations", authz.MemberManage, `{"email":"user2@gosign.local","role":"member"}`},
 	{http.MethodDelete, "/v1/members/invitations/{invitation}", authz.MemberManage, ""},
@@ -108,14 +118,14 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/exports/{export}", authz.ExportManage, ""},
 	{http.MethodDelete, "/v1/exports/{export}", authz.ExportManage, ""},
 	// Bulk sends. A foreign template is in TestBatch_ForeignOrg404: the id is inside the form.
-	{http.MethodGet, "/v1/batches", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/batches", authz.DocumentWrite, "{csvform}"},
-	{http.MethodGet, "/v1/batches/{batch}", authz.DocumentRead, ""},
-	{http.MethodPut, "/v1/batches/{batch}/mapping", authz.DocumentWrite, "{mapping}"},
-	{http.MethodGet, "/v1/batches/{batch}/rows", authz.DocumentRead, ""},
-	{http.MethodPost, "/v1/batches/{batch}/start", authz.DocumentWrite, ""},
-	{http.MethodPost, "/v1/batches/{batch}/cancel", authz.DocumentWrite, ""},
-	{http.MethodGet, "/v1/batches/{batch}/result.csv", authz.DocumentRead, ""},
+	{http.MethodGet, "/v1/batches", authz.BatchWrite, ""},
+	{http.MethodPost, "/v1/batches", authz.BatchWrite, "{csvform}"},
+	{http.MethodGet, "/v1/batches/{batch}", authz.BatchWrite, ""},
+	{http.MethodPut, "/v1/batches/{batch}/mapping", authz.BatchWrite, "{mapping}"},
+	{http.MethodGet, "/v1/batches/{batch}/rows", authz.BatchWrite, ""},
+	{http.MethodPost, "/v1/batches/{batch}/start", authz.BatchWrite, ""},
+	{http.MethodPost, "/v1/batches/{batch}/cancel", authz.BatchWrite, ""},
+	{http.MethodGet, "/v1/batches/{batch}/result.csv", authz.BatchWrite, ""},
 
 	// Settings of the organization.
 	{http.MethodGet, "/v1/settings/api", authz.APIKeyManage, ""},
@@ -134,8 +144,8 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/documents", authz.OrgRead, ""},
 	{http.MethodPut, "/v1/settings/documents", authz.OrgUpdate, `{"expire_days":1,"reminder_days":[]}`},
-	{http.MethodGet, "/v1/settings/embed", authz.OrgUpdate, ""},
-	{http.MethodPut, "/v1/settings/embed", authz.OrgUpdate, `{"origins":["https://new.example"]}`},
+	{http.MethodGet, "/v1/settings/embed", authz.EmbedManage, ""},
+	{http.MethodPut, "/v1/settings/embed", authz.EmbedManage, `{"origins":["https://new.example"]}`},
 	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}", authz.WebhookManage, ""},
 	{http.MethodPost, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}/replay", authz.WebhookManage, ""},
@@ -143,7 +153,9 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/settings/webhooks/{webhook}/test", authz.WebhookManage, ""},
 	{http.MethodPost, "/v1/settings/webhooks/{webhook}/rotate-secret", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/branding", authz.BrandManage, ""},
-	{http.MethodPut, "/v1/settings/branding", authz.BrandManage, `{"branding":{"logo_url":"new"}}`},
+	{http.MethodPut, "/v1/settings/branding", authz.BrandManage, `{"branding":{"name":"New"}}`},
+	{http.MethodPut, "/v1/settings/branding/logo", authz.BrandManage, "{logoform}"},
+	{http.MethodDelete, "/v1/settings/branding/logo", authz.BrandManage, ""},
 	{http.MethodGet, "/v1/settings/email/templates", authz.MailTemplateManage, ""},
 	{http.MethodGet, "/v1/settings/email/templates/{mail}", authz.MailTemplateManage, ""},
 	{http.MethodPut, "/v1/settings/email/templates/{mail}", authz.MailTemplateManage, `{"subject":"New","content":"{letter}"}`},
@@ -154,6 +166,9 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/server/jobs", authz.ServerManage, ""},
 	{http.MethodPost, "/v1/server/jobs/{job}/retry", authz.ServerManage, ""},
 	{http.MethodGet, "/v1/server/settings", authz.ServerManage, ""},
+	{http.MethodGet, "/v1/server/settings/oidc", authz.ServerManage, ""},
+	{http.MethodPut, "/v1/server/settings/oidc", authz.ServerManage, `{"default_role":"member","password_login":true}`},
+	{http.MethodPost, "/v1/server/settings/oidc/test", authz.ServerManage, `{"issuer":"http://127.0.0.1:1"}`},
 	{http.MethodPut, "/v1/server/settings/email", authz.ServerManage, `{"smtp_host":"127.0.0.1","smtp_port":"1"}`},
 	{http.MethodPut, "/v1/server/settings/sms", authz.ServerManage, `{"twilio_enabled":false}`},
 	{http.MethodPut, "/v1/server/settings/storage", authz.ServerManage, `{"provider":"local"}`},
@@ -176,9 +191,12 @@ var refusedByEnvironment = map[string]string{
 	"POST /v1/settings/webhooks/{webhook}/test":                         "webhook_disabled",
 	"GET /v1/documents/{document}/file":                                 "file_not_ready",                 // TestDocuments_File has a finished one
 	"POST /v1/documents/{document}/seal":                                "file_not_ready",                 // TestSeal_OneFile has a completed one
+	"POST /v1/server/settings/oidc/test":                                "oidc_unreachable",               // nothing listens there
 	"POST /v1/server/settings/email/test":                               "Failed to send test email",      // no mail server
 	"POST /v1/server/settings/sms/test":                                 "SMS provider is not configured", // no account
 	"POST /v1/server/settings/geolocation/download":                     "Worker is not available",
+	"POST /v1/auth/2fa/disable":                                         "2FA is not enabled", // the users of a stand sign in without a code
+	"POST /v1/auth/2fa/recovery-codes":                                  "2FA is not enabled",
 }
 
 // publicRoutes is every route without a sign-in, and the reason. USE is a handler that is
@@ -188,18 +206,19 @@ var publicRoutes = map[string]string{
 	"GET /v1/openapi.json": "the description of the API has nothing of an organization",
 	"USE /embed":           "the limit of requests of the signing page, which the web app answers",
 
-	"POST /v1/auth/signup":               "there is no account yet",
-	"POST /v1/auth/signin":               "the password is the proof",
-	"POST /v1/auth/refresh":              "the refresh token is the proof",
-	"POST /v1/auth/signout":              "the refresh token is the proof, the access token may have expired",
-	"POST /v1/auth/verify-email":         "the token from the email is the proof",
-	"POST /v1/auth/change-email":         "the token from the email is the proof, the link may be opened in another browser",
-	"POST /v1/auth/password/forgot":      "the person cannot sign in",
-	"POST /v1/auth/password/reset":       "the token from the email is the proof",
-	"GET /v1/auth/oauth/google":          "the way to sign in",
-	"GET /v1/auth/oauth/google/callback": "the way to sign in",
-	"GET /v1/auth/oauth/github":          "the way to sign in",
-	"GET /v1/auth/oauth/github/callback": "the way to sign in",
+	"POST /v1/auth/signup":          "there is no account yet",
+	"POST /v1/auth/signin":          "the password is the proof",
+	"POST /v1/auth/2fa/challenge":   "the challenge of a right password is the proof, with the code",
+	"POST /v1/auth/refresh":         "the refresh token is the proof",
+	"POST /v1/auth/signout":         "the refresh token is the proof, the access token may have expired",
+	"POST /v1/auth/verify-email":    "the token from the email is the proof",
+	"POST /v1/auth/change-email":    "the token from the email is the proof, the link may be opened in another browser",
+	"POST /v1/auth/password/forgot": "the person cannot sign in",
+	"POST /v1/auth/password/reset":  "the token from the email is the proof",
+	"GET /v1/auth/methods":          "the sign-in page asks how to sign in",
+	"GET /v1/auth/oidc/login":       "the way to sign in",
+	"GET /v1/auth/oidc/callback":    "the way to sign in: the state and the cookie of the browser are the proof",
+	"POST /v1/auth/oidc/exchange":   "the code of the way back and the cookie of the browser are the proof",
 
 	"POST /v1/invitations/preview": "the token from the email is the proof, the person may have no account",
 	"POST /v1/verify/pdf":          "checks the file of the sender, and tells of ours only to who has the finished file",
@@ -215,4 +234,5 @@ var publicRoutes = map[string]string{
 	"GET /v1/sign/{token}/file":      "a signer has no account, the token is the proof",
 	"POST /v1/sign/{token}/files":    "a signer has no account, the token is the proof",
 	"GET /v1/sign/{token}/document":  "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}/logo":      "a signer has no account, the token is the proof",
 }
