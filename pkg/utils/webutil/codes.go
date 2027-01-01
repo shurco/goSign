@@ -60,6 +60,8 @@ const (
 	CodeCertNotYetValid         = "certificate_not_yet_valid"
 	CodeCertNotForSigning       = "certificate_not_for_signing"
 	CodeRateLimited             = "rate_limited"
+	CodeIdempotencyKeyReused    = "idempotency_key_reused"
+	CodeIdempotencyInProgress   = "idempotency_in_progress"
 
 	// Refusals of an uploaded PDF.
 	CodePDFEncrypted              = "pdf_encrypted"

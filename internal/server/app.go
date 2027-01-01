@@ -8,6 +8,7 @@ import (
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/handlers/api"
 	public "github.com/shurco/gosign/internal/handlers/public"
+	"github.com/shurco/gosign/internal/idempotency"
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/pdfimport"
 	"github.com/shurco/gosign/internal/queries"
@@ -105,6 +106,7 @@ func newApp(d deps) *fiber.App {
 		Sign:           signHandler,
 		Embed:          public.NewEmbedHandler(signingService),
 		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile),
+		Idempotency:    idempotency.Handler(d.pool),
 	}
 
 	routes.APIRoutes(app, apiHandlers)

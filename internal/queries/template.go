@@ -83,7 +83,8 @@ func (q *TemplateQueries) CreateTemplate(ctx context.Context, orgID string, temp
 	return q.InsertTemplate(ctx, orgID, q.Pool, template, content)
 }
 
-// InsertTemplate is CreateTemplate through db, which can be a transaction.
+// InsertTemplate is CreateTemplate through db, which can be a transaction. If the id is taken, it
+// stores nothing: a repeated request has made the template already, see internal/idempotency.
 func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Querier, template *models.Template, content docform.Form) error {
 	template.OrganizationID = orgID
 	query := `
@@ -92,6 +93,7 @@ func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Q
 			"category", "tags", "is_favorite", "preview_image_id", "settings",
 			"created_at", "updated_at"
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		ON CONFLICT ("id") DO NOTHING
 	`
 
 	// Handle UUID fields - convert empty strings to nil

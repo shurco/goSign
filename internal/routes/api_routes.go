@@ -33,6 +33,7 @@ type APIHandlers struct {
 	Sign           *public.SignHandler
 	Embed          *public.EmbedHandler
 	Verify         *public.VerifyHandler
+	Idempotency    fiber.Handler // on the routes that create something
 }
 
 // APIRoutes configures all API routes.
@@ -133,12 +134,12 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Documents API
 	if handlers.Documents != nil {
-		handlers.Documents.RegisterRoutes(protected("/documents"))
+		handlers.Documents.RegisterRoutes(protected("/documents"), handlers.Idempotency)
 	}
 
 	// Templates API
 	if handlers.Templates != nil {
-		handlers.Templates.RegisterRoutes(protected("/templates"))
+		handlers.Templates.RegisterRoutes(protected("/templates"), handlers.Idempotency)
 	}
 
 	// Organizations of the user
