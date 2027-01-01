@@ -40,6 +40,10 @@ func migrate(ctx context.Context, pool *pgxpool.Pool, command string, out io.Wri
 		for _, result := range applied {
 			_, _ = fmt.Fprintln(out, result)
 		}
+		// A database of a newer goSign has nothing pending either.
+		if err := queries.CheckSchema(ctx, pool); err != nil {
+			return err
+		}
 		if len(applied) == 0 {
 			_, _ = fmt.Fprintln(out, "the database is up to date")
 		}
