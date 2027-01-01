@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
 )
 
@@ -19,6 +20,10 @@ const rowsLife = 30 * 24 * time.Hour
 // ponytail: the end of a bulk send that has sent all is noted here, so up to an interval of the worker late.
 func Purge(ctx context.Context, pool *pgxpool.Pool) error {
 	q := queries.NewBatchQueries(pool)
+	lost := queries.RowError{Code: codeSendFailed, Message: notSent}
+	if err := q.FailLost(ctx, jobs.KindBatchRow, lost); err != nil {
+		return err
+	}
 	if err := q.End(ctx, ""); err != nil {
 		return err
 	}

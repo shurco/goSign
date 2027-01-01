@@ -18,6 +18,9 @@ import (
 // failTimeout is for the mark of a failed row, which outlives the time of its job.
 const failTimeout = 5 * time.Second
 
+// notSent is what a failed row says when the reason is not for the sender.
+const notSent = "The document could not be sent"
+
 var errSenderRevoked = fiber.NewError(fiber.StatusForbidden, "The sender may not send documents any more")
 
 // SendRow makes and sends the document of a row, and marks the row in the same transaction: a row that
@@ -35,7 +38,7 @@ func (s *Service) SendRow(ctx context.Context, p jobs.BatchRow, last bool) error
 		return err
 	}
 	// The error of a database or of a program is not for the sender.
-	message := "The document could not be sent"
+	message := notSent
 	if isRefusal {
 		message = refusal.Message
 	}
