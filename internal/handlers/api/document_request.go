@@ -195,7 +195,7 @@ func checkDocumentBody(body []byte) error {
 		return nil
 	}
 	rest := len(body)
-	decoder := jsontext.NewDecoder(bytes.NewReader(body))
+	decoder := jsontext.NewDecoder(bytes.NewBuffer(body)) // a Buffer is read in place, without a copy
 	for {
 		before := decoder.InputOffset()
 		token, err := decoder.ReadToken()

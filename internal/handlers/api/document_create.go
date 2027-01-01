@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -80,7 +81,7 @@ func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, f
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()
 	var document *signing.Document
-	warnings, err := h.importer.Pages(ctx, p.OrgID, in.ID, uploads,
+	warnings, err := h.importer.Pages(ctx, p.OrgID, "document/"+in.ID, uploads,
 		func(tx pgx.Tx) (done bool, err error) {
 			document, err = h.service.Reserve(ctx, tx, p.OrgID, in.ID)
 			return document != nil, err
@@ -94,6 +95,11 @@ func (h *DocumentHandler) createFromFiles(c fiber.Ctx, in signing.CreateInput, f
 			document, err = h.service.CreateIn(ctx, tx, p, in, meta)
 			return err
 		})
+	// A request without files has made a document with this id meanwhile. The files of this one are gone again.
+	if errors.Is(err, signing.ErrTaken) {
+		document, err = h.service.Document(c.Context(), p.OrgID, in.ID)
+		return document, nil, err
+	}
 	if err != nil {
 		return nil, nil, importFailure(c, err)
 	}

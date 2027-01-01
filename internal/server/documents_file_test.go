@@ -254,6 +254,11 @@ func TestCreateDocument_SameID(t *testing.T) {
 	if second.ID != first.ID || storedFiles(t) != files || second.Links[0].SigningURL != first.Links[0].SigningURL {
 		t.Errorf("repeat = %+v with %d files, want the first document and %d files", second, storedFiles(t), files)
 	}
+	var issued int
+	err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM document_event WHERE document_id = $1 AND type = 'signer.link_issued'`, first.ID).Scan(&issued)
+	if err != nil || issued != 2 {
+		t.Errorf("signer.link_issued = %d, %v, want one for each answer with the link", issued, err)
+	}
 	app.assert(t, other, http.MethodGet, "/v1/documents/"+first.ID, "", http.StatusNotFound, "not_found")
 }
 
