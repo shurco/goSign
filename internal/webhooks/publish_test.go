@@ -53,6 +53,17 @@ func TestPing(t *testing.T) {
 	}
 }
 
+func TestPurge_OldSecrets(t *testing.T) {
+	b := newBench(t)
+	b.exec(`UPDATE webhook SET previous_secret = 'sealed', previous_secret_until = now() - interval '1 minute'`)
+	if err := Purge(t.Context(), b.pool); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.count(`SELECT count(*) FROM webhook WHERE previous_secret = ''`); n != 1 {
+		t.Error("the secret of a finished day is kept")
+	}
+}
+
 func TestPing_Disabled(t *testing.T) {
 	b := newBench(t)
 	b.exec(`UPDATE webhook SET enabled = false`)

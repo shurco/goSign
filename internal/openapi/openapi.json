@@ -1394,6 +1394,10 @@
           "error": {
             "type": "string"
           },
+          "manual": {
+            "description": "asked for by hand while the delivery waited",
+            "type": "boolean"
+          },
           "response": {
             "description": "the start of the answer",
             "type": "string"

@@ -57,7 +57,7 @@ func Deliver(pool *pgxpool.Pool, client *http.Client, hideAnswers bool) func(con
 			return nil // this try is saved: the job runs again
 		}
 
-		attempt := models.DeliveryAttempt{At: time.Now()}
+		attempt := models.DeliveryAttempt{At: time.Now(), Manual: p.Manual}
 		hook, err := q.WebhookForDelivery(ctx, p.OrgID, d.WebhookID)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -102,10 +102,19 @@ func giveUp(ctx context.Context, pool *pgxpool.Pool, d *models.WebhookDelivery, 
 // save records a try and decides what comes next, in one transaction: the next try, or the end of
 // the delivery and perhaps of the webhook.
 func save(ctx context.Context, pool *pgxpool.Pool, d *models.WebhookDelivery, attempt models.DeliveryAttempt) error {
+	gone := attempt.Status == http.StatusGone
+	// A send by hand that fails, short of 410, leaves the schedule as it is.
+	if attempt.Manual && attempt.Error != "" && !gone {
+		d.Attempts = append(d.Attempts, attempt)
+		err := queries.NewWebhookQueries(pool).LogAttempt(ctx, d.OrganizationID, d)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
 	d.Tries++
 	d.Attempts = append(d.Attempts, attempt)
 	d.NextAttemptAt = nil
-	gone := attempt.Status == http.StatusGone
 	switch {
 	case attempt.Error == "":
 		d.State, d.DeliveredAt = models.DeliveryDelivered, &attempt.At
@@ -135,13 +144,31 @@ func save(ctx context.Context, pool *pgxpool.Pool, d *models.WebhookDelivery, at
 		if gone {
 			return q.DisableGone(ctx, d.OrganizationID, d.WebhookID, attempt.At)
 		}
-		// The first try of this round is in the log: a round has no more tries than the log keeps.
-		return disableFailing(ctx, tx, d.OrganizationID, d.WebhookID, d.Attempts[len(d.Attempts)-d.Tries].At)
+		return disableFailing(ctx, tx, d.OrganizationID, d.WebhookID, roundStart(d, attempt.At))
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // saved by another run of the same job, or the webhook is deleted
 	}
 	return err
+}
+
+// roundStart is the time of the first try of the round that ends with the try at the given time.
+// Sends by hand are in the log between the tries and are not tries of the round.
+func roundStart(d *models.WebhookDelivery, last time.Time) time.Time {
+	left := d.Tries
+	for i := len(d.Attempts) - 1; i >= 0; i-- {
+		if d.Attempts[i].Manual {
+			continue
+		}
+		if left--; left == 0 {
+			return d.Attempts[i].At
+		}
+	}
+	// Sends by hand have pushed it out of the log. A round takes all its pauses at least.
+	for _, delay := range retryDelays {
+		last = last.Add(-delay)
+	}
+	return last
 }
 
 // disableFailing switches the webhook off if nothing has reached it since the time, and tells the

@@ -107,7 +107,7 @@
     try {
       const { data } = await apiPost<{ delivery_id: string }>(`/settings/webhooks/${id}/test`);
       await log?.refresh();
-      tested = outcome(await waitForTry(id, data.delivery_id, 0));
+      tested = outcome(await waitForTry(id, data.delivery_id));
       await Promise.all([loader.reload(), log?.refresh()]);
     } catch (error) {
       console.error("Failed to test the webhook:", error);

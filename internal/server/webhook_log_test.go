@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -104,6 +105,55 @@ func TestRotateSecret_TwoSignatures(t *testing.T) {
 	app.exec(t, `UPDATE webhook SET previous_secret_until = now() - interval '1 second'`)
 	if d := ping(); d.Signature != signed(d, key) {
 		t.Errorf("signature after a day = %q, want only the new one", d.Signature)
+	}
+}
+
+// A secret typed into the form ends the signature of the one before a rotation.
+func TestRotateSecret_EditEndsPrevious(t *testing.T) {
+	receiver, app := useReceiver(t), newAccessApp(t)
+	hook := app.addWebhook(t, testutil.User1.OrganizationID, receiver.URL+"/a")
+	owner := as(t, testutil.User1, "")
+
+	app.assert(t, owner, http.MethodPost, webhooksPath+hook+"/rotate-secret", "", http.StatusOK, "")
+	app.assert(t, owner, http.MethodPut, webhooksPath+hook,
+		`{"url":"`+receiver.URL+`/a","events":["*"],"secret":"typed"}`, http.StatusOK, "")
+	app.assert(t, owner, http.MethodPost, webhooksPath+hook+"/test", "", http.StatusOK, "")
+	app.runJobs(t)
+
+	if d := receiver.one(t); strings.Contains(d.Signature, " ") {
+		t.Errorf("signature = %q, want only that of the typed secret", d.Signature)
+	}
+}
+
+// The log comes in parts.
+func TestWebhookLog_Cursor(t *testing.T) {
+	app := newAccessApp(t)
+	hook := app.addWebhook(t, testutil.User1.OrganizationID, "https://hook.example")
+	app.exec(t, `
+		INSERT INTO webhook_delivery (organization_id, webhook_id, event_id, event_type, payload, created_at)
+		SELECT $1, $2, 'event' || n, 'ping', '{}', now() - n * interval '1 minute' FROM generate_series(1, 3) n
+	`, testutil.User1.OrganizationID, hook)
+
+	part := func(cursor string) (events []string, next string) {
+		got := app.send(t, as(t, testutil.User1, ""), http.MethodGet, webhooksPath+hook+"/deliveries?limit=2&cursor="+cursor, "")
+		var list struct {
+			Items []struct {
+				EventID string `json:"event_id"`
+			}
+			NextCursor string `json:"next_cursor"`
+		}
+		if err := json.Unmarshal(got.Data, &list); err != nil || got.status != http.StatusOK {
+			t.Fatalf("list: %d %s", got.status, got.body)
+		}
+		for _, item := range list.Items {
+			events = append(events, item.EventID)
+		}
+		return events, list.NextCursor
+	}
+	first, cursor := part("")
+	second, end := part(cursor)
+	if !slices.Equal(first, []string{"event1", "event2"}) || !slices.Equal(second, []string{"event3"}) || end != "" {
+		t.Errorf("parts = %q, %q, next %q, want all three, the newest first", first, second, end)
 	}
 }
 

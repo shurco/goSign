@@ -63,7 +63,10 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 		"SaveAttempt": func() error {
 			return webhooks.SaveAttempt(t.Context(), foreign, &models.WebhookDelivery{ID: delivery, State: models.DeliveryFailed, Tries: 1})
 		},
-		"ResetDelivery": func() error { _, err := webhooks.ResetDelivery(t.Context(), foreign, hook.ID, delivery); return err },
+		"ResetDelivery": func() error { return webhooks.ResetDelivery(t.Context(), foreign, hook.ID, delivery) },
+		"LogAttempt": func() error {
+			return webhooks.LogAttempt(t.Context(), foreign, &models.WebhookDelivery{ID: delivery})
+		},
 		"RotateSecret": func() error {
 			_, _, err := webhooks.RotateSecret(t.Context(), foreign, hook.ID, "stolen")
 			return err

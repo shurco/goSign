@@ -85,18 +85,29 @@ func (q *WebhookQueries) ListDeliveries(ctx context.Context, orgID, webhookID st
 	return page, next, nil
 }
 
-// resetDeliveries starts another round of tries for finished deliveries, and brings the next try of
-// a waiting one to now. The event keeps its id, so the receiver knows it again.
+// LogAttempt adds a try that changes nothing else to a waiting delivery: the last one of d.Attempts.
+// It gives pgx.ErrNoRows if the delivery does not wait any more, or has moved on to another try.
+func (q *WebhookQueries) LogAttempt(ctx context.Context, orgID string, d *models.WebhookDelivery) error {
+	attempts, err := json.Marshal(d.Attempts[max(0, len(d.Attempts)-maxAttempts):])
+	if err != nil {
+		return fmt.Errorf("queries: log attempt: %w", err)
+	}
+	return changeOne(ctx, q.db, `
+		UPDATE webhook_delivery SET attempts = $4::jsonb
+		WHERE id = $1 AND organization_id = $2 AND state = 'pending' AND tries = $3
+	`, d.ID, orgID, d.Tries, string(attempts))
+}
+
+// resetDeliveries starts another round of tries for finished deliveries. The event keeps its id, so
+// the receiver knows it again.
 const resetDeliveries = `UPDATE webhook_delivery
-	SET state = 'pending', tries = CASE WHEN state = 'pending' THEN tries ELSE 0 END, next_attempt_at = NOW(), delivered_at = NULL
+	SET state = 'pending', tries = 0, next_attempt_at = NOW(), delivered_at = NULL
 	WHERE organization_id = $1 AND webhook_id = $2 AND `
 
-// ResetDelivery makes one delivery wait for a try now, and returns the tries of its round so far. It
-// gives pgx.ErrNoRows if the webhook of the organization has no such delivery.
-func (q *WebhookQueries) ResetDelivery(ctx context.Context, orgID, webhookID, id string) (int, error) {
-	var tries int
-	err := q.db.QueryRow(ctx, resetDeliveries+`id = $3 RETURNING tries`, orgID, webhookID, id).Scan(&tries)
-	return tries, err
+// ResetDelivery makes a finished delivery wait again. It gives pgx.ErrNoRows if the delivery waits
+// already, or the webhook of the organization has no such delivery.
+func (q *WebhookQueries) ResetDelivery(ctx context.Context, orgID, webhookID, id string) error {
+	return changeOne(ctx, q.db, resetDeliveries+`id = $3 AND state <> 'pending'`, orgID, webhookID, id)
 }
 
 // ResetFailed makes the failed deliveries of events from the time on wait again, and returns their ids.

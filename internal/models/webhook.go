@@ -49,6 +49,7 @@ type DeliveryAttempt struct {
 	Error      string    `json:"error,omitempty"`
 	DurationMS int64     `json:"duration_ms"`
 	Response   string    `json:"response,omitempty"` // the start of the answer
+	Manual     bool      `json:"manual,omitempty"`   // asked for by hand while the delivery waited
 	// ResponseNotKept is true if the receiver answered and the log does not keep what it said, because
 	// the server may send webhooks into its internal network.
 	ResponseNotKept bool `json:"response_not_kept,omitempty"`

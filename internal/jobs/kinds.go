@@ -107,6 +107,9 @@ type WebhookDelivery struct {
 	OrgID      string `json:"org_id"`
 	DeliveryID string `json:"delivery_id"`
 	Try        int    `json:"try"` // 1 for the first one
+	// Manual is a send that a person has asked for while the delivery waits. It is not a try of the
+	// schedule: if it fails, the delivery waits as before.
+	Manual bool `json:"manual,omitempty"`
 }
 
 // WebhookDisabled tells an owner or administrator that the server has switched a webhook off. Each
