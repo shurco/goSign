@@ -347,6 +347,7 @@
     "stepsDone": "Configuré : {done} sur {total}",
     "status": {
       "password": "Connexion par mot de passe",
+      "noPassword": "Connexion sans mot de passe",
       "people": {
         "one": "{count} personne",
         "many": "{count} de personnes",
@@ -1968,7 +1969,7 @@
     "confirmNoTime": "Le fournisseur de connexion n’indique pas quand vous vous êtes connecté, il ne peut donc pas confirmer votre identité. Définissez un mot de passe par e-mail et utilisez-le pour ce changement. Numéro de requête {request}.",
     "provider": "Fournisseur",
     "issuer": "Adresse du fournisseur (issuer)",
-    "issuerHint": "Commence par https://",
+    "issuerHint": "Commence par https://, ou par http:// pour localhost",
     "clientId": "ID client",
     "clientSecret": "Secret client",
     "test": "Vérifier la connexion",

@@ -42,7 +42,7 @@ export const STATUSES: Record<string, Source> = {
       text: [`${user.first_name} ${user.last_name}`.trim(), SUPPORTED_LOCALES[getLocale()]].filter(Boolean).join(", ")
     })
   },
-  security: { read: () => status("ok", "password") },
+  security: { read: (_, { user }) => status("ok", user.has_password === false ? "noPassword" : "password") },
   team: {
     path: "/members",
     // Alone in the organization is a step that is still to do

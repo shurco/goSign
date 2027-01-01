@@ -347,6 +347,7 @@
     "stepsDone": "Configurati: {done} di {total}",
     "status": {
       "password": "Accesso con password",
+      "noPassword": "Accesso senza password",
       "people": {
         "one": "{count} persona",
         "many": "{count} di persone",
@@ -1968,7 +1969,7 @@
     "confirmNoTime": "Il provider di accesso non dice quando hai effettuato l’accesso, quindi non può confermare la tua identità. Imposta una password via email e usala per questa modifica. Numero di richiesta {request}.",
     "provider": "Provider",
     "issuer": "Indirizzo del provider (issuer)",
-    "issuerHint": "Inizia con https://",
+    "issuerHint": "Inizia con https://, oppure con http:// per localhost",
     "clientId": "ID client",
     "clientSecret": "Segreto client",
     "test": "Verifica la connessione",

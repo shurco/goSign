@@ -341,6 +341,7 @@
     "stepsDone": "Eingerichtet: {done} von {total}",
     "status": {
       "password": "Anmeldung mit Passwort",
+      "noPassword": "Anmeldung ohne Passwort",
       "people": {
         "one": "{count} Person",
         "other": "{count} Personen"
@@ -1938,7 +1939,7 @@
     "confirmNoTime": "Der Anmeldeanbieter teilt nicht mit, wann Sie sich angemeldet haben, und kann Ihre Identität deshalb nicht bestätigen. Legen Sie per E-Mail ein Passwort fest und verwenden Sie es für diese Änderung. Anfragenummer {request}.",
     "provider": "Anbieter",
     "issuer": "Adresse des Anbieters (Issuer)",
-    "issuerHint": "Beginnt mit https://",
+    "issuerHint": "Beginnt mit https://, für localhost auch mit http://",
     "clientId": "Client-ID",
     "clientSecret": "Client-Secret",
     "test": "Verbindung prüfen",

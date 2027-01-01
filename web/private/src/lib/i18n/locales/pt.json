@@ -347,6 +347,7 @@
     "stepsDone": "Configurado: {done} de {total}",
     "status": {
       "password": "Acesso com senha",
+      "noPassword": "Acesso sem senha",
       "people": {
         "one": "{count} pessoa",
         "many": "{count} de pessoas",
@@ -1968,7 +1969,7 @@
     "confirmNoTime": "O fornecedor de acesso não diz quando iniciou sessão, por isso não pode confirmar que é você. Defina uma senha por e-mail e use-a para esta alteração. Número da solicitação {request}.",
     "provider": "Provedor",
     "issuer": "Endereço do provedor (issuer)",
-    "issuerHint": "Começa com https://",
+    "issuerHint": "Começa com https://, ou com http:// para localhost",
     "clientId": "ID do cliente",
     "clientSecret": "Segredo do cliente",
     "test": "Verificar a conexão",

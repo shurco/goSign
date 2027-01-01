@@ -5,6 +5,7 @@
 <script lang="ts">
   import { createForm, newPassword, required, sameAs } from "@/components/auth/form.svelte";
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
+  import NoPassword from "@/components/settings/NoPassword.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import { ApiError, apiPost } from "@/services/api";
@@ -19,6 +20,8 @@
   const current = useCurrentUser();
   // The server leaves `oidc` out while the account has no link to a sign-in provider
   const oidc = $derived(current.profile?.user.oidc);
+  /** An account that the sign-in provider has made has no password to change */
+  const passwordless = $derived(current.profile?.user.has_password === false);
   let sessions: Sessions;
 
   const form = createForm({
@@ -30,7 +33,7 @@
   let busy = $state(false);
   let wrongPassword = $state("");
   let problem = $state("");
-  /** An account that the sign-in provider has made has no password to change */
+  /** The server has refused for the lack of a password, which the profile did not tell */
   let noPassword = $state(false);
   /** Recovery codes are on the screen: they are shown once */
   let codesShown = $state(false);
@@ -71,43 +74,47 @@
 
 <section>
   <h2>{t("auth.password")}</h2>
-  <form novalidate onsubmit={submit}>
-    <Field
-      label={t("prefs.currentPassword")}
-      type="password"
-      name="current-password"
-      autocomplete="current-password"
-      maxlength={128}
-      bind:value={form.values.current_password}
-      error={form.error("current_password") || wrongPassword}
-    />
-    <Field
-      label={t("account.newPasswordLabel")}
-      type="password"
-      name="new-password"
-      autocomplete="new-password"
-      bind:value={form.values.new_password}
-      error={form.error("new_password")}
-      onblur={() => form.blur("new_password")}
-    />
-    <Field
-      label={t("prefs.repeatPassword")}
-      type="password"
-      name="repeat-password"
-      autocomplete="new-password"
-      bind:value={form.values.repeat}
-      error={form.error("repeat")}
-      onblur={() => form.blur("repeat")}
-    />
-    {#if problem}
-      <p class="problem" role="alert">{problem}</p>
-    {/if}
-    {#if noPassword}
-      <div><Button kind="link" href="/auth/password/forgot">{t("prefs.setPassword")}</Button></div>
-    {/if}
-    <p>{t("prefs.endsSessions")}</p>
-    <div><Button type="submit" {busy}>{t("prefs.changePassword")}</Button></div>
-  </form>
+  {#if passwordless}
+    <NoPassword />
+  {:else}
+    <form novalidate onsubmit={submit}>
+      <Field
+        label={t("prefs.currentPassword")}
+        type="password"
+        name="current-password"
+        autocomplete="current-password"
+        maxlength={128}
+        bind:value={form.values.current_password}
+        error={form.error("current_password") || wrongPassword}
+      />
+      <Field
+        label={t("account.newPasswordLabel")}
+        type="password"
+        name="new-password"
+        autocomplete="new-password"
+        bind:value={form.values.new_password}
+        error={form.error("new_password")}
+        onblur={() => form.blur("new_password")}
+      />
+      <Field
+        label={t("prefs.repeatPassword")}
+        type="password"
+        name="repeat-password"
+        autocomplete="new-password"
+        bind:value={form.values.repeat}
+        error={form.error("repeat")}
+        onblur={() => form.blur("repeat")}
+      />
+      {#if problem}
+        <p class="problem" role="alert">{problem}</p>
+      {/if}
+      {#if noPassword}
+        <div><Button kind="link" href="/auth/password/forgot">{t("prefs.setPassword")}</Button></div>
+      {/if}
+      <p>{t("prefs.endsSessions")}</p>
+      <div><Button type="submit" {busy}>{t("prefs.changePassword")}</Button></div>
+    </form>
+  {/if}
 </section>
 
 {#if oidc}
