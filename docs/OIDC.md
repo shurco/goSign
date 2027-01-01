@@ -12,6 +12,7 @@ GitHub does not speak OIDC. Put a broker such as Keycloak or Dex between goSign 
 - [Who gets in](#who-gets-in)
 - [Two-factor authentication](#two-factor-authentication)
 - [Sign-in with a password](#sign-in-with-a-password)
+- [Signing out](#signing-out)
 - [When it does not work](#when-it-does-not-work)
 
 ## Before you start
@@ -50,7 +51,7 @@ The client is a confidential one with the authorization code flow. goSign sends 
 
 The names below are those of the Keycloak 26.8 documentation. Other versions can differ.
 
-To try it on your own computer, start a Keycloak for tests and run goSign from source, as in [Development](../README.md#development). A goSign in the containers of `compose.yaml` cannot reach a Keycloak on your `localhost`.
+To try it on your own computer, start a Keycloak for tests and run goSign from source: the server and the web app, both **Backend** and **Frontend** in [Development](../README.md#development). Open goSign at `http://localhost:5173`, the `GOSIGN_APP_URL` of `.env.example`. The pages named below, such as `/auth/signin`, are on that address, and the return address is `http://localhost:5173/v1/auth/oidc/callback`. A goSign in the containers of `compose.yaml` cannot reach a Keycloak on your `localhost`.
 
 ```
 docker run --name gosign-keycloak -p 127.0.0.1:8180:8080 \
@@ -140,6 +141,13 @@ docker compose exec gosign /app/gosign-server unlink-oidc user@example.com
 docker compose exec gosign /app/gosign-server unlink-oidc --all
 ```
 
+With goSign run from source, use your build of the server in the folder of the repository:
+
+```bash
+set -a; . ./.env; set +a
+./bin/gosign-server unlink-oidc user@example.com
+```
+
 The next sign-in through the provider links the account by its email address again, under the rules above. Use it after you have replaced the app registration or moved the people to new accounts at the provider, and when somebody was linked who should not be. Until they are linked again, people without a goSign password cannot sign in if the provider is gone; they set a password with "Forgot password".
 
 An account that a sign-in through the provider has created has no password. Its owner can set one with "Forgot password".
@@ -150,7 +158,13 @@ Blocking or deleting somebody at the provider stops new sign-ins through it. It 
 
 goSign asks for its own code after the provider too, if the person has turned it on.
 
-An account without a password confirms through the provider again, where it would type the password, to change it. goSign accepts the confirmation only if the ID token says when the person signed in (`auth_time`) and that was just now:
+Each person turns it on under **Settings, Sign-in and security** (`/settings/security`), in **Code at sign-in**:
+
+1. An account without a password presses **Confirm with** and the name of the provider, and signs in there. An account with a password types it into **Current password**.
+2. Press **Set up**, scan the QR code with an authenticator app, type the code that the app shows and press **Turn on**.
+3. Save the recovery codes. They are shown once.
+
+An account without a password confirms through the provider again for every later change, such as turning the code off. goSign accepts the confirmation only if the ID token says when the person signed in (`auth_time`) and that was just now:
 
 | Provider | `auth_time` |
 | --- | --- |
@@ -168,25 +182,33 @@ Turning **Sign in with a password** off leaves passwords to server administrator
 
 Without a provider (an empty issuer) passwords work for everybody.
 
+## Signing out
+
+**Sign out of the account** ends the session in goSign only. The session at the provider stays open, so the button of the provider lets the same person back in without a password. On a shared computer, sign out at the provider too, or work in a private window and close all private windows afterwards. The same applies when you test a second account.
+
 ## When it does not work
 
-The page of a failed sign-in shows a request number. The server log has a line `Sign-in with the provider failed` with that number and the reason:
+Every sign-in that the provider or goSign refuses leaves a line `Sign-in with the provider failed` in the server log, with a request number and the reason. The page "That did not work" and a refused confirmation on the security page show that number. "An account with this email already exists" and "You need an invitation" show none: find their line by its time.
 
 ```
 docker compose logs gosign | grep "Sign-in with the provider failed"
 ```
 
-| What you see | Cause and what to do |
+With goSign run from source, the log is what the server prints in its terminal.
+
+In the table, a row that starts with "In the log" names a reason from that line. On the screen those failures read "Could not sign in through … Try again." with the request number.
+
+| What you see, or find in the log | Cause and what to do |
 | --- | --- |
 | The provider shows its own error about the redirect URI | The return address at the provider differs from the one on the settings page, in the scheme, host, port or path |
 | **Check the connection** fails | The issuer is wrong, the server cannot reach it or does not trust its certificate. The answer under the button says which |
-| `oidc: exchange the code` in the log | Usually a wrong or expired client secret |
-| `oidc: check the ID token` | The clock of the server is off, or the provider names itself differently |
-| `the ID token has no email` | The person has no email at the provider, or Entra ID lacks the optional claim |
+| In the log: `oidc: exchange the code` | Usually a wrong or expired client secret |
+| In the log: `oidc: check the ID token` | The clock of the server is off, or the provider names itself differently |
+| In the log: `the ID token has no email` | The person has no email at the provider, or Entra ID lacks the optional claim |
 | "An account with this email already exists" | The provider has not confirmed the address. In Keycloak, turn **Email verified** on. For Entra ID, see **Trust the provider's email** |
-| `the provider has not confirmed the address of a new person` | The same, for somebody without an account |
-| The confirmation on the security page is refused | The ID token has no `auth_time`, see [Two-factor authentication](#two-factor-authentication) |
+| In the log: `the provider has not confirmed the address of a new person` | The same, for somebody without an account |
+| On the security page: "The sign-in provider does not say when you signed in" | The ID token has no `auth_time`, see [Two-factor authentication](#two-factor-authentication) |
 | "You need an invitation" | The domain is not in **Allowed email domains**, or **Create new people** is off |
-| `the state is unknown, used, expired or of another browser` | The sign-in took more than 10 minutes, was finished in another browser, or started on a host name other than the one in `GOSIGN_APP_URL` |
+| In the log: `the state is unknown, used, expired or of another browser` | The sign-in took more than 10 minutes, was finished in another browser, or started on a host name other than the one in `GOSIGN_APP_URL` |
 
 If the provider is down and password sign-in is off, a server administrator presses **Server administrator sign-in** on the sign-in page.
