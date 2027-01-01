@@ -96,6 +96,15 @@ type widgetReader struct {
 // heard that the page is loaded.
 func (r *widgetReader) readPage(page int) error {
 	return r.onLoadedPage(page, func(loaded requests.Page) error {
+		// PDFium draws widgets when the form hears of the page. So the limits are counted first, on a reader
+		// of their own: a file over them is refused before anything is drawn.
+		ahead := widgetReader{form: r.form, left: r.left}
+		if err := ahead.readWidgets(loaded, page); err != nil {
+			return err
+		}
+		if err := r.keepFromDrawing(loaded); err != nil {
+			return err
+		}
 		_, err := r.pdfium.FORM_OnAfterLoadPage(&requests.FORM_OnAfterLoadPage{Page: loaded, FormHandle: r.handle})
 		if err != nil {
 			return damaged("read the form", err)
@@ -103,12 +112,16 @@ func (r *widgetReader) readPage(page int) error {
 		defer func() {
 			_, _ = r.pdfium.FORM_OnBeforeClosePage(&requests.FORM_OnBeforeClosePage{Page: loaded, FormHandle: r.handle})
 		}()
-		return r.eachAnnotation(loaded, func(a annotation) error {
-			if a.subtype != enums.FPDF_ANNOT_SUBTYPE_WIDGET || a.hidden() {
-				return nil
-			}
-			return r.read(loaded, page, a)
-		})
+		return r.readWidgets(loaded, page)
+	})
+}
+
+func (r *widgetReader) readWidgets(loaded requests.Page, page int) error {
+	return r.eachAnnotation(loaded, func(a annotation) error {
+		if a.subtype != enums.FPDF_ANNOT_SUBTYPE_WIDGET || a.hidden() {
+			return nil
+		}
+		return r.read(loaded, page, a)
 	})
 }
 
