@@ -364,7 +364,7 @@ The part begins after the last item of the one before, so what is added to a lis
 | `POST /v1/auth/signup` | client | 20 a minute |
 | `GET /v1/auth/oidc/login`, `/callback` and `POST /v1/auth/oidc/exchange`, each | client | 20 a minute |
 | `GET /v1/auth/methods` | client | 60 a minute |
-| `POST /v1/auth/refresh` | user of the token in the cookie, or client if the token is not valid | 20 a minute |
+| `POST /v1/auth/refresh` | user of the token in the cookie, or client if the token is not valid | 60 a minute |
 | `POST /v1/auth/verify-email`, `/change-email` and `/password/reset`, together | client | 20 a minute |
 | `POST /v1/auth/password/forgot` | client | 30 in an hour |
 | `POST /v1/auth/password/forgot` | email address | 5 in an hour |

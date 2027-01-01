@@ -57,7 +57,8 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	auth.Post("/signup", perClient("signup", 20, time.Minute), public.SignUp)
 	// The routes that set or read the cookie of the session refuse the pages of other sites.
 	auth.Post("/signin", middleware.SameOrigin, perClient("signin", 20, time.Minute), public.SignIn)
-	auth.Post("/refresh", middleware.SameOrigin, middleware.RateLimit("refresh", 20, time.Minute, middleware.RefreshKey), public.RefreshToken)
+	// Every load of a page renews: the access token lives in the memory of the tab alone.
+	auth.Post("/refresh", middleware.SameOrigin, middleware.RateLimit("refresh", 60, time.Minute, middleware.RefreshKey), public.RefreshToken)
 	auth.Post("/signout", middleware.SameOrigin, public.SignOut) // the refresh token in the cookie is the proof
 
 	// Links from emails: the token in the body is the proof

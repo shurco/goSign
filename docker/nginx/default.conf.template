@@ -1,8 +1,8 @@
 # Edge proxy: ${APP_DOMAIN} -> goSign (gosign:8088), which has the API and the web app.
 # Rendered by the nginx image entrypoint (envsubst on /etc/nginx/templates).
 
-# Query strings and referrers can carry secrets, such as the code of a sign-in with Google or
-# GitHub, so the access log keeps the path only. The token of a signing link is a part of the path:
+# Query strings and referrers can carry secrets, such as the code of the way back from the
+# sign-in provider, so the access log keeps the path only. The token of a signing link is a part of the path:
 # LogPath in Go has the same list. The tokens of the links in emails are in the fragment, which
 # never gets here.
 map $request_uri $request_path {
