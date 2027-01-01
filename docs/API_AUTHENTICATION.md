@@ -226,7 +226,7 @@ A key works in the organization it was created in, with the rights of its role:
 | Role of the key | What it can do |
 | --- | --- |
 | `viewer` | Read templates, documents, events, counters, the organization and its members |
-| `member` | Also create, change, send and void documents and templates, send a template to the people of a CSV file, and see the signing links |
+| `member` | Also create, change, send and void documents and templates, read and send bulk sends from CSV files, and see the signing links |
 | `admin` | Also manage webhooks, branding and email templates, and export the archive |
 
 A key cannot have a role above the role of whoever makes it. Keys that were made before roles have `admin`.
@@ -408,7 +408,7 @@ type Principal struct {
 | --- | --- | --- | --- | --- | --- |
 | Read templates, documents, events, counters, the organization and its members | yes | yes | yes | yes | yes |
 | Create, change and delete templates and folders. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
-| Upload, start and cancel a bulk send from a CSV file | no | yes | yes | yes | yes |
+| Bulk sends from a CSV file: upload, read, start, cancel, download the result | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
 | Webhooks, branding, email templates | no | no | yes | yes | yes |
 | Export the archive | no | no | yes | yes | yes |

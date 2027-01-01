@@ -113,14 +113,14 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/exports/{export}", authz.ExportManage, ""},
 	{http.MethodDelete, "/v1/exports/{export}", authz.ExportManage, ""},
 	// Bulk sends. A foreign template is in TestBatch_ForeignOrg404: the id is inside the form.
-	{http.MethodGet, "/v1/batches", authz.DocumentRead, ""},
+	{http.MethodGet, "/v1/batches", authz.BatchWrite, ""},
 	{http.MethodPost, "/v1/batches", authz.BatchWrite, "{csvform}"},
-	{http.MethodGet, "/v1/batches/{batch}", authz.DocumentRead, ""},
+	{http.MethodGet, "/v1/batches/{batch}", authz.BatchWrite, ""},
 	{http.MethodPut, "/v1/batches/{batch}/mapping", authz.BatchWrite, "{mapping}"},
-	{http.MethodGet, "/v1/batches/{batch}/rows", authz.DocumentRead, ""},
+	{http.MethodGet, "/v1/batches/{batch}/rows", authz.BatchWrite, ""},
 	{http.MethodPost, "/v1/batches/{batch}/start", authz.BatchWrite, ""},
 	{http.MethodPost, "/v1/batches/{batch}/cancel", authz.BatchWrite, ""},
-	{http.MethodGet, "/v1/batches/{batch}/result.csv", authz.DocumentRead, ""},
+	{http.MethodGet, "/v1/batches/{batch}/result.csv", authz.BatchWrite, ""},
 
 	// Settings of the organization.
 	{http.MethodGet, "/v1/settings/api", authz.APIKeyManage, ""},
