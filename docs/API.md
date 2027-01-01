@@ -34,7 +34,7 @@ A request from a program carries an API key in `X-API-Key`. A person signed in t
 
 ### 1. Get an API key
 
-Set the address of your server and a PDF of yours:
+Set the address of your server and a PDF of yours. The default address below is the one of the [development setup](../README.md#development). With the [Quick start](../README.md#quick-start-with-docker), run `export GOSIGN=http://app.localhost` first.
 
 ```bash
 GOSIGN=${GOSIGN:-http://localhost:8088}
@@ -145,7 +145,9 @@ curl -sS --fail-with-body -o signed.pdf "$GOSIGN/v1/documents/$DOCUMENT_ID/file"
 
 Until then `file` answers `409` `file_not_ready`. If the worker gives up, the code is `seal_failed`, the [journal](API_AUTHENTICATION.md#the-finished-pdf) says why, and `POST /v1/documents/:id/seal` tries again.
 
-The PDF is sealed with the key of your organization. Check it with `pdfsig signed.pdf`, or on the `/verify` page of your server.
+The PDF is sealed with the key of your organization. Check it with `pdfsig signed.pdf`, on the `/verify` page of your server, or with `POST /v1/verify/pdf`, which takes the file in the multipart field `document` and needs no sign-in.
+
+The key that goSign makes has a [self-signed certificate](API_AUTHENTICATION.md#signing-keys), so a checker that was not given it does not trust it. This is expected and does not mean that signing failed. `pdfsig` reports an unknown issue with the certificate. `/v1/verify/pdf` answers with the status `untrusted`, and `issued_here` of the signature is `true`.
 
 ## Documents
 

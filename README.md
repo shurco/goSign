@@ -69,6 +69,22 @@ docker compose up -d
 
 The web app is at `http://app.localhost`, and the API is on the same address under `/v1`. The stack serves plain HTTP on port 80. For a public server, set `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`. Then [tell goSign about the proxy](#a-proxy-in-front-of-nginx).
 
+`APP_DOMAIN` is a host name without a port: with a port in it, nginx answers nothing. To use another port, for example 8480, create `compose.override.yaml` (`!override` needs Docker Compose 2.24.4 or newer) and run `docker compose up -d`:
+
+```yaml
+services:
+  nginx:
+    ports: !override
+      - 8480:80
+  gosign:
+    environment:
+      GOSIGN_APP_URL: http://app.localhost:8480
+      GOSIGN_CORS_ALLOWED_ORIGINS: http://app.localhost:8480
+  worker:
+    environment:
+      GOSIGN_APP_URL: http://app.localhost:8480
+```
+
 ### A proxy in front of nginx
 
 goSign writes the address of every signer into the signing history. Proxies pass it on in `X-Forwarded-For`, and anyone can send that header, so goSign accepts it only from the proxies it knows. `compose.yaml` names the nginx of the stack. If one more proxy stands in front, all visitors have the address of that proxy until you add it to `.env`:
@@ -729,7 +745,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET | `/v1/files/:id?variant=preview` | A picture of a page, `preview` or `thumb`. It needs a sign-in in the organization of the page, or the `exp` and `sig` of a signed address |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
 | POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. `expires_at` is the deadline: without it the default of the organization applies, and `null` means none. `reminder_days` are the days after the invitation for a reminder, `[]` for none. If you choose the `id`, a UUID, a repeated request returns the document of the first one. A `form` can have 500 pages, 500 fields and 10 signers. A field can have a name of 100 characters, 500 places, 500 options, 20 rules and 100 conditions, and a place 40 cells. A form over a limit gets `422` `fields_invalid`, a request over 4 MB gets `413` |
-| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. A sent document takes only `expires_at`, which must be in the future, and `reminder_days`. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. A sent document takes only `expires_at` (in the future, or `null`), `reminder_days`, `external_id` and `metadata`. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
 | POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails. An automatic reminder is left out if the signer got an email less than a day before |
