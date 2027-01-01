@@ -8,7 +8,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/brand"
 	"github.com/shurco/gosign/internal/config"
 	filestore "github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
@@ -72,7 +71,7 @@ func Send(ctx context.Context, name, locale, to string, vars Vars) error {
 		return err
 	}
 	// A name with a line break or a disguise is not taken: the email goes with the name of the server.
-	if sender != "" && !brand.UnsafeName(sender) {
+	if sender != "" && !webutil.UnsafeName(sender) {
 		server.FromName = sender
 	}
 	m.ID, m.To, m.Text = vars.ID, to, plainText(m.HTML)

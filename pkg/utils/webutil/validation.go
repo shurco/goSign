@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v3"
@@ -22,6 +23,19 @@ func init() {
 	}); err != nil {
 		panic(err)
 	}
+	// A name of a person or an organization reaches signers, mail headers and the signature sheet.
+	if err := validate.RegisterValidation("plain_name", func(fl validator.FieldLevel) bool {
+		return !UnsafeName(fl.Field().String())
+	}); err != nil {
+		panic(err)
+	}
+}
+
+// UnsafeName tells whether a name has a character that has no place in it: a control character, which
+// can add a header to an email, or one that changes the direction of the text, which can disguise the
+// name. The joiners that some scripts need are neither.
+func UnsafeName(name string) bool {
+	return strings.ContainsFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) })
 }
 
 // BindJSON reads the JSON body of a request into v and checks its validate tags. An error is a 400.

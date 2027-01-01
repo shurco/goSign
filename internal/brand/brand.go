@@ -6,8 +6,6 @@ import (
 	"context"
 	"math"
 	"strconv"
-	"strings"
-	"unicode"
 
 	"github.com/shurco/gosign/internal/queries"
 )
@@ -42,13 +40,6 @@ func For(ctx context.Context, orgID string) (Brand, error) {
 		b.TextColor = textColor(b.Color)
 	}
 	return b, nil
-}
-
-// UnsafeName tells whether a name has a character that has no place in it: a control character, which
-// can add a header to an email, or one that changes the direction of the text, which can disguise the
-// name. The joiners that some scripts need are neither.
-func UnsafeName(name string) bool {
-	return strings.ContainsFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) })
 }
 
 // textColor is white or black, whichever has the higher contrast on the colour (WCAG). One of them

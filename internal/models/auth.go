@@ -12,8 +12,8 @@ type SignIn struct {
 type SignUp struct {
 	Email     string `json:"email" validate:"required,email,min=5,max=255"`
 	Password  string `json:"password" validate:"required,min=8,bcrypt"`
-	FirstName string `json:"first_name" validate:"required,min=1,max=100"`
-	LastName  string `json:"last_name" validate:"required,min=1,max=100"`
+	FirstName string `json:"first_name" validate:"required,min=1,max=100,plain_name"`
+	LastName  string `json:"last_name" validate:"required,min=1,max=100,plain_name"`
 
 	// InvitationToken is from the link of an invitation. A bad one does not stop the sign-up.
 	InvitationToken string `json:"invitation_token,omitempty"`
