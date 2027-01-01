@@ -32,16 +32,17 @@ func NewBatchHandler(service *batch.Service, batches *queries.BatchQueries) *Bat
 }
 
 // RegisterRoutes registers the routes of bulk sends. once is idempotency.Handler, for the route that creates.
+// Reading needs the right to send too: a bulk send answers the cells of its file.
 func (h *BatchHandler) RegisterRoutes(router fiber.Router, once fiber.Handler) {
-	read, write := authz.Require(authz.DocumentRead), authz.Require(authz.BatchWrite)
-	router.Get("/", read, h.List)
-	router.Post("/", write, once, h.Create)
-	router.Get("/:id", read, h.Get)
-	router.Put("/:id/mapping", write, h.SaveMapping)
-	router.Get("/:id/rows", read, h.Rows)
-	router.Post("/:id/start", write, h.Start)
-	router.Post("/:id/cancel", write, h.Cancel)
-	router.Get("/:id/result.csv", read, h.Result)
+	bulk := authz.Require(authz.BatchWrite)
+	router.Get("/", bulk, h.List)
+	router.Post("/", bulk, once, h.Create)
+	router.Get("/:id", bulk, h.Get)
+	router.Put("/:id/mapping", bulk, h.SaveMapping)
+	router.Get("/:id/rows", bulk, h.Rows)
+	router.Post("/:id/start", bulk, h.Start)
+	router.Post("/:id/cancel", bulk, h.Cancel)
+	router.Get("/:id/result.csv", bulk, h.Result)
 }
 
 // batchCounts are the rows by what has happened to them. Before the columns are chosen all are 0.

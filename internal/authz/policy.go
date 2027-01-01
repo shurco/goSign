@@ -25,7 +25,7 @@ const (
 	BrandManage        Action = "brand.manage"
 	MailTemplateManage Action = "mail_template.manage"
 	SigningKeyManage   Action = "signing_key.manage"
-	BatchWrite         Action = "batch.write"  // send one template to the people of a CSV file
+	BatchWrite         Action = "batch.write"  // bulk sends from a CSV file, reading them too
 	EmbedManage        Action = "embed.manage" // the sites that may frame the signing pages
 	ExportManage       Action = "export.manage"
 	ProfileManage      Action = "profile.manage" // what belongs to the person: profile, favorites, own organizations

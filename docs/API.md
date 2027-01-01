@@ -269,7 +269,7 @@ curl -sS --fail-with-body -X POST "$GOSIGN/v1/documents/$DRAFT_ID/void" -H "X-AP
 
 ## Bulk sending from CSV
 
-One template goes to every row of a CSV file, each person by email. The server needs [email](../README.md#email). A server administrator sets it up under Settings, SMTP, or like this. The values below fit [Mailpit](https://mailpit.axllent.org) on your machine, which shows emails and delivers nothing:
+One template goes to every row of a CSV file, each person by email. A viewer and a key with the role `viewer` have no bulk sends: every route under `/v1/batches` answers them `403`. The server needs [email](../README.md#email). A server administrator sets it up under Settings, SMTP, or like this. The values below fit [Mailpit](https://mailpit.axllent.org) on your machine, which shows emails and delivers nothing:
 
 ```bash
 curl -sS --fail-with-body -X PUT "$GOSIGN/v1/server/settings/email" \
