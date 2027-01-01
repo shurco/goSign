@@ -44,7 +44,7 @@ func (s *Service) CreateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	if err != nil {
 		return nil, err
 	}
-	draft.ID, draft.CreatedBy = in.ID, p.UserID
+	draft.ID, draft.CreatedBy, draft.TemplateID = in.ID, p.UserID, in.CopiedFrom
 	if in.Send { // the pages are not committed yet, so only tx sees them
 		if form, err = s.prepare(ctx, draft, form, queries.NewFileQueries(tx).Pages); err != nil {
 			return nil, err
@@ -76,4 +76,25 @@ func (s *Service) store(ctx context.Context, tx pgx.Tx, p authz.Principal, draft
 		}
 	}
 	return loadDocument(ctx, tx, p.OrgID, draft.ID)
+}
+
+// Checker gives a function that tells what would stop a document from being made and sent, without
+// making it. It is for many documents of one own form: it reads the pages once.
+func (s *Service) Checker(orgID string) func(context.Context, CreateInput) ([]docform.Problem, error) {
+	var pages map[string]queries.File
+	read := func(ctx context.Context, orgID string, ids []string) (found map[string]queries.File, err error) {
+		if pages == nil {
+			pages, err = s.opts.Pages(ctx, orgID, ids)
+		}
+		return pages, err
+	}
+	return func(ctx context.Context, in CreateInput) ([]docform.Problem, error) {
+		draft, form, err := s.newDraft(ctx, orgID, in)
+		if err != nil {
+			return nil, err
+		}
+		problems := s.problems(draft, form)
+		pageProblems, err := checkPages(ctx, orgID, &form, read)
+		return append(problems, pageProblems...), err
+	}
 }

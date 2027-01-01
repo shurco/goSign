@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/batch"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/files"
@@ -92,6 +93,7 @@ func newApp(d deps) *fiber.App {
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
 		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files, importer),
+		Batches:        api.NewBatchHandler(batch.New(d.pool, signingService), queries.NewBatchQueries(d.pool)),
 		Templates:      api.NewTemplateHandler(templateQueries, importer, d.files),
 		Webhooks:       api.NewWebhookHandler(queries.NewWebhookQueries(d.pool), netguard.Public.Allow(d.cfg.AllowedPrivateNets...)),
 		WebhookLog:     api.NewWebhookLogHandler(d.pool, len(d.cfg.AllowedPrivateNets) > 0),

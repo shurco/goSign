@@ -23,16 +23,17 @@ const (
 	KindDocumentSeal    = "document.seal"
 	KindExportBuild     = "export.build"
 	KindExportReady     = "export.ready"
+	KindBatchRow        = "batch.row"
 )
 
 // slowKinds are how many jobs of a kind one worker runs at a time. The receivers of webhooks can take
 // their time with every answer, and two large documents have no room in the memory of a worker together. A
-// job over the limit waits in the queue, where it loses neither time nor an attempt. All of them leave
-// room for the emails.
+// bulk send brings a thousand jobs at once. A job over the limit waits in the queue, where it loses neither
+// time nor an attempt. All of them leave room for the emails.
 //
 // ponytail: one limit for all webhooks, so many events for a dead receiver still delay the webhooks of
 // others and the finished files. A limit for each webhook if that happens.
-var slowKinds = map[string]int{KindWebhookDeliver: 2, KindDocumentSeal: 1}
+var slowKinds = map[string]int{KindWebhookDeliver: 2, KindDocumentSeal: 1, KindBatchRow: 1}
 
 // oncePerMinute is for an email that a person asks for: a double click is one request, but who asks
 // again after a minute has got nothing and wants another email. That one replaces a job that still
@@ -155,4 +156,12 @@ type SigningNotify struct {
 type Export struct {
 	OrgID    string `json:"org_id"`
 	ExportID string `json:"export_id"`
+}
+
+// BatchRow makes and sends the document of one row of a bulk send. The row itself tells whether that has
+// happened already.
+type BatchRow struct {
+	OrgID   string `json:"org_id"`
+	BatchID string `json:"batch_id"`
+	Row     int    `json:"row"`
 }

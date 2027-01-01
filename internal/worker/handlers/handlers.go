@@ -41,6 +41,7 @@ func Register(d Deps) {
 	jobs.Register(jobs.KindSignerRemind, handle(signerRemind))
 	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))
 	jobs.Register(jobs.KindDocumentSeal, handle(d.Sealer.Run))
+	jobs.Register(jobs.KindBatchRow, handle(batchRow))
 	jobs.Register(jobs.KindExportBuild, handle(d.Exporter.Run))
 	jobs.Register(jobs.KindExportReady, handle(exportReady))
 	private := config.Data().AllowedPrivateNets
