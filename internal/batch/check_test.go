@@ -3,6 +3,7 @@ package batch
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,6 +95,17 @@ func TestPlanInput_Options(t *testing.T) {
 	in, _ := p.input(nil)
 	if in.ExpiresAt == nil || !in.ExpiresAt.Equal(deadline) || in.ReminderDays == nil || len(in.ReminderDays) != 0 {
 		t.Errorf("deadline %v, reminders %#v", in.ExpiresAt, in.ReminderDays)
+	}
+}
+
+// A form can have hundreds of fields, and result.csv repeats the errors of 1000 rows.
+func TestBounded(t *testing.T) {
+	problems := make([]queries.RowError, 500)
+	problems[0].Message = strings.Repeat("ф", maxText+1)
+
+	got := bounded(problems)
+	if len(got) != maxRowErrors || got[0].Message != strings.Repeat("ф", maxText) {
+		t.Errorf("%d errors, the first of %d bytes", len(got), len(got[0].Message))
 	}
 }
 

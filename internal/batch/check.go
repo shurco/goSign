@@ -16,8 +16,12 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// maxText is the longest name or phone number of a signer in characters.
-const maxText = 255
+const (
+	// maxText is the longest name or phone number of a signer, and message of an error, in characters.
+	maxText = 255
+	// maxRowErrors are kept of a row. A large form can have hundreds, in each of 1000 rows.
+	maxRowErrors = 20
+)
 
 // Codes of RowError.
 const (
@@ -220,10 +224,21 @@ func check(ctx context.Context, service *signing.Service, b queries.Batch, rows 
 				problems = append(problems, queries.RowError{Target: target, Code: cmp.Or(refusal.Code, codeInvalid), Message: refusal.Message})
 			}
 		}
-		rows[i].State, rows[i].Errors = queries.RowReady, problems
+		rows[i].State, rows[i].Errors = queries.RowReady, bounded(problems)
 		if len(problems) > 0 {
 			rows[i].State = queries.RowInvalid
 		}
 	}
 	return nil
+}
+
+// bounded keeps what is stored and shown of the errors of a row small.
+func bounded(problems []queries.RowError) []queries.RowError {
+	problems = problems[:min(len(problems), maxRowErrors)]
+	for i := range problems {
+		if runes := []rune(problems[i].Message); len(runes) > maxText {
+			problems[i].Message = string(runes[:maxText])
+		}
+	}
+	return problems
 }

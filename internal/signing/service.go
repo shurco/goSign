@@ -124,9 +124,9 @@ func MetaOf(c fiber.Ctx) Meta { return Meta{IP: c.IP(), UserAgent: c.Get(fiber.H
 // maxMeta is the longest text of Meta in bytes.
 const maxMeta = 512
 
-// clean makes the texts fit for the database: a client can send any bytes in a header, and
+// Clean makes the texts fit for the database: a client can send any bytes in a header, and
 // PostgreSQL refuses some of them.
-func (m Meta) clean() Meta {
+func (m Meta) Clean() Meta {
 	for _, text := range []*string{&m.IP, &m.UserAgent, &m.Location} {
 		valid := strings.ToValidUTF8(strings.ReplaceAll(*text, "\x00", ""), "")
 		*text = strings.ToValidUTF8(valid[:min(len(valid), maxMeta)], "")

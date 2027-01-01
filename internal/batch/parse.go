@@ -24,6 +24,8 @@ const (
 	MaxSize    = 2 << 20
 	MaxRows    = 1000
 	maxColumns = 100
+	// maxColumnName is in characters: result.csv repeats the name before every error of its column.
+	maxColumnName = 255
 )
 
 // encodings are the ones of a file that is not UTF-8, the sender chooses.
@@ -99,6 +101,8 @@ func Parse(data []byte, encoding string) (Table, error) {
 		return Table{}, invalid("The first row of the file names its columns")
 	case len(table.Columns) > maxColumns:
 		return Table{}, invalid("The file has more than %d columns", maxColumns)
+	case slices.ContainsFunc(table.Columns, func(name string) bool { return utf8.RuneCountInString(name) > maxColumnName }):
+		return Table{}, invalid("The name of a column is longer than %d characters", maxColumnName)
 	case len(table.Rows) == 0:
 		return Table{}, invalid("The file has no rows")
 	}
