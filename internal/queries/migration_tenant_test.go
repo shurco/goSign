@@ -137,6 +137,7 @@ func TestTenantUp_Invitations(t *testing.T) {
 	db.account("robot")
 	db.org("acme", "alice's account")
 	db.org("robotic", "robot")
+	db.member("acme", "bob's account", "admin") // an invitation works while its inviter may give the role
 	db.invitation("by bob", "acme", "bob's account")
 	db.invitation("by robot", "acme", "robot")
 	db.invitation("by nobody", "robotic", "robot")

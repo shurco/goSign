@@ -139,7 +139,8 @@ func (h *MemberHandler) RemoveOrganizationMember(c fiber.Ctx) error {
 		ActorID:  principal.UserID,
 		MemberID: memberID,
 		Allowed: func(actor authz.Role, member models.OrganizationMember) bool {
-			return canGiveRole(authz.Principal{Kind: authz.KindUser, Role: actor}, member.Role)
+			// Nobody removes themself here: that is /v1/members/leave
+			return member.UserID != principal.UserID && canGiveRole(authz.Principal{Kind: authz.KindUser, Role: actor}, member.Role)
 		},
 	})
 	if err != nil {

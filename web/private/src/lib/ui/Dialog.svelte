@@ -11,13 +11,24 @@
     /** Text of the button that closes, "Cancel" by default */
     cancel?: string;
     danger?: boolean;
+    /** True while what the question is about is not there yet: it cannot be confirmed */
+    waiting?: boolean;
     /** The window closes when it is done. Return false to keep it open, for example with an error. */
     onconfirm: () => void | boolean | Promise<void | boolean>;
     /** Fields of the window: they are inside of its form */
     children?: Snippet;
   }
 
-  let { open = $bindable(), title, confirm, cancel, danger = false, onconfirm, children }: Props = $props();
+  let {
+    open = $bindable(),
+    title,
+    confirm,
+    cancel,
+    danger = false,
+    waiting = false,
+    onconfirm,
+    children
+  }: Props = $props();
 
   const titleId = $props.id();
   let dialog: HTMLDialogElement;
@@ -62,7 +73,7 @@
     <!-- Cancel is the first: without fields it gets the focus, not the action -->
     <div class={["actions", { danger }]}>
       <Button kind="link" disabled={busy} onclick={() => (open = false)}>{cancel ?? t("common.cancel")}</Button>
-      <Button type="submit" {busy}>{confirm}</Button>
+      <Button type="submit" {busy} disabled={waiting}>{confirm}</Button>
     </div>
   </form>
 </dialog>

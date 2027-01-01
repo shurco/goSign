@@ -103,3 +103,83 @@ func TestTransfer_ConcurrentKeepsOneOwner(t *testing.T) {
 		}
 	}
 }
+
+// DELETE removes somebody else, also for an owner who is not the last one.
+func TestMembers_NobodyRemovesThemself(t *testing.T) {
+	app := newAccessApp(t)
+	org := app.organization(t, models.OrganizationRoleOwner)
+	before := app.organizationData(t)
+
+	app.assert(t, as(t, testutil.User1, org), http.MethodDelete, membersPath+"/"+app.memberID(t, org, testutil.User1.ID), "", http.StatusForbidden, "forbidden")
+	if app.organizationData(t) != before {
+		t.Error("the owner has removed themself")
+	}
+}
+
+func TestTransfer_ArchivedUser(t *testing.T) {
+	app := newAccessApp(t)
+	org := app.organization(t, models.OrganizationRoleMember)
+	member := app.memberID(t, org, testutil.User2.ID)
+	app.exec(t, `UPDATE "user" SET archived_at = now() WHERE id = $1`, testutil.User2.ID)
+
+	app.assert(t, as(t, testutil.User1, org), http.MethodPost, transferPath, transferTo(member), http.StatusNotFound, "not_found")
+}
+
+// Whether the member goes or the ownership comes first, one of the two is refused and the
+// organization keeps its one owner.
+func TestTransfer_TargetGoesAtTheSameTime(t *testing.T) {
+	app := newAccessApp(t)
+
+	for name, removed := range map[string]bool{"leaves": false, "is removed": true} {
+		t.Run(name, func(t *testing.T) {
+			for range 10 {
+				org := app.organization(t, models.OrganizationRoleMember)
+				owner, target := as(t, testutil.User1, org), as(t, testutil.User2, org)
+				member := app.memberID(t, org, testutil.User2.ID)
+
+				var answers [2]answer
+				won := atOnce(2, func(i int) int {
+					switch {
+					case i == 0:
+						answers[i] = app.send(t, owner, http.MethodPost, transferPath, transferTo(member))
+					case removed:
+						answers[i] = app.send(t, owner, http.MethodDelete, membersPath+"/"+member, "")
+					default:
+						answers[i] = app.send(t, target, http.MethodPost, leavePath, "")
+					}
+					return answers[i].status
+				})
+
+				var owners int
+				if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM organization_member WHERE organization_id = $1 AND role = 'owner'`, org).Scan(&owners); err != nil {
+					t.Fatalf("count owners: %v", err)
+				}
+				if won != 1 || owners != 1 {
+					t.Fatalf("succeeded = %d, owners = %d, want 1, 1: %v", won, owners, answers)
+				}
+			}
+		})
+	}
+}
+
+// An administrator neither revokes nor replaces the invitation of an administrator.
+func TestInvite_AdministratorsBelongToOwners(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	org := app.organization(t, models.OrganizationRoleAdmin)
+	owner, admin := as(t, testutil.User1, org), as(t, testutil.User2, org)
+	app.useMail(t)
+	app.assert(t, owner, http.MethodPost, invitePath, inviteBody("boss@example.com", "admin"), http.StatusCreated, "")
+	var id string
+	if err := app.pool.QueryRow(t.Context(), `SELECT id FROM organization_invitation WHERE organization_id = $1`, org).Scan(&id); err != nil {
+		t.Fatalf("read invitation: %v", err)
+	}
+	before := app.organizationData(t)
+
+	app.assert(t, admin, http.MethodDelete, invitePath+"/"+id, "", http.StatusForbidden, "forbidden")
+	app.assert(t, admin, http.MethodPost, invitePath, inviteBody("Boss@Example.com", "member"), http.StatusForbidden, "forbidden")
+	if app.organizationData(t) != before {
+		t.Error("an administrator has changed the invitation of an owner")
+	}
+	app.assert(t, owner, http.MethodDelete, invitePath+"/"+id, "", http.StatusOK, "")
+}

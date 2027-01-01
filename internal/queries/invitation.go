@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	// ErrInvitationInvalid means that the invitation is unknown, used or expired, or that its
-	// organization is archived.
+	// ErrInvitationInvalid means that the invitation is unknown, used or expired, that its
+	// organization is archived or that the inviter may not give its role any more.
 	ErrInvitationInvalid = errors.New("queries: the invitation is not valid")
 	// ErrInvitationEmailMismatch means that the invitation was sent to another address.
 	ErrInvitationEmailMismatch = errors.New("queries: the invitation is for another address")
@@ -25,19 +25,35 @@ func lowerEmail(expr string) string {
 	return `lower((` + expr + `)::text COLLATE "C")`
 }
 
+// inviterMayGive is the SQL condition for invitation i: who has sent it is still in the organization
+// and may give its role, as canGiveRole of the API has it. Without it a member who was removed or
+// demoted would come back by an invitation of their own.
+const inviterMayGive = `EXISTS (SELECT 1 FROM organization_member g
+		JOIN "user" gu ON gu.id = g.user_id AND gu.archived_at IS NULL
+		WHERE g.organization_id = i.organization_id AND g.user_id = i.invited_by_id
+		  AND (g.role = 'owner' OR g.role = 'admin' AND i.role IN ('member', 'viewer')))`
+
 // openInvitation is the SQL condition for invitation i with the hash $1 of organization o.
 const openInvitation = `i.token_hash = $1 AND i.accepted_at IS NULL AND i.expires_at > now()
-		AND o.id = i.organization_id AND o.archived_at IS NULL`
+		AND o.id = i.organization_id AND o.archived_at IS NULL AND ` + inviterMayGive
 
 // CreateOrganizationInvitation stores the invitation and fills its other fields. It has no link
 // until RenewInvitationToken makes one. An open invitation for the address is changed, and its link
-// works until then. One that was accepted or has expired is replaced. It gives pgx.ErrNoRows if
-// there is no such organization or it is archived. inTx is called last: an error of it undoes
-// everything.
-func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, orgID string, invitation *models.OrganizationInvitation, inTx func(tx Querier) error) error {
-	return pgx.BeginFunc(ctx, q.Pool, func(tx pgx.Tx) error {
+// works until then, if mayChange allows its role: ErrMemberForbidden if not. One that was accepted
+// or has expired is replaced. It gives pgx.ErrNoRows if there is no such organization or it is
+// archived. inTx is called last: an error of it undoes everything.
+func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, orgID string, invitation *models.OrganizationInvitation, mayChange func(models.OrganizationRole) bool, inTx func(tx Querier) error) error {
+	return q.withMembersLocked(ctx, orgID, func(tx pgx.Tx) error {
+		err := allowedInvitation(ctx, tx, mayChange, `
+			SELECT role FROM organization_invitation
+			WHERE organization_id = $1 AND email = `+lowerEmail("$2")+` AND accepted_at IS NULL AND expires_at > now()
+		`, orgID, invitation.Email)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+
 		// No token has a hash that begins with "unsent".
-		err := tx.QueryRow(ctx, `
+		err = tx.QueryRow(ctx, `
 			INSERT INTO organization_invitation AS i (organization_id, email, role, token_hash, expires_at, invited_by_id)
 			SELECT id, `+lowerEmail("$2")+`, $3, 'unsent:' || gen_random_uuid(), $4, $5 FROM organization WHERE id = $1 AND archived_at IS NULL
 			ON CONFLICT (organization_id, email) DO UPDATE
@@ -53,6 +69,19 @@ func (q *OrganizationQueries) CreateOrganizationInvitation(ctx context.Context, 
 		}
 		return inTx(tx)
 	})
+}
+
+// allowedInvitation runs a query for the role of an invitation and asks mayChange about it. It
+// gives pgx.ErrNoRows if the query finds none, and ErrMemberForbidden.
+func allowedInvitation(ctx context.Context, tx pgx.Tx, mayChange func(models.OrganizationRole) bool, query string, args ...any) error {
+	var role models.OrganizationRole
+	if err := tx.QueryRow(ctx, query, args...).Scan(&role); err != nil {
+		return err
+	}
+	if !mayChange(role) {
+		return ErrMemberForbidden
+	}
+	return nil
 }
 
 // InvitationLink is what the email of an invitation needs.
@@ -169,11 +198,12 @@ func acceptInvitation(ctx context.Context, tx pgx.Tx, token, userID string) (Acc
 		return AcceptedInvitation{}, ErrInvitationEmailMismatch
 	}
 
-	// The invitation may have been used, revoked or replaced while the query above was waiting.
+	// The invitation may have been used, revoked or replaced while the query above was waiting, and
+	// the inviter removed: this statement sees it, the subquery of the one above may not.
 	err = tx.QueryRow(ctx, `
-		UPDATE organization_invitation SET accepted_at = now()
-		WHERE token_hash = $1 AND accepted_at IS NULL
-		RETURNING role
+		UPDATE organization_invitation i SET accepted_at = now()
+		WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND `+inviterMayGive+`
+		RETURNING i.role
 	`, hash).Scan(&role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AcceptedInvitation{}, ErrInvitationInvalid
@@ -246,9 +276,17 @@ func (q *OrganizationQueries) GetOrganizationInvitations(ctx context.Context, or
 	return invitations, nil
 }
 
-// DeleteOrganizationInvitation revokes an invitation that is not accepted yet, pgx.ErrNoRows if there is none
-func (q *OrganizationQueries) DeleteOrganizationInvitation(ctx context.Context, orgID, invitationID string) error {
-	return changeOne(ctx, q.Pool, `
-		DELETE FROM organization_invitation WHERE organization_id = $1 AND id = $2 AND accepted_at IS NULL
-	`, orgID, invitationID)
+// DeleteOrganizationInvitation revokes an invitation that is not accepted yet, if mayChange allows
+// its role. It gives pgx.ErrNoRows if there is none, and ErrMemberForbidden.
+func (q *OrganizationQueries) DeleteOrganizationInvitation(ctx context.Context, orgID, invitationID string, mayChange func(models.OrganizationRole) bool) error {
+	return q.withMembersLocked(ctx, orgID, func(tx pgx.Tx) error {
+		err := allowedInvitation(ctx, tx, mayChange, `
+			SELECT role FROM organization_invitation WHERE organization_id = $1 AND id = $2 AND accepted_at IS NULL
+		`, orgID, invitationID)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM organization_invitation WHERE organization_id = $1 AND id = $2`, orgID, invitationID)
+		return err
+	})
 }

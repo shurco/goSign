@@ -174,7 +174,7 @@ Content-Type: application/json
 }
 ```
 
-The server emails a link `/invite#token={token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
+The server emails a link `/invite#token={token}`, which works for 7 days. The token is only in that email: no answer has it, and the database keeps its hash. The same request for the same address sends a new link, and the old one stops working. A link also stops working when whoever sent it may not give its role any more: they were removed, left or were demoted. Only an owner revokes or replaces the invitation of an administrator. `GET /v1/members/invitations` lists the open invitations, `DELETE /v1/members/invitations/{id}` revokes one.
 
 If the answer is an error, nobody was invited: 409 `already_member` or 503 `email_not_configured`. The worker sends the email after the answer, so a mail server that is down causes no error here.
 

@@ -17,6 +17,8 @@
 
   let busy = $state(false);
   const email = $derived(invitation.email);
+  // The invitation of an administrator is the business of an owner
+  const changeable = $derived((invitableRoles() as string[]).includes(invitation.role));
 
   async function resend(): Promise<void> {
     busy = true;
@@ -31,12 +33,11 @@
   <span class="role">{t(`organizationMembers.${invitation.role}`)}</span>
   <small class="since">{t("teams.until", { date: d(invitation.expires_at) })}</small>
   <div class="actions">
-    <!-- An administrator cannot send the invitation of an administrator, only revoke it -->
-    {#if (invitableRoles() as string[]).includes(invitation.role)}
+    {#if changeable}
       <Button kind="small" {busy} aria-label={t("teams.resendTo", { email })} onclick={resend}>
         {t("teams.resend")}
       </Button>
+      <Button kind="small" aria-label={t("teams.revokeFor", { email })} onclick={onrevoke}>{t("teams.revoke")}</Button>
     {/if}
-    <Button kind="small" aria-label={t("teams.revokeFor", { email })} onclick={onrevoke}>{t("teams.revoke")}</Button>
   </div>
 </li>

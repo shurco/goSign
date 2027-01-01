@@ -76,7 +76,7 @@ describe("invitations", () => {
   it.each([
     ["admin", "viewer", ["Send again", "Revoke"]],
     ["admin", "member", ["Send again", "Revoke"]],
-    ["admin", "admin", ["Revoke"]],
+    ["admin", "admin", []],
     ["owner", "viewer", ["Send again", "Revoke"]],
     ["owner", "member", ["Send again", "Revoke"]],
     ["owner", "admin", ["Send again", "Revoke"]]

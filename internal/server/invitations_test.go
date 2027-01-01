@@ -274,6 +274,9 @@ func TestInvite_ChangedDuringAccept(t *testing.T) {
 		"organization archived": `UPDATE organization SET archived_at = now() WHERE id = $1`,
 		"invitation revoked":    `DELETE FROM organization_invitation WHERE organization_id = $1`,
 		"invited again":         `UPDATE organization_invitation SET token_hash = 'new' WHERE organization_id = $1`,
+		// With the lock of a removal: the first query of the accept has seen the inviter.
+		"inviter removed": `WITH locked AS (SELECT id FROM organization WHERE id = $1 FOR NO KEY UPDATE)
+			DELETE FROM organization_member WHERE organization_id IN (SELECT id FROM locked)`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			app, mail, org, owner := inviteStand(t)
