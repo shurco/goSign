@@ -115,6 +115,11 @@ func TestMail_FromNameInjection(t *testing.T) {
 	if from, bcc := p.header(t, "From"), p.header(t, "Bcc"); from != "<from@example.com>" || bcc != "" {
 		t.Errorf("From %q and Bcc %q, want the sender of the server alone", from, bcc)
 	}
+	p.exec(t, `UPDATE brand SET sender_name = $2 WHERE organization_id = $1`, p.org, "Acme \u202etxt")
+	p.send(t, "invitation", "en", Vars{OrgID: p.org, Data: map[string]any{"SigningLink": "https://app.example.com/s/1"}})
+	if from := p.header(t, "From"); from != "<from@example.com>" {
+		t.Errorf("From %q, want the sender of the server alone", from)
+	}
 
 	server := SMTPConfig{Host: "127.0.0.1", Port: p.server.Port, FromEmail: "from@example.com", TLS: TLSNone, Auth: AuthNone}
 	before := len(p.server.Mails())

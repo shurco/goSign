@@ -35,7 +35,8 @@ func Logo(data []byte) (Picture, error) {
 	// The header alone tells the size: a small file can hold a picture of gigabytes.
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || format != "png" && format != "jpeg" ||
-		config.Width < 1 || config.Height < 1 || config.Width > maxLogoSide || config.Height > maxLogoSide {
+		config.Width < 1 || config.Height < 1 || config.Width > maxLogoSide || config.Height > maxLogoSide ||
+		picture.TooManyScans(data) {
 		return Picture{}, ErrLogo
 	}
 	width, height := config.Width, config.Height
@@ -45,6 +46,10 @@ func Logo(data []byte) (Picture, error) {
 	out, err := picture.Resize(data, format, width, height)
 	if err != nil {
 		return Picture{}, fmt.Errorf("%w: %w", ErrLogo, err)
+	}
+	// Written anew it can be larger, and it goes into every email.
+	if len(out) > MaxLogoBytes {
+		return Picture{}, ErrLogo
 	}
 	return Picture{Data: out, MIME: "image/" + format, Width: width, Height: height}, nil
 }

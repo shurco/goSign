@@ -2,6 +2,7 @@ package sealing
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"strings"
@@ -33,6 +34,14 @@ func TestCertificate_BrandFrozen(t *testing.T) {
 	w.ok(err)
 	if !bytes.Equal(sheet.Logo, picture.Bytes()) {
 		t.Errorf("logo of %d bytes, want the %d of the completion", len(sheet.Logo), picture.Len())
+	}
+
+	// Bytes that are not the ones of the completion never get on the page, and another try cannot help.
+	changed := *evidence.Brand
+	changed.LogoSHA256 = strings.Repeat("0", 64)
+	_, err = readBrand(t.Context(), w.store, owner.OrgID, &changed)
+	if reason, permanent := explain(err); !errors.Is(err, errLogoChanged) || reason != reasonFailed || !permanent {
+		t.Errorf("another hash: %v, %q, permanent %t, want errLogoChanged for good", err, reason, permanent)
 	}
 
 	w.seal(doc.id)

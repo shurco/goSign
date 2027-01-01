@@ -70,7 +70,7 @@ func (h *BrandingHandler) UpdateBranding(c fiber.Ctx) error {
 	}
 	s := *req.Branding
 	// A line break in a name or an address would add a header to an email.
-	if hasControl(s.Name+s.SenderName+s.ReplyTo, "") || hasControl(s.EmailFooter, "\r\n\t") {
+	if brand.UnsafeName(s.Name+s.SenderName) || hasControl(s.ReplyTo, "") || hasControl(s.EmailFooter, "\r\n\t") {
 		return fiber.NewError(fiber.StatusBadRequest, "A value of the brand has a character that is not allowed")
 	}
 	if err := h.brandQueries.SaveBrand(c.Context(), authz.From(c).OrgID, s); err != nil {
