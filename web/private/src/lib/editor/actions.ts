@@ -15,6 +15,13 @@ export function removePageWithNotice(editor: Editor, screen: Screen, pageId: str
   }
 }
 
+/** Takes away what an upload has found. The signers that its tags have added stay. */
+export function removeFoundWithNotice(editor: Editor, screen: Screen, ids: readonly string[]): void {
+  if (editor.run(removeFields(ids))) {
+    screen.removal = { message: t("importNote.removed", { count: ids.length }), form: editor.form };
+  }
+}
+
 /** Removes fields. Others that depend on them are asked about first. */
 export function requestRemoval(editor: Editor, screen: Screen, ids: readonly string[]): void {
   const count = dependents(editor.form, ids).length;

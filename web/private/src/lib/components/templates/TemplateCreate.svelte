@@ -1,5 +1,6 @@
 <!-- The form of a new template, with a PDF file or without pages -->
 <script lang="ts">
+  import { keepImport, type ImportSummary } from "@/editor/import-note.svelte";
   import { t } from "@/i18n/index.svelte";
   import type { Template } from "@/models";
   import { apiPost, apiPut } from "@/services/api";
@@ -25,7 +26,7 @@
 
   let { name = $bindable(), file = $bindable(), folder, onfile, onclose, oncreated }: Props = $props();
 
-  type Created = Template & { warnings?: string[] };
+  type Created = Template & { warnings?: string[]; import?: ImportSummary };
 
   let category = $state("");
   let busy = $state(false);
@@ -48,6 +49,9 @@
         ? await apiPost<Created>("/templates/from-file", pdfForm(file, fields))
         : await apiPost<Created>("/templates", { name: fields.name, category: category || null });
       alertUploadWarnings(data.warnings);
+      if (file) {
+        keepImport(data.id, file, data.import);
+      }
       if (folder) {
         // The template exists: if it cannot be moved, it stays in the root
         await apiPut(`/templates/${data.id}/move`, { folder_id: folder }).catch(toastError);

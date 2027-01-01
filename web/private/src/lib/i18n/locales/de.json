@@ -1789,5 +1789,42 @@
       "one": "{count} Archiv bereit",
       "other": "{count} Archive bereit"
     }
+  },
+  "importNote": {
+    "found": {
+      "one": "{count} Feld gefunden: {form} im PDF-Formular, {tags} in Tags.",
+      "other": "{count} Felder gefunden: {form} im PDF-Formular, {tags} in Tags."
+    },
+    "foundForm": {
+      "one": "{count} Feld im PDF-Formular gefunden.",
+      "other": "{count} Felder im PDF-Formular gefunden."
+    },
+    "foundTags": {
+      "one": "{count} Feld in Tags gefunden.",
+      "other": "{count} Felder in Tags gefunden."
+    },
+    "nothing": "Keine Felder gefunden.",
+    "repeated": "Keine neuen Felder. Die Felder dieser Datei sind schon in der Vorlage, deshalb wurden sie nicht noch einmal hinzugefügt.",
+    "problems": "Probleme: {count}",
+    "fold": "Einklappen",
+    "remove": "Gefundene Felder entfernen",
+    "removed": "Felder entfernt: {count}",
+    "close": "Import-Übersicht schließen",
+    "page": "S. {page}",
+    "show": "Auf Seite {page} zeigen: {reason}",
+    "assigned": "Die Felder des Formulars wurden dem Unterzeichner „{name}“ zugewiesen.",
+    "codes": {
+      "broken_tag": "Dem Tag fehlen die schließenden Klammern in seiner Zeile.",
+      "unknown_type": "Diesen Feldtyp gibt es nicht.",
+      "unknown_parameter": "Dieser Feldtyp hat keinen solchen Parameter.",
+      "invalid_value": "Ein Parameter hat einen falschen Wert oder steht zweimal da.",
+      "missing_options": "Die Auswahlmöglichkeiten fehlen.",
+      "unknown_signer": "Kein Unterzeichner des Dokuments passt zu signer=.",
+      "too_many_signers": "So viele Unterzeichner kann ein Dokument nicht haben.",
+      "too_many_fields": "Für weitere Felder ist kein Platz.",
+      "outside_page": "Das Tag liegt außerhalb der Seite.",
+      "too_much_text": "Die Seite hat zu viel Text, ihre Tags wurden nicht gelesen.",
+      "tilted_tag": "Der Text des Tags ist schräg oder senkrecht."
+    }
   }
 }

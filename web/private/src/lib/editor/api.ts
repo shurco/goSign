@@ -2,6 +2,7 @@
 import { apiDelete, apiGet, apiPost, apiPut } from "@/services/api";
 import { pdfForm } from "@/utils/file";
 import type { Field, Form, Page } from "./form";
+import type { ImportSummary } from "./import-note.svelte";
 
 export interface PagePicture {
   id: string;
@@ -33,6 +34,7 @@ export interface UploadedPages {
   field_signers?: Record<string, string>;
   documents: PageDocument[];
   warnings?: string[];
+  import?: ImportSummary;
 }
 
 export async function loadTemplate(id: string): Promise<TemplateData> {

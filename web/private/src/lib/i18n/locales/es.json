@@ -1816,5 +1816,45 @@
       "many": "{count} de archivos listos",
       "other": "{count} archivos listos"
     }
+  },
+  "importNote": {
+    "found": {
+      "one": "{count} campo encontrado: {form} en el formulario PDF, {tags} en etiquetas.",
+      "many": "{count} de campos encontrados: {form} en el formulario PDF, {tags} en etiquetas.",
+      "other": "{count} campos encontrados: {form} en el formulario PDF, {tags} en etiquetas."
+    },
+    "foundForm": {
+      "one": "{count} campo encontrado en el formulario PDF.",
+      "many": "{count} de campos encontrados en el formulario PDF.",
+      "other": "{count} campos encontrados en el formulario PDF."
+    },
+    "foundTags": {
+      "one": "{count} campo encontrado en etiquetas.",
+      "many": "{count} de campos encontrados en etiquetas.",
+      "other": "{count} campos encontrados en etiquetas."
+    },
+    "nothing": "No se encontraron campos.",
+    "repeated": "No hay campos nuevos. Los campos de este archivo ya están en la plantilla y no los hemos añadido otra vez.",
+    "problems": "Problemas: {count}",
+    "fold": "Ocultar",
+    "remove": "Quitar los campos encontrados",
+    "removed": "Campos quitados: {count}",
+    "close": "Cerrar el resumen de la importación",
+    "page": "pág. {page}",
+    "show": "Mostrar en la página {page}: {reason}",
+    "assigned": "Los campos del formulario se asignaron al firmante «{name}».",
+    "codes": {
+      "broken_tag": "La etiqueta no tiene llaves de cierre en su línea.",
+      "unknown_type": "No existe este tipo de campo.",
+      "unknown_parameter": "Este tipo de campo no tiene ese parámetro.",
+      "invalid_value": "Un parámetro tiene un valor incorrecto o aparece dos veces.",
+      "missing_options": "Falta la lista de opciones.",
+      "unknown_signer": "Ningún firmante del documento coincide con signer=.",
+      "too_many_signers": "Un documento no puede tener tantos firmantes.",
+      "too_many_fields": "No caben más campos.",
+      "outside_page": "La etiqueta queda fuera de la página.",
+      "too_much_text": "La página tiene demasiado texto y sus etiquetas no se han leído.",
+      "tilted_tag": "El texto de la etiqueta está inclinado o en vertical."
+    }
   }
 }
