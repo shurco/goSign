@@ -55,8 +55,11 @@ jobs:
       - name: Install pdftotext and pdfsig
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
+      # scripts/test-race: go test -race, without the checks in some compute packages of others.
+      # -timeout is per package and only a margin: the slowest one, internal/server, should need
+      # about 7 minutes here (it took 9 to 10 with every package checked).
       - name: Test
-        run: go test -race ./... software.sslmate.com/src/go-pkcs12/...
+        run: ./scripts/test-race -timeout 20m ./... software.sslmate.com/src/go-pkcs12/...
 
   examples:
     name: Examples of the docs
