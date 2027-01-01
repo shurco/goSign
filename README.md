@@ -21,7 +21,9 @@ The [roadmap](#roadmap) lists what is planned.
 
 ## What works
 
-- Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, documents, API keys and webhooks belong to one organization, and other organizations get 404 for them.
+- Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, documents, API keys and webhooks belong to one organization, and other organizations get 404 for them. A viewer only reads, and the web app hides what a role does not allow, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights).
+- Brand of an organization: its name, logo and color on the signing page, in the emails to signers and on the page of signatures, at `/settings/brand`. See [docs/API.md](docs/API.md#brand-of-an-organization).
+- Sign-in: an email address and a password, or [one OpenID Connect provider](docs/OIDC.md) such as Keycloak, Google or Microsoft Entra ID. Two-factor authentication with an app and ten recovery codes. A list of sessions, at `/settings/security`, where any of them can be closed.
 - Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
 - Documents: a document keeps its own copy of the template from the moment it is sent. Its deadline is 30 days after it was made, and the signer whose turn it is gets a reminder 3 and 7 days after the invitation and one the day before the deadline. Owners and administrators change these defaults at `/settings/documents`, and each document can have its own. The sender can withdraw a document.
 - Signing links: one link per signer, with no account needed. Signers sign one after another or all at the same time, and the server enforces the order. If email is configured, each gets the link when it is their turn.
@@ -121,13 +123,19 @@ The role applies at once, with no new sign-in. If that user has the web app open
 
 ### Lost phone
 
-A user with two-factor authentication who has lost the phone signs in with one of the ten recovery codes and turns it off on the security page. With no codes left, turn it off for them, after you have made sure that the request comes from that person:
+A user with two-factor authentication who has lost the phone, and still has a recovery code:
+
+1. Signs in as usual, presses **Use a recovery code** where the code from the app is asked, and types one.
+2. Opens `/settings/security`, presses **Turn off** and enters the password and another recovery code. An account without a password [confirms through the sign-in provider](docs/OIDC.md#two-factor-authentication) first, or sets a password if the provider cannot confirm.
+3. Sets up two-factor authentication again with the new phone, and saves the new recovery codes.
+
+With no recovery codes left, whoever runs the server turns it off, after they have made sure that the request comes from that person:
 
 ```bash
 docker compose exec gosign /app/gosign-server reset-2fa user@example.com
 ```
 
-The user then signs in with the password alone. All their sessions end, and they get an email about it.
+The user then signs in without a code. All their sessions end, and they get an email about it. A server administrator who has lost the phone needs the same command.
 
 ### Email
 
@@ -162,6 +170,7 @@ A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWE
 `GOSIGN_SECRET_KEY` encrypts these values with AES-256-GCM:
 
 - the SMTP password, the Twilio token, the secret key of the storage and the MaxMind license key
+- the client secret of the sign-in provider
 - the secrets of the webhooks
 - the two-factor secrets of the users
 - the private keys that seal finished PDFs, and the password of the time service
@@ -191,7 +200,7 @@ Signing links that were sent before still work with a new key. The next email to
 
 PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, goSign can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
 
-After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret. A new webhook does not get the events that waited. To send them, keep the old one, enter its secret and retry the dead `webhook.deliver` jobs with `POST /v1/server/jobs/:id/retry`.
+After that an administrator enters the SMTP password, the Twilio token, the storage key, the MaxMind key and the client secret of the [sign-in provider](docs/OIDC.md) again under `/settings`. Until then sign-in through the provider fails, and an administrator signs in with a password. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret. A new webhook does not get the events that waited. To send them, keep the old one, enter its secret and retry the dead `webhook.deliver` jobs with `POST /v1/server/jobs/:id/retry`.
 
 ### Services
 
@@ -202,7 +211,7 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
 | `nginx` | `nginx:alpine` | Passes the domain to `gosign`, port 80 |
 | `postgres` | `postgres:18-alpine` | Database |
-| `redis` | `redis:7-alpine` | Refresh tokens and the counters of the request limits |
+| `redis` | `redis:7-alpine` | Counters of the request limits and short-lived secrets of the sign-in |
 
 Migrations run on every start. To run them by hand:
 
@@ -295,7 +304,7 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
-The server now serves the web app itself, on the address in `GOSIGN_APP_URL`. There is no `frontend` service any more, and `--remove-orphans` removes its container. The separate address of the API is gone too: remove `API_DOMAIN` from `.env`, and change the programs that call the API, and the redirect addresses of sign-in with Google and GitHub, to the address of the web app.
+The server now serves the web app itself, on the address in `GOSIGN_APP_URL`. There is no `frontend` service any more, and `--remove-orphans` removes its container. The separate address of the API is gone too: remove `API_DOMAIN` from `.env`, and change the programs that call the API to the address of the web app.
 
 The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads`, `gosign_lc_tmp` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
 
@@ -467,6 +476,10 @@ This applies to the same versions.
 - `POST /v1/auth/2fa/enable` now needs a code, after `POST /v1/auth/2fa/setup`. `POST /v1/auth/2fa/verify` is gone.
 - Email addresses of users are stored in lower case.
 - A new password cannot be one of the common ones.
+
+### Branding
+
+This applies to the same versions. The old branding settings are not carried over, and the upgrade stops while an organization has some. Enter the [brand](docs/API.md#brand-of-an-organization) again after the upgrade. `GET` and `PUT /v1/settings/branding` take other fields now, and custom domains and custom CSS are gone.
 
 ### Sign-in with Google and GitHub
 
@@ -722,7 +735,7 @@ The tables leave out the routes of [sign-in through OIDC](docs/OIDC.md).
 | POST | `/v1/auth/change-email` | Use the new email address, with the token from the link |
 | POST | `/v1/auth/password/forgot` | Send a password reset link |
 | POST | `/v1/auth/password/reset` | Set a new password |
-| GET | `/v1/users/me` | Current user, current organization with the role in it, and whether the user is a server administrator |
+| GET | `/v1/users/me` | Current user, current organization with the role in it, the `permissions` of that role, and whether the user is a server administrator |
 | PATCH | `/v1/users/me` | Change the first name, last name or language |
 | POST | `/v1/users/me/email` | Send a link to a new email address. Needs the password |
 | POST | `/v1/users/me/password` | Change the own password, closes the other sessions |
@@ -740,7 +753,8 @@ The tables leave out the routes of [sign-in through OIDC](docs/OIDC.md).
 | POST | `/v1/organizations/:id/switch` | Work in another organization, returns an access token for it |
 | GET, PUT, DELETE | `/v1/organizations/:id` | Read, change or delete the current organization. Any other id answers 404 |
 | GET | `/v1/members` | Members of the current organization |
-| PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove them. Everybody may remove themselves |
+| PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove another member |
+| POST | `/v1/members/leave`, `/v1/members/transfer` | [Leave the organization, or hand it over](docs/API_AUTHENTICATION.md#leaving-and-handing-over) |
 | GET, POST | `/v1/members/invitations` | Open invitations of the current organization, or email a new one |
 | DELETE | `/v1/members/invitations/:id` | Revoke an invitation |
 | POST | `/v1/invitations/preview` | What the invitation is for, without login |
@@ -790,7 +804,8 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/sign/:token` | The document as this signer sees it. Before their turn only the title and the sender, after the end also their name and the date. Changes nothing |
+| GET | `/v1/sign/:token` | The document as this signer sees it, always with the [`brand`](docs/API.md#brand-of-an-organization) of the organization. Before their turn only the title and the sender, after the end also their name and the date. Changes nothing |
+| GET | `/v1/sign/:token/logo` | The logo of the organization, or `404` |
 | POST | `/v1/sign/:token/open` | Mark the document as opened |
 | PUT | `/v1/sign/:token/draft` | Save the answers so far, `{"values": {"<field id>": ...}}` |
 | POST | `/v1/sign/:token/identify` | Set `name` and `email` if the sender did not know both. A new address gets the link if email is configured |
@@ -810,7 +825,8 @@ Bulk sends (`/v1/batches`) and exports (`/v1/exports`) are described in [docs/AP
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks. Only the answer to the creation has the secret |
 | GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. `secret_set` tells whether it has a secret |
 | GET, PUT | `/v1/settings/documents` | `expire_days` (0 for no deadline) and `reminder_days` of new documents. Owners and administrators change them |
-| GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. The [emails to signers](docs/WHITE_LABEL.md) use some of them, the signing page does not |
+| GET, PUT | `/v1/settings/branding` | The [brand of the organization](docs/API.md#brand-of-an-organization). Owners and administrators change it |
+| PUT, DELETE | `/v1/settings/branding/logo` | Set or delete its logo |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
 | PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder`, `completed`, `declined` or `expired` in one language, or go back to the built-in one |
@@ -847,6 +863,9 @@ The server and the worker do not run migrations. They stop with an error if the 
 cmd/server, cmd/worker   entry points
 internal/
   authz/                 who sends a request, and the table of rights
+  brand/                 how an organization shows itself to signers
+  oidc/, twofactor/      sign-in through a provider, codes of two-factor authentication
+  session/               sessions of signed-in people
   handlers/              HTTP handlers: api (needs a login) and public
   routes/                route registration
   docform/               the form of a document: fields, rules, checks of the answers
@@ -857,7 +876,7 @@ internal/
   secrets/               encryption of the secrets in the database
   queries/               database queries
   mail/, sms/            SMTP with the texts of the emails, and Twilio
-  services/              API keys, tokens of the sign-in, checks of field values
+  services/              API keys, checks of field values
   jobs/                  the job queue
   worker/, rpc/          worker tasks and the gRPC contract
   trust/                 Adobe trust lists
@@ -878,12 +897,13 @@ scripts/                 development scripts
 - [API: from a PDF to a signed document](docs/API.md)
 - [Webhooks](docs/WEBHOOKS.md)
 - [API authentication](docs/API_AUTHENTICATION.md)
+- [Sign-in through OIDC](docs/OIDC.md)
 - [Conditional fields](docs/CONDITIONAL_FIELDS.md)
 - [Frontend components](docs/FRONTEND_COMPONENTS.md)
 - [OpenAPI description](scripts/openapi/main.go)
 - [Testing](docs/TESTING.md)
 
-These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md), [white label](docs/WHITE_LABEL.md), [languages of the signing page](docs/MULTILINGUAL.md).
+These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md), [languages of the signing page](docs/MULTILINGUAL.md).
 
 ## Roadmap
 
@@ -892,11 +912,9 @@ None of this works from end to end yet. Some items already have code or endpoint
 - [ ] Issuing and revoking certificates (CRL)
 - [ ] Moving the deadline of a sent document in the web app
 - [ ] Bulk sending from XLSX
-- [ ] Two-factor authentication
-- [ ] Sign-in with Google and GitHub
 - [ ] Embedded signing with a JavaScript SDK
 - [ ] More webhook events
-- [ ] White label
+- [ ] White label: own domain, CSS and fonts, and no line "Signed via goSign"
 - [ ] 14 languages on the signing page, right-to-left text
 - [ ] Calculated fields
 - [ ] File storage in Google Cloud Storage and Azure

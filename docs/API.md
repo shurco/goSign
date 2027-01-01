@@ -10,6 +10,7 @@ You need a running goSign with its worker (see [Quick start](../README.md#quick-
 - [Templates](#templates)
 - [Bulk sending from CSV](#bulk-sending-from-csv)
 - [Export of the archive](#export-of-the-archive)
+- [Brand of an organization](#brand-of-an-organization)
 - [Errors](#errors)
 
 [Webhooks](WEBHOOKS.md), [embedded signing](EMBEDDED_SIGNING.md) and [authentication with rate limits](API_AUTHENTICATION.md) have pages of their own. The machine-readable description of the public routes is at `/v1/openapi.json`.
@@ -359,6 +360,58 @@ The archive has `index.csv`, `SHA256SUMS`, the templates with their pages and a 
 curl -sS --fail-with-body "$GOSIGN/v1/exports" -H "X-API-Key: $API_KEY"
 curl -sS --fail-with-body -X DELETE "$GOSIGN/v1/exports/$EXPORT_ID" -H "X-API-Key: $API_KEY"
 ```
+
+## Brand of an organization
+
+Every organization has a brand: a name, a logo, a color and the sender of its emails. Owners and administrators change it at `/settings/brand`, or through these routes, which also take an API key with the role `admin`.
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/settings/branding` | `branding` with the five values below, `organization_name`, `logo_file_id` and `logo`, the picture as a data URL |
+| `PUT /v1/settings/branding` | Replaces the five values. One that is not sent is cleared |
+| `PUT /v1/settings/branding/logo` | A multipart form with `file`: PNG or JPEG, at most 1 MB and 2000 x 2000 pixels. It is stored written anew, at most 400 pixels high. Anything else gets `422` `logo_invalid` |
+| `DELETE /v1/settings/branding/logo` | Deletes the logo |
+
+```json
+{
+  "branding": {
+    "name": "Acme",
+    "color": "#0f766e",
+    "sender_name": "Acme Contracts",
+    "reply_to": "contracts@acme.example",
+    "email_footer": "Acme Ltd, 1 Main Street"
+  }
+}
+```
+
+An empty `name` means the name of the organization, an empty `color` the colors of goSign. `color` is `#rrggbb`.
+
+The brand shows in three places:
+
+- The signing page has the logo and the name at the top, and the color on the main button and the line of signatures. Error messages stay red.
+- Emails to signers have the logo inside the message. They come from the address of the server with `sender_name`, or else the brand name, as the sender. Replies go to `reply_to`, or else to the person who made the document. Emails about an account, such as an invitation to the organization, stay those of goSign.
+- The page of signatures in the finished PDF has the logo, the name and the color as they were when the document was completed. A later change does not touch it.
+
+All three say "Signed via goSign".
+
+### In the answer to the signer
+
+`GET /v1/sign/:token` has `brand` in every state of the document, as the brand is now:
+
+```json
+{
+  "brand": {
+    "name": "Acme",
+    "color": "#0f766e",
+    "text_color": "#ffffff",
+    "logo": "/v1/sign/<token>/logo"
+  }
+}
+```
+
+`name` is always there. `color` and `text_color` are missing without a color, `logo` without a logo. `text_color` is white or black, whichever is easier to read on `color`.
+
+`GET /v1/sign/:token/logo` returns the picture, `image/png` or `image/jpeg`. It needs no sign-in, only the link: an unknown or replaced one answers `404`, and so does an organization without a logo. It counts against the [request limit](API_AUTHENTICATION.md#rate-limiting) of the signing page.
 
 ## Errors
 

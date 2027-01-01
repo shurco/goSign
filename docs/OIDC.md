@@ -4,68 +4,178 @@ A server administrator can let people sign in through one OpenID Connect provide
 
 GitHub does not speak OIDC. Put a broker such as Keycloak or Dex between goSign and GitHub, and set up the broker here.
 
-## What to enter
+- [Before you start](#before-you-start)
+- [Connect a provider](#connect-a-provider)
+- [Keycloak](#keycloak)
+- [Google](#google)
+- [Microsoft Entra ID](#microsoft-entra-id)
+- [Who gets in](#who-gets-in)
+- [Two-factor authentication](#two-factor-authentication)
+- [Sign-in with a password](#sign-in-with-a-password)
+- [When it does not work](#when-it-does-not-work)
+
+## Before you start
+
+- You need to be a server administrator of goSign. The first user who registered is one, see [First user and administrators](../README.md#first-user-and-administrators).
+- The goSign server has to reach the provider by the same address that people open in the browser, and has to trust its certificate. In a container, `localhost` is the container itself.
+- `GOSIGN_APP_URL` has to be the address that people open. goSign builds the return address from it, and a sign-in that starts on another host name fails.
+- A public provider needs goSign on `https`. Google and Entra ID take an `http` return address only for `localhost`.
+
+## Connect a provider
+
+1. In goSign, open **Settings, Sign-in with OIDC** and copy the return address shown there. It looks like this:
+
+   ```
+   https://sign.example.com/v1/auth/oidc/callback
+   ```
+
+2. Create a client at the provider with that return address, as in the sections below. You get an issuer, a client ID and a client secret.
+3. Back in goSign, enter them in **Provider address (issuer)**, **Client ID** and **Client secret**.
+4. Press **Check the connection**. It has to say "The provider answers. The address is right." It reads the description of the provider and does not check the client ID or the secret.
+5. Decide who may come in, see [Who gets in](#who-gets-in). To let colleagues without an account in, enter their domain in **Allowed email domains**, turn on **Create new people**, and choose the **Organization** and the **Role**. The list has the organizations that you own or administer.
+6. Enter **Name on the button**. People see "Sign in with" and this name.
+7. Leave **Sign in with a password** on until the provider works.
+8. Press **Save**.
+9. Open `/auth/signin` in a private window, press the new button and sign in.
 
 | Field | Meaning |
 | --- | --- |
-| Provider address (issuer) | The address under which the provider publishes `/.well-known/openid-configuration`. It starts with `https://`; `http://` works for `localhost` only. It must match what the provider calls itself, down to a slash at the end |
+| Provider address (issuer) | The address under which the provider publishes `/.well-known/openid-configuration`. It starts with `https://`; `http://` works for `localhost` only. It must match what the provider calls itself, down to a slash at the end. An empty address turns sign-in through a provider off |
 | Client ID and client secret | From the client you create at the provider. The secret is stored encrypted and never shown again. A new provider address asks for the secret again |
-| Name on the button | People see "Sign in with" and this name |
-
-At the provider, register this return address (the page shows it too):
-
-```
-https://sign.example.com/v1/auth/oidc/callback
-```
+| Name on the button | Up to 40 characters |
 
 The client is a confidential one with the authorization code flow. goSign sends PKCE (`S256`), asks for the scopes `openid email profile`, and takes the address and the name from the ID token, so the token has to carry `email`.
 
-"Check the connection" reads the description of the provider at the issuer. It does not check the client ID or the secret: sign in once to check those.
+## Keycloak
+
+The names below are those of the Keycloak 26.8 documentation. Other versions can differ.
+
+To try it on your own computer, start a Keycloak for tests and run goSign from source, as in [Development](../README.md#development). A goSign in the containers of `compose.yaml` cannot reach a Keycloak on your `localhost`.
+
+```
+docker run --name gosign-keycloak -p 127.0.0.1:8180:8080 \
+  -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
+  quay.io/keycloak/keycloak:26.8.4 start-dev
+```
+
+Open `http://localhost:8180` and sign in as `admin` with the password `admin`. With a Keycloak that you already have, sign in to its admin console.
+
+1. Use a realm of your own, not `master`. To make one: **Manage realms**, **Create realm**, enter `gosign` as **Realm name**, **Create**.
+2. Open **Clients**, **Create client**.
+3. Leave **Client type** at OpenID Connect, enter `gosign` as **Client ID**, **Next**.
+4. Turn **Client authentication** on. Leave **Standard flow** checked and uncheck the other flows. **Next**.
+5. Put the return address of goSign in **Valid redirect URIs**. **Save**.
+6. Open the tab **Credentials** of the client and copy **Client secret**.
+7. Open **Users**, **Create new user** (or **Add user**). Enter a username, **Email**, **First name** and **Last name**, turn **Email verified** on, **Create**.
+8. Open the tab **Credentials** of the user, **Set password**, turn **Temporary** off, and save.
+
+Then [connect it](#connect-a-provider) with these values:
+
+| Field | Value |
+| --- | --- |
+| Provider address (issuer) | `https://keycloak.example.com/realms/gosign`, for the test above `http://localhost:8180/realms/gosign` |
+| Client ID | `gosign` |
+| Client secret | from step 6 |
+
+For a first test, allow the domain of the user from step 7 and turn on **Create new people**. When you are done, `docker rm -f gosign-keycloak` removes the test Keycloak.
+
+## Google
+
+The names below are those of Google's documentation in January 2027. These steps have not been tried with a real Google project.
+
+1. In the [Google Cloud console](https://console.cloud.google.com), choose or create a project and open **Google Auth Platform**.
+2. If it says that the platform is not configured yet, press **Get Started**. Enter an app name and a support email, choose the audience and a contact email, accept the policy and press **Create**.
+   - **Internal** lets in only the accounts of your Google Workspace organization.
+   - **External** lets in any Google account. While its publishing status is Testing, add each person under **Audience, Test users**, or press **Publish app**.
+3. Open **Clients**, **Create client**. Choose the application type **Web application**.
+4. Under **Authorized redirect URIs**, add the return address of goSign. Press **Create**.
+5. Copy the client ID and the client secret now. Google shows the whole secret only once. A change of the redirect URIs can take from 5 minutes to a few hours to work.
+
+Then [connect it](#connect-a-provider) with the issuer `https://accounts.google.com`.
+
+Google does not send `auth_time`, the time of the sign-in. A person without a goSign password therefore cannot confirm through Google, and [sets a password](#two-factor-authentication) to change two-factor authentication.
+
+## Microsoft Entra ID
+
+The names below are those of Microsoft's documentation in January 2027. These steps have not been tried with a real tenant.
+
+Entra ID sends no `email_verified`, so goSign links and creates accounts only with **Trust the provider's email** on. Then whoever can set the email of a person in your directory can enter the goSign account with that address, also that of a server administrator. Use a single tenant, and only if your administrators are the ones who set the addresses.
+
+1. Sign in to the [Microsoft Entra admin center](https://entra.microsoft.com) as at least an Application Developer.
+2. Open **Entra ID, App registrations, New registration**. Enter a name, choose **Single tenant only** as **Supported account types**, press **Register**.
+3. On the **Overview** page, copy **Application (client) ID** and **Directory (tenant) ID**.
+4. Under **Manage**, open **Authentication**. On the tab **Redirect URI configuration**, press **Add Redirect URI**, choose **Web**, enter the return address of goSign and press **Configure**.
+5. Open **Certificates & secrets, Client secrets, New client secret**. Choose how long it lasts, 24 months at most, and press **Add**. Copy the **Value**, not the Secret ID. It is not shown again. Put the end date in your calendar: after it nobody can sign in through Entra ID until you enter a new secret in goSign.
+6. Open **Token configuration, Add optional claim**, choose the token type **ID**, check `email` and press **Add**. Check `auth_time` too: without it people without a goSign password cannot [confirm through Entra ID](#two-factor-authentication). If the portal offers to turn on the Microsoft Graph email permission, accept.
+7. Make sure that the people who will sign in have an email address in their profile in Entra ID. Without one the token has no `email` and the sign-in fails.
+
+Then [connect it](#connect-a-provider) with:
+
+| Field | Value |
+| --- | --- |
+| Provider address (issuer) | `https://login.microsoftonline.com/<Directory (tenant) ID>/v2.0`. Use the ID, not the domain name of the tenant |
+| Client ID | Application (client) ID |
+| Client secret | the Value from step 5 |
+
+Turn on **Trust the provider's email**.
+
+Entra ID gives every app registration its own `sub` for the same person. If you replace the registration with a new one, goSign does not link the existing accounts to it, see [Who gets in](#who-gets-in). To renew the secret, add a new one to the same registration.
 
 ## Who gets in
 
 A person is known by the issuer and the subject (`sub`) of the ID token. At the first sign-in goSign looks for an account with the same email address:
 
 - The account exists and the provider says `email_verified: true`: the two are linked. If nobody had ever confirmed the address of that account, its password is removed and its sessions end.
-- The account exists and the provider has not confirmed the address: nothing is linked, and the person is asked to sign in with the password. "Trust the provider's email" links such accounts too. Turn it on only if you give people their addresses yourself, because whoever can set an address at the provider can then enter that account.
-- No account: one is created if "Create new people" is on and the domain of the address is in "Allowed email domains". The person enters the chosen organization with the chosen role. An address that an organization has invited gets an account too, and joins by the link of the invitation. Anybody else is told that they need an invitation.
+- The account exists and the provider has not confirmed the address: nothing is linked, and the person is asked to sign in with the password. **Trust the provider's email** links such accounts too. Turn it on only if you give people their addresses yourself, because whoever can set an address at the provider can then enter that account.
+- No account: one is created if **Create new people** is on and the domain of the address is in **Allowed email domains**. The person enters the chosen organization with the chosen role. An address that an organization has invited gets an account too, and joins by the link of the invitation. Anybody else is told that they need an invitation.
 
-An account made this way has no password. Its owner can set one with "Forgot password".
+When an account that already exists is linked for the first time, goSign sends its owner an email about it. An account that is linked to one `sub` of an issuer is not linked by its email address to a second one. So somebody who was deleted at the provider and made again does not get in through it, and signs in with a password.
 
-Two-factor authentication of goSign is asked after the provider too. An account without a password confirms through the provider again, where it would type the password, to change it.
+An account that a sign-in through the provider has created has no password. Its owner can set one with "Forgot password".
+
+Blocking or deleting somebody at the provider stops new sign-ins through it. It does not end the sessions that are open, which can last up to 30 days, and does not remove a goSign password. Remove the person from the organization in goSign too.
+
+## Two-factor authentication
+
+goSign asks for its own code after the provider too, if the person has turned it on.
+
+An account without a password confirms through the provider again, where it would type the password, to change it. goSign accepts the confirmation only if the ID token says when the person signed in (`auth_time`) and that was just now:
+
+| Provider | `auth_time` |
+| --- | --- |
+| Keycloak | Sent by default |
+| Entra ID | Only with the optional claim |
+| Google | Not sent |
+
+Without it the person sets a password with "Forgot password", which sends a link by email, and uses the password in place of the confirmation. The server needs [email](../README.md#email) for that.
+
+For a lost phone, see [Lost phone](../README.md#lost-phone).
 
 ## Sign-in with a password
 
-Turning "Sign in with a password" off leaves passwords to server administrators, so that a broken provider does not lock everybody out. Others get the same answer as for a wrong password. The administrator who turns it off needs a password of their own. Sessions that are open stay.
+Turning **Sign in with a password** off leaves passwords to server administrators, so that a broken provider does not lock everybody out. Others get the same answer as for a wrong password. The administrator who turns it off needs a password of their own. Sessions that are open stay. Registration stays open, but a newly registered person cannot sign in with their password.
 
 Without a provider (an empty issuer) passwords work for everybody.
 
-## Keycloak
-
-1. In your realm, create a client: type OpenID Connect, client ID `gosign`, "Client authentication" on, only "Standard flow".
-2. Valid redirect URIs: the return address above.
-3. Copy the secret from the tab "Credentials".
-4. The issuer is `https://keycloak.example.com/realms/<realm>`.
-5. Users need an email address with "Email verified" on.
-
-## Google
-
-1. In the Google Cloud console, under "APIs & Services, Credentials", create an OAuth client of the type "Web application".
-2. Add the return address to "Authorized redirect URIs".
-3. The issuer is `https://accounts.google.com`.
-
-Google does not make a signed-in person type their password again when they confirm a change of two-factor authentication. The code of goSign is still asked.
-
-## Microsoft Entra ID
-
-1. Register an application for your tenant only, with a Web redirect URI set to the return address, and create a client secret.
-2. Under "Token configuration", add the optional claim `email` to the ID token.
-3. The issuer is `https://login.microsoftonline.com/<tenant-id>/v2.0`.
-
-Entra ID sends no `email_verified`, so linking and creating accounts need "Trust the provider's email". Only use it with a single tenant whose addresses your administrators set.
-
 ## When it does not work
 
-The page of a failed sign-in shows a request number. The server log has a line `Sign-in with the provider failed` with that number and the reason: a wrong secret, a clock that is off, a token without an email, a state older than 10 minutes.
+The page of a failed sign-in shows a request number. The server log has a line `Sign-in with the provider failed` with that number and the reason:
 
-A sign-in has to start and end in the same browser. A link copied to another browser is refused.
+```
+docker compose logs gosign | grep "Sign-in with the provider failed"
+```
+
+| What you see | Cause and what to do |
+| --- | --- |
+| The provider shows its own error about the redirect URI | The return address at the provider differs from the one on the settings page, in the scheme, host, port or path |
+| **Check the connection** fails | The issuer is wrong, the server cannot reach it or does not trust its certificate. The answer under the button says which |
+| `oidc: exchange the code` in the log | Usually a wrong or expired client secret |
+| `oidc: check the ID token` | The clock of the server is off, or the provider names itself differently |
+| `the ID token has no email` | The person has no email at the provider, or Entra ID lacks the optional claim |
+| "An account with this email already exists" | The provider has not confirmed the address. In Keycloak, turn **Email verified** on. For Entra ID, see **Trust the provider's email** |
+| `the provider has not confirmed the address of a new person` | The same, for somebody without an account |
+| The confirmation on the security page is refused | The ID token has no `auth_time`, see [Two-factor authentication](#two-factor-authentication) |
+| "You need an invitation" | The domain is not in **Allowed email domains**, or **Create new people** is off |
+| `the state is unknown, used, expired or of another browser` | The sign-in took more than 10 minutes, was finished in another browser, or started on a host name other than the one in `GOSIGN_APP_URL` |
+
+If the provider is down and password sign-in is off, a server administrator presses **Server administrator sign-in** on the sign-in page.
