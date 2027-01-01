@@ -1,16 +1,27 @@
 name: goreleaser
 
+# The binaries are published for a version tag only, and only after the tests have passed, as the
+# image of docker.yml.
 on:
   push:
     tags:
       - 'v*'
 
 permissions:
-   contents: write # needed to write releases
+  contents: read
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  install:
+    uses: ./.github/workflows/install.yml
+
   goreleaser:
+    needs: [test, install]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # needed to write releases
     steps:
       - uses: actions/checkout@v7
         with:
