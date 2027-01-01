@@ -86,6 +86,7 @@ func newApp(d deps) *fiber.App {
 	signingKeys := sealing.NewKeys(d.pool, nil)
 
 	importer := pdfimport.New(d.pool, d.files, d.engine, largeFile)
+	embedHandler := api.NewEmbedHandler(signingService, organizationQueries)
 
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
@@ -107,14 +108,14 @@ func newApp(d deps) *fiber.App {
 		Branding:       api.NewBrandingHandler(brandQueries),
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
 		Sign:           signHandler,
-		Embed:          public.NewEmbedHandler(signingService),
+		Embed:          embedHandler,
 		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile),
 		Idempotency:    idempotency.Handler(d.pool),
 	}
 
 	routes.APIRoutes(app, apiHandlers)
 	// The web app takes every GET that no route above has taken, except under /v1.
-	app.Use(web.Handler(web.Dist(), public.SigningPageAncestors))
+	app.Use(web.Handler(web.Dist(), embedHandler.FrameAncestors))
 	routes.NotFoundRoute(app)
 
 	return app

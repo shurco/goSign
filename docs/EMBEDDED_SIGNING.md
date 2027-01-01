@@ -6,6 +6,19 @@
 
 GoSign supports embedding the document signing interface into your application via iframe. This allows users to sign documents without navigating to a separate website.
 
+## Allowed sites
+
+A browser shows the signing page in a frame only on the sites that the organization of the document has listed. The list starts empty, so no site can. An owner or an administrator sets it:
+
+```bash
+curl -X PUT https://yourdomain.com/v1/settings/embed \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"origins":["https://app.example.com","https://*.example.org","http://localhost:5173"]}'
+```
+
+An address is a scheme, a host and a port, without a path. It needs `https`; `http` works only for `localhost`. `https://*.example.org` stands for the subdomains of `example.org` and not for `example.org` itself. The list takes up to 20 addresses. It applies to `/embed/<token>` and to `/s/<token>`, and every page above the frame has to be on it.
+
 ## Quick Start
 
 ### 1. SDK Integration
@@ -192,7 +205,7 @@ signer.resize('100%', '1000px');
 
 ## Events
 
-At the moment only `ready` arrives. The signing page sends none of the other events, so their callbacks never run. To learn what a signer has done, use a [webhook](../README.md#webhooks).
+At the moment no event arrives: the page at `/embed/<token>` sends none, so no callback runs. To learn what a signer has done, use a [webhook](../README.md#webhooks).
 
 ### ready
 Called when iframe is fully loaded and ready to work.
@@ -266,8 +279,8 @@ Add GoSign domain to CSP policy:
       content="frame-src https://yourdomain.com">
 ```
 
-### X-Frame-Options
-GoSign automatically sets correct headers for embedding.
+### Frame headers
+goSign sends `Content-Security-Policy: frame-ancestors` with the [allowed sites](#allowed-sites) of the organization. A token that opens nothing gets `frame-ancestors 'none'`.
 
 ## Styling
 
@@ -342,7 +355,7 @@ A: Yes, you can style the container via CSS. For deep customization, use the API
 A: Yes, iframe is fully responsive and supports touch events.
 
 **Q: Is authentication required?**
-A: No. The token in the link is the proof, so whoever has it can sign. Every signer has another one. After the signature, or once the document is closed, `/embed/<token>` answers 410.
+A: No. The token in the link is the proof, so whoever has it can sign. Every signer has another one. After the signature, or once the document is closed, `/embed/<token>` says so and takes no answers.
 
 **Q: Can progress be tracked?**
 A: Yes, use the `onFieldFilled` event to track each field being filled.

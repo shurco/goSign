@@ -31,7 +31,7 @@ type APIHandlers struct {
 	Branding       *api.BrandingHandler
 	EmailTemplates *api.EmailTemplateHandler
 	Sign           *public.SignHandler
-	Embed          *public.EmbedHandler
+	Embed          *api.EmbedHandler
 	Verify         *public.VerifyHandler
 	Idempotency    fiber.Handler // on the routes that create something
 }
@@ -39,7 +39,7 @@ type APIHandlers struct {
 // APIRoutes configures all API routes.
 // The whole HTTP API lives under the /v1 prefix so it can be served
 // on a dedicated domain (api.example.com/v1/...). Only infrastructure
-// endpoints (/health) and the /embed iframe page stay at the root.
+// endpoints (/health) and the pages of the web app stay at the root.
 func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	v1 := c.Group("/v1")
 
@@ -98,12 +98,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Sign.RegisterRoutes(v1.Group("/sign", public.KeepPrivate, signerPages))
 	}
 
-	// Embedded signing iframe (no authentication, root path:
-	// customer-facing page, not a versioned API endpoint)
-	if handlers.Embed != nil {
-		c.Use("/embed", signerPages)
-		handlers.Embed.RegisterRoutes(c)
-	}
+	// The signing page for the site of a customer is a page of the web app (internal/web). It has
+	// the limit of the signer.
+	c.Use("/embed", signerPages)
 
 	// Invitations: who has the link sees them without signing in, but must sign in to accept
 	if handlers.Invitations != nil {
@@ -178,6 +175,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	}
 	if handlers.I18n != nil {
 		handlers.I18n.RegisterRoutes(settings.Group("/i18n"))
+	}
+	if handlers.Embed != nil {
+		handlers.Embed.RegisterRoutes(settings.Group("/embed"))
 	}
 	if handlers.Branding != nil {
 		handlers.Branding.RegisterRoutes(settings.Group("/branding"))

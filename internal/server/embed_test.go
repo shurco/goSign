@@ -6,56 +6,99 @@ import (
 	"testing"
 )
 
-func TestEmbed(t *testing.T) {
+const embedSettings = "/v1/settings/embed"
+
+// embedPapers gives two organizations, each with the token of a sent document.
+func embedPapers(t *testing.T) (ours, theirs office, one, two string) {
+	t.Helper()
 	useDataDir(t)
-	o := newOffice(t, newAccessApp(t), "ann", "bob")
-	send := func() (p paper, ann, bob string) {
+	app := newAccessApp(t)
+	ours, theirs = newOffice(t, app, "ann"), newOffice(t, app, "ann")
+	token := func(o office) string {
 		t.Helper()
-		p = o.newPaper(t, o.owner, o.template, true, linkSigner("ann", ""), linkSigner("bob", ""))
-		return p, o.token(t, o.owner, p, 0), o.token(t, o.owner, p, 1)
+		return o.token(t, o.owner, o.newPaper(t, o.owner, o.template, true, linkSigner("ann", "")), 0)
 	}
-	check := func(step, token string, wantStatus int) (page, config answer) {
+	return ours, theirs, token(ours), token(theirs)
+}
+
+func (o office) allow(t *testing.T, origins string) {
+	t.Helper()
+	o.assert(t, o.owner, http.MethodPut, embedSettings, `{"origins":`+origins+`}`, http.StatusOK, "")
+}
+
+// framed checks the sites that may show the page at path in a frame.
+func (a accessApp) framed(t *testing.T, path, sources string) {
+	t.Helper()
+
+	xFrame := ""
+	if sources == "'none'" {
+		xFrame = "SAMEORIGIN"
+	}
+	got := a.send(t, auth{}, http.MethodGet, path, "")
+	csp := got.header.Get("Content-Security-Policy")
+	if got.status != http.StatusOK || csp != "frame-ancestors "+sources || got.header.Get("X-Frame-Options") != xFrame {
+		t.Errorf("%s: %d, %q and X-Frame-Options %q, want frame-ancestors %s", path, got.status, csp, got.header.Get("X-Frame-Options"), sources)
+	}
+}
+
+func TestEmbed_FrameAncestorsPerOrg(t *testing.T) {
+	ours, theirs, one, two := embedPapers(t)
+	both := func(token, sources string) {
 		t.Helper()
-		page = o.send(t, auth{}, http.MethodGet, "/embed/"+token, "")
-		config = o.send(t, auth{}, http.MethodGet, "/embed/"+token+"/config", "")
-		if page.status != wantStatus || config.status != wantStatus {
-			t.Errorf("%s: %d %s and %d %s, want %d", step, page.status, page.body, config.status, config.body, wantStatus)
-		}
-		return page, config
-	}
-
-	p, ann, bob := send()
-	page, config := check("invited", ann, http.StatusOK)
-	if address := testAppURL + "/s/" + ann; page.header.Get("Content-Type") != "text/html" || !strings.Contains(page.body, `<iframe src="`+address+`"`) {
-		t.Errorf("page = %s %s, want a frame with %s", page.header.Get("Content-Type"), page.body, address)
-	}
-	for _, want := range []string{`"slug":"` + ann + `"`, `"embed_url":"/embed/` + ann + `"`, `"direct_url":"` + testAppURL + "/s/" + ann + `"`, `"status":"invited"`} {
-		if !strings.Contains(config.body, want) {
-			t.Errorf("config = %s, want %s", config.body, want)
+		for _, page := range []string{"/embed/", "/s/"} {
+			ours.framed(t, page+token, sources)
+			ours.framed(t, page+token+"/", sources)
 		}
 	}
-	check("waiting, the page explains it", bob, http.StatusOK)
 
-	assertAnswer(t, "ann signs", o.signAnswer(t, ann, "ann", "Ann"), http.StatusOK, "")
-	check("signed", ann, http.StatusGone)
-	assertAnswer(t, "bob signs", o.signAnswer(t, bob, "bob", "Bob"), http.StatusOK, "")
-	check("completed", bob, http.StatusGone)
+	both(one, "'none'")
+	ours.allow(t, `["https://app.example.com","https://*.example.org"]`)
+	both(one, "https://app.example.com https://*.example.org")
+	both(two, "'none'")
+	theirs.allow(t, `["http://localhost:5173"]`)
+	both(one, "https://app.example.com https://*.example.org")
+	both(two, "http://localhost:5173")
+	ours.allow(t, `[]`)
+	both(one, "'none'")
+}
 
-	_, ann, bob = send()
-	o.assertSigner(t, "decline", ann, http.MethodPost, "/decline", "", http.StatusOK, "")
-	check("declined", ann, http.StatusGone)
-	check("declined by another", bob, http.StatusGone)
-	p, ann, _ = send()
-	o.assert(t, o.owner, http.MethodPost, "/v1/documents/"+p.ID+"/void", `{"reason":"mistake"}`, http.StatusOK, "")
-	check("voided", ann, http.StatusGone)
-	p, ann, _ = send()
-	o.exec(t, `UPDATE document SET expires_at = now() - interval '1 hour' WHERE id = $1`, p.ID)
-	check("expired", ann, http.StatusGone)
+// A token that opens nothing gets the answer of an organization without a list.
+func TestEmbed_InvalidTokenNone(t *testing.T) {
+	ours, _, one, _ := embedPapers(t)
+	ours.allow(t, `["https://app.example.com"]`)
 
-	// The page puts the token into HTML and JavaScript.
-	for _, token := range []string{"x", ann + "A", "%22%3E%3Cscript%3E"} {
-		if page, config := check("unknown", token, http.StatusNotFound); strings.Contains(page.body+config.body, "script") {
-			t.Errorf("unknown token: %s, %s", page.body, config.body)
+	for _, path := range []string{
+		"/embed/x", "/s/x", "/embed/" + one + "A", "/embed/", "/embed/" + one + "/config", "/s/" + one + "/x",
+		"/EMBED/" + one, "/templates/" + one, "/embed/%22%3E", "/",
+	} {
+		ours.framed(t, path, "'none'")
+	}
+}
+
+func TestEmbed_Settings(t *testing.T) {
+	ours, theirs, _, _ := embedPapers(t)
+	list := func(o office, want string) {
+		t.Helper()
+		got := o.send(t, o.owner, http.MethodGet, embedSettings, "")
+		if got.status != http.StatusOK || string(got.Data) != `{"origins":`+want+`}` {
+			t.Errorf("GET: %d %s, want %s", got.status, got.body, want)
 		}
 	}
+
+	list(ours, `[]`)
+	ours.allow(t, `["HTTPS://App.Example.com:443","https://app.example.com","http://localhost:5173"]`)
+	list(ours, `["https://app.example.com","http://localhost:5173"]`)
+	list(theirs, `[]`)
+
+	got := ours.send(t, ours.owner, http.MethodPut, embedSettings, `{"origins":["https://b.example.com","*"]}`)
+	assertAnswer(t, "a bad address", got, http.StatusBadRequest, "validation_failed")
+	if string(got.Data) != `{"origin":"*"}` {
+		t.Errorf("data = %s, want the refused address", got.Data)
+	}
+	for _, body := range []string{`{}`, `{"origins":null}`, `{"origins":"https://a.example"}`} {
+		ours.assert(t, ours.owner, http.MethodPut, embedSettings, body, http.StatusBadRequest, "validation_failed")
+	}
+	many := `{"origins":["https://a.example"` + strings.Repeat(`,"https://a.example"`, 20) + `]}`
+	ours.assert(t, ours.owner, http.MethodPut, embedSettings, many, http.StatusBadRequest, "validation_failed")
+	list(ours, `["https://app.example.com","http://localhost:5173"]`)
 }
