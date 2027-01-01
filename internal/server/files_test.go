@@ -150,6 +150,9 @@ func TestDrive_Gone(t *testing.T) {
 		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o700), os.WriteFile(file, []byte("old"), 0o600)); err != nil {
 			t.Fatal(err)
 		}
-		app.assert(t, auth{}, http.MethodGet, "/drive/"+folder+"/"+name, "", http.StatusNotFound, "not_found")
+		// The web app answers every unknown path outside of /v1 with its page.
+		if got := app.send(t, auth{}, http.MethodGet, "/drive/"+folder+"/"+name, ""); got.body == "old" || !strings.HasPrefix(got.header.Get("Content-Type"), "text/html") {
+			t.Errorf("%s/%s: %d %s, want the page of the web app", folder, name, got.status, got.body)
+		}
 	}
 }

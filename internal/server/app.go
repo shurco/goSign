@@ -18,6 +18,7 @@ import (
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/gosign/internal/web"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/pdf/engine"
@@ -110,6 +111,8 @@ func newApp(d deps) *fiber.App {
 	}
 
 	routes.APIRoutes(app, apiHandlers)
+	// The web app takes every GET that no route above has taken, except under /v1.
+	app.Use(web.Handler(web.Dist(), public.SigningPageAncestors))
 	routes.NotFoundRoute(app)
 
 	return app

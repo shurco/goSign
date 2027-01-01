@@ -11,6 +11,10 @@ node_modules
 .DS_Store
 dist
 dist-ssr
+# The build of the web app, copied here to be built into the server.
+!internal/web/dist/
+internal/web/dist/*
+!internal/web/dist/.gitkeep
 coverage
 *.local
 

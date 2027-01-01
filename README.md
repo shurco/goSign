@@ -47,7 +47,6 @@ cd gosign
 docker build -t ghcr.io/shurco/gosign-server:latest   -f docker/Dockerfile.server .
 docker build -t ghcr.io/shurco/gosign-worker:latest   -f docker/Dockerfile.worker .
 docker build -t ghcr.io/shurco/gosign-migrate:latest  -f docker/Dockerfile.migrate .
-docker build -t ghcr.io/shurco/gosign-frontend:latest -f docker/Dockerfile.frontend .
 ```
 
 `compose.yaml` uses these image names. After the first release, `docker compose pull` will download them from GitHub Container Registry and replace your local builds.
@@ -66,7 +65,7 @@ Start the stack:
 docker compose up -d
 ```
 
-The web app is at `http://app.localhost` and the API at `http://api.localhost`. The stack serves plain HTTP on port 80. For a public server, set `API_DOMAIN` and `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`. Then [tell goSign about the proxy](#a-proxy-in-front-of-nginx).
+The web app is at `http://app.localhost`, and the API is on the same address under `/v1`. The stack serves plain HTTP on port 80. For a public server, set `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`. Then [tell goSign about the proxy](#a-proxy-in-front-of-nginx).
 
 ### A proxy in front of nginx
 
@@ -197,11 +196,10 @@ After that an administrator enters the SMTP password, the Twilio token, the stor
 
 | Service | Image | Purpose |
 | --- | --- | --- |
-| `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
+| `gosign` | `ghcr.io/shurco/gosign-server` | Web app and HTTP API |
 | `worker` | `ghcr.io/shurco/gosign-worker` | Finished PDFs, emails, SMS, webhooks and background maintenance |
-| `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
-| `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
+| `nginx` | `nginx:alpine` | Passes the domain to `gosign`, port 80 |
 | `postgres` | `postgres:18-alpine` | Database |
 | `redis` | `redis:7-alpine` | Refresh tokens and the counters of the request limits |
 
@@ -296,6 +294,8 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
+The server now serves the web app itself, on the address in `GOSIGN_APP_URL`. There is no `frontend` service any more, and `--remove-orphans` removes its container. The separate address of the API is gone too: remove `API_DOMAIN` from `.env`, and change the programs that call the API, and the redirect addresses of sign-in with Google and GitHub, to the address of the web app.
+
 The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads`, `gosign_lc_tmp` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
 
 ```bash
@@ -319,6 +319,8 @@ If you do not use our `compose.yaml` and nginx template, change your own setup t
 - Give the server and the worker the same files folder, `lc_files` next to the program. In containers that is one volume for both, writable for the user `gosign`.
 - Give each of them 1 GB of memory, see [Limits for PDF files](#limits-for-pdf-files).
 - Start the worker with the same `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_POSTGRES_URL`, `GOSIGN_APP_URL` and `GOSIGN_ALLOWED_PRIVATE_NETS` as the server.
+- Send everything on your domain to the server, which has the web app and the API. Do not add `X-Frame-Options`, `Content-Security-Policy` or `Referrer-Policy` in the proxy: the server sets them for each page.
+- If you build the server without our Dockerfile, build the web app first, see [Development](#development).
 - Set `GOSIGN_TRUSTED_PROXIES` to the address of your proxy, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx). Otherwise every signer has the address of the proxy in the signing history, and all visitors share one [request limit](docs/API_AUTHENTICATION.md#rate-limiting).
 - Keep signing links out of the access log of your proxy: whoever reads one can open the document. `docker/nginx/default.conf.template` shows how with `map` and `log_format`.
 - Let your proxy wait 300 seconds for the answer to an upload of a PDF, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx).
@@ -623,6 +625,15 @@ bun run test
 bun run build
 ```
 
+The server has the web app built in. For a server with it outside of Docker, copy the build before `go build`, from the root:
+
+```bash
+cp -R web/private/dist/. internal/web/dist/
+go build ./cmd/server
+```
+
+Without this step the server starts and answers the API, and its pages only say how to build the web app. For development use `bun run dev` instead.
+
 Tests that need PostgreSQL on `localhost:5453` or Redis on `127.0.0.1:6390` are skipped without them. This starts both:
 
 ```bash
@@ -655,8 +666,8 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | --- | --- | --- |
 | `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
 | `GOSIGN_SECRET_KEY` | none, required | Key that encrypts the secrets in the database, 32 bytes in base64. Make one with `openssl rand -base64 32`. The server and the worker need the same key and do not start with another one |
-| `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
-| `GOSIGN_APP_URL` | none, required | Public address of the web app with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
+| `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address where the server listens, for the web app and the API |
+| `GOSIGN_APP_URL` | none, required | Public address of the web app and the API with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
 | `GOSIGN_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. goSign takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own nginx, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx) |
 | `GOSIGN_ALLOWED_PRIVATE_NETS` | empty | Internal addresses and subnets where webhooks may go, separated by commas, for example `10.0.5.0/24`. By default a webhook cannot go to a private or local address, so it does not reach the server itself or its network. Everyone who manages webhooks can reach what you add. The metadata services of clouds stay closed. The server and the worker need the same value, and a wrong one stops the start |
@@ -668,7 +679,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
 | `GOSIGN_DATA_DIR` | folder of the binary | Where `lc_files` and the GeoLite2 database are |
 
-`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
 
 ## API
 

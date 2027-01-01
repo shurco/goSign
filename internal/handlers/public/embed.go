@@ -1,12 +1,23 @@
 package handlers
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
+
+// SigningPageAncestors lets every site frame the signing page, and no other page: /embed/:slug
+// shows it in a frame on the site of a customer, and frame-ancestors looks at all the ancestors.
+func SigningPageAncestors(c fiber.Ctx) []string {
+	if strings.HasPrefix(c.Path(), "/s/") {
+		return []string{"*"}
+	}
+	return nil
+}
 
 // EmbedHandler handles requests for embedded signing interface
 type EmbedHandler struct {
