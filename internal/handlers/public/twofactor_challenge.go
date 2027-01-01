@@ -17,6 +17,7 @@ import (
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/session"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/redis"
@@ -39,6 +40,13 @@ type challenge struct {
 	Method session.Method `json:"method"`
 }
 
+// passwordProof stands for the password hash of a user while a sign-in waits in Redis. It is a MAC with
+// the key of the server: whoever reads Redis learns nothing about the password.
+func passwordProof(passwordHash string) string {
+	return hex.EncodeToString(secrets.MAC("password proof", []byte(passwordHash)))
+}
+
+// sha256Hex is for random tokens only, never for a password or its hash.
 func sha256Hex(text string) string {
 	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:])
@@ -52,7 +60,7 @@ func challengeKey(token string) string {
 // startChallenge keeps that the user has passed the first step and returns the token that the code
 // comes with.
 func startChallenge(user *queries.UserRecord, method session.Method) (string, error) {
-	value, err := json.Marshal(challenge{UserID: user.ID, Proof: sha256Hex(user.Password), Method: method})
+	value, err := json.Marshal(challenge{UserID: user.ID, Proof: passwordProof(user.Password), Method: method})
 	if err != nil {
 		return "", err
 	}
@@ -151,7 +159,7 @@ func challengedUser(c fiber.Ctx, key string) (*queries.UserRecord, session.Metho
 	if err != nil {
 		return nil, "", err
 	}
-	if !user.OTPEnabled || sha256Hex(user.Password) != pending.Proof {
+	if !user.OTPEnabled || passwordProof(user.Password) != pending.Proof {
 		return nil, "", errSignInExpired
 	}
 	return user, pending.Method, nil

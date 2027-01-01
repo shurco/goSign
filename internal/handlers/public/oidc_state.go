@@ -114,7 +114,7 @@ func oidcConfirmation(ctx context.Context, user *queries.UserRecord, code string
 	if err != nil {
 		return nil, err
 	}
-	if !found || !proof.Confirm || proof.UserID != user.ID || proof.Proof != sha256Hex(user.Password) {
+	if !found || !proof.Confirm || proof.UserID != user.ID || proof.Proof != passwordProof(user.Password) {
 		return nil, errConfirmExpired
 	}
 	return func() error {
