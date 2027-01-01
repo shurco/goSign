@@ -30,6 +30,7 @@ var rights = map[authz.Action]string{
 	authz.MemberManage:       "admin owner",
 	authz.APIKeyManage:       "admin owner",
 	authz.SigningKeyManage:   "admin owner",
+	authz.ExportManage:       "admin owner key",
 	authz.OrgDelete:          "owner",
 	authz.ProfileManage:      "viewer member admin owner",
 	authz.ServerManage:       "", // only the administrator of the server
@@ -101,6 +102,21 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/stats", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/events", authz.DocumentRead, ""},
 
+	// Exports of the archive.
+	{http.MethodGet, "/v1/exports", authz.ExportManage, ""},
+	{http.MethodPost, "/v1/exports", authz.ExportManage, `{"states":["completed"]}`},
+	{http.MethodGet, "/v1/exports/{export}", authz.ExportManage, ""},
+	{http.MethodDelete, "/v1/exports/{export}", authz.ExportManage, ""},
+	// Bulk sends. A foreign template is in TestBatch_ForeignOrg404: the id is inside the form.
+	{http.MethodGet, "/v1/batches", authz.DocumentRead, ""},
+	{http.MethodPost, "/v1/batches", authz.DocumentWrite, "{csvform}"},
+	{http.MethodGet, "/v1/batches/{batch}", authz.DocumentRead, ""},
+	{http.MethodPut, "/v1/batches/{batch}/mapping", authz.DocumentWrite, "{mapping}"},
+	{http.MethodGet, "/v1/batches/{batch}/rows", authz.DocumentRead, ""},
+	{http.MethodPost, "/v1/batches/{batch}/start", authz.DocumentWrite, ""},
+	{http.MethodPost, "/v1/batches/{batch}/cancel", authz.DocumentWrite, ""},
+	{http.MethodGet, "/v1/batches/{batch}/result.csv", authz.DocumentRead, ""},
+
 	// Settings of the organization.
 	{http.MethodGet, "/v1/settings/api", authz.APIKeyManage, ""},
 	{http.MethodPost, "/v1/settings/api", authz.APIKeyManage, `{"name":"New"}`},
@@ -116,6 +132,16 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
 	{http.MethodPut, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, `{"url":"https://new.example","events":["*"]}`},
 	{http.MethodDelete, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
+	{http.MethodGet, "/v1/settings/documents", authz.OrgRead, ""},
+	{http.MethodPut, "/v1/settings/documents", authz.OrgUpdate, `{"expire_days":1,"reminder_days":[]}`},
+	{http.MethodGet, "/v1/settings/embed", authz.OrgUpdate, ""},
+	{http.MethodPut, "/v1/settings/embed", authz.OrgUpdate, `{"origins":["https://new.example"]}`},
+	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries", authz.WebhookManage, ""},
+	{http.MethodGet, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}", authz.WebhookManage, ""},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/deliveries/{delivery}/replay", authz.WebhookManage, ""},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/replay", authz.WebhookManage, `{"since":"2026-01-01T00:00:00Z"}`},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/test", authz.WebhookManage, ""},
+	{http.MethodPost, "/v1/settings/webhooks/{webhook}/rotate-secret", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/branding", authz.BrandManage, ""},
 	{http.MethodPut, "/v1/settings/branding", authz.BrandManage, `{"branding":{"logo_url":"new"}}`},
 	{http.MethodGet, "/v1/settings/email/templates", authz.MailTemplateManage, ""},
@@ -144,17 +170,23 @@ var privateRoutes = []route{
 // refusedByEnvironment is the answer of a route that the tests cannot serve: it comes after
 // every check of the request, so the request is a valid one.
 var refusedByEnvironment = map[string]string{
-	"GET /v1/documents/{document}/file":             "file_not_ready",                 // TestDocuments_File has a finished one
-	"POST /v1/documents/{document}/seal":            "file_not_ready",                 // TestSeal_OneFile has a completed one
-	"POST /v1/server/settings/email/test":           "Failed to send test email",      // no mail server
-	"POST /v1/server/settings/sms/test":             "SMS provider is not configured", // no account
-	"POST /v1/server/settings/geolocation/download": "Worker is not available",
+	// The webhook of the stand is switched off, see TestReplay_SameEventID for one that is on.
+	"POST /v1/settings/webhooks/{webhook}/deliveries/{delivery}/replay": "webhook_disabled",
+	"POST /v1/settings/webhooks/{webhook}/replay":                       "webhook_disabled",
+	"POST /v1/settings/webhooks/{webhook}/test":                         "webhook_disabled",
+	"GET /v1/documents/{document}/file":                                 "file_not_ready",                 // TestDocuments_File has a finished one
+	"POST /v1/documents/{document}/seal":                                "file_not_ready",                 // TestSeal_OneFile has a completed one
+	"POST /v1/server/settings/email/test":                               "Failed to send test email",      // no mail server
+	"POST /v1/server/settings/sms/test":                                 "SMS provider is not configured", // no account
+	"POST /v1/server/settings/geolocation/download":                     "Worker is not available",
 }
 
 // publicRoutes is every route without a sign-in, and the reason. USE is a handler that is
 // mounted on a prefix, for example a folder with files.
 var publicRoutes = map[string]string{
-	"GET /health": "monitoring has no account",
+	"GET /health":          "monitoring has no account",
+	"GET /v1/openapi.json": "the description of the API has nothing of an organization",
+	"USE /embed":           "the limit of requests of the signing page, which the web app answers",
 
 	"POST /v1/auth/signup":               "there is no account yet",
 	"POST /v1/auth/signin":               "the password is the proof",
@@ -183,6 +215,4 @@ var publicRoutes = map[string]string{
 	"GET /v1/sign/{token}/file":      "a signer has no account, the token is the proof",
 	"POST /v1/sign/{token}/files":    "a signer has no account, the token is the proof",
 	"GET /v1/sign/{token}/document":  "a signer has no account, the token is the proof",
-	"GET /embed/{slug}":              "the signing page inside a customer's site",
-	"GET /embed/{slug}/config":       "the signing page inside a customer's site",
 }

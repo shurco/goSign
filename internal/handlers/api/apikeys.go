@@ -1,12 +1,14 @@
 package api
 
 import (
+	"cmp"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -34,16 +36,20 @@ func (h *APIKeyHandler) RegisterRoutes(router fiber.Router) {
 
 // CreateRequest represents API key creation request
 type CreateRequest struct {
-	Name      string `json:"name" validate:"required"`
-	ExpiresAt *int64 `json:"expires_at,omitempty"` // Unix timestamp
+	Name string `json:"name" validate:"required"`
+	// Role is what the key may do, viewer without it. It cannot be above the role of the creator.
+	Role      authz.Role `json:"role,omitempty" validate:"omitempty,oneof=viewer member admin"`
+	ExpiresAt *int64     `json:"expires_at,omitempty"` // Unix timestamp
 }
 
 // List lists all API keys of the organization
 // @Summary List API keys
-// @Description Get all API keys of the current organization
+// @Description Get the API keys of the current organization, the newest first. next_cursor is empty at the end of the list.
 // @Tags apikeys
 // @Accept json
 // @Produce json
+// @Param limit query int false "Number of keys, at most 100" default(100)
+// @Param cursor query string false "next_cursor of the answer before"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any
 // @Failure 500 {object} map[string]any
@@ -55,7 +61,11 @@ func (h *APIKeyHandler) List(c fiber.Ctx) error {
 		return queryFailure(c, err, apiKeyNotFound, "Failed to list API keys")
 	}
 
-	return webutil.Response(c, fiber.StatusOK, "API keys retrieved successfully", keys)
+	list, err := pageOf(c, keys, func(k *models.APIKey) string { return newestFirst(k.CreatedAt, k.ID) })
+	if err != nil {
+		return err
+	}
+	return webutil.Response(c, fiber.StatusOK, "API keys retrieved successfully", list)
 }
 
 // Create creates new API key
@@ -87,8 +97,14 @@ func (h *APIKeyHandler) Create(c fiber.Ctx) error {
 		expiresAt = &t
 	}
 
+	p := authz.From(c)
+	role := cmp.Or(req.Role, authz.RoleViewer)
+	if !p.MayGiveKey(role) {
+		return fiber.NewError(fiber.StatusForbidden, "The role of a key cannot be above your own")
+	}
+
 	// Generate new API key
-	key, apiKey, err := h.service.CreateAPIKey(c.Context(), authz.From(c).OrgID, req.Name, expiresAt)
+	key, apiKey, err := h.service.CreateAPIKey(c.Context(), p.OrgID, req.Name, role, expiresAt)
 	if err != nil {
 		return queryFailure(c, err, apiKeyNotFound, "Failed to create API key")
 	}

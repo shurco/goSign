@@ -2,6 +2,7 @@
 
 import type { DocumentItem, DocumentSigner } from "@/components/documents/documents";
 import { apiGet } from "@/services/api";
+import { loadAll } from "@/services/list";
 
 export interface AttachedFile {
   file_id: string;
@@ -65,13 +66,14 @@ export interface JournalEvent {
 export interface Journal {
   /** The oldest first */
   items: JournalEvent[];
+  next_cursor: string;
   chain: { ok: boolean; broken_at: number };
 }
 
 export async function fetchDetail(id: string): Promise<{ doc: DocumentDetail; journal: Journal }> {
   const address = `/documents/${encodeURIComponent(id)}`;
-  const [doc, journal] = await Promise.all([apiGet<DocumentDetail>(address), apiGet<Journal>(`${address}/events`)]);
-  return { doc: doc.data, journal: journal.data };
+  const [doc, journal] = await Promise.all([apiGet<DocumentDetail>(address), loadAll<Journal>(`${address}/events`)]);
+  return { doc: doc.data, journal };
 }
 
 /** The document as the list knows it, for the line, the colour and the actions of a row. */

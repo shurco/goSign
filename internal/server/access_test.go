@@ -167,7 +167,7 @@ func TestBrokenText_Refused(t *testing.T) {
 	for _, path := range []string{"/health", "/embed/" + doc.Links[0].Slug} {
 		app.assert(t, auth{}, http.MethodGet, path+"?name=%ff", "", http.StatusOK, "")
 	}
-	app.assert(t, auth{}, http.MethodGet, "/missing?name=%ff", "", http.StatusNotFound, "not_found")
+	app.assert(t, auth{}, http.MethodGet, "/missing?name=%ff", "", http.StatusOK, "") // a page of the web app
 
 	// The decoder replaces broken UTF-8, also half of a pair of surrogates.
 	for _, name := range []string{"a\xff", `a\ud800`} {

@@ -24,6 +24,7 @@ const (
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
 	CodePasswordNotSet          = "password_not_set"
 	CodeWebhookURLForbidden     = "webhook_url_forbidden"
+	CodeWebhookDisabled         = "webhook_disabled"
 	CodeSMTPAuthInsecure        = "smtp_auth_insecure"
 	CodeSMTPPasswordRequired    = "smtp_password_required"
 	CodeSMTPFailed              = "smtp_failed"
@@ -60,6 +61,15 @@ const (
 	CodeCertNotYetValid         = "certificate_not_yet_valid"
 	CodeCertNotForSigning       = "certificate_not_for_signing"
 	CodeRateLimited             = "rate_limited"
+	CodeIdempotencyKeyReused    = "idempotency_key_reused"
+	CodeIdempotencyInProgress   = "idempotency_in_progress"
+	CodeExportInProgress        = "export_in_progress"
+	CodeExportLimit             = "export_limit"
+	CodeCSVInvalid              = "csv_invalid"
+	CodeCSVEncoding             = "csv_encoding"  // data.encodings has the ones to choose from
+	CodeBatchState              = "batch_state"   // data.state has the state of the bulk send
+	CodeBatchRunning            = "batch_running" // data.id and data.file_name have the one that is being sent
+	CodeBatchErased             = "batch_erased"  // the data of the rows is gone, nothing can be sent
 
 	// Refusals of an uploaded PDF.
 	CodePDFEncrypted              = "pdf_encrypted"

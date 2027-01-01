@@ -6,6 +6,7 @@
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import { apiGet } from "@/services/api";
+  import { loadAll } from "@/services/list";
   import Button from "@/ui/Button.svelte";
   import { logout } from "@/utils/auth";
 
@@ -19,7 +20,8 @@
   async function load(path: string): Promise<void> {
     answers[path] = undefined;
     try {
-      answers[path] = { data: (await apiGet(path)).data };
+      const list = Object.values(STATUSES).some((source) => source.path === path && source.list);
+      answers[path] = { data: list ? await loadAll(path) : (await apiGet(path)).data };
     } catch (error) {
       console.error(`Failed to load ${path}:`, error);
       answers[path] = null;

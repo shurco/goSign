@@ -12,6 +12,22 @@
     secretSaved: boolean;
   }
 
+  /** The form for a webhook, or for a new one */
+  export const draftOf = (webhook?: {
+    id: string;
+    url: string;
+    events: string[];
+    enabled: boolean;
+    secret_set: boolean;
+  }): WebhookDraft => ({
+    id: webhook?.id,
+    url: webhook?.url ?? "",
+    events: [...(webhook?.events ?? ["document.completed"])],
+    secret: "",
+    enabled: webhook?.enabled ?? true,
+    secretSaved: webhook?.secret_set ?? false
+  });
+
   export const eventName = (event: string): string =>
     event === "*" ? t("orgPrefs.allEvents") : t(`orgPrefs.events.${event}`);
 

@@ -207,8 +207,13 @@
     {/if}
   {/if}
 
-  {#if !empty}
-    <p class="note"><a href="/documents/activity">{t("docs.activity")}</a></p>
+  {#if !empty || currentUser.canCreate}
+    <p class="note links">
+      {#if !empty}
+        <a href="/documents/activity">{t("docs.activity")}</a>
+      {/if}
+      <a href="/documents/import">{t("batches.title")}</a>
+    </p>
   {/if}
 </div>
 
@@ -235,6 +240,11 @@
   }
   .note p {
     margin: 0 0 12px;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
   }
 
   /* Five filters are few: all of them on two rows, not some behind the edge */

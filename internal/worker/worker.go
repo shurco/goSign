@@ -12,13 +12,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/batch"
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/secrets"
 	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/gosign/internal/webhooks"
 	"github.com/shurco/gosign/internal/worker/handlers"
 	"github.com/shurco/gosign/pkg/appdir"
 	"github.com/shurco/gosign/pkg/geolocation"
@@ -34,6 +37,9 @@ const checkInterval = time.Hour
 
 // lostFilesInterval is how often the worker looks for documents that wait for a file which nobody makes.
 const lostFilesInterval = time.Minute
+
+// sweepExportsInterval is how often the worker looks for exports that are too old or that nobody builds.
+const sweepExportsInterval = time.Minute
 
 // Run starts the background worker and blocks until Ctrl+C or SIGTERM.
 func Run() error {
@@ -107,9 +113,31 @@ func Run() error {
 	fmt.Printf("├─[🔌] gRPC: %s (internal, requests from the API server)\n", cfg.WorkerGRPCAddr)
 	fmt.Printf("└─[⚙️] Maintenance tasks scheduled every %s\n", checkInterval)
 
-	sealer := newSealer(pool, pdfEngine, cfg.AppURL)
-	handlers.Register(handlers.Deps{Sealer: sealer})
+	store := files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now)
+	sealer := newSealer(pool, store, pdfEngine, cfg.AppURL)
+	exporter := export.New(pool, store, signing.New(pool, signing.Options{AppURL: cfg.AppURL}))
+	handlers.Register(handlers.Deps{Sealer: sealer, Exporter: exporter})
+	go runEvery(ctx, sweepExportsInterval, func() {
+		if err := exporter.Sweep(ctx); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to delete old exports")
+		}
+	})
 	go runEvery(ctx, lostFilesInterval, func() { sealer.MarkLost(ctx) })
+	go runEvery(ctx, checkInterval, func() {
+		if err := webhooks.Purge(ctx, pool); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to delete old webhook deliveries")
+		}
+	})
+	go runEvery(ctx, checkInterval, func() {
+		if err := queries.NewIdempotencyQueries(pool).Purge(ctx); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to delete old idempotency keys")
+		}
+	})
+	go runEvery(ctx, checkInterval, func() {
+		if err := batch.Purge(ctx, pool); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to erase the data of old bulk sends")
+		}
+	})
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.
 	jobsStopped := make(chan error, 1)
 	go func() {
@@ -130,10 +158,9 @@ func Run() error {
 	return nil
 }
 
-func newSealer(pool *pgxpool.Pool, e *engine.Engine, appURL string) *sealing.Sealer {
-	settings := queries.NewSettingQueries(pool)
-	return sealing.New(pool, files.New(pool, settings, appdir.LcFiles(), time.Now), e, sealing.NewKeys(pool, nil),
-		signing.New(pool, signing.Options{AppURL: appURL}), settings, appURL)
+func newSealer(pool *pgxpool.Pool, store *files.Store, e *engine.Engine, appURL string) *sealing.Sealer {
+	return sealing.New(pool, store, e, sealing.NewKeys(pool, nil),
+		signing.New(pool, signing.Options{AppURL: appURL}), queries.NewSettingQueries(pool), appURL)
 }
 
 // geoLite2ReloadInterval is how often each replica checks whether another

@@ -6,7 +6,7 @@
   import { t } from "@/i18n/index.svelte";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
-  import { toast } from "@/ui/toast.svelte";
+  import { copyText } from "@/utils/copy";
 
   interface Props {
     title: string;
@@ -18,16 +18,6 @@
   }
 
   let { title, text, value, done, ondone }: Props = $props();
-
-  async function copy(): Promise<void> {
-    try {
-      // There is no clipboard on a page without HTTPS
-      await navigator.clipboard.writeText(value);
-      toast(t("orgPrefs.copied"));
-    } catch {
-      toast(t("orgPrefs.copyFailed"), { keep: true });
-    }
-  }
 </script>
 
 <div class="secret" role="status">
@@ -37,7 +27,7 @@
       <p>{text}</p>
       <code>{value}</code>
       <div class="actions">
-        <Button onclick={copy}>{t("orgPrefs.copy")}</Button>
+        <Button onclick={() => copyText(value)}>{t("orgPrefs.copy")}</Button>
         <Button kind="small" onclick={ondone}>{done}</Button>
       </div>
     </div>

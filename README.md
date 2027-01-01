@@ -10,7 +10,7 @@ goSign is under development. Read this before you put real documents into it:
 
 Other limits you will meet:
 
-- The web app creates documents and shows their links and states. Drafts, deadlines, reminders and withdrawing a document work only through the [API](#documents) so far.
+- The web app sends documents with a deadline and reminders and shows their links and states. To move the deadline of a sent document you need the [API](#documents).
 - The text that signers agree to before they sign is a draft. No lawyer has checked it.
 - Templates and documents of earlier versions are not carried over, see [Documents of earlier versions](#documents-of-earlier-versions).
 - Until the worker has downloaded the Adobe trust lists, the best answer of the PDF verification for a signed file is `untrusted`.
@@ -23,7 +23,7 @@ The [roadmap](#roadmap) lists what is planned.
 
 - Organizations: every user has a personal one and can create more. Members are owners, administrators, members or viewers. Templates, documents, API keys and webhooks belong to one organization, and other organizations get 404 for them.
 - Templates: upload a PDF, place fields on the pages, copy templates, sort them into folders. Field types include signature, initials, text, number, date, checkbox, radio and select.
-- Documents: a document keeps its own copy of the template from the moment it is sent. It can have a deadline, and the sender can withdraw it.
+- Documents: a document keeps its own copy of the template from the moment it is sent. Its deadline is 30 days after it was made, and the signer whose turn it is gets a reminder 3 and 7 days after the invitation and one the day before the deadline. Owners and administrators change these defaults at `/settings/documents`, and each document can have its own. The sender can withdraw a document.
 - Signing links: one link per signer, with no account needed. Signers sign one after another or all at the same time, and the server enforces the order. If email is configured, each gets the link when it is their turn.
 - Journal: every step of a document is stored with its time, person and IP address. A chain of hashes shows changes that were made in the database, [with limits](docs/API_AUTHENTICATION.md#journal-of-a-document).
 - Conditional fields: show, hide, require or disable a field depending on other fields. The page of the signer applies the rules, and the server checks them again when somebody signs. See [docs/CONDITIONAL_FIELDS.md](docs/CONDITIONAL_FIELDS.md).
@@ -31,6 +31,8 @@ The [roadmap](#roadmap) lists what is planned.
 - Verification: anybody can upload a PDF and see whether it was changed after signing, who signed it, and whether the certificates are trusted and not revoked.
 - Dashboard with the states of the documents and recent events.
 - Webhooks of an organization, signed with HMAC-SHA256, for ten events of documents and signers. See [Webhooks](#webhooks).
+- Bulk sending: one template goes to up to 1,000 people of a CSV file, on the page `/documents/import` or [through the API](docs/API.md#bulk-sending-from-csv). One list is sent at a time, and goSign erases the data of its rows after 30 days.
+- Export of the documents and templates of an organization as one ZIP, at `/settings/exports` or [through the API](docs/API.md#export-of-the-archive).
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
@@ -47,7 +49,6 @@ cd gosign
 docker build -t ghcr.io/shurco/gosign-server:latest   -f docker/Dockerfile.server .
 docker build -t ghcr.io/shurco/gosign-worker:latest   -f docker/Dockerfile.worker .
 docker build -t ghcr.io/shurco/gosign-migrate:latest  -f docker/Dockerfile.migrate .
-docker build -t ghcr.io/shurco/gosign-frontend:latest -f docker/Dockerfile.frontend .
 ```
 
 `compose.yaml` uses these image names. After the first release, `docker compose pull` will download them from GitHub Container Registry and replace your local builds.
@@ -66,7 +67,23 @@ Start the stack:
 docker compose up -d
 ```
 
-The web app is at `http://app.localhost` and the API at `http://api.localhost`. The stack serves plain HTTP on port 80. For a public server, set `API_DOMAIN` and `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`. Then [tell goSign about the proxy](#a-proxy-in-front-of-nginx).
+The web app is at `http://app.localhost`, and the API is on the same address under `/v1`. The stack serves plain HTTP on port 80. For a public server, set `APP_DOMAIN`, put a TLS proxy in front and set `PUBLIC_SCHEME=https`. Then [tell goSign about the proxy](#a-proxy-in-front-of-nginx).
+
+`APP_DOMAIN` is a host name without a port: with a port in it, nginx answers nothing. To use another port, for example 8480, create `compose.override.yaml` (`!override` needs Docker Compose 2.24.4 or newer) and run `docker compose up -d`:
+
+```yaml
+services:
+  nginx:
+    ports: !override
+      - 8480:80
+  gosign:
+    environment:
+      GOSIGN_APP_URL: http://app.localhost:8480
+      GOSIGN_CORS_ALLOWED_ORIGINS: http://app.localhost:8480
+  worker:
+    environment:
+      GOSIGN_APP_URL: http://app.localhost:8480
+```
 
 ### A proxy in front of nginx
 
@@ -126,28 +143,9 @@ An empty password field means the saved password, in a test and when you save. T
 
 ### Webhooks
 
-A webhook gets the events that you choose, or all of them with `*`:
+A webhook gets the events that you choose: documents created, sent, completed, sealed, declined, expired and voided, and signers who opened, signed or declined. goSign signs each request as [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) describes, tries ten times over about 75 hours, and keeps a log of deliveries for 30 days. Change webhooks and read the log at `/settings/webhooks`. [docs/WEBHOOKS.md](docs/WEBHOOKS.md) has the events, the retries, the API and receivers in Go, Node and Python.
 
-- `document.created`, `document.sent`, `document.completed`, `document.declined`, `document.expired`, `document.voided`, `document.sealed`
-- `signer.opened`, `signer.signed`, `signer.declined`
-
-`document.completed` comes with the last signature. The finished PDF can be downloaded from `document.sealed` on.
-
-An event is a `POST` with a JSON body:
-
-```json
-{"id": "5f0c…:7", "type": "signer.signed", "timestamp": "2026-12-30T10:00:00Z", "data": {"document_id": "5f0c…", "signer_id": "91ab…", "status": "signed"}}
-```
-
-`status` is the new state of the signer, or of the document in an event without `signer_id`. Names, addresses and answers are not in the body: read them with [`GET /v1/documents/:id`](#documents). `id` is the id of the document and the number of the event in its journal.
-
-`X-Webhook-Signature` is the HMAC-SHA256 of the body in hex, made with the secret of the webhook. If you create a webhook without a secret, goSign makes one and shows it once. Check the signature before you read the body. `X-Webhook-Delivery` has the same `id` as the body. An event can arrive twice, so remember the ids that you have processed.
-
-Answer with a 2xx status within 10 seconds. After any other answer, or none, the worker tries again as often as for an [email](#email). Two answers end the delivery at once: a redirect, which goSign does not follow, and `410`, which also disables the webhook. After ten failed deliveries in a row the webhook is disabled too.
-
-At `/settings/webhooks` you can change a webhook and switch it off or on. An empty secret field keeps the stored secret. The API does the same with `PUT /v1/settings/webhooks/:id`: send `url`, `events`, `enabled` and, for a new secret, `secret`.
-
-A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
+A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. If it is set, the log keeps no answers of receivers, so that administrators of an organization cannot read what hosts of your internal network answer. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. Beside them a worker sends the rows of bulk sends one at a time, and builds one export at a time. More worker replicas help.
 
 ### Secrets in the database
 
@@ -191,17 +189,16 @@ Signing links that were sent before still work with a new key. The next email to
 
 PDFs that are already sealed stay valid, but three things can stop new ones. If the [time service](docs/API_AUTHENTICATION.md#time-service) has a password, no organization can seal until a server administrator enters it again with `PUT /v1/server/settings/tsa`. If the files are in S3, goSign can neither read nor store a PDF until the administrator enters the secret key of the storage again. An organization that has a signing key from before seals nothing until an owner or administrator [makes or loads a new one](docs/API_AUTHENTICATION.md#signing-keys). When all this is done, `POST /v1/documents/:id/seal` makes the PDFs that failed in the meantime.
 
-After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret.
+After that an administrator enters the SMTP password, the Twilio token, the storage key and the MaxMind key again under `/settings`. Each organization replaces the secrets of its [webhooks](#webhooks): delete the webhook and create it again, or send `PUT /v1/settings/webhooks/:id` with the secret. A new webhook does not get the events that waited. To send them, keep the old one, enter its secret and retry the dead `webhook.deliver` jobs with `POST /v1/server/jobs/:id/retry`.
 
 ### Services
 
 | Service | Image | Purpose |
 | --- | --- | --- |
-| `gosign` | `ghcr.io/shurco/gosign-server` | HTTP API |
+| `gosign` | `ghcr.io/shurco/gosign-server` | Web app and HTTP API |
 | `worker` | `ghcr.io/shurco/gosign-worker` | Finished PDFs, emails, SMS, webhooks and background maintenance |
-| `frontend` | `ghcr.io/shurco/gosign-frontend` | Web app, served by nginx |
 | `migrate` | `ghcr.io/shurco/gosign-migrate` | Applies the database migrations and exits |
-| `nginx` | `nginx:alpine` | Routes the two domains, port 80 |
+| `nginx` | `nginx:alpine` | Passes the domain to `gosign`, port 80 |
 | `postgres` | `postgres:18-alpine` | Database |
 | `redis` | `redis:7-alpine` | Refresh tokens and the counters of the request limits |
 
@@ -296,6 +293,8 @@ nginx keeps the old container addresses until it restarts, and may answer `502` 
 
 `--remove-orphans` removes the containers of services that are no longer in `compose.yaml`, such as MinIO. Their volumes stay. goSign keeps documents in its own volumes, not in MinIO.
 
+The server now serves the web app itself, on the address in `GOSIGN_APP_URL`. There is no `frontend` service any more, and `--remove-orphans` removes its container. The separate address of the API is gone too: remove `API_DOMAIN` from `.env`, and change the programs that call the API, and the redirect addresses of sign-in with Google and GitHub, to the address of the web app.
+
 The server and the worker now keep files in the volume `gosign_files`, at `/app/lc_files`, and the backup command above takes it. goSign no longer uses the volumes `gosign_lc_pages`, `gosign_lc_signed`, `gosign_lc_uploads`, `gosign_lc_tmp` and `gosign_assets` of earlier versions, and does not delete them. When you are sure that you will not go back, remove them by hand:
 
 ```bash
@@ -312,13 +311,15 @@ The copy of `.env` in the backup above was made before you added the key, so sav
 
 The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it.
 
-The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and ten failures in a row disable a webhook. [Webhooks](#webhooks) tells how to enable it again.
+The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and a webhook that fails for three days is disabled. [docs/WEBHOOKS.md](docs/WEBHOOKS.md#delivery) tells how to enable it again.
 
 If you do not use our `compose.yaml` and nginx template, change your own setup too:
 
 - Give the server and the worker the same files folder, `lc_files` next to the program. In containers that is one volume for both, writable for the user `gosign`.
 - Give each of them 1 GB of memory, see [Limits for PDF files](#limits-for-pdf-files).
 - Start the worker with the same `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_POSTGRES_URL`, `GOSIGN_APP_URL` and `GOSIGN_ALLOWED_PRIVATE_NETS` as the server.
+- Send everything on your domain to the server, which has the web app and the API. Do not add `X-Frame-Options`, `Content-Security-Policy` or `Referrer-Policy` in the proxy: the server sets them for each page.
+- If you build the server without our Dockerfile, build the web app first, see [Development](#development).
 - Set `GOSIGN_TRUSTED_PROXIES` to the address of your proxy, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx). Otherwise every signer has the address of the proxy in the signing history, and all visitors share one [request limit](docs/API_AUTHENTICATION.md#rate-limiting).
 - Keep signing links out of the access log of your proxy: whoever reads one can open the document. `docker/nginx/default.conf.template` shows how with `map` and `log_format`.
 - Let your proxy wait 300 seconds for the answer to an upload of a PDF, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx).
@@ -352,7 +353,7 @@ SELECT organization_id, url, events FROM webhook WHERE events::text LIKE '%"subm
 SQL
 ```
 
-Then delete them, start again and create them with the [new events](#webhooks). The other webhooks stay:
+Then delete them, start again and create them with the [new events](docs/WEBHOOKS.md#events). The other webhooks stay:
 
 ```bash
 docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
@@ -413,7 +414,7 @@ Programs that use the API have to change these addresses. The old ones answer 40
 | `PUT` and `DELETE /v1/submissions/:id` | `PATCH /v1/documents/:id` for a draft, `POST /v1/documents/:id/void` |
 | `POST /v1/submissions/send` | `POST /v1/documents/:id/send` |
 | `POST /v1/submissions/expire` | `POST /v1/documents/:id/void`, or `expires_at` in the draft |
-| `POST /v1/submissions/bulk` | None. Send `POST /v1/documents` for each person |
+| `POST /v1/submissions/bulk` | `POST /v1/batches` with a CSV file, then choose its columns and start it |
 | `GET /v1/submitters`, `GET /v1/submitters/:id` | `GET /v1/documents/:id/signers` |
 | `PUT /v1/submitters/:id` | `PATCH /v1/documents/:id/signers/:signer_id` |
 | `POST /v1/submitters/resend` | `POST /v1/documents/:id/remind` |
@@ -436,16 +437,16 @@ These answers changed:
 | Organizations | Have no `owner_id`. The owners are the members with the role `owner` |
 | Invitations | Have no `token`. Only the email has it |
 | API keys, webhooks | `account_id` is now `organization_id` |
-| `GET /v1/templates` | Has `items`, `total`, `limit` and `offset`. The parameters are `limit` and `offset`, no longer `page` and `page_size` |
+| `GET /v1/templates` | Has `items` and `next_cursor`. The parameters are `limit` and `cursor`, no longer `page` and `page_size` |
 | `PUT /v1/templates/:id` | No longer takes `schema`, `fields` and `submitters`. It takes the whole form in `content` with the `revision` that it was made from, and refuses a form with wrong references with 422 `fields_invalid`. `GET` no longer answers with the three old keys either |
 | `DELETE /v1/templates/:id` | Works. Documents that were made from the template still open |
-| Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx, 3xx and 410, see [Webhooks](#webhooks) |
+| Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx and 410. `X-Webhook-Signature` and `X-Webhook-Delivery` are gone: check the [Standard Webhooks headers](docs/WEBHOOKS.md#check-the-signature) |
 | `GET /v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
 | A zero byte in the query or in a JSON body, or a query that is not UTF-8 | 400 |
 
-An API key can create and send documents now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more: a repeated request creates a second object. Only `POST /v1/documents` can be repeated, with an `id` that you choose.
+An API key can create and send documents now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more. To repeat `POST /v1/documents` or `POST /v1/templates` safely, send the header `Idempotency-Key`. For 24 hours the same key with the same body, sent by the same user or API key, returns the first answer and creates nothing. `POST /v1/documents` also takes an `id` that you choose. A document from `POST /v1/documents` can be signed for 30 days if the request has no `expires_at` and the organization has not set another time at `/settings/documents`. Send `null` for no deadline.
 
 ### Back to the version before
 
@@ -584,7 +585,7 @@ bun install
 bun run dev                     # http://localhost:5173
 ```
 
-The dev server sends `/v1` and `/embed` to `http://localhost:8088`.
+The dev server sends `/v1` to `http://localhost:8088`. It serves the pages itself, without the security headers of the server.
 
 ### Test data
 
@@ -623,6 +624,15 @@ bun run test
 bun run build
 ```
 
+The server has the web app built in. For a server with it outside of Docker, copy the build before `go build`, from the root:
+
+```bash
+cp -R web/private/dist/. internal/web/dist/
+go build ./cmd/server
+```
+
+Without this step the server starts and answers the API, and its pages only say how to build the web app. For development use `bun run dev` instead.
+
 Tests that need PostgreSQL on `localhost:5453` or Redis on `127.0.0.1:6390` are skipped without them. This starts both:
 
 ```bash
@@ -655,8 +665,8 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | --- | --- | --- |
 | `GOSIGN_JWT_SECRET` | none, required | Secret for signing JWT |
 | `GOSIGN_SECRET_KEY` | none, required | Key that encrypts the secrets in the database, 32 bytes in base64. Make one with `openssl rand -base64 32`. The server and the worker need the same key and do not start with another one |
-| `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address of the API |
-| `GOSIGN_APP_URL` | none, required | Public address of the web app with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
+| `GOSIGN_HTTP_ADDR` | `0.0.0.0:8088` | Address where the server listens, for the web app and the API |
+| `GOSIGN_APP_URL` | none, required | Public address of the web app and the API with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
 | `GOSIGN_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
 | `GOSIGN_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. goSign takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own nginx, see [A proxy in front of nginx](#a-proxy-in-front-of-nginx) |
 | `GOSIGN_ALLOWED_PRIVATE_NETS` | empty | Internal addresses and subnets where webhooks may go, separated by commas, for example `10.0.5.0/24`. By default a webhook cannot go to a private or local address, so it does not reach the server itself or its network. Everyone who manages webhooks can reach what you add. The metadata services of clouds stay closed. The server and the worker need the same value, and a wrong one stops the start |
@@ -668,13 +678,13 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `GOSIGN_WORKER_GRPC_TOKEN` | value of `GOSIGN_JWT_SECRET` | Token for calls from the server to the worker |
 | `GOSIGN_DATA_DIR` | folder of the binary | Where `lc_files` and the GeoLite2 database are |
 
-`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `API_DOMAIN`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+`compose.yaml` sets most of these itself. In `.env` it reads `GOSIGN_JWT_SECRET`, `GOSIGN_SECRET_KEY`, `GOSIGN_WORKER_GRPC_TOKEN`, `GOSIGN_TRUSTED_PROXIES`, `GOSIGN_ALLOWED_PRIVATE_NETS`, `APP_DOMAIN`, `PUBLIC_SCHEME`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
 
 ## API
 
-Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
+[docs/API.md](docs/API.md) goes from an empty server to a signed PDF with `curl`. Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
 
-The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error, and the unfinished `/embed` pages.
+The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error.
 
 ### Users
 
@@ -712,7 +722,7 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `offset` give a part of `total` |
+| GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `cursor` give the next part |
 | POST | `/v1/templates` | Create a template without pages |
 | POST | `/v1/templates/from-file` | Create a template from a PDF: a multipart form with `file` and `name` |
 | POST | `/v1/templates/:id/from-file` | Set the pages of a template from the PDF in the form field `file`, or add them with `append=true` |
@@ -734,11 +744,11 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | --- | --- | --- |
 | GET | `/v1/files/:id?variant=preview` | A picture of a page, `preview` or `thumb`. It needs a sign-in in the organization of the page, or the `exp` and `sig` of a signed address |
 | GET | `/v1/documents` | List documents, the newest first. `group` is `mine` (it is your turn to sign), `others`, `draft` or `archive`, `q` searches titles and signers. `limit` (20, at most 100) and `cursor` give the next part, `counts` has the size of each group |
-| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. If you choose the `id`, a UUID, a repeated request returns the document of the first one. A `form` can have 500 pages, 500 fields and 10 signers. A field can have a name of 100 characters, 500 places, 500 options, 20 rules and 100 conditions, and a place 40 cells. A form over a limit gets `422` `fields_invalid`, a request over 4 MB gets `413` |
-| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
+| POST | `/v1/documents` | Create a draft from `template_id` or `form`. With `"send": true` it is sent at once. `expires_at` is the deadline: without it the default of the organization applies, and `null` means none. `reminder_days` are the days after the invitation for a reminder, `[]` for none. If you choose the `id`, a UUID, a repeated request returns the document of the first one. A `form` can have 500 pages, 500 fields and 10 signers. A field can have a name of 100 characters, 500 places, 500 options, 20 rules and 100 conditions, and a place 40 cells. A form over a limit gets `422` `fields_invalid`, a request over 4 MB gets `413` |
+| GET, PATCH | `/v1/documents/:id` | Read a document, or change a draft. A sent document takes only `expires_at` (in the future, or `null`), `reminder_days`, `external_id` and `metadata`. `409` `draft_changed` if somebody has changed it at the same moment. A change has the limits of `POST /v1/documents` |
 | POST | `/v1/documents/:id/send` | Send a draft. From then on a change of the template has no effect on it |
 | POST | `/v1/documents/:id/void` | Withdraw a document. Needs a `reason` once it is sent |
-| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails |
+| POST | `/v1/documents/:id/remind` | Email the link again to `signer_ids`, or to everybody whose turn it is and who gets emails. An automatic reminder is left out if the signer got an email less than a day before |
 | GET | `/v1/documents/:id/file` | Finished PDF, or `409` until everybody has signed and the worker has made it |
 | POST | `/v1/documents/:id/seal` | Let the worker make the finished PDF again after `document.seal_failed`, or end the pause before its next try |
 | GET | `/v1/documents/:id/events` | Journal of the document, and whether it still fits the document |
@@ -763,17 +773,21 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 
 ### Integrations and server
 
+Bulk sends (`/v1/batches`) and exports (`/v1/exports`) are described in [docs/API.md](docs/API.md), the delivery log of webhooks in [docs/WEBHOOKS.md](docs/WEBHOOKS.md#manage-webhooks).
+
 | Method | Path | Description |
 | --- | --- | --- |
 | GET, POST | `/v1/settings/api` | List or create API keys |
 | PATCH, DELETE | `/v1/settings/api/:id` | Enable, disable or delete an API key |
 | GET, POST | `/v1/settings/webhooks` | List or create webhooks. Only the answer to the creation has the secret |
 | GET, PUT, DELETE | `/v1/settings/webhooks/:id` | Read, change or delete a webhook. `secret_set` tells whether it has a secret |
+| GET, PUT | `/v1/settings/documents` | `expire_days` (0 for no deadline) and `reminder_days` of new documents. Owners and administrators change them |
 | GET, PUT | `/v1/settings/branding` | Name, logo and colors of the organization. The [emails to signers](docs/WHITE_LABEL.md) use some of them, the signing page does not |
 | GET | `/v1/settings/email/templates` | All emails in all languages |
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
 | PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder`, `completed`, `declined` or `expired` in one language, or go back to the built-in one |
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
+| GET, PUT | `/v1/settings/embed` | Sites that may show the [signing page in a frame](docs/EMBEDDED_SIGNING.md#allowed-sites). For owners and administrators, not for API keys |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
 | PUT | `/v1/server/settings/storage` | Choose where new files of the file store go: `local` or `s3`. Nothing is moved, and files in S3 are read with the current settings, so copy the objects before you change the bucket |
@@ -788,7 +802,7 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 | GET | `/v1/verify/documents/:id` | State of a document for the QR code on its paper: time of completion, SHA-256 of the finished file, fingerprint of the certificate. No sign-in, no names |
 | GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 
-To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
+The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.json`, without a sign-in. `go run ./scripts/openapi` writes it from the comments of the handlers. The rules for a new route are at the top of [scripts/openapi/main.go](scripts/openapi/main.go).
 
 ## Architecture
 
@@ -831,10 +845,12 @@ scripts/                 development scripts
 
 ## Documentation
 
+- [API: from a PDF to a signed document](docs/API.md)
+- [Webhooks](docs/WEBHOOKS.md)
 - [API authentication](docs/API_AUTHENTICATION.md)
 - [Conditional fields](docs/CONDITIONAL_FIELDS.md)
 - [Frontend components](docs/FRONTEND_COMPONENTS.md)
-- [OpenAPI generation](docs/SWAGGER.md)
+- [OpenAPI description](scripts/openapi/main.go)
 - [Testing](docs/TESTING.md)
 
 These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md), [white label](docs/WHITE_LABEL.md), [languages of the signing page](docs/MULTILINGUAL.md).
@@ -844,8 +860,8 @@ These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md)
 None of this works from end to end yet. Some items already have code or endpoints.
 
 - [ ] Issuing and revoking certificates (CRL)
-- [ ] Drafts, deadlines, reminders and withdrawing a document in the web app
-- [ ] Bulk sending from CSV and XLSX
+- [ ] Moving the deadline of a sent document in the web app
+- [ ] Bulk sending from XLSX
 - [ ] Two-factor authentication
 - [ ] Sign-in with Google and GitHub
 - [ ] Embedded signing with a JavaScript SDK

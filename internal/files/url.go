@@ -18,6 +18,17 @@ func (s *Store) URL(pageID, variant string) string {
 	return "/v1/files/" + pageID + "?variant=" + variant + "&exp=" + exp + "&sig=" + sign(pageID, variant, exp)
 }
 
+// archiveLife is how long the address of an archive holds: only long enough for a browser to follow it.
+const archiveLife = time.Minute
+
+// ArchiveURL is the address of the archive of an export. A browser follows it without a header and writes the
+// file to the disk as it comes. It has no variant: so it is not the address of a picture, and the middlewares
+// that read a whole answer leave it alone.
+func (s *Store) ArchiveURL(fileID string) string {
+	exp := strconv.FormatInt(s.now().Add(archiveLife).Unix(), 10)
+	return "/v1/files/" + fileID + "?exp=" + exp + "&sig=" + sign(fileID, "", exp)
+}
+
 // Address fills the addresses of the pictures of the pages in documents.
 func (s *Store) Address(documents []models.Document) {
 	for _, document := range documents {
@@ -28,7 +39,8 @@ func (s *Store) Address(documents []models.Document) {
 	}
 }
 
-// Signed checks the signature of an address of URL and tells how long the address still holds.
+// Signed checks the signature of an address of URL or ArchiveURL, the latter with an empty variant, and tells
+// how long the address still holds.
 func (s *Store) Signed(pageID, variant, exp, sig string) (left time.Duration, ok bool) {
 	until, err := strconv.ParseInt(exp, 10, 64)
 	left = time.Unix(until, 0).Sub(s.now())

@@ -1,4 +1,4 @@
-// Package handlers runs the jobs of the queue: emails, SMS, webhooks, and the deadlines and the finished
+// Package handlers runs the jobs of the queue: emails, SMS, webhooks, and the deadlines, the reminders and the finished
 // files of documents.
 //
 // Between the request and the job the world goes on. Every handler reads the current state first,
@@ -12,16 +12,19 @@ import (
 	"fmt"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/sealing"
 	"github.com/shurco/gosign/internal/sms"
+	"github.com/shurco/gosign/internal/webhooks"
 	"github.com/shurco/gosign/pkg/netguard"
 )
 
 // Deps are what the handlers cannot make for each job.
 type Deps struct {
-	Sealer *sealing.Sealer
+	Sealer   *sealing.Sealer
+	Exporter *export.Service
 }
 
 // Register tells the queue who runs these jobs. Call it after config.Load and queries.New and before
@@ -33,11 +36,17 @@ func Register(d Deps) {
 	jobs.Register(jobs.KindEmailChanged, handle(emailChanged))
 	jobs.Register(jobs.KindInvite, handle(invite))
 	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
+	jobs.Register(jobs.KindWebhookDisabled, handle(webhookDisabled))
 	jobs.Register(jobs.KindDocumentExpire, handle(documentExpire))
+	jobs.Register(jobs.KindSignerRemind, handle(signerRemind))
 	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))
 	jobs.Register(jobs.KindDocumentSeal, handle(d.Sealer.Run))
-	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhookTimeout)
-	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers)))
+	jobs.Register(jobs.KindBatchRow, handle(batchRow))
+	jobs.Register(jobs.KindExportBuild, handle(d.Exporter.Run))
+	jobs.Register(jobs.KindExportReady, handle(exportReady))
+	private := config.Data().AllowedPrivateNets
+	receivers := netguard.Client(netguard.Public.Allow(private...), webhooks.Timeout)
+	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers, len(private) > 0)))
 }
 
 // handle makes a handler for the queue. It reads the payload and tells the queue when another

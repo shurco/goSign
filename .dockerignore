@@ -4,6 +4,9 @@
 node_modules
 web/private/node_modules
 web/private/dist
+# The image builds the web app itself.
+internal/web/dist/*
+!internal/web/dist/.gitkeep
 web/private/.output
 docs
 fixtures

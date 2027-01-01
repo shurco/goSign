@@ -14,6 +14,8 @@ export type SectionState = Section & { status: Status | "failed" | undefined };
 interface Source {
   /** What to ask the server for. Not set: the profile is enough. */
   path?: string;
+  /** The answer is a list: every part of it is read */
+  list?: boolean;
   /** `data` is the `data` of the answer to `path` */
   read(data: any, user: Profile): Status;
 }
@@ -55,8 +57,30 @@ export const STATUSES: Record<string, Source> = {
     read: ({ templates }) =>
       status("ok", "ownTexts", { count: (templates ?? []).filter((template: any) => template.custom).length })
   },
-  webhooks: { path: "/settings/webhooks", read: ({ items }) => active(items) },
-  "api-keys": { path: "/settings/api", read: active },
+  documents: {
+    path: "/settings/documents",
+    read: ({ expire_days }) => ({
+      mark: "ok",
+      text: expire_days ? t("reminders.status", { count: expire_days }) : t("reminders.statusNone")
+    })
+  },
+  webhooks: { path: "/settings/webhooks", list: true, read: ({ items }) => active(items) },
+  "api-keys": { path: "/settings/api", list: true, read: ({ items }) => active(items) },
+  embed: {
+    path: "/settings/embed",
+    read: ({ origins }) =>
+      origins.length
+        ? { mark: "ok", text: t("embed.status", { count: origins.length }) }
+        : { mark: "off", text: t("embed.statusNone") }
+  },
+  exports: {
+    path: "/exports",
+    list: true,
+    read: ({ items }) => {
+      const count = items.filter((item: { state: string }) => item.state === "ready").length;
+      return count ? { mark: "ok", text: t("exports.status", { count }) } : status("off", "none");
+    }
+  },
   smtp: {
     path: SERVER,
     read: ({ email }) =>

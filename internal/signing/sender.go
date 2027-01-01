@@ -25,7 +25,7 @@ const maxPhone = 64
 const remindPause = 5 * time.Minute
 
 var (
-	errTooSoon       = webutil.NewError(fiber.StatusTooManyRequests, webutil.CodeTooSoon, "The signer was invited or reminded less than 5 minutes ago")
+	errTooSoon       = webutil.NewRetryError(remindPause, webutil.CodeTooSoon, "The signer was invited or reminded less than 5 minutes ago")
 	errSignerNoEmail = webutil.NewError(fiber.StatusConflict, webutil.CodeSignerNoEmail, "The signer gets no emails from us. Pass the link on yourself.")
 )
 

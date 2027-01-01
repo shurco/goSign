@@ -11,7 +11,10 @@ export const answers = (members = 1): Record<string, unknown> => ({
   "/members": { members: Array.from({ length: members }, (_, i) => ({ id: `m${i}` })) },
   "/settings/email/templates": { templates: [{ custom: true }, { custom: false }] },
   "/settings/webhooks": { items: [{ enabled: true }, { enabled: false }] },
-  "/settings/api": [],
+  "/settings/api": { items: [] },
+  "/settings/embed": { origins: [] },
+  "/exports": { items: [] },
+  "/settings/documents": { expire_days: 30, reminder_days: [3, 7] },
   "/server/settings": {
     email: { smtp_host: "mail.example.com", from_email: "a@example.com" },
     sms: { twilio_enabled: false },

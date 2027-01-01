@@ -182,11 +182,21 @@
         label={t("send.deadline")}
         type="date"
         min={sending.today}
-        hint={t("send.zone", { zone: zone() })}
+        hint="{t('send.zone', { zone: zone() })}. {t('reminders.noDeadlineHint')}"
         error={errorAt("date")}
         bind:value={values.date}
       />
     </div>
+    {#if mail}
+      <div data-field="reminders">
+        <Field
+          label={t("reminders.field")}
+          hint={t("reminders.fieldHint")}
+          error={errorAt("reminders")}
+          bind:value={values.reminders}
+        />
+      </div>
+    {/if}
     <Field label={t("send.message")} type="textarea" maxlength={1000} bind:value={values.message} />
     <SendActions
       {sending}

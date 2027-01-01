@@ -14,8 +14,10 @@ import (
 // APIHandlers contains all API handlers
 type APIHandlers struct {
 	Documents      *api.DocumentHandler
+	Batches        *api.BatchHandler
 	Templates      *api.TemplateHandler
 	Webhooks       *api.WebhookHandler
+	WebhookLog     *api.WebhookLogHandler
 	Settings       *api.SettingsHandler
 	Jobs           *api.JobHandler
 	APIKeys        *api.APIKeyHandler
@@ -23,6 +25,7 @@ type APIHandlers struct {
 	Stats          *api.StatsHandler
 	Events         *api.EventHandler
 	Files          *api.FileHandler
+	Exports        *api.ExportHandler
 	Organizations  *api.OrganizationHandler
 	Members        *api.MemberHandler
 	Invitations    *api.InvitationHandler
@@ -31,14 +34,15 @@ type APIHandlers struct {
 	Branding       *api.BrandingHandler
 	EmailTemplates *api.EmailTemplateHandler
 	Sign           *public.SignHandler
-	Embed          *public.EmbedHandler
+	Embed          *api.EmbedHandler
 	Verify         *public.VerifyHandler
+	Idempotency    fiber.Handler // on the routes that create something
 }
 
 // APIRoutes configures all API routes.
 // The whole HTTP API lives under the /v1 prefix so it can be served
 // on a dedicated domain (api.example.com/v1/...). Only infrastructure
-// endpoints (/health) and the /embed iframe page stay at the root.
+// endpoints (/health) and the pages of the web app stay at the root.
 func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	v1 := c.Group("/v1")
 
@@ -97,12 +101,9 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 		handlers.Sign.RegisterRoutes(v1.Group("/sign", public.KeepPrivate, signerPages))
 	}
 
-	// Embedded signing iframe (no authentication, root path:
-	// customer-facing page, not a versioned API endpoint)
-	if handlers.Embed != nil {
-		c.Use("/embed", signerPages)
-		handlers.Embed.RegisterRoutes(c)
-	}
+	// The signing page for the site of a customer is a page of the web app (internal/web). It has
+	// the limit of the signer.
+	c.Use("/embed", signerPages)
 
 	// Invitations: who has the link sees them without signing in, but must sign in to accept
 	if handlers.Invitations != nil {
@@ -133,12 +134,22 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Documents API
 	if handlers.Documents != nil {
-		handlers.Documents.RegisterRoutes(protected("/documents"))
+		handlers.Documents.RegisterRoutes(protected("/documents"), handlers.Idempotency)
+	}
+
+	// Bulk sends
+	if handlers.Batches != nil {
+		handlers.Batches.RegisterRoutes(protected("/batches"), handlers.Idempotency)
 	}
 
 	// Templates API
 	if handlers.Templates != nil {
-		handlers.Templates.RegisterRoutes(protected("/templates"))
+		handlers.Templates.RegisterRoutes(protected("/templates"), handlers.Idempotency)
+	}
+
+	// Export of the whole archive
+	if handlers.Exports != nil {
+		handlers.Exports.RegisterRoutes(protected("/exports"), handlers.Idempotency)
 	}
 
 	// Organizations of the user
@@ -172,8 +183,17 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 	if handlers.Webhooks != nil {
 		handlers.Webhooks.RegisterRoutes(settings.Group("/webhooks"))
 	}
+	if handlers.Documents != nil {
+		handlers.Documents.RegisterSettingsRoutes(settings.Group("/documents"))
+	}
+	if handlers.WebhookLog != nil {
+		handlers.WebhookLog.RegisterRoutes(settings.Group("/webhooks"))
+	}
 	if handlers.I18n != nil {
 		handlers.I18n.RegisterRoutes(settings.Group("/i18n"))
+	}
+	if handlers.Embed != nil {
+		handlers.Embed.RegisterRoutes(settings.Group("/embed"))
 	}
 	if handlers.Branding != nil {
 		handlers.Branding.RegisterRoutes(settings.Group("/branding"))

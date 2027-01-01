@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"slices"
 	"strconv"
 
@@ -96,6 +97,19 @@ func readByToken(ctx context.Context, q queries.Querier, token, locking string) 
 		return nil, nil, errNotFound
 	}
 	return doc, &doc.Signers[i], nil
+}
+
+// OrganizationOfToken returns the organization of the document that the link with this token opens,
+// empty if there is no such link.
+func (s *Service) OrganizationOfToken(ctx context.Context, token string) (string, error) {
+	var orgID string
+	err := s.pool.QueryRow(ctx, `
+		SELECT d.organization_id::text FROM signer s JOIN document d ON d.id = s.document_id WHERE s.token_hash = $1
+	`, hashToken(token)).Scan(&orgID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return orgID, err
 }
 
 // lockSigner locks the document of a signer and returns both.

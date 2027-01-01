@@ -14,10 +14,6 @@ const config: AppConfig = {
       // so no method-based bypass hacks are needed.
       "/v1": {
         target: "http://localhost:8088/"
-      },
-      // Embedded signing iframe page (backend-rendered).
-      "/embed": {
-        target: "http://localhost:8088/"
       }
     }
   },

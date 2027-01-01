@@ -305,12 +305,15 @@
       "team": "Members",
       "brand": "Brand",
       "emails": "Emails",
+      "documents": "Documents",
       "webhooks": "Webhooks",
       "api-keys": "API keys",
+      "embed": "Embedding",
       "smtp": "Mail, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Storage",
-      "geolocation": "Geolocation"
+      "geolocation": "Geolocation",
+      "exports": "Export"
     },
     "noAccess": "No access",
     "noAccessText": "Your role does not open this section.",
@@ -439,7 +442,17 @@
     "certificate_expired": "The certificate has expired.",
     "certificate_not_yet_valid": "The certificate is not valid yet.",
     "certificate_not_for_signing": "The certificate is not for signing documents.",
-    "template_changed": "The template was changed by somebody else. Reload the page and repeat your change."
+    "template_changed": "The template was changed by somebody else. Reload the page and repeat your change.",
+    "batch_running": "Another list is being sent now. Only one list is sent at a time.",
+    "batch_erased": "The data of this list has been erased, so nothing can be sent from it.",
+    "webhook_disabled": "This webhook is off. Turn it on first.",
+    "idempotency_key_reused": "This request key was already used for another request. Try again.",
+    "idempotency_in_progress": "The same request is still being processed. Wait a moment and try again.",
+    "export_in_progress": "One archive is built at a time. Wait until this one is done.",
+    "export_limit": "Three archives are ready already. Delete one, or wait until one expires.",
+    "csv_invalid": "The file could not be read. It has to be a CSV with the column names in the first row, at most 1,000 rows below it and at most 100 columns.",
+    "csv_encoding": "The file is not UTF-8. Choose its encoding.",
+    "batch_state": "This list has changed in the meantime."
   },
   "templates": {
     "title": "Templates",
@@ -571,6 +584,66 @@
     "signUpAccepted": "You are in the organization now. Sign in to open it.",
     "signUpMismatch": "The invitation is for {email} and stays open. To accept it, sign in with that address."
   },
+  "webhookLog": {
+    "journal": "Log",
+    "offGone": "goSign switched it off: the address answered 410.",
+    "offFailing": "goSign switched it off: no delivery went through.",
+    "lastDeliveries": "Last deliveries: {total}. Waiting for a retry: {waiting}. Not delivered: {failed}.",
+    "disabledTitle": "Address switched off",
+    "lastDelivery": "last delivery {when}",
+    "noDelivery": "no deliveries yet",
+    "eventCount": {
+      "one": "{count} event",
+      "other": "{count} events"
+    },
+    "test": "Send a test",
+    "rotate": "Change the secret",
+    "enable": "Switch on again",
+    "goneText": "The address answered 410. With this code a receiver asks for nothing more.",
+    "failingText": "Nothing got through in 75 hours. goSign switched the address off and wrote to the owner and the administrators.",
+    "rotateTitle": "Change the secret?",
+    "rotateText": "goSign makes a new secret and shows it once. For a day every request is signed with both: the old one and the new one.",
+    "bothSign": "Until {until} every request has two signatures: the old one and the new one.",
+    "testOk": "Test delivered: answer {code}.",
+    "testFailed": "The test did not get through: answer {code}.",
+    "testNoAnswer": "The test did not get through: there is no answer.",
+    "testWaiting": "The test is in the queue. The result will show in the log.",
+    "testNote": "The event ping is in the log.",
+    "since": "Failed since",
+    "sinceRequired": "Choose a date.",
+    "replayFailed": "Resend failed",
+    "replayed": {
+      "one": "Sending {count} delivery again",
+      "other": "Sending {count} deliveries again"
+    },
+    "nothingToReplay": "Nothing has failed since this date.",
+    "enableFirst": "To send a delivery again, switch the address on first.",
+    "logLabel": "Delivery log",
+    "when": "When",
+    "event": "Event",
+    "code": "Code",
+    "state": "State",
+    "delivered": "Delivered",
+    "queued": "In the queue",
+    "retrying": "Waiting for a retry, {tries} of {max}",
+    "failed": "Not delivered, {tries} of {max}",
+    "noAnswer": "no answer",
+    "ping": "Test",
+    "keptDays": "The log is kept for 30 days.",
+    "empty": "No deliveries yet.",
+    "more": "Show more",
+    "attempt": "Attempt",
+    "status": "Answer code",
+    "next": "Next at {time}. Up to {max} attempts in 75 hours.",
+    "answer": "Answer of the address",
+    "firstKB": "The first 1 KB is shown.",
+    "emptyAnswer": "The address answered with no text.",
+    "notKept": "goSign does not keep the answers: the server administrator has allowed webhooks into the internal network.",
+    "sent": "What was sent",
+    "replayNow": "Send again now",
+    "replayNote": "The receiver sees the same webhook-id and knows it is a repeat.",
+    "replayQueued": "Put in the queue."
+  },
   "orgPrefs": {
     "events": {
       "document": {
@@ -689,6 +762,33 @@
     "you": "You",
     "textWhite": "The text turned white: it reads on this colour.",
     "textDark": "The text stayed dark: it reads on this colour."
+  },
+  "embed": {
+    "intro": "The signing page can be shown inside your own site, but only on the addresses of this list. Every page above the frame has to be on it.",
+    "forbiddenTitle": "Embedding is not allowed",
+    "forbiddenText": "The list has no address, so no site can show the signing page.",
+    "listLabel": "Allowed addresses",
+    "field": "Site address",
+    "hint": "Scheme, host and port. https is required, only localhost works without it. A mask is only like https://*.example.com, and it does not include example.com itself. A mask also lets in any subdomain that someone else can register, so do not use it on a shared domain such as github.io.",
+    "add": "Add",
+    "removed": "Address removed",
+    "empty": "Enter an address.",
+    "tooMany": "No more than {count} addresses.",
+    "codeTitle": "Code for the site",
+    "token": "Put the token of the signer in place of TOKEN: it is at the end of their signing_url. Signers with delivery: \"link\" get such a link.",
+    "events": "Events: {events}. They carry no values of fields.",
+    "forged": "An event in the browser can be faked. Confirm a signature with a webhook or a request to the API.",
+    "status": {
+      "one": "{count} address",
+      "other": "{count} addresses"
+    },
+    "statusNone": "Not allowed",
+    "refused": {
+      "mask": "Name a definite address. A mask is only like https://*.example.com.",
+      "https": "https is required. Only localhost works without it.",
+      "path": "Remove the path: only the scheme, the host and the port are needed.",
+      "address": "This is not a site address. Start with https://."
+    }
   },
   "serverPrefs": {
     "smtp": {
@@ -1477,6 +1577,214 @@
       "noEmail": "Signer {n} has no email address: pass them the link yourself",
       "noSignature": "The document has no signature field",
       "drawnOnly": "A signature can only be drawn: it takes a finger, a mouse or a pen"
+    }
+  },
+  "apiKeys": {
+    "access": "Access",
+    "can": {
+      "viewer": "Can read documents and templates.",
+      "member": "Can also create, change and send documents and templates.",
+      "admin": "Can also change webhooks, branding and email texts."
+    }
+  },
+  "reminders": {
+    "intro": "The deadline and the reminders that a new document starts with. Documents that exist keep theirs.",
+    "field": "Remind after, days",
+    "fieldHint": "For example 3, 7. One more reminder goes out the day before the deadline. Empty: no reminders.",
+    "fieldError": "Write days from 1 to 365, at most 10, with commas between them",
+    "expireDays": "Days to sign",
+    "expireHint": "Counted from the day the document is made. 0: no deadline.",
+    "expireError": "A whole number from 0 to 365",
+    "status": {
+      "one": "{count} day to sign",
+      "other": "{count} days to sign"
+    },
+    "statusNone": "No deadline",
+    "deadlineChanged": "The deadline was changed",
+    "noDeadlineHint": "Empty: no deadline."
+  },
+  "batches": {
+    "title": "Send to a list",
+    "stepsLabel": "Step {n} of 4: {name}",
+    "steps": {
+      "file": "File",
+      "columns": "Columns",
+      "check": "Check",
+      "send": "Sending"
+    },
+    "template": "Template",
+    "chooseTemplate": "Choose a template",
+    "noTemplates": "Make a template first.",
+    "toTemplates": "To templates",
+    "noSigners": "The template has no signers or no pages. Open it in the editor.",
+    "chooseFile": "Choose a CSV or drop it here",
+    "otherFile": "Choose another file",
+    "noFile": "Choose a CSV file.",
+    "chosenFile": "Chosen file: {name}",
+    "limits": "Up to 1,000 rows and 2 MB. We find the delimiter ourselves: comma, semicolon or tab.",
+    "next": "Next",
+    "tooLarge": "The file is larger than 2 MB.",
+    "split": "Split the file and send it in parts.",
+    "notFound": "There is no such list in this organization.",
+    "encoding": {
+      "title": "The file is not UTF-8",
+      "text": "Choose the encoding in which the names read correctly.",
+      "label": "Encoding",
+      "cyrillic": "Windows-1251, Cyrillic",
+      "latin": "Windows-1252, Latin",
+      "preview": "First row: {text}",
+      "continue": "Continue"
+    },
+    "mapping": {
+      "intro": {
+        "one": "{file}, {count} row. Choose which column fills each field.",
+        "other": "{file}, {count} rows. Choose which column fills each field."
+      },
+      "column": "Column {n}",
+      "name": "name",
+      "email": "email",
+      "phone": "phone",
+      "label": "{role}: {what}",
+      "choose": "Choose a column",
+      "skip": "Leave empty",
+      "found": "Found by name.",
+      "example": "For example: {value}",
+      "unused": "Not used: {names}.",
+      "required": "Choose a column.",
+      "check": "Check",
+      "gone": "The template of this list is gone. Upload the file again with another template."
+    },
+    "check": {
+      "ready": {
+        "one": "{count} row is ready.",
+        "other": "{count} rows are ready."
+      },
+      "invalid": "With errors: {count}.",
+      "noErrors": "No errors.",
+      "noDocuments": "The check makes no documents.",
+      "nothing": "Nothing to send: every row has errors.",
+      "listLabel": "Rows with errors",
+      "row": "Row {n}",
+      "value": "{field}: {value}",
+      "empty": "empty",
+      "download": "Download the rows with errors",
+      "reupload": "Upload a corrected file",
+      "skip": "Continue without them",
+      "later": "A corrected file becomes a new list. This one stays below the upload, and its ready rows can still be sent."
+    },
+    "why": {
+      "required": "This is required.",
+      "invalid_email": "This is not an email address.",
+      "invalid_value": "The value does not fit the field.",
+      "too_long": "Too long: at most 255 characters.",
+      "too_many_cells": "The row has more cells than the file has columns.",
+      "send_failed": "The document could not be sent.",
+      "invalid": "The template does not let this document be sent. Check it in the editor."
+    },
+    "review": {
+      "file": "File",
+      "documents": "Documents",
+      "skipped": "Rows with errors that are skipped",
+      "note": "Everyone gets an email with a link of their own.",
+      "send": {
+        "one": "Send {count} document",
+        "other": "Send {count} documents"
+      }
+    },
+    "progress": {
+      "running": "Sent {sent} of {total}",
+      "keep": "You can close the page, the sending goes on.",
+      "return": "Come back by the address of this page or from the list of bulk sends.",
+      "stop": "Stop sending",
+      "stopTitle": "Stop sending?",
+      "stopText": "Already sent: {count}. Rows that are not sent yet will not go.",
+      "stopConfirm": "Stop",
+      "goOn": "Go on",
+      "done": {
+        "one": "{count} document sent",
+        "other": "{count} documents sent"
+      },
+      "stopped": "Sending stopped",
+      "stoppedText": "Sent: {sent}. Not sent: {cancelled}. Sent documents can be voided one by one.",
+      "skipped": "Rows with errors skipped: {count}.",
+      "failed": "Could not be sent: {count}.",
+      "failedList": "Rows that were not sent",
+      "download": "Download result.csv",
+      "toDocuments": "To documents"
+    },
+    "list": {
+      "title": "Earlier lists",
+      "sent": "sent {sent} of {total}",
+      "invalid": "with errors: {count}",
+      "failed": "not sent: {count}",
+      "noTemplate": "Template removed",
+      "state": {
+        "draft": "Not checked",
+        "checked": "Not sent yet",
+        "running": "Sending",
+        "done": "Sent",
+        "cancelled": "Stopped"
+      },
+      "erased": "data erased"
+    },
+    "running": {
+      "open": "Open «{file}»"
+    },
+    "erased": {
+      "ended": "30 days after the sending ended, the data of the rows was erased: names, addresses, values and errors. The counts and the documents stay.",
+      "unstarted": "This list was not sent within 30 days, so the data of its rows was erased. To send it, upload the file again.",
+      "upload": "Upload a file"
+    }
+  },
+  "exports": {
+    "intro": "All documents in one ZIP file. It stays with you also if you leave goSign.",
+    "from": "From date",
+    "to": "To date",
+    "datesHint": "By the day a document was created. An empty date is no limit.",
+    "which": "Which documents",
+    "states": {
+      "completed": "Signed by all",
+      "sent": "Sent",
+      "declined": "Declined",
+      "expired": "Expired",
+      "voided": "Voided",
+      "draft": "Draft"
+    },
+    "allDocuments": "all documents",
+    "build": "Build archive",
+    "badDate": "Enter the whole date.",
+    "endsBeforeStart": "This date is before the first one.",
+    "chooseState": "Choose at least one state of documents.",
+    "list": "Exports",
+    "none": "No exports yet.",
+    "since": "From {date}",
+    "until": "Until {date}",
+    "allTime": "All time",
+    "ready": "{documents} · {size} · download until {date}",
+    "documents": {
+      "one": "{count} document",
+      "other": "{count} documents"
+    },
+    "expired": "Expired on {date}. An archive is kept for 7 days.",
+    "failed": {
+      "storage": "Not built: the file storage does not answer.",
+      "file_damaged": "Not built: a file that belongs to the archive is missing or damaged.",
+      "failed": "Not built: something went wrong."
+    },
+    "collected": "Documents collected: {done} of {total}",
+    "waiting": "Waiting to start.",
+    "email": "We will email you when it is ready.",
+    "download": "Download",
+    "rebuild": "Build again",
+    "gone": "This archive is not there any more.",
+    "deleteTitle": "Delete the export?",
+    "deleteText": "The documents stay, and the archive can be built again.",
+    "insideTitle": "What is inside",
+    "insideText": "A document that not everybody has signed has its pages in place of signed.pdf.",
+    "check": "You can check the archive without goSign: README.txt has the commands for sha256sum and pdfsig.",
+    "status": {
+      "one": "{count} archive ready",
+      "other": "{count} archives ready"
     }
   }
 }

@@ -33,8 +33,11 @@ export function sections({ organization, server_admin }: Profile): SectionList[]
         // Hidden until the brand reaches the emails and the signing page
         { id: "brand", href: "/settings/brand", ready: false },
         ready("emails"),
+        ready("documents"),
         ready("webhooks"),
-        ready("api-keys")
+        ready("api-keys"),
+        ready("embed"),
+        ready("exports")
       ]
     });
   }

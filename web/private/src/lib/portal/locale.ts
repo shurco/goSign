@@ -1,6 +1,7 @@
 // The language of the signing page. The choice of the cabinet does not change it: only a choice made
 // on the page of this document is stronger than the language of the document.
 import { SUPPORTED_LOCALES, type Locale } from "@/i18n/index.svelte";
+import { pageStorage } from "@/utils/page-storage";
 
 const supported = (value: string | null | undefined): Locale | null => {
   const code = value?.split("-")[0] ?? "";
@@ -19,7 +20,7 @@ function choiceKey(token: string): string {
 export function pickLocale(token: string, documentLocale?: string): Locale {
   let chosen: string | null = null;
   try {
-    chosen = localStorage.getItem(choiceKey(token));
+    chosen = pageStorage()?.getItem(choiceKey(token)) ?? null;
   } catch {
     // No storage: nothing was kept
   }
@@ -28,7 +29,7 @@ export function pickLocale(token: string, documentLocale?: string): Locale {
 
 export function keepLocale(token: string, locale: Locale): void {
   try {
-    localStorage.setItem(choiceKey(token), locale);
+    pageStorage()?.setItem(choiceKey(token), locale);
   } catch {
     // No storage: the choice lasts as long as the page
   }

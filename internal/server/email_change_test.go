@@ -209,7 +209,7 @@ func TestChangeEmail_Expired(t *testing.T) {
 	assertAnswer(t, "request", app.requestEmail(t, as(t, testutil.User1, ""), "user123", "new@example.com"), http.StatusOK, "")
 	link := mail.One(t, "new@example.com").Link(t, changeLink)
 	var left time.Duration
-	err := app.pool.QueryRow(t.Context(), `SELECT expires_at - (now() AT TIME ZONE 'UTC') FROM email_verification_token WHERE new_email IS NOT NULL`).Scan(&left)
+	err := app.pool.QueryRow(t.Context(), `SELECT expires_at - now() FROM email_verification_token WHERE new_email IS NOT NULL`).Scan(&left)
 	if err != nil || left > queries.EmailChangeTTL || left < queries.EmailChangeTTL-time.Minute {
 		t.Errorf("the link works for %v, %v, want %v", left, err, queries.EmailChangeTTL)
 	}

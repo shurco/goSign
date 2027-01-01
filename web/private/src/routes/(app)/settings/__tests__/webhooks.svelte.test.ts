@@ -170,5 +170,6 @@ it("deletes a webhook as soon as the tab is hidden, and loads the list again if 
   await settle();
 
   expect(changes).toEqual([{ method: "DELETE", url: "/v1/settings/webhooks/w5", body: undefined }]);
-  expect(reads).toHaveLength(2);
+  // The list is read again. Each webhook of a list has also its deliveries read, for its line.
+  expect(reads.filter((url) => url === "/v1/settings/webhooks")).toHaveLength(2);
 });

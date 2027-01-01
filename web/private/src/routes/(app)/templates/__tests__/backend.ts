@@ -28,10 +28,10 @@ export const api = (original: object) => ({
       return { data: { user: {}, organization: { id: "o1", role: server.role }, server_admin: false } };
     }
     if (path === "/templates/folders") {
-      return { data: [...server.folders] };
+      return { data: { items: [...server.folders], next_cursor: "" } };
     }
     const items = server.templates.map((item) => ({ ...item }));
-    return { data: { items, total: items.length, limit: 100 } };
+    return { data: { items, next_cursor: "" } };
   },
   apiPost: (path: string, body?: unknown) => server.send("POST", path, body),
   apiPut: (path: string, body?: unknown) => server.send("PUT", path, body),

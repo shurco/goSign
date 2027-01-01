@@ -53,3 +53,31 @@ func TestStore_SignedAddress(t *testing.T) {
 		t.Error("an expired address is taken")
 	}
 }
+
+func TestStore_ArchiveAddress(t *testing.T) {
+	testutil.UseSecretKey(t)
+	asked := time.Date(2026, 5, 1, 10, 30, 0, 0, time.UTC)
+	now := asked
+	s := &Store{now: func() time.Time { return now }}
+
+	address, err := url.Parse(s.ArchiveURL("file-id"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := address.Query()
+	exp, sig := query.Get("exp"), query.Get("sig")
+	if left, ok := s.Signed("file-id", "", exp, sig); !ok || left != time.Minute || query.Has("variant") || address.Path != "/v1/files/file-id" {
+		t.Errorf("%s: %s, %t, want one minute and no variant", address, left, ok)
+	}
+	if _, ok := s.Signed("file-id", KindPreview, exp, sig); ok {
+		t.Error("the signature of an archive opens a picture")
+	}
+	picture, _ := url.Parse(s.URL("file-id", KindPreview))
+	if _, ok := s.Signed("file-id", "", picture.Query().Get("exp"), picture.Query().Get("sig")); ok {
+		t.Error("the signature of a picture opens an archive")
+	}
+	now = asked.Add(time.Minute)
+	if _, ok := s.Signed("file-id", "", exp, sig); ok {
+		t.Error("an expired address is taken")
+	}
+}

@@ -21,6 +21,7 @@ const (
 	BrandManage        Action = "brand.manage"
 	MailTemplateManage Action = "mail_template.manage"
 	SigningKeyManage   Action = "signing_key.manage"
+	ExportManage       Action = "export.manage"
 	ProfileManage      Action = "profile.manage" // what belongs to the person: profile, favorites, own organizations
 	ServerManage       Action = "server.manage"  // not in the policy: only Principal.ServerAdmin counts
 )
@@ -50,6 +51,7 @@ var policy = map[Action]rule{
 	WebhookManage:      {admins, true},
 	BrandManage:        {admins, true},
 	MailTemplateManage: {admins, true},
+	ExportManage:       {admins, true}, // the whole archive, with every answer
 
 	OrgUpdate:        {admins, false},
 	MemberManage:     {admins, false},
@@ -62,13 +64,26 @@ var policy = map[Action]rule{
 	ProfileManage: {everyone, false},
 }
 
-// Can reports whether the principal may do the action.
+// Can reports whether the principal may do the action. An API key may do what its role allows,
+// of the actions that are open to keys at all.
 func (p Principal) Can(action Action) bool {
 	if action == ServerManage {
 		return p.ServerAdmin
 	}
-	if p.Kind == KindAPIKey {
-		return policy[action].apiKey
+	if p.Kind == KindAPIKey && !policy[action].apiKey {
+		return false
 	}
 	return slices.Contains(policy[action].roles, p.Role)
+}
+
+// MayGiveKey reports whether the principal may make an API key with the role: a key must not do
+// more than whoever makes it.
+func (p Principal) MayGiveKey(role Role) bool {
+	key := Principal{Kind: KindAPIKey, Role: role}
+	for action := range policy {
+		if key.Can(action) && !p.Can(action) {
+			return false
+		}
+	}
+	return true
 }

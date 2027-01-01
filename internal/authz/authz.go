@@ -29,7 +29,7 @@ const (
 type Principal struct {
 	UserID      string // empty for an API key
 	OrgID       string
-	Role        Role // empty for an API key
+	Role        Role // in the organization, or the one given to an API key
 	ServerAdmin bool
 	Kind        Kind
 	KeyID       string // of an API key, empty for a person

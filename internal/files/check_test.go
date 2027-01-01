@@ -3,6 +3,7 @@ package files
 import (
 	"context"
 	"errors"
+	"io"
 	"testing"
 )
 
@@ -41,7 +42,7 @@ type lateStorage struct {
 	files     map[string]bool
 }
 
-func (s lateStorage) put(_ context.Context, key, _ string, _ []byte) error {
+func (s lateStorage) put(_ context.Context, key, _ string, _ io.Reader, _ int64) error {
 	s.files[key] = true
 	s.giveUp()
 	return s.uploadErr
@@ -49,6 +50,10 @@ func (s lateStorage) put(_ context.Context, key, _ string, _ []byte) error {
 
 func (s lateStorage) get(ctx context.Context, _ string, _ int64) ([]byte, error) {
 	return nil, ctx.Err()
+}
+
+func (s lateStorage) open(context.Context, string) (io.ReadCloser, error) {
+	return nil, errors.ErrUnsupported
 }
 
 func (s lateStorage) delete(ctx context.Context, key string) error {

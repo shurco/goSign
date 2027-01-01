@@ -12,7 +12,7 @@ Requests are rate limited, also those that need no login, see [Rate Limiting](#r
 
 ### User Registration
 
-```bash
+```http
 POST /v1/auth/signup
 Content-Type: application/json
 
@@ -47,7 +47,7 @@ The optional field `invitation_token` is the token from the link of an [invitati
 
 ### Getting a Token
 
-```bash
+```http
 POST /v1/auth/signin
 Content-Type: application/json
 
@@ -71,7 +71,7 @@ Content-Type: application/json
 
 ### Refreshing a Token
 
-```bash
+```http
 POST /v1/auth/refresh
 Content-Type: application/json
 
@@ -94,7 +94,7 @@ Content-Type: application/json
 
 ### Using a Token
 
-```bash
+```http
 Authorization: Bearer <jwt_token>
 ```
 
@@ -119,7 +119,7 @@ Tokens issued before these claims existed are refused, so everybody signs in onc
 Every token works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns tokens for the personal one.
 
 To work in another organization, any member can switch to it:
-```bash
+```http
 POST /v1/organizations/{organization_id}/switch
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -137,7 +137,7 @@ A deleted organization is closed for its members and API keys at the next reques
 
 An administrator or an owner invites a person into the current organization. Only an owner invites administrators.
 
-```bash
+```http
 POST /v1/members/invitations
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -154,7 +154,7 @@ If the answer is an error, nobody was invited: 409 `already_member` or 503 `emai
 
 This request needs no login and does not use the invitation up:
 
-```bash
+```http
 POST /v1/invitations/preview
 Content-Type: application/json
 
@@ -165,7 +165,7 @@ Content-Type: application/json
 
 It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
 
-```bash
+```http
 POST /v1/invitations/accept
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -182,13 +182,14 @@ The answer has a pair of tokens for the new organization, like the switch above,
 
 ### Creating an API Key
 
-```bash
+```http
 POST /v1/settings/api
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
   "name": "Production Integration",
+  "role": "member",         // viewer (default), member or admin
   "expires_at": 1893456000  // Unix timestamp in the future (optional)
 }
 ```
@@ -199,12 +200,14 @@ Content-Type: application/json
   "success": true,
   "message": "API key created successfully. Save this key securely - it won't be shown again.",
   "data": {
-    "key": "abc123...xyz",  // Save this value!
+    "key": "gs_live_abc123...wxyz",  // Save this value!
     "api_key": {
       "id": "uuid",
       "organization_id": "uuid",
       "name": "Production Integration",
       "enabled": true,
+      "role": "member",
+      "hint": "wxyz",
       "expires_at": "2030-01-01T00:00:00Z",
       "created_at": "2024-12-01T00:00:00Z"
     }
@@ -214,33 +217,40 @@ Content-Type: application/json
 
 ### Using an API Key
 
-```bash
-X-API-Key: abc123...xyz
+```http
+X-API-Key: gs_live_abc123...wxyz
 ```
 
-A key works in the organization it was created in. It can:
-- read and edit templates and documents
-- manage webhooks, branding and email templates
-- read the organization and its members
+A key works in the organization it was created in, with the rights of its role:
+
+| Role of the key | What it can do |
+| --- | --- |
+| `viewer` | Read templates, documents, events, counters, the organization and its members |
+| `member` | Also create, change, send and void documents and templates, and see the signing links |
+| `admin` | Also manage webhooks, branding and email templates, and export the archive |
+
+A key cannot have a role above the role of whoever makes it. Keys that were made before roles have `admin`.
 
 A key cannot manage API keys or members, change the organization or use the routes of a person (`/v1/users/me`, the list of organizations, favorites, 2FA). These answer 403.
 
 A document that a key creates has no author. The list of documents, the counters, the events and the finished PDF cover the whole organization, for keys and for members.
 
-Whoever has a signing link can sign. The answers have `links` and `slug` only for a key, a member, an administrator or an owner. A viewer gets the documents without them.
+Whoever has a signing link can sign. Only `POST /v1/documents/:id/signers/:signer_id/link` gives one, to a member, an administrator, an owner or a key with the role `member` or `admin`.
 
 ### Managing API Keys
 
 Owners and administrators of the organization manage its keys, with a JWT token.
 
 #### List Keys
-```bash
+```http
 GET /v1/settings/api
 Authorization: Bearer <jwt_token>
 ```
 
+The list has the `role` of each key and its `hint`, the last four characters, which is empty for an old key. It answers like every [list](#lists).
+
 #### Enable / Disable Key
-```bash
+```http
 PATCH /v1/settings/api/{id}
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -249,10 +259,28 @@ Content-Type: application/json
 ```
 
 #### Delete Key
-```bash
+```http
 DELETE /v1/settings/api/{id}
 Authorization: Bearer <jwt_token>
 ```
+
+## Lists
+
+A list of documents, their signers and journal, templates, folders, webhooks, events or API keys answers with a part of it:
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [],
+    "next_cursor": ""
+  }
+}
+```
+
+`limit` says how many items a part has, at most 100. Send `next_cursor` back as `cursor` to get the next part. It is empty at the end of the list. Documents, templates and events give 20, 20 and 10 items without a `limit`, the other lists 100. A cursor belongs to the list, the filters and the order that it came with.
+
+The part begins after the last item of the one before, so what is added to a list in the meantime does not move it. Templates in the default order, the last changed first, are the exception: a template that changes between two requests moves.
 
 ## Rate Limiting
 
@@ -300,16 +328,16 @@ A successful sign-in clears the failures of the first row. A password reset clea
 
 ### Usage Examples
 
+CI runs the `bash` blocks of this page after those of [API.md](API.md), which set `GOSIGN`, `ACCESS_TOKEN` and `API_KEY`.
+
 #### With JWT Token
 ```bash
-curl -H "Authorization: Bearer <token>" \
-     https://api.example.com/v1/templates
+curl -sS --fail-with-body -H "Authorization: Bearer $ACCESS_TOKEN" "$GOSIGN/v1/templates"
 ```
 
 #### With API Key
 ```bash
-curl -H "X-API-Key: abc123...xyz" \
-     https://api.example.com/v1/templates
+curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
 ```
 
 ## Security Best Practices
@@ -330,10 +358,9 @@ curl -H "X-API-Key: abc123...xyz" \
 ## Technical Details
 
 ### API Key Generation
-- Length: 32 bytes (43 characters base64)
-- Algorithm: crypto/rand
-- Storage: SHA256 hash in database
-- Format: base64 URL-safe encoding
+- Length: 32 random bytes from crypto/rand
+- Format: `gs_live_` and 43 characters of URL-safe base64. Keys made before have 44 characters and no prefix, and work as before
+- Storage: SHA256 hash in database, and the last four characters
 
 ### Rate Limiter
 - Counters are in Redis, shared by all server processes. A window starts with the first request
@@ -371,7 +398,7 @@ The role and the session version are read on every request. If the user was remo
 type Principal struct {
     UserID      string // empty for an API key
     OrgID       string
-    Role        Role   // owner, admin, member or viewer; empty for an API key
+    Role        Role   // owner, admin, member or viewer; of an API key the role of the key
     ServerAdmin bool
     Kind        Kind   // "user" | "api_key"
 }
@@ -383,7 +410,7 @@ type Principal struct {
 | Create, change and delete templates and folders. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
 | Webhooks, branding, email templates | no | no | yes | yes | yes |
-| Change the organization | no | no | yes | yes | no |
+| Change the organization and the sites that may frame its signing pages | no | no | yes | yes | no |
 | Invite, change and remove members and viewers | no | no | yes | yes | no |
 | Manage API keys | no | no | yes | yes | no |
 | Manage signing keys | no | no | yes | yes | no |
@@ -391,7 +418,7 @@ type Principal struct {
 | Delete the organization | no | no | no | yes | no |
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
-A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
+The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
 
 The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
 
@@ -404,7 +431,7 @@ The addresses and answers that changed with organizations are listed in the READ
 
 ### Forgot Password
 
-```bash
+```http
 POST /v1/auth/password/forgot
 Content-Type: application/json
 
@@ -417,7 +444,7 @@ Content-Type: application/json
 
 ### Reset Password
 
-```bash
+```http
 POST /v1/auth/password/reset
 Content-Type: application/json
 
@@ -431,7 +458,7 @@ A link works once and ends all sessions of the user. The other unused links of t
 
 ### Change the Own Password
 
-```bash
+```http
 POST /v1/users/me/password
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -448,7 +475,7 @@ An account that was made with Google or GitHub has no password. This request ans
 
 ### Change the Email Address
 
-```bash
+```http
 POST /v1/users/me/email
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -463,7 +490,7 @@ The server emails a link `/auth/change-email#token={token}` to the new address. 
 
 The address changes when the person opens the link and confirms:
 
-```bash
+```http
 POST /v1/auth/change-email
 Content-Type: application/json
 
@@ -493,7 +520,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `already_identified` | The sender has given the name and the email address of the signer |
 | `not_sent`, `already_sent` | The document is still a draft, or no longer one |
 | `completed`, `declined`, `expired`, `voided` | The document has ended this way. For `POST /v1/documents/:id/seal`, `completed` means that the finished PDF is already there |
-| `too_soon` | Reminder: the signer was invited or reminded less than 5 minutes ago |
+| `too_soon` | Reminder, status 429: the signer was invited or reminded less than 5 minutes ago |
 | `signer_no_email` | Reminder: the signer has no email address, or gets the link from the sender |
 | `draft_changed` | Sending or changing a draft: somebody else has changed it at the same moment |
 | `already_member` | Invitation of a person who is in the organization |
@@ -537,9 +564,14 @@ Every organization seals its finished documents with a key of its own. goSign ma
 | `POST /v1/settings/signing-keys/{id}/activate` | Goes back to an older key |
 | `GET /v1/settings/signing-keys/{id}/certificate` | Returns the certificate and its issuers in PEM |
 
+This makes a certificate to try with and loads it:
+
 ```bash
-curl -X POST https://api.example.com/v1/settings/signing-keys/import \
-  -H "Authorization: Bearer <jwt_token>" \
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=Acme" -keyout company.key -out company.crt
+openssl pkcs12 -export -inkey company.key -in company.crt -out company.p12 -passout pass:secret
+
+curl -sS --fail-with-body "$GOSIGN/v1/settings/signing-keys/import" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -F file=@company.p12 -F password=secret -F name="Company certificate"
 ```
 
@@ -586,7 +618,7 @@ This finds a change that somebody made in the database past goSign. It does not 
 - Whoever controls the server can calculate the whole chain again after a change.
 - The last events can be cut off without a trace if they changed no state, for example `signer.notified` or `signer.link_issued`.
 - The name, email address, IP address, place and times of a signer are not compared with the journal, which has the original ones. The title of the document is not compared with the form that was sent, which has it too.
-- The message and the deadline are in no event, so a change of them stays unknown.
+- The message and the deadline of the sending are in no event, so a change made to them in the database stays unknown. Moving the deadline through goSign adds `document.deadline_changed`.
 
 ### The Finished PDF
 
@@ -612,7 +644,7 @@ Two events follow `document.completed`:
 
 ### Verify Email
 
-```bash
+```http
 POST /v1/auth/verify-email
 Content-Type: application/json
 
@@ -637,7 +669,7 @@ The web app has no page for this yet. To move to another phone, disable 2FA and 
 
 ### Enable 2FA
 
-```bash
+```http
 POST /v1/auth/2fa/enable
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -664,7 +696,7 @@ The server keeps the secret for 10 minutes. 2FA is not on until the next step. I
 
 The first code from the authenticator app turns 2FA on. The answer has a new pair of tokens, the old ones no longer work:
 
-```bash
+```http
 POST /v1/auth/2fa/verify
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -676,7 +708,7 @@ Content-Type: application/json
 
 ### Disable 2FA
 
-```bash
+```http
 POST /v1/auth/2fa/disable
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -696,12 +728,12 @@ The answer has a new pair of tokens here too.
 ### Google OAuth
 
 1. **Initiate OAuth:**
-```bash
+```http
 GET /v1/auth/oauth/google
 ```
 
 2. **OAuth Callback:**
-```bash
+```http
 GET /v1/auth/oauth/google/callback?code=<auth-code>&state=<state>
 ```
 
@@ -710,18 +742,18 @@ The server redirects to `/auth/callback#access_token=...&refresh_token=...` in t
 ### GitHub OAuth
 
 1. **Initiate OAuth:**
-```bash
+```http
 GET /v1/auth/oauth/github
 ```
 
 2. **OAuth Callback:**
-```bash
+```http
 GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
 ```
 
 ## Sign Out
 
-```bash
+```http
 POST /v1/auth/signout
 Content-Type: application/json
 
@@ -735,7 +767,6 @@ Revokes the refresh token. The body is required, an access token is not: it may 
 ## Roadmap
 
 - [ ] IP whitelist for API keys
-- [ ] Webhook signatures with API keys
 - [ ] Audit log for API key usage
 - [ ] Dashboard with usage statistics
 - [ ] Additional OAuth providers (Microsoft, Apple)

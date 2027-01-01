@@ -57,7 +57,7 @@ type worker struct {
 	kinds    []string
 	now      func() time.Time
 
-	timeout, grace, settle, saveTimeout, savePause time.Duration
+	timeout, grace, settle, saveTimeout, savePause, renewEvery time.Duration
 }
 
 func newWorker(pool *pgxpool.Pool, handlers map[string]Handler) *worker {
@@ -71,6 +71,7 @@ func newWorker(pool *pgxpool.Pool, handlers map[string]Handler) *worker {
 		settle:      settleTime,
 		saveTimeout: saveTimeout,
 		savePause:   savePause,
+		renewEvery:  renewEvery,
 	}
 }
 
@@ -104,6 +105,11 @@ func (w *worker) run(ctx context.Context) error {
 		runner := w.runner(i)
 		wg.Go(func() { runner.runJobs(ctx, work) })
 	}
+	for _, beside := range []*worker{w.longRunner(), w.bulkRunner()} {
+		if len(beside.kinds) > 0 {
+			wg.Go(func() { beside.runJobs(ctx, work) })
+		}
+	}
 	wg.Go(func() { w.cleanUpRegularly(ctx) })
 
 	<-ctx.Done()
@@ -113,12 +119,14 @@ func (w *worker) run(ctx context.Context) error {
 	return nil
 }
 
-// runner is one of those that take jobs at the same time. Only the first ones take a slow kind.
+// runner is one of those that take jobs at the same time. Only the first ones take a slow kind, and none
+// of them a long one or a row of a bulk send, see longRunner and bulkRunner.
 func (w *worker) runner(number int) *worker {
 	runner := *w
 	runner.kinds = slices.DeleteFunc(slices.Clone(w.kinds), func(kind string) bool {
 		limit, slow := slowKinds[kind]
-		return slow && number >= limit
+		_, long := longKinds[kind]
+		return long || kind == KindBatchRow || slow && number >= limit
 	})
 	return &runner
 }
@@ -151,7 +159,7 @@ func (w *worker) runNext(work context.Context) bool {
 		return false
 	}
 
-	result := w.call(work, job)
+	result := w.call(work, &job, &leaseEnd)
 
 	err = w.save(work, job, leaseEnd, w.outcome(job, result, work.Err() != nil))
 	switch {
@@ -164,18 +172,29 @@ func (w *worker) runNext(work context.Context) bool {
 }
 
 // call runs the handler. When the time is over it waits a moment for the real result, but not
-// longer: the handler may not look at its context.
-func (w *worker) call(work context.Context, job Job) error {
-	ctx, cancel := context.WithTimeout(work, w.timeout)
+// longer: the handler may not look at its context. The lease of a long kind is renewed meanwhile.
+func (w *worker) call(work context.Context, job *Job, leaseEnd *time.Time) error {
+	timeout, renew := w.timeout, (<-chan time.Time)(nil)
+	if long, ok := longKinds[job.Kind]; ok {
+		ticker := time.NewTicker(w.renewEvery)
+		defer ticker.Stop()
+		timeout, renew = long, ticker.C
+	}
+	ctx, cancel := context.WithTimeout(work, timeout)
 	defer cancel()
 
 	result := make(chan error, 1)
-	go func() { result <- callHandler(ctx, w.handlers[job.Kind], job) }()
+	go func(job Job) { result <- callHandler(ctx, w.handlers[job.Kind], job) }(*job)
 
-	select {
-	case err := <-result:
-		return err
-	case <-ctx.Done():
+	for waiting := true; waiting; {
+		select {
+		case err := <-result:
+			return err
+		case <-renew:
+			w.renew(work, job, leaseEnd, cancel)
+		case <-ctx.Done():
+			waiting = false
+		}
 	}
 	select {
 	case err := <-result:

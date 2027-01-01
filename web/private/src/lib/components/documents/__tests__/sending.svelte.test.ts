@@ -19,6 +19,7 @@ const source: Source = {
   message: "",
   locale: "",
   date: "",
+  reminders: "",
   mode: "sequential",
   people: [{ role_id: "r1", name: "Mira", email: "mira@example.test", phone: "" }],
   unsaved: false

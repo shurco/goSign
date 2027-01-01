@@ -1,5 +1,4 @@
 // The pictures of the pages. They are not part of the form: undo never takes them away.
-import { fileUrl } from "@/services/api-base";
 import type { PageDocument, PagePicture } from "./api";
 
 /** An address holds for an hour or two, so an expired one is asked for again, but not in a loop. */
@@ -22,8 +21,7 @@ export function createFiles(initial: PageDocument[], reload: () => Promise<PageD
 
   return {
     picture(fileId: string): PagePicture | undefined {
-      const picture = byId[fileId];
-      return picture && { ...picture, url: fileUrl(picture.url), thumb_url: fileUrl(picture.thumb_url) };
+      return byId[fileId];
     },
     /** Height of a page over its width. A page without a picture is A4. */
     ratio(fileId: string): number {

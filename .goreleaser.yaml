@@ -2,6 +2,8 @@ before:
   hooks:
     - go mod tidy
     - go mod download
+    # The server has the web app built in.
+    - sh -c "cd web/private && bun install --frozen-lockfile && bun run build && cp -R dist/. ../../internal/web/dist/"
 
 builds:
   - id: server

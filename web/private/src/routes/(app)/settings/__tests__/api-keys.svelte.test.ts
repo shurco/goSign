@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flush, hold } from "@/ui/toast.svelte";
 import ApiKeys from "../api-keys/+page.svelte";
@@ -14,7 +14,7 @@ vi.mock("@/utils/auth", async (original) => ({
 let page: ReturnType<typeof mount>;
 
 async function open(...keys: object[]): Promise<void> {
-  server.answer = () => json({ data: keys });
+  server.answer = () => json({ data: { items: keys, next_cursor: "" } });
   page = mount(ApiKeys, { target: document.body });
   await settle();
 }
@@ -35,14 +35,19 @@ it("keeps a new key on the screen after the list is loaded again", async () => {
   await type("name", "CI");
   await type("expires", "2099-01-31");
   server.answer = ({ method }) =>
-    json({ data: method === "POST" ? { key: "gs_secret" } : [{ id: "k1", name: "CI", enabled: true }] });
+    json({
+      data:
+        method === "POST"
+          ? { key: "gs_secret" }
+          : { items: [{ id: "k1", name: "CI", enabled: true, role: "viewer", hint: "" }] }
+    });
   await submit();
 
   expect(changes).toEqual([
     {
       method: "POST",
       url: "/v1/settings/api",
-      body: { name: "CI", expires_at: new Date(2099, 0, 31, 23, 59, 59).getTime() / 1000 }
+      body: { name: "CI", role: "viewer", expires_at: new Date(2099, 0, 31, 23, 59, 59).getTime() / 1000 }
     }
   ]);
   expect(reads).toHaveLength(2);
@@ -60,7 +65,36 @@ it("creates a key without an end", async () => {
   await type("name", "CI");
   await submit();
 
-  expect(changes[0].body).toEqual({ name: "CI" });
+  expect(changes[0].body).toEqual({ name: "CI", role: "viewer" });
+});
+
+it("creates a key with the chosen access", async () => {
+  await open();
+  await click("Create API Key");
+  await type("name", "Report");
+  document.querySelector<HTMLInputElement>('input[type="radio"][value="member"]')!.click();
+  flushSync();
+  expect(document.body.textContent).toContain("Can also create, change and send documents and templates.");
+  await submit();
+
+  expect(changes[0].body).toEqual({ name: "Report", role: "member" });
+});
+
+it("shows the access and the end of a key, on every part of the list", async () => {
+  server.answer = ({ url }) =>
+    json({
+      data: url.includes("cursor=")
+        ? { items: [{ id: "k6", name: "Old", enabled: true, role: "admin", hint: "" }], next_cursor: "" }
+        : { items: [{ id: "k5", name: "New", enabled: true, role: "viewer", hint: "a1B2" }], next_cursor: "more" }
+    });
+  page = mount(ApiKeys, { target: document.body });
+  await settle();
+
+  expect(reads).toEqual(["/v1/settings/api", "/v1/settings/api?cursor=more"]);
+  expect(document.body.textContent).toContain("gs_live_…a1B2");
+  expect(document.body.textContent).toContain("Viewer");
+  expect(document.body.textContent).toContain("Admin");
+  expect(document.body.textContent).toContain("Old");
 });
 
 it("does not take a day in the past", async () => {
@@ -114,7 +148,7 @@ it("switches a key off and deletes it", async () => {
 it("deletes a key as soon as the tab is hidden, and loads the list again if refused", async () => {
   await open({ id: "k4", name: "Gone", enabled: true });
   server.answer = ({ method }) =>
-    method === "DELETE" ? json({ message: "gone", code: "not_found" }, 404) : json({ data: [] });
+    method === "DELETE" ? json({ message: "gone", code: "not_found" }, 404) : json({ data: { items: [] } });
   await click("Delete");
 
   hold("hidden", true);

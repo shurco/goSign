@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+      - uses: oven-sh/setup-bun@v2
       - uses: crazy-max/ghaction-upx@v4
         with:
           install-only: true

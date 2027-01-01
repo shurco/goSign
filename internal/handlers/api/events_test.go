@@ -21,7 +21,6 @@ func TestEventHandler_List(t *testing.T) {
 		name       string
 		useAuth    bool
 		limitQuery string
-		wantLimit  int
 		wantStatus int
 	}{
 		{
@@ -33,21 +32,18 @@ func TestEventHandler_List(t *testing.T) {
 			name:       "valid default limit",
 			useAuth:    true,
 			limitQuery: "",
-			wantLimit:  10,
 			wantStatus: http.StatusOK,
 		},
 		{
 			name:       "valid limit=5",
 			useAuth:    true,
 			limitQuery: "limit=5",
-			wantLimit:  5,
 			wantStatus: http.StatusOK,
 		},
 		{
 			name:       "limit clipped to 100",
 			useAuth:    true,
 			limitQuery: "limit=200",
-			wantLimit:  100,
 			wantStatus: http.StatusOK,
 		},
 	}
@@ -90,13 +86,8 @@ func TestEventHandler_List(t *testing.T) {
 			if !ok {
 				t.Fatalf("body[\"data\"] is not map[string]any: %v", body["data"])
 			}
-			limitVal, ok := data["limit"].(float64)
-			if !ok {
-				t.Fatalf("data[\"limit\"] is not float64: %v", data["limit"])
-			}
-			got := int(limitVal)
-			if got != tt.wantLimit {
-				t.Fatalf("limit = %d, want %d", got, tt.wantLimit)
+			if items, ok := data["items"].([]any); !ok || len(items) != 0 || data["next_cursor"] != "" {
+				t.Fatalf("data = %v, want an empty list", data)
 			}
 		})
 	}

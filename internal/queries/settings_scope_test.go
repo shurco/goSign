@@ -30,10 +30,16 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 		t.Error("the model chose the organization, want the parameter")
 	}
 
+	delivery, err := webhooks.AddDelivery(t.Context(), owner, hook.ID, "doc:1", "document.sent", "{}")
+	if err != nil {
+		t.Fatalf("add delivery: %v", err)
+	}
+
 	snapshot := func() (data string) {
 		t.Helper()
 		err := pool.QueryRow(t.Context(), `
-			SELECT concat_ws(E'\n', (SELECT string_agg(w::text, E'\n') FROM webhook w), (SELECT string_agg(k::text, E'\n') FROM api_key k))
+			SELECT concat_ws(E'\n', (SELECT string_agg(w::text, E'\n') FROM webhook w), (SELECT string_agg(k::text, E'\n') FROM api_key k),
+				(SELECT string_agg(d::text, E'\n') FROM webhook_delivery d))
 		`).Scan(&data)
 		if err != nil {
 			t.Fatalf("read data: %v", err)
@@ -48,7 +54,24 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 		"UpdateWebhook": func() error {
 			return webhooks.UpdateWebhook(t.Context(), foreign, &models.Webhook{ID: hook.ID, URL: "https://stolen.example"})
 		},
-		"DeleteWebhook":  func() error { return webhooks.DeleteWebhook(t.Context(), foreign, hook.ID) },
+		"DeleteWebhook": func() error { return webhooks.DeleteWebhook(t.Context(), foreign, hook.ID) },
+		"AddDelivery": func() error {
+			_, err := webhooks.AddDelivery(t.Context(), foreign, hook.ID, "doc:2", "document.sent", "{}")
+			return err
+		},
+		"GetDelivery": func() error { _, err := webhooks.GetDelivery(t.Context(), foreign, delivery); return err },
+		"SaveAttempt": func() error {
+			return webhooks.SaveAttempt(t.Context(), foreign, &models.WebhookDelivery{ID: delivery, State: models.DeliveryFailed, Tries: 1})
+		},
+		"ResetDelivery": func() error { return webhooks.ResetDelivery(t.Context(), foreign, hook.ID, delivery) },
+		"LogAttempt": func() error {
+			return webhooks.LogAttempt(t.Context(), foreign, &models.WebhookDelivery{ID: delivery})
+		},
+		"RotateSecret": func() error {
+			_, _, err := webhooks.RotateSecret(t.Context(), foreign, hook.ID, "stolen")
+			return err
+		},
+		"WebhookAdmin":   func() error { _, err := webhooks.WebhookAdmin(t.Context(), foreign, testutil.User1.ID); return err },
 		"UpdateLastUsed": func() error { return keys.UpdateLastUsed(t.Context(), foreign, key.ID, time.Now()) },
 		"SetEnabled":     func() error { return keys.SetEnabled(t.Context(), foreign, key.ID, false) },
 		"Delete":         func() error { return keys.Delete(t.Context(), foreign, key.ID) },
@@ -57,8 +80,16 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 			t.Errorf("%s: %v, want no rows", name, err)
 		}
 	}
+	first, _ := ParseCursor("")
+	listed, _, err := webhooks.ListDeliveries(t.Context(), foreign, hook.ID, first, 10)
+	reset, resetErr := webhooks.ResetFailed(t.Context(), foreign, hook.ID, time.Time{})
+	if err := errors.Join(err, resetErr); err != nil || len(listed)+len(reset) != 0 {
+		t.Errorf("log of a foreign webhook: %d listed, %d reset, %v, want nothing", len(listed), len(reset), err)
+	}
 	// A delivery records its result only in a webhook of the organization of the event.
-	if err := errors.Join(webhooks.MarkTriggered(t.Context(), foreign, hook.ID), webhooks.MarkFailed(t.Context(), foreign, hook.ID, 1)); err != nil {
+	_, disabled := webhooks.DisableFailing(t.Context(), foreign, hook.ID, time.Now().Add(time.Hour))
+	if err := errors.Join(webhooks.MarkTriggered(t.Context(), foreign, hook.ID), webhooks.MarkFailed(t.Context(), foreign, hook.ID),
+		webhooks.DisableGone(t.Context(), foreign, hook.ID, time.Now().Add(time.Hour)), disabled); err != nil {
 		t.Errorf("mark: %v", err)
 	}
 	if snapshot() != before {
@@ -93,26 +124,37 @@ func TestWebhook_MarkOwn(t *testing.T) {
 	}
 
 	enable := func() error { hook.Enabled = true; return q.UpdateWebhook(t.Context(), org, hook) }
+	gone := func(since time.Duration) func() error {
+		return func() error { return q.DisableGone(t.Context(), org, hook.ID, time.Now().Add(since)) }
+	}
+	// failing tries to switch the webhook off as one that nothing has reached for the time.
+	failing := func(since time.Duration) func() error {
+		return func() error { _, err := q.DisableFailing(t.Context(), org, hook.ID, time.Now().Add(since)); return err }
+	}
+	fail := func() error { return q.MarkFailed(t.Context(), org, hook.ID) }
 	for _, step := range []struct {
 		name     string
 		mark     func() error
 		failures int
 		enabled  bool
+		reason   string
 	}{
-		{"first failure", func() error { return q.MarkFailed(t.Context(), org, hook.ID, 2) }, 1, true},
-		{"success", func() error { return q.MarkTriggered(t.Context(), org, hook.ID) }, 0, true},
-		{"failure again", func() error { return q.MarkFailed(t.Context(), org, hook.ID, 2) }, 1, true},
-		{"too many failures", func() error { return q.MarkFailed(t.Context(), org, hook.ID, 2) }, 2, false},
-		{"enabled again", enable, 0, true}, // else the next failure would disable it
-		{"failure after that", func() error { return q.MarkFailed(t.Context(), org, hook.ID, 2) }, 1, true},
-		{"a change of an enabled one", enable, 1, true},
+		{"first failure", fail, 1, true, ""},
+		{"success", func() error { return q.MarkTriggered(t.Context(), org, hook.ID) }, 0, true, ""},
+		{"failure again", fail, 1, true, ""},
+		{"reached within the window", failing(-time.Hour), 1, true, ""},
+		{"nothing reached it", failing(time.Hour), 1, false, "failing"},
+		{"enabled again", enable, 0, true, ""},
+		{"changed within the window", failing(-time.Hour), 0, true, ""},
+		{"gone after a change", gone(-time.Hour), 0, true, ""},
+		{"gone", gone(time.Hour), 0, false, "gone"},
 	} {
 		if err := step.mark(); err != nil {
 			t.Fatalf("%s: %v", step.name, err)
 		}
 		got, err := q.GetWebhook(t.Context(), org, hook.ID)
-		if err != nil || got.FailureCount != step.failures || got.Enabled != step.enabled {
-			t.Errorf("%s: %+v, %v, want %d failures, enabled = %t", step.name, got, err, step.failures, step.enabled)
+		if err != nil || got.FailureCount != step.failures || got.Enabled != step.enabled || got.DisabledReason != step.reason {
+			t.Errorf("%s: %+v, %v, want %d failures, enabled = %t, reason %q", step.name, got, err, step.failures, step.enabled, step.reason)
 		}
 	}
 }

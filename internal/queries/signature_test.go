@@ -22,7 +22,7 @@ var noOrganization = map[string][]string{
 	"jobs belong to the server and run for all organizations": {
 		"JobQueries.AddJob", "JobQueries.ClaimJob", "JobQueries.FinishJob", "JobQueries.RetryJob", "JobQueries.KillJob",
 		"JobQueries.ReturnJob", "JobQueries.KillLostJobs", "JobQueries.DeleteFinishedJobs", "JobQueries.OverdueKindsExcept", "JobQueries.OldestOverdue",
-		"JobQueries.ListJobs", "JobQueries.ReviveJob",
+		"JobQueries.ListJobs", "JobQueries.ReviveJob", "JobQueries.RenewJob",
 	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
@@ -38,9 +38,13 @@ var noOrganization = map[string][]string{
 	"finds the organization of a user": {
 		"UserQueries.ResolveSession",
 	},
-	"makes the organization":                           {"OrganizationQueries.CreateOrganization"},
-	"the hash of the key gives the organization":       {"APIKeyRepository.GetByKeyHash"},
-	"the signature of the address is the proof":        {"FileQueries.PublicPicture"},
+	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
+	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},
+	"the signature of the address is the proof":  {"FileQueries.PublicPicture", "ExportQueries.Owner"},
+	"a purge runs for all organizations": {
+		"BatchQueries.Erase", "BatchQueries.FailLost", "ExportQueries.Expired", "ExportQueries.FailStale", "IdempotencyQueries.Purge",
+		"WebhookQueries.DeleteDeliveriesBefore", "WebhookQueries.ForgetOldSecrets",
+	},
 	"a certificate of any organization of this server": {"SigningKeyQueries.HasGenerated"},
 	"the id of the document is on its paper":           {"DocumentQueries.FinishedFile"},
 	"who has the finished file reads more in it":       {"DocumentQueries.BySHA256"},
