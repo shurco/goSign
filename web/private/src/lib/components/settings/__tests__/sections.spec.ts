@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sections, shownSections } from "../sections";
+import { sections } from "../sections";
 import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const user = (role: string, server_admin = false) => ({
@@ -30,13 +30,6 @@ describe("sections", () => {
   it("adds the server for its administrator, whatever the role", () => {
     expect(ids("member", true)).toEqual([account, server]);
     expect(ids("owner", true)).toEqual([account, org, server]);
-  });
-
-  it("leaves out a section that is not ready", () => {
-    const shown = shownSections(user("owner")).flatMap((group) => group.items.map((item) => item.id));
-
-    expect(shown).not.toContain("brand");
-    expect(shown).toContain("emails");
   });
 
   it("leads to the members of the current organization", () => {

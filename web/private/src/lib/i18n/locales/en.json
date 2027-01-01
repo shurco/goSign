@@ -1817,5 +1817,8 @@
     "replyLine": "Reply to: {address}",
     "emailText": "Please sign the document.",
     "emailFooter": "This email was sent by {name}"
+  },
+  "brandMark": {
+    "via": "Signed via goSign"
   }
 }

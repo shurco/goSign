@@ -36,6 +36,9 @@ const (
 	textEventNumber = "Event number"
 	textEventHash   = "Hash of the event"
 	textVerify      = "Check it here"
+
+	// Community keeps this line, there is no setting for it.
+	textVia = "Signed via goSign"
 )
 
 var eventTexts = map[string]string{

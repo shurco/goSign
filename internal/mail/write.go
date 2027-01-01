@@ -6,11 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"html/template"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/shurco/gosign/internal/brand"
+	filestore "github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/logging"
@@ -21,22 +26,40 @@ func permanent(err error) *Error {
 	return &Error{Stage: StageTemplate, Answer: err.Error(), Permanent: true, err: err}
 }
 
-// write makes the subject and the body of an email.
-func write(ctx context.Context, name, locale string, vars Vars) (subject, html string, err error) {
+// write makes an email: its subject, body, logo and reply address, and the name that it comes
+// from, which is empty for an email that no organization sends.
+func write(ctx context.Context, name, locale string, vars Vars) (m Message, from string, err error) {
 	if name == nameBase || !slices.Contains(Names, name) {
-		return "", "", permanent(fmt.Errorf("there is no email %q", name))
+		return m, "", permanent(fmt.Errorf("there is no email %q", name))
 	}
 	values, err := valuesFor(name, vars.Data)
 	if err != nil {
-		return "", "", permanent(err)
+		return m, "", permanent(err)
 	}
 
-	if Editable(name) {
-		return writeOwn(ctx, name, locale, vars.OrgID, values)
+	if !Editable(name) {
+		values["Branding"] = brandValues(brand.Brand{}, nil)
+		locale = cmp.Or(Locale(locale), "en")
+		m.Subject, m.HTML, err = finish(BuiltIn(nameBase, locale).Content, BuiltIn(name, locale), values)
+		return m, "", err
 	}
-	values["Branding"] = brandValues(queries.StoredBrand{})
-	locale = cmp.Or(Locale(locale), "en")
-	return finish(BuiltIn(nameBase, locale).Content, BuiltIn(name, locale), values)
+	sender, err := readSender(ctx, vars.OrgID, name)
+	if err != nil {
+		return m, "", err
+	}
+	logo := sender.logo(ctx, vars.Files)
+	values["Branding"] = brandValues(sender.brand, logo)
+	if values["SenderName"] == "" {
+		values["SenderName"] = sender.org.Name
+	}
+	m.Subject, m.HTML, err = writeOwn(sender, name, locale, values)
+	// A frame of the organization may leave the logo out. A picture that nothing shows would be an
+	// attachment.
+	if logo != nil && strings.Contains(m.HTML, "cid:"+logoID) {
+		m.Logo = logo
+	}
+	m.ReplyTo = cmp.Or(sender.brand.ReplyTo, vars.ReplyTo)
+	return m, cmp.Or(sender.brand.SenderName, sender.brand.Name), err
 }
 
 // finish renders texts that have no replacement.
@@ -86,21 +109,48 @@ func valuesFor(name string, data map[string]any) (map[string]any, error) {
 	return values, nil
 }
 
+// The largest logo in an email, in CSS pixels.
+const logoWidth, logoHeight = 300, 60
+
 // brandValues gives the frame of an email the brand of the organization. An email without one looks like goSign.
-func brandValues(brand queries.StoredBrand) map[string]any {
-	return map[string]any{
-		"CompanyName":     cmp.Or(brand.Name, "goSign"),
-		"PrimaryColor":    cmp.Or(brand.Color, "#4F46E5"),
-		"LogoURL":         "",
-		"EmailFooterText": brand.EmailFooter,
+func brandValues(b brand.Brand, logo *brand.Picture) map[string]any {
+	values := map[string]any{
+		"CompanyName":     cmp.Or(b.Name, "goSign"),
+		"PrimaryColor":    cmp.Or(b.Color, "#160a06"),
+		"TextColor":       cmp.Or(b.TextColor, "#ffffff"),
+		"LogoURL":         template.URL(""),
+		"LogoWidth":       "",
+		"EmailFooterText": b.Footer,
 	}
+	if logo != nil && logo.Width > 0 && logo.Height > 0 {
+		// html/template knows no "cid:" and would take the address away.
+		values["LogoURL"] = template.URL("cid:" + logoID)
+		// Outlook takes the size from the tag, not from the style.
+		scale := min(1, float64(logoWidth)/float64(logo.Width), float64(logoHeight)/float64(logo.Height))
+		values["LogoWidth"] = strconv.Itoa(max(1, int(math.Round(scale*float64(logo.Width)))))
+	}
+	return values
 }
 
 // sender is the organization of an email and what it has written itself.
 type sender struct {
 	org       *models.Organization
-	brand     queries.StoredBrand
+	brand     brand.Brand
 	templates []models.EmailTemplate
+}
+
+// logo reads the logo of the brand, nil if there is none to show. An email without the picture is
+// better than no email.
+func (s sender) logo(ctx context.Context, store *filestore.Store) *brand.Picture {
+	if store == nil || s.brand.LogoFileID == "" {
+		return nil
+	}
+	data, file, err := store.Open(ctx, s.org.ID, s.brand.LogoFileID)
+	if err != nil {
+		logging.Log.Warn().Err(err).Str("organization_id", s.org.ID).Msg("Failed to read the logo, the email goes without it")
+		return nil
+	}
+	return &brand.Picture{Data: data, MIME: file.MIME, Width: int(file.Width), Height: int(file.Height)}
 }
 
 func readSender(ctx context.Context, orgID, name string) (s sender, err error) {
@@ -114,7 +164,7 @@ func readSender(ctx context.Context, orgID, name string) (s sender, err error) {
 	if err != nil {
 		return s, fmt.Errorf("mail: read the organization: %w", err)
 	}
-	if s.brand, err = queries.DB.GetBrand(ctx, orgID); err != nil {
+	if s.brand, err = brand.For(ctx, orgID); err != nil {
 		return s, fmt.Errorf("mail: %w", err)
 	}
 	if s.templates, err = queries.DB.GetEmailTemplates(ctx, orgID, []string{nameBase, name}, Locales); err != nil {
@@ -144,17 +194,9 @@ func (s sender) works(name, language string, err error) bool {
 // writeOwn writes an email that the organization may have replaced. It looks for the text of the
 // organization in the language of the recipient, the file in this language, the text of the
 // organization in its own language, the English file. The frame has the language of the text. A
-// text of the organization that does not work is skipped: the email is more important.
-func writeOwn(ctx context.Context, name, locale, orgID string, values map[string]any) (subject, html string, err error) {
-	from, err := readSender(ctx, orgID, name)
-	if err != nil {
-		return "", "", err
-	}
-	values["Branding"] = brandValues(from.brand)
-	if values["SenderName"] == "" {
-		values["SenderName"] = from.org.Name
-	}
-
+// text of the organization that does not work is skipped: the email is more important. The line
+// "Signed via goSign" is not part of the frame: no organization can leave it out.
+func writeOwn(from sender, name, locale string, values map[string]any) (subject, html string, err error) {
 	language := Locale(cmp.Or(locale, from.org.Locale))
 	ifMissing := language
 	if language == "" {
@@ -173,8 +215,18 @@ func writeOwn(ctx context.Context, name, locale, orgID string, values map[string
 	if frame, ok := from.template(nameBase, language); ok {
 		subject, html, err := renderOwn(name, frame.Content, text, values)
 		if from.works(nameBase, language, err) {
-			return subject, html, nil
+			return subject, signed(html, language), nil
 		}
 	}
-	return finish(BuiltIn(nameBase, language).Content, text, values)
+	subject, html, err = finish(BuiltIn(nameBase, language).Content, text, values)
+	return subject, signed(html, language), err
+}
+
+// signed puts the line of goSign at the end of the page.
+func signed(page, language string) string {
+	line := BuiltIn(nameSignature, language).Content
+	if at := strings.LastIndex(page, "</body>"); at >= 0 {
+		return page[:at] + line + "\n" + page[at:]
+	}
+	return page + line
 }

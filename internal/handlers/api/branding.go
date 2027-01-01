@@ -163,7 +163,16 @@ func (h *BrandingHandler) deleteLogoFile(ctx context.Context, orgID, id string) 
 	if id == "" {
 		return
 	}
-	if err := h.files.Delete(context.WithoutCancel(ctx), orgID, id); err != nil {
+	ctx = context.WithoutCancel(ctx)
+	// ponytail: a file that is kept here stays after the document has its own, add a sweep if they pile up
+	awaited, err := h.brandQueries.LogoAwaited(ctx, orgID, id)
+	if awaited {
+		return
+	}
+	if err == nil {
+		err = h.files.Delete(ctx, orgID, id)
+	}
+	if err != nil {
 		log.Warn().Err(err).Str("organization_id", orgID).Str("file_id", id).Msg("Failed to delete the old logo")
 	}
 }

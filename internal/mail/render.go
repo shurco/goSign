@@ -30,7 +30,7 @@ var errTooLarge = errors.New("the email is larger than 256 KB")
 var (
 	documentVariables = []string{"RecipientName", "DocumentName", "SigningLink", "ExpiresAt", "SenderName", "CustomMessage", "SignerName", "Reason"}
 	signInVariables   = []string{"DocumentName", "Link", "OrganizationName", "NewEmail"} // the frame needs the first one
-	brandVariables    = []string{"CompanyName", "PrimaryColor", "LogoURL", "EmailFooterText"}
+	brandVariables    = []string{"CompanyName", "PrimaryColor", "TextColor", "LogoURL", "LogoWidth", "EmailFooterText"}
 )
 
 func variables(name string) []string {

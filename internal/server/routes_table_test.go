@@ -226,4 +226,5 @@ var publicRoutes = map[string]string{
 	"GET /v1/sign/{token}/file":      "a signer has no account, the token is the proof",
 	"POST /v1/sign/{token}/files":    "a signer has no account, the token is the proof",
 	"GET /v1/sign/{token}/document":  "a signer has no account, the token is the proof",
+	"GET /v1/sign/{token}/logo":      "a signer has no account, the token is the proof",
 }

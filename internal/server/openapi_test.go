@@ -114,6 +114,7 @@ var undocumented = []string{
 	"GET /v1/sign/{token}/file",
 	"POST /v1/sign/{token}/files",
 	"GET /v1/sign/{token}/document",
+	"GET /v1/sign/{token}/logo",
 	"POST /v1/verify/pdf",
 	"GET /v1/verify/documents/{id}",
 }

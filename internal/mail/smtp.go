@@ -2,6 +2,7 @@
 package mail
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -19,6 +20,7 @@ import (
 	gomail "github.com/wneessen/go-mail"
 	"github.com/wneessen/go-mail/smtp"
 
+	"github.com/shurco/gosign/internal/brand"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/utils"
 )
@@ -74,7 +76,14 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string
+	// ReplyTo is where answers go, empty for the sender of the email.
+	ReplyTo string
+	// Logo is the picture that the HTML shows as "cid:" + logoID, nil if it shows none.
+	Logo *brand.Picture
 }
+
+// logoID is the Content-ID of the logo inside an email.
+const logoID = "logo@gosign"
 
 // SMTPFromSettings reads the global setting "smtp". Without a choice of encryption and sign-in
 // it is STARTTLS with PLAIN: older versions knew nothing else.
@@ -171,13 +180,26 @@ func (c SMTPConfig) Send(ctx context.Context, m Message) error {
 }
 
 func (c SMTPConfig) compose(m Message) (*gomail.Msg, error) {
-	if hasLineBreak(m.Subject + m.To + m.ID) {
-		return nil, errors.New("the subject, the recipient and the ID must not have line breaks")
+	if hasLineBreak(m.Subject + m.To + m.ID + m.ReplyTo) {
+		return nil, errors.New("the subject, the recipient, the reply address and the ID must not have line breaks")
 	}
 	msg := gomail.NewMsg()
 	msg.FromMailAddress(&netmail.Address{Name: c.FromName, Address: c.FromEmail})
 	if err := msg.To(m.To); err != nil {
 		return nil, errors.New("the address of the recipient is not valid")
+	}
+	if m.ReplyTo != "" {
+		msg.ReplyToMailAddress(&netmail.Address{Address: m.ReplyTo})
+	}
+	// The picture travels with the email: it shows also without an address of the server that the reader
+	// can reach.
+	if m.Logo != nil {
+		name := "logo." + strings.TrimPrefix(m.Logo.MIME, "image/")
+		err := msg.EmbedReader(name, bytes.NewReader(m.Logo.Data),
+			gomail.WithFileContentID("<"+logoID+">"), gomail.WithFileContentType(gomail.ContentType(m.Logo.MIME)))
+		if err != nil {
+			return nil, err
+		}
 	}
 	msg.Subject(cut(m.Subject, maxSubject))
 	_, domain, _ := strings.CutLast(c.FromEmail, "@")

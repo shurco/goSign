@@ -1871,5 +1871,8 @@
     "replyLine": "Ответить: {address}",
     "emailText": "Подпишите, пожалуйста, документ.",
     "emailFooter": "Это письмо отправлено: {name}"
+  },
+  "brandMark": {
+    "via": "Подписано через goSign"
   }
 }

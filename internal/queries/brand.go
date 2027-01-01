@@ -76,3 +76,19 @@ func (q *BrandQueries) SwapLogo(ctx context.Context, orgID, fileID string) (old 
 	}
 	return old, nil
 }
+
+// LogoAwaited tells whether a completed document of the organization still needs the file for its
+// page of signatures: the document.completed of its journal names it, and its finished file is not there.
+func (q *BrandQueries) LogoAwaited(ctx context.Context, orgID, fileID string) (awaited bool, err error) {
+	err = q.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM document d JOIN document_event e ON e.document_id = d.id AND e.type = 'document.completed'
+			WHERE d.organization_id = $1 AND d.status = 'completed' AND d.file_id IS NULL
+				AND e.body -> 'data' -> 'brand' ->> 'logo_file_id' = $2
+		)
+	`, orgID, fileID).Scan(&awaited)
+	if err != nil {
+		return false, fmt.Errorf("failed to look for the documents of the logo: %w", err)
+	}
+	return awaited, nil
+}

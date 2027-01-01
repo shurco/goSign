@@ -21,6 +21,8 @@ type letter struct {
 	locale string
 	to     string // an address, or a phone number for an SMS
 	data   map[string]any
+	// replyTo is the address of the person who has sent the document, for the emails to signers.
+	replyTo string
 }
 
 // Notify sends the message of a job. If nobody needs it any more, it does nothing. The same id for
@@ -50,7 +52,8 @@ func (s *Service) Notify(ctx context.Context, jobID string, p jobs.SigningNotify
 		link, _ := l.data["SigningLink"].(string)
 		return sms.Send(ctx, l.to, "Your document is completed. Download: "+link)
 	}
-	if err := mail.Send(ctx, p.Template, l.locale, l.to, mail.Vars{ID: jobID, OrgID: l.orgID, Data: l.data}); err != nil {
+	vars := mail.Vars{ID: jobID, OrgID: l.orgID, Data: l.data, ReplyTo: l.replyTo, Files: s.opts.Files}
+	if err := mail.Send(ctx, p.Template, l.locale, l.to, vars); err != nil {
 		return err
 	}
 	if asksToSign(p.Template) {
@@ -96,7 +99,23 @@ func (s *Service) signerLetter(ctx context.Context, tx pgx.Tx, doc *Document, p 
 	}
 	l := doc.letter(to, signer.Name)
 	l.data["SigningLink"] = s.link(token)
-	return l, nil
+	// Who has left the organization gets no answers about its documents.
+	_, l.replyTo, err = author(ctx, tx, doc)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
+	return l, err
+}
+
+// author is the name and the address of the person who has made the document, pgx.ErrNoRows for an
+// API key and for a person who is not in the organization any more.
+func author(ctx context.Context, tx pgx.Tx, doc *Document) (name, email string, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT concat_ws(' ', u.first_name, u.last_name), u.email
+		FROM "user" u JOIN organization_member m ON m.user_id = u.id AND m.organization_id = $2
+		WHERE u.id = NULLIF($1, '')::uuid AND u.archived_at IS NULL
+	`, doc.CreatedBy, doc.OrganizationID).Scan(&name, &email)
+	return name, email, err
 }
 
 // authorLetter has no link that opens the document by itself: the finished file is behind the sign-in,
@@ -104,12 +123,7 @@ func (s *Service) signerLetter(ctx context.Context, tx pgx.Tx, doc *Document, p 
 // to be told: an API key has no email address, who has left the organization must not hear about its
 // documents, and an author who has signed too gets the email of a signer.
 func (s *Service) authorLetter(ctx context.Context, tx pgx.Tx, doc *Document, template string) (*letter, error) {
-	var name, email string
-	err := tx.QueryRow(ctx, `
-		SELECT concat_ws(' ', u.first_name, u.last_name), u.email
-		FROM "user" u JOIN organization_member m ON m.user_id = u.id AND m.organization_id = $2
-		WHERE u.id = NULLIF($1, '')::uuid AND u.archived_at IS NULL
-	`, doc.CreatedBy, doc.OrganizationID).Scan(&name, &email)
+	name, email, err := author(ctx, tx, doc)
 	if err != nil {
 		return nil, notFound(err)
 	}

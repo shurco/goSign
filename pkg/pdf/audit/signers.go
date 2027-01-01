@@ -49,7 +49,7 @@ func (s *sheet) writeSigners(in Input) error {
 		if len(line) == 0 {
 			return nil
 		}
-		err := s.writeLine(line)
+		err := s.writeLine(line, inkOf(in.Brand))
 		line = line[:0]
 		return err
 	}
@@ -73,7 +73,7 @@ func (s *sheet) writeSigners(in Input) error {
 		if b, err = s.layBlock(margin, signer, true); err != nil {
 			return err
 		}
-		if err := s.writeLine([]block{b}); err != nil {
+		if err := s.writeLine([]block{b}, inkOf(in.Brand)); err != nil {
 			return err
 		}
 	}
@@ -125,8 +125,8 @@ func (s *sheet) layBlock(x float64, signer Signer, whole bool) (block, error) {
 	return b, err
 }
 
-// writeLine draws the people of one line of ink. They stay on one page.
-func (s *sheet) writeLine(line []block) error {
+// writeLine draws the people of one line of ink in this color. They stay on one page.
+func (s *sheet) writeLine(line []block, color tone) error {
 	height, name := 0.0, 0.0
 	for _, b := range line {
 		height, name = max(height, b.height()), max(name, b.name.height())
@@ -143,7 +143,7 @@ func (s *sheet) writeLine(line []block) error {
 			return err
 		}
 	}
-	s.drawLine(0, pageWidth, inkY, stroke{inkWidth, ink}) // above the pictures, which may have a white ground
+	s.drawLine(0, pageWidth, inkY, stroke{inkWidth, color}) // above the pictures, which may have a white ground
 
 	end := 0.0
 	below := func(top float64, rows []row) error {

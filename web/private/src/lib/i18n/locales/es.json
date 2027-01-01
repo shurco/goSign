@@ -1844,5 +1844,8 @@
     "replyLine": "Responder a: {address}",
     "emailText": "Firme el documento, por favor.",
     "emailFooter": "Este correo lo ha enviado {name}"
+  },
+  "brandMark": {
+    "via": "Firmado con goSign"
   }
 }

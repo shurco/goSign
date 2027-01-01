@@ -19,7 +19,7 @@ import (
 //   - in their turn: everything.
 type View struct {
 	DocumentID string
-	// OrganizationID owns the pages of the form. It is filled with the form and is not for the signer.
+	// OrganizationID owns the document, its brand and the pages of the form. It is not for the signer.
 	OrganizationID string
 	Status         string // of the document. It is expired from the deadline on, also before that is stored
 	Title          string
@@ -54,7 +54,7 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 
 	now := s.opts.Now()
 	view := &View{
-		DocumentID: doc.ID, Status: doc.Status, Title: doc.Title, Sender: sender.Name,
+		DocumentID: doc.ID, OrganizationID: doc.OrganizationID, Status: doc.Status, Title: doc.Title, Sender: sender.Name,
 		Signer: Signer{Status: signer.Status}, Finished: doc.Finished(),
 	}
 	// From the journal, like everything that says who has done what.
@@ -75,7 +75,6 @@ func (s *Service) View(ctx context.Context, token string) (*View, error) {
 	}
 
 	view.Signer = *signer
-	view.OrganizationID = doc.OrganizationID
 	view.Message, view.Locale, view.ExpiresAt = doc.Message, doc.Locale, doc.ExpiresAt
 	view.Form, view.Consent = doc.Form, &consents[0]
 	view.Timezone, view.Signers = doc.Form.Timezone, doc.Signers

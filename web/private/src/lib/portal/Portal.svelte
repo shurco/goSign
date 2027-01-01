@@ -15,6 +15,7 @@
   import type { PortalEvent } from "./events";
   import Identify from "./Identify.svelte";
   import Intro from "./Intro.svelte";
+  import { setLetterhead } from "./Letterhead.svelte";
   import { codeOf } from "./requests";
   import { PortalState } from "./state.svelte";
   import PortalMenu from "./PortalMenu.svelte";
@@ -24,6 +25,8 @@
 
   const portal = untrack(() => new PortalState(token, (event) => onevent?.(event)));
   const data = $derived(portal.data);
+  const color = $derived(data?.brand?.color);
+  setLetterhead(() => ({ name: data?.brand?.name, logo: portal.logo }));
   const sender = $derived(data?.sender.name || data?.sender.organization || "goSign");
   const ending = $derived.by(() => {
     if (portal.failure) {
@@ -74,7 +77,13 @@
   </Button>
 {/snippet}
 
-<div class={["portal", { framed, split: withPane }]} bind:this={root}>
+<div
+  class={["portal", { framed, split: withPane }]}
+  data-branded={color ? "" : undefined}
+  style:--brand={color}
+  style:--brand-text={data?.brand?.text_color}
+  bind:this={root}
+>
   {#if withPane}
     <DocumentPane {portal} />
   {/if}
@@ -118,6 +127,15 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(400px, 480px);
     }
+  }
+  /* The colour of a brand is on the main button and on the line of signatures, on paper only:
+     tokens.css makes the red screens paper for it */
+  .portal[data-branded] :global(:is([data-tone="red"], [data-tone="plain"]) .button.main) {
+    color: var(--brand-text);
+    background: var(--brand);
+  }
+  .portal[data-branded] :global(:is([data-tone="red"], [data-tone="plain"]) .ink svg) {
+    color: var(--brand);
   }
   /* Buttons of a signer are large, also in the windows */
   .portal :global(.button.link),

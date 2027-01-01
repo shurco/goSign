@@ -1,4 +1,3 @@
-<!-- Hidden in the menu (see sections.ts) until the brand reaches the signing page. -->
 <script lang="ts">
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
   import Loaded from "@/components/settings/Loaded.svelte";
