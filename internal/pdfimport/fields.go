@@ -10,6 +10,7 @@ import (
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/form"
+	"github.com/shurco/gosign/pkg/pdf/page"
 )
 
 // warningFields means that the file has a form whose fields did not become fields of the template: its
@@ -38,6 +39,27 @@ func (i *Importer) formFields(ctx context.Context, data []byte, room int) (field
 		return nil, true, nil
 	}
 	return fields, false, nil
+}
+
+// checkValues refuses the file if it has a value that neither a page shows nor one of the fields takes over.
+// Writer leaves the drawing of values to the viewer: its appearances are empty.
+func (i *Importer) checkValues(ctx context.Context, data []byte, info page.Info, fields []form.Field) error {
+	lost := info.LostValue
+	var kept []engine.Annot
+	for _, f := range fields {
+		if f.Value != nil {
+			kept = append(kept, widgetsOf([]form.Field{f})...)
+		}
+	}
+	if lost != "" && len(kept) > 0 {
+		// The file is read again: the first look has told that a value is lost, not that no field keeps it.
+		again, err := page.Inspect(ctx, i.engine, data, kept...)
+		if err != nil {
+			return err
+		}
+		lost = again.LostValue
+	}
+	return lostValue(lost)
 }
 
 // room is how many more fields the form of a template takes.
