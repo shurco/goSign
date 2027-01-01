@@ -105,8 +105,10 @@ func (w *worker) run(ctx context.Context) error {
 		runner := w.runner(i)
 		wg.Go(func() { runner.runJobs(ctx, work) })
 	}
-	if long := w.longRunner(); len(long.kinds) > 0 {
-		wg.Go(func() { long.runJobs(ctx, work) })
+	for _, beside := range []*worker{w.longRunner(), w.bulkRunner()} {
+		if len(beside.kinds) > 0 {
+			wg.Go(func() { beside.runJobs(ctx, work) })
+		}
 	}
 	wg.Go(func() { w.cleanUpRegularly(ctx) })
 
@@ -118,13 +120,13 @@ func (w *worker) run(ctx context.Context) error {
 }
 
 // runner is one of those that take jobs at the same time. Only the first ones take a slow kind, and none
-// of them a long one, see longRunner.
+// of them a long one or a row of a bulk send, see longRunner and bulkRunner.
 func (w *worker) runner(number int) *worker {
 	runner := *w
 	runner.kinds = slices.DeleteFunc(slices.Clone(w.kinds), func(kind string) bool {
 		limit, slow := slowKinds[kind]
 		_, long := longKinds[kind]
-		return long || slow && number >= limit
+		return long || kind == KindBatchRow || slow && number >= limit
 	})
 	return &runner
 }
