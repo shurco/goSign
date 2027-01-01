@@ -126,7 +126,7 @@ func OIDCCallback(c fiber.Ctx) error {
 		return refuseOIDC(c, confirm, oidcFailed, err)
 	}
 
-	proof := oidcProof{UserID: user.ID, Proof: sha256Hex(user.Password), Browser: pending.Browser, Confirm: confirm}
+	proof := oidcProof{UserID: user.ID, Proof: passwordProof(user.Password), Browser: pending.Browser, Confirm: confirm}
 	code := rand.Text()
 	page, ttl := "/auth/callback#code=", oidcCodeTTL
 	if confirm {
@@ -185,7 +185,7 @@ func OIDCExchange(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if sha256Hex(user.Password) != proof.Proof {
+	if passwordProof(user.Password) != proof.Proof {
 		return errSignInExpired
 	}
 	if user.OTPEnabled {
