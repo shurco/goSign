@@ -9,7 +9,7 @@
   import { apiGet } from "@/services/api";
 
   interface Props {
-    group: "email" | "sms" | "storage" | "geolocation";
+    group: "oidc" | "email" | "sms" | "storage" | "geolocation";
     /** Takes the saved settings of the group, after every load */
     apply: (saved: any) => void;
     children: Snippet;
@@ -24,8 +24,9 @@
   }
 
   async function read(): Promise<void> {
-    const { data } = await apiGet("/server/settings");
-    apply(data[group]);
+    // The sign-in provider has an address of its own, the other groups come together
+    const { data } = await apiGet(group === "oidc" ? "/server/settings/oidc" : "/server/settings");
+    apply(group === "oidc" ? data : data[group]);
   }
 </script>
 

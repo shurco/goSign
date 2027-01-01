@@ -24,6 +24,7 @@ export const NEEDS: Record<string, Permission> = {
   "api-keys": "api_key.manage",
   embed: "embed.manage",
   exports: "export.manage",
+  oidc: "server.manage",
   smtp: "server.manage",
   sms: "server.manage",
   storage: "server.manage",
@@ -53,7 +54,7 @@ export function sections({ organization, permissions }: Profile): SectionList[] 
         section("exports")
       ]
     },
-    { group: "server", items: ["smtp", "sms", "storage", "geolocation"].map((id) => section(id)) }
+    { group: "server", items: ["oidc", "smtp", "sms", "storage", "geolocation"].map((id) => section(id)) }
   ];
   const allowed = ({ id }: Section) => !NEEDS[id] || permissions.includes(NEEDS[id]);
   return list.map(({ group, items }) => ({ group, items: items.filter(allowed) })).filter(({ items }) => items.length);

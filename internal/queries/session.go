@@ -44,7 +44,7 @@ func (q *SessionQueries) CreateSession(ctx context.Context, n NewSession) (orgID
 			SET last_sign_in_at = current_sign_in_at, last_sign_in_ip = current_sign_in_ip,
 			    current_sign_in_at = now(), current_sign_in_ip = NULLIF($5, '')::inet,
 			    sign_in_count = NOT sign_in_count, updated_at = now()
-			WHERE u.id = $2 AND u.password = $3 AND u.otp_enabled = $4 AND u.archived_at IS NULL
+			WHERE u.id = $2 AND COALESCE(u.password, '') = $3 AND u.otp_enabled = $4 AND u.archived_at IS NULL
 			RETURNING u.id, `+organizationSQL(`u.last_organization_id`)+` AS organization_id
 		)
 		INSERT INTO session (id, user_id, organization_id, refresh_hash, user_agent, ip, method, expires_at)

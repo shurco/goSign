@@ -10,7 +10,8 @@ const user = (role: string, server_admin = false) => ({
     email: "ann@example.com",
     locale: "en",
     two_factor: false,
-    recovery_codes_left: 0
+    recovery_codes_left: 0,
+    has_password: true
   },
   organization: { id: "o1", name: "Studio", role, personal: false, timezone: "UTC" },
   server_admin,
@@ -23,7 +24,7 @@ const ids = (role: string, serverAdmin = false) =>
 
 const account = ["account", ["profile", "security"]];
 const org = ["org", ["team", "brand", "emails", "documents", "webhooks", "api-keys", "embed", "exports"]];
-const server = ["server", ["smtp", "sms", "storage", "geolocation"]];
+const server = ["server", ["oidc", "smtp", "sms", "storage", "geolocation"]];
 
 describe("sections", () => {
   it.each([

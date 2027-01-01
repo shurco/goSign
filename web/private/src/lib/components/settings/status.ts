@@ -81,6 +81,11 @@ export const STATUSES: Record<string, Source> = {
       return count ? { mark: "ok", text: t("exports.status", { count }) } : status("off", "none");
     }
   },
+  oidc: {
+    path: `${SERVER}/oidc`,
+    // The host of the provider says which one it is
+    read: ({ issuer }) => (issuer ? { mark: "ok", text: new URL(issuer).host } : status("off", "off"))
+  },
   smtp: {
     path: SERVER,
     read: ({ email }) =>

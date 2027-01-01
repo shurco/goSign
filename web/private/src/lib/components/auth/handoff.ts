@@ -21,3 +21,24 @@ export function takeSignIn(): SignInHandoff | null {
   pending = null;
   return handoff;
 }
+
+/** What the way back from the sign-in provider leaves for the sign-in page */
+interface ProviderHandoff {
+  /** The second step of a sign-in with 2FA */
+  challenge?: string;
+  /** Why the sign-in has not happened */
+  problem?: string;
+}
+
+let returned: ProviderHandoff | null = null;
+
+export function handBackFromProvider(handoff: ProviderHandoff): void {
+  returned = handoff;
+}
+
+/** Gives the handoff once. */
+export function takeFromProvider(): ProviderHandoff | null {
+  const handoff = returned;
+  returned = null;
+  return handoff;
+}

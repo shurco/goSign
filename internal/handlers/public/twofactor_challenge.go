@@ -17,6 +17,7 @@ import (
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/session"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -29,12 +30,13 @@ const (
 	challengeTries = 5
 )
 
-// challenge is a sign-in that has passed the password and waits for its code.
+// challenge is a sign-in that has passed the password or the provider and waits for its code.
 type challenge struct {
 	UserID string `json:"user_id"`
-	// Proof stands for the password hash that the password was checked against: a change of the
-	// password ends the challenge.
-	Proof string `json:"proof"`
+	// Proof stands for the password hash at the first step: a change of the password ends the
+	// challenge.
+	Proof  string         `json:"proof"`
+	Method session.Method `json:"method"`
 }
 
 func sha256Hex(text string) string {
@@ -47,10 +49,10 @@ func challengeKey(token string) string {
 	return "2fa_challenge:" + sha256Hex(token)
 }
 
-// startChallenge keeps that the password of the user was right and returns the token that the code
+// startChallenge keeps that the user has passed the first step and returns the token that the code
 // comes with.
-func startChallenge(user *queries.UserRecord) (string, error) {
-	value, err := json.Marshal(challenge{UserID: user.ID, Proof: sha256Hex(user.Password)})
+func startChallenge(user *queries.UserRecord, method session.Method) (string, error) {
+	value, err := json.Marshal(challenge{UserID: user.ID, Proof: sha256Hex(user.Password), Method: method})
 	if err != nil {
 		return "", err
 	}
@@ -72,7 +74,7 @@ func TwoFactorChallenge(c fiber.Ctx) error {
 	ctx := c.Context()
 
 	key := challengeKey(request.Challenge)
-	user, err := challengedUser(c, key)
+	user, method, err := challengedUser(c, key)
 	if err != nil {
 		return err
 	}
@@ -116,7 +118,7 @@ func TwoFactorChallenge(c fiber.Ctx) error {
 	if claimed == 0 {
 		return errSignInExpired
 	}
-	return openSession(c, user)
+	return openSession(c, user, method)
 }
 
 // tellWrongCodes sends the email about wrong codes; the queue lets one a day through. A failure is
@@ -129,28 +131,28 @@ func tellWrongCodes(ctx context.Context, userID string) {
 }
 
 // challengedUser returns the user of a challenge that still holds: the password and 2FA are as they
-// were when the password was checked.
-func challengedUser(c fiber.Ctx, key string) (*queries.UserRecord, error) {
+// were at the first step.
+func challengedUser(c fiber.Ctx, key string) (*queries.UserRecord, session.Method, error) {
 	value, err := redis.Conn.Get(key).Result()
 	if errors.Is(err, goredis.Nil) {
-		return nil, errSignInExpired
+		return nil, "", errSignInExpired
 	}
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the 2FA challenge: %w", err)
+		return nil, "", fmt.Errorf("failed to read the 2FA challenge: %w", err)
 	}
 	var pending challenge
 	if err := json.Unmarshal([]byte(value), &pending); err != nil {
-		return nil, fmt.Errorf("failed to read the 2FA challenge: %w", err)
+		return nil, "", fmt.Errorf("failed to read the 2FA challenge: %w", err)
 	}
 	user, err := queries.DB.GetUserByID(c.Context(), pending.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, errSignInExpired
+		return nil, "", errSignInExpired
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if !user.OTPEnabled || sha256Hex(user.Password) != pending.Proof {
-		return nil, errSignInExpired
+		return nil, "", errSignInExpired
 	}
-	return user, nil
+	return user, pending.Method, nil
 }

@@ -468,6 +468,10 @@ This applies to the same versions.
 - Email addresses of users are stored in lower case.
 - A new password cannot be one of the common ones.
 
+### Sign-in with Google and GitHub
+
+This applies to the same versions. The sign-in with Google and GitHub is gone, and one [OpenID Connect provider](docs/OIDC.md) takes its place. The upgrade stops while an account is linked to Google or GitHub.
+
 ### Back to the version before
 
 An old version cannot work with the new database, so go back with the backup from the first block. Everything that happened after the upgrade is lost. The steps are for a backup of PostgreSQL 18.
@@ -704,7 +708,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 
 [docs/API.md](docs/API.md) goes from an empty server to a signed PDF with `curl`. Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
 
-The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error.
+The tables leave out the routes of [sign-in through OIDC](docs/OIDC.md).
 
 ### Users
 
@@ -813,6 +817,8 @@ Bulk sends (`/v1/batches`) and exports (`/v1/exports`) are described in [docs/AP
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET, PUT | `/v1/settings/embed` | Sites that may show the [signing page in a frame](docs/EMBEDDED_SIGNING.md#allowed-sites). For owners and administrators, not for API keys |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
+| GET, PUT | `/v1/server/settings/oidc` | The [sign-in provider](docs/OIDC.md) |
+| POST | `/v1/server/settings/oidc/test` | Read the provider at its address |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
 | PUT | `/v1/server/settings/storage` | Choose where new files of the file store go: `local` or `s3`. Nothing is moved, and files in S3 are read with the current settings, so copy the objects before you change the bucket |
 | POST | `/v1/server/settings/email/test`, `/sms/test`, `/storage/test` | Try the settings |

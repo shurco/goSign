@@ -166,6 +166,9 @@ var privateRoutes = []route{
 	{http.MethodGet, "/v1/server/jobs", authz.ServerManage, ""},
 	{http.MethodPost, "/v1/server/jobs/{job}/retry", authz.ServerManage, ""},
 	{http.MethodGet, "/v1/server/settings", authz.ServerManage, ""},
+	{http.MethodGet, "/v1/server/settings/oidc", authz.ServerManage, ""},
+	{http.MethodPut, "/v1/server/settings/oidc", authz.ServerManage, `{"default_role":"member","password_login":true}`},
+	{http.MethodPost, "/v1/server/settings/oidc/test", authz.ServerManage, `{"issuer":"http://127.0.0.1:1"}`},
 	{http.MethodPut, "/v1/server/settings/email", authz.ServerManage, `{"smtp_host":"127.0.0.1","smtp_port":"1"}`},
 	{http.MethodPut, "/v1/server/settings/sms", authz.ServerManage, `{"twilio_enabled":false}`},
 	{http.MethodPut, "/v1/server/settings/storage", authz.ServerManage, `{"provider":"local"}`},
@@ -188,6 +191,7 @@ var refusedByEnvironment = map[string]string{
 	"POST /v1/settings/webhooks/{webhook}/test":                         "webhook_disabled",
 	"GET /v1/documents/{document}/file":                                 "file_not_ready",                 // TestDocuments_File has a finished one
 	"POST /v1/documents/{document}/seal":                                "file_not_ready",                 // TestSeal_OneFile has a completed one
+	"POST /v1/server/settings/oidc/test":                                "oidc_unreachable",               // nothing listens there
 	"POST /v1/server/settings/email/test":                               "Failed to send test email",      // no mail server
 	"POST /v1/server/settings/sms/test":                                 "SMS provider is not configured", // no account
 	"POST /v1/server/settings/geolocation/download":                     "Worker is not available",
@@ -202,19 +206,19 @@ var publicRoutes = map[string]string{
 	"GET /v1/openapi.json": "the description of the API has nothing of an organization",
 	"USE /embed":           "the limit of requests of the signing page, which the web app answers",
 
-	"POST /v1/auth/signup":               "there is no account yet",
-	"POST /v1/auth/signin":               "the password is the proof",
-	"POST /v1/auth/2fa/challenge":        "the challenge of a right password is the proof, with the code",
-	"POST /v1/auth/refresh":              "the refresh token is the proof",
-	"POST /v1/auth/signout":              "the refresh token is the proof, the access token may have expired",
-	"POST /v1/auth/verify-email":         "the token from the email is the proof",
-	"POST /v1/auth/change-email":         "the token from the email is the proof, the link may be opened in another browser",
-	"POST /v1/auth/password/forgot":      "the person cannot sign in",
-	"POST /v1/auth/password/reset":       "the token from the email is the proof",
-	"GET /v1/auth/oauth/google":          "the way to sign in",
-	"GET /v1/auth/oauth/google/callback": "the way to sign in",
-	"GET /v1/auth/oauth/github":          "the way to sign in",
-	"GET /v1/auth/oauth/github/callback": "the way to sign in",
+	"POST /v1/auth/signup":          "there is no account yet",
+	"POST /v1/auth/signin":          "the password is the proof",
+	"POST /v1/auth/2fa/challenge":   "the challenge of a right password is the proof, with the code",
+	"POST /v1/auth/refresh":         "the refresh token is the proof",
+	"POST /v1/auth/signout":         "the refresh token is the proof, the access token may have expired",
+	"POST /v1/auth/verify-email":    "the token from the email is the proof",
+	"POST /v1/auth/change-email":    "the token from the email is the proof, the link may be opened in another browser",
+	"POST /v1/auth/password/forgot": "the person cannot sign in",
+	"POST /v1/auth/password/reset":  "the token from the email is the proof",
+	"GET /v1/auth/methods":          "the sign-in page asks how to sign in",
+	"GET /v1/auth/oidc/login":       "the way to sign in",
+	"GET /v1/auth/oidc/callback":    "the way to sign in: the state and the cookie of the browser are the proof",
+	"POST /v1/auth/oidc/exchange":   "the code of the way back and the cookie of the browser are the proof",
 
 	"POST /v1/invitations/preview": "the token from the email is the proof, the person may have no account",
 	"POST /v1/verify/pdf":          "checks the file of the sender, and tells of ours only to who has the finished file",

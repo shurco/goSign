@@ -122,7 +122,7 @@ A signed-in user manages their own two-factor authentication, on the security pa
 | `POST /v1/auth/2fa/disable` | `password`, `code` | |
 | `POST /v1/auth/2fa/recovery-codes` | `password`, `code` | ten new `recovery_codes`. The old ones stop working |
 
-`setup` and `enable` answer 400 while it is on already. `enable` and `disable` close the other sessions of the user. For `disable` and `recovery-codes` the `code` can be a recovery code. Each recovery code works once, and the server shows them only in these two answers. `GET /v1/users/me` counts the unused ones in `user.recovery_codes_left`. The user gets an email when two-factor authentication is turned on or off, when a recovery code is used and when new ones are made. Five wrong codes at sign-in within a day also send one, at most once a day. An account without a password answers 400 `password_not_set`.
+`setup` and `enable` answer 400 while it is on already. `enable` and `disable` close the other sessions of the user. For `disable` and `recovery-codes` the `code` can be a recovery code. Each recovery code works once, and the server shows them only in these two answers. `GET /v1/users/me` counts the unused ones in `user.recovery_codes_left`. The user gets an email when two-factor authentication is turned on or off, when a recovery code is used and when new ones are made. Five wrong codes at sign-in within a day also send one, at most once a day. An account without a password answers 400 `password_not_set`, see [Sign-in through OIDC](#sign-in-through-oidc).
 
 For a lost phone with no recovery codes left, whoever runs the server turns it off with [`reset-2fa`](../README.md#lost-phone).
 
@@ -362,7 +362,8 @@ The part begins after the last item of the one before, so what is added to a lis
 | `POST /v1/auth/signin` | client | 20 a minute |
 | `POST /v1/auth/2fa/challenge` | client | 20 a minute |
 | `POST /v1/auth/signup` | client | 20 a minute |
-| `GET /v1/auth/oauth/google` and `/github` | client | 20 a minute |
+| `GET /v1/auth/oidc/login`, `/callback` and `POST /v1/auth/oidc/exchange`, each | client | 20 a minute |
+| `GET /v1/auth/methods` | client | 60 a minute |
 | `POST /v1/auth/refresh` | user of the token in the cookie, or client if the token is not valid | 20 a minute |
 | `POST /v1/auth/verify-email`, `/change-email` and `/password/reset`, together | client | 20 a minute |
 | `POST /v1/auth/password/forgot` | client | 30 in an hour |
@@ -587,7 +588,10 @@ This needs no login, because the link may be opened in another browser. All sess
 | --- | --- |
 | `invalid_credentials` | Sign-in: wrong email or password |
 | `invalid_2fa_code` | Second step of a sign-in, 2FA |
-| `sign_in_expired` | Second step of a sign-in: the challenge is over |
+| `sign_in_expired` | Second step of a sign-in: the challenge is over. Exchange of a sign-in through OIDC: the code is over |
+| `oidc_confirm_expired` | 2FA of an account without a password: the confirmation through the provider is over |
+| `oidc_secret_required` | Saving the sign-in provider: its address has changed, and the client secret is missing |
+| `oidc_unreachable` | Checking the sign-in provider: `data.error` has what went wrong |
 | `password_too_common` | Sign-up, password reset, change of the password |
 | `email_not_verified` | Sign-in |
 | `email_taken` | Sign-up, confirming a change of the email address |
@@ -745,35 +749,20 @@ In all links from emails the token comes after `#token=`. A browser does not sen
 }
 ```
 
-## OAuth Authentication
+## Sign-in through OIDC
 
-> Not working yet: there is no way to set the client ID and secret, and both endpoints answer 500.
+A server administrator can set up one OpenID Connect provider, see [OIDC.md](OIDC.md). The web app signs in through it with these routes. They are for a browser: a program signs in with a password or uses an API key.
 
-### Google OAuth
+| Route | What it does |
+| --- | --- |
+| `GET /v1/auth/methods` | `password`: whether everybody may sign in with a password. `oidc.label`: the name of the provider, absent without one |
+| `GET /v1/auth/oidc/login` | Sends the browser to the provider and sets the cookie `gosign_oidc`. With `?confirm=1` a signed-in person proves again who they are |
+| `GET /v1/auth/oidc/callback` | Where the provider sends the browser back. It redirects to `/auth/callback#code=…` in the web app, or to `/auth/callback#error=…&request=…` |
+| `POST /v1/auth/oidc/exchange` | `code` from the fragment. It answers like a sign-in, or with a challenge when two-factor authentication is on |
 
-1. **Initiate OAuth:**
-```http
-GET /v1/auth/oauth/google
-```
+The way has to end in the browser that started it. It takes at most 10 minutes, the code works once and for one minute. No token is ever in an address. The codes of `error` are `failed`, `email_unverified` and `invitation_required`.
 
-2. **OAuth Callback:**
-```http
-GET /v1/auth/oauth/google/callback?code=<auth-code>&state=<state>
-```
-
-The server sets the cookie of a session and redirects to `/auth/callback` in the web app. GitHub works the same way.
-
-### GitHub OAuth
-
-1. **Initiate OAuth:**
-```http
-GET /v1/auth/oauth/github
-```
-
-2. **OAuth Callback:**
-```http
-GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
-```
+An account without a password sends `confirmation`, the code after `#oidc=` from a way with `confirm=1`, in place of `password` to `/v1/auth/2fa/setup`, `/enable`, `/disable` and `/recovery-codes`. It works for 10 minutes and for one change; after that the answer is 400 `oidc_confirm_expired`.
 
 ## Sign Out
 
@@ -803,5 +792,4 @@ curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$GOSIGN/v1/auth
 - [ ] IP whitelist for API keys
 - [ ] Audit log for API key usage
 - [ ] Dashboard with usage statistics
-- [ ] Additional OAuth providers (Microsoft, Apple)
 

@@ -29,6 +29,16 @@ type ProfileUser struct {
 	TwoFactor bool   `json:"two_factor"` // a code is asked at sign-in
 	// RecoveryCodesLeft counts the recovery codes that still work, 0 while 2FA is off.
 	RecoveryCodesLeft int `json:"recovery_codes_left"`
+	// HasPassword is false for an account that only the sign-in provider opens.
+	HasPassword bool `json:"has_password"`
+	// OIDC is the link to the sign-in provider of the server, absent without one.
+	OIDC *ProfileOIDC `json:"oidc,omitempty"`
+}
+
+// ProfileOIDC is the link of the user to the sign-in provider.
+type ProfileOIDC struct {
+	Label string `json:"label"` // the name of the provider
+	Email string `json:"email"` // under which the provider knows the user
 }
 
 // ProfileOrganization is the organization the user works in now

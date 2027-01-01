@@ -21,6 +21,8 @@ const (
 	beforeBrandColumns   = 20270101000012
 	twoFactor            = 20270101000015
 	beforeTwoFactor      = 20270101000014
+	oidcSignIn           = 20270101000016
+	beforeOIDCSignIn     = 20270101000015
 
 	emptyDatabase = "To keep it, restore the backup and run the old version. To go on, start with an empty database."
 )
@@ -74,6 +76,9 @@ var guards = []struct {
 	{"2FA of the old format", twoFactor, beforeTwoFactor, `
 		INSERT INTO "user" (first_name, last_name, email, password, otp_secret, otp_enabled)
 		VALUES ('a', 'b', 'a@example.com', 'c', '{"secret": "x"}', true), ('a', 'b', 'b@example.com', 'c', '{}', false)`, `"user"`, 1, emptyDatabase},
+	{"links to Google and GitHub", oidcSignIn, beforeOIDCSignIn, `
+		WITH u AS (INSERT INTO "user" (first_name, last_name, email, password) VALUES ('a', 'b', 'a@example.com', 'c') RETURNING id)
+		INSERT INTO oauth_account (user_id, provider, provider_user_id) SELECT id, 'google', '1' FROM u`, "oauth_account", 1, emptyDatabase},
 }
 
 // The migration stops, says why and leaves everything as it was. Without these rows it goes up, down

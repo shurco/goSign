@@ -24,7 +24,10 @@ const (
 	CodeCurrentPasswordInvalid  = "current_password_invalid"
 	CodePasswordNotSet          = "password_not_set"
 	CodePasswordTooCommon       = "password_too_common"
-	CodeSignInExpired           = "sign_in_expired" // the challenge of the second step is over
+	CodeSignInExpired           = "sign_in_expired"      // the challenge of the second step is over
+	CodeOIDCConfirmExpired      = "oidc_confirm_expired" // the confirmation through the sign-in provider is over
+	CodeOIDCSecretRequired      = "oidc_secret_required"
+	CodeOIDCUnreachable         = "oidc_unreachable" // data.error has what went wrong
 	CodeWebhookURLForbidden     = "webhook_url_forbidden"
 	CodeWebhookDisabled         = "webhook_disabled"
 	CodeSMTPAuthInsecure        = "smtp_auth_insecure"

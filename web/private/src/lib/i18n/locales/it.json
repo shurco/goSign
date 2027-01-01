@@ -71,9 +71,7 @@
     "changeEmailText": "D'ora in poi accederà a goSign con questo indirizzo. Tutte le sessioni aperte verranno chiuse.",
     "changeEmailAction": "Usa questo indirizzo",
     "changeEmailDone": "Il suo indirizzo email è cambiato. Acceda con quello nuovo.",
-    "changeEmailTaken": "Un altro account usa ormai questo indirizzo. Il suo non è cambiato.",
-    "callbackLoading": "Accesso in corso...",
-    "callbackFailed": "L'accesso non è riuscito. Riprovi."
+    "changeEmailTaken": "Un altro account usa ormai questo indirizzo. Il suo non è cambiato."
   },
   "account": {
     "codeTitle": "Codice",
@@ -319,7 +317,8 @@
       "sms": "SMS, Twilio",
       "storage": "Archiviazione",
       "geolocation": "Geolocalizzazione",
-      "exports": "Esportazione"
+      "exports": "Esportazione",
+      "oidc": "Accesso con OIDC"
     },
     "noAccess": "Accesso negato",
     "retry": "Riprova",
@@ -462,7 +461,10 @@
     "export_limit": "Ci sono già tre archivi pronti. Eliminatene uno o attendete che scada.",
     "csv_invalid": "Impossibile leggere il file. Serve un CSV con i nomi delle colonne nella prima riga, al massimo 1.000 righe sotto e 100 colonne.",
     "csv_encoding": "Il file non è in UTF-8. Scegliete la sua codifica.",
-    "batch_state": "Nel frattempo questo elenco è cambiato."
+    "batch_state": "Nel frattempo questo elenco è cambiato.",
+    "oidc_confirm_expired": "La conferma è scaduta. Conferma di nuovo.",
+    "oidc_secret_required": "Inserisci di nuovo il segreto client: quello salvato vale solo con l’indirizzo salvato del provider.",
+    "oidc_unreachable": "Impossibile leggere il provider. Controlla l’indirizzo."
   },
   "templates": {
     "title": "Modelli",
@@ -1901,5 +1903,47 @@
     "closeOthersTitle": "Chiudere le altre sessioni?",
     "closeOthersText": "Dovrai accedere di nuovo ovunque tranne che in questo browser.",
     "othersClosed": "Le altre sessioni sono chiuse"
+  },
+  "oidc": {
+    "signIn": "Accedi con {label}",
+    "or": "o",
+    "adminSignIn": "Accesso dell’amministratore del server",
+    "adminOnly": "Solo per l’amministratore del server.",
+    "entering": "Accesso in corso…",
+    "checking": "Controllo della risposta di {label}.",
+    "failedTitle": "Non ha funzionato",
+    "failed": "Impossibile accedere con {label}. Riprova.",
+    "requestNumber": "Numero di richiesta {request}.",
+    "toSignIn": "Vai all’accesso",
+    "invitationTitle": "Serve un invito",
+    "invitationText": "Chiedi a un amministratore di inviare un invito al tuo indirizzo.",
+    "emailUnverified": "Esiste già un account con questo indirizzo e {label} non lo ha confermato. Accedi con la password.",
+    "confirm": "Conferma con {label}",
+    "confirmText": "L’account non ha una password. Per cambiare il codice all’accesso, conferma la tua identità con {label}.",
+    "confirmFailed": "La conferma non è riuscita. Riprova. Numero di richiesta {request}.",
+    "provider": "Provider",
+    "issuer": "Indirizzo del provider (issuer)",
+    "issuerHint": "Inizia con https://",
+    "clientId": "ID client",
+    "clientSecret": "Segreto client",
+    "test": "Verifica la connessione",
+    "testOk": "Il provider risponde. L’indirizzo è giusto.",
+    "redirect": "Indirizzo di ritorno. Inseriscilo presso il provider:",
+    "who": "Chi può entrare",
+    "domains": "Domini email ammessi",
+    "domainsHint": "Separati da virgole.",
+    "autoCreate": "Crea persone nuove",
+    "autoCreateHint": "Chi arriva da un dominio ammesso riceve un account al primo accesso. Altrimenti serve un invito.",
+    "organization": "Organizzazione",
+    "otherOrganization": "Altra organizzazione",
+    "role": "Ruolo",
+    "trustEmail": "Fidati dell’email del provider",
+    "trustEmailHint": "L’account viene collegato per email anche se il provider non l’ha confermata. Attivalo solo se assegni tu gli indirizzi.",
+    "buttonSection": "Pulsante e password",
+    "buttonLabel": "Nome sul pulsante",
+    "buttonLabelHint": "Si vedrà «Accedi con {label}».",
+    "passwordLogin": "Accesso con password",
+    "passwordLoginHint": "Se disattivato, solo l’amministratore del server usa la password. Così un guasto del provider non blocca tutti.",
+    "required": "Compila questo campo"
   }
 }

@@ -7,19 +7,23 @@
   import Resend from "@/components/auth/Resend.svelte";
   import { authErrorText } from "@/components/auth/errors";
   import { createForm, email, required } from "@/components/auth/form.svelte";
-  import { takeSignIn } from "@/components/auth/handoff";
+  import { takeFromProvider, takeSignIn } from "@/components/auth/handoff";
   import { t } from "@/i18n/index.svelte";
-  import { ApiError, apiPost } from "@/services/api";
+  import type { AuthMethods } from "@/models";
+  import { ApiError, apiGet, apiPost } from "@/services/api";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
   import { startSession } from "@/utils/auth";
   import { openInvitation, pageAfterSignIn } from "@/utils/invitation";
+  import { signInWithProvider } from "@/utils/oidc";
 
   /** "sent" and "unverified" tell that the address waits for its link */
   type View = "form" | "code" | "unverified" | "sent";
 
   // Set when the person has just created the account
   const handed = takeSignIn();
+  // Set when the person has come back from the sign-in provider
+  const returned = takeFromProvider();
 
   const credentials = createForm(
     { email, password: required("account.passwordRequired") },
@@ -35,14 +39,18 @@
       return /^\d{6}$/.test(value.replace(/\s/g, "")) ? "" : "account.codeInvalid";
     }
   });
-  /** What the server has given for the right password, to send with the code */
-  let challenge = "";
+  /** What the server has given for the right password or the provider, to send with the code */
+  let challenge = returned?.challenge ?? "";
 
-  let view = $state<View>("form");
+  let view = $state<View>(returned?.challenge ? "code" : "form");
+  /** How people sign in on this server; undefined until it answers, and passwords work till then */
+  let methods = $state<AuthMethods>();
+  /** With sign-in by password off, the administrator of the server asks for the form */
+  let asAdmin = $state(false);
   let busy = $state(false);
   /** False if the server has answered that no email is on its way */
   let sent = $state(true);
-  let problem = $state("");
+  let problem = $state(returned?.problem ?? "");
   let note = $state(handed?.note ?? "");
   let codeForm = $state<HTMLElement>();
 
@@ -125,11 +133,25 @@
     view = "form";
   }
 
+  onMount(async () => {
+    if (returned?.challenge) {
+      await focusCode();
+    }
+    try {
+      methods = (await apiGet<AuthMethods>("/auth/methods")).data;
+    } catch (error) {
+      console.error("Failed to ask how to sign in:", error);
+    }
+  });
+
   onMount(() => {
     if (handed) {
       void signIn();
     }
   });
+
+  /** Only the provider is offered */
+  const providerOnly = $derived(view === "form" && methods?.password === false && !asAdmin);
 
   const screens = {
     form: { tone: "lilac", title: "auth.signin" },
@@ -140,7 +162,7 @@
 
   const lead = $derived(
     {
-      form: undefined,
+      form: asAdmin ? t("oidc.adminOnly") : undefined,
       code: t(recovery ? "twoFactor.recoveryText" : "account.codeText"),
       unverified: t(sent ? "account.unverifiedText" : "account.notSentText", { email: credentials.values.email }),
       sent: t("account.checkText", { email: credentials.values.email })
@@ -157,6 +179,14 @@
   );
 </script>
 
+{#snippet provider(kind: "main" | "small")}
+  {#if methods?.oidc}
+    <Button {kind} onclick={() => signInWithProvider(page.url.searchParams.get("redirect"))}>
+      {t("oidc.signIn", { label: methods.oidc.label })}
+    </Button>
+  {/if}
+{/snippet}
+
 <AuthScreen
   tone={screens[view].tone}
   title={t(screens[view].title)}
@@ -167,7 +197,7 @@
   {steps}
 >
   {#snippet ask()}
-    {#if view === "form"}
+    {#if view === "form" && methods?.password !== false}
       <span>{t("auth.dontHaveAccount")}</span>
       <Button kind="link" href="/auth/signup">{t("auth.createAccount")}</Button>
     {:else if view === "sent"}
@@ -176,7 +206,7 @@
     {/if}
   {/snippet}
 
-  {#if view === "form"}
+  {#if view === "form" && !providerOnly}
     <AuthForm onsubmit={(event) => submit(credentials, event)} action={t("auth.signin")} {busy}>
       <Field
         label={t("auth.email")}
@@ -218,9 +248,14 @@
   {/if}
 
   {#snippet footer()}
-    {#if view === "form"}
+    {#if providerOnly}
+      {@render provider("main")}
+      <Button kind="small" onclick={() => (asAdmin = true)}>{t("oidc.adminSignIn")}</Button>
+    {:else if view === "form"}
       <Button kind="small" href="/auth/password/forgot">{t("auth.forgotPassword")}</Button>
-      <!-- The button of sign-in with OIDC belongs here, once the server offers it. -->
+      {#if methods?.oidc}
+        <span class="or">{t("oidc.or")} {@render provider("small")}</span>
+      {/if}
     {:else if view === "code"}
       <Button kind="small" onclick={switchCode}>{t(recovery ? "twoFactor.useApp" : "twoFactor.useRecovery")}</Button>
       <Button kind="small" onclick={backToForm}>{t("account.otherAccount")}</Button>
@@ -235,3 +270,15 @@
     {/if}
   {/snippet}
 </AuthScreen>
+
+<style>
+  /* At the right end of the row, and below it when there is no room */
+  .or {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    font-weight: 600;
+  }
+</style>
