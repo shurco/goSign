@@ -226,7 +226,7 @@ A key works in the organization it was created in, with the rights of its role:
 | Role of the key | What it can do |
 | --- | --- |
 | `viewer` | Read templates, documents, events, counters, the organization and its members |
-| `member` | Also create, change, send and void documents and templates, and see the signing links |
+| `member` | Also create, change, send and void documents and templates, send a template to the people of a CSV file, and see the signing links |
 | `admin` | Also manage webhooks, branding and email templates, and export the archive |
 
 A key cannot have a role above the role of whoever makes it. Keys that were made before roles have `admin`.
@@ -408,9 +408,12 @@ type Principal struct {
 | --- | --- | --- | --- | --- | --- |
 | Read templates, documents, events, counters, the organization and its members | yes | yes | yes | yes | yes |
 | Create, change and delete templates and folders. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
+| Upload, start and cancel a bulk send from a CSV file | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
 | Webhooks, branding, email templates | no | no | yes | yes | yes |
-| Change the organization and the sites that may frame its signing pages | no | no | yes | yes | no |
+| Export the archive | no | no | yes | yes | yes |
+| Change the organization | no | no | yes | yes | no |
+| Set the sites that may frame its signing pages | no | no | yes | yes | no |
 | Invite, change and remove members and viewers | no | no | yes | yes | no |
 | Manage API keys | no | no | yes | yes | no |
 | Manage signing keys | no | no | yes | yes | no |
@@ -419,6 +422,8 @@ type Principal struct {
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
 The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
+
+`GET /v1/users/me` lists in `permissions` what the user may do in the current organization, for example `document.write` or `member.manage`. The list of a server administrator also has `server.manage`.
 
 The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
 

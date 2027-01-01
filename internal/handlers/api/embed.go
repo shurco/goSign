@@ -120,9 +120,9 @@ func (h *EmbedHandler) Update(c fiber.Ctx) error {
 // RegisterRoutes registers the routes of the setting. An API key has no right to it: whoever holds
 // one could let any site show the signing pages.
 func (h *EmbedHandler) RegisterRoutes(router fiber.Router) {
-	update := authz.Require(authz.OrgUpdate)
-	router.Get("/", update, h.Get)
-	router.Put("/", update, h.Update)
+	manage := authz.Require(authz.EmbedManage)
+	router.Get("/", manage, h.Get)
+	router.Put("/", manage, h.Update)
 }
 
 // The pages of the web app that open one signing link.

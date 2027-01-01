@@ -34,7 +34,7 @@ func NewUserHandler(userQueries *queries.UserQueries) *UserHandler {
 
 // GetCurrentUser returns current authenticated user's information
 // @Summary Get current user
-// @Description Get the own profile, the current organization with the role in it, and whether the user is an administrator of the server
+// @Description Get the own profile, the current organization with the role in it, what the user may do there (permissions), and whether the user is an administrator of the server
 // @Tags users
 // @Produce json
 // @Success 200 {object} models.Profile
@@ -81,6 +81,7 @@ func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
 	if err != nil {
 		return queryFailure(c, err, "User not found", "Failed to get user")
 	}
+	profile.Permissions = principal.Permissions()
 	// If nobody knows, the send page tries, and the refusal says the rest.
 	ready, err := mail.Ready(c.Context())
 	profile.MailReady = ready || (err != nil && !errors.Is(err, queries.ErrSecretUnreadable))

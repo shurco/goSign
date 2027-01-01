@@ -33,7 +33,7 @@ func NewBatchHandler(service *batch.Service, batches *queries.BatchQueries) *Bat
 
 // RegisterRoutes registers the routes of bulk sends. once is idempotency.Handler, for the route that creates.
 func (h *BatchHandler) RegisterRoutes(router fiber.Router, once fiber.Handler) {
-	read, write := authz.Require(authz.DocumentRead), authz.Require(authz.DocumentWrite)
+	read, write := authz.Require(authz.DocumentRead), authz.Require(authz.BatchWrite)
 	router.Get("/", read, h.List)
 	router.Post("/", write, once, h.Create)
 	router.Get("/:id", read, h.Get)
