@@ -50,5 +50,6 @@
   "export_ready.subject": "Выгрузка {{.OrganizationName}} готова",
   "export_ready.intro": "Архив с документами организации «{{.OrganizationName}}» готов. Войдите, чтобы скачать его.",
   "export_ready.button": "Открыть выгрузку",
-  "export_ready.note": "Через 7 дней архив удаляется. Документы остаются."
+  "export_ready.note": "Через 7 дней архив удаляется. Документы остаются.",
+  "signature.text": "Подписано через goSign"
 }

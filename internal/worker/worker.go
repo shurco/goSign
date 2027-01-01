@@ -119,7 +119,7 @@ func Run() error {
 	store := files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now)
 	sealer := newSealer(pool, store, pdfEngine, cfg.AppURL)
 	exporter := export.New(pool, store, signing.New(pool, signing.Options{AppURL: cfg.AppURL}))
-	handlers.Register(handlers.Deps{Sealer: sealer, Exporter: exporter})
+	handlers.Register(handlers.Deps{Sealer: sealer, Exporter: exporter, Files: store})
 	go runEvery(ctx, sweepExportsInterval, func() {
 		if err := exporter.Sweep(ctx); err != nil && ctx.Err() == nil {
 			log.Err(err).Msg("Failed to delete old exports")

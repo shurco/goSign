@@ -264,6 +264,7 @@ func (h *SignHandler) locate(c fiber.Ctx) (signing.Meta, error) {
 // RegisterRoutes registers the routes of a signer.
 func (h *SignHandler) RegisterRoutes(router fiber.Router) {
 	router.Get("/:token", h.Get)
+	router.Get("/:token/logo", h.Logo)
 	router.Put("/:token/draft", h.SaveDraft)
 	router.Post("/:token/identify", h.Identify)
 	router.Post("/:token/open", h.Open)

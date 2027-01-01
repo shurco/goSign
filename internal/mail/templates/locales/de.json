@@ -50,5 +50,6 @@
   "export_ready.subject": "Der Export von {{.OrganizationName}} ist fertig",
   "export_ready.intro": "Das Archiv mit den Dokumenten der Organisation „{{.OrganizationName}}“ ist fertig. Melden Sie sich an, um es herunterzuladen.",
   "export_ready.button": "Export öffnen",
-  "export_ready.note": "Das Archiv wird nach 7 Tagen gelöscht. Die Dokumente bleiben."
+  "export_ready.note": "Das Archiv wird nach 7 Tagen gelöscht. Die Dokumente bleiben.",
+  "signature.text": "Unterzeichnet über goSign"
 }

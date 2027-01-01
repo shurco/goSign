@@ -12,8 +12,9 @@ import (
 	"strings"
 )
 
-// nameBase is the frame around the text of every email.
-const nameBase = "base"
+// nameBase is the frame around the text of every email, nameSignature the line below the emails of
+// organizations.
+const nameBase, nameSignature = "base", "signature"
 
 // editable are the emails that an organization can write itself. The others are about signing
 // in: with another text such an email could deceive its reader.

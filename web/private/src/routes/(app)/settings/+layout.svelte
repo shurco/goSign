@@ -6,7 +6,7 @@
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
   import SectionFrame from "@/components/settings/SectionFrame.svelte";
-  import { NEEDS, sections, shownSections } from "@/components/settings/sections";
+  import { NEEDS, sections } from "@/components/settings/sections";
   import NoAccess from "@/components/shell/NoAccess.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
@@ -41,7 +41,7 @@
       <Button kind="small" href="/settings">{t("prefs.all")}</Button>
     </NoAccess>
   {:else if current}
-    <SectionFrame groups={shownSections(currentUser.profile)} {current}>
+    <SectionFrame groups={sections(currentUser.profile)} {current}>
       {@render children?.()}
     </SectionFrame>
   {:else}

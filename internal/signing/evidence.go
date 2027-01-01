@@ -22,7 +22,9 @@ type Evidence struct {
 	Document *Document
 	Form     docform.Form
 	Values   map[string]any // the answers of all signers by field id
-	Page     audit.Input    // the page of signatures, still without VerifyURL
+	Page     audit.Input    // the page of signatures, still without VerifyURL and without Brand
+	// Brand is the one of document.completed, nil for a document that was completed without it.
+	Brand *Brand
 }
 
 // Evidence reads what the file of a completed document is made of. The error is ErrHasFile if the
@@ -51,13 +53,39 @@ func (s *Service) Evidence(ctx context.Context, docID string) (evidence *Evidenc
 			return err
 		}
 		page, err := newAuditPage(doc.ID, *doc.Form, values, c.events)
-		evidence = &Evidence{Document: doc, Form: *doc.Form, Values: values, Page: page}
+		if err != nil {
+			return err
+		}
+		brand, err := completedBrand(c.events)
+		evidence = &Evidence{Document: doc, Form: *doc.Form, Values: values, Page: page, Brand: brand}
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("signing: read the evidence: %w", err)
 	}
 	return evidence, nil
+}
+
+// completedBrand is the brand that document.completed has, nil if it has none. The events must have
+// passed the check of the chain.
+func completedBrand(events []chainEvent) (*Brand, error) {
+	i := slices.IndexFunc(events, func(e chainEvent) bool { return e.Type == EventDocumentCompleted })
+	if i < 0 {
+		return nil, nil
+	}
+	var b body
+	var data *completedData // null in the events from before the brand was kept
+	err := json.Unmarshal(events[i].Body, &b)
+	if err == nil && len(b.Data) > 0 {
+		err = json.Unmarshal(b.Data, &data)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("event %d: %w", events[i].Seq, err)
+	}
+	if data == nil {
+		return nil, nil
+	}
+	return &data.Brand, nil
 }
 
 // auditPage fills the page of signatures with one event after another.

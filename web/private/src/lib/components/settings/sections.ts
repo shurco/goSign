@@ -7,8 +7,6 @@ export interface Section {
   /** Name of the page under /settings and of its texts, `prefs.sections.<id>` */
   id: string;
   href: string;
-  /** False hides the section everywhere */
-  ready: boolean;
 }
 
 export interface SectionList {
@@ -38,33 +36,25 @@ export const NEEDS: Record<string, Permission> = {
  * is shown.
  */
 export function sections({ organization, permissions }: Profile): SectionList[] {
-  const ready = (id: string, href = `/settings/${id}`): Section => ({ id, href, ready: true });
+  const section = (id: string, href = `/settings/${id}`): Section => ({ id, href });
 
   const list: SectionList[] = [
-    { group: "account", items: [ready("profile"), ready("security")] },
+    { group: "account", items: [section("profile"), section("security")] },
     {
       group: "org",
       items: [
-        ready("team", `/organizations/${organization.id}`),
-        // Hidden until the brand reaches the emails and the signing page
-        { id: "brand", href: "/settings/brand", ready: false },
-        ready("emails"),
-        ready("documents"),
-        ready("webhooks"),
-        ready("api-keys"),
-        ready("embed"),
-        ready("exports")
+        section("team", `/organizations/${organization.id}`),
+        section("brand"),
+        section("emails"),
+        section("documents"),
+        section("webhooks"),
+        section("api-keys"),
+        section("embed"),
+        section("exports")
       ]
     },
-    { group: "server", items: ["smtp", "sms", "storage", "geolocation"].map((id) => ready(id)) }
+    { group: "server", items: ["smtp", "sms", "storage", "geolocation"].map((id) => section(id)) }
   ];
   const allowed = ({ id }: Section) => !NEEDS[id] || permissions.includes(NEEDS[id]);
   return list.map(({ group, items }) => ({ group, items: items.filter(allowed) })).filter(({ items }) => items.length);
-}
-
-/** The groups and sections to show. A group without a section to show is left out. */
-export function shownSections(user: Profile): SectionList[] {
-  return sections(user)
-    .map(({ group, items }) => ({ group, items: items.filter((item) => item.ready) }))
-    .filter(({ items }) => items.length);
 }

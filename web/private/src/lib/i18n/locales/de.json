@@ -1817,5 +1817,8 @@
     "replyLine": "Antwort an: {address}",
     "emailText": "Bitte unterschreiben Sie das Dokument.",
     "emailFooter": "Diese E-Mail wurde von {name} gesendet"
+  },
+  "brandMark": {
+    "via": "Unterzeichnet über goSign"
   }
 }

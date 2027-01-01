@@ -18,6 +18,7 @@
   import { d, SUPPORTED_LOCALES, t } from "@/i18n/index.svelte";
   import type { BrandSettings } from "@/models";
   import { apiDelete, apiGet } from "@/services/api";
+  import { inkOn } from "@/ui/contrast";
   import { deferred } from "@/ui/toast.svelte";
   import EmailEditor, { type EmailDraft, type EmailTemplate } from "./EmailEditor.svelte";
 
@@ -128,7 +129,8 @@
       Reason: t("orgPrefs.sample.reason"),
       // As brandValues of internal/mail does it. What is not here counts as empty in an {{if}}.
       "Branding.CompanyName": brand.name || "goSign",
-      "Branding.PrimaryColor": brand.color || "#4F46E5",
+      "Branding.PrimaryColor": brand.color || "#160a06",
+      "Branding.TextColor": brand.color ? inkOn(brand.color) : "#ffffff",
       "Branding.EmailFooterText": brand.email_footer ?? ""
     };
   }

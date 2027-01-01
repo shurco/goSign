@@ -6,6 +6,7 @@
   import { getLocale, showLocale, SUPPORTED_LOCALES, t, type Locale } from "@/i18n/index.svelte";
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
+  import Letterhead from "./Letterhead.svelte";
   import DraftLink from "./DraftLink.svelte";
   import { keepLocale } from "./locale";
   import type { PortalState } from "./state.svelte";
@@ -41,7 +42,7 @@
 
 <Band tone="ink" class="menu ui" role="dialog" aria-label={t("portal.menu.title")}>
   <header bind:this={root}>
-    <span>{sender}</span>
+    <Letterhead {sender} />
     <Button kind="link" onclick={() => history.back()}>{t("common.close")}</Button>
   </header>
   <nav aria-label={t("portal.menu.title")}>

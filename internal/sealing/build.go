@@ -30,7 +30,10 @@ const (
 	cleanUpTimeout = 5 * time.Second
 )
 
-var errPageChanged = errors.New("sealing: a page is not the one that was sent")
+var (
+	errPageChanged = errors.New("sealing: a page is not the one that was sent")
+	errLogoChanged = errors.New("sealing: the logo is not the one of the completion")
+)
 
 // Sealer makes the finished files of completed documents.
 type Sealer struct {
@@ -62,6 +65,9 @@ func (b *Sealer) Seal(ctx context.Context, docID string) error {
 	}
 	pages, err := readPages(ctx, b.store, evidence.Document.OrganizationID, evidence.Form)
 	if err != nil {
+		return err
+	}
+	if evidence.Page.Brand, err = readBrand(ctx, b.store, evidence.Document.OrganizationID, evidence.Brand); err != nil {
 		return err
 	}
 	options, err := b.options(ctx, evidence.Document.OrganizationID) // before the work: the key may have expired
@@ -113,6 +119,30 @@ func readPages(ctx context.Context, store *files.Store, orgID string, form docfo
 		pages[p.ID] = data
 	}
 	return pages, nil
+}
+
+// readBrand is the brand of the page of signatures, as the journal keeps it. The hash of the logo
+// decides, as the one of a page does.
+func readBrand(ctx context.Context, store *files.Store, orgID string, brand *signing.Brand) (audit.Brand, error) {
+	if brand == nil {
+		return audit.Brand{}, nil
+	}
+	b := audit.Brand{Name: brand.Name, Color: brand.Color}
+	if brand.LogoFileID == "" {
+		return b, nil
+	}
+	data, _, err := store.Open(ctx, orgID, brand.LogoFileID)
+	if errors.Is(err, files.ErrCorrupted) {
+		return b, fmt.Errorf("%w: %w", errLogoChanged, err)
+	}
+	if err != nil {
+		return b, fmt.Errorf("sealing: read the logo: %w", err)
+	}
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != brand.LogoSHA256 {
+		return b, errLogoChanged
+	}
+	b.Logo = data
+	return b, nil
 }
 
 func (b *Sealer) options(ctx context.Context, orgID string) (sign.Options, error) {

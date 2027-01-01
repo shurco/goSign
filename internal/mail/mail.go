@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/shurco/gosign/internal/config"
+	filestore "github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/utils"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -25,6 +28,11 @@ type Vars struct {
 	// Data has texts for the variables of the email. Links start with GOSIGN_APP_URL, never with
 	// an address from a request.
 	Data map[string]any
+	// ReplyTo is the address of the person who has sent the document. The one of the brand goes
+	// before it.
+	ReplyTo string
+	// Files reads the logo of the brand. Without it an email shows the name.
+	Files *filestore.Store
 }
 
 // Ready tells whether emails can be sent and their links lead to the app. An error means that nobody
@@ -52,10 +60,11 @@ func Require(ctx context.Context) error {
 }
 
 // Send writes one of Names in the language of the recipient and sends it. An empty locale is the
-// language of the organization. If a repetition cannot help, the error is an *Error with
-// Permanent. The errors of SMTPConfig.Send come unchanged.
+// language of the organization. An email of an organization comes from the address of the server,
+// with the name and the reply address of its brand. If a repetition cannot help, the error is an
+// *Error with Permanent. The errors of SMTPConfig.Send come unchanged.
 func Send(ctx context.Context, name, locale, to string, vars Vars) error {
-	subject, html, err := write(ctx, name, locale, vars)
+	m, sender, err := write(ctx, name, locale, vars)
 	if err != nil {
 		return err
 	}
@@ -63,7 +72,12 @@ func Send(ctx context.Context, name, locale, to string, vars Vars) error {
 	if err != nil {
 		return err
 	}
-	return server.Send(ctx, Message{ID: vars.ID, To: to, Subject: subject, Text: plainText(html), HTML: html})
+	// A name with a line break is not taken: the email goes with the name of the server.
+	if sender != "" && !strings.ContainsFunc(sender, unicode.IsControl) {
+		server.FromName = sender
+	}
+	m.ID, m.To, m.Text = vars.ID, to, plainText(m.HTML)
+	return server.Send(ctx, m)
 }
 
 // smtpSettings reads the settings for every email: another process may have changed them.
