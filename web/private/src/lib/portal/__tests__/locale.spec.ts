@@ -23,3 +23,15 @@ it("takes the choice of this page first, then the language of the document, neve
   expect(pickLocale("other", "ru")).toBe("ru");
   expect([...stored.keys()].join()).not.toContain("secret");
 });
+
+it("keeps nothing on the page for a frame of another site", () => {
+  const storage = { getItem: vi.fn(() => "de"), setItem: vi.fn() };
+  vi.stubGlobal("localStorage", storage);
+  vi.stubGlobal("navigator", { language: "it-IT" });
+  vi.stubGlobal("location", { pathname: "/embed/secret" });
+
+  expect(pickLocale("secret", "ru")).toBe("ru");
+  keepLocale("secret", "fr");
+  expect(storage.getItem).not.toHaveBeenCalled();
+  expect(storage.setItem).not.toHaveBeenCalled();
+});

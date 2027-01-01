@@ -410,7 +410,7 @@ type Principal struct {
 | Create, change and delete templates and folders. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
 | Webhooks, branding, email templates | no | no | yes | yes | yes |
-| Change the organization | no | no | yes | yes | no |
+| Change the organization and the sites that may frame its signing pages | no | no | yes | yes | no |
 | Invite, change and remove members and viewers | no | no | yes | yes | no |
 | Manage API keys | no | no | yes | yes | no |
 | Manage signing keys | no | no | yes | yes | no |

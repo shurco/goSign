@@ -16,8 +16,9 @@ func TestWeb(t *testing.T) {
 		"/":                 {"frame-ancestors 'none'", "SAMEORIGIN", "strict-origin-when-cross-origin"},
 		"/templates/1/edit": {"frame-ancestors 'none'", "SAMEORIGIN", "strict-origin-when-cross-origin"},
 		"/S/token":          {"frame-ancestors 'none'", "SAMEORIGIN", "no-referrer"},
-		// /embed/:slug frames it inside the site of a customer.
-		"/s/token": {"frame-ancestors *", "", "no-referrer"},
+		// A token that opens nothing; for a real one see TestEmbed_FrameAncestorsPerOrg.
+		"/s/token":     {"frame-ancestors 'none'", "SAMEORIGIN", "no-referrer"},
+		"/embed/token": {"frame-ancestors 'none'", "SAMEORIGIN", "no-referrer"},
 	} {
 		got := app.send(t, auth{}, http.MethodGet, path, "")
 		if got.status != http.StatusOK || !strings.HasPrefix(got.header.Get("Content-Type"), "text/html") {

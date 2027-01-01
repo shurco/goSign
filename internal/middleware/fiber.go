@@ -178,11 +178,4 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 
 	// Only the API: the page of a customer may add a parameter in another encoding to /embed.
 	a.Use("/v1", refuseBrokenText)
-
-	// Customer sites frame /embed, and /embed frames the signing page of the web app.
-	a.Use("/embed", func(c fiber.Ctx) error {
-		c.Response().Header.Del(fiber.HeaderXFrameOptions)
-		c.Response().Header.Del("Cross-Origin-Embedder-Policy")
-		return c.Next()
-	})
 }

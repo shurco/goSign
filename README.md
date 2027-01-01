@@ -594,7 +594,7 @@ bun install
 bun run dev                     # http://localhost:5173
 ```
 
-The dev server sends `/v1` and `/embed` to `http://localhost:8088`.
+The dev server sends `/v1` to `http://localhost:8088`. It serves the pages itself, without the security headers of the server.
 
 ### Test data
 
@@ -693,7 +693,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 
 Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
 
-The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error, and the unfinished `/embed` pages.
+The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error.
 
 ### Users
 
@@ -794,6 +794,7 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 | GET | `/v1/settings/email/templates/:name?locale=` | One email in one language |
 | PUT, DELETE | `/v1/settings/email/templates/:name?locale=` | Replace the text of `base`, `invitation`, `reminder`, `completed`, `declined` or `expired` in one language, or go back to the built-in one |
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
+| GET, PUT | `/v1/settings/embed` | Sites that may show the [signing page in a frame](docs/EMBEDDED_SIGNING.md#allowed-sites). For owners and administrators, not for API keys |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |
 | PUT | `/v1/server/settings/storage` | Choose where new files of the file store go: `local` or `s3`. Nothing is moved, and files in S3 are read with the current settings, so copy the objects before you change the bucket |

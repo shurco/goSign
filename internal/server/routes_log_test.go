@@ -50,7 +50,7 @@ func TestRoutes_LogHidesSecrets(t *testing.T) {
 			}
 		}
 	}
-	if routes < 11 {
-		t.Errorf("%d routes with a secret, want at least 9 of /v1/sign and 2 of /embed", routes)
+	if routes < 9 {
+		t.Errorf("%d routes with a secret, want at least 9 of /v1/sign", routes)
 	}
 }

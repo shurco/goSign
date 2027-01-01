@@ -118,6 +118,8 @@ var privateRoutes = []route{
 	{http.MethodDelete, "/v1/settings/webhooks/{webhook}", authz.WebhookManage, ""},
 	{http.MethodGet, "/v1/settings/documents", authz.OrgRead, ""},
 	{http.MethodPut, "/v1/settings/documents", authz.OrgUpdate, `{"expire_days":1,"reminder_days":[]}`},
+	{http.MethodGet, "/v1/settings/embed", authz.OrgUpdate, ""},
+	{http.MethodPut, "/v1/settings/embed", authz.OrgUpdate, `{"origins":["https://new.example"]}`},
 	{http.MethodGet, "/v1/settings/branding", authz.BrandManage, ""},
 	{http.MethodPut, "/v1/settings/branding", authz.BrandManage, `{"branding":{"logo_url":"new"}}`},
 	{http.MethodGet, "/v1/settings/email/templates", authz.MailTemplateManage, ""},
@@ -186,6 +188,4 @@ var publicRoutes = map[string]string{
 	"GET /v1/sign/{token}/file":      "a signer has no account, the token is the proof",
 	"POST /v1/sign/{token}/files":    "a signer has no account, the token is the proof",
 	"GET /v1/sign/{token}/document":  "a signer has no account, the token is the proof",
-	"GET /embed/{slug}":              "the signing page inside a customer's site",
-	"GET /embed/{slug}/config":       "the signing page inside a customer's site",
 }

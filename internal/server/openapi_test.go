@@ -70,6 +70,8 @@ var undocumented = []string{
 	"POST /v1/settings/signing-keys/import",
 	"POST /v1/settings/signing-keys/{id}/activate",
 	"GET /v1/settings/signing-keys/{id}/certificate",
+	"GET /v1/settings/embed",
+	"PUT /v1/settings/embed",
 	"GET /v1/settings/branding",
 	"PUT /v1/settings/branding",
 	"GET /v1/settings/documents",
@@ -106,8 +108,6 @@ var undocumented = []string{
 	"GET /v1/sign/{token}/file",
 	"POST /v1/sign/{token}/files",
 	"GET /v1/sign/{token}/document",
-	"GET /embed/{slug}",
-	"GET /embed/{slug}/config",
 	"POST /v1/verify/pdf",
 	"GET /v1/verify/documents/{id}",
 }

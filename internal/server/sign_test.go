@@ -283,7 +283,7 @@ func TestRequestLog_MasksToken(t *testing.T) {
 		for _, r := range signRoutes {
 			o.signer(t, token, r.method, r.action, r.body)
 		}
-		for _, path := range []string{"/embed/" + token, "/embed/" + token + "/config", "/v1/public/sign/" + token} {
+		for _, path := range []string{"/embed/" + token, "/s/" + token, "/v1/public/sign/" + token} {
 			o.send(t, auth{}, http.MethodGet, path, "")
 		}
 	}

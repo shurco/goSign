@@ -132,9 +132,6 @@ func TestFiber_SecurityHeaders(t *testing.T) {
 		wantFrame string
 	}{
 		{"/v1/templates", "same-origin", "require-corp", "SAMEORIGIN"},
-		// Customer sites frame /embed, and it frames the signing page of the web app.
-		{"/embed/slug", "same-origin", "", ""},
-		{"/embedded", "same-origin", "require-corp", "SAMEORIGIN"},
 	}
 
 	for _, tt := range tests {

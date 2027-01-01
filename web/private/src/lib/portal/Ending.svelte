@@ -16,6 +16,8 @@
   let { portal, ending, sender, menu }: { portal: PortalState; ending: Ending; sender: string; menu: Snippet } =
     $props();
 
+  // In a frame the link opens a tab of its own: the rest of the app does not belong inside another site
+  const framed = window.parent !== window;
   const data = $derived(portal.data);
   const receipt = $derived(portal.submission.receipt);
   const signed = $derived(ending === "signed" || ending === "completed");
@@ -52,7 +54,7 @@
   {/if}
   {#snippet footer()}
     {#if signed && allSigned}
-      <Button kind="link" href="/verify">{t("portal.end.verify")}</Button>
+      <Button kind="link" href="/verify" target={framed ? "_blank" : undefined}>{t("portal.end.verify")}</Button>
       <PdfButton {portal} />
     {:else if ending === "not_your_turn"}
       <Button onclick={() => portal.load()}>{t("portal.end.reload")}</Button>
