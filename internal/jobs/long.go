@@ -20,11 +20,16 @@ var longKinds = map[string]time.Duration{KindExportBuild: 6 * time.Hour}
 const renewEvery = time.Minute
 
 // longRunner is the one that takes the long kinds and no other.
-func (w *worker) longRunner() *worker {
+func (w *worker) longRunner() *worker { return w.only(slices.Collect(maps.Keys(longKinds))...) }
+
+// bulkRunner is the one that takes the rows of bulk sends and no other. A bulk send brings a thousand jobs
+// at once: in the queue of the others they would hold back the finished PDFs of every organization.
+func (w *worker) bulkRunner() *worker { return w.only(KindBatchRow) }
+
+// only is a runner of those of the kinds that the worker has.
+func (w *worker) only(kinds ...string) *worker {
 	runner := *w
-	runner.kinds = slices.DeleteFunc(slices.Collect(maps.Keys(longKinds)), func(kind string) bool {
-		return !slices.Contains(w.kinds, kind)
-	})
+	runner.kinds = slices.DeleteFunc(kinds, func(kind string) bool { return !slices.Contains(w.kinds, kind) })
 	return &runner
 }
 

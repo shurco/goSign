@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -44,5 +45,19 @@ func TestLongJob_RenewsLease(t *testing.T) {
 	var status string
 	if err := pool.QueryRow(t.Context(), `SELECT status FROM job WHERE kind = $1`, KindExportBuild).Scan(&status); err != nil || status != "done" {
 		t.Errorf("status %q, %v, want done", status, err)
+	}
+}
+
+// A bulk send brings a thousand rows at once. They have a runner of their own, so no finished PDF and no
+// webhook waits behind them.
+func TestWorker_BulkRowsBesideTheOthers(t *testing.T) {
+	w := &worker{kinds: []string{testKind, KindDocumentSeal, KindBatchRow}}
+	for i := range concurrency {
+		if slices.Contains(w.runner(i).kinds, KindBatchRow) {
+			t.Errorf("runner %d takes rows of bulk sends", i)
+		}
+	}
+	if kinds := w.bulkRunner().kinds; !slices.Equal(kinds, []string{KindBatchRow}) {
+		t.Errorf("the runner of bulk sends takes %v", kinds)
 	}
 }
