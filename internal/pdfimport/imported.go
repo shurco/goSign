@@ -16,6 +16,8 @@ type Options struct {
 	Strict bool
 	// OnlySigners are the roles of the signers that a tag may name, of a document. nil: a new name adds a signer.
 	OnlySigners []string
+	// BlankOnly leaves a field of a form on its page if the file answers it already: of a document.
+	BlankOnly bool
 }
 
 // everything is what an upload in the screens takes: the person sees what has not worked and corrects it.
