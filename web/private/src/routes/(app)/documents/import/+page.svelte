@@ -13,6 +13,7 @@
   import MappingStep from "@/components/batches/MappingStep.svelte";
   import Progress from "@/components/batches/Progress.svelte";
   import ReviewStep from "@/components/batches/ReviewStep.svelte";
+  import NoAccess from "@/components/shell/NoAccess.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { useShell } from "@/composables/useShell.svelte";
   import { t } from "@/i18n/index.svelte";
@@ -20,11 +21,13 @@
   import Band from "@/ui/Band.svelte";
   import Button from "@/ui/Button.svelte";
   import InkLine from "@/ui/InkLine.svelte";
+  import { can } from "@/utils/can";
 
   const STEPS = ["file", "columns", "check", "send"] as const;
 
   const currentUser = useCurrentUser();
-  const viewer = $derived(!!currentUser.profile && !currentUser.canCreate);
+  /** Without it there is no bulk send at all: the server refuses the reads too */
+  const allowed = $derived(can("batch.write"));
   const asked = $derived(page.url.searchParams.get("batch") ?? "");
 
   let batch = $state.raw<Batch | null>(null);
@@ -43,8 +46,6 @@
     }))
   );
   const tone = $derived(batch?.state === "done" ? "mint" : batch?.state === "cancelled" ? "yellow" : "lilac");
-  /** A draft and a checked list can only be changed, which a viewer cannot */
-  const closed = $derived(viewer && (!batch || batch.state === "draft" || batch.state === "checked"));
 
   // Only the answer to the last question is shown
   let turn = 0;
@@ -77,7 +78,9 @@
 
   $effect(() => {
     const id = asked;
-    untrack(() => void load(id));
+    if (allowed) {
+      untrack(() => void load(id));
+    }
   });
 
   /** Goes to another step by a button: the button is gone, so the new step takes the focus. */
@@ -110,53 +113,61 @@
 </svelte:head>
 
 <div class="ui import">
-  <Band {tone} class="head">
-    <a class="back" href="/documents"><span class="arrow" aria-hidden="true">←</span>{t("docs.allDocuments")}</a>
-    <h1><span class="wide">{t("batches.title")}</span><span class="narrow">{names[step]}</span></h1>
-    <InkLine
-      steps={line}
-      size="band"
-      current={step}
-      label={t("batches.stepsLabel", { n: step + 1, name: names[step] })}
-    />
-  </Band>
+  {#if !currentUser.profile}
+    <div class="body">
+      {#if currentUser.loadFailed}
+        <p role="alert">{t("errors.loadFailed")}</p>
+        <Button kind="small" onclick={currentUser.loadUserData}>{t("docs.retry")}</Button>
+      {:else}
+        <p role="status">{t("common.loading")}</p>
+      {/if}
+    </div>
+  {:else if !allowed}
+    <NoAccess title={t("send.noAccess")}>
+      <Button href="/documents">{t("shell.error.toDocuments")}</Button>
+    </NoAccess>
+  {:else}
+    <Band {tone} class="head">
+      <a class="back" href="/documents"><span class="arrow" aria-hidden="true">←</span>{t("docs.allDocuments")}</a>
+      <h1><span class="wide">{t("batches.title")}</span><span class="narrow">{names[step]}</span></h1>
+      <InkLine
+        steps={line}
+        size="band"
+        current={step}
+        label={t("batches.stepsLabel", { n: step + 1, name: names[step] })}
+      />
+    </Band>
 
-  <div class="body" bind:this={body} tabindex="-1">
-    {#if missing}
-      <h2>{t("shell.error.notFound")}</h2>
-      <p>{t("batches.notFound")}</p>
-      <Button kind="small" href="/documents/import">{t("batches.title")}</Button>
-    {:else if failure}
-      <p role="alert">{failure}</p>
-      <Button kind="small" onclick={() => load(asked)}>{t("docs.retry")}</Button>
-    {:else if asked && !batch}
-      <p role="status">{t("common.loading")}</p>
-    {:else if batch && step === 0}
-      <!-- Never sent, and its data is erased -->
-      <p>{t("batches.erased.unstarted")}</p>
-      {#if !viewer}
+    <div class="body" bind:this={body} tabindex="-1">
+      {#if missing}
+        <h2>{t("shell.error.notFound")}</h2>
+        <p>{t("batches.notFound")}</p>
+        <Button kind="small" href="/documents/import">{t("batches.title")}</Button>
+      {:else if failure}
+        <p role="alert">{failure}</p>
+        <Button kind="small" onclick={() => load(asked)}>{t("docs.retry")}</Button>
+      {:else if asked && !batch}
+        <p role="status">{t("common.loading")}</p>
+      {:else if batch && step === 0}
+        <!-- Never sent, and its data is erased -->
+        <p>{t("batches.erased.unstarted")}</p>
         <Button kind="small" href="/documents/import">{t("batches.erased.upload")}</Button>
-      {/if}
-    {:else if closed}
-      <p>{t("send.noAccess")}</p>
-      {#if !batch}
+      {:else if !batch}
+        <FileStep preselect={page.url.searchParams.get("template") ?? ""} onuploaded={uploaded} />
         <BatchList />
+      {:else if step === 1}
+        {#key batch.id}
+          <MappingStep {batch} onchecked={(next) => show(next)} onback={chooseFile} />
+        {/key}
+      {:else if step === 2}
+        <CheckStep {batch} onnext={() => show(batch, "send")} onback={() => show(batch, "columns")} />
+      {:else if batch.state === "checked"}
+        <ReviewStep {batch} onstarted={(next) => show(next)} onback={() => show(batch)} />
+      {:else}
+        <Progress {batch} onchange={(next) => (batch = next)} />
       {/if}
-    {:else if !batch}
-      <FileStep preselect={page.url.searchParams.get("template") ?? ""} onuploaded={uploaded} />
-      <BatchList />
-    {:else if step === 1}
-      {#key batch.id}
-        <MappingStep {batch} onchecked={(next) => show(next)} onback={chooseFile} />
-      {/key}
-    {:else if step === 2}
-      <CheckStep {batch} onnext={() => show(batch, "send")} onback={() => show(batch, "columns")} />
-    {:else if batch.state === "checked"}
-      <ReviewStep {batch} onstarted={(next) => show(next)} onback={() => show(batch)} />
-    {:else}
-      <Progress {batch} canStop={currentUser.canCreate} onchange={(next) => (batch = next)} />
-    {/if}
-  </div>
+    </div>
+  {/if}
 </div>
 
 <style>

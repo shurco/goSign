@@ -316,7 +316,6 @@
       "exports": "Export"
     },
     "noAccess": "No access",
-    "noAccessText": "Your role does not open this section.",
     "retry": "Retry",
     "loadFailed": "Could not load.",
     "signOut": "Sign out of the account",
@@ -1786,6 +1785,21 @@
       "one": "{count} archive ready",
       "other": "{count} archives ready"
     }
+  },
+  "access": {
+    "askManager": "Ask an owner or an administrator of {organization} for access.",
+    "askServerAdmin": "Ask the administrator of this server for access.",
+    "makeOwner": "Make owner",
+    "makeOwnerName": "Make {name} the owner",
+    "transferTitle": "Make {name} the owner?",
+    "transferText": "{name} becomes an owner of the organization and you become an administrator. Only an owner can give the ownership back to you.",
+    "transfer": "Transfer ownership",
+    "transferred": "{name} is now an owner",
+    "removeTitle": "Remove {name}?",
+    "documentsStay": "Their documents and templates stay in the organization.",
+    "keysStay": "API keys keep working. If {name} knows one of these, switch it off or delete it:",
+    "keysUnknown": "The API keys could not be loaded. Check them in the settings.",
+    "sentTo": "Invitations sent to: {emails}"
   },
   "brand": {
     "nameHint": "Empty: the name of the organization.",

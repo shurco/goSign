@@ -17,9 +17,12 @@
   import MemberRow from "@/components/teams/MemberRow.svelte";
   import PeopleList from "@/components/teams/PeopleList.svelte";
   import QuitOrganization from "@/components/teams/QuitOrganization.svelte";
+  import RemoveMember from "@/components/teams/RemoveMember.svelte";
+  import TransferOwnership from "@/components/teams/TransferOwnership.svelte";
   import { mailbox, memberName } from "@/components/teams/people";
   import { isRemoved, onFailedRemoval, removeLater } from "@/components/teams/removals";
-  import { invitableRoles, isManager, ROLES } from "@/components/teams/rights";
+  import { invitableRoles, ROLES } from "@/components/teams/rights";
+  import { can } from "@/utils/can";
   import type { Organization, OrganizationInvitation, OrganizationMember } from "@/models";
 
   type Order = "joined" | "name" | "role";
@@ -34,10 +37,14 @@
   let query = $state("");
   let order = $state<Order>("joined");
   let inviting = $state(false);
+  /** The member whose removal, or ownership, is being asked about */
+  let removing = $state.raw<OrganizationMember | null>(null);
+  let heir = $state.raw<OrganizationMember | null>(null);
 
-  const role = $derived(currentUser.organization?.role ?? "");
-  const manages = $derived(isManager(role));
-  const ownMember = $derived(members.find((member) => member.user_id === currentUser.userData?.id));
+  const manages = $derived(can("member.manage"));
+  // The personal organization stays with its person
+  const personal = $derived(currentUser.organization?.personal ?? false);
+  const transfers = $derived(can("org.transfer") && !personal);
   const team = $derived(members.filter((member) => !isRemoved(member.id)));
   const pending = $derived(invitations.filter((invitation) => !isRemoved(invitation.id)));
 
@@ -131,6 +138,16 @@
     }
   }
 
+  function remove(member: OrganizationMember): void {
+    removeLater(member.id, `/members/${member.id}`, t("teams.removed", { name: memberName(member) }));
+  }
+
+  /** After the ownership has gone the reader is an administrator, and the list says so */
+  async function reloadRights(): Promise<void> {
+    await currentUser.loadUserData();
+    await loadMembers().catch((reason) => console.error("Failed to load members:", reason));
+  }
+
   async function resend({ email, role: invitedRole }: OrganizationInvitation): Promise<void> {
     try {
       await apiPost("/members/invitations", { email, role: invitedRole });
@@ -169,7 +186,7 @@
     </Band>
 
     {#if inviting && manages}
-      <InviteForm roles={invitableRoles(role)} onsent={loadInvitations} onclose={() => (inviting = false)} />
+      <InviteForm roles={invitableRoles()} onsent={loadInvitations} onclose={() => (inviting = false)} />
     {/if}
 
     <div class="body">
@@ -192,11 +209,10 @@
         {#each shownMembers as member (member.id)}
           <MemberRow
             {member}
-            actor={role}
-            own={member.id === ownMember?.id}
+            own={member.user_id === currentUser.userData?.id}
             onrole={(newRole) => changeRole(member, newRole)}
-            onremove={() =>
-              removeLater(member.id, `/members/${member.id}`, t("teams.removed", { name: memberName(member) }))}
+            onremove={() => (removing = member)}
+            ontransfer={transfers ? () => (heir = member) : undefined}
           />
         {/each}
       </PeopleList>
@@ -210,7 +226,6 @@
           {#each shownInvitations as invitation (invitation.id)}
             <InvitationRow
               {invitation}
-              actor={role}
               onresend={() => resend(invitation)}
               onrevoke={() =>
                 removeLater(
@@ -229,10 +244,13 @@
       <QuitOrganization
         {organizationId}
         name={organization.name}
-        memberId={currentUser.organization?.personal ? undefined : ownMember?.id}
-        deletable={role === "owner" && !organization.personal}
+        leavable={!personal}
+        deletable={can("org.delete") && !organization.personal}
       />
     </div>
+
+    <RemoveMember bind:member={removing} onremove={remove} />
+    <TransferOwnership bind:member={heir} ondone={reloadRights} />
   {/if}
 </div>
 

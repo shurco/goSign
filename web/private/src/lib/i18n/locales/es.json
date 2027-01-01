@@ -322,7 +322,6 @@
       "exports": "Exportación"
     },
     "noAccess": "Sin acceso",
-    "noAccessText": "Su rol no abre esta sección.",
     "retry": "Reintentar",
     "loadFailed": "No se pudo cargar.",
     "signOut": "Cerrar la sesión",
@@ -1813,6 +1812,21 @@
       "many": "{count} de archivos listos",
       "other": "{count} archivos listos"
     }
+  },
+  "access": {
+    "askManager": "Pida acceso a un propietario o administrador de {organization}.",
+    "askServerAdmin": "Pida acceso al administrador de este servidor.",
+    "makeOwner": "Hacer propietario",
+    "makeOwnerName": "Hacer propietario a {name}",
+    "transferTitle": "¿Hacer propietario a {name}?",
+    "transferText": "{name} pasa a ser propietario de la organización y usted pasa a ser administrador. Solo un propietario puede devolverle la propiedad.",
+    "transfer": "Transferir la propiedad",
+    "transferred": "{name} ya es propietario",
+    "removeTitle": "¿Quitar a {name}?",
+    "documentsStay": "Sus documentos y plantillas se quedan en la organización.",
+    "keysStay": "Las claves de API siguen funcionando. Si {name} conoce alguna de estas, desactívela o elimínela:",
+    "keysUnknown": "No se pudieron cargar las claves de API. Revíselas en los ajustes.",
+    "sentTo": "Invitaciones enviadas a: {emails}"
   },
   "brand": {
     "nameHint": "Vacío: el nombre de la organización.",

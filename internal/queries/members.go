@@ -99,16 +99,68 @@ func (q *OrganizationQueries) RemoveOrganizationMember(ctx context.Context, orgI
 	return q.changeMember(ctx, orgID, change, false, `DELETE FROM organization_member WHERE organization_id = $1 AND id = $2`)
 }
 
-// changeMember runs the statement with orgID, the id of the member and args if the change is
-// allowed. It holds a lock on the organization, so changes of its members go one after another:
-// two owners cannot remove each other.
-func (q *OrganizationQueries) changeMember(ctx context.Context, orgID string, change MemberChange, staysOwner bool, statement string, args ...any) error {
+// LeaveOrganization takes the user out of the organization, with the errors of
+// UpdateOrganizationMember. Whoever is in it may leave.
+func (q *OrganizationQueries) LeaveOrganization(ctx context.Context, orgID, userID string) error {
+	var memberID string
+	err := q.QueryRow(ctx, `SELECT id FROM organization_member WHERE organization_id = $1 AND user_id = $2`, orgID, userID).Scan(&memberID)
+	if err != nil {
+		return err
+	}
+	return q.RemoveOrganizationMember(ctx, orgID, MemberChange{
+		ActorID:  userID,
+		MemberID: memberID,
+		Allowed:  func(models.OrganizationRole, models.OrganizationMember) bool { return true },
+	})
+}
+
+// TransferOwnership makes the member an owner and the owner who does it an administrator. It gives
+// pgx.ErrNoRows if there is no such member, ErrMemberForbidden if the actor is not an owner any more
+// or is the member, and ErrPersonalOrganization if the organization is the personal one of the actor.
+func (q *OrganizationQueries) TransferOwnership(ctx context.Context, orgID, actorID, memberID string) error {
+	return q.withMembersLocked(ctx, orgID, func(tx pgx.Tx) error {
+		var allowed, personal bool
+		err := tx.QueryRow(ctx, `
+			SELECT a.role = 'owner' AND a.id <> m.id, COALESCE(o.personal_user_id = a.user_id, false)
+			FROM organization_member m
+			JOIN "user" u ON u.id = m.user_id AND u.archived_at IS NULL
+			JOIN organization o ON o.id = m.organization_id AND o.archived_at IS NULL
+			JOIN organization_member a ON a.organization_id = o.id AND a.user_id = $3
+			WHERE m.organization_id = $1 AND m.id = $2
+		`, orgID, memberID, actorID).Scan(&allowed, &personal)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return ErrMemberForbidden
+		}
+		if personal {
+			return ErrPersonalOrganization
+		}
+		_, err = tx.Exec(ctx, `
+			UPDATE organization_member SET role = CASE WHEN id = $2 THEN 'owner' ELSE 'admin' END
+			WHERE organization_id = $1 AND (id = $2 OR user_id = $3)
+		`, orgID, memberID, actorID)
+		return err
+	})
+}
+
+// withMembersLocked holds a lock on the organization while fn runs, so changes of its members go
+// one after another: two owners cannot remove each other.
+func (q *OrganizationQueries) withMembersLocked(ctx context.Context, orgID string, fn func(pgx.Tx) error) error {
 	// Read committed: the query after the lock must see what the previous change has done.
 	return pgx.BeginTxFunc(ctx, q.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM organization WHERE id = $1 FOR NO KEY UPDATE`, orgID); err != nil {
 			return err
 		}
+		return fn(tx)
+	})
+}
 
+// changeMember runs the statement with orgID, the id of the member and args if the change is
+// allowed, with the members locked.
+func (q *OrganizationQueries) changeMember(ctx context.Context, orgID string, change MemberChange, staysOwner bool, statement string, args ...any) error {
+	return q.withMembersLocked(ctx, orgID, func(tx pgx.Tx) error {
 		var (
 			member               models.OrganizationMember
 			actor                models.OrganizationRole

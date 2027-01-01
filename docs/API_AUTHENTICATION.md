@@ -133,6 +133,27 @@ The answer has a new pair of tokens for that organization, and the refresh token
 
 A deleted organization is closed for its members and API keys at the next request, and its webhooks stop. Signers can still open their links, sign and download the finished PDF.
 
+### Leaving and handing over
+
+Anyone can leave the organization of their token. To give it to another member, an owner sends the id of that membership, as `GET /v1/members` lists it. The member becomes an owner and the caller an administrator.
+
+```http
+POST /v1/members/leave
+Authorization: Bearer <jwt_token>
+```
+
+```http
+POST /v1/members/transfer
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+
+{
+  "member_id": "<membership id>"
+}
+```
+
+The last owner cannot leave (409 `last_owner`), so they transfer the ownership first. A personal organization stays with its person: both requests answer them 409 `personal_organization`. `DELETE /v1/members/{id}` removes somebody else and needs the right to manage members. API keys can do none of the three.
+
 ### Invitations
 
 An administrator or an owner invites a person into the current organization. Only an owner invites administrators.
@@ -418,7 +439,7 @@ type Principal struct {
 | Manage API keys | no | no | yes | yes | no |
 | Manage signing keys | no | no | yes | yes | no |
 | Invite, change and remove administrators and owners | no | no | no | yes | no |
-| Delete the organization | no | no | no | yes | no |
+| Delete the organization, transfer its ownership | no | no | no | yes | no |
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
 The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.

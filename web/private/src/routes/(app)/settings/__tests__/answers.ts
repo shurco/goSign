@@ -1,10 +1,12 @@
 /** What the tests of the settings need of the server: the profile and the answers by path. */
 import { flushSync } from "svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 export const profile = (role = "owner", server_admin = false) => ({
   user: { id: "u1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", locale: "en" },
   organization: { id: "o1", name: "Studio", role, personal: false },
-  server_admin
+  server_admin,
+  permissions: permissionsOf(role, server_admin)
 });
 
 export const answers = (members = 1): Record<string, unknown> => ({

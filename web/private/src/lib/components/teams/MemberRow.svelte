@@ -9,19 +9,19 @@
 
   interface Props {
     member: OrganizationMember;
-    /** Role of who reads the list */
-    actor: string;
     /** The member is the reader */
     own: boolean;
     /** False if the server has not taken the new role */
     onrole: (role: string) => Promise<boolean>;
     onremove: () => void;
+    /** Not set if the reader may not give the ownership away */
+    ontransfer?: () => void;
   }
 
-  let { member, actor, own, onrole, onremove }: Props = $props();
+  let { member, own, onrole, onremove, ontransfer }: Props = $props();
 
   const name = $derived(memberName(member));
-  const editable = $derived(canChange(actor, member.role, own));
+  const editable = $derived(canChange(member.role, own));
 
   async function change(select: HTMLSelectElement): Promise<void> {
     if (!(await onrole(select.value))) {
@@ -43,7 +43,7 @@
       value={member.role}
       onchange={(event) => change(event.currentTarget)}
     >
-      {#each grantableRoles(actor) as role (role)}
+      {#each grantableRoles() as role (role)}
         <option value={role}>{t(`organizationMembers.${role}`)}</option>
       {/each}
     </select>
@@ -52,6 +52,11 @@
   {/if}
   <small class="since">{t("teams.since", { date: d(member.joined_at) })}</small>
   <div class="actions">
+    {#if ontransfer && !own && member.role !== "owner"}
+      <Button kind="small" aria-label={t("access.makeOwnerName", { name })} onclick={ontransfer}>
+        {t("access.makeOwner")}
+      </Button>
+    {/if}
     {#if editable}
       <Button kind="small" aria-label={t("teams.removeName", { name })} onclick={onremove}>{t("teams.remove")}</Button>
     {/if}

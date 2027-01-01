@@ -145,7 +145,7 @@ func TestMember_Leave(t *testing.T) {
 
 			app.assertNotFound(t, "from home", as(t, testutil.User2, ""), []settingsRequest{{http.MethodDelete, path, ""}, {http.MethodPut, path, `{"role":"viewer"}`}})
 			app.assert(t, app.asKey(t, org), http.MethodDelete, path, "", http.StatusForbidden, "forbidden")
-			app.assert(t, s.auth(), http.MethodDelete, path, "", http.StatusOK, "")
+			app.assert(t, s.auth(), http.MethodPost, membersPath+"/leave", "", http.StatusOK, "")
 
 			app.assert(t, s.auth(), http.MethodGet, "/v1/users/me", "", http.StatusUnauthorized, "session_revoked")
 			assertOrganization(t, sessionFrom(t, app.refresh(t, s.Refresh)), testutil.User2.OrganizationID)

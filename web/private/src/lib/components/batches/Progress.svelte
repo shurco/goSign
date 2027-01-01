@@ -15,12 +15,10 @@
 
   interface Props {
     batch: Batch;
-    /** False for a person who may only look */
-    canStop: boolean;
     onchange: (batch: Batch) => void;
   }
 
-  let { batch, canStop, onchange }: Props = $props();
+  let { batch, onchange }: Props = $props();
 
   let stopping = $state(false);
 
@@ -99,9 +97,7 @@
   {/if}
   <Actions>
     {#if running}
-      {#if canStop}
-        <Button kind="small" onclick={() => (stopping = true)}>{t("batches.progress.stop")}</Button>
-      {/if}
+      <Button kind="small" onclick={() => (stopping = true)}>{t("batches.progress.stop")}</Button>
     {:else}
       <Button onclick={() => downloadBatchRows(batch.id)}>{t("batches.progress.download")}</Button>
       <Button kind="small" href="/documents?group=others">{t("batches.progress.toDocuments")}</Button>
