@@ -48,12 +48,12 @@ func TestCheckMapping(t *testing.T) {
 }
 
 func TestPlanInput(t *testing.T) {
-	p := plan{batch: queries.Batch{
+	b := queries.Batch{
 		TemplateID: "template", Form: &checkForm, Columns: []string{"name", "email", "position", "count", "day"},
 		Mapping: map[string]int{"signer.first.name": 0, "signer.first.email": 1, "field.text": 2, "field.count": 3, "field.day": 4},
-	}}
+	}
 
-	in, problems := p.input([]string{"Ann", "ann@example.com", "", "1 000,5", "12.01.2027"})
+	in, problems := rowInput(b, []string{"Ann", "ann@example.com", "", "1 000,5", "12.01.2027"})
 	if len(problems) > 0 {
 		t.Fatalf("a good row: %+v", problems)
 	}
@@ -73,7 +73,7 @@ func TestPlanInput(t *testing.T) {
 		t.Error("the form of the batch has changed")
 	}
 
-	_, problems = p.input([]string{"", "ann@example", "x", "many", "2027-13-01", "more"})
+	_, problems = rowInput(b, []string{"", "ann@example", "x", "many", "2027-13-01", "more"})
 	var got []string
 	for _, problem := range problems {
 		got = append(got, problem.Target+" "+problem.Code)
@@ -89,10 +89,10 @@ func TestPlanInput(t *testing.T) {
 
 func TestPlanInput_Options(t *testing.T) {
 	deadline := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
-	p := plan{batch: queries.Batch{Form: &checkForm, Options: queries.BatchOptions{ExpiresAt: &deadline, ReminderDays: []int{}}}}
+	b := queries.Batch{Form: &checkForm, Options: queries.BatchOptions{ExpiresAt: &deadline, ReminderDays: []int{}}}
 
 	// [] is no reminders, and not those of the organization.
-	in, _ := p.input(nil)
+	in, _ := rowInput(b, nil)
 	if in.ExpiresAt == nil || !in.ExpiresAt.Equal(deadline) || in.ReminderDays == nil || len(in.ReminderDays) != 0 {
 		t.Errorf("deadline %v, reminders %#v", in.ExpiresAt, in.ReminderDays)
 	}

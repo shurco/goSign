@@ -13,12 +13,6 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// documentStatuses are the states that a list can be asked for.
-var documentStatuses = []string{
-	signing.DocumentDraft, signing.DocumentSent, signing.DocumentCompleted,
-	signing.DocumentDeclined, signing.DocumentExpired, signing.DocumentVoided,
-}
-
 // listFilter reads which documents of the list a request asks for. A wrong value is refused: without its
 // filter the list would have documents that the client did not ask for.
 func listFilter(c fiber.Ctx) (queries.DocumentFilter, error) {
@@ -32,7 +26,7 @@ func listFilter(c fiber.Ctx) (queries.DocumentFilter, error) {
 	if !queries.IsDocumentGroup(filter.Group) {
 		return refuse("The group is mine, others, draft or archive")
 	}
-	if filter.Status != "" && !slices.Contains(documentStatuses, filter.Status) {
+	if filter.Status != "" && !slices.Contains(signing.DocumentStates, filter.Status) {
 		return refuse("The status is draft, sent, completed, declined, expired or voided")
 	}
 	if filter.TemplateID != "" {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -126,7 +127,7 @@ func decode(data []byte, encoding string) ([]byte, error) {
 	if !utf8.Valid(data) {
 		return nil, webutil.NewErrorData(fiber.StatusUnprocessableEntity, webutil.CodeCSVEncoding,
 			"The file is not UTF-8: choose its encoding",
-			map[string]any{"encodings": []string{"windows-1251", "windows-1252"}})
+			map[string]any{"encodings": slices.Sorted(maps.Keys(encodings))})
 	}
 	return data, nil
 }

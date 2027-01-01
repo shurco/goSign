@@ -3,7 +3,7 @@
 import { t } from "@/i18n/index.svelte";
 import { apiGet, apiPost, apiPut } from "@/services/api";
 import type { ListPart } from "@/services/list";
-import type { InkStep } from "@/ui/ink";
+import { progressSteps, type InkStep } from "@/ui/ink";
 
 /** The largest file that the server takes, see internal/batch. */
 export const MAX_CSV_BYTES = 2 * 1024 * 1024;
@@ -110,17 +110,13 @@ export function stepOf(batch: Pick<Batch, "state" | "data_erased_at"> | null, vi
   return view === "columns" ? 1 : view === "send" ? 3 : 2;
 }
 
-const SEGMENTS = 10;
-
 /** How far the sending is, and the line that shows it. */
 export function progressOf(counts: Counts, state: BatchState): { sent: number; total: number; steps: InkStep[] } {
   const { ready, sent, failed, cancelled } = counts;
   const total = ready + sent + failed + cancelled;
-  const drawn = total ? Math.floor((SEGMENTS * sent) / total) : 0;
   const gone: InkStep["state"] = state === "done" ? "done" : "open";
   const rest: InkStep["state"] = state === "running" ? "waiting" : "declined";
-  const steps = Array.from({ length: SEGMENTS }, (_, i) => ({ label: String(i), state: i < drawn ? gone : rest }));
-  return { sent, total, steps };
+  return { sent, total, steps: progressSteps(sent, total, gone, rest) };
 }
 
 export function targetLabel(target: Target, manyRoles: boolean): string {
