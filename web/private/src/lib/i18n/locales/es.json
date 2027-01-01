@@ -318,7 +318,8 @@
       "smtp": "Correo, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Almacenamiento",
-      "geolocation": "Geolocalización"
+      "geolocation": "Geolocalización",
+      "exports": "Exportación"
     },
     "noAccess": "Sin acceso",
     "noAccessText": "Su rol no abre esta sección.",
@@ -1752,6 +1753,61 @@
       "ended": "30 días después de terminar el envío se borraron los datos de las filas: nombres, direcciones, valores y errores. Las cifras y los documentos se conservan.",
       "unstarted": "Esta lista no se envió en 30 días, por eso se borraron los datos de sus filas. Para enviarla, sube el archivo otra vez.",
       "upload": "Subir un archivo"
+    }
+  },
+  "exports": {
+    "intro": "Todos los documentos en un archivo ZIP. Sigue siendo suyo aunque deje goSign.",
+    "from": "Desde la fecha",
+    "to": "Hasta la fecha",
+    "datesHint": "Según el día en que se creó el documento. Una fecha vacía no limita.",
+    "which": "Qué documentos",
+    "states": {
+      "completed": "Firmado por todos",
+      "sent": "Enviado",
+      "declined": "Rechazado",
+      "expired": "Vencido",
+      "voided": "Anulado",
+      "draft": "Borrador"
+    },
+    "allDocuments": "todos los documentos",
+    "build": "Crear archivo",
+    "refused": {
+      "export_in_progress": "Se crea un solo archivo a la vez. Espere a que termine este.",
+      "export_limit": "Ya hay tres archivos listos. Elimine uno o espere a que venza."
+    },
+    "badDate": "Escriba la fecha completa.",
+    "endsBeforeStart": "Esta fecha es anterior a la primera.",
+    "chooseState": "Elija al menos un estado de documento.",
+    "list": "Exportaciones",
+    "none": "Todavía no hay exportaciones.",
+    "since": "Desde {date}",
+    "until": "Hasta {date}",
+    "allTime": "Todo el tiempo",
+    "ready": "{documents} · {size} · descarga hasta el {date}",
+    "documents": {
+      "one": "{count} documento",
+      "other": "{count} documentos"
+    },
+    "expired": "Venció el {date}. Un archivo se guarda 7 días.",
+    "failed": {
+      "storage": "No se creó: el almacenamiento no responde.",
+      "file_damaged": "No se creó: falta una parte del archivo o está dañada.",
+      "other": "No se creó: algo salió mal."
+    },
+    "collected": "Documentos reunidos: {done} de {total}",
+    "waiting": "Esperando para empezar.",
+    "email": "Le enviaremos un correo cuando esté listo.",
+    "download": "Descargar",
+    "rebuild": "Crear de nuevo",
+    "gone": "Este archivo ya no existe.",
+    "deleteTitle": "¿Eliminar la exportación?",
+    "deleteText": "Los documentos se quedan y el archivo se puede crear de nuevo.",
+    "insideTitle": "Qué contiene",
+    "insideText": "Un documento que no han firmado todos tiene sus páginas en lugar de signed.pdf.",
+    "check": "Puede comprobar el archivo sin goSign: README.txt tiene las órdenes de sha256sum y pdfsig.",
+    "status": {
+      "one": "{count} archivo listo",
+      "other": "{count} archivos listos"
     }
   }
 }
