@@ -37,7 +37,8 @@
     return [
       item.state === "draft" ? "" : t("batches.list.sent", { sent, total }),
       invalid ? t("batches.list.invalid", { count: invalid }) : "",
-      failed ? t("batches.list.failed", { count: failed }) : ""
+      failed ? t("batches.list.failed", { count: failed }) : "",
+      item.data_erased_at ? t("batches.list.erased") : ""
     ]
       .filter(Boolean)
       .join(" · ");

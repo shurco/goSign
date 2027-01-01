@@ -131,6 +131,12 @@
       <Button kind="small" onclick={() => load(asked)}>{t("docs.retry")}</Button>
     {:else if asked && !batch}
       <p role="status">{t("common.loading")}</p>
+    {:else if batch && step === 0}
+      <!-- Never sent, and its data is erased -->
+      <p>{t("batches.erased.unstarted")}</p>
+      {#if !viewer}
+        <Button kind="small" href="/documents/import">{t("batches.erased.upload")}</Button>
+      {/if}
     {:else if closed}
       <p>{t("send.noAccess")}</p>
       {#if !batch}

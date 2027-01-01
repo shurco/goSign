@@ -449,7 +449,9 @@
     "certificate_expired": "Il certificato è scaduto.",
     "certificate_not_yet_valid": "Il certificato non è ancora valido.",
     "certificate_not_for_signing": "Il certificato non è destinato alla firma di documenti.",
-    "template_changed": "Qualcun altro ha modificato il modello. Ricarica la pagina e ripeti la modifica."
+    "template_changed": "Qualcun altro ha modificato il modello. Ricarica la pagina e ripeti la modifica.",
+    "batch_running": "È in corso l’invio di un altro elenco. Si invia un solo elenco alla volta.",
+    "batch_erased": "I dati di questo elenco sono stati cancellati, quindi non si può più inviare nulla."
   },
   "templates": {
     "title": "Modelli",
@@ -1740,7 +1742,16 @@
         "running": "Invio in corso",
         "done": "Inviato",
         "cancelled": "Fermato"
-      }
+      },
+      "erased": "dati cancellati"
+    },
+    "running": {
+      "open": "Apri «{file}»"
+    },
+    "erased": {
+      "ended": "30 giorni dopo la fine dell’invio i dati delle righe sono stati cancellati: nomi, indirizzi, valori ed errori. I conteggi e i documenti restano.",
+      "unstarted": "Questo elenco non è stato inviato entro 30 giorni, perciò i dati delle sue righe sono stati cancellati. Per inviarlo, carica di nuovo il file.",
+      "upload": "Carica un file"
     }
   }
 }

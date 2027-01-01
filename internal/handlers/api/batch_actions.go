@@ -51,7 +51,7 @@ type batchMappingRequest struct {
 // @Success 200 {object} batchDetail
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any "batch_state"
+// @Failure 409 {object} map[string]any "batch_state or batch_erased"
 // @Failure 422 {object} map[string]any "fields_invalid"
 // @Router /v1/batches/{id}/mapping [put]
 func (h *BatchHandler) SaveMapping(c fiber.Ctx) error {
@@ -142,13 +142,13 @@ func rowState(c fiber.Ctx) (string, error) {
 
 // Start sends a checked bulk send
 // @Summary Start a bulk send
-// @Description Sends one document for every ready row, in the background. The invalid rows are left out. Whoever starts it is the sender of the documents.
+// @Description Sends one document for every ready row, in the background. The invalid rows are left out. Whoever starts it is the sender of the documents. An organization sends one bulk send at a time: a second one gets 409 batch_running with the id and file_name of the first in data.
 // @Tags Batches
 // @Produce json
 // @Param id path string true "Bulk send ID"
 // @Success 200 {object} batchDetail
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any "batch_state"
+// @Failure 409 {object} map[string]any "batch_state, batch_running or batch_erased"
 // @Failure 422 {object} map[string]any "fields_invalid: no row can be sent"
 // @Failure 503 {object} map[string]any "email_not_configured"
 // @Router /v1/batches/{id}/start [post]
@@ -166,13 +166,13 @@ func (h *BatchHandler) Start(c fiber.Ctx) error {
 
 // Cancel stops a bulk send
 // @Summary Cancel a bulk send
-// @Description The rows that are not sent yet are not sent any more. The documents that are sent stay, each can be voided.
+// @Description The rows that are not sent yet are not sent any more. The documents that are sent stay, each can be voided. 30 days after a bulk send ends, and 30 days after the upload of one that was never started, the columns and the data and errors of its rows are erased.
 // @Tags Batches
 // @Produce json
 // @Param id path string true "Bulk send ID"
 // @Success 200 {object} batchDetail
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any "batch_state"
+// @Failure 409 {object} map[string]any "batch_state or batch_erased"
 // @Router /v1/batches/{id}/cancel [post]
 func (h *BatchHandler) Cancel(c fiber.Ctx) error {
 	id, err := webutil.UUIDParam(c, "id")

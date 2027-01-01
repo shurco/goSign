@@ -23,6 +23,7 @@ import (
 var (
 	errNotFound         = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Bulk send not found")
 	errTemplateNotFound = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "Template not found")
+	errErased           = webutil.NewError(fiber.StatusConflict, webutil.CodeBatchErased, "The data of this bulk send is erased")
 )
 
 // Service changes batches. Every method takes the organization of the caller and finds nothing of another one.
@@ -94,7 +95,18 @@ func State(b queries.Batch) string {
 	return b.State
 }
 
-// change runs fn in a transaction that holds the batch alone, if the sender sees it in one of the states.
+// usable refuses a batch that is not in one of the states, or whose data is erased.
+func usable(b queries.Batch, states []string) error {
+	if !slices.Contains(states, State(b)) {
+		return stateError(State(b))
+	}
+	if b.ErasedAt != nil {
+		return errErased
+	}
+	return nil
+}
+
+// change runs fn in a transaction that holds the batch alone, if it is usable in one of the states.
 func (s *Service) change(ctx context.Context, orgID, id string, states []string, fn func(tx pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := queries.NewBatchQueries(tx)
@@ -109,8 +121,8 @@ func (s *Service) change(ctx context.Context, orgID, id string, states []string,
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(states, State(b)) {
-			return stateError(State(b))
+		if err := usable(b, states); err != nil {
+			return err
 		}
 		return fn(tx)
 	})
@@ -124,8 +136,8 @@ func (s *Service) SaveMapping(ctx context.Context, orgID, id string, mapping map
 		return b, err
 	}
 	open := []string{queries.BatchDraft, queries.BatchChecked}
-	if !slices.Contains(open, b.State) {
-		return b, stateError(State(b))
+	if err := usable(b, open); err != nil {
+		return b, err
 	}
 	template, err := s.Template(ctx, orgID, b.TemplateID)
 	if err != nil {
@@ -175,6 +187,10 @@ func (s *Service) Start(ctx context.Context, p authz.Principal, id string, m sig
 		if len(ready) == 0 {
 			return webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodeFieldsInvalid, "No row can be sent")
 		}
+		// One that has just sent its last row is not in the way.
+		if err := q.End(ctx, p.OrgID); err != nil {
+			return err
+		}
 		if err := q.Start(ctx, b); err != nil {
 			return err
 		}
@@ -185,10 +201,26 @@ func (s *Service) Start(ctx context.Context, p authz.Principal, id string, m sig
 		}
 		return nil
 	})
+	if errors.Is(err, queries.ErrBatchRunning) {
+		return b, s.busy(ctx, p.OrgID)
+	}
 	if err != nil {
 		return b, err
 	}
 	return s.Batch(ctx, p.OrgID, id)
+}
+
+// busy is the refusal of a start while another batch is being sent, which it names.
+func (s *Service) busy(ctx context.Context, orgID string) error {
+	var data map[string]any
+	id, fileName, err := queries.NewBatchQueries(s.pool).Running(ctx, orgID)
+	switch {
+	case err == nil:
+		data = map[string]any{"id": id, "file_name": fileName}
+	case !errors.Is(err, pgx.ErrNoRows): // else it has ended meanwhile
+		return err
+	}
+	return webutil.NewErrorData(fiber.StatusConflict, webutil.CodeBatchRunning, "Another bulk send is being sent", data)
 }
 
 // Cancel stops the rows that have not gone yet. The documents that are sent stay.

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/batch"
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/files"
@@ -130,6 +131,11 @@ func Run() error {
 	go runEvery(ctx, checkInterval, func() {
 		if err := queries.NewIdempotencyQueries(pool).Purge(ctx); err != nil && ctx.Err() == nil {
 			log.Err(err).Msg("Failed to delete old idempotency keys")
+		}
+	})
+	go runEvery(ctx, checkInterval, func() {
+		if err := batch.Purge(ctx, pool); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to erase the data of old bulk sends")
 		}
 	})
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.

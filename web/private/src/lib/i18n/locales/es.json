@@ -449,7 +449,9 @@
     "certificate_expired": "El certificado ha caducado.",
     "certificate_not_yet_valid": "El certificado aún no es válido.",
     "certificate_not_for_signing": "El certificado no sirve para firmar documentos.",
-    "template_changed": "Otra persona ha cambiado la plantilla. Vuelva a cargar la página y repita su cambio."
+    "template_changed": "Otra persona ha cambiado la plantilla. Vuelva a cargar la página y repita su cambio.",
+    "batch_running": "Ahora se está enviando otra lista. Solo se envía una a la vez.",
+    "batch_erased": "Los datos de esta lista se han borrado, así que ya no se puede enviar nada de ella."
   },
   "templates": {
     "title": "Plantillas",
@@ -1740,7 +1742,16 @@
         "running": "Enviando",
         "done": "Enviado",
         "cancelled": "Detenido"
-      }
+      },
+      "erased": "datos borrados"
+    },
+    "running": {
+      "open": "Abrir «{file}»"
+    },
+    "erased": {
+      "ended": "30 días después de terminar el envío se borraron los datos de las filas: nombres, direcciones, valores y errores. Las cifras y los documentos se conservan.",
+      "unstarted": "Esta lista no se envió en 30 días, por eso se borraron los datos de sus filas. Para enviarla, sube el archivo otra vez.",
+      "upload": "Subir un archivo"
     }
   }
 }

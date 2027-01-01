@@ -87,6 +87,9 @@
   {:else if batch.state === "cancelled"}
     <p>{t("batches.progress.stoppedText", { sent: progress.sent, cancelled: batch.counts.cancelled })}</p>
   {/if}
+  {#if batch.data_erased_at}
+    <p>{t("batches.erased.ended")}</p>
+  {/if}
   {#if batch.counts.invalid}
     <p>{t("batches.progress.skipped", { count: batch.counts.invalid })}</p>
   {/if}
@@ -106,7 +109,7 @@
 </div>
 
 <!-- Read once the sending has ended: while it runs the list would be out of date -->
-{#if batch.counts.failed && !running}
+{#if batch.counts.failed && !running && !batch.data_erased_at}
   <RowList {batch} which="failed" label={t("batches.progress.failedList")} />
 {/if}
 

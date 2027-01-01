@@ -441,7 +441,9 @@
     "certificate_expired": "The certificate has expired.",
     "certificate_not_yet_valid": "The certificate is not valid yet.",
     "certificate_not_for_signing": "The certificate is not for signing documents.",
-    "template_changed": "The template was changed by somebody else. Reload the page and repeat your change."
+    "template_changed": "The template was changed by somebody else. Reload the page and repeat your change.",
+    "batch_running": "Another list is being sent now. Only one list is sent at a time.",
+    "batch_erased": "The data of this list has been erased, so nothing can be sent from it."
   },
   "templates": {
     "title": "Templates",
@@ -1717,7 +1719,16 @@
         "running": "Sending",
         "done": "Sent",
         "cancelled": "Stopped"
-      }
+      },
+      "erased": "data erased"
+    },
+    "running": {
+      "open": "Open «{file}»"
+    },
+    "erased": {
+      "ended": "30 days after the sending ended, the data of the rows was erased: names, addresses, values and errors. The counts and the documents stay.",
+      "unstarted": "This list was not sent within 30 days, so the data of its rows was erased. To send it, upload the file again.",
+      "upload": "Upload a file"
     }
   }
 }

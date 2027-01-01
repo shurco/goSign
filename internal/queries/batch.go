@@ -46,6 +46,7 @@ type Batch struct {
 	StartedIP      string
 	StartedAgent   string
 	CreatedAt      time.Time
+	ErasedAt       *time.Time     // when the columns and the data of the rows were erased
 	Counts         map[string]int // rows by state
 	Sample         []string       // the cells of the first row
 }
@@ -87,7 +88,7 @@ func NewBatchQueries(q Querier) *BatchQueries { return &BatchQueries{q: q} }
 func batchSelect(heavy [4]string) string {
 	return `b.id::text, b.organization_id::text, coalesce(b.template_id::text, ''), coalesce(t.name, ''),
 	b.file_name, b.delimiter, ` + heavy[0] + `, ` + heavy[1] + `, b.options, ` + heavy[2] + `, b.state, b.total,
-	coalesce(b.started_by::text, ''), b.started_key_id, b.started_ip, b.started_agent, b.created_at,
+	coalesce(b.started_by::text, ''), b.started_key_id, b.started_ip, b.started_agent, b.created_at, b.erased_at,
 	(SELECT coalesce(json_object_agg(state, n), '{}') FROM (SELECT state, count(*) AS n FROM batch_row WHERE batch_id = b.id GROUP BY state) s),
 	` + heavy[3]
 }
@@ -104,7 +105,7 @@ const batchFrom = ` FROM batch b LEFT JOIN template t ON t.id = b.template_id AN
 func scanBatch(row pgx.CollectableRow) (b Batch, err error) {
 	err = row.Scan(&b.ID, &b.OrganizationID, &b.TemplateID, &b.TemplateName, &b.FileName, &b.Delimiter, &b.Columns,
 		&b.Mapping, &b.Options, &b.Form, &b.State, &b.Total, &b.StartedBy, &b.StartedKeyID, &b.StartedIP, &b.StartedAgent,
-		&b.CreatedAt, &b.Counts, &b.Sample)
+		&b.CreatedAt, &b.ErasedAt, &b.Counts, &b.Sample)
 	return b, err
 }
 
@@ -211,18 +212,9 @@ func (q *BatchQueries) SaveCheck(ctx context.Context, b Batch, rows []BatchRow) 
 	return err
 }
 
-// Start makes a checked batch a running one and keeps who sends it. The caller holds the lock of the batch.
-func (q *BatchQueries) Start(ctx context.Context, b Batch) error {
-	_, err := q.q.Exec(ctx, `
-		UPDATE batch SET state = 'running', started_by = NULLIF($2, '')::uuid, started_key_id = $3, started_ip = $4, started_agent = $5
-		WHERE id = $1
-	`, b.ID, b.StartedBy, b.StartedKeyID, b.StartedIP, b.StartedAgent)
-	return err
-}
-
 // Cancel stops a batch: the rows that have not gone are cancelled. The caller holds the lock of the batch.
 func (q *BatchQueries) Cancel(ctx context.Context, batchID string) error {
-	if _, err := q.q.Exec(ctx, `UPDATE batch SET state = 'cancelled' WHERE id = $1`, batchID); err != nil {
+	if _, err := q.q.Exec(ctx, `UPDATE batch SET state = 'cancelled', ended_at = now() WHERE id = $1`, batchID); err != nil {
 		return err
 	}
 	_, err := q.q.Exec(ctx, `UPDATE batch_row SET state = 'cancelled' WHERE batch_id = $1 AND state IN ('new', 'ready')`, batchID)

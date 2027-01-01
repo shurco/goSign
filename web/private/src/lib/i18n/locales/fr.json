@@ -449,7 +449,9 @@
     "certificate_expired": "Le certificat a expiré.",
     "certificate_not_yet_valid": "Le certificat n’est pas encore valide.",
     "certificate_not_for_signing": "Ce certificat n’est pas destiné à signer des documents.",
-    "template_changed": "Quelqu’un d’autre a modifié le modèle. Rechargez la page et refaites votre modification."
+    "template_changed": "Quelqu’un d’autre a modifié le modèle. Rechargez la page et refaites votre modification.",
+    "batch_running": "Une autre liste est en cours d’envoi. Une seule liste part à la fois.",
+    "batch_erased": "Les données de cette liste ont été effacées, plus rien ne peut en être envoyé."
   },
   "templates": {
     "title": "Modèles",
@@ -1740,7 +1742,16 @@
         "running": "En cours d’envoi",
         "done": "Envoyé",
         "cancelled": "Arrêté"
-      }
+      },
+      "erased": "données effacées"
+    },
+    "running": {
+      "open": "Ouvrir « {file} »"
+    },
+    "erased": {
+      "ended": "30 jours après la fin de l’envoi, les données des lignes ont été effacées : noms, adresses, valeurs et erreurs. Les chiffres et les documents restent.",
+      "unstarted": "Cette liste n’a pas été envoyée en 30 jours, les données de ses lignes ont donc été effacées. Pour l’envoyer, importez de nouveau le fichier.",
+      "upload": "Importer un fichier"
     }
   }
 }

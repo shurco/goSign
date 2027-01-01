@@ -62,6 +62,7 @@ type batchAnswer struct {
 	Total        int         `json:"total"` // rows of the file
 	Counts       batchCounts `json:"counts"`
 	CreatedAt    time.Time   `json:"created_at"`
+	DataErasedAt *time.Time  `json:"data_erased_at"` // when the columns and the data of the rows were erased, else null
 }
 
 type batchDetail struct {
@@ -76,6 +77,7 @@ type batchDetail struct {
 func newBatchAnswer(b queries.Batch) batchAnswer {
 	answer := batchAnswer{
 		ID: b.ID, TemplateName: b.TemplateName, FileName: b.FileName, State: batch.State(b), Total: b.Total, CreatedAt: b.CreatedAt,
+		DataErasedAt: b.ErasedAt,
 		Counts: batchCounts{
 			Ready: b.Counts[queries.RowReady], Invalid: b.Counts[queries.RowInvalid], Sent: b.Counts[queries.RowSent],
 			Failed: b.Counts[queries.RowFailed], Cancelled: b.Counts[queries.RowCancelled],

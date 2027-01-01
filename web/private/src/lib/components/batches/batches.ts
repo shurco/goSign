@@ -30,6 +30,8 @@ export interface BatchItem {
   total: number;
   counts: Counts;
   created_at: string;
+  /** When the columns and the data of the rows were erased, else null */
+  data_erased_at: string | null;
 }
 
 /** Something that a column of the file can give: a contact of a signer, or the value of a field. */
@@ -101,8 +103,9 @@ export function batchErrorText(error: unknown): string {
 export type View = "columns" | "send" | null;
 
 /** The number of the step on the screen, from 0: file, columns, check, send. */
-export function stepOf(batch: Pick<Batch, "state"> | null, view: View): number {
-  if (!batch) {
+export function stepOf(batch: Pick<Batch, "state" | "data_erased_at"> | null, view: View): number {
+  // A list that was never sent and has no data left begins again with its file
+  if (!batch || (batch.data_erased_at && (batch.state === "draft" || batch.state === "checked"))) {
     return 0;
   }
   if (batch.state === "draft") {
