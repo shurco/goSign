@@ -1,6 +1,6 @@
 // Package export makes one ZIP file with the whole archive of an organization: its documents with their
-// finished files, journals, answers and attachments, its templates, an index and the checksums. It can be
-// checked without goSign, see README.txt.
+// finished files or, without one, their pages, journals, answers and attachments, its templates, an index
+// and the checksums. It can be checked without goSign, see README.txt.
 //
 // A request adds a row of the table export and the job export.build. The worker writes the archive straight
 // into the storage, so its size does not matter to the memory. A failure begins it again from the start.
@@ -23,6 +23,12 @@ import (
 
 // Kept is how long a finished archive can be downloaded.
 const Kept = 7 * 24 * time.Hour
+
+// MaxReady is how many archives of an organization can be there to download: each is a copy of its files.
+const MaxReady = 3
+
+// ErrLimit means that the organization has MaxReady archives already. One has to be deleted, or to expire.
+var ErrLimit = errors.New("export: too many exports are ready")
 
 // States are the states of documents that an export can have.
 var States = []string{
@@ -63,11 +69,21 @@ func New(pool *pgxpool.Pool, store *files.Store, documents *signing.Service) *Se
 }
 
 // Request stores a new export and the job that builds it. It gives queries.ErrExportRunning while another
-// one of the organization is not finished. If the id is there already, it changes nothing.
+// one of the organization is not finished, and ErrLimit with MaxReady archives. If the id is there
+// already, it changes nothing.
 func (s *Service) Request(ctx context.Context, orgID, id, userID string, f queries.ExportFilter) (queries.Export, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if err := queries.NewExportQueries(tx).Add(ctx, orgID, id, userID, f); err != nil {
+		exports := queries.NewExportQueries(tx)
+		if err := exports.Add(ctx, orgID, id, userID, f); err != nil {
 			return err
+		}
+		// Counted after Add: only one build can be unfinished, so now no other one can become ready.
+		ready, err := exports.Ready(ctx, orgID, id)
+		if err != nil {
+			return err
+		}
+		if ready >= MaxReady {
+			return ErrLimit
 		}
 		return jobs.Enqueue(ctx, tx, jobs.KindExportBuild, jobs.Export{OrgID: orgID, ExportID: id}, time.Time{})
 	})
@@ -77,22 +93,25 @@ func (s *Service) Request(ctx context.Context, orgID, id, userID string, f queri
 	return s.exports.Get(ctx, orgID, id)
 }
 
+// URL is the address with which a browser downloads the archive of an export, empty without one. It holds for
+// a short time and needs no sign-in, so it is only for one who may manage exports.
+func (s *Service) URL(e queries.Export) string {
+	if e.FileID == "" {
+		return ""
+	}
+	return s.store.ArchiveURL(e.FileID)
+}
+
 // Delete removes an export of the organization with its file. A build that runs notices it and stops.
 // It gives pgx.ErrNoRows if the organization has no such export.
 func (s *Service) Delete(ctx context.Context, orgID, id string) error {
-	var gone files.File
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		fileID, err := queries.NewExportQueries(tx).Delete(ctx, orgID, id)
 		if err != nil || fileID == "" {
 			return err
 		}
-		gone, err = queries.NewFileQueries(tx).DeleteFile(ctx, orgID, fileID)
-		return err
+		return s.remove(ctx, tx, orgID, fileID)
 	})
-	if err != nil || gone.ID == "" {
-		return err
-	}
-	return s.store.Discard(ctx, gone)
 }
 
 // Sweep removes the files of the exports that are too old, and ends those that no job works on. The worker
@@ -101,29 +120,35 @@ func (s *Service) Sweep(ctx context.Context) error {
 	if err := s.exports.FailStale(ctx, jobs.KindExportBuild, reasonFailed); err != nil {
 		return err
 	}
-	var gone []files.File
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		expired, err := queries.NewExportQueries(tx).Expire(ctx)
-		if err != nil {
-			return err
-		}
-		for _, e := range expired {
-			f, err := queries.NewFileQueries(tx).DeleteFile(ctx, e.OrgID, e.FileID)
-			if errors.Is(err, pgx.ErrNoRows) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			gone = append(gone, f)
-		}
-		return nil
-	})
+	old, err := s.exports.Expired(ctx)
 	if err != nil {
 		return err
 	}
-	for _, f := range gone {
-		err = errors.Join(err, s.store.Discard(ctx, f))
+	for _, e := range old { // each on its own: one that cannot be removed keeps no other one
+		err = errors.Join(err, s.expire(ctx, e))
 	}
 	return err
+}
+
+func (s *Service) expire(ctx context.Context, e queries.ExportFile) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		err := queries.NewExportQueries(tx).Expire(ctx, e.OrgID, e.FileID)
+		if errors.Is(err, pgx.ErrNoRows) { // deleted, or another worker was first
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return s.remove(ctx, tx, e.OrgID, e.FileID)
+	})
+}
+
+// remove deletes the row of the file of an export and its bytes. The bytes go before tx commits: if they
+// cannot go, or the process dies, the rows stay and the removal is tried again.
+func (s *Service) remove(ctx context.Context, tx pgx.Tx, orgID, fileID string) error {
+	f, err := queries.NewFileQueries(tx).DeleteFile(ctx, orgID, fileID)
+	if err != nil {
+		return err
+	}
+	return s.store.DiscardWith(ctx, tx, f)
 }

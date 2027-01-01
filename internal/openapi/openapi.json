@@ -711,6 +711,10 @@
           },
           "total": {
             "type": "integer"
+          },
+          "url": {
+            "description": "URL downloads the archive without a sign-in for one minute. Only GET /v1/exports/{id} gives it.",
+            "type": "string"
           }
         },
         "type": "object"
@@ -4392,7 +4396,7 @@
         ]
       },
       "post": {
-        "description": "Starts to build one ZIP file with the documents of the chosen states, created between from and to (both days included, in the time zone of the organization), and with all templates. The worker builds it and emails the user who has asked; an API key gets no email and asks GET /v1/exports/{id}. One export of an organization is built at a time.",
+        "description": "Starts to build one ZIP file with the documents of the chosen states, created between from and to (both days included, in the time zone of the organization), and with all templates. The worker builds it and emails the user who has asked; an API key gets no email and asks GET /v1/exports/{id}. One export of an organization is built at a time, and at most three are kept ready: delete one, or wait until it expires.",
         "parameters": [
           {
             "description": "Repeating the request with the same key and body returns the first answer",
@@ -4450,7 +4454,7 @@
                 }
               }
             },
-            "description": "export_in_progress: another export is not finished; idempotency_in_progress"
+            "description": "export_in_progress: another export is not finished; export_limit: three exports are ready; idempotency_in_progress"
           },
           "422": {
             "content": {
@@ -4527,7 +4531,7 @@
         ]
       },
       "get": {
-        "description": "Returns the state of an export and how many documents are in it. A ready one has file_id for GET /v1/files/{id} until expires_at, seven days after it was made.",
+        "description": "Returns the state of an export and how many documents are in it. A ready one has file_id for GET /v1/files/{id} until expires_at, seven days after it was made, and url, which a browser can follow without a sign-in for one minute.",
         "parameters": [
           {
             "description": "Export ID",
@@ -4584,7 +4588,7 @@
     },
     "/v1/files/{id}": {
       "get": {
-        "description": "With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant, as a download: a file that a signer has signed with, or the ZIP archive of a ready export, which only an owner, an administrator or a key with the role admin gets.",
+        "description": "With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant, as a download: a file that a signer has signed with, or the ZIP archive of a ready export, which only an owner, an administrator or a key with the role admin gets. The url of GET /v1/exports/{id} is such an address of an archive; it holds for one minute.",
         "parameters": [
           {
             "description": "Page ID, file ID of an attachment, or file_id of an export",
@@ -4599,6 +4603,22 @@
             "description": "preview or thumb, none for an attachment and an export",
             "in": "query",
             "name": "variant",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Of a signed address",
+            "in": "query",
+            "name": "exp",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Of a signed address",
+            "in": "query",
+            "name": "sig",
             "schema": {
               "type": "string"
             }

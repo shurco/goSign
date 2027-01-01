@@ -40,15 +40,17 @@ func (h *ExportHandler) RegisterRoutes(router fiber.Router, once fiber.Handler) 
 
 // exportAnswer is an export as the owner and the administrators see it.
 type exportAnswer struct {
-	ID         string     `json:"id"`
-	State      string     `json:"state"` // pending, running, ready, failed or expired
-	From       string     `json:"from"`  // days of creation of the documents, empty without a limit
-	To         string     `json:"to"`
-	States     []string   `json:"states"`
-	Done       int        `json:"done"` // documents in the archive so far
-	Total      int        `json:"total"`
-	FileID     string     `json:"file_id"` // for GET /v1/files/{id}, empty unless ready
-	Size       int64      `json:"size"`    // bytes of the archive, 0 unless ready
+	ID     string   `json:"id"`
+	State  string   `json:"state"` // pending, running, ready, failed or expired
+	From   string   `json:"from"`  // days of creation of the documents, empty without a limit
+	To     string   `json:"to"`
+	States []string `json:"states"`
+	Done   int      `json:"done"` // documents in the archive so far
+	Total  int      `json:"total"`
+	FileID string   `json:"file_id"` // for GET /v1/files/{id}, empty unless ready
+	Size   int64    `json:"size"`    // bytes of the archive, 0 unless ready
+	// URL downloads the archive without a sign-in for one minute. Only GET /v1/exports/{id} gives it.
+	URL        string     `json:"url,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at"`
 	Error      string     `json:"error"` // of a failed one: storage, file_damaged or failed
 	CreatedAt  time.Time  `json:"created_at"`
@@ -68,14 +70,14 @@ func newExportAnswer(e queries.Export) exportAnswer {
 
 // Create asks for an export
 // @Summary Export the archive
-// @Description Starts to build one ZIP file with the documents of the chosen states, created between from and to (both days included, in the time zone of the organization), and with all templates. The worker builds it and emails the user who has asked; an API key gets no email and asks GET /v1/exports/{id}. One export of an organization is built at a time.
+// @Description Starts to build one ZIP file with the documents of the chosen states, created between from and to (both days included, in the time zone of the organization), and with all templates. The worker builds it and emails the user who has asked; an API key gets no email and asks GET /v1/exports/{id}. One export of an organization is built at a time, and at most three are kept ready: delete one, or wait until it expires.
 // @Tags Exports
 // @Accept json
 // @Produce json
 // @Param Idempotency-Key header string false "Repeating the request with the same key and body returns the first answer"
 // @Param body body queries.ExportFilter true "states: completed, sent, declined, expired, voided, draft"
 // @Success 201 {object} exportAnswer
-// @Failure 409 {object} map[string]any "export_in_progress: another export is not finished; idempotency_in_progress"
+// @Failure 409 {object} map[string]any "export_in_progress: another export is not finished; export_limit: three exports are ready; idempotency_in_progress"
 // @Failure 422 {object} map[string]any "fields_invalid; idempotency_key_reused"
 // @Router /v1/exports [post]
 func (h *ExportHandler) Create(c fiber.Ctx) error {
@@ -98,6 +100,9 @@ func (h *ExportHandler) Create(c fiber.Ctx) error {
 	}
 	if errors.Is(err, queries.ErrExportRunning) {
 		return webutil.NewError(fiber.StatusConflict, webutil.CodeExportInProgress, "An export of the organization is not finished yet")
+	}
+	if errors.Is(err, export.ErrLimit) {
+		return webutil.NewError(fiber.StatusConflict, webutil.CodeExportLimit, "Delete a ready export first, or wait until one expires")
 	}
 	if err != nil {
 		return err
@@ -133,7 +138,7 @@ func (h *ExportHandler) List(c fiber.Ctx) error {
 
 // Get returns an export
 // @Summary Get an export
-// @Description Returns the state of an export and how many documents are in it. A ready one has file_id for GET /v1/files/{id} until expires_at, seven days after it was made.
+// @Description Returns the state of an export and how many documents are in it. A ready one has file_id for GET /v1/files/{id} until expires_at, seven days after it was made, and url, which a browser can follow without a sign-in for one minute.
 // @Tags Exports
 // @Produce json
 // @Param id path string true "Export ID"
@@ -149,7 +154,9 @@ func (h *ExportHandler) Get(c fiber.Ctx) error {
 	if err != nil {
 		return queryFailure(c, err, exportNotFound, "Failed to get the export")
 	}
-	return webutil.Response(c, fiber.StatusOK, "export", newExportAnswer(e))
+	answer := newExportAnswer(e)
+	answer.URL = h.service.URL(e)
+	return webutil.Response(c, fiber.StatusOK, "export", answer)
 }
 
 // Delete removes an export

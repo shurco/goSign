@@ -18,6 +18,7 @@ import (
 	"github.com/shurco/gosign/internal/docform"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/utils"
 )
@@ -88,7 +89,11 @@ func (s *Service) document(ctx context.Context, a *archive, orgID string, d quer
 	folder := d.Month + "/" + entryName(doc.Title, doc.ID, "")
 
 	var pdf, sum string
-	if doc.FileID != "" {
+	if doc.FileID == "" { // without a finished file the pages are what shows the document
+		if err := s.documentPages(ctx, a, folder, doc); err != nil {
+			return nil, err
+		}
+	} else {
 		data, _, err := s.store.Open(ctx, orgID, doc.FileID)
 		if err != nil {
 			return nil, err
@@ -157,18 +162,48 @@ func (s *Service) templates(ctx context.Context, a *archive, orgID string) error
 		if err != nil {
 			return err
 		}
-		for n, page := range form.Pages {
-			data, _, err := s.store.Open(ctx, orgID, page.FileID)
-			if errors.Is(err, pgx.ErrNoRows) {
-				logging.Log.Warn().Str("template_id", t.ID).Str("file_id", page.FileID).Msg("A page of a template has no file")
-				continue
-			}
-			if err != nil {
-				return fmt.Errorf("export: template %s, page %d: %w", t.ID, n+1, err)
-			}
-			if err := a.add(fmt.Sprintf("%s/page-%03d.pdf", folder, n+1), data); err != nil {
-				return err
-			}
+		if err := s.pages(ctx, a, orgID, folder, form.Pages); err != nil {
+			return fmt.Errorf("export: template %s: %w", t.ID, err)
+		}
+	}
+	return nil
+}
+
+// documentPages writes the pages of a document: those of its own form, or, for a draft that has none
+// before it is sent, those of its template as it is now.
+func (s *Service) documentPages(ctx context.Context, a *archive, folder string, doc *signing.Document) error {
+	form := doc.Form
+	if form == nil {
+		if doc.TemplateID == "" {
+			return nil
+		}
+		content, err := s.exports.Form(ctx, doc.OrganizationID, doc.TemplateID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(content, &form); err != nil {
+			return fmt.Errorf("export: template %s: %w", doc.TemplateID, err)
+		}
+	}
+	return s.pages(ctx, a, doc.OrganizationID, folder, form.Pages)
+}
+
+// pages writes one PDF for each page into the folder.
+func (s *Service) pages(ctx context.Context, a *archive, orgID, folder string, pages []docform.Page) error {
+	for n, page := range pages {
+		data, _, err := s.store.Open(ctx, orgID, page.FileID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			logging.Log.Warn().Str("folder", folder).Str("file_id", page.FileID).Msg("A page has no file")
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("export: page %d: %w", n+1, err)
+		}
+		if err := a.add(fmt.Sprintf("%s/page-%03d.pdf", folder, n+1), data); err != nil {
+			return err
 		}
 	}
 	return nil

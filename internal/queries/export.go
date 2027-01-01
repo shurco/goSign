@@ -134,21 +134,43 @@ func (q *ExportQueries) Delete(ctx context.Context, orgID, id string) (fileID st
 	return fileID, err
 }
 
+// Ready counts the archives of the organization that can be downloaded, without the export with the id.
+func (q *ExportQueries) Ready(ctx context.Context, orgID, exceptID string) (n int, err error) {
+	err = q.q.QueryRow(ctx, `
+		SELECT count(*) FROM export WHERE organization_id = $1 AND id <> $2 AND state = 'ready' AND expires_at > now()
+	`, orgID, exceptID).Scan(&n)
+	return n, err
+}
+
 // ExportFile names the file of an export.
 type ExportFile struct{ OrgID, FileID string }
 
-// Expire takes the files from the exports of all organizations that are too old, and returns them.
-func (q *ExportQueries) Expire(ctx context.Context) ([]ExportFile, error) {
+// Expired returns the files of the exports of all organizations that are too old.
+func (q *ExportQueries) Expired(ctx context.Context) ([]ExportFile, error) {
 	rows, err := q.q.Query(ctx, `
-		UPDATE export e SET state = 'expired', file_id = NULL
-		FROM (SELECT id, file_id FROM export WHERE state = 'ready' AND expires_at <= now() FOR UPDATE SKIP LOCKED) old
-		WHERE e.id = old.id
-		RETURNING e.organization_id::text, old.file_id::text
+		SELECT organization_id::text, file_id::text FROM export WHERE state = 'ready' AND expires_at <= now()
 	`)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ExportFile])
+}
+
+// Expire takes the file from an export that is too old. It gives pgx.ErrNoRows if nothing has it any more.
+func (q *ExportQueries) Expire(ctx context.Context, orgID, fileID string) error {
+	return changeOne(ctx, q.q, `
+		UPDATE export SET state = 'expired', file_id = NULL
+		WHERE organization_id = $1 AND file_id = $2 AND state = 'ready' AND expires_at <= now()
+	`, orgID, fileID)
+}
+
+// Owner returns the organization of the file if it is an archive that can still be downloaded, pgx.ErrNoRows
+// else. It is only for a request with a signed address, like FileQueries.PublicPicture.
+func (q *ExportQueries) Owner(ctx context.Context, fileID string) (orgID string, err error) {
+	err = q.q.QueryRow(ctx, `
+		SELECT organization_id::text FROM export WHERE file_id = $1 AND state = 'ready' AND expires_at > now()
+	`, fileID).Scan(&orgID)
+	return orgID, err
 }
 
 // Download returns the file of the organization if it is an archive that can still be downloaded, with
@@ -191,6 +213,14 @@ func (q *ExportQueries) Documents(ctx context.Context, orgID string, f ExportFil
 type ExportTemplate struct {
 	ID, Name string
 	Content  []byte // the form, as JSON
+}
+
+// Form returns the form of a template of the organization, archived or not, as JSON.
+func (q *ExportQueries) Form(ctx context.Context, orgID, templateID string) (content []byte, err error) {
+	err = q.q.QueryRow(ctx, `
+		SELECT content::text FROM template WHERE organization_id = $1 AND id = $2
+	`, orgID, templateID).Scan(&content)
+	return content, err
 }
 
 // Templates returns the templates of the organization that are not archived.
