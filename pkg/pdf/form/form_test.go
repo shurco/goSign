@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/pkg/pdf/engine"
 	"github.com/shurco/gosign/pkg/pdf/form"
@@ -149,17 +150,68 @@ func TestFields_Many(t *testing.T) {
 	}
 }
 
-// Many widgets that share one long list would each get their own copy of it.
-func TestFields_TooMuchText(t *testing.T) {
+// listBoxes are n list boxes without an appearance that share one list of 200,000 characters, and then flat
+// ones of no size. PDFium needs 0.4 s to draw one of them on a fast machine.
+func listBoxes(n, flat int) testpdf.File {
 	choice := "(" + strings.Repeat("x", 100_000) + ")"
 	objects := []string{"[" + strings.Repeat(choice+" ", 2) + "]"}
-	for i := range 40 {
+	for i := range n {
 		objects = append(objects, testpdf.Widget(72, float64(10+i*15), 272, float64(20+i*15),
 			fmt.Sprintf("/FT /Ch /T (f%d) /Opt 4 0 R", i)))
 	}
-	_, _, err := form.Fields(t.Context(), testpdf.Engine(t), testpdf.AcroForm(letter, objects...).Build())
-	if err != engine.ErrTooManyFields {
-		t.Errorf("err = %v, want ErrTooManyFields", err)
+	for i := range flat {
+		objects = append(objects, testpdf.Widget(72, 5, 72, 5, fmt.Sprintf("/FT /Ch /T (flat%d) /Opt 4 0 R", i)))
+	}
+	return testpdf.AcroForm(letter, objects...)
+}
+
+// readFast reads the fields, which takes a second or so if PDFium draws nothing, and far more if it does.
+func readFast(t *testing.T, file testpdf.File) ([]form.Field, error) {
+	t.Helper()
+
+	data, e := file.Build(), testpdf.Engine(t)
+	start := time.Now()
+	got, _, err := form.Fields(t.Context(), e, data)
+	if taken := time.Since(start); taken > 20*time.Second {
+		t.Errorf("took %v, the widgets were drawn", taken)
+	}
+	return got, err
+}
+
+// Many widgets that share one long list would each get their own copy of it. PDFium draws them before it
+// could be asked for them, in a file with NeedAppearances whatever they have.
+func TestFields_TooMuchText(t *testing.T) {
+	for name, entry := range map[string]string{"as it is": "", "NeedAppearances": "/NeedAppearances true "} {
+		t.Run(name, func(t *testing.T) {
+			file := listBoxes(60, 0)
+			file.Catalog = strings.Replace(file.Catalog, "<< ", "<< "+entry, 1)
+
+			if _, err := readFast(t, file); err != engine.ErrTooManyFields {
+				t.Errorf("err = %v, want ErrTooManyFields", err)
+			}
+		})
+	}
+}
+
+// A file within the limits has no widget drawn, also not one of no size, which takes no appearance as it is.
+func TestFields_NothingDrawn(t *testing.T) {
+	got, err := readFast(t, listBoxes(20, 80))
+
+	if err != nil || len(got) != 20 {
+		t.Errorf("%d fields, %v, want 20", len(got), err)
+	}
+}
+
+// A button without an appearance is read from its entries.
+func TestFields_ButtonsWithoutAppearance(t *testing.T) {
+	got := fields(t, testpdf.AcroForm(letter,
+		testpdf.Widget(72, 700, 84, 712, "/FT /Btn /T (agree) /V /Yes"),
+		"<< /FT /Btn /T (size) /Ff 49152 /Opt [(Small) (Large)] /V /1 /Kids [6 0 R 7 0 R] >>",
+		testpdf.Widget(72, 660, 84, 672, "/Parent 5 0 R /AS /Off"),
+		testpdf.Widget(100, 660, 112, 672, "/Parent 5 0 R /AS /1"),
+	))
+	if len(got) != 2 || got[0].Value != true || fmt.Sprint(got[1].Options) != "[Small Large]" || got[1].Value != "Large" {
+		t.Errorf("fields = %+v, want a ticked box and the second of two choices", got)
 	}
 }
 
