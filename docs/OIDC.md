@@ -32,7 +32,7 @@ GitHub does not speak OIDC. Put a broker such as Keycloak or Dex between goSign 
 2. Create a client at the provider with that return address, as in the sections below. You get an issuer, a client ID and a client secret.
 3. Back in goSign, enter them in **Provider address (issuer)**, **Client ID** and **Client secret**.
 4. Press **Check the connection**. It has to say "The provider answers. The address is right." It reads the description of the provider and does not check the client ID or the secret.
-5. Decide who may come in, see [Who gets in](#who-gets-in). To let colleagues without an account in, enter their domain in **Allowed email domains**, turn on **Create new people**, and choose the **Organization** and the **Role**. The list has the organizations that you own or administer.
+5. Decide who may come in, see [Who gets in](#who-gets-in). To let colleagues without an account in, enter their domain in **Allowed email domains**, turn on **Create new people**, and choose the **Organization** and the **Role**. The list has the organizations that you own or administer, and only its owner can choose the role **Admin**. Later changes of who comes in need an owner or administrator of that organization too.
 6. Enter **Name on the button**. People see "Sign in with" and this name.
 7. Leave **Sign in with a password** on until the provider works.
 8. Press **Save**.
@@ -119,7 +119,7 @@ Then [connect it](#connect-a-provider) with:
 
 Turn on **Trust the provider's email**.
 
-Entra ID gives every app registration its own `sub` for the same person. If you replace the registration with a new one, goSign does not link the existing accounts to it, see [Who gets in](#who-gets-in). To renew the secret, add a new one to the same registration.
+Entra ID gives every app registration its own `sub` for the same person. If you replace the registration with a new one, goSign does not link the existing accounts to it until you [remove their links](#removing-a-link). To renew the secret, add a new one to the same registration.
 
 ## Who gets in
 
@@ -130,6 +130,17 @@ A person is known by the issuer and the subject (`sub`) of the ID token. At the 
 - No account: one is created if **Create new people** is on and the domain of the address is in **Allowed email domains**. The person enters the chosen organization with the chosen role. An address that an organization has invited gets an account too, and joins by the link of the invitation. Anybody else is told that they need an invitation.
 
 When an account that already exists is linked for the first time, goSign sends its owner an email about it. An account that is linked to one `sub` of an issuer is not linked by its email address to a second one. So somebody who was deleted at the provider and made again does not get in through it, and signs in with a password.
+
+### Removing a link
+
+There is no button for it. On the server, one command removes the link of one account, or with `--all` of every account, and ends all sessions of those people:
+
+```bash
+docker compose exec gosign /app/gosign-server unlink-oidc user@example.com
+docker compose exec gosign /app/gosign-server unlink-oidc --all
+```
+
+The next sign-in through the provider links the account by its email address again, under the rules above. Use it after you have replaced the app registration or moved the people to new accounts at the provider, and when somebody was linked who should not be. Until they are linked again, people without a goSign password cannot sign in if the provider is gone; they set a password with "Forgot password".
 
 An account that a sign-in through the provider has created has no password. Its owner can set one with "Forgot password".
 

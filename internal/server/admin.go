@@ -40,6 +40,28 @@ func ResetTwoFactor(email string) error {
 	})
 }
 
+// AllAccounts is the argument of UnlinkOIDC for the links of everybody.
+const AllAccounts = "--all"
+
+// UnlinkOIDC removes the link to the sign-in provider of the user with the given email, or with
+// AllAccounts every link, ends the sessions of those users and returns how many they are. The next
+// sign-in through the provider links an account by its email again. It is for a provider that names
+// people anew, as a new app registration at Entra ID does.
+func UnlinkOIDC(who string) (users int, err error) {
+	err = withDatabase(func(ctx context.Context, pool *pgxpool.Pool) error {
+		email := who
+		if who == AllAccounts {
+			email = ""
+		}
+		users, err = queries.NewUserQueries(pool).UnlinkIdentities(ctx, email)
+		if err == nil && users == 0 && email != "" {
+			err = fmt.Errorf("no user with email %q is linked to a sign-in provider", email)
+		}
+		return err
+	})
+	return users, err
+}
+
 // withDatabase runs a command of the operator with a connection to the database of the server.
 func withDatabase(run func(ctx context.Context, pool *pgxpool.Pool) error) error {
 	if err := config.Load(); err != nil {

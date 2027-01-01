@@ -123,6 +123,25 @@ func insertIdentity(ctx context.Context, tx Querier, userID, issuer, subject, em
 	return nil
 }
 
+// UnlinkIdentities removes the links to the provider of the user with the email, or of everybody if
+// the email is empty, and closes the sessions of those users. It returns how many users had a link.
+func (q *UserQueries) UnlinkIdentities(ctx context.Context, email string) (users int, err error) {
+	err = q.pool.QueryRow(ctx, `
+		WITH gone AS (
+			DELETE FROM user_identity i USING "user" u
+			WHERE u.id = i.user_id AND ($1 = '' OR `+lowerEmail("u.email")+` = `+lowerEmail("$1")+`)
+			RETURNING i.user_id
+		), closed AS (
+			UPDATE session SET revoked_at = now() WHERE revoked_at IS NULL AND user_id IN (SELECT user_id FROM gone)
+		)
+		SELECT count(DISTINCT user_id) FROM gone
+	`, email).Scan(&users)
+	if err != nil {
+		return 0, fmt.Errorf("failed to unlink: %w", err)
+	}
+	return users, nil
+}
+
 // HasOpenInvitation tells whether an organization invites the address, see inviterMayGive.
 func (q *OrganizationQueries) HasOpenInvitation(ctx context.Context, email string) (bool, error) {
 	var found bool
