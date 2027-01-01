@@ -444,7 +444,15 @@
     "certificate_not_for_signing": "The certificate is not for signing documents.",
     "template_changed": "The template was changed by somebody else. Reload the page and repeat your change.",
     "batch_running": "Another list is being sent now. Only one list is sent at a time.",
-    "batch_erased": "The data of this list has been erased, so nothing can be sent from it."
+    "batch_erased": "The data of this list has been erased, so nothing can be sent from it.",
+    "webhook_disabled": "This webhook is off. Turn it on first.",
+    "idempotency_key_reused": "This request key was already used for another request. Try again.",
+    "idempotency_in_progress": "The same request is still being processed. Wait a moment and try again.",
+    "export_in_progress": "One archive is built at a time. Wait until this one is done.",
+    "export_limit": "Three archives are ready already. Delete one, or wait until one expires.",
+    "csv_invalid": "The file could not be read. It has to be a CSV with the column names in the first row, at most 1,000 rows below it and at most 100 columns.",
+    "csv_encoding": "The file is not UTF-8. Choose its encoding.",
+    "batch_state": "This list has changed in the meantime."
   },
   "templates": {
     "title": "Templates",
@@ -1627,10 +1635,6 @@
       "preview": "First row: {text}",
       "continue": "Continue"
     },
-    "errors": {
-      "csv_invalid": "The file could not be read. It has to be a CSV with the column names in the first row, at most 1,000 rows below it and at most 100 columns.",
-      "batch_state": "This list has changed in the meantime."
-    },
     "mapping": {
       "intro": {
         "one": "{file}, {count} row. Choose which column fills each field.",
@@ -1748,10 +1752,6 @@
     },
     "allDocuments": "all documents",
     "build": "Build archive",
-    "refused": {
-      "export_in_progress": "One archive is built at a time. Wait until this one is done.",
-      "export_limit": "Three archives are ready already. Delete one, or wait until one expires."
-    },
     "badDate": "Enter the whole date.",
     "endsBeforeStart": "This date is before the first one.",
     "chooseState": "Choose at least one state of documents.",
@@ -1769,7 +1769,7 @@
     "failed": {
       "storage": "Not built: the file storage does not answer.",
       "file_damaged": "Not built: a file that belongs to the archive is missing or damaged.",
-      "other": "Not built: something went wrong."
+      "failed": "Not built: something went wrong."
     },
     "collected": "Documents collected: {done} of {total}",
     "waiting": "Waiting to start.",

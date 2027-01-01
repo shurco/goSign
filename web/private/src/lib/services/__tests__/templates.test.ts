@@ -6,7 +6,9 @@ vi.mock("@/services/api", () => ({ apiGet }));
 
 const FIRST = "/templates?sort_by=created_at&sort_order=asc&limit=100";
 
-beforeEach(() => apiGet.mockReset());
+beforeEach(() => {
+  apiGet.mockReset(); // a function that a hook returns is run after the test
+});
 
 it("reads the templates part after part, in the order of creation", async () => {
   const parts: Record<string, { items: { id: string }[]; next_cursor: string }> = {

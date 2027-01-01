@@ -452,7 +452,15 @@
     "certificate_not_for_signing": "Ce certificat n’est pas destiné à signer des documents.",
     "template_changed": "Quelqu’un d’autre a modifié le modèle. Rechargez la page et refaites votre modification.",
     "batch_running": "Une autre liste est en cours d’envoi. Une seule liste part à la fois.",
-    "batch_erased": "Les données de cette liste ont été effacées, plus rien ne peut en être envoyé."
+    "batch_erased": "Les données de cette liste ont été effacées, plus rien ne peut en être envoyé.",
+    "webhook_disabled": "Ce webhook est désactivé. Activez-le d’abord.",
+    "idempotency_key_reused": "Cette clé de requête a déjà servi à une autre requête. Réessayez.",
+    "idempotency_in_progress": "La même requête est encore en cours de traitement. Patientez un instant puis réessayez.",
+    "export_in_progress": "Une seule archive est créée à la fois. Attendez la fin de celle-ci.",
+    "export_limit": "Trois archives sont déjà prêtes. Supprimez-en une ou attendez qu’elle expire.",
+    "csv_invalid": "Impossible de lire le fichier. Il faut un CSV avec les noms des colonnes en première ligne, au plus 1 000 lignes en dessous et 100 colonnes.",
+    "csv_encoding": "Le fichier n’est pas en UTF-8. Choisissez son encodage.",
+    "batch_state": "Cette liste a changé entre-temps."
   },
   "templates": {
     "title": "Modèles",
@@ -596,6 +604,7 @@
     "noDelivery": "aucun envoi pour l’instant",
     "eventCount": {
       "one": "{count} événement",
+      "many": "{count} d’événements",
       "other": "{count} événements"
     },
     "test": "Envoyer un test",
@@ -616,6 +625,7 @@
     "replayFailed": "Renvoyer les échecs",
     "replayed": {
       "one": "Renvoi de {count} envoi",
+      "many": "Renvoi de {count} d’envois",
       "other": "Renvoi de {count} envois"
     },
     "nothingToReplay": "Aucun échec depuis cette date.",
@@ -1646,10 +1656,6 @@
       "preview": "Première ligne : {text}",
       "continue": "Continuer"
     },
-    "errors": {
-      "csv_invalid": "Impossible de lire le fichier. Il faut un CSV avec les noms des colonnes en première ligne, au plus 1 000 lignes en dessous et 100 colonnes.",
-      "batch_state": "Cette liste a changé entre-temps."
-    },
     "mapping": {
       "intro": {
         "one": "{file}, {count} ligne. Indiquez quelle colonne remplit chaque champ.",
@@ -1771,10 +1777,6 @@
     },
     "allDocuments": "tous les documents",
     "build": "Créer l’archive",
-    "refused": {
-      "export_in_progress": "Une seule archive est créée à la fois. Attendez la fin de celle-ci.",
-      "export_limit": "Trois archives sont déjà prêtes. Supprimez-en une ou attendez qu’elle expire."
-    },
     "badDate": "Saisissez la date complète.",
     "endsBeforeStart": "Cette date précède la première.",
     "chooseState": "Choisissez au moins un état de document.",
@@ -1786,13 +1788,14 @@
     "ready": "{documents} · {size} · à télécharger avant le {date}",
     "documents": {
       "one": "{count} document",
+      "many": "{count} de documents",
       "other": "{count} documents"
     },
     "expired": "Expirée le {date}. Une archive est conservée 7 jours.",
     "failed": {
       "storage": "Non créée : le stockage de fichiers ne répond pas.",
       "file_damaged": "Non créée : un fichier de l’archive manque ou est endommagé.",
-      "other": "Non créée : une erreur est survenue."
+      "failed": "Non créée : une erreur est survenue."
     },
     "collected": "Documents rassemblés : {done} sur {total}",
     "waiting": "En attente de démarrage.",
@@ -1807,6 +1810,7 @@
     "check": "Vous pouvez vérifier l’archive sans goSign : README.txt donne les commandes sha256sum et pdfsig.",
     "status": {
       "one": "{count} archive prête",
+      "many": "{count} d’archives prêtes",
       "other": "{count} archives prêtes"
     }
   }

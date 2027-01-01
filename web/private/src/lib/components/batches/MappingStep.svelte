@@ -1,10 +1,11 @@
 <!-- Step 2: which column of the file gives what. Columns with clear names are already chosen. -->
 <script lang="ts">
+  import { errorText } from "@/services/api-errors";
   import { t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
   import Actions from "./Actions.svelte";
-  import { batchErrorText, hasManyRoles, saveMapping, targetLabel, type Batch, type Target } from "./batches";
+  import { hasManyRoles, saveMapping, targetLabel, type Batch, type Target } from "./batches";
   import { suggestMapping } from "./match";
 
   interface Props {
@@ -61,7 +62,7 @@
       onchecked(await saveMapping(batch.id, Object.fromEntries(mapping)));
     } catch (error) {
       console.error("Failed to check the rows:", error);
-      failure = batchErrorText(error);
+      failure = errorText(error);
     } finally {
       busy = false;
     }

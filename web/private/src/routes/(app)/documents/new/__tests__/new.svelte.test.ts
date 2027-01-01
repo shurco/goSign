@@ -66,7 +66,9 @@ function type(input: HTMLInputElement, value: string): void {
   flushSync();
 }
 
-const names = () => inputs("text").map((input) => input.value);
+// The cards of the signers: the page has other text inputs
+const names = () =>
+  [...document.querySelectorAll<HTMLInputElement>('fieldset input[type="text"]')].map((input) => input.value);
 
 beforeEach(() => {
   vi.useFakeTimers();

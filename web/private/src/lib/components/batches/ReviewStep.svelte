@@ -1,12 +1,13 @@
 <!-- Step 4 before the start: what is about to be sent. The button says how many. -->
 <script lang="ts">
+  import { errorText } from "@/services/api-errors";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import { ApiError } from "@/services/api";
   import Button from "@/ui/Button.svelte";
   import { toastError } from "@/ui/toast.svelte";
   import Actions from "./Actions.svelte";
-  import { batchErrorText, loadBatch, startBatch, type Batch } from "./batches";
+  import { loadBatch, startBatch, type Batch } from "./batches";
 
   let { batch, onstarted, onback }: { batch: Batch; onstarted: (batch: Batch) => void; onback: () => void } = $props();
 
@@ -28,7 +29,7 @@
       onstarted(await startBatch(batch.id));
     } catch (error) {
       console.error("Failed to start a bulk send:", error);
-      failure = batchErrorText(error);
+      failure = errorText(error);
       if (error instanceof ApiError) {
         other = error.code === "batch_running" ? (error.data ?? null) : null;
         // It was started, stopped or erased elsewhere: show what it is now

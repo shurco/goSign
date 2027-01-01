@@ -76,7 +76,8 @@ async function open(query = ""): Promise<void> {
 
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find((found) => found.textContent?.trim() === text);
-const text = () => document.body.textContent ?? "";
+// As it is shown: the line breaks of the markup are spaces there
+const text = () => (document.body.textContent ?? "").replace(/\s+/g, " ");
 const selects = () => [...document.querySelectorAll("select")];
 
 async function press(label: string): Promise<void> {

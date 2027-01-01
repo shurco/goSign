@@ -1,7 +1,6 @@
 // The exports of the whole archive, /v1/exports: what they are and what the screen says about them.
 import { d, getLocale, t } from "@/i18n/index.svelte";
 import { apiGet, ApiError, apiPost } from "@/services/api";
-import { errorText } from "@/services/api-errors";
 
 const PATH = "/exports";
 
@@ -48,15 +47,6 @@ export async function downloadExport(id: string): Promise<boolean> {
   link.download = ""; // a refusal is then not shown in place of the page
   link.click();
   return true;
-}
-
-/** Why the server does not start an export */
-export function refusedText(error: unknown): string {
-  const code = error instanceof ApiError ? error.code : undefined;
-  if (code === "export_in_progress" || code === "export_limit") {
-    return t(`exports.refused.${code}`);
-  }
-  return errorText(error);
 }
 
 /** A day of the filter. Without a time it would be read as UTC, and be the day before west of it. */
