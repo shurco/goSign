@@ -86,6 +86,11 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 
 	// The id makes the order of equal rows the same on every page.
 	column := `"template"."` + req.SortBy + `"`
+	// A time goes into a cursor as the wall clock of UTC, whatever zone the session has.
+	sortValue := column + "::text"
+	if req.SortBy != "name" {
+		sortValue = "(" + column + " AT TIME ZONE 'UTC')::text"
+	}
 	direction, after := "DESC", "<"
 	if req.SortOrder == "asc" {
 		direction, after = "ASC", ">"
@@ -96,13 +101,13 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		if err != nil {
 			return nil, "", err
 		}
-		valueType := "timestamp"
-		if req.SortBy == "name" {
-			valueType = "text"
-		}
 		args = append(args, cursor.Value, cursor.ID)
-		whereConditions = append(whereConditions, fmt.Sprintf(`(%s, "template"."id") %s (($%d::text)::%s, ($%d::text)::uuid)`,
-			column, after, len(args)-1, valueType, len(args)))
+		value := fmt.Sprintf("($%d::text)::timestamp AT TIME ZONE 'UTC'", len(args)-1)
+		if req.SortBy == "name" {
+			value = fmt.Sprintf("($%d::text)", len(args)-1)
+		}
+		whereConditions = append(whereConditions, fmt.Sprintf(`(%s, "template"."id") %s (%s, ($%d::text)::uuid)`,
+			column, after, value, len(args)))
 	}
 
 	whereClause := "WHERE " + strings.Join(whereConditions, " AND ")
@@ -144,7 +149,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 			END as submitter_count,
 			(SELECT count(*)::int FROM document WHERE document.template_id = "template"."id") as usage_count,
 			` + favoriteCheckSQL + `,
-			` + column + `::text
+			` + sortValue + `
 		FROM "template"
 		` + whereClause + `
 		` + orderBy + `
@@ -166,7 +171,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		var category sql.NullString
 		var previewImageID sql.NullString
 		var tags []string
-		var sortValue string
+		var value string
 		err := rows.Scan(
 			&template.ID,
 			&template.Slug,
@@ -182,7 +187,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 			&template.SubmitterCount,
 			&template.UsageCount,
 			&isUserFavorite,
-			&sortValue,
+			&value,
 		)
 		if err != nil {
 			return nil, "", err
@@ -209,7 +214,7 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		template.IsFavorite = isUserFavorite
 
 		templates = append(templates, template)
-		sortValues = append(sortValues, sortValue)
+		sortValues = append(sortValues, value)
 	}
 
 	if err := rows.Err(); err != nil {

@@ -14,10 +14,8 @@ import (
 // it too.
 const EmailChangeTTL = 24 * time.Hour
 
-const utcNow = `(now() AT TIME ZONE 'UTC')` // expires_at has no time zone
-
 // sameEmailChange is the SQL condition for a repeated request: row t is open and has the address.
-var sameEmailChange = `t.used_at IS NULL AND t.expires_at > ` + utcNow + ` AND t.session_version = EXCLUDED.session_version
+var sameEmailChange = `t.used_at IS NULL AND t.expires_at > now() AND t.session_version = EXCLUDED.session_version
 	AND ` + lowerEmail("t.new_email") + ` = ` + lowerEmail("EXCLUDED.new_email")
 
 // RequestEmailChange stores that the user wants another address, for EmailChangeTTL. It has no link until
@@ -31,7 +29,7 @@ func (q *UserQueries) RequestEmailChange(ctx context.Context, userID, newEmail s
 		// No token has a hash that begins with "unsent".
 		err := tx.QueryRow(ctx, `
 			INSERT INTO email_verification_token AS t (user_id, new_email, session_version, token, expires_at)
-			SELECT id, $2, session_version, 'unsent:' || gen_random_uuid(), `+utcNow+` + $4::interval
+			SELECT id, $2, session_version, 'unsent:' || gen_random_uuid(), now() + $4::interval
 			FROM "user" WHERE id = $1 AND session_version = $3 AND archived_at IS NULL
 			FOR UPDATE
 			ON CONFLICT (user_id) WHERE new_email IS NOT NULL DO UPDATE
@@ -65,7 +63,7 @@ func (q *UserQueries) RenewEmailChangeToken(ctx context.Context, requestID strin
 	err := q.pool.QueryRow(ctx, `
 		UPDATE email_verification_token t SET token = $2
 		FROM "user" u
-		WHERE t.id = $1 AND t.new_email IS NOT NULL AND t.used_at IS NULL AND t.expires_at > `+utcNow+`
+		WHERE t.id = $1 AND t.new_email IS NOT NULL AND t.used_at IS NULL AND t.expires_at > now()
 		  AND u.id = t.user_id AND u.session_version = t.session_version AND u.archived_at IS NULL
 		  AND NOT EXISTS (SELECT 1 FROM "user" o WHERE `+lowerEmail("o.email")+` = `+lowerEmail("t.new_email")+`)
 		RETURNING t.new_email, COALESCE(u.preferred_locale, ''), old.token
@@ -110,7 +108,7 @@ func (q *UserQueries) ChangeEmail(ctx context.Context, token string, inTx func(t
 		var newEmail string
 		err = tx.QueryRow(ctx, `
 			UPDATE email_verification_token SET used_at = NOW()
-			WHERE token = $1 AND used_at IS NULL AND expires_at > `+utcNow+` AND session_version = $2
+			WHERE token = $1 AND used_at IS NULL AND expires_at > now() AND session_version = $2
 			RETURNING new_email
 		`, hash, before.SessionVersion).Scan(&newEmail)
 		if err != nil {
