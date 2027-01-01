@@ -95,6 +95,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in CreateInput,
 		created, err = s.store(ctx, tx, p, draft, form, in.Send, m)
 		return err
 	})
+	if errors.Is(err, ErrTaken) { // the same request has just added it, or the id is a foreign one: a 404
+		return loadDocument(ctx, s.pool, p.OrgID, draft.ID)
+	}
 	if err != nil {
 		return nil, err
 	}

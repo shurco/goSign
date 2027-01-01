@@ -138,9 +138,9 @@ func (i *Importer) AddPages(ctx context.Context, orgID, templateID string, file 
 // Pages stores the files as the pages of one document and calls use, with the pages of all files in their
 // order, in the transaction that adds their rows. An error of use leaves no rows and no files.
 //
-// The document has the id key, and the ids of the stored files follow from it: an attempt after a crash
-// writes over the bytes that the one before it has left. So two attempts must never write at the same time.
-// lock runs first in the transaction, waits for whoever else makes this document and tells that it is made:
+// key names the document and its kind of owner, and the ids of the stored files follow from it: an attempt
+// after a crash writes over the bytes that the one before it has left. So two attempts must never write at
+// the same time. lock runs first in the transaction, waits for whoever else makes this document and tells that it is made:
 // then nothing is stored and use is not called.
 func (i *Importer) Pages(ctx context.Context, orgID, key string, uploads []Upload, lock func(pgx.Tx) (done bool, err error), use func(pgx.Tx, []docform.Page) error) (warnings []string, err error) {
 	return i.run(ctx, orgID, uploads, once{key, lock}, func(tx pgx.Tx, _ document, added []docform.Page) error {

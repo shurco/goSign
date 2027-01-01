@@ -53,13 +53,20 @@ func (s *Service) CreateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	return s.store(ctx, tx, p, draft, form, in.Send, m)
 }
 
+// ErrTaken means that a document with this id was made meanwhile, or that the id is a foreign one. What
+// the transaction has stored for the new document belongs to nothing, so it has to be rolled back.
+var ErrTaken = errors.New("signing: the id of the document is taken")
+
 // store adds a new draft and sends it if asked, and returns the document as it is then.
 func (s *Service) store(ctx context.Context, tx pgx.Tx, p authz.Principal, draft *Document, form docform.Form, send bool, m Meta) (*Document, error) {
 	added, err := s.addDraft(ctx, tx, p, draft, m)
 	if err != nil {
 		return nil, err
 	}
-	if send && added {
+	if !added {
+		return nil, ErrTaken
+	}
+	if send {
 		stored, err := lockDocument(ctx, tx, p.OrgID, draft.ID)
 		if err != nil {
 			return nil, err
@@ -68,6 +75,5 @@ func (s *Service) store(ctx context.Context, tx pgx.Tx, p authz.Principal, draft
 			return nil, err
 		}
 	}
-	// If it was not added, the same request has just added it, or the id is a foreign one.
 	return loadDocument(ctx, tx, p.OrgID, draft.ID)
 }
