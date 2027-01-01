@@ -341,6 +341,7 @@
     "stepsDone": "Set up {done} of {total}",
     "status": {
       "password": "Sign-in with a password",
+      "noPassword": "Sign-in without a password",
       "people": {
         "one": "{count} person",
         "other": "{count} people"
@@ -1938,7 +1939,7 @@
     "confirmNoTime": "The sign-in provider does not say when you signed in, so it cannot confirm that it is you. Set a password with the link by email and use it for this change. Request number {request}.",
     "provider": "Provider",
     "issuer": "Provider address (issuer)",
-    "issuerHint": "Starts with https://",
+    "issuerHint": "Starts with https://, or with http:// for localhost",
     "clientId": "Client ID",
     "clientSecret": "Client secret",
     "test": "Check the connection",
