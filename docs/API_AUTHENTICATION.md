@@ -480,7 +480,7 @@ type Principal struct {
 
 | Right | Viewer | Member | Administrator | Owner | API key |
 | --- | --- | --- | --- | --- | --- |
-| Read templates, documents, events, counters, the organization and its members | yes | yes | yes | yes | yes |
+| Read templates, documents, events, counters, the organization and its members. Download finished PDFs | yes | yes | yes | yes | yes |
 | Create, change and delete templates and folders. Create, change, send and void documents, remind their signers | no | yes | yes | yes | yes |
 | Bulk sends from a CSV file: upload, read, start, cancel, download the result | no | yes | yes | yes | yes |
 | See the signing links | no | yes | yes | yes | yes |
@@ -495,9 +495,9 @@ type Principal struct {
 | Delete the organization, transfer its ownership | no | no | no | yes | no |
 | Own profile, password, 2FA, favorites, list of organizations. Create, switch or leave an organization | yes | yes | yes | yes | no |
 
-The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
+The column "API key" says what a key can do at all: it also needs a role that has the right. A role that is too low answers 403, an id of another organization 404. A new role works from the next request. The settings under `/v1/server/settings` belong to the server: only its administrators can use them, whatever their role in the organization. A server administrator sees the documents of an organization only as a member of it. An owner cannot be invited, only made from a member. The table is in the code in `internal/authz/policy.go`.
 
-`GET /v1/users/me` lists in `permissions` what the user may do in the current organization, for example `document.write` or `member.manage`. The list of a server administrator also has `server.manage`.
+`GET /v1/users/me` lists in `permissions` what the user may do in the current organization, for example `document.write` or `member.manage`. The list of a server administrator also has `server.manage`. The web app shows only what is in the list.
 
 The addresses and answers that changed with organizations are listed in the README under [Accounts became organizations](../README.md#accounts-became-organizations).
 
@@ -550,9 +550,9 @@ Content-Type: application/json
 }
 ```
 
-The answer has the same fields as sign-in. The old tokens and the unused password reset links of the user no longer work. A wrong current password answers 400 with the code `current_password_invalid`.
+The current session goes on and the others end. The unused password reset links of the user stop working. A wrong current password answers 400 with the code `current_password_invalid`.
 
-An account that was made with Google or GitHub has no password. This request answers 400 `password_not_set` for it. The person sets the first password with the link for a forgotten one.
+An account that was made by [sign-in through OIDC](#sign-in-through-oidc) has no password. This request answers 400 `password_not_set` for it. The person sets the first password with the link for a forgotten one.
 
 ### Change the Email Address
 
@@ -630,6 +630,7 @@ This needs no login, because the link may be opened in another browser. All sess
 | `key_file_invalid` | Loading a signing key: the file is not PKCS#12, is damaged, has more than 64 KB or more than 20 certificates, or takes too many iterations for its password |
 | `key_password_wrong` | Loading a signing key: the password of the file is wrong |
 | `key_missing` | Loading a signing key: the file has no private key for its certificate |
+| `logo_invalid` | Uploading a logo: it is not a PNG or JPEG within [the limits](API.md#brand-of-an-organization) |
 | `key_too_weak` | Loading a signing key: it is not RSA with 2048 to 8192 bits and not ECDSA P-256, P-384 or P-521 |
 | `certificate_expired`, `certificate_not_yet_valid` | Loading a signing key: the certificate is not valid today |
 | `certificate_not_for_signing` | Loading a signing key: the certificate is for something else, for example for a website |
@@ -762,7 +763,9 @@ A server administrator can set up one OpenID Connect provider, see [OIDC.md](OID
 
 The way has to end in the browser that started it. It takes at most 10 minutes, the code works once and for one minute. No token is ever in an address. The codes of `error` are `failed`, `email_unverified` and `invitation_required`.
 
-An account without a password sends `confirmation`, the code after `#oidc=` from a way with `confirm=1`, in place of `password` to `/v1/auth/2fa/setup`, `/enable`, `/disable` and `/recovery-codes`. It works for 10 minutes and for one change; after that the answer is 400 `oidc_confirm_expired`.
+An account without a password sends `confirmation`, the code after `#oidc=` from a way with `confirm=1`, in place of `password` to `/v1/auth/2fa/setup`, `/enable`, `/disable` and `/recovery-codes`. It works for 10 minutes and for one change; after that the answer is 400 `oidc_confirm_expired`. A confirmation is refused when the ID token has no `auth_time`, as with Google: the person then [sets a password](#forgot-password).
+
+When an existing account is linked to the provider for the first time, its owner gets an email. A linked account is not linked by its email address to a second `sub` of the same issuer.
 
 ## Sign Out
 
