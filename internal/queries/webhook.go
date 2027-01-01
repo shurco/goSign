@@ -201,11 +201,13 @@ func (q *WebhookQueries) MarkFailed(ctx context.Context, orgID, webhookID string
 	return err
 }
 
-// DisableGone switches off a webhook whose receiver wants nothing more.
-func (q *WebhookQueries) DisableGone(ctx context.Context, orgID, webhookID string) error {
+// DisableGone switches off a webhook whose receiver wants nothing more. The answer is to a request of
+// the time since: a webhook that a person has changed after it may lead somewhere else by now.
+func (q *WebhookQueries) DisableGone(ctx context.Context, orgID, webhookID string, since time.Time) error {
 	_, err := q.db.Exec(ctx, `
-		UPDATE webhook SET enabled = false, disabled_reason = 'gone' WHERE id = $1 AND organization_id = $2 AND enabled
-	`, webhookID, orgID)
+		UPDATE webhook SET enabled = false, disabled_reason = 'gone'
+		WHERE id = $1 AND organization_id = $2 AND enabled AND updated_at < $3::timestamptz
+	`, webhookID, orgID, since)
 	return err
 }
 
@@ -224,10 +226,14 @@ func (q *WebhookQueries) DisableFailing(ctx context.Context, orgID, webhookID st
 // adminRoles are the members who hear that the server has switched a webhook off.
 const adminRoles = `('owner', 'admin')`
 
-// WebhookAdmins returns the ids of the owners and administrators of the organization.
+// WebhookAdmins returns the ids of the owners and administrators of the organization, without
+// archived users.
 func (q *WebhookQueries) WebhookAdmins(ctx context.Context, orgID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, `
-		SELECT user_id FROM organization_member WHERE organization_id = $1 AND role IN `+adminRoles, orgID)
+		SELECT m.user_id
+		FROM organization_member m
+		JOIN "user" u ON u.id = m.user_id AND u.archived_at IS NULL
+		WHERE m.organization_id = $1 AND m.role IN `+adminRoles, orgID)
 	if err != nil {
 		return nil, fmt.Errorf("queries: administrators of webhooks: %w", err)
 	}
@@ -244,7 +250,7 @@ func (q *WebhookQueries) WebhookAdmin(ctx context.Context, orgID, userID string)
 	err := q.db.QueryRow(ctx, `
 		SELECT u.email, COALESCE(u.preferred_locale, ''), o.name
 		FROM organization_member m
-		JOIN "user" u ON u.id = m.user_id
+		JOIN "user" u ON u.id = m.user_id AND u.archived_at IS NULL
 		JOIN organization o ON o.id = m.organization_id
 		WHERE m.organization_id = $1 AND m.user_id = $2 AND m.role IN `+adminRoles, orgID, userID).
 		Scan(&a.Email, &a.Locale, &a.OrganizationName)

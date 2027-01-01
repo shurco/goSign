@@ -75,7 +75,7 @@ func TestSettingsQueries_ForeignOrg(t *testing.T) {
 	// A delivery records its result only in a webhook of the organization of the event.
 	_, disabled := webhooks.DisableFailing(t.Context(), foreign, hook.ID, time.Now().Add(time.Hour))
 	if err := errors.Join(webhooks.MarkTriggered(t.Context(), foreign, hook.ID), webhooks.MarkFailed(t.Context(), foreign, hook.ID),
-		webhooks.DisableGone(t.Context(), foreign, hook.ID), disabled); err != nil {
+		webhooks.DisableGone(t.Context(), foreign, hook.ID, time.Now().Add(time.Hour)), disabled); err != nil {
 		t.Errorf("mark: %v", err)
 	}
 	if snapshot() != before {
@@ -110,7 +110,9 @@ func TestWebhook_MarkOwn(t *testing.T) {
 	}
 
 	enable := func() error { hook.Enabled = true; return q.UpdateWebhook(t.Context(), org, hook) }
-	gone := func() error { return q.DisableGone(t.Context(), org, hook.ID) }
+	gone := func(since time.Duration) func() error {
+		return func() error { return q.DisableGone(t.Context(), org, hook.ID, time.Now().Add(since)) }
+	}
 	// failing tries to switch the webhook off as one that nothing has reached for the time.
 	failing := func(since time.Duration) func() error {
 		return func() error { _, err := q.DisableFailing(t.Context(), org, hook.ID, time.Now().Add(since)); return err }
@@ -130,7 +132,8 @@ func TestWebhook_MarkOwn(t *testing.T) {
 		{"nothing reached it", failing(time.Hour), 1, false, "failing"},
 		{"enabled again", enable, 0, true, ""},
 		{"changed within the window", failing(-time.Hour), 0, true, ""},
-		{"gone", gone, 0, false, "gone"},
+		{"gone after a change", gone(-time.Hour), 0, true, ""},
+		{"gone", gone(time.Hour), 0, false, "gone"},
 	} {
 		if err := step.mark(); err != nil {
 			t.Fatalf("%s: %v", step.name, err)

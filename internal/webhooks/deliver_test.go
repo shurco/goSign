@@ -118,6 +118,13 @@ func TestDeliver_Schedule(t *testing.T) {
 	b := newBench(t)
 	b.exec(`INSERT INTO organization_member (organization_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'member')`,
 		b.org, testutil.User2.ID, testutil.AdminUser.ID)
+	// An archived administrator hears nothing.
+	b.exec(`
+		WITH gone AS (
+			INSERT INTO "user" (first_name, last_name, email, password, role, archived_at)
+			VALUES ('Old', 'Admin', 'old@gosign.local', 'x', 1, now()) RETURNING id
+		)
+		INSERT INTO organization_member (organization_id, user_id, role) SELECT $1, id, 'admin' FROM gone`, b.org)
 	b.status = http.StatusInternalServerError
 	p := b.publish("doc:2")
 

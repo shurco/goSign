@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/signing"
 	"github.com/shurco/gosign/internal/testutil"
 )
@@ -224,14 +226,29 @@ func TestWebhook_UnreadableSecret(t *testing.T) {
 	app.runWebhooks(t, 0)
 
 	receiver.assertPaths(t, "one secret is broken", "/b")
-	want := deliveryState{State: "failed", LastError: "the secret of the webhook cannot be read", Tries: 1, Enabled: true}
+	want := deliveryState{State: "pending", Enabled: true}
 	if s := app.deliveryState(t, hook); s != want {
-		t.Errorf("delivery = %+v, want %+v, without a counted failure", s, want)
+		t.Errorf("delivery = %+v, want %+v, so that the event is not lost", s, want)
 	}
 	// The administrator of the server sees the job, without the secret.
-	var jobError string
-	err := app.pool.QueryRow(t.Context(), `SELECT last_error FROM job WHERE kind = 'webhook.deliver' AND status = 'dead'`).Scan(&jobError)
+	var jobID, jobError string
+	err := app.pool.QueryRow(t.Context(), `SELECT id, last_error FROM job WHERE kind = 'webhook.deliver' AND status = 'dead'`).Scan(&jobID, &jobError)
 	if err != nil || strings.Contains(jobError, "old-plain-text") {
-		t.Errorf("dead job: %q, %v", jobError, err)
+		t.Fatalf("dead job: %q, %v", jobError, err)
+	}
+
+	// With the secret entered again, the job that is run again sends the event.
+	q := queries.NewWebhookQueries(app.pool)
+	entered := &models.Webhook{ID: hook, URL: receiver.URL + "/a", Events: []string{signing.EventDocumentCompleted}, Secret: hookSecret, Enabled: true}
+	if err := q.UpdateWebhook(t.Context(), testutil.User1.OrganizationID, entered); err != nil {
+		t.Fatalf("enter the secret: %v", err)
+	}
+	if err := queries.NewJobQueries(app.pool).ReviveJob(t.Context(), jobID, time.Now()); err != nil {
+		t.Fatalf("retry the job: %v", err)
+	}
+	app.runWebhooks(t, 0)
+	receiver.assertPaths(t, "after the retry", "/a")
+	if s := app.deliveryState(t, hook); s.State != "delivered" {
+		t.Errorf("delivery = %+v, want delivered", s)
 	}
 }

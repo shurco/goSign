@@ -63,12 +63,8 @@ func Deliver(pool *pgxpool.Pool, client *http.Client) func(context.Context, jobs
 			attempt.Error = "the webhook is switched off"
 			return giveUp(ctx, pool, d, attempt)
 		case errors.Is(err, queries.ErrSecretUnreadable):
-			// Not a fault of the receiver, so the failure is not counted. The administrator of the
-			// server sees the dead job.
-			attempt.Error = "the secret of the webhook cannot be read"
-			if failure := giveUp(ctx, pool, d, attempt); failure != nil {
-				return failure
-			}
+			// Not a fault of the receiver. The delivery stays pending, and the administrator of the
+			// server sees the dead job: run again after the secret is entered, it sends the event.
 			return jobs.Permanent(err)
 		case err != nil:
 			return err
@@ -133,7 +129,7 @@ func save(ctx context.Context, pool *pgxpool.Pool, d *models.WebhookDelivery, at
 			return err
 		}
 		if gone {
-			return q.DisableGone(ctx, d.OrganizationID, d.WebhookID)
+			return q.DisableGone(ctx, d.OrganizationID, d.WebhookID, attempt.At)
 		}
 		// The first try of this round is in the log: a round has no more tries than the log keeps.
 		return disableFailing(ctx, tx, d.OrganizationID, d.WebhookID, d.Attempts[len(d.Attempts)-d.Tries].At)
