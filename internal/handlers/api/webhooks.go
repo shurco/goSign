@@ -3,7 +3,6 @@ package api
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"fmt"
 	"slices"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/shurco/gosign/internal/authz"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/gosign/internal/webhooks"
 	"github.com/shurco/gosign/pkg/netguard"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -54,12 +54,16 @@ type webhookRequest struct {
 	Enabled *bool    `json:"enabled"`
 }
 
-// check refuses an event that is never sent, and an address that the server must not call.
+// check refuses an event that is never sent, a secret that cannot sign, and an address that the
+// server must not call.
 func (h *WebhookHandler) check(c fiber.Ctx, req webhookRequest) error {
 	for _, event := range req.Events {
 		if event != "*" && !slices.Contains(signing.WebhookEvents, event) {
 			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("There is no event %q", event))
 		}
+	}
+	if err := webhooks.CheckSecret(req.Secret); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	if err := netguard.CheckURL(c.Context(), req.URL, h.policy); err != nil {
 		return webutil.NewError(fiber.StatusBadRequest, webutil.CodeWebhookURLForbidden, err.Error())
@@ -132,7 +136,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	webhook := &models.Webhook{
 		URL:     req.URL,
 		Events:  req.Events,
-		Secret:  cmp.Or(req.Secret, rand.Text()),
+		Secret:  cmp.Or(req.Secret, webhooks.NewSecret()),
 		Enabled: req.enabledOrDefault(),
 	}
 	if err := h.store.CreateWebhook(c.Context(), authz.From(c).OrgID, webhook); err != nil {

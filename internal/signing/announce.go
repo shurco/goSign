@@ -87,7 +87,7 @@ func webhookEvent(orgID string, event Event) jobs.WebhookEvent {
 		data["signer_id"], data["status"] = event.SignerID, effects[event.Type].signerTo
 	}
 	return jobs.WebhookEvent{
-		EventID: fmt.Sprintf("%s:%d", event.DocumentID, event.Seq), OrgID: orgID, Type: event.Type, OccurredAt: event.At, Data: data,
+		EventID: fmt.Sprintf("%s:%d", event.DocumentID, event.Seq), OrgID: orgID, Type: event.Type, Seq: event.Seq, OccurredAt: event.At, Data: data,
 	}
 }
 

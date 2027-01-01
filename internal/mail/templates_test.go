@@ -11,8 +11,8 @@ import (
 )
 
 func TestTemplates_AllLocales(t *testing.T) {
-	if want := []string{"de", "en", "es", "fr", "it", "pt", "ru"}; !slices.Equal(Locales, want) || len(Names) != 11 {
-		t.Fatalf("the languages %v and %d emails, want %v and 11", Locales, len(Names), want)
+	if want := []string{"de", "en", "es", "fr", "it", "pt", "ru"}; !slices.Equal(Locales, want) || len(Names) != 12 {
+		t.Fatalf("the languages %v and %d emails, want %v and 12", Locales, len(Names), want)
 	}
 	for _, name := range Names {
 		for _, locale := range Locales {
