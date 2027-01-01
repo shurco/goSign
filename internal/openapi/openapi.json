@@ -470,6 +470,60 @@
         },
         "type": "object"
       },
+      "api.exportAnswer": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "done": {
+            "description": "documents in the archive so far",
+            "type": "integer"
+          },
+          "error": {
+            "description": "of a failed one: storage, file_damaged or failed",
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "file_id": {
+            "description": "for GET /v1/files/{id}, empty unless ready",
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          },
+          "from": {
+            "description": "days of creation of the documents, empty without a limit",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "size": {
+            "description": "bytes of the archive, 0 unless ready",
+            "type": "integer"
+          },
+          "state": {
+            "description": "pending, running, ready, failed or expired",
+            "type": "string"
+          },
+          "states": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "to": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "api.remindRequest": {
         "properties": {
           "signer_ids": {
@@ -1615,6 +1669,25 @@
             "type": "string"
           },
           "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "queries.ExportFilter": {
+        "properties": {
+          "from": {
+            "description": "YYYY-MM-DD",
+            "type": "string"
+          },
+          "states": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "to": {
             "type": "string"
           }
         },
@@ -2989,12 +3062,278 @@
         ]
       }
     },
-    "/v1/files/{id}": {
+    "/v1/exports": {
       "get": {
-        "description": "With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant: a file that a signer has signed with, as a download.",
+        "description": "Returns the exports of the organization, the newest first.",
         "parameters": [
           {
-            "description": "Page ID, or file ID of an attachment",
+            "description": "Number of exports, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "items": {
+                          "items": {
+                            "$ref": "#/components/schemas/api.exportAnswer"
+                          },
+                          "type": "array"
+                        },
+                        "next_cursor": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "List exports",
+        "tags": [
+          "Exports"
+        ]
+      },
+      "post": {
+        "description": "Starts to build one ZIP file with the documents of the chosen states, created between from and to (both days included, in the time zone of the organization), and with all templates. The worker builds it and emails the user who has asked; an API key gets no email and asks GET /v1/exports/{id}. One export of an organization is built at a time.",
+        "parameters": [
+          {
+            "description": "Repeating the request with the same key and body returns the first answer",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/queries.ExportFilter",
+                "description": "states: completed, sent, declined, expired, voided, draft",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "states: completed, sent, declined, expired, voided, draft",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.exportAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "export_in_progress: another export is not finished; idempotency_in_progress"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "fields_invalid; idempotency_key_reused"
+          }
+        },
+        "summary": "Export the archive",
+        "tags": [
+          "Exports"
+        ]
+      }
+    },
+    "/v1/exports/{id}": {
+      "delete": {
+        "description": "Removes the export and its file at once. A build that runs stops. The documents stay.",
+        "parameters": [
+          {
+            "description": "Export ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Delete an export",
+        "tags": [
+          "Exports"
+        ]
+      },
+      "get": {
+        "description": "Returns the state of an export and how many documents are in it. A ready one has file_id for GET /v1/files/{id} until expires_at, seven days after it was made.",
+        "parameters": [
+          {
+            "description": "Export ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.exportAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get an export",
+        "tags": [
+          "Exports"
+        ]
+      }
+    },
+    "/v1/files/{id}": {
+      "get": {
+        "description": "With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant, as a download: a file that a signer has signed with, or the ZIP archive of a ready export, which only an owner, an administrator or a key with the role admin gets.",
+        "parameters": [
+          {
+            "description": "Page ID, file ID of an attachment, or file_id of an export",
             "in": "path",
             "name": "id",
             "required": true,
@@ -3003,7 +3342,7 @@
             }
           },
           {
-            "description": "preview or thumb, none for an attachment",
+            "description": "preview or thumb, none for an attachment and an export",
             "in": "query",
             "name": "variant",
             "schema": {
@@ -3023,6 +3362,16 @@
             },
             "description": "OK"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "forbidden: the archive of an export, without the right to it"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -3034,7 +3383,7 @@
             "description": "Not Found"
           }
         },
-        "summary": "Get a picture of a page or an attached file",
+        "summary": "Get a picture of a page, an attached file or the archive of an export",
         "tags": [
           "Files"
         ]
@@ -4674,6 +5023,10 @@
     {
       "description": "Calls to your server about documents",
       "name": "Webhooks"
+    },
+    {
+      "description": "The whole archive of the organization in one ZIP file",
+      "name": "Exports"
     },
     {
       "description": "Pictures of pages and files that signers have attached",

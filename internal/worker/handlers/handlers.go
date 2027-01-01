@@ -12,6 +12,7 @@ import (
 	"fmt"
 
 	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/gosign/internal/export"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/sealing"
@@ -22,7 +23,8 @@ import (
 
 // Deps are what the handlers cannot make for each job.
 type Deps struct {
-	Sealer *sealing.Sealer
+	Sealer   *sealing.Sealer
+	Exporter *export.Service
 }
 
 // Register tells the queue who runs these jobs. Call it after config.Load and queries.New and before
@@ -39,6 +41,8 @@ func Register(d Deps) {
 	jobs.Register(jobs.KindSignerRemind, handle(signerRemind))
 	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))
 	jobs.Register(jobs.KindDocumentSeal, handle(d.Sealer.Run))
+	jobs.Register(jobs.KindExportBuild, handle(d.Exporter.Run))
+	jobs.Register(jobs.KindExportReady, handle(exportReady))
 	receivers := netguard.Client(netguard.Public.Allow(config.Data().AllowedPrivateNets...), webhooks.Timeout)
 	jobs.Register(jobs.KindWebhookDeliver, handle(deliverWebhook(receivers)))
 }

@@ -18,7 +18,7 @@ const tempDir = "tmp"
 // localDisk keeps files below a folder that only the server reads. os.Root keeps every key inside.
 type localDisk struct{ dir string }
 
-func (d localDisk) open() (*os.Root, error) {
+func (d localDisk) root() (*os.Root, error) {
 	if err := os.MkdirAll(d.dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -27,8 +27,8 @@ func (d localDisk) open() (*os.Root, error) {
 
 // put writes a temporary file and renames it: a file is there as a whole or not at all, also after a
 // crash.
-func (d localDisk) put(_ context.Context, key, _ string, data []byte) error {
-	root, err := d.open()
+func (d localDisk) put(_ context.Context, key, _ string, data io.Reader, _ int64) error {
+	root, err := d.root()
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (d localDisk) put(_ context.Context, key, _ string, data []byte) error {
 	}
 	defer func() { _ = root.Remove(temp) }() // after the rename there is nothing to remove
 
-	_, err = file.Write(data)
+	_, err = io.Copy(file, data)
 	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
 		return err
 	}
@@ -68,8 +68,9 @@ func syncDir(root *os.Root, name string) error {
 	return errors.Join(dir.Sync(), dir.Close())
 }
 
-func (d localDisk) get(_ context.Context, key string, limit int64) ([]byte, error) {
-	root, err := d.open()
+// open gives the file, which stays open also after the folder is closed.
+func (d localDisk) open(_ context.Context, key string) (io.ReadCloser, error) {
+	root, err := d.root()
 	if err != nil {
 		return nil, err
 	}
@@ -79,12 +80,20 @@ func (d localDisk) get(_ context.Context, key string, limit int64) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
+	return file, nil
+}
+
+func (d localDisk) get(ctx context.Context, key string, limit int64) ([]byte, error) {
+	file, err := d.open(ctx, key)
+	if err != nil {
+		return nil, err
+	}
 	defer func() { _ = file.Close() }()
 	return io.ReadAll(io.LimitReader(file, limit))
 }
 
 func (d localDisk) delete(_ context.Context, key string) error {
-	root, err := d.open()
+	root, err := d.root()
 	if err != nil {
 		return err
 	}

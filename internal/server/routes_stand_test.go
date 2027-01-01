@@ -30,7 +30,7 @@ type stand struct {
 
 // standObjects are the names that a row of privateRoutes can use for an id, like {template}.
 var standObjects = []string{
-	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing",
+	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing", "export",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
 }
 
@@ -80,6 +80,8 @@ VALUES ('{signing}', '{organization}', 'imported', 'Key {mark}', '{certificate}'
 INSERT INTO webhook (id, organization_id, url, secret, enabled) VALUES ('{webhook}', '{organization}', 'https://{mark}.example', 'secret-{mark}', false);
 INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
+INSERT INTO export (id, organization_id, filter, state, error)
+VALUES ('{export}', '{organization}', '{"from": "", "to": "", "states": ["completed"]}', 'failed', '{mark}');
 INSERT INTO job (id, kind, payload, status, attempts, run_at, finished_at) VALUES ('{job}', 'test', '{"name":"{mark}"}', 'dead', 7, now(), now());
 `
 

@@ -112,6 +112,15 @@ func (q *JobQueries) ClaimJob(ctx context.Context, kinds []string, maxAttempts i
 	return job, err
 }
 
+// RenewJob moves the end of the lease of a running job. It gives pgx.ErrNoRows when another worker has
+// taken the job.
+func (q *JobQueries) RenewJob(ctx context.Context, job *Job, lockedUntil time.Time) error {
+	return q.q.QueryRow(ctx, `
+		UPDATE job SET locked_until = $4 WHERE id = $1 AND attempts = $2 AND locked_until = $3 AND status = 'running'
+		RETURNING locked_until
+	`, job.ID, job.Attempt, job.lockedUntil, lockedUntil).Scan(&job.lockedUntil)
+}
+
 // FinishJob marks the job as done. Like the other results of an attempt, it gives pgx.ErrNoRows
 // and changes nothing when the attempt has already ended or another worker has taken the job.
 // So the caller can repeat it after an error.

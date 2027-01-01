@@ -30,6 +30,7 @@ func TestPolicy_Matrix(t *testing.T) {
 		OrgDelete:          {false, false, false, true, false},
 		AdminManage:        {false, false, false, true, false},
 		ProfileManage:      {true, true, true, true, false},
+		ExportManage:       {false, false, true, true, true},
 	}
 
 	for action := range policy {

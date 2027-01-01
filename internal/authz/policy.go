@@ -21,6 +21,7 @@ const (
 	BrandManage        Action = "brand.manage"
 	MailTemplateManage Action = "mail_template.manage"
 	SigningKeyManage   Action = "signing_key.manage"
+	ExportManage       Action = "export.manage"
 	ProfileManage      Action = "profile.manage" // what belongs to the person: profile, favorites, own organizations
 	ServerManage       Action = "server.manage"  // not in the policy: only Principal.ServerAdmin counts
 )
@@ -50,6 +51,7 @@ var policy = map[Action]rule{
 	WebhookManage:      {admins, true},
 	BrandManage:        {admins, true},
 	MailTemplateManage: {admins, true},
+	ExportManage:       {admins, true}, // the whole archive, with every answer
 
 	OrgUpdate:        {admins, false},
 	MemberManage:     {admins, false},

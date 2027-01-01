@@ -30,6 +30,7 @@ var rights = map[authz.Action]string{
 	authz.MemberManage:       "admin owner",
 	authz.APIKeyManage:       "admin owner",
 	authz.SigningKeyManage:   "admin owner",
+	authz.ExportManage:       "admin owner key",
 	authz.OrgDelete:          "owner",
 	authz.ProfileManage:      "viewer member admin owner",
 	authz.ServerManage:       "", // only the administrator of the server
@@ -100,6 +101,12 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/documents/{document}/signers/{signer}/link", authz.DocumentWrite, ""},
 	{http.MethodGet, "/v1/stats", authz.DocumentRead, ""},
 	{http.MethodGet, "/v1/events", authz.DocumentRead, ""},
+
+	// Exports of the archive.
+	{http.MethodGet, "/v1/exports", authz.ExportManage, ""},
+	{http.MethodPost, "/v1/exports", authz.ExportManage, `{"states":["completed"]}`},
+	{http.MethodGet, "/v1/exports/{export}", authz.ExportManage, ""},
+	{http.MethodDelete, "/v1/exports/{export}", authz.ExportManage, ""},
 
 	// Settings of the organization.
 	{http.MethodGet, "/v1/settings/api", authz.APIKeyManage, ""},

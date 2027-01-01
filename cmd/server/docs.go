@@ -37,5 +37,8 @@ package main
 // @tag.name Webhooks
 // @tag.description Calls to your server about documents
 
+// @tag.name Exports
+// @tag.description The whole archive of the organization in one ZIP file
+
 // @tag.name Files
 // @tag.description Pictures of pages and files that signers have attached

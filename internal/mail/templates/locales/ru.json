@@ -48,5 +48,9 @@
   "webhook_disabled.subject": "Webhook организации {{.OrganizationName}} отключён",
   "webhook_disabled.intro": "goSign три дня не мог ничего доставить на webhook организации \"{{.OrganizationName}}\", поэтому webhook отключён.",
   "webhook_disabled.button": "Открыть Webhooks",
-  "webhook_disabled.note": "Проверьте адрес и снова включите webhook."
+  "webhook_disabled.note": "Проверьте адрес и снова включите webhook.",
+  "export_ready.subject": "Выгрузка {{.OrganizationName}} готова",
+  "export_ready.intro": "Архив с документами организации «{{.OrganizationName}}» готов. Войдите, чтобы скачать его.",
+  "export_ready.button": "Открыть выгрузку",
+  "export_ready.note": "Через 7 дней архив удаляется. Документы остаются."
 }

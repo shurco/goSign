@@ -48,5 +48,9 @@
   "webhook_disabled.subject": "Un webhook de {{.OrganizationName}} a été désactivé",
   "webhook_disabled.intro": "Pendant trois jours, goSign n'a rien pu livrer à un webhook de l'organisation \"{{.OrganizationName}}\", le webhook est donc désactivé.",
   "webhook_disabled.button": "Ouvrir Webhooks",
-  "webhook_disabled.note": "Vérifiez l'adresse et réactivez le webhook."
+  "webhook_disabled.note": "Vérifiez l'adresse et réactivez le webhook.",
+  "export_ready.subject": "L'export de {{.OrganizationName}} est prêt",
+  "export_ready.intro": "L'archive avec les documents de l'organisation « {{.OrganizationName}} » est prête. Connectez-vous pour la télécharger.",
+  "export_ready.button": "Ouvrir les exports",
+  "export_ready.note": "L'archive est supprimée au bout de 7 jours. Les documents restent."
 }

@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -127,6 +128,14 @@ func hasZeroEscape(body []byte) bool {
 	}
 }
 
+// isDownload is true for the files that are downloaded, which can be too large for the memory, see
+// files.Download. The pictures of pages have a variant.
+func isDownload(c fiber.Ctx) bool {
+	const prefix = "/v1/files/" // the router does not look at the case of letters
+	path := c.Path()
+	return len(path) > len(prefix) && strings.EqualFold(path[:len(prefix)], prefix) && c.Query("variant") == ""
+}
+
 // Fiber applies common middleware to the Fiber app.
 // With GOSIGN_CORS_ALLOWED_ORIGINS (or dev defaults when GOSIGN_DEV_MODE), credentialed
 // cross-origin requests are allowed for those origins only. Otherwise credentials are off
@@ -163,9 +172,10 @@ func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {
 		cors.New(corsCfg),
 		earlydata.New(),
 		helmet.New(),
-		etag.New(),
+		etag.New(etag.Config{Next: isDownload}), // it would read the whole file into memory
 
 		compress.New(compress.Config{
+			Next:  isDownload, // an archive is compressed already
 			Level: compress.LevelBestSpeed,
 		}),
 

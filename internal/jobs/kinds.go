@@ -21,6 +21,8 @@ const (
 	KindSignerRemind    = "signer.remind"
 	KindSigningNotify   = "signing.notify"
 	KindDocumentSeal    = "document.seal"
+	KindExportBuild     = "export.build"
+	KindExportReady     = "export.ready"
 )
 
 // slowKinds are how many jobs of a kind one worker runs at a time. The receivers of webhooks can take
@@ -147,4 +149,10 @@ type SigningNotify struct {
 	SignerID   string `json:"signer_id"`
 	Template   string `json:"template"`
 	Event      int    `json:"event"` // the number in the journal of the event that asks for the message
+}
+
+// Export names an export of an organization: to build its archive, or to tell that it is ready.
+type Export struct {
+	OrgID    string `json:"org_id"`
+	ExportID string `json:"export_id"`
 }

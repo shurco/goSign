@@ -48,5 +48,9 @@
   "webhook_disabled.subject": "A webhook of {{.OrganizationName}} was switched off",
   "webhook_disabled.intro": "goSign tried for three days and could not deliver anything to a webhook of the organization \"{{.OrganizationName}}\", so the webhook is switched off now.",
   "webhook_disabled.button": "Open Webhooks",
-  "webhook_disabled.note": "Check the address and switch the webhook on again."
+  "webhook_disabled.note": "Check the address and switch the webhook on again.",
+  "export_ready.subject": "The export of {{.OrganizationName}} is ready",
+  "export_ready.intro": "The archive with the documents of the organization \"{{.OrganizationName}}\" is ready. Sign in to download it.",
+  "export_ready.button": "Open Exports",
+  "export_ready.note": "The archive is deleted after 7 days. The documents stay."
 }
