@@ -16,7 +16,7 @@ const indexPage = "<!doctype html><title>goSign</title>"
 
 var built = fstest.MapFS{
 	"index.html":                 {Data: []byte(indexPage)},
-	"gosign-embed.js":            {Data: []byte("embed")},
+	"embed.js":                   {Data: []byte("embed")},
 	"_app/version.json":          {Data: []byte("{}")},
 	"_app/immutable/entry.a1.js": {Data: []byte("entry")},
 }
@@ -64,7 +64,7 @@ func TestWeb_Files(t *testing.T) {
 	for path, want := range map[string]struct{ body, cache string }{
 		"/_app/immutable/entry.a1.js": {"entry", year},
 		"/_app/version.json":          {"{}", "no-cache"},
-		"/gosign-embed.js":            {"embed", "no-cache"},
+		"/embed.js":                   {"embed", "no-cache"},
 	} {
 		resp, body := get(t, built, nil, http.MethodGet, path)
 		if resp.StatusCode != http.StatusOK || body != want.body || resp.Header.Get("Cache-Control") != want.cache {
