@@ -15,7 +15,12 @@ func logSetupLink(ctx context.Context, cfg *config.Config) error {
 	if err != nil || hasUsers {
 		return err
 	}
-	logging.Log.Warn().Str("link", cfg.AppLink("/setup?token="+public.SetupToken())).
+	token, err := public.SetupToken(ctx)
+	if err != nil {
+		return err
+	}
+	// The token is after "#", which a browser does not send: no proxy can log it.
+	logging.Log.Warn().Str("link", cfg.AppLink("/setup#token="+token)).
 		Msg("The server has no users yet. Open the link to create the administrator")
 	return nil
 }

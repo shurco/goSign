@@ -36,12 +36,18 @@ jobs:
           awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
                on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
           export PDF=$PWD/fixtures/testfiles/testfile14.pdf
-          cd "$RUNNER_TEMP"
-          bash -euo pipefail sign.sh
+          # In the folder of goSign: the first block reads the setup token with docker compose.
+          bash -euo pipefail "$RUNNER_TEMP/sign.sh"
           report=$(pdfsig signed.pdf)
           echo "$report"
           grep -q 'Signature is Valid' <<<"$report"
           grep -q 'Total document signed' <<<"$report"
+
+      - name: Check that a second run of scripts/setup keeps .env
+        run: |
+          cp .env "$RUNNER_TEMP/env.before"
+          if ./scripts/setup http://other.example.com; then exit 1; fi
+          cmp .env "$RUNNER_TEMP/env.before"
 
       - name: Check that goSign runs without root and cannot write outside its volume and /tmp
         run: |

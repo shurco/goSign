@@ -19,6 +19,7 @@ export const answers = (members = 1): Record<string, unknown> => ({
   "/exports": { items: [] },
   "/settings/documents": { expire_days: 30, reminder_days: [3, 7] },
   "/server/settings/oidc": { issuer: "" },
+  "/server/settings/registration": { mode: "invite" },
   "/server/settings": {
     email: { smtp_host: "mail.example.com", from_email: "a@example.com" },
     sms: { twilio_enabled: false },

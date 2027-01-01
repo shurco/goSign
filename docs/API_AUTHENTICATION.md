@@ -12,7 +12,7 @@ Requests are rate limited, also those that need no login, see [Rate Limiting](#r
 
 ### First User
 
-A server without users writes a link `…/setup?token=…` into its log at every start. Only its token creates the first user:
+A server without users writes a link `…/setup#token=…` into its log at every start. The page behind the link creates the first user. It needs the token of the link:
 
 ```http
 POST /v1/auth/setup
@@ -27,7 +27,7 @@ Content-Type: application/json
 }
 ```
 
-This user administers the server and is verified at once, so a new server needs no email settings. A wrong token, and any token once the server has a user, answers `400` with `token_invalid`. The token comes from `GOSIGN_SECRET_KEY`, so it is the same at every start and on every replica.
+This user administers the server and is verified at once, so a new server needs no email settings. A wrong token, and any token once the server has a user, answers `400` with `token_invalid`. The token comes from `GOSIGN_SECRET_KEY` and from the database, so it is the same at every start and on every replica. A token from the log of another database, or of one that was wiped, does not work. A browser does not send the part of an address after `#`, so no proxy can log the token.
 
 ### Who Can Register
 
@@ -40,7 +40,9 @@ Content-Type: application/json
 {"mode": "open"}
 ```
 
-`mode` is `invite`, the default, or `open`. `GET` on the same address returns it. The setting does not change who [signs in through a provider](OIDC.md).
+`mode` is `invite`, the default, or `open`. `GET` on the same address returns it. In the web app it is under Settings, Registration. While it is `open`, `GET /v1/auth/methods` has `"registration": true` and the sign-in page offers to create an account. The setting does not change who [signs in through a provider](OIDC.md).
+
+Closed registration does not mean that a server administrator approves every account. Every user owns a personal organization and can invite people to it, and an invited person gets an account.
 
 ### User Registration
 
@@ -806,7 +808,7 @@ A server administrator can set up one OpenID Connect provider, see [OIDC.md](OID
 
 | Route | What it does |
 | --- | --- |
-| `GET /v1/auth/methods` | `password`: whether everybody may sign in with a password. `oidc.label`: the name of the provider, absent without one |
+| `GET /v1/auth/methods` | `password`: whether everybody may sign in with a password. `oidc.label`: the name of the provider, absent without one. `registration`: true while anybody can register, absent while it takes an invitation |
 | `GET /v1/auth/oidc/login` | Sends the browser to the provider and sets the cookie `gosign_oidc`. With `?confirm=1` a signed-in person proves again who they are |
 | `GET /v1/auth/oidc/callback` | Where the provider sends the browser back. It redirects to `/auth/callback#code=…` in the web app, or to `/auth/callback#error=…&request=…` |
 | `POST /v1/auth/oidc/exchange` | `code` from the fragment. It answers like a sign-in, or with a challenge when two-factor authentication is on |

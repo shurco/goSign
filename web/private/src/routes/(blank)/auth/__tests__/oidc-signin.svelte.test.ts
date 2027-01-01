@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { handBackFromProvider } from "@/components/auth/handoff";
+import { forgetInvitation, rememberInvitation } from "@/utils/invitation";
 import SignIn from "../signin/+page.svelte";
 
 let methods: object;
@@ -57,6 +58,28 @@ it("offers the password only to the administrator when it is turned off", async 
   flushSync();
   expect(field("password")).not.toBeNull();
   expect(document.body.textContent).toContain("Only for the server administrator.");
+});
+
+const signUp = () => document.querySelector('a[href="/auth/signup"]');
+
+it("offers a new account only on an open server or with an invitation", async () => {
+  methods = { password: true };
+  await open();
+  expect(signUp()).toBeNull();
+  unmount(page);
+  document.body.innerHTML = "";
+
+  methods = { password: true, registration: true };
+  await open();
+  expect(signUp()).not.toBeNull();
+  unmount(page);
+  document.body.innerHTML = "";
+
+  rememberInvitation({ token: "t1", email: "new@example.com" });
+  methods = { password: true };
+  await open();
+  expect(signUp()).not.toBeNull();
+  forgetInvitation();
 });
 
 it("asks for the code after the way back from the provider", async () => {

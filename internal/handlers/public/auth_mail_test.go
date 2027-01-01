@@ -71,7 +71,15 @@ func TestSetup_FirstUserNeedsNoEmail(t *testing.T) {
 		t.Fatalf("truncate users: %v", err)
 	}
 
-	status, body := postJSON(t, Setup, `{"token":"`+SetupToken()+`",`+strings.TrimPrefix(signUpBody, "{"))
+	if err := queries.CheckSecretKey(t.Context(), pool); err != nil { // the token is bound to what a start writes
+		t.Fatalf("CheckSecretKey: %v", err)
+	}
+	token, err := SetupToken(t.Context())
+	if err != nil {
+		t.Fatalf("SetupToken: %v", err)
+	}
+
+	status, body := postJSON(t, Setup, `{"token":"`+token+`",`+strings.TrimPrefix(signUpBody, "{"))
 
 	assertResponse(t, status, body, http.StatusOK, "Registration successful. You can sign in now.")
 	assertSent(t, mailbox.Use(t, pool, nil), 0)

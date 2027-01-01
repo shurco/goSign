@@ -150,6 +150,9 @@
     }
   });
 
+  // A new account takes an open server or an invitation: the link is not there before the server has told
+  const canSignUp = $derived(methods?.password !== false && (methods?.registration || !!openInvitation()));
+
   /** Only the provider is offered */
   const providerOnly = $derived(view === "form" && methods?.password === false && !asAdmin);
 
@@ -197,7 +200,7 @@
   {steps}
 >
   {#snippet ask()}
-    {#if view === "form" && methods?.password !== false}
+    {#if view === "form" && canSignUp}
       <span>{t("auth.dontHaveAccount")}</span>
       <Button kind="link" href="/auth/signup">{t("auth.createAccount")}</Button>
     {:else if view === "sent"}

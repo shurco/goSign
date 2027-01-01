@@ -81,6 +81,12 @@ export const STATUSES: Record<string, Source> = {
       return count ? { mark: "ok", text: t("exports.status", { count }) } : status("off", "none");
     }
   },
+  // The page of the first steps asks for the state itself: the check of the server writes a file
+  start: { read: () => status("off", "steps") },
+  registration: {
+    path: `${SERVER}/registration`,
+    read: ({ mode }) => (mode === "open" ? status("warn", "registrationOpen") : status("ok", "byInvitation"))
+  },
   oidc: {
     path: `${SERVER}/oidc`,
     // The host of the provider says which one it is

@@ -15,22 +15,13 @@ cd gosign
 
 ## 2. Make the settings
 
-This writes `.env` with new random secrets. If the file is there already, the block leaves it alone and fails.
+`scripts/setup` writes `.env` with the address of goSign and new random secrets. If the file is there already, the script leaves it alone and fails.
 
 ```bash
-(
-set -C
-umask 077
-cat >.env <<END
-GOSIGN_VERSION=dev
-GOSIGN_APP_URL=http://localhost:8088
-GOSIGN_JWT_SECRET=$(openssl rand -hex 32)
-GOSIGN_SECRET_KEY=$(openssl rand -base64 32)
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-REDIS_PASSWORD=$(openssl rand -hex 24)
-END
-)
+./scripts/setup http://localhost:8088
 ```
+
+Give the address that people will open. Run `./scripts/setup` without it, and the script asks.
 
 Keep a copy of `GOSIGN_SECRET_KEY` somewhere safe, apart from the database backups. It encrypts the secrets in the database, and nobody can read them without it.
 
@@ -50,7 +41,13 @@ The database is filled before the server starts: the `migrate` service applies t
 
 ## 4. Sign a document
 
-Open `http://localhost:8088` and register. The first user of a new server becomes its administrator. Register right away, before anyone else can.
+While goSign has no users, the server writes a setup link into its log:
+
+```bash
+docker compose logs server | grep -o 'http[^" ]*/setup#token=[0-9a-f]*' | tail -n 1
+```
+
+Open the link and create the first user, who administers the server and needs no email. Nobody can do that without the link. After the first user, registration is closed and other people join by invitation. The web app then shows what to set up next.
 
 Then upload a PDF, place a signature field on it, add a signer and send the document. goSign shows the signing link of the signer. Open it, sign, and download the finished PDF.
 

@@ -7,8 +7,6 @@
   import Band from "@/ui/Band.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
   import InkLine from "@/ui/InkLine.svelte";
-  import { toast } from "@/ui/toast.svelte";
-  import { pdfRefusal } from "@/utils/file";
   import SampleBand, { createStarter } from "./SampleBand.svelte";
 
   interface Props {
@@ -20,15 +18,6 @@
 
   const STEPS = ["upload", "mark", "send"];
   const starter = createStarter();
-
-  function upload(file: File): void {
-    const refusal = pdfRefusal(file);
-    if (refusal) {
-      toast(refusal, { keep: true });
-      return;
-    }
-    void starter.create("own", file.name.replace(/\.pdf$/i, "") || file.name, () => file);
-  }
 </script>
 
 {#if canCreate}
@@ -38,7 +27,7 @@
       accept=".pdf,application/pdf"
       label={starter.busy === "own" ? t("docs.start.uploading") : t("docs.start.choose")}
       disabled={starter.busy !== ""}
-      onfile={upload}
+      onfile={starter.upload}
     />
     <p>{t("docs.start.limit")}</p>
   </Band>

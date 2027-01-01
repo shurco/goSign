@@ -8,6 +8,7 @@ import (
 
 	"github.com/shurco/gosign/internal/config"
 	public "github.com/shurco/gosign/internal/handlers/public"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -28,6 +29,20 @@ func newEmptyApp(t *testing.T) accessApp {
 	app := newAccessApp(t)
 	app.exec(t, `TRUNCATE "user" CASCADE`)
 	return app
+}
+
+// setupToken is the token of the link of a server that has started: the start writes what it is bound to.
+func (a accessApp) setupToken(t *testing.T) string {
+	t.Helper()
+
+	if err := queries.CheckSecretKey(t.Context(), a.pool); err != nil {
+		t.Fatalf("CheckSecretKey: %v", err)
+	}
+	token, err := public.SetupToken(t.Context())
+	if err != nil {
+		t.Fatalf("SetupToken: %v", err)
+	}
+	return token
 }
 
 func (a accessApp) countUsers(t *testing.T, where string, args ...any) (users int) {
@@ -59,7 +74,7 @@ func TestSetup_TokenRequired(t *testing.T) {
 		t.Fatalf("%d users without the token", n)
 	}
 
-	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(public.SetupToken(), "Ada@Example.com"), http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(app.setupToken(t), "Ada@Example.com"), http.StatusOK, "")
 	if n := app.countUsers(t, `email = 'ada@example.com' AND role = 3 AND email_verified`); n != 1 {
 		t.Error("the first user is not a verified administrator of the server")
 	}
@@ -68,9 +83,10 @@ func TestSetup_TokenRequired(t *testing.T) {
 
 func TestSetup_ConcurrentFirst(t *testing.T) {
 	app := newEmptyApp(t)
+	token := app.setupToken(t)
 
 	won := atOnce(6, func(i int) int {
-		return app.send(t, auth{}, http.MethodPost, setupPath, setupBody(public.SetupToken(), fmt.Sprintf("admin%d@example.com", i))).status
+		return app.send(t, auth{}, http.MethodPost, setupPath, setupBody(token, fmt.Sprintf("admin%d@example.com", i))).status
 	})
 
 	if users := app.countUsers(t, `true`); won != 1 || users != 1 {
@@ -83,7 +99,7 @@ func TestSetup_ClosedAfterFirst(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t) // has the users of the fixtures
 
-	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(public.SetupToken(), "late@example.com"), http.StatusBadRequest, "token_invalid")
+	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(app.setupToken(t), "late@example.com"), http.StatusBadRequest, "token_invalid")
 	app.assertNoUser(t, "late@example.com")
 }
 
@@ -92,21 +108,52 @@ func TestSetup_LinkInLog(t *testing.T) {
 	app := newEmptyApp(t)
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
+	token := app.setupToken(t)
 
 	if err := logSetupLink(t.Context(), cfg); err != nil {
 		t.Fatalf("logSetupLink: %v", err)
 	}
-	if link := testAppURL + "/setup?token=" + public.SetupToken(); !strings.Contains(log.String(), link) {
+	if link := testAppURL + "/setup#token=" + token; !strings.Contains(log.String(), link) {
 		t.Errorf("log = %s, want the link %s", log, link)
 	}
 
-	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(public.SetupToken(), "ada@example.com"), http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(token, "ada@example.com"), http.StatusOK, "")
 	log.Reset()
 	if err := logSetupLink(t.Context(), cfg); err != nil {
 		t.Fatalf("logSetupLink: %v", err)
 	}
 	if strings.Contains(log.String(), "token=") {
 		t.Errorf("log = %s, want no link on a server with users", log)
+	}
+}
+
+// A wiped database, or another one with the same secret key, must not take a token from an old log.
+func TestSetup_TokenDiesWithDatabase(t *testing.T) {
+	app := newEmptyApp(t)
+	old := app.setupToken(t)
+	app.exec(t, `DELETE FROM setting WHERE key = 'secret_key_check'`) // as in a new database
+
+	token := app.setupToken(t)
+
+	if token == old {
+		t.Fatal("two databases have the same token")
+	}
+	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(old, "old@example.com"), http.StatusBadRequest, "token_invalid")
+	app.assert(t, auth{}, http.MethodPost, setupPath, setupBody(token, "ada@example.com"), http.StatusOK, "")
+}
+
+// The sign-in page offers a new account only if anybody can make one.
+func TestAuthMethods_Registration(t *testing.T) {
+	testutil.UseRedis(t)
+	app := newAccessApp(t)
+	methods := func() string { return string(app.send(t, auth{}, http.MethodGet, "/v1/auth/methods", "").Data) }
+
+	if got := methods(); got != `{"password":true}` {
+		t.Errorf("closed server: %s", got)
+	}
+	testutil.OpenRegistration(t, app.pool)
+	if got := methods(); got != `{"password":true,"registration":true}` {
+		t.Errorf("open server: %s", got)
 	}
 }
 

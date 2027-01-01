@@ -47,7 +47,7 @@ The [roadmap](#roadmap) lists what is planned.
 ```bash
 git clone https://github.com/shurco/gosign.git
 cd gosign
-cp .env.example .env      # fill in the empty values, the file says how
+./scripts/setup           # asks for the address and writes .env with new secrets
 docker compose build      # no release has been published yet
 docker compose up -d
 ```
@@ -80,16 +80,10 @@ Without a proxy that tells the address, visitors who come over IPv6 can all have
 While the server has no users, every start writes a setup link into its log:
 
 ```bash
-docker compose logs gosign | grep 'setup?token='
+docker compose logs server | grep 'setup#token='
 ```
 
-The link ends with `/setup?token=…`. The token creates the first user, who administers the server and needs no email. Without it nobody can register on a new server. The web app has no page for the link yet, so send the token to the API with your own address, email and password:
-
-```bash
-curl -sS --fail-with-body http://app.localhost/v1/auth/setup \
-  -H "Content-Type: application/json" \
-  -d '{"token":"<token>","email":"admin@example.com","password":"<password>","first_name":"Ada","last_name":"Admin"}'
-```
+Open the link, which ends with `/setup#token=…`, and create the first user, who administers the server and needs no email. Without the link nobody can register on a new server. A browser does not send the part after `#`, so no proxy can log the token. The same without the web app: [`POST /v1/auth/setup`](docs/API_AUTHENTICATION.md#first-user).
 
 After the first user the link stops working and registration is closed: a new person needs an [invitation](docs/API_AUTHENTICATION.md#invitations). A server administrator can [let anybody register](docs/API_AUTHENTICATION.md#who-can-register).
 
@@ -276,6 +270,8 @@ echo done
 If your `compose.yaml` still has an `nginx` service, the names in this block are different: follow [From a version with nginx](#from-a-version-with-nginx) first.
 
 If this block stops at an error, `docker compose start server worker` brings the old version back.
+
+Registration is closed by default now: a new person needs an [invitation](docs/API_AUTHENTICATION.md#invitations), and the sign-in page no longer offers to create an account. If your server relies on open registration, a server administrator turns it on again after the upgrade, under Settings, Registration, or with [`PUT /v1/server/settings/registration`](docs/API_AUTHENTICATION.md#who-can-register) and `{"mode":"open"}`.
 
 Get the new code and build the image as in the quick start, with a new `GOSIGN_VERSION` in `.env`. Go through the sections below that apply to you, and then start the new version. The migrations run first, and the server waits for them:
 
