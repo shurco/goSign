@@ -19,7 +19,6 @@ type InvitationHandler struct {
 
 type invitationRequest struct {
 	Token string `json:"token" validate:"required"`
-	switchRequest
 }
 
 func readInvitationRequest(c fiber.Ctx) (invitationRequest, error) {
@@ -50,11 +49,11 @@ func invitationFailure(c fiber.Ctx, err error) error {
 
 // AcceptInvitation makes the person a member of the organization and opens it.
 // @Summary Accept invitation
-// @Description Enter the organization that the invitation is for, with the address it was sent to. Returns a token pair for the organization; the refresh token in the body, if any, stops working. Who is a member already keeps the role, and already_member is true. Without tokens in the answer the person is a member too, but has to sign in again. Errors: 403 invitation_email_mismatch, 404 invitation_invalid
+// @Description Enter the organization that the invitation is for, with the address it was sent to. Returns an access token for the organization. Who is a member already keeps the role, and already_member is true. Without a token in the answer the person is a member too, but has to sign in again. Errors: 403 invitation_email_mismatch, 404 invitation_invalid
 // @Tags invitations
 // @Accept json
 // @Produce json
-// @Param request body invitationRequest true "Invitation token, and the refresh token to revoke"
+// @Param request body invitationRequest true "Invitation token"
 // @Success 200 {object} map[string]any
 // @Failure 400 {object} map[string]any
 // @Failure 401 {object} map[string]any
@@ -73,7 +72,7 @@ func (h *InvitationHandler) AcceptInvitation(c fiber.Ctx) error {
 		return invitationFailure(c, err)
 	}
 
-	data, err := openOrganization(c, accepted.OrganizationID, req.RefreshToken)
+	data, err := openOrganization(c, accepted.OrganizationID)
 	if err != nil {
 		// The person is a member already and the link is used up, so an error would be wrong.
 		log.Error().Err(err).Str("organization_id", accepted.OrganizationID).Msg("Failed to open the organization of an accepted invitation")

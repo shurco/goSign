@@ -8,11 +8,13 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/shurco/gosign/internal/brand"
 )
 
 func TestTemplates_AllLocales(t *testing.T) {
-	if want := []string{"de", "en", "es", "fr", "it", "pt", "ru"}; !slices.Equal(Locales, want) || len(Names) != 13 {
-		t.Fatalf("the languages %v and %d emails, want %v and 13", Locales, len(Names), want)
+	if want := []string{"de", "en", "es", "fr", "it", "pt", "ru"}; !slices.Equal(Locales, want) || len(Names) != 19 {
+		t.Fatalf("the languages %v and %d emails, want %v and 19", Locales, len(Names), want)
 	}
 	for _, name := range Names {
 		for _, locale := range Locales {
@@ -25,7 +27,7 @@ func TestTemplates_AllLocales(t *testing.T) {
 			}
 			for _, value := range []string{"", "https://example.com/sample"} {
 				values := sampleValues(name, value)
-				values["Branding"] = brandValues(map[string]any{"company_name": value, "logo_url": value, "terms_url": value, "custom_css": "p { color: red }"})
+				values["Branding"] = brandValues(brand.Brand{Name: value, Footer: value}, nil)
 				subject, html, err := render(BuiltIn(nameBase, locale).Content, got, values)
 				if err != nil {
 					t.Fatalf("%s/%s: %v", locale, name, err)

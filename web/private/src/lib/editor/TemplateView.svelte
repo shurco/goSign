@@ -2,9 +2,9 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
-  import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import Button from "@/ui/Button.svelte";
   import Icon from "@/ui/Icon.svelte";
+  import { can } from "@/utils/can";
   import { loadTemplate, type TemplateData } from "./api";
   import Canvas from "./Canvas.svelte";
   import FieldBox from "./FieldBox.svelte";
@@ -24,7 +24,6 @@
   const editor = createEditor({ ...content, title: name });
   const screen = new Screen();
   const files = createFiles(documents ?? [], async () => (await loadTemplate(id)).documents ?? []);
-  const currentUser = useCurrentUser();
   const form = editor.form;
 </script>
 
@@ -38,8 +37,10 @@
       <span>{t("layout.viewOnly")}</span>
     </div>
     <span class="wide"><ZoomControl {screen} /></span>
-    {#if currentUser.canCreate}
+    {#if can("template.write")}
       <Button kind="small" href="/templates/{id}/edit">{t("common.edit")}</Button>
+    {/if}
+    {#if can("document.write")}
       <Button onclick={() => goto(`/documents/new?template=${id}`)}>{t("shell.send")}</Button>
     {/if}
   </header>

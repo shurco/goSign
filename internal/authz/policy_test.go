@@ -3,6 +3,7 @@ package authz
 import (
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
@@ -31,6 +32,9 @@ func TestPolicy_Matrix(t *testing.T) {
 		AdminManage:        {false, false, false, true, false},
 		ProfileManage:      {true, true, true, true, false},
 		ExportManage:       {false, false, true, true, true},
+		BatchWrite:         {false, true, true, true, true},
+		EmbedManage:        {false, false, true, true, false},
+		OrgTransfer:        {false, false, false, true, false},
 	}
 
 	for action := range policy {
@@ -95,6 +99,24 @@ func TestPolicy_ServerManage(t *testing.T) {
 	} {
 		if got := c.who.Can(ServerManage); got != c.want {
 			t.Errorf("%+v can %s = %t, want %t", c.who, ServerManage, got, c.want)
+		}
+	}
+}
+
+// The list is what Can says, sorted, so that the interface needs no table of its own.
+func TestPolicy_Permissions(t *testing.T) {
+	viewer := []string{"document.read", "member.read", "org.read", "profile.manage", "template.read"}
+	for _, c := range []struct {
+		who  Principal
+		want []string
+	}{
+		{Principal{Kind: KindUser, Role: RoleViewer}, viewer},
+		{Principal{Kind: KindUser, Role: RoleViewer, ServerAdmin: true}, []string{"document.read", "member.read", "org.read", "profile.manage", "server.manage", "template.read"}},
+		{Principal{Kind: KindAPIKey, Role: RoleViewer}, []string{"document.read", "member.read", "org.read", "template.read"}},
+		{Principal{}, []string{}}, // an empty list, not null in the answer
+	} {
+		if got := c.who.Permissions(); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%+v: %#v, want %#v", c.who, got, c.want)
 		}
 	}
 }

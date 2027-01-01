@@ -1,18 +1,19 @@
 package models
 
+import "time"
+
 // SignIn represents user login request
 type SignIn struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,max=128"`
-	Code     string `json:"code,omitempty"` // 2FA code if enabled
 }
 
 // SignUp represents user registration request
 type SignUp struct {
 	Email     string `json:"email" validate:"required,email,min=5,max=255"`
 	Password  string `json:"password" validate:"required,min=8,bcrypt"`
-	FirstName string `json:"first_name" validate:"required,min=1,max=100"`
-	LastName  string `json:"last_name" validate:"required,min=1,max=100"`
+	FirstName string `json:"first_name" validate:"required,min=1,max=100,plain_name"`
+	LastName  string `json:"last_name" validate:"required,min=1,max=100,plain_name"`
 
 	// InvitationToken is from the link of an invitation. A bad one does not stop the sign-up.
 	InvitationToken string `json:"invitation_token,omitempty"`
@@ -46,20 +47,26 @@ type EmailLink struct {
 	Token string `json:"token" validate:"required,min=32,max=255"`
 }
 
-// Enable2FA represents 2FA enable request
-type Enable2FA struct {
-	Password string `json:"password" validate:"required,max=128"`
+// SetupTwoFactor asks for a new secret for an authenticator app. An account without a password
+// confirms through the sign-in provider instead.
+type SetupTwoFactor struct {
+	Password     string `json:"password,omitempty" validate:"required_without=Confirmation,max=128"`
+	Confirmation string `json:"confirmation,omitempty" validate:"max=64"`
 }
 
-// Verify2FA represents 2FA verification request
-type Verify2FA struct {
-	Code string `json:"code" validate:"required,len=6"`
+// TwoFactorProof is both factors: turning 2FA on or off and new recovery codes need them. The code is
+// one of the app; a recovery code also does, except for turning 2FA on. An account without a password
+// confirms through the sign-in provider instead.
+type TwoFactorProof struct {
+	Password     string `json:"password,omitempty" validate:"required_without=Confirmation,max=128"`
+	Confirmation string `json:"confirmation,omitempty" validate:"max=64"`
+	Code         string `json:"code" validate:"required,max=32"`
 }
 
-// Disable2FA represents 2FA disable request
-type Disable2FA struct {
-	Password string `json:"password" validate:"required,max=128"`
-	Code     string `json:"code" validate:"required,len=6"`
+// TwoFactorChallenge is the second step of a sign-in. The code is one of the app or a recovery code.
+type TwoFactorChallenge struct {
+	Challenge string `json:"challenge" validate:"required,max=64"`
+	Code      string `json:"code" validate:"required,max=32"`
 }
 
 // TwoFactorSetupResponse represents 2FA setup response
@@ -68,9 +75,36 @@ type TwoFactorSetupResponse struct {
 	QRCode string `json:"qr_code"` // Base64 encoded QR code image
 }
 
-// OAuthCallback represents OAuth callback data
-type OAuthCallback struct {
-	Provider string `json:"provider" validate:"required,oneof=google github"`
-	Code     string `json:"code" validate:"required"`
-	State    string `json:"state" validate:"required"`
+// RecoveryCodes are shown once: the database keeps only their hashes.
+type RecoveryCodes struct {
+	RecoveryCodes []string `json:"recovery_codes"`
+}
+
+// AuthMethods are the ways to sign in on this server.
+type AuthMethods struct {
+	Password bool          `json:"password"`       // false: only the administrator of the server
+	OIDC     *AuthProvider `json:"oidc,omitempty"` // absent without a provider
+}
+
+// AuthProvider is the provider of the sign-in, as the sign-in page names it.
+type AuthProvider struct {
+	Label string `json:"label"`
+}
+
+// OIDCExchange takes the sign-in that the way back from the provider has prepared.
+type OIDCExchange struct {
+	Code string `json:"code" validate:"required,max=64"`
+}
+
+// Session is one sign-in of the own account, as the list of sessions shows it.
+type Session struct {
+	ID         string    `json:"id"`
+	UserAgent  string    `json:"user_agent"`
+	IP         string    `json:"ip"`
+	City       string    `json:"city,omitempty"` // of the IP, absent while geolocation does not know it
+	Method     string    `json:"method"`         // "password" or "oidc"
+	CreatedAt  time.Time `json:"created_at"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	Current    bool      `json:"current"` // the one that asks
 }

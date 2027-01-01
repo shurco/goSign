@@ -1,5 +1,5 @@
 /**
- * Takes the secrets of a link from an email, or of the return from Google and GitHub, out of the
+ * Takes the secrets of a link from an email, or of the return from the sign-in provider, out of the
  * address. They are after the "#", which a browser never sends to a server. The entry in the history
  * is replaced too, so nobody finds them there later.
  */

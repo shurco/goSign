@@ -200,37 +200,6 @@ func TestAPIKeys_PerOrg(t *testing.T) {
 	app.assert(t, auth{"X-API-Key", created.Key}, http.MethodGet, "/v1/templates", "", http.StatusUnauthorized, "unauthorized")
 }
 
-func TestBrand_PerOrg(t *testing.T) {
-	app := newAccessApp(t)
-	org := app.organization(t, models.OrganizationRoleAdmin)
-	member, home := as(t, testutil.User2, org), as(t, testutil.User2, "")
-	const path = "/v1/settings/branding"
-
-	app.assert(t, member, http.MethodPut, path, `{"branding":{"company_name":"Shared"}}`, http.StatusOK, "")
-	app.assert(t, home, http.MethodPut, path, `{"branding":{"company_name":"Personal"}}`, http.StatusOK, "")
-	// The body does not choose the organization.
-	app.assert(t, home, http.MethodPut, path, `{"organization_id":"`+org+`","branding":{"organization_id":"`+org+`","logo_url":"stolen"}}`, http.StatusOK, "")
-
-	for name, c := range map[string]struct {
-		sender auth
-		want   string
-	}{
-		"member": {member, "Shared"}, "owner": {as(t, testutil.User1, org), "Shared"}, "key": {app.asKey(t, org), "Shared"},
-		"home": {home, "Personal"}, "stranger": {as(t, testutil.AdminUser, ""), ""},
-	} {
-		got := app.send(t, c.sender, http.MethodGet, path, "")
-		var data struct {
-			Branding models.BrandingSettings `json:"branding"`
-		}
-		if err := json.Unmarshal(got.Data, &data); err != nil || got.status != http.StatusOK || data.Branding.CompanyName != c.want {
-			t.Errorf("%s: %d %s, want %q", name, got.status, got.body, c.want)
-		}
-		if strings.Contains(got.body, "stolen") != (name == "home") {
-			t.Errorf("%s: %s", name, got.body)
-		}
-	}
-}
-
 // The emails have the same names in every organization: a change stays in the one of the sender.
 func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	app := newAccessApp(t)
@@ -260,7 +229,7 @@ func TestEmailTemplate_ForeignOrg(t *testing.T) {
 	// Signing in never depends on an organization.
 	owner = app.asKey(t, testutil.AdminUser.OrganizationID) // a user cannot send so many requests
 	before := app.settingsData(t)
-	for _, name := range []string{"verify_email", "password_reset", "change_email", "org_invite", "email_changed", "webhook_disabled"} {
+	for _, name := range []string{"verify_email", "password_reset", "change_email", "org_invite", "email_changed", "two_factor_on", "two_factor_off", "two_factor_wrong_codes", "recovery_code_used", "recovery_codes_replaced", "webhook_disabled"} {
 		address := "/v1/settings/email/templates/" + name + "?locale=en"
 		app.assert(t, owner, http.MethodPut, address, body("stolen"), http.StatusConflict, "email_template_protected")
 		app.assert(t, owner, http.MethodDelete, address, "", http.StatusConflict, "email_template_protected")

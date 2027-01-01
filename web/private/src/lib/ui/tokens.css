@@ -75,3 +75,15 @@
   --error: var(--on-band);
   --line: color-mix(in srgb, var(--on-band) 45%, transparent);
 }
+
+/* A brand has a colour of its own: the screens that wait for the signer are paper then, so that the
+   colour shows on them and errors stay red */
+[data-branded] [data-tone="red"] {
+  --band: var(--paper);
+  --on-band: var(--ink);
+  --on-band-flip: var(--paper);
+  --text: var(--ink);
+  --text-2: var(--ink-2);
+  --error: var(--red);
+  --line: #e0dedd;
+}

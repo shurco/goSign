@@ -212,31 +212,33 @@ func TestRateLimit_IPv6Prefix(t *testing.T) {
 
 // An office has one address, so a token of this server counts for its user.
 func TestRefreshKey(t *testing.T) {
-	refresh, _, err := NewToken(TokenRefresh, "ann", "org", 1)
+	refresh, _, err := NewToken(TokenRefresh, "ann", "", "sid")
 	if err != nil {
 		t.Fatal(err)
 	}
-	access, _, err := NewToken(TokenAccess, "ann", "org", 1)
+	access, _, err := NewToken(TokenAccess, "ann", "org", "sid")
 	if err != nil {
 		t.Fatal(err)
 	}
 	app := fiber.New()
 	app.Post("/", func(c fiber.Ctx) error { return c.SendString(RefreshKey(c)) })
 
-	for body, want := range map[string]string{
-		`{"refresh_token":"` + refresh + `"}`: "user:ann",
-		`{"refresh_token":"` + access + `"}`:  "0.0.0.0/32",
-		`{"refresh_token":"made up"}`:         "0.0.0.0/32",
-		`not JSON`:                            "0.0.0.0/32",
+	for cookie, want := range map[string]string{
+		refresh:   "user:ann",
+		access:    "0.0.0.0/32",
+		"made up": "0.0.0.0/32",
+		"":        "0.0.0.0/32",
 	} {
-		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
+		req := httptest.NewRequest(http.MethodPost, "/", nil)
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: RefreshCookie, Value: cookie})
+		}
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatalf("app.Test: %v", err)
 		}
 		if got, _ := io.ReadAll(resp.Body); string(got) != want {
-			t.Errorf("%.40s: counts as %q, want %q", body, got, want)
+			t.Errorf("%.40s: counts as %q, want %q", cookie, got, want)
 		}
 	}
 }

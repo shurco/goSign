@@ -47,7 +47,7 @@ func TestSecrets_EncryptedAtRest(t *testing.T) {
 	app.assert(t, admin, http.MethodPut, hook, `{"url":"https://a.example","events":["*"],"secret":"hidden-webhook"}`, http.StatusOK, "")
 	session := app.signIn(t, testutil.User1.Email, "user123")
 	otpSecret := app.setUpTwoFactor(t, session)
-	app.assert(t, session.auth(), http.MethodPost, "/v1/auth/2fa/verify", fmt.Sprintf(`{"code":%q}`, totpCode(t, otpSecret)), http.StatusOK, "")
+	app.assert(t, session.auth(), http.MethodPost, "/v1/auth/2fa/enable", fmt.Sprintf(`{"password":"user123","code":%q}`, totpCode(t, otpSecret)), http.StatusOK, "")
 
 	dump := databaseDump(t, app.pool)
 	if !strings.Contains(dump, "mail.example") || strings.Contains(dump, "hidden") || strings.Contains(dump, otpSecret) {
@@ -85,23 +85,20 @@ func TestSecrets_PlaintextPasswordIsNotConfigured(t *testing.T) {
 	}
 }
 
-// The operator turns 2FA off for one user with this statement of the README.
-const resetTwoFactor = `UPDATE "user" SET otp_secret = '{}', otp_enabled = false, consumed_timestep = NULL WHERE lower(email COLLATE "C") = lower('user@example.com');`
-
-// A 2FA secret that cannot be read never lets anybody in. The user gets in again only with the
-// help of the operator, and can still reset the password meanwhile.
+// A 2FA secret that cannot be read never lets a code of the app in. The user gets in again with a
+// recovery code or with the help of the operator, and can still reset the password meanwhile.
 func TestTwoFactor_UnreadableSecret(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	const plain = "JBSWY3DPEHPK3PXP"
 	enable := func(s session) session {
 		t.Helper()
-		secret := app.setUpTwoFactor(t, s)
-		return sessionFrom(t, app.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/verify", fmt.Sprintf(`{"code":%q}`, totpCode(t, secret))))
+		app.enableTwoFactor(t, s)
+		return s
 	}
 	damage := func() {
 		t.Helper()
-		app.exec(t, `UPDATE "user" SET otp_secret = jsonb_build_object('secret', $2::text) WHERE id = $1`, testutil.User1.ID, plain)
+		app.exec(t, `UPDATE "user" SET otp_secret = $2 WHERE id = $1`, testutil.User1.ID, plain)
 	}
 	assertRefused := func(step string, got answer) {
 		t.Helper()
@@ -113,22 +110,27 @@ func TestTwoFactor_UnreadableSecret(t *testing.T) {
 
 	s := enable(app.signIn(t, testutil.User1.Email, "user123"))
 	damage()
-	assertRefused("sign-in", app.trySignIn(t, testutil.User1.Email, "user123", totpCode(t, plain)))
+	assertRefused("sign-in", app.answerChallenge(t, app.challenge(t), totpCode(t, plain)))
 	assertRefused("turning off", app.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/disable", fmt.Sprintf(`{"password":"user123","code":%q}`, totpCode(t, plain))))
 
 	readme, err := os.ReadFile("../../README.md")
 	if err != nil {
 		t.Fatalf("read README: %v", err)
 	}
-	if !strings.Contains(string(readme), resetTwoFactor) || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
-		t.Error("README has no section with the statement for the operator")
+	if !strings.Contains(string(readme), "gosign-server reset-2fa ") || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
+		t.Error("README has no section with the command for the operator")
 	}
-	app.exec(t, strings.Replace(resetTwoFactor, "user@example.com", strings.ToUpper(testutil.User1.Email), 1))
+	if err := queries.NewUserQueries(app.pool).ResetTwoFactor(t.Context(), testutil.User1.Email, func(queries.Querier, string) error { return nil }); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
 	enable(app.signIn(t, testutil.User1.Email, "user123"))
 
 	damage()
 	assertAnswer(t, "password reset", app.resetPassword(t, resetLink(t, testutil.User1.ID), newPassword), http.StatusOK, "")
-	assertRefused("sign-in with the new password", app.trySignIn(t, testutil.User1.Email, newPassword, totpCode(t, plain)))
+	got := app.trySignIn(t, testutil.User1.Email, newPassword)
+	if got.status != http.StatusOK || !strings.Contains(got.body, `"two_factor":true`) || refreshCookie(got.header) != nil {
+		t.Errorf("sign-in with the new password: %d %s, want the request for a code", got.status, got.body)
+	}
 }
 
 // The server stops before it can write anything with the wrong key.

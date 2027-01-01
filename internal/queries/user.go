@@ -37,13 +37,12 @@ type UserRecord struct {
 	FirstName       string
 	LastName        string
 	Email           string
-	Password        string
+	Password        string // the hash, empty for an account that only the provider of sign-in opens
 	Locale          string // empty until the user chooses one
 	Role            int
 	EmailVerified   bool
 	EmailVerifiedAt *time.Time
 	OTPEnabled      bool
-	SessionVersion  int
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
@@ -70,7 +69,8 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 }
 
 // CreateUser creates a new user who owns a personal organization.
-// The first user becomes the server admin with a verified email. It gives ErrEmailTaken.
+// The first user becomes the server admin with a verified email. The address is stored in lower case,
+// see lowerEmail. It gives ErrEmailTaken.
 func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
 	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "", nil)
 }
@@ -101,15 +101,12 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 	}
 
 	userID := uuid.New().String()
-	var (
-		verifiedAt     *time.Time
-		sessionVersion int
-	)
+	var verifiedAt *time.Time
 	err = tx.QueryRow(ctx, `
 		INSERT INTO "user" (id, first_name, last_name, email, password, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
-		RETURNING email_verified_at, session_version
-	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt, &sessionVersion)
+		VALUES ($1, $2, $3, `+lowerEmail("$4")+`, NULLIF($5, ''), $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
+		RETURNING email_verified_at, email
+	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt, &email)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return nil, ErrEmailTaken
 	}
@@ -150,7 +147,6 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 		EmailVerified:   verified,
 		EmailVerifiedAt: verifiedAt,
 		OTPEnabled:      false,
-		SessionVersion:  sessionVersion,
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}
@@ -169,15 +165,15 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, COALESCE(preferred_locale, ''), role,
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, COALESCE(password, ''), COALESCE(preferred_locale, ''), role,
 		       email_verified, email_verified_at,
-		       otp_enabled, session_version, created_at, updated_at
+		       otp_enabled, created_at, updated_at
 		FROM "user"
 		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
 		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
+		&user.OTPEnabled, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
@@ -189,35 +185,20 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserRecord, error) {
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
-		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, password, COALESCE(preferred_locale, ''), role,
+		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, COALESCE(password, ''), COALESCE(preferred_locale, ''), role,
 		       email_verified, email_verified_at,
-		       otp_enabled, session_version, created_at, updated_at
+		       otp_enabled, created_at, updated_at
 		FROM "user"
 		WHERE id = $1 AND archived_at IS NULL
 	`, userID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
 		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
+		&user.OTPEnabled, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by ID: %w", err)
 	}
 	return &user, nil
-}
-
-// ResolveSession returns the organization for a new session of the user and the session version
-// of the user. An empty orgID means the last organization; if the user is not in the wanted one,
-// it is the personal one. The error wraps pgx.ErrNoRows if the user is archived or missing.
-func (q *UserQueries) ResolveSession(ctx context.Context, userID, orgID string) (organizationID string, sessionVersion int, err error) {
-	err = q.pool.QueryRow(ctx, `
-		SELECT `+organizationSQL(`COALESCE(NULLIF($2, '')::uuid, u.last_organization_id)`)+`, u.session_version
-		FROM "user" u
-		WHERE u.id = $1 AND u.archived_at IS NULL
-	`, userID, orgID).Scan(&organizationID, &sessionVersion)
-	if err != nil {
-		return "", 0, fmt.Errorf("failed to resolve session: %w", err)
-	}
-	return organizationID, sessionVersion, nil
 }
 
 // MarkEmailAsVerified marks user email as verified
@@ -305,25 +286,6 @@ func (q *UserQueries) MarkEmailVerificationTokenAsUsed(ctx context.Context, toke
 	return nil
 }
 
-// UpdateLoginInfo keeps when and from where the user has signed in. If the password was changed after
-// sessionVersion was read, the sign-in fails and its network must not count as one of the user.
-func (q *UserQueries) UpdateLoginInfo(ctx context.Context, userID string, sessionVersion int, ipAddress string) error {
-	_, err := q.pool.Exec(ctx, `
-		UPDATE "user"
-		SET last_sign_in_at = current_sign_in_at,
-		    last_sign_in_ip = current_sign_in_ip,
-		    current_sign_in_at = NOW(),
-		    current_sign_in_ip = $3::inet,
-		    sign_in_count = NOT sign_in_count,
-		    updated_at = NOW()
-		WHERE id = $1 AND session_version = $2
-	`, userID, sessionVersion, ipAddress)
-	if err != nil {
-		return fmt.Errorf("failed to update login info: %w", err)
-	}
-	return nil
-}
-
 // HasSignedInFrom tells whether one of the last two sign-ins of the user came from the network,
 // for example 203.0.113.9/32.
 func (q *UserQueries) HasSignedInFrom(ctx context.Context, email, network string) (bool, error) {
@@ -332,41 +294,6 @@ func (q *UserQueries) HasSignedInFrom(ctx context.Context, email, network string
 		SELECT EXISTS (SELECT 1 FROM "user" WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND (current_sign_in_ip <<= $2::inet OR last_sign_in_ip <<= $2::inet))
 	`, email, network).Scan(&found)
 	return found, err
-}
-
-// CreateOrUpdateOAuthAccount creates or updates OAuth account link
-func (q *UserQueries) CreateOrUpdateOAuthAccount(ctx context.Context, userID, provider, providerUserID string) error {
-	_, err := q.pool.Exec(ctx, `
-		INSERT INTO oauth_account (user_id, provider, provider_user_id, created_at, updated_at)
-		VALUES ($1, $2, $3, NOW(), NOW())
-		ON CONFLICT (provider, provider_user_id)
-		DO UPDATE SET updated_at = NOW()
-	`, userID, provider, providerUserID)
-	if err != nil {
-		return fmt.Errorf("failed to create/update OAuth account: %w", err)
-	}
-	return nil
-}
-
-// GetUserByOAuthProvider retrieves user by OAuth provider and provider user ID
-func (q *UserQueries) GetUserByOAuthProvider(ctx context.Context, provider, providerUserID string) (*UserRecord, error) {
-	var user UserRecord
-	err := q.pool.QueryRow(ctx, `
-		SELECT u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), u.email, u.password, COALESCE(u.preferred_locale, ''), u.role,
-		       u.email_verified, u.email_verified_at,
-		       u.otp_enabled, u.session_version, u.created_at, u.updated_at
-		FROM "user" u
-		JOIN oauth_account oa ON oa.user_id = u.id
-		WHERE oa.provider = $1 AND oa.provider_user_id = $2 AND u.archived_at IS NULL
-	`, provider, providerUserID).Scan(
-		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
-		&user.OTPEnabled, &user.SessionVersion, &user.CreatedAt, &user.UpdatedAt,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get user by OAuth provider: %w", err)
-	}
-	return &user, nil
 }
 
 // generateSecureToken generates a cryptographically secure random token of 32 bytes

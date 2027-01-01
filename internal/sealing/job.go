@@ -24,6 +24,7 @@ var failures = []struct {
 	permanent bool
 }{
 	{errPageChanged, "page_changed", true},
+	{errLogoChanged, reasonFailed, true},
 	{signing.ErrJournalBroken, "journal_broken", true},
 	{ErrKeyExpired, "signing_key_expired", true},
 	{sign.ErrTSA, "timestamp_failed", false},

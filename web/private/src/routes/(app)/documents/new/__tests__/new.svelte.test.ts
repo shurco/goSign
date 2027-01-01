@@ -6,6 +6,7 @@ import { setLocale } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import { dismiss } from "@/ui/toast.svelte";
 import Page from "../+page.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const address = vi.hoisted(() => ({ url: new URL("http://localhost/documents/new") }));
 const goto = vi.hoisted(() => vi.fn());
@@ -86,7 +87,8 @@ beforeEach(() => {
     if (path === "/users/me") {
       const organization = { id: "o1", role: server.role, timezone: "UTC" };
       const user = { first_name: "Me", last_name: "Myself", email: "me@x.test" };
-      return { data: { user, organization, server_admin: false, mail_ready: server.mail } };
+      const permissions = permissionsOf(server.role);
+      return { data: { user, organization, permissions, server_admin: false, mail_ready: server.mail } };
     }
     if (path === "/settings/documents") {
       return { data: server.defaults };
@@ -233,7 +235,7 @@ it("opens the page of a document that is not a draft any more", async () => {
 
 it("says that there is no such draft", async () => {
   apiGet.mockImplementationOnce(async () => ({
-    data: { user: {}, organization: { role: "member", timezone: "UTC" } }
+    data: { user: {}, organization: { role: "member", timezone: "UTC" }, permissions: permissionsOf("member") }
   }));
   await useCurrentUser().loadUserData();
   apiGet.mockRejectedValue(new ApiError(404, "Document not found", "not_found"));

@@ -2,6 +2,7 @@ package signing
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"time"
 
@@ -240,4 +241,28 @@ func loadOthers(ctx context.Context, q queries.Querier, docID, signerID string) 
 func loadDraft(ctx context.Context, q queries.Querier, signerID string) (draft map[string]any, err error) {
 	err = q.QueryRow(ctx, `SELECT "values" FROM signer WHERE id = $1`, signerID).Scan(&draft)
 	return draft, err
+}
+
+// freezeBrand reads the brand for the journal of a completed document. The lock keeps the row until
+// the end of the transaction: who takes the logo away waits, then sees the event that needs the file.
+func freezeBrand(ctx context.Context, tx pgx.Tx, orgID string) (b Brand, err error) {
+	err = tx.QueryRow(ctx, `
+		SELECT coalesce(name, ''), coalesce(color, ''), coalesce(logo_file_id::text, '') FROM brand WHERE organization_id = $1 FOR SHARE
+	`, orgID).Scan(&b.Name, &b.Color, &b.LogoFileID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Brand{}, err
+	}
+	// A query of its own: it sees a file that was added while the lock was waited for.
+	if b.LogoFileID != "" {
+		err = tx.QueryRow(ctx, `SELECT encode(sha256, 'hex') FROM file WHERE id = $1 AND organization_id = $2`,
+			b.LogoFileID, orgID).Scan(&b.LogoSHA256)
+		if err != nil {
+			return Brand{}, err
+		}
+	}
+	if b.Name == "" {
+		err = tx.QueryRow(ctx, `SELECT name FROM organization WHERE id = $1`, orgID).Scan(&b.Name)
+		return b, err
+	}
+	return b, nil
 }

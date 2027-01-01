@@ -11,8 +11,16 @@ import (
 	"github.com/shurco/gosign/pkg/pdf/picture"
 )
 
+// Brand is how the organization shows itself at the top of the page and on the lines of ink.
+type Brand struct {
+	Name  string
+	Color string // #rrggbb, empty for ink
+	Logo  []byte // PNG or JPEG, empty if there is none
+}
+
 // Input is what the page prints. It prints nothing else, so everything here has to be checked before.
 type Input struct {
+	Brand             Brand
 	Title, DocumentID string
 	FormSHA256        string // of the form that was sent, in hex
 	Signers           []Signer
@@ -81,6 +89,9 @@ func Render(in Input) ([][]byte, error) {
 }
 
 func (s *sheet) writeDocument(in Input) error {
+	if err := s.writeBrand(in.Brand); err != nil {
+		return err
+	}
 	if err := s.writeText(titleSize, display, textTitle); err != nil {
 		return err
 	}
@@ -161,7 +172,12 @@ func (s *sheet) writeCompleted(in Input) error {
 	if err := picture.Draw(s.GoPdf, code, margin+left+gap, s.y, qrWidth, qrWidth, nil); err != nil {
 		return err
 	}
-	return s.writeRows(rows)
+	top := s.y
+	if err := s.writeRows(rows); err != nil {
+		return err
+	}
+	s.y = max(s.y, top+qrWidth) + gap // below the QR code too
+	return s.writeText(textSize, plain, textVia)
 }
 
 // facts lays out lines of a label and a value in the width from x.

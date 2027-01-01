@@ -9,6 +9,7 @@
   import Dock from "@/ui/Dock.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { shellScreen } from "@/composables/useShell.svelte";
+  import { can } from "@/utils/can";
 
   let { children }: { children?: Snippet } = $props();
 
@@ -41,7 +42,7 @@
 
   // The send page has no button that leads to itself
   const send = $derived(
-    current === "/documents" && page.url.pathname !== "/documents/new" && currentUser.canCreate
+    current === "/documents" && page.url.pathname !== "/documents/new" && can("document.write")
       ? { label: t("shell.sendDocument"), short: t("shell.send"), href: "/documents/new" }
       : null
   );

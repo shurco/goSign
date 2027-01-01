@@ -5,6 +5,7 @@ import { setLocale } from "@/i18n/index.svelte";
 import { ApiError } from "@/services/api";
 import { dismiss } from "@/ui/toast.svelte";
 import Page from "../+page.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiPost = vi.hoisted(() => vi.fn());
@@ -79,7 +80,8 @@ async function settle(): Promise<void> {
 async function open(served: Served = {}): Promise<void> {
   apiGet.mockImplementation(async (path: string) => {
     if (path === "/users/me") {
-      return { data: { user: {}, organization: { role: served.role ?? "member" }, server_admin: false } };
+      const role = served.role ?? "member";
+      return { data: { user: {}, organization: { role }, permissions: permissionsOf(role) } };
     }
     return path.endsWith("/events")
       ? { data: { items: served.events ?? [event(1, "document.created")], chain: served.chain ?? { ok: true } } }

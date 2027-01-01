@@ -13,6 +13,7 @@ import (
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/export"
+	"github.com/shurco/gosign/internal/files"
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/mail"
 	"github.com/shurco/gosign/internal/sealing"
@@ -25,6 +26,7 @@ import (
 type Deps struct {
 	Sealer   *sealing.Sealer
 	Exporter *export.Service
+	Files    *files.Store // has the logos that go into emails
 }
 
 // Register tells the queue who runs these jobs. Call it after config.Load and queries.New and before
@@ -34,12 +36,13 @@ func Register(d Deps) {
 	jobs.Register(jobs.KindPasswordReset, handle(passwordReset))
 	jobs.Register(jobs.KindChangeEmail, handle(changeEmail))
 	jobs.Register(jobs.KindEmailChanged, handle(emailChanged))
+	jobs.Register(jobs.KindSecurityNotice, handle(securityNotice))
 	jobs.Register(jobs.KindInvite, handle(invite))
 	jobs.Register(jobs.KindWebhookEvent, handle(webhookEvent))
 	jobs.Register(jobs.KindWebhookDisabled, handle(webhookDisabled))
 	jobs.Register(jobs.KindDocumentExpire, handle(documentExpire))
 	jobs.Register(jobs.KindSignerRemind, handle(signerRemind))
-	jobs.Register(jobs.KindSigningNotify, handle(signingNotify))
+	jobs.Register(jobs.KindSigningNotify, handle(signingNotify(d.Files)))
 	jobs.Register(jobs.KindDocumentSeal, handle(d.Sealer.Run))
 	jobs.Register(jobs.KindBatchRow, handle(batchRow))
 	jobs.Register(jobs.KindExportBuild, handle(d.Exporter.Run))

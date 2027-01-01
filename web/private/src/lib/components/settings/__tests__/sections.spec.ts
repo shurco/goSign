@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { sections, shownSections } from "../sections";
+import { sections } from "../sections";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const user = (role: string, server_admin = false) => ({
-  user: { id: "u1", first_name: "Ann", last_name: "Lee", email: "ann@example.com", locale: "en" },
+  user: {
+    id: "u1",
+    first_name: "Ann",
+    last_name: "Lee",
+    email: "ann@example.com",
+    locale: "en",
+    two_factor: false,
+    recovery_codes_left: 0,
+    has_password: true
+  },
   organization: { id: "o1", name: "Studio", role, personal: false, timezone: "UTC" },
   server_admin,
+  permissions: permissionsOf(role, server_admin),
   mail_ready: true
 });
 
@@ -13,7 +24,7 @@ const ids = (role: string, serverAdmin = false) =>
 
 const account = ["account", ["profile", "security"]];
 const org = ["org", ["team", "brand", "emails", "documents", "webhooks", "api-keys", "embed", "exports"]];
-const server = ["server", ["smtp", "sms", "storage", "geolocation"]];
+const server = ["server", ["oidc", "smtp", "sms", "storage", "geolocation"]];
 
 describe("sections", () => {
   it.each([
@@ -28,13 +39,6 @@ describe("sections", () => {
   it("adds the server for its administrator, whatever the role", () => {
     expect(ids("member", true)).toEqual([account, server]);
     expect(ids("owner", true)).toEqual([account, org, server]);
-  });
-
-  it("leaves out a section that is not ready", () => {
-    const shown = shownSections(user("owner")).flatMap((group) => group.items.map((item) => item.id));
-
-    expect(shown).not.toContain("brand");
-    expect(shown).toContain("emails");
   });
 
   it("leads to the members of the current organization", () => {

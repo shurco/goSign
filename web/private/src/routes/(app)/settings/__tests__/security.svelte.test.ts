@@ -4,10 +4,7 @@ import { ApiError } from "@/services/api";
 import Security from "../security/+page.svelte";
 import { pageForm, settle } from "./answers";
 
-const apiPost = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({
-  data: { access_token: "access", refresh_token: "refresh" }
-}));
-const keepOwnPair = vi.fn();
+const apiPost = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
 let leave: (navigation: { to: { url: URL }; willUnload: boolean; cancel: () => void }) => void;
 let page: ReturnType<typeof mount>;
 
@@ -17,11 +14,8 @@ vi.mock("$app/navigation", () => ({
 }));
 vi.mock("@/services/api", async (original) => ({
   ...(await original<object>()),
+  apiGet: async () => ({ data: { items: [], next_cursor: "" } }),
   apiPost: (path: string, body: unknown) => apiPost(path, body)
-}));
-vi.mock("@/utils/auth", async (original) => ({
-  ...(await original<object>()),
-  keepOwnPair: (access: string, refresh: string) => keepOwnPair(access, refresh)
 }));
 
 const input = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
@@ -54,7 +48,6 @@ async function send(current: string, next: string, repeat = next): Promise<void>
 
 beforeEach(() => {
   apiPost.mockClear();
-  keepOwnPair.mockClear();
   page = mount(Security, { target: document.body });
   flushSync();
 });
@@ -64,14 +57,13 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-it("changes the password, keeps the new tokens and empties the form", async () => {
+it("changes the password and empties the form", async () => {
   await send("old-secret", "new-secret");
 
   expect(apiPost).toHaveBeenCalledExactlyOnceWith("/users/me/password", {
     current_password: "old-secret",
     new_password: "new-secret"
   });
-  expect(keepOwnPair).toHaveBeenCalledExactlyOnceWith("access", "refresh");
   expect(input("current-password").value).toBe("");
 });
 
@@ -94,7 +86,6 @@ it("tells that the current password is wrong", async () => {
 
   expect(input("current-password").getAttribute("aria-invalid")).toBe("true");
   expect(document.body.textContent).toContain("The current password is wrong.");
-  expect(keepOwnPair).not.toHaveBeenCalled();
 });
 
 it("shows the way to a first password", async () => {

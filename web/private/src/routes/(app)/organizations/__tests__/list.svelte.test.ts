@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
 import { shellScreen } from "@/composables/useShell.svelte";
 import { ApiError } from "@/services/api";
 import { bar, dismiss } from "@/ui/toast.svelte";
 import Organizations from "../+page.svelte";
 import { button, click, close, open, send, settle, text, type } from "./screen";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const switchOrganization = vi.fn(async (_id: string) => true);
 const apiGet = vi.fn(async (path: string): Promise<unknown> => ({ data: answers[path] }));
@@ -44,11 +46,17 @@ describe("list", () => {
   });
   const rows = () => [...document.querySelectorAll("li")];
 
-  beforeEach(() => {
+  beforeEach(async () => {
     answers = {
       "/organizations": { organizations: [organization("home", false), organization("acme", true)] },
-      "/users/me": { user: { id: "ann" }, organization: { id: "acme", role: "admin" } }
+      "/users/me": {
+        user: { id: "ann" },
+        organization: { id: "acme", role: "admin" },
+        permissions: permissionsOf("admin")
+      }
     };
+    // The layout of the application loads the profile, which holds the rights
+    await useCurrentUser().loadUserData();
   });
 
   it("puts the current organization first and marks the personal one", async () => {
@@ -61,12 +69,17 @@ describe("list", () => {
   });
 
   it("offers members and changes only of the current organization and by the role in it", async () => {
+    const me = answers["/users/me"] as { permissions: string[] };
+    me.permissions = permissionsOf("viewer");
+    await useCurrentUser().loadUserData();
     await open(Organizations);
     expect(button("Edit")).toBeUndefined();
     expect(document.querySelectorAll('a[href="/organizations/home"]')).toHaveLength(0);
     close();
 
     answers["/organizations"] = { organizations: [organization("acme", true, "admin")] };
+    me.permissions = permissionsOf("admin");
+    await useCurrentUser().loadUserData();
     await open(Organizations);
     expect(button("Edit")).toBeDefined();
   });

@@ -53,6 +53,16 @@ it("gives a member the account only, without a step and without a request", asyn
   expect(apiGet).not.toHaveBeenCalled();
 });
 
+it("does not speak of a password that the account does not have", async () => {
+  const me = profile("member");
+  server = { "/users/me": { ...me, user: { ...me.user, has_password: false } } };
+  await useCurrentUser().loadUserData();
+  page = mount(Overview, { target: document.body });
+  await settle();
+
+  expect(section("security")?.textContent).toContain("Sign-in without a password");
+});
+
 it("asks the administrator of the server for the mail first", async () => {
   await open("owner", true);
   expect(title()).toBe("You are alone here");

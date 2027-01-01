@@ -2,6 +2,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useShell, type ShellScreen } from "@/composables/useShell.svelte";
 import Layout from "../+layout.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const address = vi.hoisted(() => ({ url: new URL("http://localhost/documents") }));
 let role: string;
@@ -13,7 +14,12 @@ vi.mock("$app/navigation", () => ({ afterNavigate: () => {} }));
 vi.mock("@/services/api", async (original) => ({
   ...(await original<typeof import("@/services/api")>()),
   apiGet: async () => ({
-    data: { user: {}, organization: { id: "o1", name: "Studio", role, personal: false }, server_admin: false }
+    data: {
+      user: {},
+      organization: { id: "o1", name: "Studio", role, personal: false },
+      server_admin: false,
+      permissions: permissionsOf(role)
+    }
   })
 }));
 

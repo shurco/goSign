@@ -2,6 +2,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/i18n/index.svelte";
 import ErrorScreen from "../ErrorScreen.svelte";
+import { permissionsOf } from "@/utils/__tests__/permissions";
 
 const apiGet = vi.hoisted(() => vi.fn());
 
@@ -24,7 +25,9 @@ const link = (href: string) => document.querySelector(`.error a[href="${href}"]`
 beforeEach(() => {
   setLocale("en");
   localStorage.clear();
-  apiGet.mockReset().mockResolvedValue({ data: { user: {}, organization: { name: "Studio", role: "member" } } });
+  apiGet.mockReset().mockResolvedValue({
+    data: { user: {}, organization: { name: "Studio", role: "member" }, permissions: permissionsOf("member") }
+  });
 });
 
 afterEach(() => {
@@ -34,7 +37,7 @@ afterEach(() => {
 });
 
 it("shows a signed-in user 404 inside the cabinet, with the organization and the ways out", async () => {
-  localStorage.setItem("access_token", "token");
+  localStorage.setItem("gosign_session", "u1 o1");
   open(404);
 
   await vi.waitFor(() => expect(document.body.textContent).toContain("You are in Studio now."));

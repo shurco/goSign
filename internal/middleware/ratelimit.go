@@ -26,8 +26,7 @@ const redisTimeout = time.Second
 // Limit lets Max requests with the same key through in a Window, which starts with the first of
 // them. The counters are in Redis, so all processes of the server share them.
 //
-// While Redis is down every request passes, or nobody could work. Nobody signs in at that time
-// either: the refresh token is stored in Redis.
+// While Redis is down every request passes, or nobody could work.
 type Limit struct {
 	Name   string
 	Max    int
@@ -142,17 +141,12 @@ func WriterKey(c fiber.Ctx) string {
 	return PrincipalKey(c)
 }
 
-// RefreshKey is the user of the refresh token in the body, or the client if the token is not from
-// this server. The web app refreshes every 15 minutes in every open browser, and a whole office can
+// RefreshKey is the user of the refresh token in the cookie, or the client if the token is not from
+// this server. The web app refreshes every 15 minutes in every open tab, and a whole office can
 // have one address.
 func RefreshKey(c fiber.Ctx) string {
-	var body struct {
-		RefreshToken string `json:"refresh_token"`
-	}
-	if c.Bind().JSON(&body) == nil {
-		if claims, err := ParseToken(body.RefreshToken, TokenRefresh); err == nil {
-			return "user:" + claims.Subject
-		}
+	if claims, err := ParseToken(c.Cookies(RefreshCookie), TokenRefresh); err == nil {
+		return "user:" + claims.Subject
 	}
 	return ClientNetwork(c)
 }

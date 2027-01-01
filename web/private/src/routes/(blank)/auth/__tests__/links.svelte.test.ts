@@ -1,8 +1,5 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { rememberInvitation } from "@/utils/invitation";
-import { OAUTH_STARTED } from "@/utils/oauth";
-import Callback from "../callback/+page.svelte";
 import ChangeEmail from "../change-email/+page.svelte";
 import Reset from "../password/reset/+page.svelte";
 import VerifyEmail from "../verify-email/+page.svelte";
@@ -46,7 +43,7 @@ beforeEach(() => {
     removeItem: (key: string) => store.delete(key)
   });
   vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
-    sent.push({ url, method: options.method, body: JSON.parse(String(options.body)) });
+    sent.push({ url, method: options.method, body: options.body ? JSON.parse(String(options.body)) : undefined });
     return answer();
   });
 });
@@ -130,50 +127,5 @@ describe("new password", () => {
     expect(alertText()).toContain("This link does not work any more");
     await click("Send a new link");
     expect(goto).toHaveBeenCalledExactlyOnceWith("/auth/password/forgot");
-  });
-});
-
-describe("return from Google and GitHub", () => {
-  const session = () => [store.get("access_token"), store.get("refresh_token")];
-
-  beforeEach(() => {
-    sessionStorage.setItem(OAUTH_STARTED, "1");
-    store.set("access_token", "old access");
-    store.set("refresh_token", "old refresh");
-  });
-
-  it.each([
-    ["the documents", false, "/documents"],
-    ["the open invitation", true, "/invite"]
-  ])("stores the tokens and opens %s", async (_, invited, want) => {
-    if (invited) {
-      rememberInvitation({ token: "abc", email: "new@example.com" });
-    }
-    await open(Callback, "#access_token=a&refresh_token=r");
-
-    expect(session()).toEqual(["a", "r"]);
-    expect(goto).toHaveBeenCalledExactlyOnceWith(want);
-
-    // The start of one sign-in does not let a second pair in.
-    unmount(page);
-    await open(Callback, "#access_token=b&refresh_token=s");
-    expect(session()).toEqual(["a", "r"]);
-    expect(goto).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    ["a pair that this tab has not asked for", false, "#access_token=a&refresh_token=r"],
-    ["half a pair", true, "#access_token=a"]
-  ])("refuses %s and keeps the session", async (_, started, fragment) => {
-    if (!started) {
-      sessionStorage.removeItem(OAUTH_STARTED);
-    }
-    await open(Callback, fragment);
-
-    expect(alertText()).toContain("The sign-in has failed");
-    expect(buttons()).toEqual(["Sign In"]);
-    expect(session()).toEqual(["old access", "old refresh"]);
-    expect(goto).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem(OAUTH_STARTED)).toBeNull();
   });
 });

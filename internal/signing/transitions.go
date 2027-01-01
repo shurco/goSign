@@ -113,6 +113,13 @@ func finish(ctx context.Context, tx pgx.Tx, doc *Document, event string, e entry
 		return err
 	}
 	e.Type, e.SignerID = event, ""
+	if event == EventDocumentCompleted {
+		brand, err := freezeBrand(ctx, tx, doc.OrganizationID)
+		if err != nil {
+			return err
+		}
+		e.Data = completedData{Brand: brand}
+	}
 	if err := doc.record(ctx, tx, e); err != nil {
 		return err
 	}

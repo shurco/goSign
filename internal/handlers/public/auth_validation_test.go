@@ -80,9 +80,9 @@ func TestSignIn_ShortLegacyPassword(t *testing.T) {
 
 func TestExistingPasswordLengthNotValidated(t *testing.T) {
 	requests := map[string]any{
-		"SignIn":     models.SignIn{Email: "user1@gosign.local", Password: "user123"},
-		"Enable2FA":  models.Enable2FA{Password: "user123"},
-		"Disable2FA": models.Disable2FA{Password: "user123", Code: "123456"},
+		"SignIn":         models.SignIn{Email: "user1@gosign.local", Password: "user123"},
+		"SetupTwoFactor": models.SetupTwoFactor{Password: "user123"},
+		"TwoFactorProof": models.TwoFactorProof{Password: "user123", Code: "123456"},
 	}
 
 	for name, req := range requests {
@@ -114,5 +114,30 @@ func TestSignIn_UnknownAddress(t *testing.T) {
 	}
 	if cost, err := bcrypt.Cost([]byte(compared[1])); err != nil || cost != password.DefaultCost {
 		t.Errorf("unknown address compared a hash of cost %d (%v), want %d", cost, err, password.DefaultCost)
+	}
+}
+
+// An account without a password, made by sign-in with another service, answers as slowly as a wrong
+// password, and stays closed even to whoever knows a text with the hash of the absent user.
+func TestSignIn_EmptyPasswordHash(t *testing.T) {
+	pool := useTestDB(t)
+	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET password = '' WHERE id = $1`, testutil.User1.ID); err != nil {
+		t.Fatalf("clear the password: %v", err)
+	}
+	var compared []string
+	prev := comparePasswords
+	comparePasswords = func(hash, pwd string) bool {
+		compared = append(compared, hash)
+		return true // as for the text that the hash was made from
+	}
+	t.Cleanup(func() { comparePasswords = prev })
+
+	status, body := postJSON(t, SignIn, `{"email":"`+testutil.User1.Email+`","password":"anything-1"}`)
+
+	if status != http.StatusBadRequest || !strings.Contains(body, `"code":"invalid_credentials"`) {
+		t.Errorf("status = %d, body = %s", status, body)
+	}
+	if len(compared) != 1 || compared[0] != absentUserHash {
+		t.Errorf("compared %q, want the hash of the absent user", compared)
 	}
 }

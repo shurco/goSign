@@ -91,7 +91,7 @@ func (s *Service) sendRow(ctx context.Context, tx pgx.Tx, p jobs.BatchRow) error
 		if err != nil {
 			return err
 		}
-		if !sender.Can(authz.DocumentWrite) {
+		if !sender.Can(authz.BatchWrite) {
 			return errSenderRevoked
 		}
 		if _, err := s.signing.CreateIn(ctx, tx, sender, in, signing.Meta{IP: b.StartedIP, UserAgent: b.StartedAgent}); err != nil {

@@ -4,49 +4,14 @@
 // source: account.go
 
 /**
- * BrandingSettings extended configuration
+ * BrandSettings is what an organization has set for its brand. An empty text is not set.
  */
-export interface BrandingSettings {
-  /**
-   * Basic
-   */
-  logo_url?: string;
-  favicon_url?: string;
-  company_name?: string;
-  /**
-   * Colors
-   */
-  primary_color?: string; // #4F46E5
-  secondary_color?: string; // #6366F1
-  accent_color?: string; // #10B981
-  background_color?: string; // #FFFFFF
-  text_color?: string; // #111827
-  /**
-   * Typography
-   */
-  font_family?: string; // 'Inter', 'Roboto', etc.
-  font_url?: string; // Google Fonts URL
-  /**
-   * Signing Page
-   */
-  signing_page_theme?: string; // 'default', 'minimal', 'corporate'
-  show_powered_by: boolean; // default: true
-  custom_css?: string; // Advanced customization
-  /**
-   * Email Templates
-   */
-  email_header_url?: string;
-  email_footer_text?: string;
-  email_theme?: string; // 'default', 'minimal', 'corporate'
-  /**
-   * Custom Domain
-   */
-  custom_domain?: string;
-  /**
-   * Legal
-   */
-  terms_url?: string;
-  privacy_url?: string;
+export interface BrandSettings {
+  name: string;
+  color: string; // #rrggbb
+  sender_name: string;
+  reply_to: string;
+  email_footer: string;
 }
 /**
  * OrganizationRole represents the role of a user in an organization
@@ -165,7 +130,6 @@ export interface APIKey {
 export interface SignIn {
   email: string;
   password: string;
-  code?: string; // 2FA code if enabled
 }
 /**
  * SignUp represents user registration request
@@ -214,22 +178,28 @@ export interface EmailLink {
   token: string;
 }
 /**
- * Enable2FA represents 2FA enable request
+ * SetupTwoFactor asks for a new secret for an authenticator app. An account without a password
+ * confirms through the sign-in provider instead.
  */
-export interface Enable2FA {
-  password: string;
+export interface SetupTwoFactor {
+  password?: string;
+  confirmation?: string;
 }
 /**
- * Verify2FA represents 2FA verification request
+ * TwoFactorProof is both factors: turning 2FA on or off and new recovery codes need them. The code is
+ * one of the app; a recovery code also does, except for turning 2FA on. An account without a password
+ * confirms through the sign-in provider instead.
  */
-export interface Verify2FA {
+export interface TwoFactorProof {
+  password?: string;
+  confirmation?: string;
   code: string;
 }
 /**
- * Disable2FA represents 2FA disable request
+ * TwoFactorChallenge is the second step of a sign-in. The code is one of the app or a recovery code.
  */
-export interface Disable2FA {
-  password: string;
+export interface TwoFactorChallenge {
+  challenge: string;
   code: string;
 }
 /**
@@ -240,12 +210,43 @@ export interface TwoFactorSetupResponse {
   qr_code: string; // Base64 encoded QR code image
 }
 /**
- * OAuthCallback represents OAuth callback data
+ * RecoveryCodes are shown once: the database keeps only their hashes.
  */
-export interface OAuthCallback {
-  provider: string;
+export interface RecoveryCodes {
+  recovery_codes: string[];
+}
+/**
+ * AuthMethods are the ways to sign in on this server.
+ */
+export interface AuthMethods {
+  password: boolean; // false: only the administrator of the server
+  oidc?: AuthProvider; // absent without a provider
+}
+/**
+ * AuthProvider is the provider of the sign-in, as the sign-in page names it.
+ */
+export interface AuthProvider {
+  label: string;
+}
+/**
+ * OIDCExchange takes the sign-in that the way back from the provider has prepared.
+ */
+export interface OIDCExchange {
   code: string;
-  state: string;
+}
+/**
+ * Session is one sign-in of the own account, as the list of sessions shows it.
+ */
+export interface Session {
+  id: string;
+  user_agent: string;
+  ip: string;
+  city?: string; // of the IP, absent while geolocation does not know it
+  method: string; // "password" or "oidc"
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  current: boolean; // the one that asks
 }
 
 //////////
@@ -608,6 +609,10 @@ export interface Profile {
   organization: ProfileOrganization;
   server_admin: boolean;
   /**
+   * Permissions are the actions of the user in this organization, and server.manage of a server administrator.
+   */
+  permissions: string[];
+  /**
    * MailReady is false while the server cannot send emails: the sender passes the links on.
    */
   mail_ready: boolean;
@@ -621,6 +626,26 @@ export interface ProfileUser {
   last_name: string;
   email: string;
   locale: string; // empty until the user chooses one
+  two_factor: boolean; // a code is asked at sign-in
+  /**
+   * RecoveryCodesLeft counts the recovery codes that still work, 0 while 2FA is off.
+   */
+  recovery_codes_left: number /* int */;
+  /**
+   * HasPassword is false for an account that only the sign-in provider opens.
+   */
+  has_password: boolean;
+  /**
+   * OIDC is the link to the sign-in provider of the server, absent without one.
+   */
+  oidc?: ProfileOIDC;
+}
+/**
+ * ProfileOIDC is the link of the user to the sign-in provider.
+ */
+export interface ProfileOIDC {
+  label: string; // the name of the provider
+  email: string; // under which the provider knows the user
 }
 /**
  * ProfileOrganization is the organization the user works in now

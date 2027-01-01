@@ -11,7 +11,7 @@ import type { Field } from "@/editor/form";
 import { Draft } from "./draft.svelte";
 import type { PortalEvent } from "./events";
 import { pickLocale } from "./locale";
-import { codeOf, identify, loadDocument, markOpened, saveDraft, type Receipt } from "./requests";
+import { codeOf, fetchLogo, identify, loadDocument, markOpened, saveDraft, type Receipt } from "./requests";
 import { REACTIONS } from "./endings";
 import { Submission } from "./submission.svelte";
 import { resolveStep, stepsFor, type Step } from "./steps";
@@ -29,6 +29,8 @@ export class PortalState {
   readonly submission = new Submission(this);
   values = $state<Answers>({});
   draft = $state.raw<Draft | null>(null);
+  /** The logo of the organization as a data URL, "" until it is here and without one */
+  logo = $state("");
   readonly uploads: Uploads;
   private signatures: Record<string, Signing> = {};
   private pagesAskedAt = 0;
@@ -92,6 +94,13 @@ export class PortalState {
       this.values = { ...initialValues(form, me.role_id ?? "", data.draft), ...this.values };
     }
     this.data = data;
+    if (data.brand?.logo && !this.logo) {
+      // Without its picture the page shows the name, which is next to it anyway
+      fetchLogo(this.token).then(
+        (picture) => (this.logo = picture),
+        () => {}
+      );
+    }
     showLocale(pickLocale(this.token, data.locale ?? form?.locale));
     this.draft?.stop();
     this.draft = form ? this.newDraft(data) : null;

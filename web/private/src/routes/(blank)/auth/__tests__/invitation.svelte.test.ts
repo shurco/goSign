@@ -66,20 +66,20 @@ afterEach(() => {
 });
 
 describe("sign-in", () => {
-  const pair = { access_token: "a", refresh_token: "r" };
+  const pair = { access_token: "a" };
 
   it("goes back to the invitation, also after the code of two-factor sign-in", async () => {
     page = mount(SignIn, { target: document.body });
     expect(field("email").value).toBe("new@example.com");
     fill("password", "SecureP@ss1");
-    answer = { requires_2fa: true };
+    answer = { two_factor: true, challenge: "pending-1" };
     await submit();
     expect(goto).not.toHaveBeenCalled();
     answer = pair;
     fill("code", "123 456"); // the way the app shows it, pasted
     await submit();
 
-    expect(sent[1]).toMatchObject({ password: "SecureP@ss1", code: "123456" });
+    expect(sent[1]).toEqual({ challenge: "pending-1", code: "123456" });
     expect(goto).toHaveBeenCalledExactlyOnceWith("/invite");
   });
 

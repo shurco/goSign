@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/shurco/gosign/pkg/pdf/testpdf"
 )
 
 type answers = map[string]any
@@ -225,6 +227,7 @@ func TestValidate_Images(t *testing.T) {
 		"too many pixels":    {dataURL("image/png", hugeFile.Bytes()), false},
 		"cut off":            {dataURL("image/png", pngFile.Bytes()[:pngFile.Len()/2]), false},
 		"jpeg named png":     {dataURL("image/png", jpegFile.Bytes()), false},
+		"jpeg of many scans": {dataURL("image/jpeg", testpdf.ScannedJPEG(t, 1000)), false},
 		"svg":                {dataURL("image/svg+xml", []byte("<svg/>")), false},
 		"not base64":         {"data:image/png;base64,%%%", false},
 		"without a data URL": {base64.StdEncoding.EncodeToString(pngFile.Bytes()), false},

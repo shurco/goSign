@@ -4,76 +4,94 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
-// UpdatePassword changes the password and ends all sessions of the user, see endSessions. The
-// unused reset links are used up in the same statement: they must not undo the change.
-func (q *UserQueries) UpdatePassword(ctx context.Context, userID, hashedPassword string, sessionVersion int) (int, error) {
-	var version int
-	err := q.pool.QueryRow(ctx, `
-		WITH changed AS (
-			UPDATE "user"
-			SET password = $3, session_version = session_version + 1, updated_at = NOW()
-			WHERE id = $1 AND session_version = $2
-			RETURNING id, session_version
-		), used AS (
-			UPDATE password_reset_token
-			SET used_at = NOW()
-			WHERE used_at IS NULL AND user_id = (SELECT id FROM changed)
-		)
-		SELECT session_version FROM changed
-	`, userID, sessionVersion, hashedPassword).Scan(&version)
-	if err != nil {
-		return 0, fmt.Errorf("failed to update password: %w", err)
-	}
-	return version, nil
+// UpdatePassword changes the password for the session of a request and ends the other sessions of the
+// user, see changeCredentials.
+func (q *UserQueries) UpdatePassword(ctx context.Context, userID, sessionID, hashedPassword string) error {
+	return q.changeCredentials(ctx, userID, sessionID, nil, `password = $2`, hashedPassword)
 }
 
-// endSessions changes the user and ends all their sessions in one statement. It returns the new
-// session version, for the tokens of the request that made the change.
-// The error wraps pgx.ErrNoRows if sessionVersion, which was read when the user proved who they
-// are, is no longer the current one: somebody has changed the password meanwhile.
-// set goes into the query as is, so it must be a constant.
-func (q *UserQueries) endSessions(ctx context.Context, set, userID string, sessionVersion int, args ...any) (int, error) {
-	var version int
-	err := q.pool.QueryRow(ctx, `
-		UPDATE "user"
-		SET `+set+`, session_version = session_version + 1, updated_at = NOW()
-		WHERE id = $1 AND session_version = $2
-		RETURNING session_version
-	`, append([]any{userID, sessionVersion}, args...)...).Scan(&version)
-	if err != nil {
-		return 0, fmt.Errorf("failed to change user and end sessions: %w", err)
+// changeCredentials changes the user and, in the same transaction, ends their other sessions, their
+// unused reset links and their change of email: none of them must undo the change.
+// The error wraps pgx.ErrNoRows if sessionID, the session of the request, has ended meanwhile, for
+// example by a change of the password somewhere else.
+// set goes into the query as is, so it must be a constant. then, if not nil, runs in the transaction
+// after the change.
+func (q *UserQueries) changeCredentials(ctx context.Context, userID, sessionID string, then func(pgx.Tx) error, set string, args ...any) error {
+	return pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		if err := lockForSession(ctx, tx, userID, sessionID); err != nil {
+			return fmt.Errorf("failed to change user: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE "user" SET `+set+`, updated_at = NOW() WHERE id = $1`, append([]any{userID}, args...)...); err != nil {
+			return fmt.Errorf("failed to change user: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE password_reset_token SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL`, userID); err != nil {
+			return fmt.Errorf("failed to use up the reset links: %w", err)
+		}
+		if then != nil {
+			if err := then(tx); err != nil {
+				return err
+			}
+		}
+		return endSessions(ctx, tx, userID, sessionID)
+	})
+}
+
+// lockForSession locks the user until the transaction ends and gives pgx.ErrNoRows if the session
+// is not one that works. Every change of the credentials and every sign-in locks the user first, so
+// they run one after another.
+func lockForSession(ctx context.Context, tx pgx.Tx, userID, sessionID string) error {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM "user" WHERE id = $1 FOR UPDATE`, userID); err != nil {
+		return err
 	}
-	return version, nil
+	// A statement of its own: it sees what was committed while the one before waited for the lock.
+	var found bool
+	return tx.QueryRow(ctx, `SELECT true FROM session s JOIN "user" u ON `+liveSession+` WHERE s.id = $2 AND s.user_id = $1`, userID, sessionID).Scan(&found)
+}
+
+// endSessions ends the sessions of the user except keep, and their change of email. The caller has
+// locked the user: a statement that starts after that sees every session there is.
+func endSessions(ctx context.Context, tx pgx.Tx, userID, keep string) error {
+	if _, err := tx.Exec(ctx, `UPDATE email_verification_token SET used_at = NOW() WHERE user_id = $1 AND new_email IS NOT NULL AND used_at IS NULL`, userID); err != nil {
+		return fmt.Errorf("failed to end the change of email: %w", err)
+	}
+	return RevokeSessions(ctx, tx, userID, keep)
 }
 
 // ResetPassword changes the password of the user the token was sent to and ends all their
 // sessions. All unused tokens of the user are used up in the same statement: the other links in
 // the mailbox must not change the new password, and of parallel requests only one does it.
 // It also forgets where the user signed in from: somebody with the old password may have been there.
-// The user is locked before the links, in the same order as in UpdatePassword.
+// The user is locked before the links, in the same order as in changeCredentials.
 // The error wraps pgx.ErrNoRows if the token is unknown, used or expired.
 func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword string) (userID string, err error) {
-	err = q.pool.QueryRow(ctx, `
-		WITH target AS (
-			SELECT u.id
-			FROM "user" u
-			JOIN password_reset_token t ON t.user_id = u.id
-			WHERE t.token = $1 AND t.used_at IS NULL AND t.expires_at > $3
-			FOR UPDATE OF u
-		), used AS (
-			UPDATE password_reset_token
-			SET used_at = NOW()
-			WHERE used_at IS NULL AND user_id = (SELECT id FROM target)
-			RETURNING user_id, token
-		)
-		UPDATE "user"
-		SET password = $2, session_version = session_version + 1, updated_at = NOW(),
-		    current_sign_in_ip = NULL, last_sign_in_ip = NULL
-		WHERE id = (SELECT user_id FROM used WHERE token = $1)
-		RETURNING id
-	`, hashToken(token), hashedPassword, time.Now().UTC()).Scan(&userID)
+	err = pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `
+			WITH target AS (
+				SELECT u.id
+				FROM "user" u
+				JOIN password_reset_token t ON t.user_id = u.id
+				WHERE t.token = $1 AND t.used_at IS NULL AND t.expires_at > $3
+				FOR UPDATE OF u
+			), used AS (
+				UPDATE password_reset_token
+				SET used_at = NOW()
+				WHERE used_at IS NULL AND user_id = (SELECT id FROM target)
+				RETURNING user_id, token
+			)
+			UPDATE "user"
+			SET password = $2, updated_at = NOW(), current_sign_in_ip = NULL, last_sign_in_ip = NULL
+			WHERE id = (SELECT user_id FROM used WHERE token = $1)
+			RETURNING id
+		`, hashToken(token), hashedPassword, time.Now().UTC()).Scan(&userID)
+		if err != nil {
+			return err
+		}
+		return endSessions(ctx, tx, userID, "")
+	})
 	if err != nil {
 		return "", fmt.Errorf("failed to reset password: %w", err)
 	}
@@ -132,31 +150,4 @@ func (q *UserQueries) MarkPasswordResetTokenAsUsed(ctx context.Context, token st
 		return fmt.Errorf("failed to mark token as used: %w", err)
 	}
 	return nil
-}
-
-// GetOTPSecret returns the secret for the codes of the user, empty if 2FA was never enabled. It is
-// not a part of UserRecord: a secret that cannot be read must not stop anything but a code.
-func (q *UserQueries) GetOTPSecret(ctx context.Context, userID string) (string, error) {
-	var stored string
-	err := q.pool.QueryRow(ctx, `
-		SELECT COALESCE(otp_secret->>'secret', '') FROM "user" WHERE id = $1 AND archived_at IS NULL
-	`, userID).Scan(&stored)
-	if err != nil {
-		return "", fmt.Errorf("failed to get 2FA secret: %w", err)
-	}
-	return openSecret("user", userID, stored)
-}
-
-// Enable2FA enables 2FA for user and ends all their sessions, see endSessions.
-func (q *UserQueries) Enable2FA(ctx context.Context, userID, secret string, sessionVersion int) (int, error) {
-	stored, err := sealSecret(secret)
-	if err != nil {
-		return 0, fmt.Errorf("failed to encrypt 2FA secret: %w", err)
-	}
-	return q.endSessions(ctx, `otp_secret = jsonb_build_object('secret', $3::text), otp_enabled = true`, userID, sessionVersion, stored)
-}
-
-// Disable2FA disables 2FA for user and ends all their sessions, see endSessions.
-func (q *UserQueries) Disable2FA(ctx context.Context, userID string, sessionVersion int) (int, error) {
-	return q.endSessions(ctx, `otp_secret = '{}'::jsonb, otp_enabled = false, consumed_timestep = NULL`, userID, sessionVersion)
 }

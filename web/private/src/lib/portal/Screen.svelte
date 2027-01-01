@@ -1,7 +1,9 @@
 <!-- One screen of the signing page: who sends, the content, and the buttons below. -->
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
+  import { t } from "@/i18n/index.svelte";
   import Band, { type Tone } from "@/ui/Band.svelte";
+  import Letterhead from "./Letterhead.svelte";
 
   interface Props {
     tone: Tone;
@@ -45,11 +47,14 @@
 
 <Band {tone} class="screen ui" onclickcapture={guard}>
   <header>
-    <span class="sender">{sender}</span>
+    <Letterhead {sender} />
     {#if counter}<span id={counterId}>{counter}</span>{/if}
     {@render menu?.()}
   </header>
-  <main bind:this={main}>{@render children()}</main>
+  <main bind:this={main}>
+    {@render children()}
+    <p class="via">{t("brandMark.via")}</p>
+  </main>
   {#if footer}
     <footer>{@render footer()}</footer>
   {/if}
@@ -73,11 +78,6 @@
     min-height: 56px;
     padding-top: env(safe-area-inset-top);
     font: 800 20px/1 var(--font-display);
-  }
-  .sender {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
   main {
     display: flex;
@@ -104,6 +104,10 @@
   }
   main :global(p) {
     margin: 0;
+  }
+  .via {
+    margin-top: auto;
+    font-size: 13px;
   }
   footer {
     position: sticky;

@@ -37,7 +37,7 @@ function open(Page: Component): void {
 
 beforeEach(() => {
   answer = () => new Response("{}");
-  requests = vi.fn(async () => answer());
+  requests = vi.fn(async (_url: string) => answer());
   vi.stubGlobal("fetch", requests);
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() });
   history.replaceState(null, "", "/auth/page#token=abc");
@@ -59,7 +59,8 @@ describe.each([
     open(Page);
     await submit();
 
-    expect(requests).not.toHaveBeenCalled();
+    // The sign-in page asks how people sign in here, which sends nothing of the form
+    expect(requests.mock.calls.filter(([url]) => url !== "/v1/auth/methods")).toEqual([]);
     expect(field(first).getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(field(first));
   });
