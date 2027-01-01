@@ -223,6 +223,62 @@ func TestDeliver_WorkerRestart(t *testing.T) {
 	}
 }
 
+// "Send now" on a waiting delivery is no try of the schedule, however often it is pressed.
+func TestReplay_WaitingKeepsSchedule(t *testing.T) {
+	b := newBench(t)
+	b.status = http.StatusInternalServerError
+	p := b.publish("doc:2")
+	b.try(p)
+	waiting := b.delivery(p)
+
+	if err := Replay(t.Context(), b.pool, b.org, b.hook, p.DeliveryID); err != nil {
+		t.Fatal(err)
+	}
+	var byHand jobs.WebhookDelivery
+	if err := b.pool.QueryRow(t.Context(), `SELECT payload FROM job WHERE payload->>'manual' = 'true'`).Scan(&byHand); err != nil {
+		t.Fatalf("the job of the send by hand: %v", err)
+	}
+	if byHand.Try != 2 {
+		t.Errorf("job = %+v, want the try that waits", byHand)
+	}
+	queued := b.count(jobsOfKind, jobs.KindWebhookDeliver)
+	for range maxTries {
+		b.try(byHand)
+	}
+
+	d := b.delivery(p)
+	if d.State != models.DeliveryPending || d.Tries != 1 || !d.NextAttemptAt.Equal(*waiting.NextAttemptAt) {
+		t.Errorf("delivery = %+v, want it to wait as before", d)
+	}
+	if !b.webhook().Enabled || b.count(jobsOfKind, jobs.KindWebhookDeliver) != queued {
+		t.Error("want the webhook on and no new job")
+	}
+
+	// The sends by hand have filled the log. The schedule still ends after its own tries.
+	b.exec(`UPDATE webhook SET updated_at = now() - interval '80 hours'`)
+	for p.Try = 2; p.Try <= maxTries; p.Try++ {
+		b.try(p)
+	}
+	if d, hook := b.delivery(p), b.webhook(); d.State != models.DeliveryFailed || hook.Enabled {
+		t.Errorf("delivery %s, webhook on %t, want both at an end", d.State, hook.Enabled)
+	}
+}
+
+func TestRoundStart(t *testing.T) {
+	now := time.Now()
+	at := func(hours int, manual bool) models.DeliveryAttempt {
+		return models.DeliveryAttempt{At: now.Add(-time.Duration(hours) * time.Hour), Manual: manual}
+	}
+	d := &models.WebhookDelivery{Tries: 2, Attempts: []models.DeliveryAttempt{at(90, false), at(80, false), at(70, true), at(0, false)}}
+	if got := roundStart(d, now); !got.Equal(d.Attempts[1].At) {
+		t.Errorf("start = %v, want the first of the two tries, not the send by hand", now.Sub(got))
+	}
+	d.Attempts = d.Attempts[2:]
+	if got := now.Sub(roundStart(d, now)); got < 75*time.Hour {
+		t.Errorf("start %v ago with the first try out of the log, want the whole window", got)
+	}
+}
+
 // A server that may send into its internal network keeps no answer of any receiver.
 func TestDeliver_HiddenAnswer(t *testing.T) {
 	b := newBench(t)

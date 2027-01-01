@@ -154,7 +154,7 @@ The answer `410` disables the webhook at once. The webhook is also disabled if a
 
 At `/settings/webhooks` you can change a webhook and switch it off or on. An empty secret field keeps the stored secret. The API does the same with `PUT /v1/settings/webhooks/:id`: send `url`, `events`, `enabled` and, for a new secret, `secret`.
 
-Each webhook has its own page with the log: the code, the time and the first 1 KB of every answer, and the body that was sent. There you can send a delivery again or every failed one since a date, and send the event `ping` as a test. A delivery that is sent again keeps its `webhook-id`. A new secret of goSign's making replaces the old one without a gap: for 24 hours `webhook-signature` has both signatures, separated by a space. The API:
+Each webhook has its own page with the log: the code and the time of every attempt, the first 1 KB of the last answer, and the body that was sent. There you can send a delivery again or every failed one since a date, and send the event `ping` as a test. A delivery that is sent again keeps its `webhook-id`. Sending a waiting delivery by hand does not count as one of its ten attempts. A new secret of goSign's making replaces the old one without a gap: for 24 hours `webhook-signature` has both signatures, separated by a space. The API:
 
 - `GET /v1/settings/webhooks/:id/deliveries` and `GET …/deliveries/:delivery_id`;
 - `POST …/deliveries/:delivery_id/replay` for one delivery, `POST …/:id/replay` with `{"since": "2026-12-29T00:00:00Z"}` for the failed ones;

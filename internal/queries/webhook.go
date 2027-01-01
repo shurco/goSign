@@ -164,6 +164,14 @@ func (q *WebhookQueries) RotateSecret(ctx context.Context, orgID, id, secret str
 	return webhook, until, err
 }
 
+// ForgetOldSecrets removes, in every organization, the secrets before a rotation that sign no more.
+func (q *WebhookQueries) ForgetOldSecrets(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, `
+		UPDATE webhook SET previous_secret = '', previous_secret_until = NULL WHERE previous_secret_until <= NOW()
+	`)
+	return err
+}
+
 // DeleteWebhook removes a webhook, pgx.ErrNoRows if the organization has no such webhook.
 func (q *WebhookQueries) DeleteWebhook(ctx context.Context, orgID, id string) error {
 	return changeOne(ctx, q.db, `DELETE FROM webhook WHERE id = $1 AND organization_id = $2`, id, orgID)

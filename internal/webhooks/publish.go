@@ -101,7 +101,8 @@ func enqueueTry(ctx context.Context, tx pgx.Tx, orgID, deliveryID string, number
 	return jobs.Enqueue(ctx, tx, jobs.KindWebhookDeliver, try, time.Time{})
 }
 
-// Purge forgets the deliveries that are older than the log.
+// Purge forgets the deliveries that are older than the log, and the rotated secrets whose day is over.
 func Purge(ctx context.Context, pool *pgxpool.Pool) error {
-	return queries.NewWebhookQueries(pool).DeleteDeliveriesBefore(ctx, time.Now().Add(-logKept))
+	q := queries.NewWebhookQueries(pool)
+	return errors.Join(q.DeleteDeliveriesBefore(ctx, time.Now().Add(-logKept)), q.ForgetOldSecrets(ctx))
 }

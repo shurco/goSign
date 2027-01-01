@@ -67,12 +67,13 @@ export async function loadDelivery(webhookId: string, id: string): Promise<FullD
   return (await apiGet<FullDelivery>(`/settings/webhooks/${webhookId}/deliveries/${id}`)).data;
 }
 
-/** Waits for the try after `tries` of them. Null if the queue has not got to it in a quarter of a minute. */
-export async function waitForTry(webhookId: string, id: string, tries: number): Promise<FullDelivery | null> {
+/** Waits for a try after the one at `last`. Null if the queue has not got to it in a quarter of a minute. */
+export async function waitForTry(webhookId: string, id: string, last?: string): Promise<FullDelivery | null> {
   for (const delay of [500, 1000, 2000, 4000, 8000]) {
     await new Promise((resolve) => setTimeout(resolve, delay));
     const delivery = await loadDelivery(webhookId, id);
-    if (delivery.tries > tries || delivery.state !== "pending") {
+    // A send by hand adds a try to the log and may change nothing else
+    if (delivery.attempts?.at(-1)?.at !== last) {
       return delivery;
     }
   }

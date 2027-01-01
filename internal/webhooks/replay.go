@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 )
 
@@ -27,8 +29,8 @@ func enabled(ctx context.Context, pool *pgxpool.Pool, orgID, webhookID string) e
 }
 
 // Replay sends a delivery again, with the same header webhook-id: a finished one in another round of
-// tries, a waiting one at once. It gives pgx.ErrNoRows if the webhook of the organization has no such
-// delivery, and ErrDisabled.
+// tries, a waiting one at once and beside its schedule, see jobs.WebhookDelivery. It gives
+// pgx.ErrNoRows if the webhook of the organization has no such delivery, and ErrDisabled.
 func Replay(ctx context.Context, pool *pgxpool.Pool, orgID, webhookID, deliveryID string) error {
 	// What does not exist is told before what cannot be done.
 	d, err := queries.NewWebhookQueries(pool).GetDelivery(ctx, orgID, deliveryID)
@@ -41,14 +43,19 @@ func Replay(ctx context.Context, pool *pgxpool.Pool, orgID, webhookID, deliveryI
 	if err := enabled(ctx, pool, orgID, webhookID); err != nil {
 		return err
 	}
+	if d.State == models.DeliveryPending {
+		try := jobs.WebhookDelivery{OrgID: orgID, DeliveryID: d.ID, Try: d.Tries + 1, Manual: true}
+		return jobs.Enqueue(ctx, pool, jobs.KindWebhookDeliver, try, time.Time{})
+	}
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		tries, err := queries.NewWebhookQueries(tx).ResetDelivery(ctx, orgID, webhookID, d.ID)
+		err := queries.NewWebhookQueries(tx).ResetDelivery(ctx, orgID, webhookID, d.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // sent again just now by somebody else
+		}
 		if err != nil {
 			return err
 		}
-		// A job of this try can wait in the queue already: the first of the two to save the try wins,
-		// and the other finds it saved, see Deliver.
-		return enqueueTry(ctx, tx, orgID, d.ID, tries+1)
+		return enqueueTry(ctx, tx, orgID, d.ID, 1)
 	})
 }
 

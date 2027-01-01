@@ -36,14 +36,15 @@
   }
 
   async function replay(): Promise<void> {
-    // A waiting delivery keeps its count of tries, a finished one starts again
-    const tries = delivery!.state === "pending" ? delivery!.tries : 0;
+    const before = last?.at;
     busy = true;
     try {
       await apiPost(`/settings/webhooks/${webhookId}/deliveries/${id}/replay`);
       toast(t("webhookLog.replayQueued"));
       await onchange();
-      if (await waitForTry(webhookId, id, tries)) {
+      const tried = await waitForTry(webhookId, id, before);
+      if (tried) {
+        delivery = tried;
         await onchange();
       }
     } catch (error) {
