@@ -89,6 +89,14 @@ type SecurityNotice struct {
 	Template string `json:"template"`
 }
 
+// WrongCodes is the notice that somebody with the password of the user is guessing the code: one
+// email a day at most.
+type WrongCodes struct{ SecurityNotice }
+
+func (p WrongCodes) DedupKey() string { return p.UserID }
+
+func (WrongCodes) DedupWindow() time.Duration { return 24 * time.Hour }
+
 // Invite sends the link of an invitation to an organization.
 type Invite struct {
 	oncePerMinute

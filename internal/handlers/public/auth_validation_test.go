@@ -118,7 +118,7 @@ func TestSignIn_UnknownAddress(t *testing.T) {
 }
 
 // An account without a password, made by sign-in with another service, answers as slowly as a wrong
-// password.
+// password, and stays closed even to whoever knows a text with the hash of the absent user.
 func TestSignIn_EmptyPasswordHash(t *testing.T) {
 	pool := useTestDB(t)
 	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET password = '' WHERE id = $1`, testutil.User1.ID); err != nil {
@@ -128,7 +128,7 @@ func TestSignIn_EmptyPasswordHash(t *testing.T) {
 	prev := comparePasswords
 	comparePasswords = func(hash, pwd string) bool {
 		compared = append(compared, hash)
-		return prev(hash, pwd)
+		return true // as for the text that the hash was made from
 	}
 	t.Cleanup(func() { comparePasswords = prev })
 

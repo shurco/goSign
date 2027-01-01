@@ -145,15 +145,25 @@ func TestTwoFactor_EndsOtherSessions(t *testing.T) {
 	app.assertAlive(t, "sign-in without a code", app.signIn(t, testutil.User1.Email, "user123"))
 }
 
-// New recovery codes take the place of the old ones.
+// New recovery codes take the place of the old ones, and the user is told.
 func TestRecovery_Replaced(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
+	mail := app.useMail(t)
 	s := app.signIn(t, testutil.User1.Email, "user123")
 	_, codes := app.enableTwoFactor(t, s)
+	mail.Run(t) // the email about turning on
 
 	got := app.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/recovery-codes", fmt.Sprintf(`{"password":"user123","code":%q}`, codes[0]))
 	fresh := recoveryCodes(t, got)
+	// The old code that has made the new ones was used too.
+	subjects := map[string]bool{}
+	for _, sent := range mail.Run(t) {
+		subjects[sent.Subject] = true
+	}
+	if !subjects["Your goSign account has new recovery codes"] {
+		t.Errorf("emails = %v, want the one about new codes", subjects)
+	}
 	assertAnswer(t, "old code", app.answerChallenge(t, app.challenge(t), codes[1]), http.StatusBadRequest, "invalid_2fa_code")
 	sessionFrom(t, app.answerChallenge(t, app.challenge(t), fresh[0]))
 }

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,8 +14,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	goredis "github.com/redis/go-redis/v9"
 
+	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -87,7 +90,13 @@ func TwoFactorChallenge(c fiber.Ctx) error {
 
 	err = useCode(ctx, user.ID, request.Code)
 	if errors.Is(err, errInvalid2FACode) {
-		if tries < challengeTries {
+		ended := tries >= challengeTries
+		// Who guesses can leave a challenge before its end and take a new one: the codes of a day
+		// are counted too.
+		if wrongCodesPerUser.Count(ctx, user.ID) > 0 || ended {
+			tellWrongCodes(ctx, user.ID)
+		}
+		if !ended {
 			return err
 		}
 		if _, err := redis.Conn.Delete(ctx, key); err != nil {
@@ -108,6 +117,15 @@ func TwoFactorChallenge(c fiber.Ctx) error {
 		return errSignInExpired
 	}
 	return openSession(c, user)
+}
+
+// tellWrongCodes sends the email about wrong codes; the queue lets one a day through. A failure is
+// only logged: the code stays wrong.
+func tellWrongCodes(ctx context.Context, userID string) {
+	payload := jobs.WrongCodes{SecurityNotice: jobs.SecurityNotice{UserID: userID, Template: "two_factor_wrong_codes"}}
+	if err := jobs.Enqueue(ctx, queries.DB.Pool, jobs.KindSecurityNotice, payload, time.Time{}); err != nil {
+		logging.Log.Err(err).Str("user_id", userID).Msg("Failed to tell about wrong codes")
+	}
 }
 
 // challengedUser returns the user of a challenge that still holds: the password and 2FA are as they

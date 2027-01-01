@@ -18,6 +18,9 @@ var (
 	failuresPerClient  = middleware.Limit{Name: "signin_failed_client", Max: 10, Window: 15 * time.Minute}
 	failuresPerAccount = middleware.Limit{Name: "signin_failed", Max: 50, Window: time.Hour}
 
+	// Wrong codes of one user in a day before they get an email about it: as many as end a challenge.
+	wrongCodesPerUser = middleware.Limit{Name: "2fa_wrong_codes", Max: challengeTries - 1, Window: 24 * time.Hour}
+
 	// Emails to one address.
 	resetsPerAddress        = middleware.Limit{Name: "mail_reset", Max: 5, Window: time.Hour}
 	verificationsPerAddress = middleware.Limit{Name: "mail_verify", Max: 5, Window: time.Hour}

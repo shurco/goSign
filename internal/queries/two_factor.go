@@ -72,12 +72,15 @@ func (q *UserQueries) Disable2FA(ctx context.Context, userID, sessionID string, 
 
 // ReplaceRecoveryCodes gives the user another set of codes; the ones before stop working. The error
 // wraps pgx.ErrNoRows if the session has ended meanwhile, see changeCredentials.
-func (q *UserQueries) ReplaceRecoveryCodes(ctx context.Context, userID, sessionID string, codes []string) error {
+func (q *UserQueries) ReplaceRecoveryCodes(ctx context.Context, userID, sessionID string, codes []string, inTx func(Querier) error) error {
 	return pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		if err := lockForSession(ctx, tx, userID, sessionID); err != nil {
 			return fmt.Errorf("failed to replace the recovery codes: %w", err)
 		}
-		return replaceRecoveryCodes(ctx, tx, userID, codes)
+		if err := replaceRecoveryCodes(ctx, tx, userID, codes); err != nil {
+			return err
+		}
+		return inTx(tx)
 	})
 }
 

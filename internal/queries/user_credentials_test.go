@@ -26,7 +26,7 @@ func TestChangesOfEndedSession(t *testing.T) {
 		"password":       func() error { return q.UpdatePassword(t.Context(), user.ID, other, "third") },
 		"2FA enable":     func() error { return q.Enable2FA(t.Context(), user.ID, other, "secret", 1, nil, nothing) },
 		"2FA disable":    func() error { return q.Disable2FA(t.Context(), user.ID, other, nothing) },
-		"recovery codes": func() error { return q.ReplaceRecoveryCodes(t.Context(), user.ID, other, nil) },
+		"recovery codes": func() error { return q.ReplaceRecoveryCodes(t.Context(), user.ID, other, nil, nothing) },
 		"email": func() error {
 			return q.RequestEmailChange(t.Context(), user.ID, other, "new@example.com", func(Querier, string) error { return nil })
 		},

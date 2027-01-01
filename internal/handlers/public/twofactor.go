@@ -152,7 +152,9 @@ func NewRecoveryCodes(c fiber.Ctx) error {
 	}
 
 	codes := twofactor.NewRecoveryCodes()
-	if err := queries.DB.ReplaceRecoveryCodes(c.Context(), user.ID, authz.From(c).SessionID, codes); err != nil {
+	ctx := c.Context()
+	err = queries.DB.ReplaceRecoveryCodes(ctx, user.ID, authz.From(c).SessionID, codes, notice(ctx, user.ID, "recovery_codes_replaced"))
+	if err != nil {
 		return changeFailed(err)
 	}
 
