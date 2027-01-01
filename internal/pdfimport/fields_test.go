@@ -10,9 +10,10 @@ import (
 )
 
 var fillable = testpdf.AcroForm(testpdf.Page{W: 612, H: 792},
-	testpdf.Widget(72, 700, 272, 720, "/FT /Tx /T (client.name) /TU (Your name) /Ff 2 /V (Ann)"),
+	testpdf.Widget(72, 700, 272, 720, "/FT /Tx /T (client.name) /TU (Your name) /Ff 2 /V (Ann) /AP << /N 7 0 R >>"),
 	testpdf.Widget(72, 660, 272, 680, "/FT /Sig /T (sign)"),
-	testpdf.Widget(72, 620, 272, 640, "/FT /Tx /T (total) /Ff 1 /V (10)"),
+	testpdf.Widget(72, 620, 272, 640, "/FT /Tx /T (total) /Ff 1 /V (10) /AP << /N 7 0 R >>"),
+	testpdf.ValueAppearance(),
 ).Build()
 
 func names(fields []docform.Field) []string {

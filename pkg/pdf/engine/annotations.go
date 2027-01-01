@@ -22,13 +22,13 @@ func (a annotation) hidden() bool {
 		a.flags&enums.FPDF_ANNOT_FLAG_INVISIBLE != 0 && a.subtype == enums.FPDF_ANNOT_SUBTYPE_UNKNOWN
 }
 
-func (d *Doc) eachAnnotation(page int, visit func(annotation) error) error {
-	count, err := d.pdfium.FPDFPage_GetAnnotCount(&requests.FPDFPage_GetAnnotCount{Page: d.page(page)})
+func (d *Doc) eachAnnotation(page requests.Page, visit func(annotation) error) error {
+	count, err := d.pdfium.FPDFPage_GetAnnotCount(&requests.FPDFPage_GetAnnotCount{Page: page})
 	if err != nil {
 		return damaged("count the annotations", err)
 	}
 	for i := range count.Count {
-		found, err := d.pdfium.FPDFPage_GetAnnot(&requests.FPDFPage_GetAnnot{Page: d.page(page), Index: i})
+		found, err := d.pdfium.FPDFPage_GetAnnot(&requests.FPDFPage_GetAnnot{Page: page, Index: i})
 		if err != nil {
 			continue // the entry is no annotation, and nothing shows it
 		}
