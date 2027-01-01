@@ -73,7 +73,7 @@ func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword s
 		    current_sign_in_ip = NULL, last_sign_in_ip = NULL
 		WHERE id = (SELECT user_id FROM used WHERE token = $1)
 		RETURNING id
-	`, hashToken(token), hashedPassword, time.Now().UTC()).Scan(&userID) // expires_at has no time zone
+	`, hashToken(token), hashedPassword, time.Now().UTC()).Scan(&userID)
 	if err != nil {
 		return "", fmt.Errorf("failed to reset password: %w", err)
 	}
@@ -83,7 +83,7 @@ func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword s
 // CreatePasswordResetToken creates a password reset token. The database keeps only its hash.
 func (q *UserQueries) CreatePasswordResetToken(ctx context.Context, userID string, expiresIn time.Duration) (string, error) {
 	token := generateSecureToken()
-	expiresAt := time.Now().UTC().Add(expiresIn) // the column has no time zone
+	expiresAt := time.Now().UTC().Add(expiresIn)
 	_, err := q.pool.Exec(ctx, `
 		INSERT INTO password_reset_token (user_id, token, expires_at, created_at)
 		VALUES ($1, $2, $3, NOW())

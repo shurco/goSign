@@ -160,7 +160,7 @@ func TestCreateUser_ConcurrentFirst(t *testing.T) {
 	}
 }
 
-// expires_at has no time zone, so a local time would shift the expiry by the UTC offset.
+// A local time must not shift the expiry by the UTC offset.
 func TestTokensValidOutsideUTC(t *testing.T) {
 	q, _ := emptyUserQueries(t)
 	user := createTestUser(t, q, "first@example.com")

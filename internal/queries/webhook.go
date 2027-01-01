@@ -238,7 +238,7 @@ func (q *WebhookQueries) MarkFailed(ctx context.Context, orgID, webhookID string
 func (q *WebhookQueries) DisableGone(ctx context.Context, orgID, webhookID string, since time.Time) error {
 	_, err := q.db.Exec(ctx, `
 		UPDATE webhook SET enabled = false, disabled_reason = 'gone'
-		WHERE id = $1 AND organization_id = $2 AND enabled AND updated_at < $3::timestamptz
+		WHERE id = $1 AND organization_id = $2 AND enabled AND updated_at < $3
 	`, webhookID, orgID, since)
 	return err
 }
@@ -246,11 +246,10 @@ func (q *WebhookQueries) DisableGone(ctx context.Context, orgID, webhookID strin
 // DisableFailing switches off a webhook that nothing has reached since the time, and tells whether it
 // did. A webhook that a person has changed since then keeps its chance.
 func (q *WebhookQueries) DisableFailing(ctx context.Context, orgID, webhookID string, since time.Time) (bool, error) {
-	// The casts: the columns have no time zone, and PostgreSQL converts them with the one that wrote them.
 	tag, err := q.db.Exec(ctx, `
 		UPDATE webhook SET enabled = false, disabled_reason = 'failing'
 		WHERE id = $1 AND organization_id = $2 AND enabled
-		  AND (last_triggered_at IS NULL OR last_triggered_at < $3::timestamptz) AND updated_at < $3::timestamptz
+		  AND (last_triggered_at IS NULL OR last_triggered_at < $3) AND updated_at < $3
 	`, webhookID, orgID, since)
 	return tag.RowsAffected() == 1, err
 }
