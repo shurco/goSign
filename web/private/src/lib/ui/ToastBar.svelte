@@ -29,6 +29,7 @@
   class="toasts"
   role="group"
   aria-live="polite"
+  bind:clientHeight={bar.height}
   onpointerenter={() => hold("pointer", true)}
   onpointerleave={() => hold("pointer", false)}
   onfocusin={() => hold("focus", true)}

@@ -108,6 +108,15 @@
   .head p {
     flex: 1 1 300px;
   }
+  /* The cross stays beside the headline, the buttons go under both */
+  @media (max-width: 479.98px) {
+    .head p {
+      flex-basis: calc(100% - 56px);
+    }
+    .head :global(.button) {
+      order: 1;
+    }
+  }
   .close {
     display: grid;
     flex: none;
