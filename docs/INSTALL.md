@@ -29,15 +29,17 @@ Keep a copy of `GOSIGN_SECRET_KEY` somewhere safe, apart from the database backu
 
 ## 3. Build and start
 
-No release has been published yet, so build the image on the machine. `GOSIGN_VERSION` is the tag that the image gets.
+No release has been published yet, so build the image on the machine. `GOSIGN_VERSION` is the tag that the image gets, and `GIT_COMMIT` lets `gosign version` say which code it was built from.
 
 ```bash
-docker compose build
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build
 docker compose up -d --wait
 curl -sS --fail http://localhost:8088/health
 ```
 
 The database is filled before the server starts: the `migrate` service applies the migrations that are built into the image, and exits.
+
+goSign takes port 8088. For another one, give that address to `scripts/setup` and add `GOSIGN_LISTEN` to `.env`, for example `GOSIGN_LISTEN=127.0.0.1:9000` for `http://localhost:9000`.
 
 ## 4. Sign a document
 
@@ -89,4 +91,4 @@ Run them in the folder of goSign.
 | `docker compose up -d --scale worker=3` | More workers |
 | `docker compose stop`, `docker compose start` | Stop goSign and start it again |
 
-To update or to back up goSign, see [Upgrading](../README.md#upgrading).
+To back up goSign and to restore it, see [BACKUP.md](BACKUP.md). To update it, see [UPGRADE.md](UPGRADE.md).

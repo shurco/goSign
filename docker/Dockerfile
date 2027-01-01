@@ -21,7 +21,7 @@ ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
 ARG GIT_COMMIT=unknown
-ARG BUILD_DATE=unknown
+ARG BUILD_DATE
 
 WORKDIR /src
 
@@ -40,7 +40,7 @@ COPY --from=web /app/web/private/dist ./internal/web/dist
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
-    -ldflags="-s -w -X main.version=$VERSION -X main.gitCommit=$GIT_COMMIT -X main.buildDate=$BUILD_DATE" \
+    -ldflags="-s -w -X main.version=$VERSION -X main.gitCommit=$GIT_COMMIT -X main.buildDate=${BUILD_DATE:-$(date -u +%F)}" \
     -o /out/gosign ./cmd/server
 
 ### Runtime stage

@@ -48,7 +48,7 @@ The [roadmap](#roadmap) lists what is planned.
 git clone https://github.com/shurco/gosign.git
 cd gosign
 ./scripts/setup           # asks for the address and writes .env with new secrets
-docker compose build      # no release has been published yet
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build  # no release has been published yet
 docker compose up -d
 ```
 
