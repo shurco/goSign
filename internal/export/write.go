@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 
@@ -20,6 +19,7 @@ import (
 	"github.com/shurco/gosign/internal/jobs"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/gosign/pkg/utils"
 )
 
 //go:embed README.txt
@@ -129,7 +129,7 @@ func (s *Service) document(ctx context.Context, a *archive, orgID string, d quer
 		strings.Join(signers, "; "), folder, pdf, sum,
 	}
 	for i := range line {
-		line[i] = cell(line[i])
+		line[i] = utils.SpreadsheetCell(line[i])
 	}
 	return line, nil
 }
@@ -140,13 +140,6 @@ func moment(at *time.Time) string {
 	}
 	return at.UTC().Format(time.RFC3339)
 }
-
-// formula finds where a spreadsheet can take a text for a formula: at the start of a cell, and after a
-// semicolon or a tab, which Excel splits at in many languages although the file has commas.
-var formula = regexp.MustCompile(`(^|[;\t\r\n])([=+\-@\t\r])`)
-
-// cell keeps a spreadsheet from running a text of a person as a formula. A signer chooses their own name.
-func cell(text string) string { return formula.ReplaceAllString(text, "${1}'${2}") }
 
 // templates writes the form of every template with its pages.
 func (s *Service) templates(ctx context.Context, a *archive, orgID string) error {
