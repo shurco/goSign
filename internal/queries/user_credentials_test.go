@@ -9,22 +9,27 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The password was compared before somebody else has changed it, so the answer is too old to act on.
-func TestChangesOfStaleSession(t *testing.T) {
-	q, _ := emptyUserQueries(t)
+// A session that a change of the password has ended cannot change anything, even with a request that
+// was let in before.
+func TestChangesOfEndedSession(t *testing.T) {
+	q, pool := emptyUserQueries(t)
 	user := createTestUser(t, q, "first@example.com")
+	mine, _ := openSession(t, pool, user.ID)
+	other, _ := openSession(t, pool, user.ID)
 
-	version, err := q.UpdatePassword(t.Context(), user.ID, "second", user.SessionVersion)
-	if err != nil || version != user.SessionVersion+1 {
-		t.Fatalf("update password: version = %d, %v, want %d", version, err, user.SessionVersion+1)
+	if err := q.UpdatePassword(t.Context(), user.ID, mine, "second"); err != nil {
+		t.Fatalf("update password: %v", err)
 	}
 
-	for name, change := range map[string]func() (int, error){
-		"password":    func() (int, error) { return q.UpdatePassword(t.Context(), user.ID, "third", user.SessionVersion) },
-		"2FA enable":  func() (int, error) { return q.Enable2FA(t.Context(), user.ID, "secret", user.SessionVersion) },
-		"2FA disable": func() (int, error) { return q.Disable2FA(t.Context(), user.ID, user.SessionVersion) },
+	for name, change := range map[string]func() error{
+		"password":    func() error { return q.UpdatePassword(t.Context(), user.ID, other, "third") },
+		"2FA enable":  func() error { return q.Enable2FA(t.Context(), user.ID, other, "secret") },
+		"2FA disable": func() error { return q.Disable2FA(t.Context(), user.ID, other) },
+		"email": func() error {
+			return q.RequestEmailChange(t.Context(), user.ID, other, "new@example.com", func(Querier, string) error { return nil })
+		},
 	} {
-		if _, err := change(); !errors.Is(err, pgx.ErrNoRows) {
+		if err := change(); !errors.Is(err, pgx.ErrNoRows) {
 			t.Errorf("%s: err = %v, want pgx.ErrNoRows", name, err)
 		}
 	}
@@ -33,21 +38,21 @@ func TestChangesOfStaleSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get user: %v", err)
 	}
-	if got.Password != "second" || got.OTPEnabled || got.SessionVersion != version {
-		t.Errorf("password = %q, 2FA = %t, version = %d, want second, false, %d", got.Password, got.OTPEnabled, got.SessionVersion, version)
+	if got.Password != "second" || got.OTPEnabled {
+		t.Errorf("password = %q, 2FA = %t, want second, false", got.Password, got.OTPEnabled)
+	}
+	if err := q.Enable2FA(t.Context(), user.ID, mine, "secret"); err != nil {
+		t.Errorf("the session of the change: %v", err)
 	}
 }
 
 // Both change the user and use up the reset links, so they must lock the rows in the same order.
 func TestUpdateAndResetPassword_Parallel(t *testing.T) {
-	q, _ := emptyUserQueries(t)
+	q, pool := emptyUserQueries(t)
 	user := createTestUser(t, q, "first@example.com")
 
 	for range 30 {
-		current, err := q.GetUserByID(t.Context(), user.ID)
-		if err != nil {
-			t.Fatalf("get user: %v", err)
-		}
+		current, _ := openSession(t, pool, user.ID)
 		link, err := q.CreatePasswordResetToken(t.Context(), user.ID, time.Hour)
 		if err != nil {
 			t.Fatalf("create reset token: %v", err)
@@ -55,7 +60,7 @@ func TestUpdateAndResetPassword_Parallel(t *testing.T) {
 
 		var updateErr, resetErr error
 		var wg sync.WaitGroup
-		wg.Go(func() { _, updateErr = q.UpdatePassword(t.Context(), user.ID, "own", current.SessionVersion) })
+		wg.Go(func() { updateErr = q.UpdatePassword(t.Context(), user.ID, current, "own") })
 		wg.Go(func() { _, resetErr = q.ResetPassword(t.Context(), link, "reset") })
 		wg.Wait()
 

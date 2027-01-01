@@ -12,6 +12,7 @@
   import { ApiError, apiPost } from "@/services/api";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
+  import { startSession } from "@/utils/auth";
   import { openInvitation, pageAfterSignIn } from "@/utils/invitation";
 
   /** "sent" and "unverified" tell that the address waits for its link */
@@ -54,10 +55,7 @@
       }
 
       if (data?.access_token) {
-        localStorage.setItem("access_token", data.access_token);
-      }
-      if (data?.refresh_token) {
-        localStorage.setItem("refresh_token", data.refresh_token);
+        startSession(data.access_token);
       }
 
       await goto(pageAfterSignIn(page.url.searchParams.get("redirect")));

@@ -65,11 +65,16 @@ func TestUserHomeOrganization(t *testing.T) {
 	user := testutil.User2
 	acme := newOrganization(t, pool, testutil.User1.ID, user.ID)
 
+	sessions := SessionQueries{pool}
 	assertHome := func(step, want string) {
 		t.Helper()
-		got, _, err := q.ResolveSession(t.Context(), user.ID, "")
+		record, err := q.GetUserByID(t.Context(), user.ID)
 		if err != nil {
-			t.Fatalf("%s: resolve session: %v", step, err)
+			t.Fatalf("%s: get user: %v", step, err)
+		}
+		got, err := sessions.CreateSession(t.Context(), NewSession{ID: uuid.NewString(), User: record, Method: "password", RefreshToken: "t", TTL: time.Hour})
+		if err != nil {
+			t.Fatalf("%s: create session: %v", step, err)
 		}
 		if got != want {
 			t.Errorf("%s: organization = %s, want %s", step, got, want)

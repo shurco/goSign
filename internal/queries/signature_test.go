@@ -26,7 +26,7 @@ var noOrganization = map[string][]string{
 	},
 	"a user belongs to no organization": {
 		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
-		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.UpdateLoginInfo", "UserQueries.HasSignedInFrom",
+		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.HasSignedInFrom",
 		"UserQueries.CreateOrUpdateOAuthAccount", "UserQueries.GetUserByOAuthProvider",
 		"UserQueries.MarkEmailAsVerified", "UserQueries.CreateEmailVerificationToken",
 		"UserQueries.ValidateEmailVerificationToken", "UserQueries.MarkEmailVerificationTokenAsUsed",
@@ -35,8 +35,9 @@ var noOrganization = map[string][]string{
 		"UserQueries.RequestEmailChange", "UserQueries.RenewEmailChangeToken", "UserQueries.UndoEmailChangeToken", "UserQueries.ChangeEmail",
 		"UserQueries.GetOTPSecret", "UserQueries.Enable2FA", "UserQueries.Disable2FA",
 	},
-	"finds the organization of a user": {
-		"UserQueries.ResolveSession",
+	"a session belongs to a user, who belongs to no organization": {
+		"SessionQueries.CreateSession", "SessionQueries.RotateSession", "SessionQueries.SessionOfUsedToken",
+		"SessionQueries.RevokeSession", "SessionQueries.ListSessions", "SessionQueries.DeleteEndedSessions",
 	},
 	"makes the organization":                     {"OrganizationQueries.CreateOrganization"},
 	"the hash of the key gives the organization": {"APIKeyRepository.GetByKeyHash"},

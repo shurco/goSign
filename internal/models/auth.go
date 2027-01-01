@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 // SignIn represents user login request
 type SignIn struct {
 	Email    string `json:"email" validate:"required,email"`
@@ -73,4 +75,16 @@ type OAuthCallback struct {
 	Provider string `json:"provider" validate:"required,oneof=google github"`
 	Code     string `json:"code" validate:"required"`
 	State    string `json:"state" validate:"required"`
+}
+
+// Session is one sign-in of the own account, as the list of sessions shows it.
+type Session struct {
+	ID         string    `json:"id"`
+	UserAgent  string    `json:"user_agent"`
+	IP         string    `json:"ip"`
+	Method     string    `json:"method"` // "password" or "oidc"
+	CreatedAt  time.Time `json:"created_at"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	Current    bool      `json:"current"` // the one that asks
 }

@@ -17,7 +17,6 @@ import (
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/storage/redis"
@@ -32,8 +31,8 @@ func twoFactorSetupKey(userID string) string {
 	return "2fa_setup:" + userID
 }
 
-// Enable2FA creates a secret for the authenticated user. 2FA starts to work, and the sessions
-// change, only when Verify2FA gets the first code.
+// Enable2FA creates a secret for the authenticated user. 2FA starts to work, and the other sessions
+// end, only when Verify2FA gets the first code.
 func Enable2FA(c fiber.Ctx) error {
 	request := &models.Enable2FA{}
 	if err := webutil.BindJSON(c, request); err != nil {
@@ -80,15 +79,16 @@ func Enable2FA(c fiber.Ctx) error {
 	})
 }
 
-// Verify2FA turns 2FA on with the first code for the secret from Enable2FA. It ends all sessions
-// of the user, which were opened without a code; the caller goes on with the returned token pair.
+// Verify2FA turns 2FA on with the first code for the secret from Enable2FA. It ends the other
+// sessions of the user, which were opened without a code.
 func Verify2FA(c fiber.Ctx) error {
 	request := &models.Verify2FA{}
 	if err := webutil.BindJSON(c, request); err != nil {
 		return err
 	}
 
-	userID := authz.From(c).UserID
+	principal := authz.From(c)
+	userID := principal.UserID
 	setupKey := twoFactorSetupKey(userID)
 	secret, err := redis.Conn.Get(setupKey).Result()
 	if errors.Is(err, goredis.Nil) {
@@ -101,8 +101,7 @@ func Verify2FA(c fiber.Ctx) error {
 		return errInvalid2FACode
 	}
 
-	sessionVersion, err := queries.DB.Enable2FA(c.Context(), userID, secret, middleware.SessionVersion(c))
-	if err != nil {
+	if err := queries.DB.Enable2FA(c.Context(), userID, principal.SessionID, secret); err != nil {
 		return changeFailed(err)
 	}
 	if _, err := redis.Conn.Delete(c.Context(), setupKey); err != nil {
@@ -111,11 +110,10 @@ func Verify2FA(c fiber.Ctx) error {
 
 	logging.Log.Info().Str("user_id", userID).Msg("2FA enabled successfully")
 
-	return respondWithNewSession(c, "2FA enabled successfully", sessionVersion)
+	return webutil.Response(c, fiber.StatusOK, "2FA enabled successfully", nil)
 }
 
-// Disable2FA disables 2FA for authenticated user. It ends all sessions of the user; the caller
-// goes on with the returned token pair.
+// Disable2FA disables 2FA for authenticated user. It ends the other sessions of the user.
 func Disable2FA(c fiber.Ctx) error {
 	request := &models.Disable2FA{}
 	if err := webutil.BindJSON(c, request); err != nil {
@@ -137,14 +135,13 @@ func Disable2FA(c fiber.Ctx) error {
 		return errInvalid2FACode
 	}
 
-	sessionVersion, err := queries.DB.Disable2FA(c.Context(), user.ID, user.SessionVersion)
-	if err != nil {
+	if err := queries.DB.Disable2FA(c.Context(), user.ID, authz.From(c).SessionID); err != nil {
 		return changeFailed(err)
 	}
 
 	logging.Log.Info().Str("user_id", user.ID).Msg("2FA disabled successfully")
 
-	return respondWithNewSession(c, "2FA disabled successfully", sessionVersion)
+	return webutil.Response(c, fiber.StatusOK, "2FA disabled successfully", nil)
 }
 
 // changeFailed tells a session that has ended meanwhile from other errors.
@@ -153,14 +150,4 @@ func changeFailed(err error) error {
 		return middleware.ErrSessionEnded
 	}
 	return err
-}
-
-// respondWithNewSession answers with a token pair in the organization of the request.
-func respondWithNewSession(c fiber.Ctx, message string, sessionVersion int) error {
-	principal := authz.From(c)
-	access, refresh, err := services.IssueAuthTokens(c.Context(), principal.UserID, principal.OrgID, sessionVersion)
-	if err != nil {
-		return err
-	}
-	return respondWithTokens(c, message, access, refresh)
 }

@@ -15,7 +15,6 @@ import (
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
@@ -88,10 +87,9 @@ func (h *UserHandler) respondWithProfile(c fiber.Ctx, message string) error {
 	return webutil.Response(c, fiber.StatusOK, message, profile)
 }
 
-// ChangePassword sets a new password. It ends all sessions of the user; the caller goes on
-// with the returned token pair, in the same organization.
+// ChangePassword sets a new password. It ends the other sessions of the user.
 // @Summary Change the own password
-// @Description Set a new password, end all sessions and get new tokens
+// @Description Set a new password and end all other sessions. The current one stays
 // @Tags users
 // @Accept json
 // @Produce json
@@ -117,7 +115,7 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	sessionVersion, err := h.userQueries.UpdatePassword(c.Context(), user.ID, hashedPassword, user.SessionVersion)
+	err = h.userQueries.UpdatePassword(c.Context(), user.ID, principal.SessionID, hashedPassword)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return middleware.ErrSessionEnded
 	}
@@ -125,18 +123,9 @@ func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
 		return err
 	}
 
-	accessToken, refreshToken, err := services.IssueAuthTokens(c.Context(), user.ID, principal.OrgID, sessionVersion)
-	if err != nil {
-		return err
-	}
-
 	log.Info().Str("user_id", user.ID).Msg("Password changed")
 
-	return webutil.Response(c, fiber.StatusOK, "Password changed", map[string]string{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"token_type":    "Bearer",
-	})
+	return webutil.Response(c, fiber.StatusOK, "Password changed", nil)
 }
 
 // userWithPassword returns the user of the request if the password is theirs. Who has signed up with
@@ -201,7 +190,7 @@ func (h *UserHandler) RequestEmailChange(c fiber.Ctx) error {
 	}
 
 	// The job looks whether the address is free, so that neither the answer nor its time tells it.
-	err = h.userQueries.RequestEmailChange(ctx, user.ID, req.NewEmail, user.SessionVersion, func(tx queries.Querier, requestID string) error {
+	err = h.userQueries.RequestEmailChange(ctx, user.ID, authz.From(c).SessionID, req.NewEmail, func(tx queries.Querier, requestID string) error {
 		return jobs.Enqueue(ctx, tx, jobs.KindChangeEmail, jobs.ChangeEmail{RequestID: requestID}, time.Time{})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -219,4 +208,7 @@ func (h *UserHandler) RegisterRoutes(router fiber.Router) {
 	router.Patch("/me", authz.Require(authz.ProfileManage), h.UpdateCurrentUser)
 	router.Post("/me/email", authz.Require(authz.ProfileManage), h.RequestEmailChange)
 	router.Post("/me/password", authz.Require(authz.ProfileManage), h.ChangePassword)
+	router.Get("/me/sessions", authz.Require(authz.ProfileManage), h.ListSessions)
+	router.Delete("/me/sessions", authz.Require(authz.ProfileManage), h.RevokeOtherSessions)
+	router.Delete("/me/sessions/:session_id", authz.Require(authz.ProfileManage), h.RevokeSession)
 }

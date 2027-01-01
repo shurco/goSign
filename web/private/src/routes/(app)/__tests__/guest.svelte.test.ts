@@ -44,17 +44,17 @@ it("shows a guest a bar without the sections of the cabinet", async () => {
 });
 
 it("shows the cabinet to who is signed in", async () => {
-  localStorage.setItem("access_token", "t");
+  localStorage.setItem("gosign_session", "u1 o1");
   await open();
 
   expect(document.querySelector('a[href="/documents"]')).not.toBeNull();
 });
 
 it("turns into the guest bar when the session ends", async () => {
-  localStorage.setItem("access_token", "t");
+  localStorage.setItem("gosign_session", "u1 o1");
   await open();
 
-  localStorage.removeItem("access_token");
+  localStorage.removeItem("gosign_session");
   window.dispatchEvent(new CustomEvent("gosign:clear-admin-cache"));
   flushSync();
 

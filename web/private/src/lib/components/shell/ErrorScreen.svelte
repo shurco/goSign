@@ -8,12 +8,13 @@
   import { getLocale, t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import InkLine from "@/ui/InkLine.svelte";
+  import { signedIn } from "@/utils/auth";
   import Shell from "./Shell.svelte";
 
   let { status }: { status: number } = $props();
 
   const currentUser = useCurrentUser();
-  const signedIn = localStorage.getItem("access_token") !== null;
+  const hasSession = signedIn();
   const notFound = $derived(status === 404);
 
   // When it happened, for the administrator to find it in the logs
@@ -33,7 +34,7 @@
     if (!notFound) {
       return t("shell.error.failedText", { time });
     }
-    if (!signedIn) {
+    if (!hasSession) {
       return t("shell.error.brokenLink");
     }
     const organization = currentUser.organization?.name;
@@ -77,10 +78,10 @@
         <div class="buttons">
           {#if !notFound}
             <Button onclick={() => window.location.reload()}>{t("shell.error.retry")}</Button>
-            {#if signedIn}
+            {#if hasSession}
               <Button kind="small" href="/documents">{t("shell.error.toDocuments")}</Button>
             {/if}
-          {:else if signedIn}
+          {:else if hasSession}
             <Button href="/documents">{t("shell.error.toDocuments")}</Button>
             <Button kind="small" href="/organizations">{t("shell.error.switchOrganization")}</Button>
           {:else}
@@ -92,7 +93,7 @@
   </div>
 {/snippet}
 
-{#if signedIn}
+{#if hasSession}
   <Shell>{@render screen()}</Shell>
 {:else}
   <div class="ui visitor">

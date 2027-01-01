@@ -55,9 +55,10 @@ func APIRoutes(c *fiber.App, handlers *APIHandlers) {
 
 	// Basic authentication. SignIn has more limits, for wrong passwords.
 	auth.Post("/signup", perClient("signup", 20, time.Minute), public.SignUp)
-	auth.Post("/signin", perClient("signin", 20, time.Minute), public.SignIn)
-	auth.Post("/refresh", middleware.RateLimit("refresh", 20, time.Minute, middleware.RefreshKey), public.RefreshToken)
-	auth.Post("/signout", public.SignOut) // the refresh token in the body is the proof
+	// The routes that set or read the cookie of the session refuse the pages of other sites.
+	auth.Post("/signin", middleware.SameOrigin, perClient("signin", 20, time.Minute), public.SignIn)
+	auth.Post("/refresh", middleware.SameOrigin, middleware.RateLimit("refresh", 20, time.Minute, middleware.RefreshKey), public.RefreshToken)
+	auth.Post("/signout", middleware.SameOrigin, public.SignOut) // the refresh token in the cookie is the proof
 
 	// Links from emails: the token in the body is the proof
 	links := perClient("link", 20, time.Minute)

@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe("sign-in", () => {
-  const pair = { access_token: "a", refresh_token: "r" };
+  const pair = { access_token: "a" };
 
   it("goes back to the invitation, also after the code of two-factor sign-in", async () => {
     page = mount(SignIn, { target: document.body });

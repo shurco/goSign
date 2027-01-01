@@ -25,7 +25,7 @@ func useDB(t *testing.T, pool *pgxpool.Pool) {
 	t.Cleanup(func() { queries.DB = prev })
 }
 
-// Switching gives out a new refresh token, so a stolen access token must not outlive a password reset there.
+// Switching gives out a new access token, so a token of a closed session must not get one.
 func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	testutil.UseRedis(t)
@@ -37,7 +37,7 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	if err := orgQ.CreateOrganization(t.Context(), org, admin.ID); err != nil {
 		t.Fatalf("create organization: %v", err)
 	}
-	token, _, err := middleware.NewToken(middleware.TokenAccess, admin.ID, admin.OrganizationID, 1)
+	token, _, err := middleware.NewToken(middleware.TokenAccess, admin.ID, admin.OrganizationID, admin.ID) // the session of the test database
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}
@@ -60,7 +60,7 @@ func TestOrganizationSwitch_EndedSession(t *testing.T) {
 	}
 
 	assertStatus(http.StatusOK)
-	if _, err := pool.Exec(t.Context(), `UPDATE "user" SET session_version = session_version + 1 WHERE id = $1`, admin.ID); err != nil {
+	if _, err := pool.Exec(t.Context(), `UPDATE session SET revoked_at = now() WHERE user_id = $1`, admin.ID); err != nil {
 		t.Fatalf("end sessions: %v", err)
 	}
 	assertStatus(http.StatusUnauthorized)

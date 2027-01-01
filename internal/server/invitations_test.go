@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -49,7 +48,7 @@ func (a accessApp) invite(t *testing.T, m *mailbox.Mailbox, sender auth, email, 
 
 func (a accessApp) accept(t *testing.T, s session, token string) answer {
 	t.Helper()
-	return a.send(t, s.auth(), http.MethodPost, acceptPath, fmt.Sprintf(`{"token":%q,"refresh_token":%q}`, token, s.Refresh))
+	return a.send(t, s.auth(), http.MethodPost, acceptPath, fmt.Sprintf(`{"token":%q}`, token))
 }
 
 func (a accessApp) signUp(t *testing.T, email, invitation string) answer {
@@ -113,12 +112,12 @@ func TestInvite_AcceptExistingUser(t *testing.T) {
 
 	s := app.signIn(t, testutil.User2.Email, user2Password)
 	got := app.accept(t, s, token)
-	joined := sessionFrom(t, got)
+	joined := s.with(t, got)
 	assertOrganization(t, joined, org)
 	assertData(t, "accept", got, "organization_id", org)
 	assertData(t, "accept", got, "already_member", false)
-	app.assertAlive(t, "new pair", joined)
-	assertAnswer(t, "old refresh token", app.refresh(t, s.Refresh), http.StatusUnauthorized, "token_invalid")
+	app.assertAlive(t, "new access token", joined)
+	assertOrganization(t, sessionFrom(t, app.refresh(t, s.Refresh)), org) // the session has moved
 	assertOrganization(t, app.signIn(t, testutil.User2.Email, user2Password), org)
 	if role := app.role(t, org, testutil.User2.Email); role != "viewer" {
 		t.Errorf("role = %q, want viewer", role)
@@ -307,10 +306,10 @@ func TestInvite_ChangedDuringAccept(t *testing.T) {
 // error would send them to a retry that cannot work.
 func TestInvite_AcceptWithoutSession(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
-	stub := testutil.UseRedis(t)
 	token := app.invite(t, mail, owner, testutil.User2.Email, "member")
 	s := issue(t, "")
-	stub.FailSet(errors.New("redis is down"))
+	app.exec(t, `CREATE FUNCTION refuse_switch() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''no switch''; END'`)
+	app.exec(t, `CREATE TRIGGER refuse_switch BEFORE UPDATE OF organization_id ON session FOR EACH ROW EXECUTE FUNCTION refuse_switch()`)
 
 	got := app.accept(t, s, token)
 	assertData(t, "accept", got, "organization_id", org)
@@ -318,8 +317,8 @@ func TestInvite_AcceptWithoutSession(t *testing.T) {
 	if role := app.role(t, org, testutil.User2.Email); role != "member" {
 		t.Errorf("role = %q, want member", role)
 	}
-	stub.FailSet(nil)
-	app.assertAlive(t, "the old pair", sessionFrom(t, app.refresh(t, s.Refresh)))
+	app.exec(t, `DROP TRIGGER refuse_switch ON session`)
+	app.assertAlive(t, "the session as it was", s)
 	assertOrganization(t, app.signIn(t, testutil.User2.Email, user2Password), org)
 }
 

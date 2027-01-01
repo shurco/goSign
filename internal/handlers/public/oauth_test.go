@@ -4,7 +4,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -71,17 +70,18 @@ func TestOAuthCallback_SignInTwice(t *testing.T) {
 					if err != nil || resp.StatusCode != http.StatusTemporaryRedirect {
 						t.Fatalf("%s: %d %s, want a redirect to the web app", address, resp.StatusCode, body)
 					}
-					// A server would log the query, but it never sees the fragment.
-					tokens, err := url.ParseQuery(location.Fragment)
-					if err != nil || location.Path != "/auth/callback" || location.RawQuery != "" {
-						t.Fatalf("%s: %s, %v, want the tokens in the fragment only", address, location, err)
+					if location.Path != "/auth/callback" || location.RawQuery != "" || location.Fragment != "" {
+						t.Fatalf("%s: %s, want the web app without a token", address, location)
 					}
-					if _, err := middleware.ParseToken(tokens.Get("refresh_token"), middleware.TokenRefresh); err != nil {
-						t.Errorf("%s: refresh token: %v", address, err)
+					var refresh string
+					for _, cookie := range resp.Cookies() {
+						if cookie.Name == middleware.RefreshCookie && cookie.HttpOnly {
+							refresh = cookie.Value
+						}
 					}
-					claims, err := middleware.ParseToken(tokens.Get("access_token"), middleware.TokenAccess)
+					claims, err := middleware.ParseToken(refresh, middleware.TokenRefresh)
 					if err != nil {
-						t.Fatalf("%s: access token: %v", address, err)
+						t.Fatalf("%s: refresh token of the cookie: %v", address, err)
 					}
 					if user, err := queries.DB.GetUserByID(t.Context(), claims.Subject); err != nil || user.Email != email {
 						t.Errorf("%s: signed in as %+v, %v, want %s", address, user, err, email)

@@ -45,6 +45,17 @@ The optional field `invitation_token` is the token from the link of an [invitati
 | `invitation_email_mismatch` | The invitation is for another address and stays open |
 | `invitation_invalid` | The invitation is unknown, expired, revoked or already used |
 
+### Sessions
+
+A sign-in opens a session. It has two tokens:
+
+- The access token is in the answer. It goes into `Authorization: Bearer` and lives 15 minutes.
+- The refresh token is in the cookie `gosign_refresh`, which renews the access token. No answer has it, so a script on a page cannot read it.
+
+The cookie is `HttpOnly`, `SameSite=Strict` and has the path `/v1`. With `https` in `GOSIGN_APP_URL` it is also `Secure`. A program keeps it in a cookie jar, as the [example](#renew-and-sign-out-with-curl) below does.
+
+A session ends after 7 days without a renewal, and 30 days after the sign-in however often it was renewed. The database keeps a hash of the refresh token.
+
 ### Getting a Token
 
 ```http
@@ -58,12 +69,14 @@ Content-Type: application/json
 ```
 
 **Response:**
+```http
+Set-Cookie: gosign_refresh=eyJhbGc...; path=/v1; HttpOnly; SameSite=Strict
+```
 ```json
 {
   "success": true,
   "data": {
     "access_token": "eyJhbGc...",
-    "refresh_token": "eyJhbGc...",
     "token_type": "Bearer"
   }
 }
@@ -73,24 +86,14 @@ Content-Type: application/json
 
 ```http
 POST /v1/auth/refresh
-Content-Type: application/json
-
-{
-  "refresh_token": "eyJhbGc..."
-}
+Cookie: gosign_refresh=eyJhbGc...
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "access_token": "eyJhbGc...",
-    "refresh_token": "eyJhbGc...",
-    "token_type": "Bearer"
-  }
-}
-```
+The answer has a new access token, as after a sign-in, and a new refresh token in the cookie. A refresh token renews the session once.
+
+Several tabs of a browser share the cookie and may send the same token at once. For 30 seconds after a renewal, the token before the current one still gets an access token, without a new cookie. Later, that token or any older one means that somebody has a copy of it: the session ends and the answer is 401 `token_invalid`.
+
+`/v1/auth/signin`, `/refresh` and `/signout` answer 403 to a browser on a page of another site. They accept the `Origin` of the server itself, of `GOSIGN_APP_URL` and of `GOSIGN_CORS_ALLOWED_ORIGINS`. A program sends no `Origin`.
 
 ### Using a Token
 
@@ -99,37 +102,39 @@ Authorization: Bearer <jwt_token>
 ```
 
 ### Characteristics
-- **Access Token Lifetime**: 15 minutes
-- **Refresh Token Lifetime**: 7 days
-- **Token Refresh**: Automatic refresh via `/v1/auth/refresh` endpoint
-- **Single use**: a refresh token works once. Of parallel requests with the same token one gets the new pair, the others 401
 - **Signature**: HS256
 
 | Claim | Value |
 | --- | --- |
 | `typ` | `access` or `refresh`. One is not accepted in place of the other |
 | `sub` | User id |
-| `org` | Id of the organization the token works in |
-| `sv` | Session version. The token works while the user has the same one |
+| `org` | Id of the organization the access token works in |
+| `sid` | Id of the session. The token works while the session does |
 | `jti` | Random id of the token |
 
-Tokens issued before these claims existed are refused, so everybody signs in once after the update.
+Refresh tokens from before sessions are refused, so everybody signs in once after the update.
+
+### List and Close Sessions
+
+```http
+GET /v1/users/me/sessions
+Authorization: Bearer <jwt_token>
+```
+
+Each item has `id`, `user_agent`, `ip`, `method` (`password` or `oidc`), `created_at`, `last_seen_at` (the last renewal), `expires_at` and `current`. The last used comes first, and it answers like every [list](#lists). API keys are not sessions.
+
+`DELETE /v1/users/me/sessions/{id}` closes one session, also the current one. `DELETE /v1/users/me/sessions` closes all but the current one. A closed session stops at its next request.
 
 ### Organization Context
-Every token works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns tokens for the personal one.
+Every session works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns a token for the personal one.
 
 To work in another organization, any member can switch to it:
 ```http
 POST /v1/organizations/{organization_id}/switch
 Authorization: Bearer <jwt_token>
-Content-Type: application/json
-
-{
-  "refresh_token": "eyJhbGc..."
-}
 ```
 
-The answer has a new pair of tokens for that organization, and the refresh token from the body stops working. The next sign-in opens the same organization. `GET /v1/organizations` lists the organizations of the user, `GET /v1/users/me` shows the current one.
+The answer has an access token for that organization, and the session stays there after a refresh. The next sign-in opens the same organization. `GET /v1/organizations` lists the organizations of the user, `GET /v1/users/me` shows the current one.
 
 A deleted organization is closed for its members and API keys at the next request, and its webhooks stop. Signers can still open their links, sign and download the finished PDF.
 
@@ -192,12 +197,11 @@ Authorization: Bearer <jwt_token>
 Content-Type: application/json
 
 {
-  "token": "token-from-the-link",
-  "refresh_token": "eyJhbGc..."
+  "token": "token-from-the-link"
 }
 ```
 
-The answer has a pair of tokens for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. If the answer has no tokens, the person is a member too, but the server could not make a session: they have to sign in again. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
+The answer has an access token for the new organization, like the switch above, with `organization_id` and `already_member`. A person who was already a member keeps the role. If the answer has no token, the person is a member too, but the server could not move the session: they have to sign in again. The errors are 403 `invitation_email_mismatch` and 404 `invitation_invalid`.
 
 ## API Key Authentication
 
@@ -314,7 +318,7 @@ The part begins after the last item of the one before, so what is added to a lis
 | `POST /v1/auth/signin` | client | 20 a minute |
 | `POST /v1/auth/signup` | client | 20 a minute |
 | `GET /v1/auth/oauth/google` and `/github` | client | 20 a minute |
-| `POST /v1/auth/refresh` | user of the token, or client if the token is not valid | 20 a minute |
+| `POST /v1/auth/refresh` | user of the token in the cookie, or client if the token is not valid | 20 a minute |
 | `POST /v1/auth/verify-email`, `/change-email` and `/password/reset`, together | client | 20 a minute |
 | `POST /v1/auth/password/forgot` | client | 30 in an hour |
 | `POST /v1/auth/password/forgot` | email address | 5 in an hour |
@@ -373,8 +377,8 @@ curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
 ### JWT Tokens
 1. **HTTPS only** - never transmit over unencrypted connections
 2. **Short-lived** - current lifetime is 15 minutes
-3. **Secure storage** - use httpOnly cookies in production
-4. **Refresh strategy** - rotate tokens via `POST /v1/auth/refresh`
+3. **Access token** - keep it in memory, not in the storage of a browser
+4. **Refresh token** - it stays in its `HttpOnly` cookie
 
 ## Technical Details
 
@@ -386,7 +390,7 @@ curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
 ### Rate Limiter
 - Counters are in Redis, shared by all server processes. A window starts with the first request
 - Keys start with `rate:`. An email address is in them only as an HMAC
-- While Redis is down, requests are not limited, and the server logs an error once a minute. Nobody can sign in at that time
+- While Redis is down, requests are not limited, and the server logs an error once a minute
 
 ### Authentication Flow
 
@@ -398,7 +402,7 @@ Request → Check X-API-Key header
                     └─ Not found → 401 Unauthorized
 ```
 
-The role and the session version are read on every request. If the user was removed from the organization of the token, or the session has ended, the answer is 401 with the code `session_revoked`. Refresh the token: a removed member gets one for the personal organization, an ended session gets 401 and has to sign in again.
+The role and the session are read on every request. If the user was removed from the organization of the token, or the session has ended, the answer is 401 with the code `session_revoked`. Refresh the token: a removed member gets one for the personal organization, an ended session gets 401 and has to sign in again.
 
 ### What ends a session
 
@@ -406,9 +410,11 @@ The role and the session version are read on every request. If the user was remo
 | --- | --- |
 | Password reset by the link from the email | All end. The user signs in with the new password |
 | Change of the email address, confirmed by the link | All end. The user signs in with the new address |
-| Change of the own password | All end. The answer has a new pair for the caller |
-| 2FA turned on (first right code) or off | All end. The answer has a new pair for the caller |
-| Sign-out | The refresh token sent in the body stops working. The access token works until it expires |
+| Change of the own password | The others end. The current one goes on |
+| 2FA turned on (first right code) or off | The others end. The current one goes on |
+| Sign-out, or closing it in the list | That one ends |
+| A used refresh token sent again after 30 seconds | That one ends |
+| 7 days without a renewal, or 30 days since the sign-in | That one ends |
 
 "End" means at once, for access and refresh tokens.
 
@@ -720,7 +726,7 @@ The server keeps the secret for 10 minutes. 2FA is not on until the next step. I
 
 ### Verify 2FA
 
-The first code from the authenticator app turns 2FA on. The answer has a new pair of tokens, the old ones no longer work:
+The first code from the authenticator app turns 2FA on. It closes the other sessions of the user:
 
 ```http
 POST /v1/auth/2fa/verify
@@ -745,7 +751,7 @@ Content-Type: application/json
 }
 ```
 
-The answer has a new pair of tokens here too.
+This closes the other sessions too.
 
 ## OAuth Authentication
 
@@ -763,7 +769,7 @@ GET /v1/auth/oauth/google
 GET /v1/auth/oauth/google/callback?code=<auth-code>&state=<state>
 ```
 
-The server redirects to `/auth/callback#access_token=...&refresh_token=...` in the web app. GitHub works the same way.
+The server sets the cookie of a session and redirects to `/auth/callback` in the web app. GitHub works the same way.
 
 ### GitHub OAuth
 
@@ -781,14 +787,24 @@ GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
 
 ```http
 POST /v1/auth/signout
-Content-Type: application/json
-
-{
-  "refresh_token": "eyJhbGc..."
-}
+Cookie: gosign_refresh=eyJhbGc...
 ```
 
-Revokes the refresh token. The body is required, an access token is not: it may have expired already. The access token stays valid until it expires, at most 15 minutes.
+Closes the session of the cookie and takes the cookie away. It needs no access token, which may have expired already. The access token of the session stops working at once. Without a cookie the answer is 200 and nothing happens.
+
+### Renew and Sign Out with curl
+
+CI runs this block with `GOSIGN`, `EMAIL` and `PASSWORD` of [API.md](API.md). `-c` writes the cookie to a file and `-b` sends it back.
+
+```bash
+curl -sS --fail-with-body -c cookies.txt "$GOSIGN/v1/auth/signin" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
+
+curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$GOSIGN/v1/auth/refresh"
+
+curl -sS --fail-with-body -b cookies.txt -c cookies.txt -X POST "$GOSIGN/v1/auth/signout"
+```
 
 ## Roadmap
 

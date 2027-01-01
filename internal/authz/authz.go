@@ -33,6 +33,7 @@ type Principal struct {
 	ServerAdmin bool
 	Kind        Kind
 	KeyID       string // of an API key, empty for a person
+	SessionID   string // of a person, empty for an API key
 }
 
 type principalKey struct{}

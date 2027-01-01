@@ -156,7 +156,7 @@ A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWE
 - the two-factor secrets of the users
 - the private keys that seal finished PDFs, and the password of the time service
 
-Passwords of users, API keys, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
+Passwords of users, API keys, the refresh tokens of sessions, and the tokens in the links for signing, email verification, password reset, a change of the email address and invitations to an organization are stored only as hashes. goSign calculates the token of a signing link from `GOSIGN_SECRET_KEY`, so whoever has this key and the database can make the links.
 
 The rest is not encrypted: names, addresses, what signers filled in and the waiting webhooks in the database, and the [files](#files-and-backups) on the disk or in S3. Whoever has a backup can read them. While a user turns two-factor authentication on, its secret also waits in Redis for up to 10 minutes without encryption.
 
@@ -448,6 +448,14 @@ These answers changed:
 
 An API key can create and send documents now. It can no longer manage API keys or members, change the organization, list, create or switch organizations, or use the favorites. Webhooks, API keys and branding are those of the organization the request works in. The header `X-Idempotency-Key` has no effect any more. To repeat `POST /v1/documents` or `POST /v1/templates` safely, send the header `Idempotency-Key`. For 24 hours the same key with the same body, sent by the same user or API key, returns the first answer and creates nothing. `POST /v1/documents` also takes an `id` that you choose. A document from `POST /v1/documents` can be signed for 30 days if the request has no `expires_at` and the organization has not set another time at `/settings/documents`. Send `null` for no deadline.
 
+### Sessions moved to the server
+
+This applies if your code is from before 1 January 2027. The session of a signed-in person is a record in the database now, and the browser keeps its refresh token in a cookie.
+
+- Everybody has to sign in again.
+- A program that signs in with a password gets no `refresh_token` in the answer any more. It keeps the cookie, see [Sessions](docs/API_AUTHENTICATION.md#sessions).
+- Sign-in works from the address in `GOSIGN_APP_URL`. Behind a proxy, check that it is the address that people open.
+
 ### Back to the version before
 
 An old version cannot work with the new database, so go back with the backup from the first block. Everything that happened after the upgrade is lost. The steps are for a backup of PostgreSQL 18.
@@ -691,9 +699,9 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | Method | Path | Description |
 | --- | --- | --- |
 | POST | `/v1/auth/signup` | Register |
-| POST | `/v1/auth/signin` | Sign in, returns an access and a refresh token |
-| POST | `/v1/auth/refresh` | Get a new pair of tokens |
-| POST | `/v1/auth/signout` | Revoke the refresh token |
+| POST | `/v1/auth/signin` | Sign in, returns an access token and sets the [cookie of the session](docs/API_AUTHENTICATION.md#sessions) |
+| POST | `/v1/auth/refresh` | Renew the session of the cookie |
+| POST | `/v1/auth/signout` | Close the session of the cookie |
 | POST | `/v1/auth/verify-email` | Confirm the email address with the token from the link |
 | POST | `/v1/auth/change-email` | Use the new email address, with the token from the link |
 | POST | `/v1/auth/password/forgot` | Send a password reset link |
@@ -701,7 +709,9 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | GET | `/v1/users/me` | Current user, current organization with the role in it, and whether the user is a server administrator |
 | PATCH | `/v1/users/me` | Change the first name, last name or language |
 | POST | `/v1/users/me/email` | Send a link to a new email address. Needs the password |
-| POST | `/v1/users/me/password` | Change the own password, returns a new pair of tokens |
+| POST | `/v1/users/me/password` | Change the own password, closes the other sessions |
+| GET | `/v1/users/me/sessions` | The [sessions](docs/API_AUTHENTICATION.md#list-and-close-sessions) of the own account |
+| DELETE | `/v1/users/me/sessions`, `/v1/users/me/sessions/:id` | Close the other sessions, or one |
 | POST | `/v1/auth/2fa/enable`, `/verify`, `/disable` | Two-factor authentication: get a secret, turn it on with the first code, turn it off |
 
 ### Organizations
@@ -709,14 +719,14 @@ The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which al
 | Method | Path | Description |
 | --- | --- | --- |
 | GET, POST | `/v1/organizations` | List the organizations of the user, or create one |
-| POST | `/v1/organizations/:id/switch` | Work in another organization, returns a new pair of tokens |
+| POST | `/v1/organizations/:id/switch` | Work in another organization, returns an access token for it |
 | GET, PUT, DELETE | `/v1/organizations/:id` | Read, change or delete the current organization. Any other id answers 404 |
 | GET | `/v1/members` | Members of the current organization |
 | PUT, DELETE | `/v1/members/:id` | Change the role of a member, or remove them. Everybody may remove themselves |
 | GET, POST | `/v1/members/invitations` | Open invitations of the current organization, or email a new one |
 | DELETE | `/v1/members/invitations/:id` | Revoke an invitation |
 | POST | `/v1/invitations/preview` | What the invitation is for, without login |
-| POST | `/v1/invitations/accept` | Enter the organization, returns a new pair of tokens |
+| POST | `/v1/invitations/accept` | Enter the organization, returns an access token for it |
 
 ### Templates
 
@@ -809,7 +819,7 @@ The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.j
 - `gosign-server` is the HTTP API (Fiber v3). By default it keeps files on its own disk. Run one instance.
 - `gosign-worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, goSign works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Vite), built to static files.
-- PostgreSQL holds the data, Redis the refresh tokens and the counters of the request limits. While Redis is down, nobody can sign in, and the limits do not work.
+- PostgreSQL holds the data and the sessions, Redis the counters of the request limits and short-lived secrets such as the one of a 2FA setup. While Redis is down, the limits do not work.
 
 The server and the worker do not run migrations. They stop with an error if the database schema is missing.
 

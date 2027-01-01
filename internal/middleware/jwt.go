@@ -33,14 +33,17 @@ const (
 
 const accessTokenTTL = 15 * time.Minute
 
-// RefreshTokenTTL is the lifetime of a refresh token.
+// RefreshTokenTTL is the lifetime of a refresh token: a session that is not renewed for so long ends.
 const RefreshTokenTTL = 7 * 24 * time.Hour
+
+// RefreshCookie is the cookie that keeps the refresh token in the browser, see internal/session.
+const RefreshCookie = "gosign_refresh"
 
 // Claims are the claims of an access or a refresh token: the subject is the user.
 type Claims struct {
-	Type           string `json:"typ"`
-	OrgID          string `json:"org"`
-	SessionVersion int    `json:"sv"` // the token works while the user has the same one
+	Type      string `json:"typ"`
+	OrgID     string `json:"org,omitempty"` // of an access token
+	SessionID string `json:"sid"`           // the token works while the session does
 	jwt.RegisteredClaims
 }
 
@@ -58,7 +61,7 @@ func SetAPIKeyValidator(validator APIKeyValidator) {
 }
 
 // NewToken returns a signed token of the given type and its id.
-func NewToken(typ, userID, orgID string, sessionVersion int) (raw, id string, err error) {
+func NewToken(typ, userID, orgID, sessionID string) (raw, id string, err error) {
 	ttl := accessTokenTTL
 	if typ == TokenRefresh {
 		ttl = RefreshTokenTTL
@@ -66,9 +69,9 @@ func NewToken(typ, userID, orgID string, sessionVersion int) (raw, id string, er
 
 	now := time.Now()
 	claims := Claims{
-		Type:           typ,
-		OrgID:          orgID,
-		SessionVersion: sessionVersion,
+		Type:      typ,
+		OrgID:     orgID,
+		SessionID: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID,
 			ID:        uuid.NewV4().String(),
@@ -158,39 +161,29 @@ func keyPrincipal(ctx context.Context, apiKey string) (authz.Principal, error) {
 // ErrSessionEnded means that the session of the token has ended, maybe while the request was running.
 var ErrSessionEnded = webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "Your session has ended. Please sign in again.")
 
-type sessionVersionKey struct{}
-
-// SessionVersion is the session version in the access token of the request; zero for an API key.
-func SessionVersion(c fiber.Ctx) int {
-	return fiber.Locals[int](c, sessionVersionKey{})
-}
-
 // tokenPrincipal returns the principal of an access token. The rights come from the database
-// on every request, so a removed member loses them while the token is still valid. The session
-// version comes with them, so a password change ends the old tokens at once.
+// on every request, so a removed member loses them while the token is still valid. The same query
+// looks at the session, so a closed session stops at once.
 func tokenPrincipal(c fiber.Ctx) (authz.Principal, error) {
 	claims, err := ParseToken(strings.TrimPrefix(c.Get("Authorization"), "Bearer "), TokenAccess)
-	if err != nil || claims.Subject == "" || claims.OrgID == "" {
+	if err != nil || claims.Subject == "" || claims.OrgID == "" || claims.SessionID == "" {
 		return authz.Principal{}, fiber.ErrUnauthorized
 	}
 
-	membership, err := queries.DB.MembershipQueries.Resolve(c.Context(), claims.OrgID, claims.Subject)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return authz.Principal{}, webutil.NewError(fiber.StatusUnauthorized, webutil.CodeSessionRevoked, "You no longer have access to this organization")
+	membership, err := queries.DB.MembershipQueries.ResolveRequest(c.Context(), claims.OrgID, claims.Subject, claims.SessionID)
+	if errors.Is(err, pgx.ErrNoRows) { // the session has ended, or the person has left the organization
+		return authz.Principal{}, ErrSessionEnded
 	}
 	if err != nil {
 		return authz.Principal{}, err
 	}
-	if claims.SessionVersion != membership.SessionVersion {
-		return authz.Principal{}, ErrSessionEnded
-	}
 
-	c.Locals(sessionVersionKey{}, membership.SessionVersion)
 	return authz.Principal{
 		UserID:      claims.Subject,
 		OrgID:       claims.OrgID,
 		Role:        membership.Role,
 		ServerAdmin: membership.ServerAdmin,
 		Kind:        authz.KindUser,
+		SessionID:   claims.SessionID,
 	}, nil
 }

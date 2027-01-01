@@ -6,11 +6,11 @@ import (
 	"github.com/shurco/gosign/pkg/utils/webutil"
 )
 
-// respondWithTokens answers with a token pair.
-func respondWithTokens(c fiber.Ctx, message, accessToken, refreshToken string) error {
+// respondWithToken answers with the access token of a session. The refresh token is only in the
+// cookie, where no script reads it.
+func respondWithToken(c fiber.Ctx, message, accessToken string) error {
 	return webutil.Response(c, fiber.StatusOK, message, map[string]string{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
-		"token_type":    "Bearer",
+		"access_token": accessToken,
+		"token_type":   "Bearer",
 	})
 }

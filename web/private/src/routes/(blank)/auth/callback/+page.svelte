@@ -2,40 +2,37 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { t } from "@/i18n/index.svelte";
-  import { takeFragment } from "@/utils/fragment";
+  import { refreshSession } from "@/utils/auth";
   import { pageAfterSignIn } from "@/utils/invitation";
   import { takeOAuthStart } from "@/utils/oauth";
   import AuthScreen from "@/components/auth/AuthScreen.svelte";
   import Button from "@/ui/Button.svelte";
 
-  // The server comes back here from Google and GitHub. A pair that this tab has not asked for is
-  // refused, and the present session stays.
-  const tokens = takeFragment();
-  const accessToken = tokens.get("access_token");
-  const refreshToken = tokens.get("refresh_token");
+  // The server comes back here from Google and GitHub with the cookie of the session. A sign-in
+  // that this tab has not asked for is not taken over.
   const started = takeOAuthStart();
-  const accepted = Boolean(started && accessToken && refreshToken);
+  let failed = $state(!started);
 
-  onMount(() => {
-    if (started && accessToken && refreshToken) {
-      localStorage.setItem("access_token", accessToken);
-      localStorage.setItem("refresh_token", refreshToken);
+  onMount(async () => {
+    if (!started) {
+      return;
+    }
+    if (await refreshSession()) {
       void goto(pageAfterSignIn(), { replaceState: true });
+    } else {
+      failed = true;
     }
   });
 </script>
 
-<!-- Tokens pasted into this tab change only the fragment: without a reload they would stay in the address. -->
-<svelte:window onhashchange={() => window.location.reload()} />
-
 <AuthScreen
-  tone={accepted ? "lilac" : "red"}
+  tone={failed ? "red" : "lilac"}
   title={t("auth.signin")}
-  status={accepted ? t("auth.callbackLoading") : ""}
-  error={accepted ? "" : t("auth.callbackFailed")}
+  status={failed ? "" : t("auth.callbackLoading")}
+  error={failed ? t("auth.callbackFailed") : ""}
 >
   {#snippet footer()}
-    {#if !accepted}
+    {#if failed}
       <Button onclick={() => goto("/auth/signin")}>{t("auth.signin")}</Button>
     {/if}
   {/snippet}

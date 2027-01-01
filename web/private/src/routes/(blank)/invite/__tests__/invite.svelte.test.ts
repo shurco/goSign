@@ -20,6 +20,7 @@ let hash: string;
 vi.mock("$app/navigation", () => ({ goto: (path: string) => goto(path) }));
 vi.mock("@/utils/auth", () => ({
   logout: () => logout(),
+  signedIn: () => localStorage.getItem("gosign_session") !== null,
   acceptInvitation: (token: string) => acceptInvitation(token)
 }));
 vi.mock("@/services/api", async (importOriginal) => ({
@@ -39,7 +40,7 @@ const settle = async (): Promise<void> => {
 
 async function open(signedInAs?: string): Promise<void> {
   if (signedInAs) {
-    localStorage.setItem("access_token", "token");
+    localStorage.setItem("gosign_session", "u1 o1");
     answers["/users/me"] = { user: { email: signedInAs } };
   }
   page = mount(Invite, { target: document.body });
@@ -201,7 +202,7 @@ it.each([
 it("asks to sign in when the session has ended", async () => {
   apiGet.mockImplementation(async (path) => {
     if (path === "/users/me") {
-      localStorage.removeItem("access_token");
+      localStorage.removeItem("gosign_session");
       throw new ApiError(401, "Unauthorized");
     }
     return { data: answers[path] };

@@ -17,7 +17,7 @@ import (
 
 	"github.com/shurco/gosign/internal/config"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/internal/session"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/storage/redis"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -183,18 +183,7 @@ func GoogleCallback(c fiber.Ctx) error {
 		}
 	}
 
-	// Create JWT tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(ctx, user.ID, "", user.SessionVersion)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	// Update login info
-	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, user.SessionVersion, c.IP()); err != nil {
-		log.Err(err).Msg("Failed to update login info")
-	}
-
-	return openApp(c, accessToken, refreshToken)
+	return openApp(c, user)
 }
 
 // GitHubLogin redirects to GitHub OAuth
@@ -336,27 +325,18 @@ func GitHubCallback(c fiber.Ctx) error {
 		}
 	}
 
-	// Create JWT tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(ctx, user.ID, "", user.SessionVersion)
-	if err != nil {
-		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
-	}
-
-	// Update login info
-	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, user.SessionVersion, c.IP()); err != nil {
-		log.Err(err).Msg("Failed to update login info")
-	}
-
-	return openApp(c, accessToken, refreshToken)
+	return openApp(c, user)
 }
 
 // Helper functions
 
-// openApp redirects to the web app with a token pair. It is in the fragment, which a browser never
-// sends, so no server can log it.
-func openApp(c fiber.Ctx, accessToken, refreshToken string) error {
-	tokens := url.Values{"access_token": {accessToken}, "refresh_token": {refreshToken}}
-	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(config.Data().AppLink("/auth/callback#" + tokens.Encode()))
+// openApp signs the person in and redirects to the web app, which gets its access token with the
+// cookie: no token is in the address.
+func openApp(c fiber.Ctx, user *queries.UserRecord) error {
+	if _, err := session.Create(c, user, session.OIDC); err != nil {
+		return err
+	}
+	return c.Redirect().Status(fiber.StatusTemporaryRedirect).To(config.Data().AppLink("/auth/callback"))
 }
 
 type TokenResponse struct {
