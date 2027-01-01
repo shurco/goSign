@@ -138,6 +138,25 @@ func TestFields_LeftOnPage(t *testing.T) {
 	}
 }
 
+// A widget that the form does not list is known only after the page is loaded. It is read all the same, in
+// its place among the others.
+func TestFields_NotListed(t *testing.T) {
+	file := testpdf.AcroForm(letter,
+		testpdf.Widget(72, 700, 272, 720, "/FT /Tx /T (orphan) /V (Bonn)"),
+		testpdf.Widget(72, 660, 272, 680, "/FT /Tx /T (listed)"),
+		testpdf.Widget(72, 620, 84, 632, "/FT /Btn /T (agree) /V /Yes"),
+	)
+	file.Catalog = "/AcroForm << /Fields [5 0 R] >>"
+
+	var have []string
+	for _, f := range fields(t, file) {
+		have = append(have, fmt.Sprintf("%s %s %v", f.Name, f.Type, f.Value))
+	}
+	if want := "[orphan text Bonn listed text <nil> agree checkbox true]"; fmt.Sprint(have) != want {
+		t.Errorf("fields = %v, want %s", have, want)
+	}
+}
+
 // A form of 2 000 fields is read within the time that the engine has for a file.
 func TestFields_Many(t *testing.T) {
 	objects := make([]string, 2000)
