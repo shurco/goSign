@@ -12,4 +12,6 @@ ALTER TABLE api_key ALTER COLUMN role SET DEFAULT 'viewer';
 
 -- +goose Down
 
+-- Without a role every key has full rights, so the smaller ones are switched off.
+UPDATE api_key SET enabled = false WHERE role <> 'admin';
 ALTER TABLE api_key DROP COLUMN role, DROP COLUMN hint;

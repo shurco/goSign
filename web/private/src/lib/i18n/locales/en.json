@@ -758,7 +758,7 @@
     "forbiddenText": "The list has no address, so no site can show the signing page.",
     "listLabel": "Allowed addresses",
     "field": "Site address",
-    "hint": "Scheme, host and port. https is required, only localhost works without it. A mask is only like https://*.example.com, and it does not include example.com itself.",
+    "hint": "Scheme, host and port. https is required, only localhost works without it. A mask is only like https://*.example.com, and it does not include example.com itself. A mask also lets in any subdomain that someone else can register, so do not use it on a shared domain such as github.io.",
     "add": "Add",
     "removed": "Address removed",
     "empty": "Enter an address.",

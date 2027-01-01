@@ -96,6 +96,37 @@ func TestBatch_CancelMidway(t *testing.T) {
 	app.assert(t, user, http.MethodPost, "/v1/batches/"+b.ID+"/start", "", http.StatusConflict, "batch_state")
 }
 
+// A row job holds the batch, so a cancel waits until the row in flight is done.
+func TestBatch_CancelWaitsForRow(t *testing.T) {
+	app := newAccessApp(t)
+	app.useMail(t)
+	user := as(t, testutil.User1, "")
+	b := app.checked(t, user, twoPeople)
+	bulkFrom(t, app.send(t, user, http.MethodPost, "/v1/batches/"+b.ID+"/start", ""), http.StatusOK)
+
+	tx, err := app.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(t.Context()) }()
+	// The lock of a row job.
+	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM batch WHERE id = $1 FOR SHARE`, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	cancelled := make(chan answer, 1)
+	go func() { cancelled <- app.send(t, user, http.MethodPost, "/v1/batches/"+b.ID+"/cancel", "") }()
+
+	select {
+	case got := <-cancelled:
+		t.Fatalf("cancel did not wait: %d %s", got.status, got.body)
+	case <-time.After(500 * time.Millisecond):
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	bulkFrom(t, <-cancelled, http.StatusOK)
+}
+
 func TestBatch_RowRefused(t *testing.T) {
 	app := newAccessApp(t)
 	app.useMail(t)

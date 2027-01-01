@@ -101,4 +101,21 @@ func TestEmbed_Settings(t *testing.T) {
 	many := `{"origins":["https://a.example"` + strings.Repeat(`,"https://a.example"`, 20) + `]}`
 	ours.assert(t, ours.owner, http.MethodPut, embedSettings, many, http.StatusBadRequest, "validation_failed")
 	list(ours, `["https://app.example.com","http://localhost:5173"]`)
+
+	// The other settings of the organization stay.
+	var documents string
+	read := func() (settings string) {
+		t.Helper()
+		err := ours.pool.QueryRow(t.Context(), `SELECT (settings->'documents')::text FROM organization WHERE id = $1`, ours.org).Scan(&settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return settings
+	}
+	ours.exec(t, `UPDATE organization SET settings = jsonb_set(coalesce(settings, '{}'), '{documents}', '{"expiry_days":7}') WHERE id = $1`, ours.org)
+	documents = read()
+	ours.allow(t, `["https://c.example.com"]`)
+	if got := read(); got != documents {
+		t.Errorf("documents settings = %s, want %s", got, documents)
+	}
 }

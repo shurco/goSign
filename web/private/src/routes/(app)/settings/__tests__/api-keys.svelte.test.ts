@@ -39,7 +39,7 @@ it("keeps a new key on the screen after the list is loaded again", async () => {
       data:
         method === "POST"
           ? { key: "gs_secret" }
-          : { items: [{ id: "k1", name: "CI", enabled: true, role: "member", hint: "" }] }
+          : { items: [{ id: "k1", name: "CI", enabled: true, role: "viewer", hint: "" }] }
     });
   await submit();
 
@@ -47,7 +47,7 @@ it("keeps a new key on the screen after the list is loaded again", async () => {
     {
       method: "POST",
       url: "/v1/settings/api",
-      body: { name: "CI", role: "member", expires_at: new Date(2099, 0, 31, 23, 59, 59).getTime() / 1000 }
+      body: { name: "CI", role: "viewer", expires_at: new Date(2099, 0, 31, 23, 59, 59).getTime() / 1000 }
     }
   ]);
   expect(reads).toHaveLength(2);
@@ -65,19 +65,19 @@ it("creates a key without an end", async () => {
   await type("name", "CI");
   await submit();
 
-  expect(changes[0].body).toEqual({ name: "CI", role: "member" });
+  expect(changes[0].body).toEqual({ name: "CI", role: "viewer" });
 });
 
 it("creates a key with the chosen access", async () => {
   await open();
   await click("Create API Key");
   await type("name", "Report");
-  document.querySelector<HTMLInputElement>('input[type="radio"][value="viewer"]')!.click();
+  document.querySelector<HTMLInputElement>('input[type="radio"][value="member"]')!.click();
   flushSync();
-  expect(document.body.textContent).toContain("Can read documents and templates.");
+  expect(document.body.textContent).toContain("Can also create, change and send documents and templates.");
   await submit();
 
-  expect(changes[0].body).toEqual({ name: "Report", role: "viewer" });
+  expect(changes[0].body).toEqual({ name: "Report", role: "member" });
 });
 
 it("shows the access and the end of a key, on every part of the list", async () => {

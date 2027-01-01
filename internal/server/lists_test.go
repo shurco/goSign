@@ -65,6 +65,55 @@ func TestList_CursorStableOnInsert(t *testing.T) {
 	app.assert(t, user, http.MethodGet, "/v1/templates?sort_by=created_at&cursor="+next, "", http.StatusBadRequest, "validation_failed")
 }
 
+// The other orders of templates go part by part too. Equal names are told apart by their ids.
+func TestList_TemplateOrders(t *testing.T) {
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+	for range 3 {
+		app.exec(t, `INSERT INTO template (slug, name, source, organization_id) VALUES (gen_random_uuid(), 'Lease', 'web', $1)`,
+			testutil.User1.OrganizationID)
+	}
+
+	for _, order := range []string{"sort_by=created_at&sort_order=asc", "sort_by=name&sort_order=asc", "sort_by=name&sort_order=desc"} {
+		path := "/v1/templates?" + order
+		all, _ := app.listIDs(t, user, path+"&limit=100")
+		var parts []string
+		for cursor := ""; len(parts) <= len(all); {
+			ids, next := app.listIDs(t, user, path+"&limit=2&cursor="+cursor)
+			parts = append(parts, ids...)
+			if cursor = next; next == "" {
+				break
+			}
+		}
+		if !slices.Equal(parts, all) {
+			t.Errorf("%s: parts %v, want %v", order, parts, all)
+		}
+	}
+}
+
+// A cursor of one organization shows another one its own rows only.
+func TestList_ForeignCursor(t *testing.T) {
+	app := newAccessApp(t)
+	ours, theirs := as(t, testutil.User1, ""), as(t, testutil.User2, "")
+
+	for path, insert := range map[string]string{
+		"/v1/documents": `INSERT INTO document (organization_id, title, locale, snapshot) VALUES ($1, 'Lease', 'en', '{"version":1}')`,
+		"/v1/templates": `INSERT INTO template (slug, name, source, organization_id) VALUES (gen_random_uuid(), 'Lease', 'web', $1)`,
+	} {
+		for range 2 {
+			app.exec(t, insert, testutil.User2.OrganizationID)
+			app.exec(t, insert, testutil.User1.OrganizationID)
+		}
+		own, _ := app.listIDs(t, theirs, path+"?limit=100")
+		_, next := app.listIDs(t, ours, path+"?limit=1")
+		got, _ := app.listIDs(t, theirs, path+"?limit=100&cursor="+next)
+
+		if next == "" || slices.ContainsFunc(got, func(id string) bool { return !slices.Contains(own, id) }) {
+			t.Errorf("%s: %v with the cursor of another organization, want only %v", path, got, own)
+		}
+	}
+}
+
 // Every refusal of a public route has a code that tells it apart.
 func TestErrors_HaveCode(t *testing.T) {
 	var spec struct {

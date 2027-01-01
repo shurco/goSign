@@ -32,11 +32,13 @@ func parseTemplateCursor(text, sortBy, order string) (templateCursor, error) {
 	// PostgreSQL would fail the query on a value that it cannot read.
 	valid := !strings.ContainsRune(c.Value, 0)
 	if sortBy != "name" {
-		_, err = time.Parse("2006-01-02 15:04:05.999999", c.Value)
-		valid = err == nil
+		at, err := time.Parse("2006-01-02 15:04:05.999999", c.Value)
+		valid = err == nil && at.Year() > 0 // the year 0 is none for PostgreSQL
 	}
-	if _, err := uuid.Parse(c.ID); err != nil || !valid {
+	id, err := uuid.Parse(c.ID)
+	if err != nil || !valid {
 		return c, ErrCursor
 	}
+	c.ID = id.String() // Parse takes forms that PostgreSQL does not
 	return c, nil
 }

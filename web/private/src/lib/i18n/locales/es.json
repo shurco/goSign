@@ -769,7 +769,7 @@
     "forbiddenText": "La lista no tiene ninguna dirección, por lo que ningún sitio puede mostrar la página de firma.",
     "listLabel": "Direcciones permitidas",
     "field": "Dirección del sitio",
-    "hint": "Esquema, host y puerto. Se requiere https, solo localhost funciona sin él. Una máscara solo puede ser como https://*.example.com y no incluye example.com.",
+    "hint": "Esquema, host y puerto. Se requiere https, solo localhost funciona sin él. Una máscara solo puede ser como https://*.example.com y no incluye example.com. Una máscara también admite cualquier subdominio que otra persona pueda registrar, así que no la use en un dominio compartido como github.io.",
     "add": "Añadir",
     "removed": "Dirección eliminada",
     "empty": "Escriba una dirección.",

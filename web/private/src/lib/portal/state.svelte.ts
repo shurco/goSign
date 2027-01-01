@@ -1,5 +1,6 @@
 // The state of the signing page of one link. The position is in the history of the browser, so that
-// the button "back" of a phone does the same as the one of the page.
+// the button "back" of a phone does the same as the one of the page. Every entry keeps the fragment of
+// the address: a reloaded frame reads the origin of its parent from it, see events.ts.
 import { pushState, replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import type { Answers } from "@/editor/rules";
@@ -137,7 +138,7 @@ export class PortalState {
     const data = this.data!;
     const signers = data.signers?.map((signer) => (signer.me ? { ...signer, state: mine } : signer));
     this.data = { ...data, state, signers, me: { ...data.me, ...times, state: mine } };
-    replaceState("", { portal: { step: "end" } });
+    replaceState(location.hash, { portal: { step: "end" } });
   }
 
   /** The drawing of the signature that stands in the line of the signers */
@@ -155,7 +156,7 @@ export class PortalState {
     this.uploads.states = {};
     void this.draft?.save();
     // Not by go(): the signer starts over and does not return to the review from here
-    pushState("", { portal: { step: this.questions[0]?.key ?? "review" } });
+    pushState(location.hash, { portal: { step: this.questions[0]?.key ?? "review" } });
   }
 
   /** A new entry of the history, which remembers how far behind the review lies. */
@@ -163,7 +164,7 @@ export class PortalState {
     const at = page.state.portal;
     const fromReview = this.step?.kind === "review" && !at?.over;
     const review = at?.review ? at.review + 1 : fromReview ? 1 : undefined;
-    pushState("", { portal: { ...position, review } });
+    pushState(location.hash, { portal: { ...position, review } });
   }
 
   /** From a place in the document: to its question, wherever the signer stands. */
@@ -213,6 +214,6 @@ export class PortalState {
       throw error;
     }
     this.take(await loadDocument(this.token));
-    replaceState("", { portal: { step: "intro" } });
+    replaceState(location.hash, { portal: { step: "intro" } });
   }
 }

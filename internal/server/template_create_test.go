@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -83,6 +84,23 @@ func TestCreateTemplate_RefusedFileLeavesNothing(t *testing.T) {
 	if after := app.count(t, "template", testutil.User1.OrganizationID); after != before {
 		t.Errorf("templates = %d, want %d", after, before)
 	}
+}
+
+// At most ten files, and 4 MB of what is not their content.
+func TestCreateTemplate_Limits(t *testing.T) {
+	useDataDir(t)
+	app := newAccessApp(t)
+	user := as(t, testutil.User1, "")
+
+	app.nothingStored(t, func() {
+		eleven := make([][]byte, 11)
+		for i := range eleven {
+			eleven[i] = sheet(1)
+		}
+		app.assert(t, user, http.MethodPost, "/v1/templates", templateFiles("Lease", eleven...), http.StatusBadRequest, "validation_failed")
+		large := templateFiles(strings.Repeat("a", 4<<20), sheet(1))
+		app.assert(t, user, http.MethodPost, "/v1/templates", large, http.StatusRequestEntityTooLarge, "validation_failed")
+	})
 }
 
 // A retry after a crash finds the template and its files, and makes no second ones.

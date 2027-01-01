@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
@@ -155,6 +156,10 @@ func TestIdempotency_OldKey(t *testing.T) {
 
 	if objectID(t, got) == first || got.header.Get("Idempotency-Replayed") != "" {
 		t.Errorf("after 24 hours: %d %s, want a new template", got.status, got.body)
+	}
+	// The worker forgets the old keys that nobody asks for again.
+	if err := queries.NewIdempotencyQueries(app.pool).Purge(t.Context()); err != nil {
+		t.Fatalf("purge: %v", err)
 	}
 	var left bool
 	if err := app.pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT FROM idempotency_key WHERE key = $1)`, other).Scan(&left); err != nil || left {

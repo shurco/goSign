@@ -48,11 +48,13 @@ func readTemplate(c fiber.Ctx) (request CreateTemplateRequest, uploads []pdfimpo
 // @Tags Templates
 // @Accept json,mpfd
 // @Produce json
+// @Param Idempotency-Key header string false "Repeating the request with the same key and body within 24 hours returns the first answer, with the header Idempotency-Replayed"
 // @Param body body CreateTemplateRequest true "Create template request"
 // @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded"
 // @Failure 400 {object} map[string]any
+// @Failure 409 {object} map[string]any "idempotency_in_progress: the first request with this Idempotency-Key still runs"
 // @Failure 413 {object} map[string]any "The request without its files is larger than 4 MB"
-// @Failure 422 {object} map[string]any "pdf_*: a file cannot be used"
+// @Failure 422 {object} map[string]any "pdf_*: a file cannot be used. idempotency_key_reused: the Idempotency-Key belongs to another request"
 // @Failure 503 {object} map[string]any "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
 // @Router /v1/templates [post]
 func (h *TemplateHandler) Create(c fiber.Ctx) error {

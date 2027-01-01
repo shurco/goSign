@@ -769,7 +769,7 @@
     "forbiddenText": "L’elenco non contiene alcun indirizzo, quindi nessun sito può mostrare la pagina di firma.",
     "listLabel": "Indirizzi consentiti",
     "field": "Indirizzo del sito",
-    "hint": "Schema, host e porta. È richiesto https, solo localhost funziona senza. Una maschera ha solo la forma https://*.example.com e non include example.com.",
+    "hint": "Schema, host e porta. È richiesto https, solo localhost funziona senza. Una maschera ha solo la forma https://*.example.com e non include example.com. Una maschera ammette anche qualsiasi sottodominio che altri possono registrare: non usarla su un dominio condiviso come github.io.",
     "add": "Aggiungi",
     "removed": "Indirizzo rimosso",
     "empty": "Inserite un indirizzo.",

@@ -769,7 +769,7 @@
     "forbiddenText": "A lista não tem nenhum endereço, por isso nenhum site pode exibir a página de assinatura.",
     "listLabel": "Endereços permitidos",
     "field": "Endereço do site",
-    "hint": "Esquema, host e porta. O https é obrigatório, só localhost funciona sem ele. Uma máscara só pode ser como https://*.example.com e não inclui example.com.",
+    "hint": "Esquema, host e porta. O https é obrigatório, só localhost funciona sem ele. Uma máscara só pode ser como https://*.example.com e não inclui example.com. Uma máscara também admite qualquer subdomínio que outra pessoa possa registar, por isso não a use num domínio partilhado como github.io.",
     "add": "Adicionar",
     "removed": "Endereço removido",
     "empty": "Digite um endereço.",

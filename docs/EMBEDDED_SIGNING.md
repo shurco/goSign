@@ -76,7 +76,7 @@ An event is an object with a `type`. It tells what happens while the page is ope
 | `expired`   | The deadline of the document has passed.                      |          |
 | `error`     | The document did not load.                                    | `code`   |
 
-The `code` of an `error` is the code of the API, for example `not_found`, or `network` when the server did not answer. The code `no_answer` comes from the script itself: nothing arrived from the frame in 20 seconds. The usual reason is that your site is not on the list of allowed sites. A browser then leaves the frame empty and tells no script why, so look into its console.
+The `code` of an `error` is the code of the API, for example `rate_limited`, or `network` when the server did not answer. The code `no_answer` comes from the script itself: nothing arrived from the frame in 20 seconds. Either your site is not on the list of allowed sites, or the token in `url` is wrong or no longer exists. A browser then leaves the frame empty and tells no script why, so look into its console.
 
 Somebody can fake an event in the browser. Use it to change what your page shows. Before you act on a signature, confirm it with a [webhook](../README.md#webhooks) or a request to the API from your server.
 

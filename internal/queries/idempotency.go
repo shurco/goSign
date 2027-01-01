@@ -20,6 +20,8 @@ type IdempotentRequest struct {
 	Done        bool
 	Status      int    // of the answer, if Done
 	Response    []byte // body of the answer, if Done
+	// LockedUntil is set by a claim. It tells the attempt that has claimed from one that takes over later.
+	LockedUntil time.Time
 }
 
 // IdempotencyQueries keep the keys of the requests that create something.
@@ -33,16 +35,6 @@ func NewIdempotencyQueries(q Querier) *IdempotencyQueries { return &IdempotencyQ
 // request has died, and its resource id stays. If the key is not free, claimed is false and the result
 // is about the request that has it.
 func (q *IdempotencyQueries) Claim(ctx context.Context, orgID, key string, hash []byte, resourceID string, lease time.Duration) (r IdempotentRequest, claimed bool, err error) {
-	// A few old keys of anybody go with every request, so the table does not grow for good.
-	_, err = q.q.Exec(ctx, `
-		DELETE FROM idempotency_key WHERE (organization_id, key) IN (
-			SELECT organization_id, key FROM idempotency_key WHERE created_at <= now() - $1::interval
-			LIMIT 100 FOR UPDATE SKIP LOCKED)
-	`, idempotencyKeyLife)
-	if err != nil {
-		return r, false, err
-	}
-
 	r.RequestHash = hash
 	err = q.q.QueryRow(ctx, `
 		INSERT INTO idempotency_key AS k (organization_id, key, request_hash, resource_id, locked_until)
@@ -54,8 +46,8 @@ func (q *IdempotencyQueries) Claim(ctx context.Context, orgID, key string, hash 
 			state = 'running', status_code = NULL, response_enc = NULL, locked_until = excluded.locked_until
 		WHERE k.created_at <= now() - $6::interval
 			OR (k.state = 'running' AND k.locked_until <= now() AND k.request_hash = excluded.request_hash)
-		RETURNING resource_id
-	`, orgID, key, hash, resourceID, lease, idempotencyKeyLife).Scan(&r.ResourceID)
+		RETURNING resource_id, locked_until
+	`, orgID, key, hash, resourceID, lease, idempotencyKeyLife).Scan(&r.ResourceID, &r.LockedUntil)
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return r, err == nil, err
 	}
@@ -75,25 +67,32 @@ func (q *IdempotencyQueries) Claim(ctx context.Context, orgID, key string, hash 
 	return r, false, err
 }
 
-// Save stores the answer of the request that has claimed the key.
-func (q *IdempotencyQueries) Save(ctx context.Context, orgID, key, resourceID string, status int, response []byte) error {
+// Save stores the answer of the attempt that has claimed the key until lockedUntil. An attempt whose
+// lease another one has taken over stores nothing.
+func (q *IdempotencyQueries) Save(ctx context.Context, orgID, key string, lockedUntil time.Time, status int, response []byte) error {
 	sealed, err := secrets.Encrypt(response)
 	if err != nil {
 		return err
 	}
 	_, err = q.q.Exec(ctx, `
 		UPDATE idempotency_key SET state = 'done', status_code = $4, response_enc = $5
-		WHERE organization_id = $1 AND key = $2 AND resource_id = $3 AND state = 'running'
-	`, orgID, key, resourceID, status, sealed)
+		WHERE organization_id = $1 AND key = $2 AND locked_until = $3 AND state = 'running'
+	`, orgID, key, lockedUntil, status, sealed)
 	return err
 }
 
-// Release ends the lease of a request that has no answer to keep. The next attempt runs at once, with
-// the same resource id.
-func (q *IdempotencyQueries) Release(ctx context.Context, orgID, key, resourceID string) error {
+// Release ends the lease of an attempt that has no answer to keep. The next one runs at once, with
+// the same resource id. An attempt whose lease another one has taken over ends nothing.
+func (q *IdempotencyQueries) Release(ctx context.Context, orgID, key string, lockedUntil time.Time) error {
 	_, err := q.q.Exec(ctx, `
 		UPDATE idempotency_key SET locked_until = now()
-		WHERE organization_id = $1 AND key = $2 AND resource_id = $3 AND state = 'running'
-	`, orgID, key, resourceID)
+		WHERE organization_id = $1 AND key = $2 AND locked_until = $3 AND state = 'running'
+	`, orgID, key, lockedUntil)
+	return err
+}
+
+// Purge forgets the keys of every organization that are older than their life, with their answers.
+func (q *IdempotencyQueries) Purge(ctx context.Context) error {
+	_, err := q.q.Exec(ctx, `DELETE FROM idempotency_key WHERE created_at <= now() - $1::interval`, idempotencyKeyLife)
 	return err
 }

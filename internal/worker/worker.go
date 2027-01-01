@@ -127,6 +127,11 @@ func Run() error {
 			log.Err(err).Msg("Failed to delete old webhook deliveries")
 		}
 	})
+	go runEvery(ctx, checkInterval, func() {
+		if err := queries.NewIdempotencyQueries(pool).Purge(ctx); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to delete old idempotency keys")
+		}
+	})
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.
 	jobsStopped := make(chan error, 1)
 	go func() {

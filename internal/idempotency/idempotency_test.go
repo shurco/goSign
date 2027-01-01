@@ -22,13 +22,19 @@ func newApp(t *testing.T, answer fiber.Handler) *fiber.App {
 	pool := testutil.NewTestDB(t)
 	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
 	app.Post("/things", testutil.AuthMiddleware(testutil.User1), idempotency.Handler(pool), answer)
+	app.Post("/things/:id/copy", testutil.AuthMiddleware(testutil.User1), idempotency.Handler(pool), answer)
 	return app
 }
 
 func send(t *testing.T, app *fiber.App, key, contentType string, body []byte) (int, string) {
 	t.Helper()
+	return sendTo(t, app, "/things", key, contentType, body)
+}
 
-	req := httptest.NewRequest(http.MethodPost, "/things", bytes.NewReader(body))
+func sendTo(t *testing.T, app *fiber.App, path, key, contentType string, body []byte) (int, string) {
+	t.Helper()
+
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set(idempotency.Header, key)
 	resp, err := app.Test(req, testutil.WaitForHandler)
@@ -134,5 +140,17 @@ func TestIdempotency_NoKey(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Errorf("%d calls, want 2", calls)
+	}
+}
+
+// The same key and body for another object of the same route is another request.
+func TestIdempotency_RouteParameter(t *testing.T) {
+	app := newApp(t, func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusCreated) })
+
+	first, body := sendTo(t, app, "/things/a/copy", "copy", "application/json", []byte(`{}`))
+	other, otherBody := sendTo(t, app, "/things/b/copy", "copy", "application/json", []byte(`{}`))
+
+	if first != http.StatusCreated || other != http.StatusUnprocessableEntity {
+		t.Errorf("a: %d %s, then b: %d %s, want 201 and 422", first, body, other, otherBody)
 	}
 }
