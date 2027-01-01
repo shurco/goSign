@@ -143,7 +143,9 @@
             {@render confirm()}
           {/if}
         {:else}
-          <p>{t("twoFactor.off")}</p>
+          {#if !passwordless}
+            <p>{t("twoFactor.off")}</p>
+          {/if}
           {#if unconfirmed}
             {@render confirm()}
           {:else}
@@ -196,6 +198,9 @@
   p,
   h3 {
     margin: 0;
+  }
+  h3 {
+    font-size: 22px;
   }
   .problem {
     font-weight: 600;
