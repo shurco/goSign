@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shurco/gosign/pkg/pdf/detect"
 	"github.com/shurco/gosign/pkg/pdf/engine"
@@ -204,5 +205,29 @@ func TestTags_SpacedLetters(t *testing.T) {
 	}
 	if got := tags[0]; got.Type != "file" || got.Name != "a b" || !got.Optional {
 		t.Errorf("tag = %+v", got)
+	}
+}
+
+// A tag in slanted or upright text has no box that a field or a white rectangle could take.
+func TestTags_Tilted(t *testing.T) {
+	line := lines("{{date}}")
+	for i := range line[0].Chars {
+		line[0].Chars[i].Box.Y += 0.01 * float64(i)
+	}
+	tags, problems := detect.Tags(line)
+	if len(tags) != 0 || len(problems) != 1 || problems[0].Code != "tilted_tag" {
+		t.Errorf("tags %+v, problems %+v, want tilted_tag", tags, problems)
+	}
+}
+
+// A line of nothing but opening braces takes time in proportion to its length.
+func TestTags_ManyOpenings(t *testing.T) {
+	line := lines(strings.Repeat("{", 400_000))
+	start := time.Now()
+	if tags, _ := detect.Tags(line); len(tags) != 0 {
+		t.Errorf("%d tags", len(tags))
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("the line took %s", took)
 	}
 }

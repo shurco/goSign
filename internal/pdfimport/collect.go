@@ -20,6 +20,10 @@ const (
 
 	maxProblems = 100 // of one request, that it tells
 
+	// The most places and choices that the fields of one request have together. The limits of one field alone
+	// would let a small file make a template of tens of MB.
+	maxPlaces, maxChoices = 10_000, 10_000
+
 	// The least size in points of a signature that a tag asks for without one.
 	signatureWidth, signatureHeight = 120, 40
 )
@@ -40,6 +44,8 @@ type collector struct {
 	named    map[tagName]int // the index in fields of a field of a tag with a name
 	problems []Problem
 	pages    int // of the files that have been read
+
+	places, choices int // of all fields
 }
 
 // tagName tells the tags that are one field: those with one name, type and signer.
@@ -60,6 +66,11 @@ func newCollector(options Options, room int, roles []docform.Role) *collector {
 
 func (c *collector) left() int { return c.room - len(c.fields) }
 
+// takes tells if the request has room for so many more places and choices.
+func (c *collector) takes(places, choices int) bool {
+	return c.places+places <= maxPlaces && c.choices+choices <= maxChoices
+}
+
 // addForm takes the fields of the PDF form of the file that is read.
 func (c *collector) addForm(fields []form.Field) {
 	for _, f := range fields {
@@ -69,6 +80,7 @@ func (c *collector) addForm(fields []form.Field) {
 		for i := range f.Places {
 			f.Places[i].Page += c.pages
 		}
+		c.places, c.choices = c.places+len(f.Places), c.choices+len(f.Options)
 		c.fields = append(c.fields, fileField{Field: f})
 	}
 }
@@ -120,10 +132,15 @@ func (c *collector) addTag(tag detect.Tag, size engine.Size) (code string) {
 		return detect.ProblemTooManySigners
 	}
 
+	if !c.takes(1, len(tag.Options)) {
+		return detect.ProblemTooManyFields
+	}
 	place := form.Place{Annot: engine.Annot{Page: c.pages + tag.Page}, Rect: placeOf(tag, size), Option: -1}
 	key := tagName{tag.Type, strings.ToLower(tag.Name), signer}
 	if n, found := c.named[key]; found && len(c.fields[n].Places) < docform.MaxPages {
+		had := len(c.fields[n].Options)
 		c.fields[n].add(tag, place)
+		c.places, c.choices = c.places+1, c.choices+len(c.fields[n].Options)-had
 		return ""
 	}
 	if c.left() <= 0 {
@@ -141,6 +158,7 @@ func (c *collector) addTag(tag detect.Tag, size engine.Size) (code string) {
 		f.Value = docform.SigningDate // as a date field that the editor makes
 	}
 	f.add(tag, place)
+	c.places, c.choices = c.places+1, c.choices+len(f.Options)
 	c.roles = roles
 	if tag.Name != "" {
 		c.named[key] = len(c.fields)

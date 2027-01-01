@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"image"
+	"unicode"
 
 	"github.com/klippa-app/go-pdfium/requests"
 )
@@ -16,17 +17,65 @@ const (
 	compareSlack  = 12 // levels of 255 by which the mean colour of a block may differ
 )
 
-// picture draws the only page of d as it is read from its content.
-func (d *Doc) picture() (picture *image.RGBA, err error) {
+// look is the picture and the text of the only page of d as they are read from its content.
+func (d *Doc) look() (picture *image.RGBA, text string, err error) {
 	size, err := d.Size(0)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	err = d.onLoadedPage(0, func(page requests.Page) error {
-		picture, err = d.render(page, fitting(size, compareDPI, comparePixels))
+		if picture, err = d.render(page, fitting(size, compareDPI, comparePixels)); err != nil {
+			return err
+		}
+		text, err = d.allText(page)
 		return err
 	})
-	return picture, err
+	return picture, text, err
+}
+
+func (d *Doc) allText(page requests.Page) (string, error) {
+	loaded, err := d.pdfium.FPDFText_LoadPage(&requests.FPDFText_LoadPage{Page: page})
+	if err != nil {
+		return "", damaged("read the text of a page", err)
+	}
+	defer func() {
+		_, _ = d.pdfium.FPDFText_ClosePage(&requests.FPDFText_ClosePage{TextPage: loaded.TextPage})
+	}()
+	count, err := d.pdfium.FPDFText_CountChars(&requests.FPDFText_CountChars{TextPage: loaded.TextPage})
+	if err != nil || count.Count <= 0 {
+		return "", nil // a page without text
+	}
+	all, err := d.pdfium.FPDFText_GetText(&requests.FPDFText_GetText{TextPage: loaded.TextPage, Count: count.Count})
+	if err != nil {
+		return "", nil // PDFium gives an error for a text without characters
+	}
+	return all.Text, nil
+}
+
+// sameLetters tells if after has every character of before but the removed ones. It catches what a picture
+// does not show, such as a lost decimal point. Spaces do not count: PDFium makes them up.
+func sameLetters(before, after string, removed []rune) bool {
+	left := map[rune]int{}
+	count := func(r rune, n int) {
+		if !unicode.IsSpace(r) && !unicode.IsControl(r) {
+			left[r] += n
+		}
+	}
+	for _, r := range before {
+		count(r, 1)
+	}
+	for _, r := range removed {
+		count(r, -1)
+	}
+	for _, r := range after {
+		count(r, -1)
+	}
+	for _, n := range left {
+		if n != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (d *Doc) render(page requests.Page, dpi int) (*image.RGBA, error) {

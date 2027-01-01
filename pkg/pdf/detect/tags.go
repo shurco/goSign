@@ -29,6 +29,7 @@ const (
 	ProblemUnknownSigner    = "unknown_signer"
 	ProblemOutsidePage      = "outside_page"
 	ProblemTooMuchText      = "too_much_text" // the tags of the page are not read
+	ProblemTilted           = "tilted_tag"    // slanted or upright text
 )
 
 const (
@@ -70,12 +71,17 @@ type Problem struct {
 func Tags(lines []text.Line) (tags []Tag, problems []Problem) {
 	for _, line := range lines {
 		s := readable(line)
+		// The next }} is kept until an opening has passed it: a line of {{ would else be searched to its end
+		// again for each of them.
+		closing := 0
 		for at := 0; ; {
 			open := s.find('{', at)
 			if open < 0 {
 				break
 			}
-			closing := s.find('}', open+2)
+			if closing >= 0 && closing < open+2 {
+				closing = s.find('}', open+2)
+			}
 			// A tag has no braces of another one inside.
 			if next := s.find('{', open+2); next >= 0 && (closing < 0 || next < closing) {
 				problems = append(problems, s.problem(ProblemBroken, open, next))
@@ -101,12 +107,26 @@ func Tags(lines []text.Line) (tags []Tag, problems []Problem) {
 				continue
 			}
 			found := s.problem("", open, at)
+			if tilted(line.Chars[s.index[open]:s.index[at-1]+1], found.Area) {
+				problems = append(problems, s.problem(ProblemTilted, open, at))
+				continue
+			}
 			tag.Page, tag.Area, tag.Text = line.Page, found.Area, found.Text
 			tag.From, tag.To = line.First+s.index[open], line.First+s.index[at-1]+1
 			tags = append(tags, tag)
 		}
 	}
 	return tags, problems
+}
+
+// tilted tells that the characters do not stand side by side: their box is much higher than the highest of
+// them. A field or a white rectangle over that box would cover what has nothing to do with the tag.
+func tilted(chars []engine.Char, area engine.Box) bool {
+	highest := 0.0
+	for _, c := range chars {
+		highest = max(highest, c.Box.H)
+	}
+	return area.H > 2*highest
 }
 
 // letters are the characters of a line that a tag can have.
