@@ -407,6 +407,8 @@
     "email_not_verified": "Conferma prima il tuo indirizzo email: apri il link nel messaggio che ti abbiamo inviato.",
     "email_not_configured": "L’e-mail non è configurata sul server. Contatta l’amministratore.",
     "email_taken": "Questo indirizzo email è già in uso.",
+    "setup_required": "Questo server non ha ancora utenti. Apri il link di configurazione che trovi nel suo log.",
+    "registration_closed": "La registrazione è chiusa. Chiedi un invito.",
     "token_invalid": "Il link o la sessione non sono più validi. Ricomincia.",
     "invitation_invalid": "L’invito è scaduto, è stato revocato o è già stato usato.",
     "invitation_email_mismatch": "Questo invito è per un altro indirizzo email.",

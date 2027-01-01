@@ -165,7 +165,10 @@ var privateRoutes = []route{
 	// The server.
 	{http.MethodGet, "/v1/server/jobs", authz.ServerManage, ""},
 	{http.MethodPost, "/v1/server/jobs/{job}/retry", authz.ServerManage, ""},
+	{http.MethodGet, "/v1/server/status", authz.ServerManage, ""},
 	{http.MethodGet, "/v1/server/settings", authz.ServerManage, ""},
+	{http.MethodGet, "/v1/server/settings/registration", authz.ServerManage, ""},
+	{http.MethodPut, "/v1/server/settings/registration", authz.ServerManage, `{"mode":"invite"}`},
 	{http.MethodGet, "/v1/server/settings/oidc", authz.ServerManage, ""},
 	{http.MethodPut, "/v1/server/settings/oidc", authz.ServerManage, `{"default_role":"member","password_login":true}`},
 	{http.MethodPost, "/v1/server/settings/oidc/test", authz.ServerManage, `{"issuer":"http://127.0.0.1:1"}`},
@@ -207,6 +210,7 @@ var publicRoutes = map[string]string{
 	"USE /embed":           "the limit of requests of the signing page, which the web app answers",
 
 	"POST /v1/auth/signup":          "there is no account yet",
+	"POST /v1/auth/setup":           "the token from the log of a server without users is the proof",
 	"POST /v1/auth/signin":          "the password is the proof",
 	"POST /v1/auth/2fa/challenge":   "the challenge of a right password is the proof, with the code",
 	"POST /v1/auth/refresh":         "the refresh token is the proof",

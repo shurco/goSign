@@ -19,6 +19,12 @@ type SignUp struct {
 	InvitationToken string `json:"invitation_token,omitempty"`
 }
 
+// Setup creates the administrator of a new server.
+type Setup struct {
+	Token string `json:"token" validate:"required,max=128"` // from the setup link in the log of the server
+	SignUp
+}
+
 // ForgotPassword represents password reset request
 type ForgotPassword struct {
 	Email string `json:"email" validate:"required,email,max=255"`

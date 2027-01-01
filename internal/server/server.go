@@ -95,6 +95,10 @@ func Run() error {
 		cfg: cfg, pool: pool, worker: workerClient, engine: pdfEngine,
 		files: files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now),
 	})
+	if err := logSetupLink(context.Background(), cfg); err != nil {
+		log.Err(err).Send()
+		return err
+	}
 
 	fmt.Printf("├─[🚀] API: http://%s/v1/\n", cfg.HTTPAddr)
 	fmt.Printf("└─[🚀] Health: http://%s/health\n", cfg.HTTPAddr)

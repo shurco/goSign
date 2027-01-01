@@ -17,7 +17,7 @@ GitHub does not speak OIDC. Put a broker such as Keycloak or Dex between goSign 
 
 ## Before you start
 
-- You need to be a server administrator of goSign. The first user who registered is one, see [First user and administrators](../README.md#first-user-and-administrators).
+- You need to be a server administrator of goSign. The first user of the server is one, see [First user and administrators](../README.md#first-user-and-administrators).
 - The goSign server has to reach the provider by the same address that people open in the browser, and has to trust its certificate. In a container, `localhost` is the container itself.
 - `GOSIGN_APP_URL` has to be the address that people open. goSign builds the return address from it, and a sign-in that starts on another host name fails.
 - A public provider needs goSign on `https`. Google and Entra ID take an `http` return address only for `localhost`.
@@ -178,7 +178,7 @@ For a lost phone, see [Lost phone](../README.md#lost-phone).
 
 ## Sign-in with a password
 
-Turning **Sign in with a password** off leaves passwords to server administrators, so that a broken provider does not lock everybody out. Others get the same answer as for a wrong password. The administrator who turns it off needs a password of their own. Sessions that are open stay. Registration stays open, but a newly registered person cannot sign in with their password.
+Turning **Sign in with a password** off leaves passwords to server administrators, so that a broken provider does not lock everybody out. Others get the same answer as for a wrong password. The administrator who turns it off needs a password of their own. Sessions that are open stay. A person who registers with a password afterwards, with an invitation or where [registration is open](API_AUTHENTICATION.md#who-can-register), cannot sign in with it.
 
 Without a provider (an empty issuer) passwords work for everybody.
 

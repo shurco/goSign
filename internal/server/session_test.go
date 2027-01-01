@@ -316,6 +316,7 @@ func TestPasswordChange_RevokesOthers(t *testing.T) {
 func TestAuth_ErrorCodes(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t) // without email settings
+	testutil.OpenRegistration(t, app.pool)
 	app.exec(t, `UPDATE "user" SET email_verified = false WHERE id = $1`, testutil.User2.ID)
 	unknown := strings.Repeat("a", 64)
 
@@ -342,6 +343,7 @@ func TestAccount_AddressCase(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	mail := app.useMail(t)
+	testutil.OpenRegistration(t, app.pool)
 	signUp := func(email string) answer {
 		return app.send(t, auth{}, http.MethodPost, "/v1/auth/signup", `{"email":"`+email+`","password":"SecureP@ss1","first_name":"New","last_name":"User"}`)
 	}

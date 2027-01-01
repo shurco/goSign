@@ -111,7 +111,21 @@ Without a proxy in front, visitors who come over IPv6 can all have the same addr
 
 ### First user and administrators
 
-The first user who registers becomes the server administrator, with the email already verified. Register right after the first start, before anyone else can.
+While the server has no users, every start writes a setup link into its log:
+
+```bash
+docker compose logs gosign | grep 'setup?token='
+```
+
+The link ends with `/setup?token=…`. The token creates the first user, who administers the server and needs no email. Without it nobody can register on a new server. The web app has no page for the link yet, so send the token to the API with your own address, email and password:
+
+```bash
+curl -sS --fail-with-body http://app.localhost/v1/auth/setup \
+  -H "Content-Type: application/json" \
+  -d '{"token":"<token>","email":"admin@example.com","password":"<password>","first_name":"Ada","last_name":"Admin"}'
+```
+
+After the first user the link stops working and registration is closed: a new person needs an [invitation](docs/API_AUTHENTICATION.md#invitations). A server administrator can [let anybody register](docs/API_AUTHENTICATION.md#who-can-register).
 
 To make another existing user an administrator:
 
@@ -141,7 +155,7 @@ The user then signs in without a code. All their sessions end, and they get an e
 
 The [worker](#what-needs-the-worker) sends the emails. If the mail server is down or refuses the settings, the worker tries again up to six times, the last time 31 to 38 hours after the first attempt. If the server refuses the recipient or the message with a `5xx` answer, there is no second attempt. A server administrator can list the emails that failed for good and send them again, see `/v1/server/jobs` in the [API](#api).
 
-Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, sign-up, password reset, a change of the email address and invitations to an organization answer `503`.
+Everyone after the first user has to verify their email address, except a person who signs up with an invitation to that address. Until email is configured, password reset, a change of the email address, invitations to an organization and sign-up without an invitation (where [registration is open](docs/API_AUTHENTICATION.md#who-can-register)) answer `503`.
 
 An administrator enters the SMTP settings at `/settings/smtp`: host, port, encryption, sign-in and sender address. The links in the emails start with `GOSIGN_APP_URL`, which `compose.yaml` builds from `PUBLIC_SCHEME` and `APP_DOMAIN`.
 
@@ -349,7 +363,7 @@ To keep it, restore the backup and run the old version. To go on, start with an 
 The migration that stops deletes nothing, and the server does not start. The migrations before it have already run, so the old version may not work with this database either. You have two ways:
 
 - Keep the data: [go back to the version before](#back-to-the-version-before) with the backup from the first block.
-- Start with an empty database. The commands delete everything in it, the users and the templates too, and the files. The first user who registers becomes the administrator again. The volumes of the old version that `compose.yaml` no longer names stay until you remove them, see [Upgrading](#upgrading).
+- Start with an empty database. The commands delete everything in it, the users and the templates too, and the files. A [setup link](#first-user-and-administrators) creates the administrator again. The volumes of the old version that `compose.yaml` no longer names stay until you remove them, see [Upgrading](#upgrading).
 
 ```bash
 docker compose down -v
@@ -727,7 +741,8 @@ The tables leave out the routes of [sign-in through OIDC](docs/OIDC.md).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/v1/auth/signup` | Register |
+| POST | `/v1/auth/setup` | Create the administrator of a server without users, with the token of the [setup link](#first-user-and-administrators) |
+| POST | `/v1/auth/signup` | Register with an invitation, or without one where [registration is open](docs/API_AUTHENTICATION.md#who-can-register) |
 | POST | `/v1/auth/signin` | Sign in, returns an access token and sets the [cookie of the session](docs/API_AUTHENTICATION.md#sessions) |
 | POST | `/v1/auth/refresh` | Renew the session of the cookie |
 | POST | `/v1/auth/signout` | Close the session of the cookie |
@@ -833,6 +848,8 @@ Bulk sends (`/v1/batches`) and exports (`/v1/exports`) are described in [docs/AP
 | GET | `/v1/settings/i18n/locales` | Languages of the interface and of the signing page |
 | GET, PUT | `/v1/settings/embed` | Sites that may show the [signing page in a frame](docs/EMBEDDED_SIGNING.md#allowed-sites). For owners and administrators, not for API keys |
 | GET | `/v1/server/settings` | Server settings. This and the addresses below it are for server administrators only |
+| GET, PUT | `/v1/server/settings/registration` | [Who can register](docs/API_AUTHENTICATION.md#who-can-register) without an invitation |
+| GET | `/v1/server/status` | What works: database, Redis, storage, worker, mail server, signing key, address and clocks. For server administrators only |
 | GET, PUT | `/v1/server/settings/oidc` | The [sign-in provider](docs/OIDC.md) |
 | POST | `/v1/server/settings/oidc/test` | Read the provider at its address |
 | PUT | `/v1/server/settings/email`, `/sms`, `/geolocation` | Change server settings |

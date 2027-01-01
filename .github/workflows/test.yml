@@ -123,6 +123,8 @@ jobs:
           ./bin/server > server.log 2>&1 &
           ./bin/worker > worker.log 2>&1 &
           curl -sS --fail -o /dev/null --retry 60 --retry-connrefused --retry-delay 1 http://localhost:8088/health
+          SETUP_TOKEN=$(grep -o 'setup?token=[0-9a-f]*' server.log | head -n 1 | cut -d = -f 2)
+          export SETUP_TOKEN
           ./scripts/docs-examples
 
       - name: Show the logs
