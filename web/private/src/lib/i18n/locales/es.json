@@ -314,6 +314,7 @@
       "documents": "Documentos",
       "webhooks": "Webhooks",
       "api-keys": "Claves API",
+      "embed": "Inserción",
       "smtp": "Correo, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Almacenamiento",
@@ -761,6 +762,34 @@
     "you": "Usted",
     "textWhite": "El texto pasó a blanco: así se lee sobre este color.",
     "textDark": "El texto quedó oscuro: así se lee sobre este color."
+  },
+  "embed": {
+    "intro": "La página de firma puede mostrarse dentro de su propio sitio, pero solo en las direcciones de esta lista. Todas las páginas que están por encima del marco deben figurar en ella.",
+    "forbiddenTitle": "La inserción no está permitida",
+    "forbiddenText": "La lista no tiene ninguna dirección, por lo que ningún sitio puede mostrar la página de firma.",
+    "listLabel": "Direcciones permitidas",
+    "field": "Dirección del sitio",
+    "hint": "Esquema, host y puerto. Se requiere https, solo localhost funciona sin él. Una máscara solo puede ser como https://*.example.com y no incluye example.com.",
+    "add": "Añadir",
+    "removed": "Dirección eliminada",
+    "empty": "Escriba una dirección.",
+    "tooMany": "No más de {count} direcciones.",
+    "codeTitle": "Código para el sitio",
+    "token": "Ponga el token del firmante en lugar de TOKEN: está al final de su signing_url. Los firmantes con delivery: \"link\" reciben ese enlace.",
+    "events": "Eventos: {events}. No contienen valores de los campos.",
+    "forged": "Un evento en el navegador se puede falsificar. Confirme una firma con un webhook o una solicitud a la API.",
+    "status": {
+      "one": "{count} dirección",
+      "many": "{count} direcciones",
+      "other": "{count} direcciones"
+    },
+    "statusNone": "No permitida",
+    "refused": {
+      "mask": "Indique una dirección concreta. Una máscara solo puede ser como https://*.example.com.",
+      "https": "Se requiere https. Solo localhost funciona sin él.",
+      "path": "Quite la ruta: solo hacen falta el esquema, el host y el puerto.",
+      "address": "Esto no es la dirección de un sitio. Empiece por https://."
+    }
   },
   "serverPrefs": {
     "smtp": {

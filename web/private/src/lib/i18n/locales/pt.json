@@ -314,6 +314,7 @@
       "documents": "Documentos",
       "webhooks": "Webhooks",
       "api-keys": "Chaves de API",
+      "embed": "Incorporação",
       "smtp": "E-mail, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Armazenamento",
@@ -761,6 +762,34 @@
     "you": "Você",
     "textWhite": "O texto ficou branco: assim é legível nesta cor.",
     "textDark": "O texto ficou escuro: assim é legível nesta cor."
+  },
+  "embed": {
+    "intro": "A página de assinatura pode ser exibida dentro do seu site, mas somente nos endereços desta lista. Todas as páginas acima do quadro precisam estar nela.",
+    "forbiddenTitle": "A incorporação não é permitida",
+    "forbiddenText": "A lista não tem nenhum endereço, por isso nenhum site pode exibir a página de assinatura.",
+    "listLabel": "Endereços permitidos",
+    "field": "Endereço do site",
+    "hint": "Esquema, host e porta. O https é obrigatório, só localhost funciona sem ele. Uma máscara só pode ser como https://*.example.com e não inclui example.com.",
+    "add": "Adicionar",
+    "removed": "Endereço removido",
+    "empty": "Digite um endereço.",
+    "tooMany": "No máximo {count} endereços.",
+    "codeTitle": "Código para o site",
+    "token": "Coloque o token do signatário no lugar de TOKEN: ele está no final da signing_url dele. Signatários com delivery: \"link\" recebem esse link.",
+    "events": "Eventos: {events}. Eles não trazem valores de campos.",
+    "forged": "Um evento no navegador pode ser falsificado. Confirme uma assinatura com um webhook ou uma requisição à API.",
+    "status": {
+      "one": "{count} endereço",
+      "many": "{count} endereços",
+      "other": "{count} endereços"
+    },
+    "statusNone": "Não permitida",
+    "refused": {
+      "mask": "Informe um endereço específico. Uma máscara só pode ser como https://*.example.com.",
+      "https": "O https é obrigatório. Só localhost funciona sem ele.",
+      "path": "Remova o caminho: só são necessários o esquema, o host e a porta.",
+      "address": "Isto não é o endereço de um site. Comece com https://."
+    }
   },
   "serverPrefs": {
     "smtp": {

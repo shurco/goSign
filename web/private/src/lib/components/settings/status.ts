@@ -66,6 +66,13 @@ export const STATUSES: Record<string, Source> = {
   },
   webhooks: { path: "/settings/webhooks", list: true, read: ({ items }) => active(items) },
   "api-keys": { path: "/settings/api", list: true, read: ({ items }) => active(items) },
+  embed: {
+    path: "/settings/embed",
+    read: ({ origins }) =>
+      origins.length
+        ? { mark: "ok", text: t("embed.status", { count: origins.length }) }
+        : { mark: "off", text: t("embed.statusNone") }
+  },
   smtp: {
     path: SERVER,
     read: ({ email }) =>

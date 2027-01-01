@@ -314,6 +314,7 @@
       "documents": "Documents",
       "webhooks": "Webhooks",
       "api-keys": "Clés API",
+      "embed": "Intégration",
       "smtp": "Messagerie, SMTP",
       "sms": "SMS, Twilio",
       "storage": "Stockage",
@@ -761,6 +762,34 @@
     "you": "Vous",
     "textWhite": "Le texte est devenu blanc : il se lit ainsi sur cette couleur.",
     "textDark": "Le texte est resté foncé : il se lit ainsi sur cette couleur."
+  },
+  "embed": {
+    "intro": "La page de signature peut s’afficher dans votre propre site, mais uniquement aux adresses de cette liste. Chaque page située au-dessus du cadre doit y figurer.",
+    "forbiddenTitle": "L’intégration n’est pas autorisée",
+    "forbiddenText": "La liste ne contient aucune adresse : aucun site ne peut donc afficher la page de signature.",
+    "listLabel": "Adresses autorisées",
+    "field": "Adresse du site",
+    "hint": "Schéma, hôte et port. https est obligatoire, seul localhost fonctionne sans lui. Un masque n’a que la forme https://*.example.com et n’inclut pas example.com.",
+    "add": "Ajouter",
+    "removed": "Adresse supprimée",
+    "empty": "Saisissez une adresse.",
+    "tooMany": "Pas plus de {count} adresses.",
+    "codeTitle": "Code pour le site",
+    "token": "Remplacez TOKEN par le jeton du signataire : il se trouve à la fin de sa signing_url. Les signataires avec delivery: \"link\" reçoivent un tel lien.",
+    "events": "Événements : {events}. Ils ne contiennent aucune valeur de champ.",
+    "forged": "Un événement dans le navigateur peut être falsifié. Confirmez une signature par un webhook ou une requête à l’API.",
+    "status": {
+      "one": "{count} adresse",
+      "many": "{count} adresses",
+      "other": "{count} adresses"
+    },
+    "statusNone": "Non autorisée",
+    "refused": {
+      "mask": "Indiquez une adresse précise. Un masque n’a que la forme https://*.example.com.",
+      "https": "https est obligatoire. Seul localhost fonctionne sans lui.",
+      "path": "Retirez le chemin : seuls le schéma, l’hôte et le port sont nécessaires.",
+      "address": "Ce n’est pas l’adresse d’un site. Commencez par https://."
+    }
   },
   "serverPrefs": {
     "smtp": {
