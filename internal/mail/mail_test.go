@@ -138,7 +138,7 @@ func TestMailSend_OrgOverride(t *testing.T) {
 	p.send(t, "completed", "en", Vars{OrgID: p.org, Data: data}).assert(t, "own frame", "Document signed successfully", "<h1>Acme", "Download Document")
 
 	foreign := p.send(t, "invitation", "en", Vars{OrgID: other, Data: data})
-	foreign.assert(t, "other organization", "You have been invited to sign a document", "<h1>goSign</h1>")
+	foreign.assert(t, "other organization", "You have been invited to sign a document", "<h1>User2 Account</h1>")
 	if strings.Contains(foreign.body, "Acme") {
 		t.Errorf("the email of another organization has the own text: %s", foreign.body)
 	}

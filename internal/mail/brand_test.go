@@ -110,6 +110,7 @@ func TestMail_FromNameInjection(t *testing.T) {
 	p := newPost(t, &testutil.SMTPServer{})
 	const evil = "Acme\r\nBcc: other@example.com"
 	p.exec(t, `INSERT INTO brand (organization_id, sender_name) VALUES ($1, $2)`, p.org, evil)
+	p.settings(t, map[string]any{"from_name": ""}) // so that any name in From came from the brand
 
 	p.send(t, "invitation", "en", Vars{OrgID: p.org, Data: map[string]any{"SigningLink": "https://app.example.com/s/1"}})
 	if from, bcc := p.header(t, "From"), p.header(t, "Bcc"); from != "<from@example.com>" || bcc != "" {

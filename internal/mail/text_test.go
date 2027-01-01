@@ -40,7 +40,8 @@ func TestMailSend_TextPart(t *testing.T) {
 	p.replace(t, p.org, "invitation", "en", "", define(`Dear {{.RecipientName}}: <a href="{{.SigningLink}}">here</a>`))
 	p.replace(t, p.org, nameBase, "en", "", `{{template "content" .}}<p>Own frame</p>`)
 	got := p.send(t, "invitation", "en", Vars{OrgID: p.org, Data: map[string]any{"RecipientName": "Ann & Bob", "SigningLink": "https://app.example.com/s/1"}})
-	if want := "Dear Ann & Bob: here\nhttps://app.example.com/s/1\n\nOwn frame"; got.text != want {
+	// The frame of the organization does not have the line of goSign: it is added after it
+	if want := "Dear Ann & Bob: here\nhttps://app.example.com/s/1\n\nOwn frame\n\nSigned via goSign"; got.text != want {
 		t.Errorf("own text = %q, want %q", got.text, want)
 	}
 }

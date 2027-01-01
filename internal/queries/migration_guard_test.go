@@ -72,7 +72,7 @@ var guards = []struct {
 		INSERT INTO branding_asset (organization_id, type, file_path, mime_type) SELECT id, 'logo', 'a.png', 'image/png' FROM org`, "branding_asset", 1, emptyDatabase},
 	{"custom domains", brandColumns, beforeBrandColumns, `
 		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
-		INSERT INTO custom_domain (organization_id, domain) SELECT id, 'sign.example.com' FROM org`, "custom_domain", 1, emptyDatabase},
+		INSERT INTO custom_domain (organization_id, domain) SELECT id, 'example.com' FROM org`, "custom_domain", 1, emptyDatabase},
 	{"2FA of the old format", twoFactor, beforeTwoFactor, `
 		INSERT INTO "user" (first_name, last_name, email, password, otp_secret, otp_enabled)
 		VALUES ('a', 'b', 'a@example.com', 'c', '{"secret": "x"}', true), ('a', 'b', 'b@example.com', 'c', '{}', false)`, `"user"`, 1, emptyDatabase},
@@ -93,7 +93,8 @@ func TestMigrations_StopOnOldData(t *testing.T) {
 			before := text(t, pool, content)
 
 			_, err := migrations.UpTo(t.Context(), tt.migration)
-			want := fmt.Sprintf("%s has %d rows. Data of versions before 1.0 is not carried over. Nothing was deleted.\n%s", tt.table, tt.count, tt.advice)
+			// "user" is a reserved word in SQL; the message names the table without quotes
+			want := fmt.Sprintf("%s has %d rows. Data of versions before 1.0 is not carried over. Nothing was deleted.\n%s", strings.Trim(tt.table, `"`), tt.count, tt.advice)
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("up with old data: %v, want %q", err, want)
 			}

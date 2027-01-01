@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ func TestReset2FA_Command(t *testing.T) {
 	app.enableTwoFactor(t, app.signIn(t, testutil.User1.Email, "user123"))
 	mail.Run(t)
 	testutil.SetServerEnv(t, app.pool)
+	t.Setenv("GOSIGN_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32))))
 
 	if err := ResetTwoFactor("nobody@example.com"); err == nil {
 		t.Error("reset of an unknown address succeeded")
