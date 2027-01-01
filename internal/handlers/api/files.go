@@ -46,7 +46,7 @@ func (h *FileHandler) Signed(c fiber.Ctx) error {
 // Get returns a picture of a page of the organization, or an attached file
 // @Summary Get a picture of a page or an attached file
 // @Description With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant: a file that a signer has signed with, as a download.
-// @Tags files
+// @Tags Files
 // @Produce png
 // @Param id path string true "Page ID, or file ID of an attachment"
 // @Param variant query string false "preview or thumb, none for an attachment"

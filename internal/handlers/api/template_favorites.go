@@ -10,7 +10,7 @@ import (
 // AddToFavorites adds template to user's favorites
 // @Summary Add to favorites
 // @Description Add template to user's favorites
-// @Tags templates
+// @Tags Favorites
 // @Accept json
 // @Produce json
 // @Param template_id body string true "Template ID"
@@ -45,7 +45,7 @@ func (h *TemplateHandler) AddToFavorites(c fiber.Ctx) error {
 // RemoveFromFavorites removes template from user's favorites
 // @Summary Remove from favorites
 // @Description Remove template from user's favorites
-// @Tags templates
+// @Tags Favorites
 // @Param template_id path string true "Template ID"
 // @Success 200 {object} map[string]any
 // @Failure 401 {object} map[string]any

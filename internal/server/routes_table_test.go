@@ -154,7 +154,8 @@ var refusedByEnvironment = map[string]string{
 // publicRoutes is every route without a sign-in, and the reason. USE is a handler that is
 // mounted on a prefix, for example a folder with files.
 var publicRoutes = map[string]string{
-	"GET /health": "monitoring has no account",
+	"GET /health":          "monitoring has no account",
+	"GET /v1/openapi.json": "the description of the API has nothing of an organization",
 
 	"POST /v1/auth/signup":               "there is no account yet",
 	"POST /v1/auth/signin":               "the password is the proof",

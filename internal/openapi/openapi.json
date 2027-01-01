@@ -1,0 +1,4372 @@
+{
+  "components": {
+    "schemas": {
+      "Error": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {},
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "message"
+        ],
+        "type": "object"
+      },
+      "api.CopyTemplateRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "api.CreateTemplateRequest": {
+        "properties": {
+          "category": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "api.ValidateConditionsRequest": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/models.Field"
+            },
+            "type": "array",
+            "uniqueItems": false
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "type": "object"
+      },
+      "api.addedPages": {
+        "properties": {
+          "documents": {
+            "description": "the pictures of the pages",
+            "items": {
+              "$ref": "#/components/schemas/models.Document"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Page"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "warnings": {
+            "description": "links_removed, fonts_not_embedded",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          }
+        },
+        "type": "object"
+      },
+      "api.answeredTemplate": {
+        "properties": {
+          "archived_at": {
+            "type": "string"
+          },
+          "author": {
+            "$ref": "#/components/schemas/models.Author"
+          },
+          "category": {
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/docform.Form"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "default_locale": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/models.Document"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "folder_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_favorite": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "preview_image_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/models.TemplateSettings"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "submitter_count": {
+            "description": "SubmitterCount is only in the list of templates.",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "translations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/models.Translation"
+            },
+            "description": "locale -> Translation",
+            "type": "object"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "usage_count": {
+            "description": "UsageCount is how many documents were made from the template. It is only in the list too.",
+            "type": "integer"
+          },
+          "warnings": {
+            "description": "links_removed, fonts_not_embedded",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          }
+        },
+        "type": "object"
+      },
+      "api.createDocumentRequest": {
+        "properties": {
+          "expires_at": {
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/docform.Form",
+            "description": "instead of a template"
+          },
+          "id": {
+            "description": "a UUID that the client has made, for a request that can be repeated",
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "send": {
+            "type": "boolean"
+          },
+          "signers": {
+            "items": {
+              "$ref": "#/components/schemas/signing.SignerInput"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "template_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.createdWebhook": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "description": "[\"document.created\", \"document.completed\", etc.]",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "failure_count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_triggered_at": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "secret_set": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.documentAnswer": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/docform.Form",
+            "description": "null for a draft with a template: it is copied when the draft is sent"
+          },
+          "id": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "sealed": {
+            "description": "the finished file is there",
+            "type": "boolean"
+          },
+          "sent_at": {
+            "type": "string"
+          },
+          "signers": {
+            "items": {
+              "$ref": "#/components/schemas/api.signerAnswer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "status": {
+            "type": "string"
+          },
+          "template_id": {
+            "type": "string"
+          },
+          "timezone": {
+            "description": "of the form that was sent, empty for most drafts",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.documentRequest": {
+        "properties": {
+          "expires_at": {
+            "type": "string"
+          },
+          "form": {
+            "$ref": "#/components/schemas/docform.Form",
+            "description": "instead of a template"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "signers": {
+            "items": {
+              "$ref": "#/components/schemas/signing.SignerInput"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "template_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.remindRequest": {
+        "properties": {
+          "signer_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          }
+        },
+        "type": "object"
+      },
+      "api.signerAnswer": {
+        "properties": {
+          "decline_reason": {
+            "type": "string"
+          },
+          "declined_at": {
+            "type": "string"
+          },
+          "delivery": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/signing.AttachedFile"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "id": {
+            "type": "string"
+          },
+          "invited_at": {
+            "type": "string"
+          },
+          "ip": {
+            "description": "of the last thing they did, with the place",
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "method": {
+            "description": "Method and Files are what a signer has signed with. Only GET /v1/documents/:id has them.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opened_at": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "role_id": {
+            "type": "string"
+          },
+          "signed_at": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.templateChange": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/docform.Form"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "description": "of the template that the change was made from",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "api.updateSignerRequest": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "description": "of the new person. Empty keeps the old one only if name and email stay",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.voidRequest": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.webhookRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": false
+          },
+          "secret": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "events",
+          "url"
+        ],
+        "type": "object"
+      },
+      "docform.Check": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "max": {
+            "type": "number"
+          },
+          "message": {
+            "description": "shown when Pattern does not match",
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Condition": {
+        "properties": {
+          "field_id": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "type": "object"
+      },
+      "docform.Field": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/docform.Check"
+          },
+          "default": {},
+          "hint": {
+            "$ref": "#/components/schemas/docform.Hint"
+          },
+          "id": {
+            "type": "string"
+          },
+          "look": {
+            "$ref": "#/components/schemas/docform.Look"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Option"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Place"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "read_only": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "role_id": {
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Rule"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "translations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "locale -> name",
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Form": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Field"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "locale": {
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Page"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Role"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Hint": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Look": {
+        "properties": {
+          "align": {
+            "description": "left, center, right",
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "format": {
+            "description": "of a date or a number",
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "show_id": {
+            "description": "print the number of the signature",
+            "type": "boolean"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "style": {
+            "description": "bold, italic, bold_italic",
+            "type": "string"
+          },
+          "with_logo": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Option": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Page": {
+        "properties": {
+          "file_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Place": {
+        "properties": {
+          "cells": {
+            "description": "of a cells field",
+            "type": "integer"
+          },
+          "h": {
+            "type": "number"
+          },
+          "option_id": {
+            "description": "the choice marked here",
+            "type": "string"
+          },
+          "page_id": {
+            "type": "string"
+          },
+          "w": {
+            "type": "number"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Role": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "docform.Rule": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "match": {
+            "type": "string"
+          },
+          "when": {
+            "items": {
+              "$ref": "#/components/schemas/docform.Condition"
+            },
+            "type": "array",
+            "uniqueItems": false
+          }
+        },
+        "type": "object"
+      },
+      "models.Annotations": {
+        "properties": {
+          "h": {
+            "type": "number"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "w": {
+            "type": "number"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "models.Areas": {
+        "properties": {
+          "attachment_id": {
+            "type": "string"
+          },
+          "cell_count": {
+            "type": "integer"
+          },
+          "cell_w": {
+            "type": "number"
+          },
+          "h": {
+            "type": "number"
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "w": {
+            "type": "number"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "models.Author": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "models.ConditionAction": {
+        "enum": [
+          "show",
+          "hide",
+          "require",
+          "disable"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "ActionShow",
+          "ActionHide",
+          "ActionRequire",
+          "ActionDisable"
+        ]
+      },
+      "models.ConditionOperator": {
+        "enum": [
+          "equals",
+          "not_equals",
+          "contains",
+          "not_contains",
+          "greater_than",
+          "less_than",
+          "is_empty",
+          "is_not_empty"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "ConditionEquals",
+          "ConditionNotEquals",
+          "ConditionContains",
+          "ConditionNotContains",
+          "ConditionGreaterThan",
+          "ConditionLessThan",
+          "ConditionIsEmpty",
+          "ConditionIsNotEmpty"
+        ]
+      },
+      "models.DocMetadata": {
+        "properties": {
+          "pdf": {
+            "$ref": "#/components/schemas/models.Pdf"
+          }
+        },
+        "type": "object"
+      },
+      "models.Document": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/models.DocMetadata"
+          },
+          "preview_images": {
+            "items": {
+              "$ref": "#/components/schemas/models.PreviewImages"
+            },
+            "type": "array",
+            "uniqueItems": false
+          }
+        },
+        "type": "object"
+      },
+      "models.Field": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/models.Areas"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "condition_groups": {
+            "items": {
+              "$ref": "#/components/schemas/models.FieldConditionGroup"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "default_value": {},
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/models.FieldOption"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/models.FieldPreferences"
+          },
+          "readonly": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "submitter_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "translations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "type": {
+            "$ref": "#/components/schemas/models.FieldType"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/models.FieldValidation"
+          }
+        },
+        "type": "object"
+      },
+      "models.FieldCondition": {
+        "properties": {
+          "field_id": {
+            "description": "target field to check",
+            "type": "string"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/models.ConditionOperator"
+          },
+          "value": {
+            "description": "value to compare against"
+          }
+        },
+        "type": "object"
+      },
+      "models.FieldConditionGroup": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/models.ConditionAction"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/models.FieldCondition"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "logic": {
+            "$ref": "#/components/schemas/models.LogicOperator",
+            "description": "AND or OR"
+          }
+        },
+        "type": "object"
+      },
+      "models.FieldOption": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "models.FieldPreferences": {
+        "properties": {
+          "align": {
+            "description": "left, center, right",
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "font": {
+            "type": "string"
+          },
+          "font_size": {
+            "type": "integer"
+          },
+          "font_type": {
+            "description": "bold, italic, bold_italic",
+            "type": "string"
+          },
+          "format": {
+            "description": "date/number format",
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "reason_field_uuid": {
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "valign": {
+            "description": "top, center, bottom",
+            "type": "string"
+          },
+          "with_logo": {
+            "type": "boolean"
+          },
+          "with_signature_id": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "models.FieldType": {
+        "enum": [
+          "signature",
+          "initials",
+          "date",
+          "text",
+          "number",
+          "checkbox",
+          "radio",
+          "select",
+          "multiple",
+          "multi_select",
+          "file",
+          "image",
+          "cells",
+          "stamp",
+          "payment",
+          "phone"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "FieldTypeSignature",
+          "FieldTypeInitials",
+          "FieldTypeDate",
+          "FieldTypeText",
+          "FieldTypeNumber",
+          "FieldTypeCheckbox",
+          "FieldTypeRadio",
+          "FieldTypeSelect",
+          "FieldTypeMultiple",
+          "FieldTypeMultiSelect",
+          "FieldTypeFile",
+          "FieldTypeImage",
+          "FieldTypeCells",
+          "FieldTypeStamp",
+          "FieldTypePayment",
+          "FieldTypePhone"
+        ]
+      },
+      "models.FieldValidation": {
+        "properties": {
+          "max": {
+            "type": "number"
+          },
+          "message": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "models.ImgMetadata": {
+        "properties": {
+          "height": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "models.LogicOperator": {
+        "enum": [
+          "AND",
+          "OR"
+        ],
+        "type": "string",
+        "x-enum-varnames": [
+          "LogicAND",
+          "LogicOR"
+        ]
+      },
+      "models.Pdf": {
+        "properties": {
+          "annotations": {
+            "items": {
+              "$ref": "#/components/schemas/models.Annotations"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "number_of_pages": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "models.PreviewImages": {
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/models.ImgMetadata"
+          },
+          "thumb_url": {
+            "description": "which hold for one to two hours",
+            "type": "string"
+          },
+          "url": {
+            "description": "ready addresses of the preview and of the thumbnail,",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "models.Template": {
+        "properties": {
+          "archived_at": {
+            "type": "string"
+          },
+          "author": {
+            "$ref": "#/components/schemas/models.Author"
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "default_locale": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/models.Document"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "folder_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_favorite": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "preview_image_id": {
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/models.TemplateSettings"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "submitter_count": {
+            "description": "SubmitterCount is only in the list of templates.",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "translations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/models.Translation"
+            },
+            "description": "locale -> Translation",
+            "type": "object"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "usage_count": {
+            "description": "UsageCount is how many documents were made from the template. It is only in the list too.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "models.TemplateFolder": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "parent_id": {
+            "description": "For nested folders",
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "models.TemplateSettings": {
+        "properties": {
+          "company_logo_id": {
+            "type": "string"
+          },
+          "embedding_enabled": {
+            "type": "boolean"
+          },
+          "expiration_days": {
+            "type": "integer"
+          },
+          "reminder_days": {
+            "description": "[1, 3, 7] - reminders after N days",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "reminder_enabled": {
+            "type": "boolean"
+          },
+          "webhook_enabled": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "models.Translation": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "field_id -> translated label",
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "models.Webhook": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "description": "[\"document.created\", \"document.completed\", etc.]",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "failure_count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_triggered_at": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "secret_set": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "queries.DocumentCounts": {
+        "properties": {
+          "archive": {
+            "type": "integer"
+          },
+          "draft": {
+            "type": "integer"
+          },
+          "mine": {
+            "type": "integer"
+          },
+          "others": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "queries.DocumentRow": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_event": {
+            "$ref": "#/components/schemas/queries.LastEvent"
+          },
+          "signers": {
+            "description": "in the order of signing",
+            "items": {
+              "$ref": "#/components/schemas/queries.DocumentSigner"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "status": {
+            "type": "string"
+          },
+          "template_id": {
+            "description": "null for a document with its own form",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "queries.DocumentSigner": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "is_me": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "queries.JournalEvent": {
+        "properties": {
+          "actor": {
+            "description": "kind, id, name, email and key_id",
+            "type": "object"
+          },
+          "at": {
+            "description": "UTC",
+            "type": "string"
+          },
+          "data": {
+            "description": "depends on the type",
+            "type": "object"
+          },
+          "hash": {
+            "description": "in hex",
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "signer_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "user_agent": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "queries.LastEvent": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "signer_id": {
+            "description": "null if the event is not about a signer",
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "queries.TemplateSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/models.Template"
+            },
+            "type": "array",
+            "uniqueItems": false
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "signing.AttachedFile": {
+        "properties": {
+          "field_id": {
+            "type": "string"
+          },
+          "file_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "signing.SignerInput": {
+        "properties": {
+          "delivery": {
+            "enum": [
+              "email",
+              "link"
+            ],
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "role_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role_id"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "description": "API key for service authentication",
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      },
+      "BearerAuth": {
+        "description": "Access token in the form: Bearer {token}",
+        "in": "header",
+        "name": "Authorization",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "contact": {
+      "email": "support@gosign.local",
+      "name": "goSign Support"
+    },
+    "description": "API for goSign digital document signing platform\n\nEvery route needs an API key in X-API-Key or an access token in \"Authorization: Bearer\".\nAn answer in JSON is {\"success\", \"message\", \"data\"}. An error has success false and a code, and can be\n401, 403 or 429 on every route.",
+    "license": {
+      "name": "GPL-3.0",
+      "url": "https://www.gnu.org/licenses/gpl-3.0.html"
+    },
+    "title": "goSign API",
+    "version": "1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/documents": {
+      "get": {
+        "description": "Returns the documents of the organization, the newest first, each with its last event and its signers. counts is about all documents of the organization and does not follow q. next_cursor is empty at the end of the list.",
+        "parameters": [
+          {
+            "description": "mine: it is the turn of the user, by the confirmed email address. others: it is the turn of somebody else. draft. archive: completed, declined, expired or voided. All documents without it",
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Part of the title, or of the name or the email address of a signer",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of documents, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the answer before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "counts": {
+                          "$ref": "#/components/schemas/queries.DocumentCounts"
+                        },
+                        "items": {
+                          "items": {
+                            "$ref": "#/components/schemas/queries.DocumentRow"
+                          },
+                          "type": "array"
+                        },
+                        "next_cursor": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "List documents",
+        "tags": [
+          "Documents"
+        ]
+      },
+      "post": {
+        "description": "Makes a draft from a template or from a form. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.createDocumentRequest",
+                "description": "Document",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Document",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.documentAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The organization has no such template"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request is larger than 4 MB"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "fields_invalid: data.fields has a text for each field, and for the document under an empty key"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Email is not configured"
+          }
+        },
+        "summary": "Create a document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}": {
+      "get": {
+        "description": "Returns a document with its form and its signers, without links and answers. A signer who has signed has the way of the signature in method, and the attached files in files.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.documentAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get a document",
+        "tags": [
+          "Documents"
+        ]
+      },
+      "patch": {
+        "description": "What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent cannot be changed.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.documentRequest",
+                "description": "What to change",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "What to change",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.documentAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "already_sent, or draft_changed: somebody has changed the draft at the same moment"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The request is larger than 4 MB"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "fields_invalid: the form is over a limit"
+          }
+        },
+        "summary": "Change a draft",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/events": {
+      "get": {
+        "description": "Returns everything that has happened to the document, the oldest first. chain tells whether the journal, the form, the answers, the finished PDF and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "chain": {
+                          "properties": {
+                            "broken_at": {
+                              "type": "integer"
+                            },
+                            "events": {
+                              "type": "integer"
+                            },
+                            "head": {
+                              "type": "string"
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "items": {
+                          "items": {
+                            "$ref": "#/components/schemas/queries.JournalEvent"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get the journal of a document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/file": {
+      "get": {
+        "description": "Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file, seal_failed if the worker has given up.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Download the finished document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/remind": {
+      "post": {
+        "description": "Emails the link again. Without signer_ids everybody gets it whose turn it is and who gets emails. If one of the signers cannot be reminded now, nobody is. The next reminder is possible after 5 minutes.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.remindRequest",
+                "description": "Signers",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Signers"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.documentAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "too_soon"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Email is not configured"
+          }
+        },
+        "summary": "Remind signers",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/seal": {
+      "post": {
+        "description": "The worker makes the file after the last signature and tries it for more than a day. After that the journal has document.seal_failed with the reason, and this starts it again. If the worker waits for its next try, it tries now. sealed of the document tells when the file is there.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "completed: the document already has its file. file_not_ready: not everybody has signed"
+          }
+        },
+        "summary": "Make the finished file again",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/send": {
+      "post": {
+        "description": "Copies the form, so that later changes of the template do not matter, and invites the first signers.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.documentAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "fields_invalid: what is missing"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Email is not configured"
+          }
+        },
+        "summary": "Send a draft",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/signers": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "items": {
+                          "items": {
+                            "$ref": "#/components/schemas/api.signerAnswer"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "List the signers of a document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/signers/{signer_id}": {
+      "patch": {
+        "description": "Changes the name, the email address and the phone number of a signer of a document that was sent. The old link stops working. A signer with the delivery email gets a new invitation when it is their turn. With the delivery link the sender has to ask for the new link and pass it on. The signers of a draft change with the draft.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Signer ID",
+            "in": "path",
+            "name": "signer_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.updateSignerRequest",
+                "description": "Name and address are required. Without phone the old number stays only if both are the same as before",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Name and address are required. Without phone the old number stays only if both are the same as before",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.signerAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Gone"
+          }
+        },
+        "summary": "Correct a signer",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/signers/{signer_id}/link": {
+      "post": {
+        "description": "Returns the address where the signer signs. Whoever has it can sign, so the journal keeps who asked for it.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Signer ID",
+            "in": "path",
+            "name": "signer_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "link": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The document is not sent yet"
+          }
+        },
+        "summary": "Get the link of a signer",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/documents/{id}/void": {
+      "post": {
+        "description": "Nobody can sign it any more. A document that was sent needs a reason, a draft does not.",
+        "parameters": [
+          {
+            "description": "Document ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.voidRequest",
+                "description": "Reason, at most 1000 characters",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Reason, at most 1000 characters"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.documentAnswer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Gone"
+          }
+        },
+        "summary": "Withdraw a document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/files/{id}": {
+      "get": {
+        "description": "With variant: the preview or the thumbnail of a page. An address with exp and sig, which the API gives out, needs no sign-in. Without variant: a file that a signer has signed with, as a download.",
+        "parameters": [
+          {
+            "description": "Page ID, or file ID of an attachment",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "preview or thumb, none for an attachment",
+            "in": "query",
+            "name": "variant",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get a picture of a page or an attached file",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
+    "/v1/settings/webhooks": {
+      "get": {
+        "description": "Returns all webhooks of the current organization",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "items": {
+                          "items": {
+                            "$ref": "#/components/schemas/models.Webhook"
+                          },
+                          "type": "array"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "List webhooks",
+        "tags": [
+          "Webhooks"
+        ]
+      },
+      "post": {
+        "description": "Creates a webhook of the current organization. Only this answer has the secret, which is made if the request has none. 400 for an event that does not exist, 400 webhook_url_forbidden if the address leads into the internal network",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.webhookRequest",
+                "description": "Webhook data",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Webhook data",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.createdWebhook"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "Create webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/settings/webhooks/{id}": {
+      "delete": {
+        "description": "Deletes a webhook by ID",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Delete webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      },
+      "get": {
+        "description": "Returns a single webhook by ID",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/models.Webhook"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      },
+      "put": {
+        "description": "Updates a webhook by ID. The answer has no secret, and an empty one in the request keeps the stored one. 400 for an event that does not exist, 400 webhook_url_forbidden if the address leads into the internal network",
+        "parameters": [
+          {
+            "description": "Webhook ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.webhookRequest",
+                "description": "Webhook data",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Webhook data",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/models.Webhook"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Update webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/v1/templates": {
+      "get": {
+        "description": "Returns the templates of the organization that match every filter, the last changed first. The answer has the limit that was used and the total, so a client can load the rest with offset.",
+        "parameters": [
+          {
+            "description": "Part of the name",
+            "in": "query",
+            "name": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Category",
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Tags the template must have, comma-separated",
+            "in": "query",
+            "name": "tags",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only favorites of the user. An API key has none and gets 400",
+            "in": "query",
+            "name": "favorites",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Number of templates, at most 100",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of templates to skip",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "name, created_at or updated_at",
+            "in": "query",
+            "name": "sort_by",
+            "schema": {
+              "default": "updated_at",
+              "type": "string"
+            }
+          },
+          {
+            "description": "asc or desc",
+            "in": "query",
+            "name": "sort_order",
+            "schema": {
+              "default": "desc",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/queries.TemplateSearchResult"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "List templates",
+        "tags": [
+          "Templates"
+        ]
+      },
+      "post": {
+        "description": "Creates a template without pages. Pages come from /v1/templates/{id}/pages or /v1/templates/{id}/from-file",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.CreateTemplateRequest",
+                "description": "Create template request",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Create template request",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.answeredTemplate"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "Create template",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/folders": {
+      "get": {
+        "description": "Get all folders for organizing templates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/models.TemplateFolder"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get template folders",
+        "tags": [
+          "Templates"
+        ]
+      },
+      "post": {
+        "description": "Create a new folder for organizing templates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "body",
+                "type": "object"
+              }
+            }
+          },
+          "description": "Folder data (name, parent_id)",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/models.TemplateFolder"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Create template folder",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/folders/{folder_id}": {
+      "delete": {
+        "description": "Delete folder and move templates to root",
+        "parameters": [
+          {
+            "description": "Folder ID",
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "folder_id": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Delete template folder",
+        "tags": [
+          "Templates"
+        ]
+      },
+      "put": {
+        "description": "Update folder name",
+        "parameters": [
+          {
+            "description": "Folder ID",
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "body",
+                "type": "object"
+              }
+            }
+          },
+          "description": "Folder data (name)",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "folder_id": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Update template folder",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/from-file": {
+      "post": {
+        "description": "Creates a template with the pages of a PDF file. 422 with a code pdf_* if the file cannot be used",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "category": {
+                    "description": "Category",
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "Description",
+                    "type": "string"
+                  },
+                  "file": {
+                    "description": "PDF file, at most 50 MB",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Name of the template",
+                    "type": "string"
+                  },
+                  "settings": {
+                    "description": "Settings as JSON",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "PDF file, at most 50 MB"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.answeredTemplate"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "with warnings: links_removed, fonts_not_embedded"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
+          }
+        },
+        "summary": "Create template from file",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/{id}": {
+      "delete": {
+        "description": "Nobody can use the template any more. The documents that were made from it still open.",
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Delete template",
+        "tags": [
+          "Templates"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.answeredTemplate"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "content and revision"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Get template by ID",
+        "tags": [
+          "Templates"
+        ]
+      },
+      "put": {
+        "description": "Changes what the body has. content is the whole form and needs revision. 409 template_changed: somebody has changed the template since that revision. 422 fields_invalid: data.fields has a text for each wrong field, and for the form as a whole under an empty key",
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.templateChange",
+                "description": "name, content, revision, category",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "name, content, revision, category",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "id, and the new revision if name or content changed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Update template",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/{id}/copy": {
+      "post": {
+        "description": "Makes a copy in the same folder. Both templates show the same pages, which never change: a change of one template does not touch the other. It is not a favorite.",
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.CopyTemplateRequest",
+                "description": "Name of the copy",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Name of the copy",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.answeredTemplate"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Copy template",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/{id}/pages": {
+      "post": {
+        "description": "Stores the pages of a PDF file and returns them with their pictures. The template does not change: PUT /v1/templates/{id} with these pages in content adds them. 422 with a code pdf_* if the file cannot be used",
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "PDF file, at most 50 MB",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "PDF file, at most 50 MB",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.addedPages"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
+          }
+        },
+        "summary": "Upload pages for a template",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/{template_id}/conditions/validate": {
+      "post": {
+        "description": "Validates field conditions for logical errors",
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.ValidateConditionsRequest",
+                "description": "Fields with conditions",
+                "summary": "body"
+              }
+            }
+          },
+          "description": "Fields with conditions",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Validate conditions",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/{template_id}/from-file": {
+      "post": {
+        "description": "Sets the pages of the template from a PDF file, with append=true adds them behind its pages. 422 with a code pdf_* if the file cannot be used",
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "append": {
+                    "description": "Add the pages behind those of the template",
+                    "type": "boolean"
+                  },
+                  "file": {
+                    "description": "PDF file, at most 50 MB",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "PDF file, at most 50 MB"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/api.answeredTemplate"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "with warnings: links_removed, fonts_not_embedded"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "rate_limited: the server is busy with other files, Retry-After has the seconds to wait"
+          }
+        },
+        "summary": "Attach file to template",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/v1/templates/{template_id}/move": {
+      "put": {
+        "description": "Move template to a different folder or root",
+        "parameters": [
+          {
+            "description": "Template ID",
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "body",
+                "type": "object"
+              }
+            }
+          },
+          "description": "Move data (folder_id)",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "folder_id": {
+                          "type": "string"
+                        },
+                        "template_id": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Move template to folder",
+        "tags": [
+          "Templates"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "BearerAuth": []
+    },
+    {
+      "ApiKeyAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Documents for signing and their signers",
+      "name": "Documents"
+    },
+    {
+      "description": "Templates of documents and their folders",
+      "name": "Templates"
+    },
+    {
+      "description": "Calls to your server about documents",
+      "name": "Webhooks"
+    },
+    {
+      "description": "Pictures of pages and files that signers have attached",
+      "name": "Files"
+    }
+  ]
+}

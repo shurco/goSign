@@ -788,7 +788,7 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 | GET | `/v1/verify/documents/:id` | State of a document for the QR code on its paper: time of completion, SHA-256 of the finished file, fingerprint of the certificate. No sign-in, no names |
 | GET | `/health` | State of the server, the worker and the queue. `jobs` is `ok`, `delayed` if a job is more than a minute late, or `unavailable` |
 
-To generate an OpenAPI file, see [docs/SWAGGER.md](docs/SWAGGER.md).
+The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.json`, without a sign-in. `go run ./scripts/openapi` writes it from the comments of the handlers. The rules for a new route are at the top of [scripts/openapi/main.go](scripts/openapi/main.go).
 
 ## Architecture
 
@@ -834,7 +834,7 @@ scripts/                 development scripts
 - [API authentication](docs/API_AUTHENTICATION.md)
 - [Conditional fields](docs/CONDITIONAL_FIELDS.md)
 - [Frontend components](docs/FRONTEND_COMPONENTS.md)
-- [OpenAPI generation](docs/SWAGGER.md)
+- [OpenAPI description](scripts/openapi/main.go)
 - [Testing](docs/TESTING.md)
 
 These describe unfinished features: [embedded signing](docs/EMBEDDED_SIGNING.md), [white label](docs/WHITE_LABEL.md), [languages of the signing page](docs/MULTILINGUAL.md).

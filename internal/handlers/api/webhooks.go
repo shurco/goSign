@@ -75,12 +75,10 @@ func (r *webhookRequest) enabledOrDefault() bool {
 // List returns all webhooks of the organization
 // @Summary List webhooks
 // @Description Returns all webhooks of the current organization
-// @Tags webhooks
+// @Tags Webhooks
 // @Produce json
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{items=[]models.Webhook,total=int}
 // @Failure 401 {object} map[string]any
-// @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/webhooks [get]
 func (h *WebhookHandler) List(c fiber.Ctx) error {
 	webhooks, err := h.store.ListWebhooks(c.Context(), authz.From(c).OrgID)
@@ -97,13 +95,11 @@ func (h *WebhookHandler) List(c fiber.Ctx) error {
 // Get returns a webhook by ID
 // @Summary Get webhook
 // @Description Returns a single webhook by ID
-// @Tags webhooks
+// @Tags Webhooks
 // @Produce json
 // @Param id path string true "Webhook ID"
 // @Success 200 {object} models.Webhook
 // @Failure 404 {object} map[string]any
-// @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [get]
 func (h *WebhookHandler) Get(c fiber.Ctx) error {
 	webhook, err := h.store.GetWebhook(c.Context(), authz.From(c).OrgID, c.Params("id"))
@@ -117,14 +113,12 @@ func (h *WebhookHandler) Get(c fiber.Ctx) error {
 // Create creates a new webhook
 // @Summary Create webhook
 // @Description Creates a webhook of the current organization. Only this answer has the secret, which is made if the request has none. 400 for an event that does not exist, 400 webhook_url_forbidden if the address leads into the internal network
-// @Tags webhooks
+// @Tags Webhooks
 // @Accept json
 // @Produce json
 // @Param body body webhookRequest true "Webhook data"
 // @Success 201 {object} createdWebhook
 // @Failure 400 {object} map[string]any
-// @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/webhooks [post]
 func (h *WebhookHandler) Create(c fiber.Ctx) error {
 	var req webhookRequest
@@ -151,7 +145,7 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 // Update updates an existing webhook
 // @Summary Update webhook
 // @Description Updates a webhook by ID. The answer has no secret, and an empty one in the request keeps the stored one. 400 for an event that does not exist, 400 webhook_url_forbidden if the address leads into the internal network
-// @Tags webhooks
+// @Tags Webhooks
 // @Accept json
 // @Produce json
 // @Param id path string true "Webhook ID"
@@ -159,8 +153,6 @@ func (h *WebhookHandler) Create(c fiber.Ctx) error {
 // @Success 200 {object} models.Webhook
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [put]
 func (h *WebhookHandler) Update(c fiber.Ctx) error {
 	var req webhookRequest
@@ -188,12 +180,10 @@ func (h *WebhookHandler) Update(c fiber.Ctx) error {
 // Delete removes a webhook
 // @Summary Delete webhook
 // @Description Deletes a webhook by ID
-// @Tags webhooks
+// @Tags Webhooks
 // @Param id path string true "Webhook ID"
 // @Success 204 "No content"
 // @Failure 404 {object} map[string]any
-// @Security BearerAuth
-// @Security ApiKeyAuth
 // @Router /v1/settings/webhooks/{id} [delete]
 func (h *WebhookHandler) Delete(c fiber.Ctx) error {
 	if err := h.store.DeleteWebhook(c.Context(), authz.From(c).OrgID, c.Params("id")); err != nil {

@@ -141,13 +141,13 @@ func (h *DocumentHandler) signer(c fiber.Ctx) (signing.Signer, error) {
 // List returns a part of the documents
 // @Summary List documents
 // @Description Returns the documents of the organization, the newest first, each with its last event and its signers. counts is about all documents of the organization and does not follow q. next_cursor is empty at the end of the list.
-// @Tags documents
+// @Tags Documents
 // @Produce json
 // @Param group query string false "mine: it is the turn of the user, by the confirmed email address. others: it is the turn of somebody else. draft. archive: completed, declined, expired or voided. All documents without it"
 // @Param q query string false "Part of the title, or of the name or the email address of a signer"
 // @Param limit query int false "Number of documents, at most 100" default(20)
 // @Param cursor query string false "next_cursor of the answer before"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{items=[]queries.DocumentRow,counts=queries.DocumentCounts,next_cursor=string}
 // @Failure 400 {object} map[string]any
 // @Router /v1/documents [get]
 func (h *DocumentHandler) List(c fiber.Ctx) error {
@@ -175,7 +175,7 @@ func (h *DocumentHandler) List(c fiber.Ctx) error {
 // Get returns a document
 // @Summary Get a document
 // @Description Returns a document with its form and its signers, without links and answers. A signer who has signed has the way of the signature in method, and the attached files in files.
-// @Tags documents
+// @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
 // @Success 200 {object} documentAnswer
@@ -201,7 +201,7 @@ func (h *DocumentHandler) Get(c fiber.Ctx) error {
 // File returns the finished PDF
 // @Summary Download the finished document
 // @Description Returns the PDF with all answers and a page about the signatures. 409 file_not_ready until everybody has signed and the worker has made the file, seal_failed if the worker has given up.
-// @Tags documents
+// @Tags Documents
 // @Produce application/pdf
 // @Param id path string true "Document ID"
 // @Success 200 {file} file
@@ -219,10 +219,10 @@ func (h *DocumentHandler) File(c fiber.Ctx) error {
 // Events returns the journal
 // @Summary Get the journal of a document
 // @Description Returns everything that has happened to the document, the oldest first. chain tells whether the journal, the form, the answers, the finished PDF and the states still fit together: ok, events, head (the last hash), and broken_at with a reason if they do not.
-// @Tags documents
+// @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{items=[]queries.JournalEvent,chain=object{ok=bool,events=int,head=string,broken_at=int,reason=string}}
 // @Failure 404 {object} map[string]any
 // @Router /v1/documents/{id}/events [get]
 func (h *DocumentHandler) Events(c fiber.Ctx) error {
@@ -249,10 +249,10 @@ func (h *DocumentHandler) Events(c fiber.Ctx) error {
 
 // Signers returns the signers
 // @Summary List the signers of a document
-// @Tags documents
+// @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{items=[]signerAnswer}
 // @Failure 404 {object} map[string]any
 // @Router /v1/documents/{id}/signers [get]
 func (h *DocumentHandler) Signers(c fiber.Ctx) error {

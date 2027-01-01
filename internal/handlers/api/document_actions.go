@@ -76,7 +76,7 @@ func (h *DocumentHandler) answer(c fiber.Ctx, id string) error {
 // Create makes a document
 // @Summary Create a document
 // @Description Makes a draft from a template or from a form. With send it is sent at once, and if that is not possible, nothing is stored. The position of the signers is 1, 2, 3 for one after another and 1, 1, 1 for all at the same time. Without positions they sign in the order of the list. A request that is repeated with the same id returns the document of the first one and changes nothing.
-// @Tags documents
+// @Tags Documents
 // @Accept json
 // @Produce json
 // @Param body body createDocumentRequest true "Document"
@@ -107,7 +107,7 @@ func (h *DocumentHandler) Create(c fiber.Ctx) error {
 // Update changes a draft
 // @Summary Change a draft
 // @Description What the body does not name stays as it is, null clears it. A new list of signers replaces the old one, and signers get new ids with every change. A form takes the place of the template, and the other way round. A document that was sent cannot be changed.
-// @Tags documents
+// @Tags Documents
 // @Accept json
 // @Produce json
 // @Param id path string true "Document ID"
@@ -141,7 +141,7 @@ func (h *DocumentHandler) Update(c fiber.Ctx) error {
 // Send sends a draft
 // @Summary Send a draft
 // @Description Copies the form, so that later changes of the template do not matter, and invites the first signers.
-// @Tags documents
+// @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
 // @Success 200 {object} documentAnswer
@@ -168,7 +168,7 @@ type voidRequest struct {
 // Void withdraws a document
 // @Summary Withdraw a document
 // @Description Nobody can sign it any more. A document that was sent needs a reason, a draft does not.
-// @Tags documents
+// @Tags Documents
 // @Accept json
 // @Produce json
 // @Param id path string true "Document ID"
@@ -201,7 +201,7 @@ type remindRequest struct {
 // Remind asks signers again
 // @Summary Remind signers
 // @Description Emails the link again. Without signer_ids everybody gets it whose turn it is and who gets emails. If one of the signers cannot be reminded now, nobody is. The next reminder is possible after 5 minutes.
-// @Tags documents
+// @Tags Documents
 // @Accept json
 // @Produce json
 // @Param id path string true "Document ID"
@@ -231,7 +231,7 @@ func (h *DocumentHandler) Remind(c fiber.Ctx) error {
 // Seal asks for the finished file again
 // @Summary Make the finished file again
 // @Description The worker makes the file after the last signature and tries it for more than a day. After that the journal has document.seal_failed with the reason, and this starts it again. If the worker waits for its next try, it tries now. sealed of the document tells when the file is there.
-// @Tags documents
+// @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
 // @Success 202 {object} map[string]any
@@ -258,7 +258,7 @@ type updateSignerRequest struct {
 // UpdateSigner changes the name and the address of a signer
 // @Summary Correct a signer
 // @Description Changes the name, the email address and the phone number of a signer of a document that was sent. The old link stops working. A signer with the delivery email gets a new invitation when it is their turn. With the delivery link the sender has to ask for the new link and pass it on. The signers of a draft change with the draft.
-// @Tags documents
+// @Tags Documents
 // @Accept json
 // @Produce json
 // @Param id path string true "Document ID"
@@ -291,11 +291,11 @@ func (h *DocumentHandler) UpdateSigner(c fiber.Ctx) error {
 // Link gives the link of a signer
 // @Summary Get the link of a signer
 // @Description Returns the address where the signer signs. Whoever has it can sign, so the journal keeps who asked for it.
-// @Tags documents
+// @Tags Documents
 // @Produce json
 // @Param id path string true "Document ID"
 // @Param signer_id path string true "Signer ID"
-// @Success 200 {object} map[string]any
+// @Success 200 {object} object{link=string}
 // @Failure 404 {object} map[string]any
 // @Failure 409 {object} map[string]any "The document is not sent yet"
 // @Router /v1/documents/{id}/signers/{signer_id}/link [post]

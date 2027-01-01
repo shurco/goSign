@@ -105,11 +105,11 @@ type JournalEvent struct {
 	Type      string          `json:"type"`
 	At        time.Time       `json:"at"` // UTC
 	SignerID  *string         `json:"signer_id"`
-	Actor     json.RawMessage `json:"actor"` // kind, id, name, email and key_id
+	Actor     json.RawMessage `json:"actor" swaggertype:"object"` // kind, id, name, email and key_id
 	IP        string          `json:"ip"`
 	UserAgent string          `json:"user_agent"`
-	Data      json.RawMessage `json:"data"` // depends on the type
-	Hash      string          `json:"hash"` // in hex
+	Data      json.RawMessage `json:"data" swaggertype:"object"` // depends on the type
+	Hash      string          `json:"hash"`                      // in hex
 }
 
 // Journal returns the whole journal of a document. A line that was changed past the application is
