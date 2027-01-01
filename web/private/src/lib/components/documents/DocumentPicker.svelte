@@ -1,15 +1,15 @@
 <!-- Which document is sent: a template found by its name, or a new one made from a PDF file. -->
 <script lang="ts">
-  import { keepImport, type ImportSummary } from "@/editor/import-note.svelte";
+  import { templateFromFile } from "@/editor/import-note.svelte";
   import { t } from "@/i18n/index.svelte";
   import { matchesName } from "@/components/templates/view";
   import type { Template, TemplateFolder } from "@/models";
-  import { apiPost, loadErrorText } from "@/services/api";
+  import { loadErrorText } from "@/services/api";
   import { loadFolders, loadTemplates } from "@/services/templates";
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
   import FileDrop from "@/ui/FileDrop.svelte";
-  import { alertUploadWarnings, pdfForm, pdfRefusal, uploadErrorText } from "@/utils/file";
+  import { pdfRefusal, uploadErrorText } from "@/utils/file";
 
   interface Props {
     /** Name of the chosen document, empty while nothing is chosen */
@@ -79,13 +79,7 @@
     uploading = true;
     try {
       const title = [...file.name.replace(/\.pdf$/i, "")].slice(0, 255).join("");
-      const { data } = await apiPost<Template & { warnings?: string[]; import?: ImportSummary }>(
-        "/templates/from-file",
-        pdfForm(file, { name: title })
-      );
-      alertUploadWarnings(data.warnings);
-      keepImport(data.id, file, data.import);
-      onupload(data.id);
+      onupload((await templateFromFile(file, { name: title })).id);
     } catch (e) {
       console.error("Failed to upload a document:", e);
       failure = uploadErrorText(e, t("errors.generic"));
