@@ -319,7 +319,9 @@
       "storage": "Armazenamento",
       "geolocation": "Geolocalização",
       "exports": "Exportação",
-      "oidc": "Acesso com OIDC"
+      "oidc": "Acesso com OIDC",
+      "start": "Primeiros passos",
+      "registration": "Registro de contas"
     },
     "noAccess": "Sem acesso",
     "retry": "Tentar de novo",
@@ -368,7 +370,10 @@
       "logoSet": "Logotipo definido",
       "noLogo": "Sem logotipo",
       "geoUpdated": "Base de {date}",
-      "geoNever": "Ainda não atualizada"
+      "geoNever": "Ainda não atualizada",
+      "steps": "O que configurar e o que funciona",
+      "registrationOpen": "Aberto a todos",
+      "byInvitation": "Por convite"
     },
     "name": "Nome",
     "language": "Idioma",
@@ -407,6 +412,8 @@
     "email_not_verified": "Confirme primeiro o seu e-mail: abra o link da mensagem que enviamos.",
     "email_not_configured": "O e-mail não está configurado no servidor. Entre em contato com o administrador.",
     "email_taken": "Este e-mail já está sendo usado.",
+    "setup_required": "Este servidor ainda não tem usuários. Abra o link de configuração que está no log dele.",
+    "registration_closed": "O cadastro está fechado. Peça um convite.",
     "token_invalid": "O link ou a sessão não é mais válido. Comece de novo.",
     "invitation_invalid": "O convite expirou, foi anulado ou já foi usado.",
     "invitation_email_mismatch": "Este convite é para outro endereço de e-mail.",
@@ -1991,5 +1998,144 @@
     "passwordLogin": "Acesso com senha",
     "passwordLoginHint": "Se desativado, apenas o administrador do servidor usa senha. Assim uma falha do provedor não bloqueia todos.",
     "required": "Preencha este campo"
+  },
+  "setup": {
+    "admin": {
+      "title": "Primeiro administrador",
+      "lead": "Você abriu o link do log do servidor. Esta conta administra o servidor e as outras pessoas entram por convite.",
+      "action": "Criar o administrador"
+    },
+    "nolink": {
+      "title": "Falta o link do log",
+      "lead": "Esta página só funciona com o link completo. Enquanto não há administrador, o servidor escreve o link no log. Procure a linha com /setup#token= e abra o endereço inteiro.",
+      "link": "Link",
+      "admin": "Administrador",
+      "where": "Execute o comando na pasta com o compose.yaml."
+    },
+    "used": {
+      "title": "Já existe um administrador",
+      "lead": "O link do log cria apenas o primeiro administrador. Entre na conta ou peça um convite a ele."
+    },
+    "next": {
+      "title": "O que configurar agora",
+      "done": "Feitos {done} de {total}. Qualquer passo pode ser pulado.",
+      "skip": "Pular",
+      "ready": "feito",
+      "open": "configurar",
+      "close": "fechar",
+      "noAccess": "Os primeiros passos cabem ao administrador do servidor"
+    },
+    "steps": {
+      "mail": {
+        "title": "E-mail",
+        "todo": "Sem ele os e-mails não saem",
+        "done": "{host}, porta {port}"
+      },
+      "address": {
+        "title": "Endereço"
+      },
+      "brand": {
+        "title": "Marca",
+        "todo": "Nome, logotipo e cor",
+        "done": "{name}",
+        "withLogo": "{name}, com logotipo"
+      },
+      "team": {
+        "title": "Equipe",
+        "todo": "Por enquanto você está sozinho",
+        "invited": {
+          "one": "Convites: {count}",
+          "many": "Convites: {count}",
+          "other": "Convites: {count}"
+        },
+        "people": {
+          "one": "{count} pessoa",
+          "many": "{count} pessoas",
+          "other": "{count} pessoas"
+        }
+      },
+      "document": {
+        "title": "Primeiro documento",
+        "todo": "Envie um PDF para assinatura",
+        "done": "Enviado"
+      }
+    },
+    "address": {
+      "text": "Este endereço aparece nos links dos e-mails.",
+      "insecure": "O endereço não usa https: o login funciona, mas a conexão não é criptografada.",
+      "how": "O endereço é definido por GOSIGN_APP_URL no arquivo .env. Para mudar, edite o arquivo e reinicie o servidor.",
+      "right": "O endereço está certo"
+    },
+    "team": {
+      "noMail": "O e-mail não está configurado e o convite não será enviado. Configure o e-mail primeiro."
+    },
+    "document": {
+      "text": "Posicione os campos, adicione um signatário e envie. Para o documento chegar ao signatário por e-mail, configure o e-mail primeiro.",
+      "skip": "Pular e abrir os documentos"
+    },
+    "server": {
+      "title": "Estado do servidor",
+      "ok": "O servidor está funcionando",
+      "failed": "Não foi possível verificar o servidor.",
+      "notes": {
+        "one": "Servidor: {count} aviso",
+        "many": "Servidor: {count} avisos",
+        "other": "Servidor: {count} avisos"
+      }
+    },
+    "checks": {
+      "database": {
+        "name": "Banco de dados",
+        "ok": "Responde",
+        "unreachable": "Não responde"
+      },
+      "redis": {
+        "name": "Redis",
+        "ok": "Responde",
+        "unreachable": "Não responde"
+      },
+      "storage": {
+        "name": "Armazenamento",
+        "ok": "Arquivo de teste gravado",
+        "unwritable": "Não é possível gravar um arquivo",
+        "delete_failed": "Grava, mas não consegue apagar"
+      },
+      "worker": {
+        "name": "Worker",
+        "ok": "Funcionando",
+        "unreachable": "Não responde",
+        "delayed": "As tarefas estão esperando demais",
+        "queue_unreadable": "Não é possível ler a fila de tarefas"
+      },
+      "smtp": {
+        "name": "E-mail",
+        "ok": "O servidor de e-mail responde",
+        "not_configured": "Não configurado",
+        "unreachable": "Não conecta ao servidor de e-mail",
+        "settings_unreadable": "Não é possível ler as configurações"
+      },
+      "signing_key": {
+        "name": "Chave de assinatura",
+        "ok": "Pronta",
+        "expired": "Expirada",
+        "unreadable": "Não é possível ler"
+      },
+      "address": {
+        "name": "Endereço",
+        "ok": "https",
+        "insecure": "Sem https"
+      },
+      "clock": {
+        "name": "Relógio",
+        "ok": "Igual ao do banco de dados",
+        "skewed": "Diferente do banco de dados",
+        "unreachable": "Não dá para comparar"
+      }
+    },
+    "registration": {
+      "open": "Qualquer pessoa pode se registrar",
+      "openText": "Quem acessar o servidor pode criar uma conta. É preciso que o e-mail funcione: o endereço é confirmado por um link.",
+      "closedText": "Uma pessoa nova precisa de convite. Cada usuário pode convidar para a própria organização."
+    }
   }
 }

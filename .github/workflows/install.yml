@@ -1,0 +1,256 @@
+name: install
+
+# docs/INSTALL.md on a clean machine: its commands as they are written, and then a signed PDF.
+on:
+  pull_request:
+    branches: ["main"]
+  workflow_call:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install on a clean machine
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install pdfsig
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      # Every ```bash block of the page, in one shell. The other blocks need a person.
+      - name: Run the commands of docs/INSTALL.md
+        run: |
+          awk '$0 == "```bash" { on = 1; next } $0 == "```" { on = 0 } on' docs/INSTALL.md > "$RUNNER_TEMP/install.sh"
+          bash -euxo pipefail "$RUNNER_TEMP/install.sh"
+
+      - name: Sign a PDF, as docs/API.md shows
+        shell: bash
+        run: |
+          awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
+               on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
+          export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          # In the folder of goSign: the first block reads the setup token with docker compose.
+          bash -euo pipefail "$RUNNER_TEMP/sign.sh"
+          report=$(pdfsig signed.pdf)
+          echo "$report"
+          grep -q 'Signature is Valid' <<<"$report"
+          grep -q 'Total document signed' <<<"$report"
+
+      - name: Check that a second run of scripts/setup keeps .env
+        run: |
+          cp .env "$RUNNER_TEMP/env.before"
+          if ./scripts/setup http://other.example.com; then exit 1; fi
+          cmp .env "$RUNNER_TEMP/env.before"
+
+      - name: Check that goSign runs without root and cannot write outside its volume and /tmp
+        run: |
+          for service in server worker; do
+            test "$(docker compose exec -T "$service" id -u)" != 0
+            if docker compose exec -T "$service" touch /usr/local/bin/probe; then exit 1; fi
+          done
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs --tail 200
+
+  # docs/BACKUP.md every night: the volumes are lost and one archive brings everything back.
+  restore:
+    name: Back up, lose the volumes, restore
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install pdfsig
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - name: Install goSign, as docs/INSTALL.md shows
+        run: |
+          awk '$0 == "```bash" { on = 1; next } $0 == "```" { on = 0 } on' docs/INSTALL.md > "$RUNNER_TEMP/install.sh"
+          bash -euxo pipefail "$RUNNER_TEMP/install.sh"
+
+      - name: Sign one document and keep a draft
+        shell: bash
+        run: |
+          awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
+               on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
+          export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          SETUP_TOKEN=$(docker compose logs server | sed -n 's/.*setup#token=\([0-9a-f]*\).*/\1/p' | tail -n 1)
+          export SETUP_TOKEN
+          cd "$RUNNER_TEMP"
+          source sign.sh
+          DRAFT_ID=$(curl -sS --fail-with-body "$GOSIGN/v1/documents" -H "X-API-Key: $API_KEY" \
+            -F "file=@$PDF" -F 'data={
+              "name": "Draft",
+              "signers": [{"role": "client", "name": "Ann Lee", "email": "ann@example.com", "delivery": "link"}],
+              "fields": [{"type": "signature", "name": "Signature", "signer": "client", "page": 1, "x": 0.1, "y": 0.8, "w": 0.3, "h": 0.06, "required": true}]
+            }' | jq -er .data.id)
+          printf '%s\n' "GOSIGN=$GOSIGN" "EMAIL=$EMAIL" "PASSWORD=$PASSWORD" "API_KEY=$API_KEY" \
+            "DOCUMENT_ID=$DOCUMENT_ID" "DRAFT_ID=$DRAFT_ID" >> "$GITHUB_ENV"
+
+      - name: Back up, then lose the volumes
+        run: |
+          scripts/backup "$RUNNER_TEMP/backups"
+          docker compose down -v
+
+      - name: A restore with another GOSIGN_SECRET_KEY says why goSign does not start
+        shell: bash
+        run: |
+          cp .env "$RUNNER_TEMP/env"
+          { grep -v '^GOSIGN_SECRET_KEY=' "$RUNNER_TEMP/env"; echo "GOSIGN_SECRET_KEY=$(openssl rand -base64 32)"; } > .env
+          if scripts/restore "$RUNNER_TEMP"/backups/gosign-*.tar > "$RUNNER_TEMP/restore.log" 2>&1; then exit 1; fi
+          cat "$RUNNER_TEMP/restore.log"
+          grep -q 'GOSIGN_SECRET_KEY is not the key' "$RUNNER_TEMP/restore.log"
+          cp "$RUNNER_TEMP/env" .env
+
+      - name: Restore
+        run: |
+          if scripts/restore "$RUNNER_TEMP"/backups/gosign-*.tar; then exit 1; fi # it has users now
+          scripts/restore --force "$RUNNER_TEMP"/backups/gosign-*.tar
+
+      - name: Check what came back
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sS --fail-with-body -o /dev/null "$GOSIGN/v1/auth/signin" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
+          curl -sS --fail-with-body -o restored.pdf "$GOSIGN/v1/documents/$DOCUMENT_ID/file" -H "X-API-Key: $API_KEY"
+          cmp signed.pdf restored.pdf
+          report=$(pdfsig restored.pdf)
+          echo "$report"
+          grep -q 'Signature is Valid' <<<"$report"
+          grep -q 'Total document signed' <<<"$report"
+          curl -sS --fail-with-body "$GOSIGN/v1/documents/$DOCUMENT_ID/events" -H "X-API-Key: $API_KEY" |
+            jq -e '.data.chain.ok and .data.chain.events > 0'
+          curl -sS --fail-with-body -X POST "$GOSIGN/v1/documents/$DRAFT_ID/send" -H "X-API-Key: $API_KEY" |
+            jq -e '.data.status == "sent"'
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs --tail 200
+
+  # docs/UPGRADE.md: the build before, with data in it, upgraded in place in the same folder. Until
+  # there is v1.0.0-rc.1 that is main before this phase: nginx, three images, other service names. The
+  # steps 1, 3, 4 and 5 are the blocks of the page; step 2 needs a person, so it is written out here.
+  upgrade:
+    name: Upgrade from the build before
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PREVIOUS: 36b4c02eca6276a9ab80bdd16ab5d1d37ac86aac
+      # The address of the old installation. The links that it has sent must still open after the upgrade.
+      GOSIGN: http://app.localhost
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install pdfsig
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - name: Install the build before, as its README showed
+        run: |
+          for step in 1 3 4 5; do
+            awk -v head="### $step. " '!code && /^#/ { on = index($0, head) == 1 }
+                 on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/UPGRADE.md > "$RUNNER_TEMP/step$step.sh"
+            test -s "$RUNNER_TEMP/step$step.sh"
+          done
+          git rev-parse HEAD > "$RUNNER_TEMP/new"
+          git checkout "$PREVIOUS"
+          for image in server worker migrate; do
+            docker build -t "ghcr.io/shurco/gosign-$image:latest" -f "docker/Dockerfile.$image" .
+          done
+          cp .env.example .env
+          sed -i -e "s/change_me_in_production/$(openssl rand -hex 24)/g" \
+            -e "s|^GOSIGN_SECRET_KEY=.*|GOSIGN_SECRET_KEY=$(openssl rand -base64 32)|" .env
+          docker compose up -d --wait
+
+      - name: Create documents, a template and a webhook
+        shell: bash
+        run: |
+          awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
+               on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
+          export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          cd "$RUNNER_TEMP"
+          source sign.sh
+          post() { curl -sS --fail-with-body "$GOSIGN$1" -H "X-API-Key: $API_KEY" "${@:2}"; }
+          # A name that never resolves: the deliveries stay in the log, and nothing leaves the machine.
+          WEBHOOK_ID=$(post /v1/settings/webhooks -H "Content-Type: application/json" \
+            -d '{"url":"https://hooks.invalid/gosign","events":["document.sent","document.completed"]}' | jq -er .data.id)
+          TEMPLATE_ID=$(post /v1/templates -F "file=@$PDF" -F 'data={"name": "Welcome letter"}' | jq -er .data.id)
+          SENT_URL=$(post /v1/documents -F "file=@$PDF" -F 'data={
+              "name": "Waiting for a signature", "send": true,
+              "signers": [{"role": "client", "name": "Ann Lee", "email": "ann@example.com", "delivery": "link"}],
+              "fields": [{"type": "signature", "name": "Signature", "signer": "client", "page": 1, "x": 0.1, "y": 0.8, "w": 0.3, "h": 0.06, "required": true}]
+            }' | jq -er '.data.signers[0].signing_url')
+          printf '%s\n' "EMAIL=$EMAIL" "PASSWORD=$PASSWORD" "API_KEY=$API_KEY" "DOCUMENT_ID=$DOCUMENT_ID" \
+            "WEBHOOK_ID=$WEBHOOK_ID" "TEMPLATE_ID=$TEMPLATE_ID" "SENT_URL=$SENT_URL" >> "$GITHUB_ENV"
+
+      - name: Step 1, stop and back up with the old code
+        run: bash -euxo pipefail "$RUNNER_TEMP/step1.sh"
+
+      - name: Step 2, get the new code and change .env
+        run: |
+          git checkout "$(cat "$RUNNER_TEMP/new")"
+          sed -i "s|^GOSIGN_APP_URL=.*|GOSIGN_APP_URL=$GOSIGN|" .env
+          printf '%s\n' GOSIGN_VERSION=dev GOSIGN_LISTEN=127.0.0.1:80 >> .env
+
+      - name: Step 3, build the image and move the files
+        run: bash -euxo pipefail "$RUNNER_TEMP/step3.sh"
+
+      - name: The new server refuses the old schema and says what to run, then step 4 migrates
+        shell: bash
+        run: |
+          # Rows of every table, but for the versions of the schema and the tables that the upgrade drops.
+          rows() {
+            docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U goSign -d goSign -c \
+              "SELECT tablename, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%I', tablename), false, true, '')))[1]::text
+               FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrate_db_version' AND tablename NOT LIKE 'legacy\_%'
+               ORDER BY tablename"
+          }
+          docker compose up -d --wait postgres redis
+          rows > "$RUNNER_TEMP/before"
+          cat "$RUNNER_TEMP/before"
+          for table in document template webhook; do
+            grep -q "^$table|[1-9]" "$RUNNER_TEMP/before"
+          done
+          if timeout 60 docker compose run -T --rm --no-deps server > "$RUNNER_TEMP/refused.log" 2>&1; then exit 1; fi
+          cat "$RUNNER_TEMP/refused.log"
+          grep -q 'gosign migrate' "$RUNNER_TEMP/refused.log"
+          bash -euxo pipefail "$RUNNER_TEMP/step4.sh"
+          diff "$RUNNER_TEMP/before" <(rows)
+
+      - name: Step 5, start
+        run: bash -euxo pipefail "$RUNNER_TEMP/step5.sh"
+
+      - name: Check what came through
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          get() { curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$@"; }
+          curl -sS --fail-with-body -o /dev/null "$GOSIGN/v1/auth/signin" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
+          get -o upgraded.pdf "$GOSIGN/v1/documents/$DOCUMENT_ID/file"
+          cmp signed.pdf upgraded.pdf
+          report=$(pdfsig upgraded.pdf)
+          echo "$report"
+          grep -q 'Signature is Valid' <<<"$report"
+          grep -q 'Total document signed' <<<"$report"
+          curl -sS --fail-with-body -o /dev/null "$SENT_URL"
+          curl -sS --fail-with-body "$GOSIGN/v1/sign/${SENT_URL##*/}" | jq -e .data.consent.version
+          get -o /dev/null "$GOSIGN/v1/templates/$TEMPLATE_ID"
+          get -o /dev/null "$GOSIGN/v1/settings/webhooks/$WEBHOOK_ID"
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs --tail 200

@@ -36,25 +36,40 @@ func SignUp(c fiber.Ctx) error {
 
 	ctx := c.Context()
 
-	// The first user is verified at once, so a new server needs no email settings.
+	// The first user comes with the setup link alone, see Setup.
 	hasUsers, err := queries.DB.HasUsers(ctx)
 	if err != nil {
 		logging.Log.Err(err).Send()
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
+	if !hasUsers {
+		return errSetupRequired
+	}
+	registration, err := queries.DB.Registration(ctx)
+	if err != nil {
+		return err
+	}
+	open := registration == queries.RegistrationOpen
 	invitation, err := checkInvitation(ctx, request.InvitationToken, request.Email)
 	if err != nil {
 		logging.Log.Err(err).Msg("Failed to check the invitation")
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 	invited := invitation == invitationAccepted
-	if !invited {
+	inTx := enqueueVerification
+	switch {
+	case !invited && !open:
+		if invitation != "" { // tells what is wrong with the link
+			return webutil.NewError(fiber.StatusForbidden, invitation, "The invitation does not let this address register")
+		}
+		return errRegistrationClosed
+	case !invited:
 		request.InvitationToken = ""
-	}
-	if hasUsers && !invited {
 		if err := mail.Require(ctx); err != nil {
 			return err
 		}
+	case !open:
+		inTx = requireJoined
 	}
 
 	existingUser, _ := queries.DB.GetUserByEmail(ctx, request.Email)
@@ -68,9 +83,12 @@ func SignUp(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Internal server error", nil)
 	}
 
-	user, err := queries.DB.CreateInvitedUser(ctx, request.Email, hashedPassword, request.FirstName, request.LastName, request.InvitationToken, enqueueVerification)
+	user, err := queries.DB.CreateInvitedUser(ctx, request.Email, hashedPassword, request.FirstName, request.LastName, request.InvitationToken, inTx)
 	if errors.Is(err, queries.ErrEmailTaken) { // by an archived user, or at this moment
 		return errEmailTaken
+	}
+	if errors.Is(err, errInvitationGone) {
+		return errInvitationGone
 	}
 	if err != nil {
 		logging.Log.Err(err).Send()

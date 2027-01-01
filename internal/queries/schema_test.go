@@ -1,0 +1,55 @@
+package queries
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
+	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/gosign/migrations"
+)
+
+// CheckSchema compares the migrations of the database with those built into the program.
+func TestCheckSchema_OldAndNew(t *testing.T) {
+	pool := testutil.NewTestDBAt(t, 20240108201452)
+	// The test database keeps its versions in the table of the test library, so it starts again.
+	if _, err := pool.Exec(t.Context(), `DROP SCHEMA public CASCADE; CREATE SCHEMA public`); err != nil {
+		t.Fatalf("empty the database: %v", err)
+	}
+	db := stdlib.OpenDBFromPool(pool)
+	defer func() { _ = db.Close() }()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS,
+		goose.WithTableName(SchemaTable), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := provider.ListSources()
+
+	check := func(state, want string) {
+		t.Helper()
+		err := CheckSchema(t.Context(), pool)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%s: %v", state, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%s: %v, want an error with %q", state, err, want)
+		}
+	}
+
+	check("empty database", "run `gosign migrate`")
+	if _, err := provider.UpTo(t.Context(), sources[len(sources)-2].Version); err != nil {
+		t.Fatal(err)
+	}
+	check("one migration behind", "run `gosign migrate`")
+	if _, err := provider.Up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	check("up to date", "")
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO migrate_db_version (version_id, is_applied) VALUES (99999999999999, true)`); err != nil {
+		t.Fatal(err)
+	}
+	check("made by a newer goSign", "newer goSign")
+}

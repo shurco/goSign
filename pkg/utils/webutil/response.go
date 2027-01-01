@@ -121,7 +121,7 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 }
 
 // secretPath finds the paths where the next part lets people in. The page of the signer is here
-// too, if a proxy sends it to the API. docker/nginx/default.conf.template has the same list.
+// too, if a proxy sends it to the API. docker/Caddyfile has the same list.
 var secretPath = regexp.MustCompile(`(?i)^(/+v1/+(?:public/+)?sign/+|/+s/+|/+embed/+)[^/]+`)
 
 // LogPath is the path of the request without the token of a signing link, which opens the document.

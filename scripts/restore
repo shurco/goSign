@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Puts an archive of scripts/backup back. How to use it: docs/BACKUP.md.
+set -euo pipefail
+umask 077
+
+die() {
+  echo "restore: $*" >&2
+  exit 1
+}
+
+force=
+if [ "${1:-}" = --force ]; then
+  force=1
+  shift
+fi
+if [ $# -ne 1 ]; then
+  echo "usage: scripts/restore [--force] ARCHIVE" >&2
+  exit 2
+fi
+[ -f "$1" ] || die "no file $1"
+archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+cd "$(dirname "$0")/.."
+
+work=$(mktemp -d "$(dirname "$archive")/.gosign-restore.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+tar -xf "$archive" -C "$work" version database.dump files.tar.gz SHA256SUMS
+(cd "$work" && sha256sum -c SHA256SUMS >/dev/null) || die "the archive is damaged, nothing was changed"
+names=$(tar -tzf "$work/files.tar.gz") || die "the archive is damaged, nothing was changed"
+# Only the folder of the stored files may come out of it.
+if grep -qvE '^lc_files(/|$)' <<<"$names" || grep -qE '(^|/)\.\.(/|$)' <<<"$names"; then
+  die "the archive has files outside lc_files, nothing was changed"
+fi
+
+want=$(cat "$work/version")
+have=$(docker compose run -T --rm --no-deps server version | awk '$1 == "gosign" { print $2 }')
+[ "$want" = "$have" ] || die "the backup is of goSign $want and this is ${have:-unknown}. Set GOSIGN_VERSION in .env to that of the backup, get that image and run again. Nothing was changed"
+
+docker compose up -d --wait --no-recreate postgres
+db=$(docker compose exec -T postgres sh -c 'printf %s "$POSTGRES_DB"')
+# sql DATABASE QUERY
+sql() {
+  docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -qtA -U "$POSTGRES_USER" -d "$1" -c "$2"' sh "$1" "$2"
+}
+
+# Empty means without users: a new server whose migrations have run has tables and nothing in them.
+users=0
+has_table=$(sql "$db" "SELECT to_regclass('public.\"user\"') IS NOT NULL")
+if [ "$has_table" = t ]; then
+  users=$(sql "$db" 'SELECT count(*) FROM "user"')
+fi
+if [ "$users" != 0 ] && [ -z "$force" ]; then
+  die "the database has users. Nothing was changed. --force puts the backup in its place and keeps the present database under another name"
+fi
+
+# The dump goes into a new database, which takes the name only when it is complete.
+docker compose stop server worker
+new="${db}_restore"
+sql postgres "DROP DATABASE IF EXISTS \"$new\" WITH (FORCE)"
+sql postgres "CREATE DATABASE \"$new\""
+docker compose exec -T postgres sh -c 'pg_restore --exit-on-error --single-transaction --no-owner -U "$POSTGRES_USER" -d "$1"' \
+  sh "$new" <"$work/database.dump"
+# Added to the files that are there: a name always has the same bytes, so nothing of the present
+# database is lost.
+docker compose run -T --rm --no-deps --entrypoint tar server -xz -C /data <"$work/files.tar.gz"
+
+old=
+if [ "$users" != 0 ]; then
+  old="${db}_before_$(date -u +%Y%m%d%H%M%S)"
+  sql postgres "ALTER DATABASE \"$db\" RENAME TO \"$old\""
+else
+  sql postgres "DROP DATABASE \"$db\" WITH (FORCE)"
+fi
+sql postgres "ALTER DATABASE \"$new\" RENAME TO \"$db\""
+if [ -n "$old" ]; then
+  echo "The database from before the restore is kept as $old. When you no longer need it:"
+  echo "  docker compose exec postgres sh -c 'dropdb -U \"\$POSTGRES_USER\" $old'"
+fi
+
+if ! docker compose up -d --wait --wait-timeout 120; then
+  docker compose logs --tail 20 server >&2
+  die "goSign did not start, the log above says why. The backup is in place: after you fix .env, run docker compose up -d"
+fi
+echo "Restored goSign $want from $archive"

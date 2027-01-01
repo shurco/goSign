@@ -19,6 +19,13 @@ import (
 // ErrEmailTaken means that a user, maybe an archived one, has the address, see lowerEmail.
 var ErrEmailTaken = errors.New("queries: the email is taken")
 
+var (
+	// ErrNoUsers means that the server has no user yet: only CreateFirstAdmin makes the first one.
+	ErrNoUsers = errors.New("queries: the server has no users yet")
+	// ErrHasUsers means that the server has its first user already.
+	ErrHasUsers = errors.New("queries: the server has users")
+)
+
 const uniqueViolation = "23505" // the code of PostgreSQL
 
 // UserQueries handles user-related database operations
@@ -68,18 +75,24 @@ func (q *UserQueries) HasUsers(ctx context.Context) (bool, error) {
 	return exists, nil
 }
 
-// CreateUser creates a new user who owns a personal organization.
-// The first user becomes the server admin with a verified email. The address is stored in lower case,
-// see lowerEmail. It gives ErrEmailTaken.
-func (q *UserQueries) CreateUser(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
-	return q.CreateInvitedUser(ctx, email, password, firstName, lastName, "", nil)
+// CreateFirstAdmin creates the administrator of a server that has no user, with a verified email and a
+// personal organization. Of calls at the same moment one wins. It gives ErrHasUsers.
+func (q *UserQueries) CreateFirstAdmin(ctx context.Context, email, password, firstName, lastName string) (*UserRecord, error) {
+	return q.createUser(ctx, models.UserRoleAdmin, email, password, firstName, lastName, "", nil)
 }
 
-// CreateInvitedUser is CreateUser for who has the token of an invitation to the address: the user
-// also enters the organization, and the email is verified. If the invitation does not work for the
-// address, the user is created as without one.
+// CreateInvitedUser creates a user who owns a personal organization, on a server that has its first
+// user: ErrNoUsers before. With the token of an invitation to the address the user also enters the
+// organization, and the email is verified. If the invitation does not work for the address, the user
+// is created as without one. The address is stored in lower case, see lowerEmail. It gives ErrEmailTaken.
 // inTx, if not nil, is called last: an error of it undoes everything.
 func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, firstName, lastName, invitationToken string, inTx func(ctx context.Context, tx Querier, user *UserRecord) error) (*UserRecord, error) {
+	return q.createUser(ctx, models.UserRoleUser, email, password, firstName, lastName, invitationToken, inTx)
+}
+
+// createUser makes the first user of the server, who is its administrator, or with UserRoleUser one of
+// the later ones.
+func (q *UserQueries) createUser(ctx context.Context, role models.UserRole, email, password, firstName, lastName, invitationToken string, inTx func(ctx context.Context, tx Querier, user *UserRecord) error) (*UserRecord, error) {
 	// The first-user check below needs a fresh snapshot after the lock.
 	tx, err := q.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
@@ -95,10 +108,14 @@ func (q *UserQueries) CreateInvitedUser(ctx context.Context, email, password, fi
 	if err := tx.QueryRow(ctx, hasUsersSQL).Scan(&hasUsers); err != nil {
 		return nil, fmt.Errorf("failed to check for users: %w", err)
 	}
-	role, verified := models.UserRoleUser, false
-	if !hasUsers {
-		role, verified = models.UserRoleAdmin, true
+	first := role == models.UserRoleAdmin
+	switch {
+	case first && hasUsers:
+		return nil, ErrHasUsers
+	case !first && !hasUsers:
+		return nil, ErrNoUsers
 	}
+	verified := first // the setup link stands for the email: a new server has no mail server
 
 	userID := uuid.New().String()
 	var verifiedAt *time.Time

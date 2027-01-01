@@ -56,20 +56,37 @@ func ageJobs(t *testing.T, pool *pgxpool.Pool) {
 	}
 }
 
-func TestSignUp_FirstUserNeedsNoEmail(t *testing.T) {
+// useOpenDB is useTestDB of a server where anybody can sign up.
+func useOpenDB(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+
+	pool := useTestDB(t)
+	testutil.OpenRegistration(t, pool)
+	return pool
+}
+
+func TestSetup_FirstUserNeedsNoEmail(t *testing.T) {
 	pool := useTestDB(t)
 	if _, err := pool.Exec(t.Context(), `TRUNCATE "user" CASCADE`); err != nil {
 		t.Fatalf("truncate users: %v", err)
 	}
 
-	status, body := postJSON(t, SignUp, signUpBody)
+	if err := queries.CheckSecretKey(t.Context(), pool); err != nil { // the token is bound to what a start writes
+		t.Fatalf("CheckSecretKey: %v", err)
+	}
+	token, err := SetupToken(t.Context())
+	if err != nil {
+		t.Fatalf("SetupToken: %v", err)
+	}
+
+	status, body := postJSON(t, Setup, `{"token":"`+token+`",`+strings.TrimPrefix(signUpBody, "{"))
 
 	assertResponse(t, status, body, http.StatusOK, "Registration successful. You can sign in now.")
 	assertSent(t, mailbox.Use(t, pool, nil), 0)
 }
 
 func TestSignUp_EmailTaken(t *testing.T) {
-	mailbox.Use(t, useTestDB(t), nil)
+	mailbox.Use(t, useOpenDB(t), nil)
 
 	status, body := postJSON(t, SignUp, strings.Replace(signUpBody, signUpEmail, testutil.User1.Email, 1))
 
@@ -80,7 +97,7 @@ func TestSignUp_EmailTaken(t *testing.T) {
 }
 
 func TestSignUp_SendsVerificationLink(t *testing.T) {
-	mail := mailbox.Use(t, useTestDB(t), nil)
+	mail := mailbox.Use(t, useOpenDB(t), nil)
 
 	status, body := postJSON(t, SignUp, signUpBody)
 
@@ -103,7 +120,7 @@ func TestSignUp_SendsVerificationLink(t *testing.T) {
 }
 
 func TestSignUp_EmailNotConfigured(t *testing.T) {
-	useTestDB(t)
+	useOpenDB(t)
 
 	status, body := postJSON(t, SignUp, signUpBody)
 
@@ -115,7 +132,7 @@ func TestSignUp_EmailNotConfigured(t *testing.T) {
 
 // Without a mail server the answer must not promise a link.
 func TestSignIn_EmailNotConfigured(t *testing.T) {
-	pool := useTestDB(t)
+	pool := useOpenDB(t)
 	mail := mailbox.Use(t, pool, nil)
 	postJSON(t, SignUp, signUpBody)
 	assertSent(t, mail, 1)
@@ -131,7 +148,7 @@ func TestSignIn_EmailNotConfigured(t *testing.T) {
 }
 
 func TestSignIn_ResendsLinkOncePerMinute(t *testing.T) {
-	pool := useTestDB(t)
+	pool := useOpenDB(t)
 	mail := mailbox.Use(t, pool, nil)
 	postJSON(t, SignUp, signUpBody)
 	assertSent(t, mail, 1)

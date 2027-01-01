@@ -26,6 +26,15 @@ func Check(ctx context.Context, cfg Config) (warning string, err error) {
 	return check(ctx, storage)
 }
 
+// Check is Check of the storage that new files go to.
+func (s *Store) Check(ctx context.Context) (warning string, err error) {
+	_, storage, err := s.backend(ctx, s.pool, "")
+	if err != nil {
+		return "", err
+	}
+	return check(ctx, storage)
+}
+
 func check(ctx context.Context, storage backend) (warning string, err error) {
 	key, content := "gosign-check-"+rand.Text()+".txt", []byte(rand.Text())
 	if err := storage.put(ctx, key, "text/plain", bytes.NewReader(content), int64(len(content))); err != nil {

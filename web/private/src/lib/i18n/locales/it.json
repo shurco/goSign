@@ -319,7 +319,9 @@
       "storage": "Archiviazione",
       "geolocation": "Geolocalizzazione",
       "exports": "Esportazione",
-      "oidc": "Accesso con OIDC"
+      "oidc": "Accesso con OIDC",
+      "start": "Primi passi",
+      "registration": "Registrazione"
     },
     "noAccess": "Accesso negato",
     "retry": "Riprova",
@@ -368,7 +370,10 @@
       "logoSet": "Logo impostato",
       "noLogo": "Nessun logo",
       "geoUpdated": "Database del {date}",
-      "geoNever": "Non ancora aggiornato"
+      "geoNever": "Non ancora aggiornato",
+      "steps": "Cosa configurare e cosa funziona",
+      "registrationOpen": "Aperta a tutti",
+      "byInvitation": "Su invito"
     },
     "name": "Nome",
     "language": "Lingua",
@@ -407,6 +412,8 @@
     "email_not_verified": "Conferma prima il tuo indirizzo email: apri il link nel messaggio che ti abbiamo inviato.",
     "email_not_configured": "L’e-mail non è configurata sul server. Contatta l’amministratore.",
     "email_taken": "Questo indirizzo email è già in uso.",
+    "setup_required": "Questo server non ha ancora utenti. Apri il link di configurazione che trovi nel suo log.",
+    "registration_closed": "La registrazione è chiusa. Chiedi un invito.",
     "token_invalid": "Il link o la sessione non sono più validi. Ricomincia.",
     "invitation_invalid": "L’invito è scaduto, è stato revocato o è già stato usato.",
     "invitation_email_mismatch": "Questo invito è per un altro indirizzo email.",
@@ -1991,5 +1998,144 @@
     "passwordLogin": "Accesso con password",
     "passwordLoginHint": "Se disattivato, solo l’amministratore del server usa la password. Così un guasto del provider non blocca tutti.",
     "required": "Compila questo campo"
+  },
+  "setup": {
+    "admin": {
+      "title": "Primo amministratore",
+      "lead": "Ha aperto il link dal log del server. Questo account gestisce il server, le altre persone entrano su invito.",
+      "action": "Crea l’amministratore"
+    },
+    "nolink": {
+      "title": "Serve il link dal log",
+      "lead": "Questa pagina funziona solo con il link completo. Finché non c’è un amministratore, il server lo scrive nel suo log. Cerchi la riga con /setup#token= e apra l’indirizzo intero.",
+      "link": "Link",
+      "admin": "Amministratore",
+      "where": "Esegua il comando nella cartella con compose.yaml."
+    },
+    "used": {
+      "title": "C’è già un amministratore",
+      "lead": "Il link dal log crea solo il primo amministratore. Acceda oppure gli chieda un invito."
+    },
+    "next": {
+      "title": "Cosa configurare adesso",
+      "done": "Fatti {done} di {total}. Ogni passo si può saltare.",
+      "skip": "Salta",
+      "ready": "fatto",
+      "open": "configura",
+      "close": "chiudi",
+      "noAccess": "I primi passi spettano all’amministratore del server"
+    },
+    "steps": {
+      "mail": {
+        "title": "Posta",
+        "todo": "Senza, le email non partono",
+        "done": "{host}, porta {port}"
+      },
+      "address": {
+        "title": "Indirizzo"
+      },
+      "brand": {
+        "title": "Marchio",
+        "todo": "Nome, logo e colore",
+        "done": "{name}",
+        "withLogo": "{name}, logo impostato"
+      },
+      "team": {
+        "title": "Squadra",
+        "todo": "Per ora è da solo",
+        "invited": {
+          "one": "Inviti: {count}",
+          "many": "Inviti: {count}",
+          "other": "Inviti: {count}"
+        },
+        "people": {
+          "one": "{count} persona",
+          "many": "{count} persone",
+          "other": "{count} persone"
+        }
+      },
+      "document": {
+        "title": "Primo documento",
+        "todo": "Carichi un PDF e lo invii",
+        "done": "Inviato"
+      }
+    },
+    "address": {
+      "text": "Questo indirizzo è nei link delle email.",
+      "insecure": "L’indirizzo non usa https: l’accesso funziona, ma la connessione non è cifrata.",
+      "how": "L’indirizzo è impostato da GOSIGN_APP_URL nel file .env. Per cambiarlo, modifichi il file e riavvii il server.",
+      "right": "L’indirizzo è corretto"
+    },
+    "team": {
+      "noMail": "La posta non è configurata, l’invito non partirà. Configuri prima la posta."
+    },
+    "document": {
+      "text": "Posizioni i campi, aggiunga un firmatario e invii. Perché il documento arrivi al firmatario per email, configuri prima la posta.",
+      "skip": "Salta e apri i documenti"
+    },
+    "server": {
+      "title": "Stato del server",
+      "ok": "Il server funziona",
+      "failed": "Impossibile controllare il server.",
+      "notes": {
+        "one": "Server: {count} avviso",
+        "many": "Server: {count} avvisi",
+        "other": "Server: {count} avvisi"
+      }
+    },
+    "checks": {
+      "database": {
+        "name": "Database",
+        "ok": "Risponde",
+        "unreachable": "Non risponde"
+      },
+      "redis": {
+        "name": "Redis",
+        "ok": "Risponde",
+        "unreachable": "Non risponde"
+      },
+      "storage": {
+        "name": "Archivio",
+        "ok": "File di prova scritto",
+        "unwritable": "Impossibile scrivere un file",
+        "delete_failed": "Scrive, ma non riesce a cancellare"
+      },
+      "worker": {
+        "name": "Worker",
+        "ok": "Funziona",
+        "unreachable": "Non risponde",
+        "delayed": "Le attività aspettano troppo",
+        "queue_unreadable": "La coda delle attività non si legge"
+      },
+      "smtp": {
+        "name": "Posta",
+        "ok": "Il server di posta risponde",
+        "not_configured": "Non configurata",
+        "unreachable": "Nessuna connessione con il server di posta",
+        "settings_unreadable": "Le impostazioni non si leggono"
+      },
+      "signing_key": {
+        "name": "Chiave di firma",
+        "ok": "Pronta",
+        "expired": "Scaduta",
+        "unreadable": "Non si legge"
+      },
+      "address": {
+        "name": "Indirizzo",
+        "ok": "https",
+        "insecure": "Senza https"
+      },
+      "clock": {
+        "name": "Orologio",
+        "ok": "Coincide con il database",
+        "skewed": "Non coincide con il database",
+        "unreachable": "Confronto impossibile"
+      }
+    },
+    "registration": {
+      "open": "Chiunque può registrarsi",
+      "openText": "Chiunque raggiunga il server può creare un account. Serve la posta funzionante: l’indirizzo si conferma con un link.",
+      "closedText": "Una persona nuova deve essere invitata. Ogni utente può invitare nella propria organizzazione."
+    }
   }
 }

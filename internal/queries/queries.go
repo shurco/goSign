@@ -2,7 +2,6 @@ package queries
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -51,23 +50,6 @@ func changeOne(ctx context.Context, q Querier, query string, args ...any) error 
 	}
 	if tag.RowsAffected() == 0 {
 		return pgx.ErrNoRows
-	}
-	return nil
-}
-
-// CheckSchema verifies that database migrations have been applied.
-// Migrations are managed externally: `./scripts/migration up` locally
-// or the `migrate` compose service in Docker.
-func CheckSchema(ctx context.Context, pool *pgxpool.Pool) error {
-	var exists bool
-	err := pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'migrate_db_version')`,
-	).Scan(&exists)
-	if err != nil {
-		return fmt.Errorf("queries: check schema: %w", err)
-	}
-	if !exists {
-		return fmt.Errorf("queries: database schema is not initialized, apply migrations first")
 	}
 	return nil
 }

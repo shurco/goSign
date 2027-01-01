@@ -313,7 +313,9 @@
       "storage": "Speicher",
       "geolocation": "Geolokalisierung",
       "exports": "Export",
-      "oidc": "Anmeldung über OIDC"
+      "oidc": "Anmeldung über OIDC",
+      "start": "Erste Schritte",
+      "registration": "Registrierung"
     },
     "noAccess": "Kein Zugriff",
     "retry": "Erneut versuchen",
@@ -360,7 +362,10 @@
       "logoSet": "Logo festgelegt",
       "noLogo": "Kein Logo",
       "geoUpdated": "Datenbank vom {date}",
-      "geoNever": "Noch nicht aktualisiert"
+      "geoNever": "Noch nicht aktualisiert",
+      "steps": "Was einzurichten ist und was läuft",
+      "registrationOpen": "Offen für alle",
+      "byInvitation": "Nur mit Einladung"
     },
     "name": "Name",
     "language": "Sprache",
@@ -399,6 +404,8 @@
     "email_not_verified": "Bestätigen Sie zuerst Ihre E-Mail-Adresse: Öffnen Sie den Link in unserer E-Mail.",
     "email_not_configured": "Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator.",
     "email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
+    "setup_required": "Dieser Server hat noch keine Benutzer. Öffnen Sie den Einrichtungslink aus seinem Protokoll.",
+    "registration_closed": "Die Registrierung ist geschlossen. Bitten Sie um eine Einladung.",
     "token_invalid": "Der Link oder die Sitzung ist nicht mehr gültig. Beginnen Sie von vorn.",
     "invitation_invalid": "Die Einladung ist abgelaufen, wurde widerrufen oder bereits verwendet.",
     "invitation_email_mismatch": "Diese Einladung gilt für eine andere E-Mail-Adresse.",
@@ -1961,5 +1968,141 @@
     "passwordLogin": "Anmeldung mit Passwort",
     "passwordLoginHint": "Wenn ausgeschaltet, nutzt nur der Serveradministrator ein Passwort. So sperrt ein ausgefallener Anbieter nicht alle aus.",
     "required": "Füllen Sie dieses Feld aus"
+  },
+  "setup": {
+    "admin": {
+      "title": "Erster Administrator",
+      "lead": "Sie haben den Link aus dem Protokoll des Servers geöffnet. Dieses Konto verwaltet den Server, alle anderen kommen per Einladung dazu.",
+      "action": "Administrator anlegen"
+    },
+    "nolink": {
+      "title": "Der Link aus dem Protokoll fehlt",
+      "lead": "Diese Seite funktioniert nur mit dem ganzen Link. Solange es keinen Administrator gibt, schreibt der Server ihn in sein Protokoll. Suchen Sie die Zeile mit /setup#token= und öffnen Sie die ganze Adresse.",
+      "link": "Link",
+      "admin": "Administrator",
+      "where": "Führen Sie den Befehl im Ordner mit compose.yaml aus."
+    },
+    "used": {
+      "title": "Es gibt schon einen Administrator",
+      "lead": "Der Link aus dem Protokoll legt nur den ersten Administrator an. Melden Sie sich an oder bitten Sie ihn um eine Einladung."
+    },
+    "next": {
+      "title": "Was als Nächstes einzurichten ist",
+      "done": "{done} von {total} erledigt. Jeder Schritt lässt sich überspringen.",
+      "skip": "Überspringen",
+      "ready": "erledigt",
+      "open": "einrichten",
+      "close": "schließen",
+      "noAccess": "Die ersten Schritte sind Sache des Serveradministrators"
+    },
+    "steps": {
+      "mail": {
+        "title": "E-Mail",
+        "todo": "Ohne sie gehen keine E-Mails raus",
+        "done": "{host}, Port {port}"
+      },
+      "address": {
+        "title": "Adresse"
+      },
+      "brand": {
+        "title": "Marke",
+        "todo": "Name, Logo und Farbe",
+        "done": "{name}",
+        "withLogo": "{name}, Logo vorhanden"
+      },
+      "team": {
+        "title": "Team",
+        "todo": "Bisher sind Sie allein",
+        "invited": {
+          "one": "Eingeladen: {count}",
+          "other": "Eingeladen: {count}"
+        },
+        "people": {
+          "one": "{count} Person",
+          "other": "{count} Personen"
+        }
+      },
+      "document": {
+        "title": "Erstes Dokument",
+        "todo": "Laden Sie ein PDF hoch und senden Sie es",
+        "done": "Gesendet"
+      }
+    },
+    "address": {
+      "text": "Diese Adresse steht in den Links der E-Mails.",
+      "insecure": "Die Adresse hat kein https: Die Anmeldung funktioniert, aber die Verbindung ist nicht verschlüsselt.",
+      "how": "Die Adresse steht als GOSIGN_APP_URL in der Datei .env. Zum Ändern bearbeiten Sie die Datei und starten den Server neu.",
+      "right": "Die Adresse stimmt"
+    },
+    "team": {
+      "noMail": "E-Mail ist nicht eingerichtet, die Einladung geht nicht raus. Richten Sie zuerst E-Mail ein."
+    },
+    "document": {
+      "text": "Platzieren Sie die Felder, fügen Sie einen Unterzeichner hinzu und senden Sie. Damit das Dokument per E-Mail ankommt, richten Sie zuerst E-Mail ein.",
+      "skip": "Überspringen und Dokumente öffnen"
+    },
+    "server": {
+      "title": "Zustand des Servers",
+      "ok": "Der Server läuft",
+      "failed": "Der Server konnte nicht geprüft werden.",
+      "notes": {
+        "one": "Server: {count} Hinweis",
+        "other": "Server: {count} Hinweise"
+      }
+    },
+    "checks": {
+      "database": {
+        "name": "Datenbank",
+        "ok": "Antwortet",
+        "unreachable": "Antwortet nicht"
+      },
+      "redis": {
+        "name": "Redis",
+        "ok": "Antwortet",
+        "unreachable": "Antwortet nicht"
+      },
+      "storage": {
+        "name": "Speicher",
+        "ok": "Testdatei geschrieben",
+        "unwritable": "Datei lässt sich nicht schreiben",
+        "delete_failed": "Schreibt, kann aber nicht löschen"
+      },
+      "worker": {
+        "name": "Worker",
+        "ok": "Läuft",
+        "unreachable": "Antwortet nicht",
+        "delayed": "Aufgaben warten zu lange",
+        "queue_unreadable": "Die Warteschlange ist nicht lesbar"
+      },
+      "smtp": {
+        "name": "E-Mail",
+        "ok": "Der Mailserver antwortet",
+        "not_configured": "Nicht eingerichtet",
+        "unreachable": "Keine Verbindung zum Mailserver",
+        "settings_unreadable": "Die Einstellungen sind nicht lesbar"
+      },
+      "signing_key": {
+        "name": "Signaturschlüssel",
+        "ok": "Bereit",
+        "expired": "Abgelaufen",
+        "unreadable": "Nicht lesbar"
+      },
+      "address": {
+        "name": "Adresse",
+        "ok": "https",
+        "insecure": "Ohne https"
+      },
+      "clock": {
+        "name": "Uhr",
+        "ok": "Stimmt mit der Datenbank überein",
+        "skewed": "Weicht von der Datenbank ab",
+        "unreachable": "Kein Vergleich möglich"
+      }
+    },
+    "registration": {
+      "open": "Alle können sich registrieren",
+      "openText": "Wer den Server erreicht, kann ein Konto anlegen. Dafür muss E-Mail funktionieren: Die Adresse wird per Link bestätigt.",
+      "closedText": "Neue Personen brauchen eine Einladung. Jeder Benutzer kann in seine eigene Organisation einladen."
+    }
   }
 }

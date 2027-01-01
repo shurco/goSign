@@ -51,6 +51,16 @@ func CheckSecretKey(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
+// DatabaseMark returns a value that only this database has: the check record of the secret key, which
+// has a random nonce and is written at the first start.
+func (q *UserQueries) DatabaseMark(ctx context.Context) ([]byte, error) {
+	var mark string
+	if err := q.pool.QueryRow(ctx, `SELECT value->>'value' FROM setting WHERE key = $1`, secretKeyCheck).Scan(&mark); err != nil {
+		return nil, fmt.Errorf("queries: read the mark of the database: %w", err)
+	}
+	return []byte(mark), nil
+}
+
 // sealSecret returns what the database keeps of a secret. An empty one stays empty.
 func sealSecret(secret string) (string, error) {
 	if secret == "" {

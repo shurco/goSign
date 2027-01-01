@@ -22,6 +22,7 @@ var undocumented = []string{
 
 	// Sign-in and the account of the person.
 	"POST /v1/auth/signup",
+	"POST /v1/auth/setup",
 	"POST /v1/auth/signin",
 	"POST /v1/auth/refresh",
 	"POST /v1/auth/signout",
@@ -95,7 +96,10 @@ var undocumented = []string{
 	// The server.
 	"GET /v1/server/jobs",
 	"POST /v1/server/jobs/{id}/retry",
+	"GET /v1/server/status",
 	"GET /v1/server/settings",
+	"GET /v1/server/settings/registration",
+	"PUT /v1/server/settings/registration",
 	"GET /v1/server/settings/oidc",
 	"PUT /v1/server/settings/oidc",
 	"POST /v1/server/settings/oidc/test",

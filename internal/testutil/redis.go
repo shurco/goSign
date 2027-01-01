@@ -121,6 +121,8 @@ func (s *StubRedis) Get(key string) *goredis.StringCmd {
 	return goredis.NewStringResult(value, nil)
 }
 
+func (s *StubRedis) Ping() error { return nil }
+
 // Increment counts nothing, so no test meets a limit by accident. A test of a limit needs NewTestRedis.
 func (s *StubRedis) Increment(context.Context, string, time.Duration) (int64, time.Duration, error) {
 	return 1, 0, nil

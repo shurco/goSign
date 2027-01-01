@@ -73,6 +73,7 @@ func TestMailRequests_SettingsBroken(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	app.useMail(t)
+	testutil.OpenRegistration(t, app.pool)
 	admin := as(t, testutil.AdminUser, "")
 	template := app.newContract(t, admin, "ann")
 	draft := app.newPaper(t, admin, template, false, mailSigner("ann"))

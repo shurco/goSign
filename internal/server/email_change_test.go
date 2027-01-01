@@ -172,6 +172,7 @@ func TestChangeEmail_LastRequestCounts(t *testing.T) {
 
 	// The two kinds of links do not work in place of each other.
 	app.assert(t, auth{}, http.MethodPost, verifyPath, tokenBody(right), http.StatusBadRequest, "token_invalid")
+	testutil.OpenRegistration(t, app.pool)
 	app.signUp(t, "signup@example.com", "")
 	verify := mail.One(t, "signup@example.com").Link(t, verifyLink)
 	assertAnswer(t, "link of a sign-up", app.confirmEmail(t, verify), http.StatusBadRequest, "token_invalid")

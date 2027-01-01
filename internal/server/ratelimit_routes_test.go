@@ -21,6 +21,7 @@ func TestRateLimit_Routes(t *testing.T) {
 		routes  []string // method and path
 	}{
 		{"signup:" + client, 20, []string{"POST /v1/auth/signup"}},
+		{"setup:" + client, 20, []string{"POST /v1/auth/setup"}},
 		{"signin:" + client, 20, []string{"POST /v1/auth/signin"}},
 		{"challenge:" + client, 20, []string{"POST /v1/auth/2fa/challenge"}},
 		{"refresh:" + client, 60, []string{"POST /v1/auth/refresh"}},
@@ -43,7 +44,7 @@ func TestRateLimit_Routes(t *testing.T) {
 	}
 	for _, prefix := range []string{
 		"/invitations/accept", "/files", "/documents", "/templates", "/organizations", "/members",
-		"/server/settings", "/server/jobs", "/settings", "/stats", "/events", "/users",
+		"/server/settings", "/server/jobs", "/server/status", "/settings", "/stats", "/events", "/users",
 	} {
 		limits = append(limits, struct {
 			counter string

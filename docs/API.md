@@ -35,7 +35,7 @@ A request from a program carries an API key in `X-API-Key`. A person signed in t
 
 ### 1. Get an API key
 
-Set the address of your server and a PDF of yours. The default address below is the one of the [development setup](../README.md#development). With the [Quick start](../README.md#quick-start-with-docker), run `export GOSIGN=http://app.localhost` first.
+Set the address of your server and a PDF of yours. The default address below is the one of the [Quick start](../README.md#quick-start-with-docker) and of the [development setup](../README.md#development).
 
 ```bash
 GOSIGN=${GOSIGN:-http://localhost:8088}
@@ -44,12 +44,14 @@ EMAIL=${EMAIL:-admin@example.com}
 PASSWORD=${PASSWORD:-change-this-password}
 ```
 
-The first user of a new server becomes its administrator and needs no email. If your server has users already, skip this block: sign-up then wants a verification email.
+A server without users writes a link `…/setup#token=…` into its log. The token creates the first user, who administers the server and needs no email. With Docker Compose, run this block in the folder of goSign: it reads the token from the log. Elsewhere, put the end of the link into a variable first, with `export SETUP_TOKEN=…`. If your server has users already, skip this block.
 
 ```bash
-curl -sS --fail-with-body "$GOSIGN/v1/auth/signup" \
+SETUP_TOKEN=${SETUP_TOKEN:-$(docker compose logs server | grep -o 'setup#token=[0-9a-f]*' | tail -n 1 | cut -d = -f 2)}
+
+curl -sS --fail-with-body "$GOSIGN/v1/auth/setup" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"first_name\":\"Ada\",\"last_name\":\"Admin\"}"
+  -d "{\"token\":\"$SETUP_TOKEN\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"first_name\":\"Ada\",\"last_name\":\"Admin\"}"
 ```
 
 Sign in and make a key. The key of this page has the role `admin`, because it also manages webhooks and exports. For documents alone, `member` is enough. The key is shown once.
