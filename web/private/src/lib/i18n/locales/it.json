@@ -1921,6 +1921,7 @@
     "confirm": "Conferma con {label}",
     "confirmText": "L’account non ha una password. Per cambiare il codice all’accesso, conferma la tua identità con {label}.",
     "confirmFailed": "La conferma non è riuscita. Riprova. Numero di richiesta {request}.",
+    "confirmNoTime": "Il provider di accesso non dice quando hai effettuato l’accesso, quindi non può confermare la tua identità. Imposta una password via email e usala per questa modifica. Numero di richiesta {request}.",
     "provider": "Provider",
     "issuer": "Indirizzo del provider (issuer)",
     "issuerHint": "Inizia con https://",

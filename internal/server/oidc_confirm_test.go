@@ -54,6 +54,31 @@ func TestOIDC_ConfirmTwoFactor(t *testing.T) {
 	assertAnswer(t, "disable", call("disable", fmt.Sprintf(`{"confirmation":%q,"code":%q}`, confirmation, codes[0])), http.StatusOK, "")
 }
 
+// The code of a sign-in does not stand in for a password: it was not asked for the change.
+func TestOIDC_SignInCodeIsNoConfirmation(t *testing.T) {
+	app, idp := oidcApp(t, map[string]any{"auto_create": true, "allowed_domains": []string{"acme.test"}})
+	ann := person("s-1", "ann@acme.test")
+	s := sessionFrom(t, app.oidcSignIn(t, idp, ann))
+
+	_, values, _ := app.oidcReturn(t, idp, ann)
+	assertAnswer(t, "sign-in code", app.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/setup", fmt.Sprintf(`{"confirmation":%q}`, values.Get("code"))),
+		http.StatusBadRequest, "oidc_confirm_expired")
+}
+
+// A provider that does not say when the person signed in may have asked nobody: no confirmation.
+func TestOIDC_ConfirmNeedsAuthTime(t *testing.T) {
+	app, idp := oidcApp(t, map[string]any{"auto_create": true, "allowed_domains": []string{"acme.test"}})
+	ann := person("s-1", "ann@acme.test")
+	sessionFrom(t, app.oidcSignIn(t, idp, ann))
+
+	w := app.oidcStart(t, "?confirm=1")
+	code, state := idp.Authorize(t, w.address, map[string]any{"sub": "s-1", "auth_time": nil})
+	page, values := app.oidcBack(t, code, state, w.cookie)
+	if page != "/settings/security" || values.Get("error") != "no_auth_time" || values.Get("oidc") != "" {
+		t.Errorf("%s#%v, want the refusal no_auth_time", page, values)
+	}
+}
+
 // A confirmation is of one person, and it links nobody.
 func TestOIDC_ConfirmOfAnotherPerson(t *testing.T) {
 	app, idp := oidcApp(t, map[string]any{"auto_create": true, "allowed_domains": []string{"acme.test"}})

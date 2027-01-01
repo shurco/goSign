@@ -11,15 +11,14 @@
   import { startSession } from "@/utils/auth";
   import { takeFragment } from "@/utils/fragment";
   import { pageAfterSignIn } from "@/utils/invitation";
-  import { takeRedirect } from "@/utils/oidc";
+  import { requestNumber, takeRedirect } from "@/utils/oidc";
 
   // The server comes back here from the sign-in provider with a code, or with why it has none. The
   // code works only in the browser that has started the sign-in: the server checks its cookie.
   const returned = takeFragment();
   const code = returned.get("code");
   const error = returned.get("error");
-  /** The number to give the administrator, who finds the reason in the log by it */
-  const request = /^[A-Z0-9]{4,40}$/.exec(returned.get("request") ?? "")?.[0];
+  const request = requestNumber(returned);
 
   let view = $state<"working" | "failed" | "invitation">(
     error === "invitation_required" ? "invitation" : code ? "working" : "failed"

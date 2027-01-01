@@ -1921,6 +1921,7 @@
     "confirm": "Confirmer avec {label}",
     "confirmText": "Le compte n’a pas de mot de passe. Pour modifier le code à la connexion, confirmez votre identité avec {label}.",
     "confirmFailed": "La confirmation a échoué. Réessayez. Numéro de requête {request}.",
+    "confirmNoTime": "Le fournisseur de connexion n’indique pas quand vous vous êtes connecté, il ne peut donc pas confirmer votre identité. Définissez un mot de passe par e-mail et utilisez-le pour ce changement. Numéro de requête {request}.",
     "provider": "Fournisseur",
     "issuer": "Adresse du fournisseur (issuer)",
     "issuerHint": "Commence par https://",

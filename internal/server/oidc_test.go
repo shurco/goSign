@@ -141,3 +141,22 @@ func TestOIDC_PasswordLoginOff(t *testing.T) {
 		t.Errorf("methods = %s", got.Data)
 	}
 }
+
+// Another subject with the address of a linked account may be another person, who has got the address
+// of somebody gone. The owner hears of the first link.
+func TestOIDC_SecondSubjectNotLinked(t *testing.T) {
+	app, idp := oidcApp(t, nil)
+	mail := app.useMail(t)
+	sessionFrom(t, app.oidcSignIn(t, idp, person("s-1", testutil.User1.Email)))
+	if got := mail.One(t, testutil.User1.Email); got.Subject != "Your goSign account was linked to a sign-in provider" {
+		t.Errorf("email = %q", got.Subject)
+	}
+
+	page, values, _ := app.oidcReturn(t, idp, person("s-2", testutil.User1.Email))
+	assertRefused(t, "second subject", "failed", page, values)
+	if got := app.number(t, `SELECT count(*) FROM user_identity WHERE user_id = $1`, testutil.User1.ID); got != "1" {
+		t.Errorf("%s links, want the first alone", got)
+	}
+	// The linked subject still signs in.
+	sessionFrom(t, app.oidcSignIn(t, idp, person("s-1", testutil.User1.Email)))
+}

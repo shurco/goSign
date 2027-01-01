@@ -17,7 +17,10 @@ vi.mock("@/composables/useCurrentUser.svelte", () => ({
     loadUserData: async () => {}
   })
 }));
-vi.mock("@/utils/oidc", () => ({ confirmWithProvider: () => confirmWithProvider() }));
+vi.mock("@/utils/oidc", async (original) => ({
+  ...(await original<object>()),
+  confirmWithProvider: () => confirmWithProvider()
+}));
 vi.mock("@/services/api", async (original) => ({
   ...(await original<object>()),
   apiPost: (path: string, body: unknown) => apiPost(path, body)
@@ -88,6 +91,20 @@ it("tells that the confirmation did not work", () => {
   open("#error=failed&request=AB12CD34");
 
   expect(document.body.textContent).toContain("The confirmation did not work. Try again. Request number AB12CD34.");
+});
+
+it("offers a password when the provider cannot confirm anybody", () => {
+  open("#error=no_auth_time&request=AB12CD34");
+
+  expect(document.body.textContent).toContain("Set a password with the link by email");
+  expect(document.querySelector('a[href="/auth/password/forgot"]')).not.toBeNull();
+  expect(button("Confirm with Acme ID")).toBeUndefined();
+});
+
+it("does not show a text of the address as the request number", () => {
+  open("#error=failed&request=Your%20account%20is%20blocked");
+
+  expect(document.body.textContent).not.toContain("blocked");
 });
 
 it("sets 2FA up with the confirmation", async () => {
