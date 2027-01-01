@@ -177,7 +177,8 @@ func FuzzTags(f *testing.F) {
 }
 
 // With letters that stand apart PDFium gives one space of its own for the spacing around a space of the file,
-// which is lost: only the wider gap shows it. Measured on the files of Writer and Chrome.
+// which is lost: only the wider gap shows it. Measured on the files of Writer and Chrome. Quartz keeps the space,
+// and sets a pair of letters such as "fi" closer than the others.
 func TestTags_SpacedLetters(t *testing.T) {
 	var chars []engine.Char
 	x := 0.0
@@ -192,6 +193,9 @@ func TestTags_SpacedLetters(t *testing.T) {
 		}
 		chars = append(chars, engine.Char{Rune: r, Box: engine.Box{X: x, Y: 0.1, W: width, H: 0.02}})
 		x += width + spacing
+		if r == 'f' {
+			x -= 0.8 * spacing
+		}
 	}
 
 	tags, problems := detect.Tags(text.Lines(0, chars))

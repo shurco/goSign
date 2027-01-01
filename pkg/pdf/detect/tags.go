@@ -9,7 +9,6 @@
 package detect
 
 import (
-	"math"
 	"slices"
 	"strings"
 	"unicode"
@@ -38,7 +37,8 @@ const (
 	// maxText is how many characters of a wrong tag its problem quotes.
 	maxText = 200
 	// wordGap is how many times wider than between two letters the gap of a space is at least, if letters
-	// stand apart: two spacings and the space, against one spacing.
+	// stand apart: two spacings and the space, against one spacing. Between two letters stands the median gap:
+	// a pair such as "fi" can be much closer.
 	wordGap = 1.5
 )
 
@@ -157,7 +157,7 @@ func (s letters) find(brace rune, at int) int {
 // wider than the others.
 func (s letters) typed(from, to int) []rune {
 	gaps := make([]float64, to-from)
-	narrowest := math.Inf(1)
+	var all []float64
 	for i := from; i < to; i++ {
 		if !s.generated[i] {
 			continue
@@ -166,11 +166,16 @@ func (s letters) typed(from, to int) []rune {
 		// The distance along the direction of the line, whichever that is; along the other one it is below zero.
 		gaps[i-from] = max(after.X-before.X-before.W, before.X-after.X-after.W,
 			after.Y-before.Y-before.H, before.Y-after.Y-after.H)
-		narrowest = min(narrowest, gaps[i-from])
+		all = append(all, gaps[i-from])
+	}
+	slices.Sort(all)
+	var usual float64
+	if len(all) > 0 {
+		usual = all[(len(all)-1)/2]
 	}
 	var runes []rune
 	for i := from; i < to; i++ {
-		if !s.generated[i] || narrowest > 0 && gaps[i-from] > wordGap*narrowest {
+		if !s.generated[i] || usual > 0 && gaps[i-from] > wordGap*usual {
 			runes = append(runes, s.runes[i])
 		}
 	}
