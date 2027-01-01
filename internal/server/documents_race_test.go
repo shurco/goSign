@@ -28,7 +28,8 @@ func TestCreateDocument_SameIDWithoutFiles(t *testing.T) {
 	}
 	rows, files := count(), storedFiles(t)
 
-	// The lock stops the request with the files at its first row, after it has found the id free.
+	// The lock stops the request with the files at its first row, after it has found the id free. It lets
+	// the other one pass: a new document locks the rows of "file" that it may refer to.
 	var first, second answer
 	var running sync.WaitGroup
 	defer running.Wait() // the rollback below comes first and lets it go
@@ -37,7 +38,7 @@ func TestCreateDocument_SameIDWithoutFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
-	if _, err := tx.Exec(t.Context(), `LOCK TABLE file IN EXCLUSIVE MODE`); err != nil {
+	if _, err := tx.Exec(t.Context(), `LOCK TABLE file IN SHARE MODE`); err != nil {
 		t.Fatal(err)
 	}
 	running.Go(func() {

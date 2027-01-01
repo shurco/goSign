@@ -8,7 +8,7 @@ import (
 )
 
 // No answer has a secret of the server or a password. The one secret that a client may read is
-// the one of a webhook, in the answer that creates it.
+// the one of a webhook, in the answer that creates it and in the one that replaces it.
 func TestOpenAPI_NoServerSecrets(t *testing.T) {
 	var spec struct {
 		Paths map[string]map[string]struct {
@@ -24,6 +24,7 @@ func TestOpenAPI_NoServerSecrets(t *testing.T) {
 
 	secret := regexp.MustCompile(`(?i)secret|key_hash|password`)
 	const webhookSecret = "post /v1/settings/webhooks: secret"
+	const rotatedSecret = "post /v1/settings/webhooks/{id}/rotate-secret: secret"
 	found := map[string]bool{}
 
 	// walk collects the names of the properties below node, through every $ref.
@@ -63,6 +64,7 @@ func TestOpenAPI_NoServerSecrets(t *testing.T) {
 		t.Errorf("%s is not found: the test does not see into the schemas", webhookSecret)
 	}
 	delete(found, webhookSecret)
+	delete(found, rotatedSecret)
 	for where := range found {
 		t.Errorf("an answer has a secret: %s", where)
 	}

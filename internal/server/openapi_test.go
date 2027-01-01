@@ -18,6 +18,7 @@ import (
 var undocumented = []string{
 	"GET /health",
 	"GET /v1/openapi.json",
+	"USE /embed",
 
 	// Sign-in and the account of the person.
 	"POST /v1/auth/signup",

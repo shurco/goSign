@@ -13,11 +13,11 @@ var ErrBatchRunning = errors.New("queries: a bulk send of the organization runs 
 
 // Start makes a checked batch a running one and keeps who sends it, ErrBatchRunning while another one of
 // the organization has not ended. The caller holds the lock of the batch.
-func (q *BatchQueries) Start(ctx context.Context, b Batch) error {
+func (q *BatchQueries) Start(ctx context.Context, orgID string, b Batch) error {
 	_, err := q.q.Exec(ctx, `
-		UPDATE batch SET state = 'running', started_by = NULLIF($2, '')::uuid, started_key_id = $3, started_ip = $4, started_agent = $5
-		WHERE id = $1
-	`, b.ID, b.StartedBy, b.StartedKeyID, b.StartedIP, b.StartedAgent)
+		UPDATE batch SET state = 'running', started_by = NULLIF($3, '')::uuid, started_key_id = $4, started_ip = $5, started_agent = $6
+		WHERE id = $1 AND organization_id = $2
+	`, b.ID, orgID, b.StartedBy, b.StartedKeyID, b.StartedIP, b.StartedAgent)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.ConstraintName == "batch_one_running" {
 		return ErrBatchRunning
 	}

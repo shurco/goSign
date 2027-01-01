@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -53,7 +52,7 @@ func TestDocuments_UpdateSent(t *testing.T) {
 
 	later := time.Now().Add(60 * 24 * time.Hour).UTC().Format(time.RFC3339)
 	got := paperFrom(t, o.send(t, o.owner, http.MethodPatch, path, `{"expires_at":"`+later+`","reminder_days":[2]}`), http.StatusOK)
-	if got.Status != "sent" || got.ExpiresAt == nil || !strings.HasPrefix(*got.ExpiresAt, later[:19]) {
+	if got.Status != "sent" || got.ExpiresAt == nil || !sameInstant(*got.ExpiresAt, later) { // the offset is that of the server
 		t.Errorf("extended = %+v, want %s", got, later)
 	}
 
@@ -65,4 +64,10 @@ func TestDocuments_UpdateSent(t *testing.T) {
 
 	o.assert(t, o.owner, http.MethodPost, path+"/void", `{"reason":"wrong file"}`, http.StatusOK, "")
 	o.assert(t, o.owner, http.MethodPatch, path, `{"expires_at":null}`, http.StatusGone, "voided")
+}
+
+func sameInstant(a, b string) bool {
+	first, err := time.Parse(time.RFC3339, a)
+	second, errSecond := time.Parse(time.RFC3339, b)
+	return err == nil && errSecond == nil && first.Equal(second)
 }

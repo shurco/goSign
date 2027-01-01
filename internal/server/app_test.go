@@ -40,6 +40,7 @@ func testDeps(t *testing.T) deps {
 
 	cfg := config.Default()
 	cfg.AppURL = testAppURL
+	cfg.AllowedPrivateNets = config.Data().AllowedPrivateNets // the worker of the tests reads config.Data
 	store := files.New(pool, queries.NewSettingQueries(pool), appdir.LcFiles(), time.Now)
 	return deps{cfg: cfg, pool: pool, files: store, engine: testpdf.Engine(t)}
 }

@@ -74,7 +74,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, id, templateID,
 		Delimiter: table.Delimiter, Columns: table.Columns, Total: len(table.Rows),
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		return queries.NewBatchQueries(tx).Insert(ctx, b, p.UserID, table.Rows)
+		return queries.NewBatchQueries(tx).Insert(ctx, p.OrgID, b, p.UserID, table.Rows)
 	})
 	if err != nil {
 		return queries.Batch{}, err
@@ -159,7 +159,7 @@ func (s *Service) SaveMapping(ctx context.Context, orgID, id string, mapping map
 		return b, err
 	}
 	err = s.change(ctx, orgID, id, open, func(tx pgx.Tx) error {
-		return queries.NewBatchQueries(tx).SaveCheck(ctx, b, rows)
+		return queries.NewBatchQueries(tx).SaveCheck(ctx, orgID, b, rows)
 	})
 	if err != nil {
 		return b, err
@@ -191,7 +191,7 @@ func (s *Service) Start(ctx context.Context, p authz.Principal, id string, m sig
 		if err := q.End(ctx, p.OrgID); err != nil {
 			return err
 		}
-		if err := q.Start(ctx, b); err != nil {
+		if err := q.Start(ctx, p.OrgID, b); err != nil {
 			return err
 		}
 		for _, row := range ready {
@@ -227,7 +227,7 @@ func (s *Service) busy(ctx context.Context, orgID string) error {
 func (s *Service) Cancel(ctx context.Context, orgID, id string) (queries.Batch, error) {
 	states := []string{queries.BatchDraft, queries.BatchChecked, queries.BatchRunning}
 	err := s.change(ctx, orgID, id, states, func(tx pgx.Tx) error {
-		return queries.NewBatchQueries(tx).Cancel(ctx, id)
+		return queries.NewBatchQueries(tx).Cancel(ctx, orgID, id)
 	})
 	if err != nil {
 		return queries.Batch{}, err
