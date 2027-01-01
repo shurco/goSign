@@ -21,6 +21,9 @@ This document describes the testing strategy and guidelines for the goSign proje
 # Everything (DB and Redis tests are skipped automatically if the test services are down)
 go test ./...
 
+# With the race detector, as CI runs it (scripts/test-race says which packages it does not check)
+./scripts/test-race ./...
+
 # Single package
 go test ./internal/handlers/api/ -v
 
@@ -130,7 +133,7 @@ Covered security features:
 
 GitHub Actions workflows:
 
-- **test.yml** - golangci-lint + `go test -race ./...` with the tests of `third_party/go-pkcs12` (with the test database on 5453 and the test Redis on 6390), frontend `check`/`lint`/`test`, and `fuzz.yml` for 60 seconds
+- **test.yml** - golangci-lint + `./scripts/test-race ./...` with the tests of `third_party/go-pkcs12` (with the test database on 5453 and the test Redis on 6390), frontend `check`/`lint`/`test`, and `fuzz.yml` for 60 seconds
 - **analyze.yml** - CodeQL static analysis
 - **release.yml** - goreleaser builds on tags
 

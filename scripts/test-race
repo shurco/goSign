@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# go test -race, without the checks in a few packages that only compute and that cost most of the
+# time with them: bcrypt, the FIPS module of Go, the compiler of wazero (the PDF engine) and regexp.
+# The code of this repository is always checked. Takes the flags and packages of go test:
+#
+#   ./scripts/test-race ./...
+set -euo pipefail
+
+wazevo=github.com/tetratelabs/wazero/internal/engine/wazevo
+# List a package here only if it has no sync.Map, atomic.Pointer or another generic type of the
+# standard library. Such a package compiles its own copy of the type without the checks, the linker
+# may take that copy for the whole test binary, and the race detector then loses the order of
+# goroutines in our code too: false races and missed ones. This is why the list has no
+# wazero/..., and no root package of wazevo. compress/zlib is left out for a false race of its own.
+unchecked=(
+  golang.org/x/crypto/blowfish
+  golang.org/x/crypto/bcrypt
+  crypto/internal/fips140/...
+  regexp
+  regexp/syntax
+  "$wazevo"/ssa
+  "$wazevo"/frontend
+  "$wazevo"/backend
+  "$wazevo"/backend/regalloc
+  "$wazevo"/backend/isa/amd64
+  "$wazevo"/backend/isa/arm64
+)
+
+flags=()
+for package in "${unchecked[@]}"; do
+  flags+=("-gcflags=$package=-race=false")
+done
+
+exec go test -race "${flags[@]}" "$@"
