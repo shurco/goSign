@@ -9,6 +9,7 @@
 package detect
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"unicode"
@@ -36,6 +37,9 @@ const (
 	maxTag = 500
 	// maxText is how many characters of a wrong tag its problem quotes.
 	maxText = 200
+	// wordGap is how many times wider than between two letters the gap of a space is at least, if letters
+	// stand apart: two spacings and the space, against one spacing.
+	wordGap = 1.5
 )
 
 // Tag is a field that the text of a document asks for.
@@ -148,11 +152,25 @@ func (s letters) find(brace rune, at int) int {
 	return -1
 }
 
-// typed are the runes from..to that the file has.
+// typed are the runes from..to, which stand between two others, without the spaces that PDFium has put between
+// letters that stand apart. A space of the file between such letters is lost among them: it shows as a gap far
+// wider than the others.
 func (s letters) typed(from, to int) []rune {
-	var runes []rune
+	gaps := make([]float64, to-from)
+	narrowest := math.Inf(1)
 	for i := from; i < to; i++ {
 		if !s.generated[i] {
+			continue
+		}
+		before, after := s.line.Chars[s.index[i-1]].Box, s.line.Chars[s.index[i+1]].Box
+		// The distance along the direction of the line, whichever that is; along the other one it is below zero.
+		gaps[i-from] = max(after.X-before.X-before.W, before.X-after.X-after.W,
+			after.Y-before.Y-before.H, before.Y-after.Y-after.H)
+		narrowest = min(narrowest, gaps[i-from])
+	}
+	var runes []rune
+	for i := from; i < to; i++ {
+		if !s.generated[i] || narrowest > 0 && gaps[i-from] > wordGap*narrowest {
 			runes = append(runes, s.runes[i])
 		}
 	}

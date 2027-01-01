@@ -175,3 +175,30 @@ func FuzzTags(f *testing.F) {
 		}
 	})
 }
+
+// With letters that stand apart PDFium gives one space of its own for the spacing around a space of the file,
+// which is lost: only the wider gap shows it. Measured on the files of Writer and Chrome.
+func TestTags_SpacedLetters(t *testing.T) {
+	var chars []engine.Char
+	x := 0.0
+	for i, r := range `{{file name="a b" optional}}` {
+		const width, spacing = 0.01, 0.004
+		if r == ' ' {
+			x += width + spacing // the space and its spacing
+			continue
+		}
+		if i > 0 {
+			chars = append(chars, engine.Char{Rune: ' ', Generated: true})
+		}
+		chars = append(chars, engine.Char{Rune: r, Box: engine.Box{X: x, Y: 0.1, W: width, H: 0.02}})
+		x += width + spacing
+	}
+
+	tags, problems := detect.Tags(text.Lines(0, chars))
+	if len(problems) != 0 || len(tags) != 1 {
+		t.Fatalf("tags %+v, problems %+v", tags, problems)
+	}
+	if got := tags[0]; got.Type != "file" || got.Name != "a b" || !got.Optional {
+		t.Errorf("tag = %+v", got)
+	}
+}
