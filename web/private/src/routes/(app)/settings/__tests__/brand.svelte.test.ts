@@ -10,12 +10,20 @@ vi.mock("@/utils/auth", async (original) => ({
   fetchWithAuth: (await import("./backend")).fetchWithAuth
 }));
 
+const branding = { name: "Studio", color: "#ffc93d", sender_name: "", reply_to: "", email_footer: "" };
+const preview = (name: string) => document.querySelector<HTMLElement>(`[data-preview="${name}"]`)!;
+
 let page: ReturnType<typeof mount>;
 
 beforeEach(async () => {
   server.answer = () =>
     json({
-      data: { branding: { company_name: "Studio", logo_url: "data:image/png;base64,AA", primary_color: "#ffc93d" } }
+      data: {
+        branding: { ...branding },
+        organization_name: "Acme Ltd",
+        logo_file_id: "f1",
+        logo: "data:image/png;base64,AA"
+      }
     });
   page = mount(Brand, { target: document.body });
   await settle();
@@ -33,16 +41,46 @@ it("tells which colour the text has got", async () => {
   expect(document.body.textContent).toContain("The text turned white");
 });
 
-it("saves the name, the logo and the colour", async () => {
+it("shows the signing page and the email before they are saved", async () => {
+  await type("company", "");
+  await type("sender", "Mira at Studio");
+  await type("reply", "mira@example.com");
+  await type("footer", "See you");
+
+  expect(preview("page").querySelector("img")?.getAttribute("alt")).toBe("Acme Ltd");
+  expect(preview("email").textContent).toContain("From: Mira at Studio");
+  expect(preview("email").textContent).toContain("Reply to: mira@example.com");
+  expect(preview("email").textContent).toContain("See you");
+  expect(changes).toEqual([]);
+});
+
+it("saves the values and leaves a logo that has not changed", async () => {
   await type("company", "New name");
-  await click("Remove logo");
   await submit();
 
   expect(changes).toEqual([
-    {
-      method: "PUT",
-      url: "/v1/settings/branding",
-      body: { branding: { company_name: "New name", logo_url: "", primary_color: "#ffc93d" } }
-    }
+    { method: "PUT", url: "/v1/settings/branding", body: { branding: { ...branding, name: "New name" } } }
   ]);
+});
+
+it("takes the logo and the colour away", async () => {
+  await click("Remove logo");
+  await click("Use the goSign colours");
+  await submit();
+
+  expect(changes).toEqual([
+    { method: "PUT", url: "/v1/settings/branding", body: { branding: { ...branding, color: "" } } },
+    { method: "DELETE", url: "/v1/settings/branding/logo", body: undefined }
+  ]);
+});
+
+it("refuses a file that cannot be a logo before it is sent", async () => {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const svg = new File(["<svg/>"], "a.svg", { type: "image/svg+xml" });
+  Object.defineProperty(input, "files", { value: [svg], configurable: true });
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await settle();
+  await submit();
+
+  expect(changes.map((call) => call.url)).toEqual(["/v1/settings/branding"]);
 });

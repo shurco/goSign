@@ -4,8 +4,6 @@
   "expires": "This invitation expires on {{.ExpiresAt}}",
   "document_closed": "Nobody can sign it any more. To collect the signatures, send a new document.",
   "base.footer": "This email was sent by {{.Branding.CompanyName}}",
-  "base.terms": "Terms of Service",
-  "base.privacy": "Privacy Policy",
   "invitation.subject": "You have been invited to sign a document",
   "invitation.intro": "You have been invited to sign a document:",
   "invitation.action": "Please click the button below to review and sign the document:",

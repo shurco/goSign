@@ -436,6 +436,7 @@
     "tsa_password_required": "Geben Sie das Passwort des Zeitstempeldienstes erneut ein.",
     "signing_key_expired": "Der Signaturschlüssel des Servers ist abgelaufen. Der Administrator muss ihn ersetzen.",
     "key_file_invalid": "Diese Schlüsseldatei ist nicht verwendbar. Wählen Sie eine PKCS#12-Datei (.p12 oder .pfx) mit höchstens 64 KB.",
+    "logo_invalid": "Dieses Bild eignet sich nicht als Logo. Wählen Sie eine PNG- oder JPEG-Datei mit höchstens 1 MB und 2000 × 2000 Pixeln.",
     "key_password_wrong": "Das Passwort der Schlüsseldatei ist falsch.",
     "key_missing": "Die Datei enthält keinen privaten Schlüssel zum Zertifikat.",
     "key_too_weak": "Der Schlüssel ist ungeeignet. Verwenden Sie RSA mit 2048 bis 8192 Bit oder ECDSA P-256, P-384 oder P-521.",
@@ -754,7 +755,6 @@
     "logo": "Firmenlogo",
     "color": "Primärfarbe",
     "chooseImage": "Bild auswählen",
-    "notImage": "Wählen Sie eine Bilddatei.",
     "removeLogo": "Logo entfernen",
     "signerSees": "Das sieht der Unterzeichner",
     "previewTitle": "Unterschreiben Sie den Vertrag",
@@ -1786,5 +1786,22 @@
       "one": "{count} Archiv bereit",
       "other": "{count} Archive bereit"
     }
+  },
+  "brand": {
+    "nameHint": "Leer: der Name der Organisation.",
+    "logoHint": "PNG oder JPEG, höchstens 1 MB und 2000 × 2000 Pixel.",
+    "defaultColor": "goSign-Farben verwenden",
+    "senderName": "Absendername",
+    "senderHint": "Unter diesem Namen kommen die E-Mails an.",
+    "replyTo": "Antwortadresse",
+    "replyHint": "Antworten auf die E-Mails gehen an diese Adresse.",
+    "footer": "Fußzeile der E-Mails",
+    "footerHint": "Ersetzt die letzte Zeile jeder E-Mail.",
+    "signingPage": "Unterschriftsseite",
+    "email": "E-Mail",
+    "from": "Von: {name}",
+    "replyLine": "Antwort an: {address}",
+    "emailText": "Bitte unterschreiben Sie das Dokument.",
+    "emailFooter": "Diese E-Mail wurde von {name} gesendet"
   }
 }

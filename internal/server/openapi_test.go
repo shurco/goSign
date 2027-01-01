@@ -75,6 +75,8 @@ var undocumented = []string{
 	"PUT /v1/settings/embed",
 	"GET /v1/settings/branding",
 	"PUT /v1/settings/branding",
+	"PUT /v1/settings/branding/logo",
+	"DELETE /v1/settings/branding/logo",
 	"GET /v1/settings/documents",
 	"PUT /v1/settings/documents",
 	"GET /v1/settings/email/templates",

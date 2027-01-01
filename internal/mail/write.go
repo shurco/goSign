@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"html/template"
 	"slices"
 	"strings"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/utils"
 )
 
 // permanent is a fault in the request to send an email.
@@ -36,7 +34,7 @@ func write(ctx context.Context, name, locale string, vars Vars) (subject, html s
 	if Editable(name) {
 		return writeOwn(ctx, name, locale, vars.OrgID, values)
 	}
-	values["Branding"] = brandValues(nil)
+	values["Branding"] = brandValues(queries.StoredBrand{})
 	locale = cmp.Or(Locale(locale), "en")
 	return finish(BuiltIn(nameBase, locale).Content, BuiltIn(name, locale), values)
 }
@@ -88,34 +86,20 @@ func valuesFor(name string, data map[string]any) (map[string]any, error) {
 	return values, nil
 }
 
-func brandValues(brand map[string]any) map[string]any {
-	text := func(key, fallback string) string {
-		return cmp.Or(utils.GetStringFromMap(brand, key, ""), fallback)
-	}
-	logo, css := text("logo_url", ""), text("custom_css", "")
-	// The page of the brand stores an uploaded logo as a data URL, which mail programs do not show.
-	if !strings.HasPrefix(logo, "https://") && !strings.HasPrefix(logo, "http://") {
-		logo = ""
-	}
-	// CSS goes into the email as it is, so it must not be able to end the <style>.
-	if strings.Contains(css, "<") {
-		css = ""
-	}
+// brandValues gives the frame of an email the brand of the organization. An email without one looks like goSign.
+func brandValues(brand queries.StoredBrand) map[string]any {
 	return map[string]any{
-		"CompanyName":     text("company_name", "goSign"),
-		"PrimaryColor":    text("primary_color", "#4F46E5"),
-		"LogoURL":         logo,
-		"CustomCSS":       template.CSS(css),
-		"EmailFooterText": text("email_footer_text", ""),
-		"TermsURL":        text("terms_url", ""),
-		"PrivacyURL":      text("privacy_url", ""),
+		"CompanyName":     cmp.Or(brand.Name, "goSign"),
+		"PrimaryColor":    cmp.Or(brand.Color, "#4F46E5"),
+		"LogoURL":         "",
+		"EmailFooterText": brand.EmailFooter,
 	}
 }
 
 // sender is the organization of an email and what it has written itself.
 type sender struct {
 	org       *models.Organization
-	brand     map[string]any
+	brand     queries.StoredBrand
 	templates []models.EmailTemplate
 }
 

@@ -17,6 +17,8 @@ const (
 	beforeDropStorage    = 20261230000004
 	templateContent      = 20261231000001
 	beforeContent        = 20261230000007
+	brandColumns         = 20270101000013
+	beforeBrandColumns   = 20270101000012
 
 	emptyDatabase = "To keep it, restore the backup and run the old version. To go on, start with an empty database."
 )
@@ -57,6 +59,16 @@ var guards = []struct {
 	{"templates of the old shape", templateContent, beforeContent, `
 		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
 		INSERT INTO template (slug, name, source, organization_id) SELECT 'lease', 'Lease', 'web', id FROM org`, "template", 1, emptyDatabase},
+	{"brand settings", brandColumns, beforeBrandColumns, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme'), ('Empty') RETURNING id, name)
+		INSERT INTO brand (organization_id, settings)
+		SELECT id, CASE name WHEN 'Acme' THEN '{"company_name": "Acme"}'::jsonb ELSE '{}' END FROM org`, "brand", 1, emptyDatabase},
+	{"branding assets", brandColumns, beforeBrandColumns, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
+		INSERT INTO branding_asset (organization_id, type, file_path, mime_type) SELECT id, 'logo', 'a.png', 'image/png' FROM org`, "branding_asset", 1, emptyDatabase},
+	{"custom domains", brandColumns, beforeBrandColumns, `
+		WITH org AS (INSERT INTO organization (name) VALUES ('Acme') RETURNING id)
+		INSERT INTO custom_domain (organization_id, domain) SELECT id, 'sign.example.com' FROM org`, "custom_domain", 1, emptyDatabase},
 }
 
 // The migration stops, says why and leaves everything as it was. Without these rows it goes up, down

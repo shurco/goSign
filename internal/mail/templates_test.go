@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/gosign/internal/queries"
 )
 
 func TestTemplates_AllLocales(t *testing.T) {
@@ -25,7 +28,7 @@ func TestTemplates_AllLocales(t *testing.T) {
 			}
 			for _, value := range []string{"", "https://example.com/sample"} {
 				values := sampleValues(name, value)
-				values["Branding"] = brandValues(map[string]any{"company_name": value, "logo_url": value, "terms_url": value, "custom_css": "p { color: red }"})
+				values["Branding"] = brandValues(queries.StoredBrand{BrandSettings: models.BrandSettings{Name: value, EmailFooter: value}})
 				subject, html, err := render(BuiltIn(nameBase, locale).Content, got, values)
 				if err != nil {
 					t.Fatalf("%s/%s: %v", locale, name, err)

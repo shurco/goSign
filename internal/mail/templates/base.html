@@ -41,7 +41,6 @@
             color: #666;
             text-align: center;
         }
-        {{if .Branding.CustomCSS}}{{.Branding.CustomCSS}}{{end}}
     </style>
 </head>
 <body>
@@ -59,8 +58,6 @@
     
     <div class="footer">
         {{if .Branding.EmailFooterText}}{{.Branding.EmailFooterText}}{{else}}[[base.footer]]{{end}}
-        {{if .Branding.TermsURL}}<br><a href="{{.Branding.TermsURL}}">[[base.terms]]</a>{{end}}
-        {{if .Branding.PrivacyURL}}<a href="{{.Branding.PrivacyURL}}">[[base.privacy]]</a>{{end}}
     </div>
 </body>
 </html>

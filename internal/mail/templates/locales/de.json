@@ -4,8 +4,6 @@
   "expires": "Diese Einladung läuft am {{.ExpiresAt}} ab",
   "document_closed": "Niemand kann es mehr unterschreiben. Um die Unterschriften einzuholen, senden Sie ein neues Dokument.",
   "base.footer": "Diese E-Mail wurde von {{.Branding.CompanyName}} gesendet",
-  "base.terms": "Nutzungsbedingungen",
-  "base.privacy": "Datenschutzerklärung",
   "invitation.subject": "Sie wurden eingeladen, ein Dokument zu unterschreiben",
   "invitation.intro": "Sie wurden eingeladen, ein Dokument zu unterschreiben:",
   "invitation.action": "Bitte klicken Sie auf die Schaltfläche unten, um das Dokument zu überprüfen und zu unterschreiben:",

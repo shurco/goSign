@@ -436,6 +436,7 @@
     "tsa_password_required": "Enter the password of the time-stamp service again.",
     "signing_key_expired": "The signing key of the server has expired. The administrator has to replace it.",
     "key_file_invalid": "This key file cannot be used. Choose a PKCS#12 file (.p12 or .pfx) of up to 64 KB.",
+    "logo_invalid": "This picture cannot be a logo. Choose a PNG or JPEG of up to 1 MB and 2000 × 2000 pixels.",
     "key_password_wrong": "The password of the key file is wrong.",
     "key_missing": "The file has no private key for its certificate.",
     "key_too_weak": "The key is not suitable. Use RSA of 2048 to 8192 bits, or ECDSA P-256, P-384 or P-521.",
@@ -754,7 +755,6 @@
     "logo": "Company Logo",
     "color": "Primary Color",
     "chooseImage": "Choose an image",
-    "notImage": "Choose an image file.",
     "removeLogo": "Remove logo",
     "signerSees": "What the signer sees",
     "previewTitle": "Sign the contract",
@@ -1786,5 +1786,22 @@
       "one": "{count} archive ready",
       "other": "{count} archives ready"
     }
+  },
+  "brand": {
+    "nameHint": "Empty: the name of the organization.",
+    "logoHint": "PNG or JPEG, up to 1 MB and 2000 × 2000 pixels.",
+    "defaultColor": "Use the goSign colours",
+    "senderName": "Sender name",
+    "senderHint": "The name that the emails come from.",
+    "replyTo": "Reply-to address",
+    "replyHint": "Replies to the emails go to this address.",
+    "footer": "Email footer",
+    "footerHint": "Takes the place of the last line of every email.",
+    "signingPage": "Signing page",
+    "email": "Email",
+    "from": "From: {name}",
+    "replyLine": "Reply to: {address}",
+    "emailText": "Please sign the document.",
+    "emailFooter": "This email was sent by {name}"
   }
 }

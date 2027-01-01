@@ -50,7 +50,7 @@ export const STATUSES: Record<string, Source> = {
   },
   brand: {
     path: "/settings/branding",
-    read: ({ branding }) => (branding?.logo_url ? status("ok", "logoSet") : status("warn", "noLogo"))
+    read: ({ logo_file_id }) => (logo_file_id ? status("ok", "logoSet") : status("warn", "noLogo"))
   },
   emails: {
     path: "/settings/email/templates",

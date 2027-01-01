@@ -84,7 +84,7 @@ VALUES ('{delivery}', '{organization}', '{webhook}', 'event-{mark}', 'ping', '{"
 INSERT INTO batch (id, organization_id, template_id, file_name, delimiter, columns, state, total)
 VALUES ('{batch}', '{organization}', '{template}', '{mark}.csv', ',', '["name","email"]', 'checked', 1);
 INSERT INTO batch_row (batch_id, row_no, data, state) VALUES ('{batch}', 2, '["Row {mark}","row-{mark}@example.com"]', 'ready');
-INSERT INTO brand (organization_id, settings) VALUES ('{organization}', '{"company_name":"Brand {mark}"}');
+INSERT INTO brand (organization_id, name) VALUES ('{organization}', 'Brand {mark}');
 INSERT INTO email_template (organization_id, name, subject, content) VALUES ('{organization}', 'invitation', '{mark}', '{mark}');
 INSERT INTO export (id, organization_id, filter, state, error)
 VALUES ('{export}', '{organization}', '{"from": "", "to": "", "states": ["completed"]}', 'failed', '{mark}');
@@ -126,6 +126,8 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return "invitation?locale=en"
 		case "letter": // the text of an email, in JSON
 			return `{{define \"content\"}}New {{.SigningLink}}{{end}}`
+		case "logoform":
+			return formWith(t, "file", "logo.png", pngFile(t, 8, 8), nil)
 		case "token":
 			return sender + "-" + s.mark
 		case "totp": // as the server stores it

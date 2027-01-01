@@ -1,73 +1,18 @@
 package api
 
 import (
-	"bytes"
-	"io"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v3"
-
-	"github.com/shurco/gosign/internal/queries"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
-func TestBrandingHandler(t *testing.T) {
-	h := NewBrandingHandler(nil)
-
-	t.Run("GetBranding nil queries returns 500", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
-		app.Get("/settings/branding", h.GetBranding)
-
-		req := httptest.NewRequest(http.MethodGet, "/settings/branding", nil)
-		resp, err := app.Test(req, testutil.WaitForHandler)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusInternalServerError {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusInternalServerError)
-		}
-	})
-
-	t.Run("UpdateBranding invalid body returns 400", func(t *testing.T) {
-		app := fiber.New()
-		app.Use(testutil.AuthMiddleware(testutil.User1))
-		app.Put("/settings/branding", h.UpdateBranding)
-
-		req := httptest.NewRequest(http.MethodPut, "/settings/branding", bytes.NewReader([]byte(`{"branding":"bad"}`)))
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := app.Test(req, testutil.WaitForHandler)
-		if err != nil {
-			t.Fatalf("app.Test: %v", err)
-		}
-		if resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
-		}
-	})
-}
-
-func TestBranding_SavedAndShown(t *testing.T) {
+// What the route does with a database is in internal/server/branding_test.go.
+func TestBrandingHandler_InvalidBody(t *testing.T) {
 	app := settingsApp(testutil.AdminUser)
-	NewBrandingHandler(queries.NewBrandQueries(testutil.NewTestDB(t))).RegisterRoutes(app.Group("/settings/branding"))
+	NewBrandingHandler(nil, nil, nil).RegisterRoutes(app.Group("/settings/branding"))
 
-	for _, body := range []string{`{"branding":{"company_name":"Acme"}}`, `{"branding":{"logo_url":"logo.png"}}`} {
-		if got := settingsStatus(t, app, http.MethodPut, "/settings/branding", body); got != http.StatusOK {
-			t.Fatalf("PUT %s: status = %d, want %d", body, got, http.StatusOK)
-		}
-	}
-
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/settings/branding", nil), testutil.WaitForHandler)
-	if err != nil {
-		t.Fatalf("app.Test: %v", err)
-	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatalf("read body: %v", err)
-	}
-	if !strings.Contains(string(body), `"company_name":"Acme"`) || !strings.Contains(string(body), `"logo_url":"logo.png"`) {
-		t.Errorf("branding = %s, want the saved one", body)
+	if got := settingsStatus(t, app, http.MethodPut, "/settings/branding", `{"branding":"bad"}`); got != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", got, http.StatusBadRequest)
 	}
 }

@@ -2,40 +2,13 @@ package models
 
 import "time"
 
-// BrandingSettings extended configuration
-type BrandingSettings struct {
-	// Basic
-	LogoURL     string `json:"logo_url,omitempty"`
-	FaviconURL  string `json:"favicon_url,omitempty"`
-	CompanyName string `json:"company_name,omitempty"`
-
-	// Colors
-	PrimaryColor    string `json:"primary_color,omitempty"`    // #4F46E5
-	SecondaryColor  string `json:"secondary_color,omitempty"`  // #6366F1
-	AccentColor     string `json:"accent_color,omitempty"`     // #10B981
-	BackgroundColor string `json:"background_color,omitempty"` // #FFFFFF
-	TextColor       string `json:"text_color,omitempty"`       // #111827
-
-	// Typography
-	FontFamily string `json:"font_family,omitempty"` // 'Inter', 'Roboto', etc.
-	FontURL    string `json:"font_url,omitempty"`    // Google Fonts URL
-
-	// Signing Page
-	SigningPageTheme string `json:"signing_page_theme,omitempty"` // 'default', 'minimal', 'corporate'
-	ShowPoweredBy    bool   `json:"show_powered_by"`              // default: true
-	CustomCSS        string `json:"custom_css,omitempty"`         // Advanced customization
-
-	// Email Templates
-	EmailHeaderURL  string `json:"email_header_url,omitempty"`
-	EmailFooterText string `json:"email_footer_text,omitempty"`
-	EmailTheme      string `json:"email_theme,omitempty"` // 'default', 'minimal', 'corporate'
-
-	// Custom Domain
-	CustomDomain string `json:"custom_domain,omitempty"`
-
-	// Legal
-	TermsURL   string `json:"terms_url,omitempty"`
-	PrivacyURL string `json:"privacy_url,omitempty"`
+// BrandSettings is what an organization has set for its brand. An empty text is not set.
+type BrandSettings struct {
+	Name        string `json:"name" validate:"max=100"`
+	Color       string `json:"color" validate:"omitempty,len=7,hexcolor"` // #rrggbb
+	SenderName  string `json:"sender_name" validate:"max=100"`
+	ReplyTo     string `json:"reply_to" validate:"omitempty,max=254,email"`
+	EmailFooter string `json:"email_footer" validate:"max=1000"`
 }
 
 // OrganizationRole represents the role of a user in an organization
