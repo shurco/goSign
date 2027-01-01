@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -32,7 +33,8 @@ type stand struct {
 var standObjects = []string{
 	"organization", "membership", "invitation", "folder", "template", "document", "signer", "key", "webhook", "page", "job", "draft", "signing", "export", "batch",
 	"viewer", "member", "admin", "owner", "server", "guest", // users: server is a viewer who administers the server
-	"delivery", // the ids follow the order, so a new object goes to the end
+	"delivery",
+	"session", // of a person, with the id of its user; the ids follow the order, so a new object goes to the end
 }
 
 const standTOTP = "JBSWY3DPEHPK3PXP"
@@ -43,6 +45,8 @@ SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, tr
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
 WHERE u.email = 'user1@gosign.local';
+INSERT INTO session (id, user_id, refresh_hash, method, expires_at)
+SELECT id, id, '', 'password', now() + interval '1 day' FROM "user" WHERE email LIKE '%-{mark}@example.com';
 INSERT INTO organization (id, name, settings) VALUES ('{organization}', 'Organization {mark}', '{"embed_origins": ["https://{mark}.example"]}');
 INSERT INTO organization_member (organization_id, user_id, role) VALUES
 	('{organization}', '{viewer}', 'viewer'), ('{organization}', '{member}', 'member'), ('{organization}', '{admin}', 'admin'),
@@ -128,6 +132,8 @@ func (s stand) fill(t *testing.T, text, sender string) string {
 			return `{{define \"content\"}}New {{.SigningLink}}{{end}}`
 		case "logoform":
 			return formWith(t, "file", "logo.png", pngFile(t, 8, 8), nil)
+		case "session": // of the sender; of the owner where a foreign one is named
+			return s.id(cmp.Or(sender, "owner"))
 		case "token":
 			return sender + "-" + s.mark
 		case "totp": // as the server stores it

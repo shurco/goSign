@@ -11,7 +11,7 @@ import (
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
+	"github.com/shurco/gosign/internal/session"
 	"github.com/shurco/gosign/pkg/logging"
 	"github.com/shurco/gosign/pkg/security/password"
 	"github.com/shurco/gosign/pkg/utils/webutil"
@@ -97,13 +97,7 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 		}
 	}
 
-	// Update login info
-	if err := queries.DB.UpdateLoginInfo(ctx, user.ID, user.SessionVersion, c.IP()); err != nil {
-		logging.Log.Err(err).Msg("Failed to update login info")
-	}
-
-	// Create tokens
-	accessToken, refreshToken, err := services.IssueAuthTokens(ctx, user.ID, "", user.SessionVersion)
+	access, err := session.Create(c, user, session.Password)
 	if errors.Is(err, middleware.ErrSessionEnded) {
 		// The password was changed after it had been read above.
 		return errInvalidCredentials
@@ -114,5 +108,5 @@ func signIn(c fiber.Ctx, request *models.SignIn) error {
 	}
 
 	failuresPerClient.Reset(c.Context(), clientKey(c, request.Email))
-	return respondWithTokens(c, "Login Successfully", accessToken, refreshToken)
+	return respondWithToken(c, "Login Successfully", access)
 }

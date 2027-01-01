@@ -15,30 +15,33 @@ import (
 const EmailChangeTTL = 24 * time.Hour
 
 // sameEmailChange is the SQL condition for a repeated request: row t is open and has the address.
-var sameEmailChange = `t.used_at IS NULL AND t.expires_at > now() AND t.session_version = EXCLUDED.session_version
+var sameEmailChange = `t.used_at IS NULL AND t.expires_at > now()
 	AND ` + lowerEmail("t.new_email") + ` = ` + lowerEmail("EXCLUDED.new_email")
 
 // RequestEmailChange stores that the user wants another address, for EmailChangeTTL. It has no link until
 // RenewEmailChangeToken makes one. A request for another address takes the place of the one before,
 // whose link stops working; a repeated one keeps its id and its link. inTx gets the id and is
 // called last: an error of it undoes everything.
-// The error wraps pgx.ErrNoRows if sessionVersion is not the current one, see endSessions.
-func (q *UserQueries) RequestEmailChange(ctx context.Context, userID, newEmail string, sessionVersion int, inTx func(tx Querier, requestID string) error) error {
-	return pgx.BeginFunc(ctx, q.pool, func(tx pgx.Tx) error {
+// The error wraps pgx.ErrNoRows if sessionID, the session of the request, has ended meanwhile, see
+// changeCredentials.
+func (q *UserQueries) RequestEmailChange(ctx context.Context, userID, sessionID, newEmail string, inTx func(tx Querier, requestID string) error) error {
+	// The check after the lock needs a fresh snapshot.
+	return pgx.BeginTxFunc(ctx, q.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		if err := lockForSession(ctx, tx, userID, sessionID); err != nil {
+			return fmt.Errorf("failed to store the change of email: %w", err)
+		}
 		var requestID string
 		// No token has a hash that begins with "unsent".
 		err := tx.QueryRow(ctx, `
-			INSERT INTO email_verification_token AS t (user_id, new_email, session_version, token, expires_at)
-			SELECT id, $2, session_version, 'unsent:' || gen_random_uuid(), now() + $4::interval
-			FROM "user" WHERE id = $1 AND session_version = $3 AND archived_at IS NULL
-			FOR UPDATE
+			INSERT INTO email_verification_token AS t (user_id, new_email, token, expires_at)
+			VALUES ($1, $2, 'unsent:' || gen_random_uuid(), now() + $3::interval)
 			ON CONFLICT (user_id) WHERE new_email IS NOT NULL DO UPDATE
 			SET id = CASE WHEN `+sameEmailChange+` THEN t.id ELSE EXCLUDED.id END,
 			    token = CASE WHEN `+sameEmailChange+` THEN t.token ELSE EXCLUDED.token END,
-			    new_email = EXCLUDED.new_email, session_version = EXCLUDED.session_version,
+			    new_email = EXCLUDED.new_email,
 			    expires_at = EXCLUDED.expires_at, used_at = NULL, created_at = now()
 			RETURNING t.id
-		`, userID, newEmail, sessionVersion, EmailChangeTTL).Scan(&requestID)
+		`, userID, newEmail, EmailChangeTTL).Scan(&requestID)
 		if err != nil {
 			return fmt.Errorf("failed to store the change of email: %w", err)
 		}
@@ -64,7 +67,7 @@ func (q *UserQueries) RenewEmailChangeToken(ctx context.Context, requestID strin
 		UPDATE email_verification_token t SET token = $2
 		FROM "user" u
 		WHERE t.id = $1 AND t.new_email IS NOT NULL AND t.used_at IS NULL AND t.expires_at > now()
-		  AND u.id = t.user_id AND u.session_version = t.session_version AND u.archived_at IS NULL
+		  AND u.id = t.user_id AND u.archived_at IS NULL
 		  AND NOT EXISTS (SELECT 1 FROM "user" o WHERE `+lowerEmail("o.email")+` = `+lowerEmail("t.new_email")+`)
 		RETURNING t.new_email, COALESCE(u.preferred_locale, ''), old.token
 	`, requestID, hashToken(token)).Scan(&link.NewEmail, &link.Locale, &link.previousHash)
@@ -86,7 +89,7 @@ func (q *UserQueries) UndoEmailChangeToken(ctx context.Context, requestID string
 // mailbox of the old address. inTx gets the user as before the change and is called last: an error
 // of it undoes everything.
 // It gives ErrEmailTaken if somebody has the address by now. The error wraps pgx.ErrNoRows if the
-// token is unknown, used or expired, or if the password was changed after the request.
+// token is unknown, used or expired: a change of the password or of 2FA uses it up.
 func (q *UserQueries) ChangeEmail(ctx context.Context, token string, inTx func(tx Querier, before UserRecord) error) error {
 	hash := hashToken(token)
 	// The queries after the lock need a fresh snapshot.
@@ -95,11 +98,11 @@ func (q *UserQueries) ChangeEmail(ctx context.Context, token string, inTx func(t
 		// waits for a link that is being made, so that the last statement finds it.
 		var before UserRecord
 		err := tx.QueryRow(ctx, `
-			SELECT u.id, u.email, COALESCE(u.preferred_locale, ''), u.session_version
+			SELECT u.id, u.email, COALESCE(u.preferred_locale, '')
 			FROM "user" u JOIN email_verification_token t ON t.user_id = u.id
 			WHERE t.token = $1 AND t.new_email IS NOT NULL AND u.archived_at IS NULL
 			FOR UPDATE OF u
-		`, hash).Scan(&before.ID, &before.Email, &before.Locale, &before.SessionVersion)
+		`, hash).Scan(&before.ID, &before.Email, &before.Locale)
 		if err != nil {
 			return fmt.Errorf("failed to find the change of email: %w", err)
 		}
@@ -108,9 +111,9 @@ func (q *UserQueries) ChangeEmail(ctx context.Context, token string, inTx func(t
 		var newEmail string
 		err = tx.QueryRow(ctx, `
 			UPDATE email_verification_token SET used_at = NOW()
-			WHERE token = $1 AND used_at IS NULL AND expires_at > now() AND session_version = $2
+			WHERE token = $1 AND used_at IS NULL AND expires_at > now()
 			RETURNING new_email
-		`, hash, before.SessionVersion).Scan(&newEmail)
+		`, hash).Scan(&newEmail)
 		if err != nil {
 			return fmt.Errorf("failed to use the change of email: %w", err)
 		}
@@ -122,7 +125,7 @@ func (q *UserQueries) ChangeEmail(ctx context.Context, token string, inTx func(t
 				UPDATE email_verification_token SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL
 			)
 			UPDATE "user"
-			SET email = $2, email_verified = true, email_verified_at = NOW(), session_version = session_version + 1, updated_at = NOW()
+			SET email = $2, email_verified = true, email_verified_at = NOW(), updated_at = NOW()
 			WHERE id = $1
 		`, before.ID, newEmail)
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
@@ -130,6 +133,9 @@ func (q *UserQueries) ChangeEmail(ctx context.Context, token string, inTx func(t
 		}
 		if err != nil {
 			return fmt.Errorf("failed to change the email: %w", err)
+		}
+		if err := RevokeSessions(ctx, tx, before.ID, ""); err != nil {
+			return err
 		}
 		return inTx(tx, before)
 	})

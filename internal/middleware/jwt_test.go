@@ -16,7 +16,7 @@ func TestNewToken_RoundTrip(t *testing.T) {
 	seen := map[string]bool{}
 	for _, typ := range []string{TokenAccess, TokenRefresh} {
 		for range 2 {
-			raw, id, err := NewToken(typ, "user", "org", 3)
+			raw, id, err := NewToken(typ, "user", "org", "sid")
 			if err != nil {
 				t.Fatalf("new %s token: %v", typ, err)
 			}
@@ -24,7 +24,7 @@ func TestNewToken_RoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parse %s token: %v", typ, err)
 			}
-			if claims.Subject != "user" || claims.OrgID != "org" || claims.SessionVersion != 3 || claims.ID != id {
+			if claims.Subject != "user" || claims.OrgID != "org" || claims.SessionID != "sid" || claims.ID != id {
 				t.Errorf("%s: claims = %+v", typ, claims)
 			}
 			if _, err := uuid.Parse(id); err != nil || seen[id] {
@@ -38,7 +38,7 @@ func TestNewToken_RoundTrip(t *testing.T) {
 func TestParseToken_Refuses(t *testing.T) {
 	sign := func(method jwt.SigningMethod, key any, change func(c *Claims)) string {
 		t.Helper()
-		claims := Claims{Type: TokenAccess, OrgID: "org", SessionVersion: 1, RegisteredClaims: jwt.RegisteredClaims{
+		claims := Claims{Type: TokenAccess, OrgID: "org", SessionID: "sid", RegisteredClaims: jwt.RegisteredClaims{
 			Subject: "user", ID: "id", ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)),
 		}}
 		change(&claims)

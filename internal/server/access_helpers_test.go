@@ -46,11 +46,12 @@ func newAccessApp(t *testing.T) accessApp {
 type auth struct{ name, value string }
 
 // as returns a token of the user in the organization; an empty orgID gives the one the user
-// opens after signing in.
+// opens after signing in. The token is of the session that has the id of the user, which the test
+// database and a stand have.
 func as(t *testing.T, user testutil.FixtureUser, orgID string) auth {
 	t.Helper()
 
-	token, _, err := middleware.NewToken(middleware.TokenAccess, user.ID, cmp.Or(orgID, user.OrganizationID), 1)
+	token, _, err := middleware.NewToken(middleware.TokenAccess, user.ID, cmp.Or(orgID, user.OrganizationID), user.ID)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}

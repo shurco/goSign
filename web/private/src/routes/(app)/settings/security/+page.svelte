@@ -7,7 +7,6 @@
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
   import { toast } from "@/ui/toast.svelte";
-  import { keepOwnPair } from "@/utils/auth";
 
   const form = createForm({
     current_password: required("account.passwordRequired"),
@@ -30,8 +29,7 @@
     noPassword = false;
     try {
       const { current_password, new_password } = form.values;
-      const { data } = await apiPost("/users/me/password", { current_password, new_password });
-      keepOwnPair(data.access_token, data.refresh_token);
+      await apiPost("/users/me/password", { current_password, new_password });
       form.clear("current_password");
       form.clear("new_password");
       form.clear("repeat");

@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 it("shows a signed-in user 404 inside the cabinet, with the organization and the ways out", async () => {
-  localStorage.setItem("access_token", "token");
+  localStorage.setItem("gosign_session", "u1 o1");
   open(404);
 
   await vi.waitFor(() => expect(document.body.textContent).toContain("You are in Studio now."));

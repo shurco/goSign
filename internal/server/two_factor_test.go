@@ -61,19 +61,19 @@ func (a accessApp) setUpTwoFactor(t *testing.T, s session) string {
 	return setup.Secret
 }
 
-// Turning it on or off ends the other sessions, and the caller goes on with a new pair.
+// Turning it on or off ends the other sessions, and the one of the caller goes on.
 func TestTwoFactor_EndsOtherSessions(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	first, other := app.signIn(t, testutil.User1.Email, "user123"), app.signIn(t, testutil.User1.Email, "user123")
 	secret := app.setUpTwoFactor(t, first)
 
-	enabled := sessionFrom(t, app.send(t, first.auth(), http.MethodPost, "/v1/auth/2fa/verify", fmt.Sprintf(`{"code":%q}`, totpCode(t, secret))))
+	app.assert(t, first.auth(), http.MethodPost, "/v1/auth/2fa/verify", fmt.Sprintf(`{"code":%q}`, totpCode(t, secret)), http.StatusOK, "")
 	app.assertEnded(t, "other session after enabling", other)
-	app.assertEnded(t, "old tokens after enabling", first)
+	app.assertAlive(t, "the session that has enabled it", first)
 
 	// The password alone must not replace the secret: turning it off needs a code too.
-	app.assert(t, enabled.auth(), http.MethodPost, "/v1/auth/2fa/enable", `{"password":"user123"}`, http.StatusBadRequest, "validation_failed")
+	app.assert(t, first.auth(), http.MethodPost, "/v1/auth/2fa/enable", `{"password":"user123"}`, http.StatusBadRequest, "validation_failed")
 
 	if got := app.trySignIn(t, testutil.User1.Email, "user123", ""); got.status != http.StatusOK || !strings.Contains(got.body, `"requires_2fa":true`) {
 		t.Errorf("sign-in without a code: %d %s, want a request for it", got.status, got.body)
@@ -82,12 +82,12 @@ func TestTwoFactor_EndsOtherSessions(t *testing.T) {
 	other = sessionFrom(t, app.trySignIn(t, testutil.User1.Email, "user123", totpCode(t, secret)))
 
 	disable := func(password, code string) answer {
-		return app.send(t, enabled.auth(), http.MethodPost, "/v1/auth/2fa/disable", fmt.Sprintf(`{"password":%q,"code":%q}`, password, code))
+		return app.send(t, first.auth(), http.MethodPost, "/v1/auth/2fa/disable", fmt.Sprintf(`{"password":%q,"code":%q}`, password, code))
 	}
 	assertAnswer(t, "disable with a wrong password", disable("wrong", totpCode(t, secret)), http.StatusBadRequest, "current_password_invalid")
 	assertAnswer(t, "disable with a wrong code", disable("user123", "abcdef"), http.StatusBadRequest, "invalid_2fa_code")
-	disabled := sessionFrom(t, disable("user123", totpCode(t, secret)))
+	assertAnswer(t, "disable", disable("user123", totpCode(t, secret)), http.StatusOK, "")
 	app.assertEnded(t, "other session after disabling", other)
-	app.assertAlive(t, "renewed session", disabled)
+	app.assertAlive(t, "the session that has disabled it", first)
 	app.assertAlive(t, "sign-in without a code", app.signIn(t, testutil.User1.Email, "user123"))
 }

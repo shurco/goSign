@@ -41,6 +41,9 @@ const lostFilesInterval = time.Minute
 // sweepExportsInterval is how often the worker looks for exports that are too old or that nobody builds.
 const sweepExportsInterval = time.Minute
 
+// purgeSessionsInterval is how often the worker deletes the sessions that are closed or expired.
+const purgeSessionsInterval = 24 * time.Hour
+
 // Run starts the background worker and blocks until Ctrl+C or SIGTERM.
 func Run() error {
 	fmt.Print("✍️ goSign worker\n")
@@ -136,6 +139,12 @@ func Run() error {
 	go runEvery(ctx, checkInterval, func() {
 		if err := batch.Purge(ctx, pool); err != nil && ctx.Err() == nil {
 			log.Err(err).Msg("Failed to erase the data of old bulk sends")
+		}
+	})
+	go runEvery(ctx, purgeSessionsInterval, func() {
+		sessions := queries.SessionQueries{Pool: pool}
+		if err := sessions.DeleteEndedSessions(ctx); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Failed to delete ended sessions")
 		}
 	})
 	// Jobs stop together with gRPC below, so that both fit into utils.ShutdownTimeout.

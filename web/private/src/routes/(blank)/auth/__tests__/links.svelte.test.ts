@@ -46,7 +46,7 @@ beforeEach(() => {
     removeItem: (key: string) => store.delete(key)
   });
   vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
-    sent.push({ url, method: options.method, body: JSON.parse(String(options.body)) });
+    sent.push({ url, method: options.method, body: options.body ? JSON.parse(String(options.body)) : undefined });
     return answer();
   });
 });
@@ -134,45 +134,42 @@ describe("new password", () => {
 });
 
 describe("return from Google and GitHub", () => {
-  const session = () => [store.get("access_token"), store.get("refresh_token")];
+  const token = `header.${btoa(JSON.stringify({ sub: "ann", org: "home" }))}.signature`;
 
   beforeEach(() => {
     sessionStorage.setItem(OAUTH_STARTED, "1");
-    store.set("access_token", "old access");
-    store.set("refresh_token", "old refresh");
+    answer = () => new Response(JSON.stringify({ data: { access_token: token } }));
   });
 
   it.each([
     ["the documents", false, "/documents"],
     ["the open invitation", true, "/invite"]
-  ])("stores the tokens and opens %s", async (_, invited, want) => {
+  ])("renews the session of the cookie and opens %s", async (_, invited, want) => {
     if (invited) {
       rememberInvitation({ token: "abc", email: "new@example.com" });
     }
-    await open(Callback, "#access_token=a&refresh_token=r");
+    await open(Callback, "");
 
-    expect(session()).toEqual(["a", "r"]);
+    expect(sent.map(({ url }) => url)).toEqual(["/v1/auth/refresh"]);
+    expect(store.get("gosign_session")).toBe("ann home");
     expect(goto).toHaveBeenCalledExactlyOnceWith(want);
-
-    // The start of one sign-in does not let a second pair in.
-    unmount(page);
-    await open(Callback, "#access_token=b&refresh_token=s");
-    expect(session()).toEqual(["a", "r"]);
-    expect(goto).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ["a pair that this tab has not asked for", false, "#access_token=a&refresh_token=r"],
-    ["half a pair", true, "#access_token=a"]
-  ])("refuses %s and keeps the session", async (_, started, fragment) => {
-    if (!started) {
-      sessionStorage.removeItem(OAUTH_STARTED);
-    }
-    await open(Callback, fragment);
+  it("refuses a sign-in that this tab has not asked for", async () => {
+    sessionStorage.removeItem(OAUTH_STARTED);
+    await open(Callback, "");
 
     expect(alertText()).toContain("The sign-in has failed");
     expect(buttons()).toEqual(["Sign In"]);
-    expect(session()).toEqual(["old access", "old refresh"]);
+    expect(sent).toEqual([]);
+    expect(goto).not.toHaveBeenCalled();
+  });
+
+  it("tells that the sign-in has failed when there is no session", async () => {
+    answer = () => new Response("{}", { status: 401 });
+    await open(Callback, "");
+
+    expect(alertText()).toContain("The sign-in has failed");
     expect(goto).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(OAUTH_STARTED)).toBeNull();
   });

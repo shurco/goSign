@@ -97,7 +97,8 @@ func TestTwoFactor_UnreadableSecret(t *testing.T) {
 	enable := func(s session) session {
 		t.Helper()
 		secret := app.setUpTwoFactor(t, s)
-		return sessionFrom(t, app.send(t, s.auth(), http.MethodPost, "/v1/auth/2fa/verify", fmt.Sprintf(`{"code":%q}`, totpCode(t, secret))))
+		app.assert(t, s.auth(), http.MethodPost, "/v1/auth/2fa/verify", fmt.Sprintf(`{"code":%q}`, totpCode(t, secret)), http.StatusOK, "")
+		return s
 	}
 	damage := func() {
 		t.Helper()

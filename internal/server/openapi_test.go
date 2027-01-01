@@ -40,6 +40,9 @@ var undocumented = []string{
 	"PATCH /v1/users/me",
 	"POST /v1/users/me/password",
 	"POST /v1/users/me/email",
+	"GET /v1/users/me/sessions",
+	"DELETE /v1/users/me/sessions",
+	"DELETE /v1/users/me/sessions/{session_id}",
 	"POST /v1/templates/favorites",
 	"DELETE /v1/templates/favorites/{template_id}",
 

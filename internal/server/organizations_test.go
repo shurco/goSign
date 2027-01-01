@@ -21,7 +21,7 @@ const (
 
 func (a accessApp) switchTo(t *testing.T, s session, orgID string) answer {
 	t.Helper()
-	return a.send(t, s.auth(), http.MethodPost, organizationsPath+"/"+orgID+"/switch", fmt.Sprintf(`{"refresh_token":%q}`, s.Refresh))
+	return a.send(t, s.auth(), http.MethodPost, organizationsPath+"/"+orgID+"/switch", "")
 }
 
 func (a accessApp) lastOrganization(t *testing.T, userID string) string {
@@ -62,20 +62,19 @@ func TestSwitch_AnyMember(t *testing.T) {
 			org := app.organization(t, role)
 			old, other := app.signIn(t, user.Email, user2Password), app.signIn(t, user.Email, user2Password)
 
-			switched := sessionFrom(t, app.switchTo(t, old, org))
+			switched := old.with(t, app.switchTo(t, old, org))
 
 			assertOrganization(t, switched, org)
 			if got := app.lastOrganization(t, user.ID); got != org {
 				t.Errorf("last organization = %s, want %s", got, org)
 			}
-			assertAnswer(t, "refresh token that was sent", app.refresh(t, old.Refresh), http.StatusUnauthorized, "token_invalid")
 			app.assertAlive(t, "another browser", other)
 
 			// The access token lives 15 minutes, so the organization must survive a refresh.
 			switched = sessionFrom(t, app.refresh(t, switched.Refresh))
 			assertOrganization(t, switched, org)
 
-			home := sessionFrom(t, app.switchTo(t, switched, user.OrganizationID))
+			home := switched.with(t, app.switchTo(t, switched, user.OrganizationID))
 			assertOrganization(t, home, user.OrganizationID)
 			if got := app.lastOrganization(t, user.ID); got != user.OrganizationID {
 				t.Errorf("last organization = %s, want the personal one", got)
@@ -84,14 +83,13 @@ func TestSwitch_AnyMember(t *testing.T) {
 	}
 }
 
-func TestSwitch_NoRefreshToken(t *testing.T) {
+func TestSwitch_WithoutCookie(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	org := app.organization(t, models.OrganizationRoleMember)
 	path := organizationsPath + "/" + org + "/switch"
 
 	assertOrganization(t, sessionFrom(t, app.send(t, as(t, testutil.User2, ""), http.MethodPost, path, "")), org)
-	app.assert(t, as(t, testutil.User2, ""), http.MethodPost, path, `{`, http.StatusBadRequest, "validation_failed")
 	app.assert(t, app.asKey(t, org), http.MethodPost, path, "", http.StatusForbidden, "forbidden")
 	app.assert(t, auth{}, http.MethodPost, path, "", http.StatusUnauthorized, "unauthorized")
 }
@@ -150,7 +148,7 @@ func TestCreateOrganization(t *testing.T) {
 		t.Errorf("organization = %+v", org)
 	}
 
-	s = sessionFrom(t, app.switchTo(t, s, created.Organization.ID))
+	s = s.with(t, app.switchTo(t, s, created.Organization.ID))
 	app.assert(t, s.auth(), http.MethodPut, organizationsPath+"/"+created.Organization.ID, `{"name":"Mine"}`, http.StatusOK, "")
 
 	before := app.organizationData(t)
@@ -250,7 +248,7 @@ func TestDeleteOrg_ArchivesAndBlocks(t *testing.T) {
 	app.exec(t, `UPDATE template SET organization_id = $1, folder_id = NULL WHERE id = $2`, org, fixtureTemplate)
 	app.exec(t, `UPDATE file SET organization_id = $1`, org) // its pages: a document takes only those of its organization
 	owner, member, key := app.signIn(t, testutil.User1.Email, "user123"), issue(t, org), app.asKey(t, org)
-	owner = sessionFrom(t, app.switchTo(t, owner, org))
+	owner = owner.with(t, app.switchTo(t, owner, org))
 	doc := app.newDocument(t, owner.auth(), fixtureTemplate, 3)
 	token := app.invite(t, app.useMail(t), owner.auth(), testutil.AdminUser.Email, "admin")
 

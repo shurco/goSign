@@ -160,8 +160,8 @@ func TestTenantDown_RoundTrip(t *testing.T) {
 	db.up()
 	users := NewUserQueries(db.pool)
 	bob := createTestUser(t, users, "bob@example.com")
-	bobsOrg, _, err := users.ResolveSession(t.Context(), bob.ID, "")
-	if err != nil {
+	var bobsOrg string
+	if err := db.pool.QueryRow(t.Context(), `SELECT id FROM organization WHERE personal_user_id = $1`, bob.ID).Scan(&bobsOrg); err != nil {
 		t.Fatalf("get the organization of bob: %v", err)
 	}
 	db.names[bob.ID], db.names[bobsOrg] = "bob", "bob's organization"

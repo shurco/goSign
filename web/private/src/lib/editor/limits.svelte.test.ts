@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { startSession } from "@/utils/auth";
 import { saveAsCopy } from "./api";
 import { addFields, FIELD_LIMIT } from "./commands/fields";
 import { field, form } from "./testing";
@@ -14,7 +15,7 @@ it("adds no field past the most that the server saves", () => {
 });
 
 it("leaves no copy behind that the server has not taken the changes into", async () => {
-  localStorage.setItem("access_token", "token"); // without a session nothing reaches fetch
+  startSession(`h.${btoa(JSON.stringify({ sub: "u1", org: "o1" }))}.s`); // without a session nothing reaches fetch
   const requests: string[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     requests.push(`${init?.method} ${url}`);

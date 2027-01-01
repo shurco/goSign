@@ -11,31 +11,64 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/shurco/gosign/internal/middleware"
 	"github.com/shurco/gosign/internal/models"
 	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/services"
 	"github.com/shurco/gosign/internal/testutil"
 )
 
 const newPassword = "BrandNewP@ss1"
 
-// session is the token pair of one signed in browser.
+// session is what one signed in browser has: the access token and the refresh token of its cookie.
 type session struct {
-	Access  string `json:"access_token"`
-	Refresh string `json:"refresh_token"`
+	Access, Refresh string
 }
 
 func (s session) auth() auth { return auth{"Authorization", "Bearer " + s.Access} }
 
+// refreshCookie returns the cookie of the session in the answer, nil if there is none.
+func refreshCookie(header http.Header) *http.Cookie {
+	for _, cookie := range (&http.Response{Header: header}).Cookies() {
+		if cookie.Name == middleware.RefreshCookie {
+			return cookie
+		}
+	}
+	return nil
+}
+
+// sessionFrom reads a sign-in or a refresh. Refresh is empty if the answer has no cookie: the browser
+// keeps the one it has.
 func sessionFrom(t *testing.T, got answer) session {
 	t.Helper()
 
-	var s session
-	if err := json.Unmarshal(got.Data, &s); got.status != http.StatusOK || err != nil || s.Access == "" || s.Refresh == "" {
-		t.Fatalf("no token pair in %d %s", got.status, got.body)
+	var data struct {
+		Access  string `json:"access_token"`
+		Refresh string `json:"refresh_token"`
+	}
+	if err := json.Unmarshal(got.Data, &data); got.status != http.StatusOK || err != nil || data.Access == "" {
+		t.Fatalf("no access token in %d %s", got.status, got.body)
+	}
+	if data.Refresh != "" {
+		t.Errorf("the refresh token is in the answer, where a script can read it: %s", got.body)
+	}
+	s := session{Access: data.Access}
+	if cookie := refreshCookie(got.header); cookie != nil {
+		s.Refresh = cookie.Value
 	}
 	return s
+}
+
+// with is the session after an answer that has given it another access token, such as a switch.
+func (s session) with(t *testing.T, got answer) session {
+	t.Helper()
+
+	next := sessionFrom(t, got)
+	if next.Refresh == "" {
+		next.Refresh = s.Refresh
+	}
+	return next
 }
 
 func (a accessApp) trySignIn(t *testing.T, email, password, code string) answer {
@@ -48,9 +81,10 @@ func (a accessApp) signIn(t *testing.T, email, password string) session {
 	return sessionFrom(t, a.trySignIn(t, email, password, ""))
 }
 
-func (a accessApp) refresh(t *testing.T, token string) answer {
+// refresh renews a session as a browser does: the cookie is the proof.
+func (a accessApp) refresh(t *testing.T, token string, headers ...string) answer {
 	t.Helper()
-	return a.send(t, auth{}, http.MethodPost, "/v1/auth/refresh", fmt.Sprintf(`{"refresh_token":%q}`, token))
+	return a.send(t, auth{}, http.MethodPost, "/v1/auth/refresh", "", append([]string{"Cookie", middleware.RefreshCookie + "=" + token}, headers...)...)
 }
 
 func (a accessApp) resetPassword(t *testing.T, link, password string) answer {
@@ -68,13 +102,29 @@ func resetLink(t *testing.T, userID string) string {
 	return token
 }
 
-// issue gives User2 a session in the organization, as if they had switched to it.
+// issue gives User2 a session in the organization, as if they had signed in and switched to it.
 func issue(t *testing.T, orgID string) session {
 	t.Helper()
 
-	access, refresh, err := services.IssueAuthTokens(t.Context(), testutil.User2.ID, orgID, 1)
+	user, err := queries.DB.GetUserByID(t.Context(), testutil.User2.ID)
 	if err != nil {
-		t.Fatalf("issue tokens: %v", err)
+		t.Fatalf("get user: %v", err)
+	}
+	id := uuid.NewString()
+	refresh, _, err := middleware.NewToken(middleware.TokenRefresh, user.ID, "", id)
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+	opened, err := queries.DB.CreateSession(t.Context(), queries.NewSession{ID: id, User: user, Method: "password", RefreshToken: refresh, TTL: time.Hour})
+	if err == nil && orgID != "" {
+		opened, err = queries.DB.SwitchSession(t.Context(), orgID, user.ID, id)
+	}
+	if err != nil {
+		t.Fatalf("open session: %v", err)
+	}
+	access, _, err := middleware.NewToken(middleware.TokenAccess, user.ID, opened, id)
+	if err != nil {
+		t.Fatalf("create token: %v", err)
 	}
 	return session{access, refresh}
 }
@@ -99,17 +149,16 @@ func (a accessApp) assertEnded(t *testing.T, step string, s session) {
 	assertAnswer(t, step+": refresh token", a.refresh(t, s.Refresh), http.StatusUnauthorized, "token_invalid")
 }
 
+// assertOrganization checks where the session works: the access token says it.
 func assertOrganization(t *testing.T, s session, want string) {
 	t.Helper()
 
-	for typ, raw := range map[string]string{middleware.TokenAccess: s.Access, middleware.TokenRefresh: s.Refresh} {
-		claims, err := middleware.ParseToken(raw, typ)
-		if err != nil {
-			t.Fatalf("parse %s token: %v", typ, err)
-		}
-		if claims.OrgID != want {
-			t.Errorf("%s token: organization = %s, want %s", typ, claims.OrgID, want)
-		}
+	claims, err := middleware.ParseToken(s.Access, middleware.TokenAccess)
+	if err != nil {
+		t.Fatalf("parse access token: %v", err)
+	}
+	if claims.OrgID != want {
+		t.Errorf("organization = %s, want %s", claims.OrgID, want)
 	}
 }
 
@@ -141,15 +190,16 @@ func TestRefresh_KeepsOrganization(t *testing.T) {
 	}
 }
 
-func TestIssueAuthTokens_NoOrganization(t *testing.T) {
+// A sign-in opens the last organization of the person.
+func TestSignIn_NoLastOrganization(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 
-	assertOrganization(t, issue(t, ""), testutil.User2.OrganizationID)
+	assertOrganization(t, app.signIn(t, testutil.User2.Email, "user234"), testutil.User2.OrganizationID)
 
 	last := app.organization(t, models.OrganizationRoleMember)
 	app.exec(t, `UPDATE "user" SET last_organization_id = $1 WHERE id = $2`, last, testutil.User2.ID)
-	assertOrganization(t, issue(t, ""), last)
+	assertOrganization(t, app.signIn(t, testutil.User2.Email, "user234"), last)
 }
 
 // The person goes to the personal organization, not to the last one, where they are still a member.
@@ -200,16 +250,6 @@ func atOnce(n int, do func(i int) int) int32 {
 	return succeeded.Load()
 }
 
-func TestRefresh_SingleUse(t *testing.T) {
-	testutil.NewTestRedis(t)
-	app := newAccessApp(t)
-	s := app.signIn(t, testutil.User1.Email, "user123")
-
-	if got := atOnce(8, func(int) int { return app.refresh(t, s.Refresh).status }); got != 1 {
-		t.Errorf("%d refreshes with one token succeeded, want 1", got)
-	}
-}
-
 func TestResetPassword_RevokesAll(t *testing.T) {
 	stub := testutil.UseRedis(t)
 	app := newAccessApp(t)
@@ -245,7 +285,7 @@ func TestResetPassword_Concurrent(t *testing.T) {
 	}
 }
 
-func TestChangePassword_KeepsCurrent(t *testing.T) {
+func TestPasswordChange_RevokesOthers(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	org := app.organization(t, models.OrganizationRoleViewer) // the password is not a matter of the role
@@ -260,11 +300,9 @@ func TestChangePassword_KeepsCurrent(t *testing.T) {
 	assertAnswer(t, "no token", change(auth{}, "user234", newPassword), http.StatusUnauthorized, "unauthorized")
 	assertAnswer(t, "key", change(app.asKey(t, org), "user234", newPassword), http.StatusForbidden, "forbidden")
 
-	renewed := sessionFrom(t, change(current.auth(), "user234", newPassword))
+	assertAnswer(t, "change", change(current.auth(), "user234", newPassword), http.StatusOK, "")
 
-	assertOrganization(t, renewed, org)
-	app.assertAlive(t, "renewed session", renewed)
-	app.assertEnded(t, "old tokens of this session", current)
+	app.assertAlive(t, "the session of the change", current)
 	app.assertEnded(t, "other session", other)
 	assertAnswer(t, "old password", app.trySignIn(t, testutil.User2.Email, "user234", ""), http.StatusBadRequest, "invalid_credentials")
 	app.assertAlive(t, "new password", app.signIn(t, testutil.User2.Email, newPassword))
@@ -292,7 +330,7 @@ func TestAuth_ErrorCodes(t *testing.T) {
 		{"signup", `{"email":"new@example.com","password":"SecureP@ss1","first_name":"New","last_name":"User"}`, http.StatusServiceUnavailable, "email_not_configured"},
 		{"password/forgot", `{"email":"user1@gosign.local"}`, http.StatusServiceUnavailable, "email_not_configured"},
 		{"password/reset", `{"token":"` + unknown + `","new_password":"SecureP@ss1"}`, http.StatusBadRequest, "token_invalid"},
-		{"refresh", `{"refresh_token":"abc"}`, http.StatusUnauthorized, "token_invalid"},
+		{"refresh", `{}`, http.StatusUnauthorized, "token_invalid"}, // without a cookie
 	} {
 		app.assert(t, auth{}, http.MethodPost, "/v1/auth/"+r.path, r.body, r.wantStatus, r.wantCode)
 	}
