@@ -1,5 +1,3 @@
-> Status: not checked end to end yet. See the roadmap in README.
-
 # Embedded signing
 
 You can show the signing page of goSign inside your own site, in a frame. A small script that your goSign server serves at `/embed.js` does the work and has no dependencies. A working page is in [examples/embed](../examples/embed/).
