@@ -31,6 +31,8 @@ The [roadmap](#roadmap) lists what is planned.
 - Verification: anybody can upload a PDF and see whether it was changed after signing, who signed it, and whether the certificates are trusted and not revoked.
 - Dashboard with the states of the documents and recent events.
 - Webhooks of an organization, signed with HMAC-SHA256, for ten events of documents and signers. See [Webhooks](#webhooks).
+- Bulk sending: one template goes to up to 1,000 people of a CSV file, on the page `/documents/import` or [through the API](docs/API.md#bulk-sending-from-csv).
+- Export of the documents and templates of an organization as one ZIP, [through the API](docs/API.md#export-of-the-archive). The web app has no page for it yet.
 - Completion notice with a download link by email, or by SMS through Twilio.
 - Users: email verification, password reset, change of the email address and invitations to an organization, once email is configured.
 - Interface in 7 languages: English, Russian, Spanish, French, German, Italian and Portuguese. Some screens still have English text only.
@@ -125,44 +127,9 @@ An empty password field means the saved password, in a test and when you save. T
 
 ### Webhooks
 
-A webhook gets the events that you choose, or all of them with `*`:
+A webhook gets the events that you choose: documents created, sent, completed, sealed, declined, expired and voided, and signers who opened, signed or declined. goSign signs each request as [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) describes, tries ten times over about 75 hours, and keeps a log of deliveries for 30 days. Change webhooks and read the log at `/settings/webhooks`. [docs/WEBHOOKS.md](docs/WEBHOOKS.md) has the events, the retries, the API and receivers in Go, Node and Python.
 
-- `document.created`, `document.sent`, `document.completed`, `document.declined`, `document.expired`, `document.voided`, `document.sealed`
-- `signer.opened`, `signer.signed`, `signer.declined`
-
-`document.completed` comes with the last signature. The finished PDF can be downloaded from `document.sealed` on.
-
-An event is a `POST` with a JSON body:
-
-```json
-{"id": "5f0c…:7", "type": "signer.signed", "timestamp": "2026-12-30T10:00:00Z", "data": {"document_id": "5f0c…", "signer_id": "91ab…", "status": "signed", "seq": 7}}
-```
-
-`status` is the new state of the signer, or of the document in an event without `signer_id`. Names, addresses and answers are not in the body: read them with [`GET /v1/documents/:id`](#documents). `id` is the id of the document and the number of the event in its journal. Events can arrive out of order, so compare `seq`, that number, between events of one document.
-
-The headers and the signature follow [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md), so its libraries can check them:
-
-- `webhook-id` is the `id` of the body;
-- `webhook-timestamp` is the time of this attempt in Unix seconds;
-- `webhook-signature` is `v1,` and the base64 HMAC-SHA256 of `webhook-id.webhook-timestamp.body`.
-
-A secret starts with `whsec_`, and the key of the HMAC is the base64 that follows. goSign makes the secret of a new webhook and shows it once. A secret of your own without that prefix is the key as it is; give a library `whsec_` and the base64 of your secret. Check the signature before you read the body, and refuse an old timestamp.
-
-Answer with a 2xx status within 15 seconds. After any other answer, or none, the worker tries again after 5 seconds, 5 minutes, 30 minutes, 2, 5, 10, 14, 20 and 24 hours: ten attempts in about 75 hours. goSign does not follow redirects. An event can arrive twice, so remember the ids that you have processed. The log of deliveries is kept for 30 days.
-
-The answer `410` disables the webhook at once. The webhook is also disabled if all ten attempts of an event fail and no other delivery to it succeeds in that time. Then the owners and administrators of the organization get an email.
-
-At `/settings/webhooks` you can change a webhook and switch it off or on. An empty secret field keeps the stored secret. The API does the same with `PUT /v1/settings/webhooks/:id`: send `url`, `events`, `enabled` and, for a new secret, `secret`.
-
-Each webhook has its own page with the log: the code and the time of every attempt, the first 1 KB of the last answer, and the body that was sent. There you can send a delivery again or every failed one since a date, and send the event `ping` as a test. A delivery that is sent again keeps its `webhook-id`. Sending a waiting delivery by hand does not count as one of its ten attempts. A new secret of goSign's making replaces the old one without a gap: for 24 hours `webhook-signature` has both signatures, separated by a space. The API:
-
-- `GET /v1/settings/webhooks/:id/deliveries` and `GET …/deliveries/:delivery_id`;
-- `POST …/deliveries/:delivery_id/replay` for one delivery, `POST …/:id/replay` with `{"since": "2026-12-29T00:00:00Z"}` for the failed ones;
-- `POST …/:id/test` and `POST …/:id/rotate-secret`.
-
-If [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) is set, the log keeps no answers at all. Otherwise administrators of an organization could read what hosts of your internal network answer. The codes are still shown.
-
-A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
+A webhook cannot go to an address in the internal network unless [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration) has it. If it is set, the log keeps no answers of receivers, so that administrators of an organization cannot read what hosts of your internal network answer. A worker runs at most two slow jobs at a time for all organizations together: webhook deliveries, and no more than one of the two is a finished PDF. So receivers that do not answer delay the webhooks of others and the finished PDFs. More worker replicas help.
 
 ### Secrets in the database
 
@@ -328,7 +295,7 @@ The copy of `.env` in the backup above was made before you added the key, so sav
 
 The server and the worker do not start without `GOSIGN_APP_URL`. `compose.yaml` sets it.
 
-The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and a webhook that fails for three days is disabled. [Webhooks](#webhooks) tells how to enable it again.
+The worker is no longer optional, because it [sends all emails, SMS and webhooks](#what-needs-the-worker). Webhooks to internal addresses fail until you set [`GOSIGN_ALLOWED_PRIVATE_NETS`](#configuration), and a webhook that fails for three days is disabled. [docs/WEBHOOKS.md](docs/WEBHOOKS.md#delivery) tells how to enable it again.
 
 If you do not use our `compose.yaml` and nginx template, change your own setup too:
 
@@ -370,7 +337,7 @@ SELECT organization_id, url, events FROM webhook WHERE events::text LIKE '%"subm
 SQL
 ```
 
-Then delete them, start again and create them with the [new events](#webhooks). The other webhooks stay:
+Then delete them, start again and create them with the [new events](docs/WEBHOOKS.md#events). The other webhooks stay:
 
 ```bash
 docker compose exec -T postgres psql -U goSign -d goSign <<'SQL'
@@ -457,7 +424,7 @@ These answers changed:
 | `GET /v1/templates` | Has `items` and `next_cursor`. The parameters are `limit` and `cursor`, no longer `page` and `page_size` |
 | `PUT /v1/templates/:id` | No longer takes `schema`, `fields` and `submitters`. It takes the whole form in `content` with the `revision` that it was made from, and refuses a form with wrong references with 422 `fields_invalid`. `GET` no longer answers with the three old keys either |
 | `DELETE /v1/templates/:id` | Works. Documents that were made from the template still open |
-| Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx and 410. `X-Webhook-Signature` and `X-Webhook-Delivery` are gone: check the [Standard Webhooks headers](#webhooks) |
+| Webhooks | The events have new names, and `data` has `document_id` in place of `submission_id`. Only the answer to the creation has the secret. `PUT` without `secret` keeps the stored one. The body has an `id`, and the event is sent again after an answer other than 2xx and 410. `X-Webhook-Signature` and `X-Webhook-Delivery` are gone: check the [Standard Webhooks headers](docs/WEBHOOKS.md#check-the-signature) |
 | `GET /v1/stats`, `/v1/events` and the finished PDF | Cover the whole organization, also for an API key |
 | `GET /v1/settings/email/templates` | All emails in all languages, without `id` and `is_system`. `custom` marks the texts of the organization, `editable` the emails it can change |
 | `GET /v1/stats` | Has no `active_templates`. `total_templates` leaves out deleted ones |
@@ -699,7 +666,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 
 ## API
 
-Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
+[docs/API.md](docs/API.md) goes from an empty server to a signed PDF with `curl`. Send `Authorization: Bearer <token>` or `X-API-Key: <key>`. The details are in [docs/API_AUTHENTICATION.md](docs/API_AUTHENTICATION.md). Who may use an address depends on the role in the organization, see [the table of rights](docs/API_AUTHENTICATION.md#principal-and-rights). An id of another organization answers 404.
 
 The tables leave out sign-in with Google and GitHub (`/v1/auth/oauth`), which always returns an error.
 
@@ -790,6 +757,8 @@ The token is the last part of the link of a signer of `/v1/documents`. An unknow
 
 ### Integrations and server
 
+Bulk sends (`/v1/batches`) and exports (`/v1/exports`) are described in [docs/API.md](docs/API.md), the delivery log of webhooks in [docs/WEBHOOKS.md](docs/WEBHOOKS.md#manage-webhooks).
+
 | Method | Path | Description |
 | --- | --- | --- |
 | GET, POST | `/v1/settings/api` | List or create API keys |
@@ -860,6 +829,8 @@ scripts/                 development scripts
 
 ## Documentation
 
+- [API: from a PDF to a signed document](docs/API.md)
+- [Webhooks](docs/WEBHOOKS.md)
 - [API authentication](docs/API_AUTHENTICATION.md)
 - [Conditional fields](docs/CONDITIONAL_FIELDS.md)
 - [Frontend components](docs/FRONTEND_COMPONENTS.md)
@@ -874,7 +845,7 @@ None of this works from end to end yet. Some items already have code or endpoint
 
 - [ ] Issuing and revoking certificates (CRL)
 - [ ] Moving the deadline of a sent document in the web app
-- [ ] Bulk sending from CSV and XLSX
+- [ ] Bulk sending from XLSX
 - [ ] Two-factor authentication
 - [ ] Sign-in with Google and GitHub
 - [ ] Embedded signing with a JavaScript SDK

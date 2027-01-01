@@ -9,13 +9,13 @@ You can show the signing page of goSign inside your own site, in a frame. A smal
 A browser shows the signing page in a frame only on the sites that the organization of the document has listed. The list starts empty, so no site can. An owner or an administrator sets it under Settings, Embedding, or through the API:
 
 ```bash
-curl -X PUT https://sign.example.com/v1/settings/embed \
+curl -sS --fail-with-body -X PUT "$GOSIGN/v1/settings/embed" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"origins":["https://app.example.com","https://*.example.org","http://localhost:5173"]}'
 ```
 
-An API key cannot change the list.
+`GOSIGN` is the address of your server and `ACCESS_TOKEN` comes from [signing in](API.md#1-get-an-api-key). `GET` of the same path reads the list. An API key cannot change the list.
 
 An address is a scheme, a host and a port, without a path. It needs `https`; `http` works only for `localhost`. `https://*.example.org` stands for the subdomains of `example.org` and not for `example.org` itself. The list takes up to 20 addresses. It applies to `/embed/<token>` and to `/s/<token>`, and every page above the frame has to be on it.
 
@@ -78,7 +78,7 @@ An event is an object with a `type`. It tells what happens while the page is ope
 
 The `code` of an `error` is the code of the API, for example `rate_limited`, or `network` when the server did not answer. The code `no_answer` comes from the script itself: nothing arrived from the frame in 20 seconds. Either your site is not on the list of allowed sites, or the token in `url` is wrong or no longer exists. A browser then leaves the frame empty and tells no script why, so look into its console.
 
-Somebody can fake an event in the browser. Use it to change what your page shows. Before you act on a signature, confirm it with a [webhook](../README.md#webhooks) or a request to the API from your server.
+Somebody can fake an event in the browser. Use it to change what your page shows. Before you act on a signature, confirm it with a [webhook](WEBHOOKS.md) or a request to the [API](API.md#documents) from your server.
 
 ## How the messages travel
 

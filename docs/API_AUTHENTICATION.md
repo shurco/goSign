@@ -12,7 +12,7 @@ Requests are rate limited, also those that need no login, see [Rate Limiting](#r
 
 ### User Registration
 
-```bash
+```http
 POST /v1/auth/signup
 Content-Type: application/json
 
@@ -47,7 +47,7 @@ The optional field `invitation_token` is the token from the link of an [invitati
 
 ### Getting a Token
 
-```bash
+```http
 POST /v1/auth/signin
 Content-Type: application/json
 
@@ -71,7 +71,7 @@ Content-Type: application/json
 
 ### Refreshing a Token
 
-```bash
+```http
 POST /v1/auth/refresh
 Content-Type: application/json
 
@@ -94,7 +94,7 @@ Content-Type: application/json
 
 ### Using a Token
 
-```bash
+```http
 Authorization: Bearer <jwt_token>
 ```
 
@@ -119,7 +119,7 @@ Tokens issued before these claims existed are refused, so everybody signs in onc
 Every token works in one organization, and a refresh keeps it. If the user is no longer a member of that organization, the refresh returns tokens for the personal one.
 
 To work in another organization, any member can switch to it:
-```bash
+```http
 POST /v1/organizations/{organization_id}/switch
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -137,7 +137,7 @@ A deleted organization is closed for its members and API keys at the next reques
 
 An administrator or an owner invites a person into the current organization. Only an owner invites administrators.
 
-```bash
+```http
 POST /v1/members/invitations
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -154,7 +154,7 @@ If the answer is an error, nobody was invited: 409 `already_member` or 503 `emai
 
 This request needs no login and does not use the invitation up:
 
-```bash
+```http
 POST /v1/invitations/preview
 Content-Type: application/json
 
@@ -165,7 +165,7 @@ Content-Type: application/json
 
 It returns `organization_name`, `role`, `invited_by` (a name), `email` (the invited address) and `expires_at`. The person accepts after signing in with that address:
 
-```bash
+```http
 POST /v1/invitations/accept
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -182,7 +182,7 @@ The answer has a pair of tokens for the new organization, like the switch above,
 
 ### Creating an API Key
 
-```bash
+```http
 POST /v1/settings/api
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -217,7 +217,7 @@ Content-Type: application/json
 
 ### Using an API Key
 
-```bash
+```http
 X-API-Key: gs_live_abc123...wxyz
 ```
 
@@ -242,7 +242,7 @@ Whoever has a signing link can sign. Only `POST /v1/documents/:id/signers/:signe
 Owners and administrators of the organization manage its keys, with a JWT token.
 
 #### List Keys
-```bash
+```http
 GET /v1/settings/api
 Authorization: Bearer <jwt_token>
 ```
@@ -250,7 +250,7 @@ Authorization: Bearer <jwt_token>
 The list has the `role` of each key and its `hint`, the last four characters, which is empty for an old key. It answers like every [list](#lists).
 
 #### Enable / Disable Key
-```bash
+```http
 PATCH /v1/settings/api/{id}
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -259,7 +259,7 @@ Content-Type: application/json
 ```
 
 #### Delete Key
-```bash
+```http
 DELETE /v1/settings/api/{id}
 Authorization: Bearer <jwt_token>
 ```
@@ -328,16 +328,16 @@ A successful sign-in clears the failures of the first row. A password reset clea
 
 ### Usage Examples
 
+CI runs the `bash` blocks of this page after those of [API.md](API.md), which set `GOSIGN`, `ACCESS_TOKEN` and `API_KEY`.
+
 #### With JWT Token
 ```bash
-curl -H "Authorization: Bearer <token>" \
-     https://api.example.com/v1/templates
+curl -sS --fail-with-body -H "Authorization: Bearer $ACCESS_TOKEN" "$GOSIGN/v1/templates"
 ```
 
 #### With API Key
 ```bash
-curl -H "X-API-Key: gs_live_abc123...wxyz" \
-     https://api.example.com/v1/templates
+curl -sS --fail-with-body -H "X-API-Key: $API_KEY" "$GOSIGN/v1/templates"
 ```
 
 ## Security Best Practices
@@ -431,7 +431,7 @@ The addresses and answers that changed with organizations are listed in the READ
 
 ### Forgot Password
 
-```bash
+```http
 POST /v1/auth/password/forgot
 Content-Type: application/json
 
@@ -444,7 +444,7 @@ Content-Type: application/json
 
 ### Reset Password
 
-```bash
+```http
 POST /v1/auth/password/reset
 Content-Type: application/json
 
@@ -458,7 +458,7 @@ A link works once and ends all sessions of the user. The other unused links of t
 
 ### Change the Own Password
 
-```bash
+```http
 POST /v1/users/me/password
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -475,7 +475,7 @@ An account that was made with Google or GitHub has no password. This request ans
 
 ### Change the Email Address
 
-```bash
+```http
 POST /v1/users/me/email
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -490,7 +490,7 @@ The server emails a link `/auth/change-email#token={token}` to the new address. 
 
 The address changes when the person opens the link and confirms:
 
-```bash
+```http
 POST /v1/auth/change-email
 Content-Type: application/json
 
@@ -564,9 +564,14 @@ Every organization seals its finished documents with a key of its own. goSign ma
 | `POST /v1/settings/signing-keys/{id}/activate` | Goes back to an older key |
 | `GET /v1/settings/signing-keys/{id}/certificate` | Returns the certificate and its issuers in PEM |
 
+This makes a certificate to try with and loads it:
+
 ```bash
-curl -X POST https://api.example.com/v1/settings/signing-keys/import \
-  -H "Authorization: Bearer <jwt_token>" \
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=Acme" -keyout company.key -out company.crt
+openssl pkcs12 -export -inkey company.key -in company.crt -out company.p12 -passout pass:secret
+
+curl -sS --fail-with-body "$GOSIGN/v1/settings/signing-keys/import" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -F file=@company.p12 -F password=secret -F name="Company certificate"
 ```
 
@@ -639,7 +644,7 @@ Two events follow `document.completed`:
 
 ### Verify Email
 
-```bash
+```http
 POST /v1/auth/verify-email
 Content-Type: application/json
 
@@ -664,7 +669,7 @@ The web app has no page for this yet. To move to another phone, disable 2FA and 
 
 ### Enable 2FA
 
-```bash
+```http
 POST /v1/auth/2fa/enable
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -691,7 +696,7 @@ The server keeps the secret for 10 minutes. 2FA is not on until the next step. I
 
 The first code from the authenticator app turns 2FA on. The answer has a new pair of tokens, the old ones no longer work:
 
-```bash
+```http
 POST /v1/auth/2fa/verify
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -703,7 +708,7 @@ Content-Type: application/json
 
 ### Disable 2FA
 
-```bash
+```http
 POST /v1/auth/2fa/disable
 Authorization: Bearer <jwt_token>
 Content-Type: application/json
@@ -723,12 +728,12 @@ The answer has a new pair of tokens here too.
 ### Google OAuth
 
 1. **Initiate OAuth:**
-```bash
+```http
 GET /v1/auth/oauth/google
 ```
 
 2. **OAuth Callback:**
-```bash
+```http
 GET /v1/auth/oauth/google/callback?code=<auth-code>&state=<state>
 ```
 
@@ -737,18 +742,18 @@ The server redirects to `/auth/callback#access_token=...&refresh_token=...` in t
 ### GitHub OAuth
 
 1. **Initiate OAuth:**
-```bash
+```http
 GET /v1/auth/oauth/github
 ```
 
 2. **OAuth Callback:**
-```bash
+```http
 GET /v1/auth/oauth/github/callback?code=<auth-code>&state=<state>
 ```
 
 ## Sign Out
 
-```bash
+```http
 POST /v1/auth/signout
 Content-Type: application/json
 
@@ -762,7 +767,6 @@ Revokes the refresh token. The body is required, an access token is not: it may 
 ## Roadmap
 
 - [ ] IP whitelist for API keys
-- [ ] Webhook signatures with API keys
 - [ ] Audit log for API key usage
 - [ ] Dashboard with usage statistics
 - [ ] Additional OAuth providers (Microsoft, Apple)
