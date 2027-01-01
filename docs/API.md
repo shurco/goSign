@@ -44,12 +44,12 @@ EMAIL=${EMAIL:-admin@example.com}
 PASSWORD=${PASSWORD:-change-this-password}
 ```
 
-The first user of a new server becomes its administrator and needs no email. If your server has users already, skip this block: sign-up then wants a verification email.
+A server without users writes a link `…/setup?token=…` into its log. The token creates the first user, who administers the server and needs no email. Copy it into a variable with `export SETUP_TOKEN=…`. If your server has users already, skip this block.
 
 ```bash
-curl -sS --fail-with-body "$GOSIGN/v1/auth/signup" \
+curl -sS --fail-with-body "$GOSIGN/v1/auth/setup" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"first_name\":\"Ada\",\"last_name\":\"Admin\"}"
+  -d "{\"token\":\"$SETUP_TOKEN\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"first_name\":\"Ada\",\"last_name\":\"Admin\"}"
 ```
 
 Sign in and make a key. The key of this page has the role `admin`, because it also manages webhooks and exports. For documents alone, `member` is enough. The key is shown once.

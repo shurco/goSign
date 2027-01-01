@@ -399,6 +399,8 @@
     "email_not_verified": "Bestätigen Sie zuerst Ihre E-Mail-Adresse: Öffnen Sie den Link in unserer E-Mail.",
     "email_not_configured": "Auf dem Server ist keine E-Mail eingerichtet. Wenden Sie sich an den Administrator.",
     "email_taken": "Diese E-Mail-Adresse wird bereits verwendet.",
+    "setup_required": "Dieser Server hat noch keine Benutzer. Öffnen Sie den Einrichtungslink aus seinem Protokoll.",
+    "registration_closed": "Die Registrierung ist geschlossen. Bitten Sie um eine Einladung.",
     "token_invalid": "Der Link oder die Sitzung ist nicht mehr gültig. Beginnen Sie von vorn.",
     "invitation_invalid": "Die Einladung ist abgelaufen, wurde widerrufen oder bereits verwendet.",
     "invitation_email_mismatch": "Diese Einladung gilt für eine andere E-Mail-Adresse.",

@@ -276,6 +276,7 @@ func TestAuthMail_SameTransaction(t *testing.T) {
 	testutil.UseRedis(t)
 	app := newAccessApp(t)
 	app.useMail(t)
+	testutil.OpenRegistration(t, app.pool)
 	org := app.organization(t, models.OrganizationRoleMember)
 	app.exec(t, `ALTER TABLE job ADD CONSTRAINT refuse CHECK (kind = '')`)
 	before := app.data(t, "")

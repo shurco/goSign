@@ -134,7 +134,7 @@ func TestSignIn_PasswordResetMeanwhile(t *testing.T) {
 
 // bcrypt takes 72 bytes, and a Cyrillic letter has two.
 func TestPasswordLongerThanBcryptTakes(t *testing.T) {
-	mailbox.Use(t, useTestDB(t), nil)
+	mailbox.Use(t, useOpenDB(t), nil)
 	testutil.UseRedis(t)
 	link := newResetToken(t, testutil.User1.ID)
 	signUp := func(password string) (int, string) {

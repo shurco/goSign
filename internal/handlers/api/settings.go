@@ -148,6 +148,8 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 func (h *SettingsHandler) RegisterRoutes(router fiber.Router) {
 	admin := authz.Require(authz.ServerManage)
 	router.Get("/", admin, h.Get)
+	router.Get("/registration", admin, h.GetRegistration)
+	router.Put("/registration", admin, h.UpdateRegistration)
 	router.Get("/oidc", admin, h.GetOIDC)
 	router.Put("/oidc", admin, h.UpdateOIDC)
 	router.Post("/oidc/test", admin, h.TestOIDC)

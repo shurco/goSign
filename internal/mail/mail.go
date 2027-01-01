@@ -57,6 +57,15 @@ func Require(ctx context.Context) error {
 	return nil
 }
 
+// Reach connects and signs in to the mail server of the settings as Send does, and sends nothing.
+func Reach(ctx context.Context) error {
+	server, err := smtpSettings(ctx)
+	if err != nil {
+		return err
+	}
+	return server.reach(ctx)
+}
+
 // Send writes one of Names in the language of the recipient and sends it. An empty locale is the
 // language of the organization. An email of an organization comes from the address of the server,
 // with the name and the reply address of its brand. If a repetition cannot help, the error is an

@@ -14,7 +14,8 @@ import (
 var noOrganization = map[string][]string{
 	"settings of the whole server": {
 		"SettingQueries.GetGlobalSetting", "SettingQueries.GetGlobalSettingFrom", "SettingQueries.GetAllGlobalSettings", "SettingQueries.PatchGlobalSetting",
-		"SettingQueries.PatchGlobalSettingIf", "SettingQueries.DeleteGeolocationLicenseKey",
+		"SettingQueries.PatchGlobalSettingIf", "SettingQueries.DeleteGeolocationLicenseKey", "SettingQueries.Registration",
+		"SystemQueries.DatabaseTime",
 	},
 	"trust lists of the whole server": {
 		"TrustQueries.Roots", "TrustQueries.ReplaceList", "TrustQueries.TimeUpdateAdobeTL",
@@ -25,7 +26,7 @@ var noOrganization = map[string][]string{
 		"JobQueries.ListJobs", "JobQueries.ReviveJob", "JobQueries.RenewJob",
 	},
 	"a user belongs to no organization": {
-		"UserQueries.HasUsers", "UserQueries.CreateUser", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
+		"UserQueries.HasUsers", "UserQueries.CreateFirstAdmin", "UserQueries.GetUserByEmail", "UserQueries.GetUserByID",
 		"UserQueries.PromoteToAdmin", "UserQueries.UpdateProfile", "UserQueries.HasSignedInFrom",
 		"UserQueries.UserByIdentity", "UserQueries.IdentityEmail", "UserQueries.LinkIdentity", "UserQueries.CreateIdentityUser",
 		"UserQueries.UnlinkIdentities",

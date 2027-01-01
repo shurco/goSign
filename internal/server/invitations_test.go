@@ -165,9 +165,11 @@ func TestInvite_SignUpVerifies(t *testing.T) {
 // kelvinEmail has the Kelvin sign, which Unicode turns into the k of another address in lower case.
 const kelvinEmail = "mi\u212Ae@example.com"
 
-// Only the address that got the email is proved by the link.
+// Only the address that got the email is proved by the link. With open registration the others sign
+// up as anybody does, see TestSignup_InviteOnlyDefault for a closed one.
 func TestInvite_SignUpOtherEmail(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
+	testutil.OpenRegistration(t, app.pool)
 	token := app.invite(t, mail, owner, "new@example.com", "member")
 	expired := app.invite(t, mail, owner, "late@example.com", "member")
 	app.exec(t, `UPDATE organization_invitation SET expires_at = now() - interval '1 second' WHERE email = 'late@example.com'`)
@@ -290,8 +292,18 @@ func TestInvite_ChangedDuringAccept(t *testing.T) {
 				t.Errorf("the person has become %s", role)
 			}
 		})
+		t.Run(name+", closed sign-up", func(t *testing.T) {
+			app, mail, org, owner := inviteStand(t)
+			token := app.invite(t, mail, owner, "new@example.com", "member")
+
+			release := app.holdUntilWaiting(t, change, org)
+			go release(1)
+			assertAnswer(t, "sign-up", app.signUp(t, "new@example.com", token), http.StatusForbidden, "invitation_invalid")
+			app.assertNoUser(t, "new@example.com")
+		})
 		t.Run(name+", sign-up", func(t *testing.T) {
 			app, mail, org, owner := inviteStand(t)
+			testutil.OpenRegistration(t, app.pool)
 			token := app.invite(t, mail, owner, "new@example.com", "member")
 
 			release := app.holdUntilWaiting(t, change, org)

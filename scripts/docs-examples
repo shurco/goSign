@@ -4,7 +4,8 @@
 #
 # Needs: curl, jq, openssl, go, node, python3, and a running server and worker with
 # GOSIGN_ALLOWED_PRIVATE_NETS=127.0.0.1, for the webhook examples. A mail server without sign-in must
-# listen at SMTP_HOST:SMTP_PORT (localhost:1025, as Mailpit). GOSIGN is the address of the server.
+# listen at SMTP_HOST:SMTP_PORT (localhost:1025, as Mailpit). GOSIGN is the address of the server and
+# SETUP_TOKEN the token of the setup link in its log.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
