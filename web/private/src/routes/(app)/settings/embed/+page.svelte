@@ -17,6 +17,7 @@
   import Button from "@/ui/Button.svelte";
   import Field from "@/ui/Field.svelte";
   import { toast } from "@/ui/toast.svelte";
+  import { copyText } from "@/utils/copy";
 
   const end = "</" + "script>"; // written whole, it would end the script of this file
   const code = `<div id="signing"></div>
@@ -67,16 +68,6 @@ ${end}`;
       }
     } finally {
       busy = false;
-    }
-  }
-
-  async function copy(): Promise<void> {
-    try {
-      // There is no clipboard on a page without HTTPS
-      await navigator.clipboard.writeText(code);
-      toast(t("orgPrefs.copied"));
-    } catch {
-      toast(t("orgPrefs.copyFailed"), { keep: true });
     }
   }
 </script>
@@ -137,7 +128,7 @@ ${end}`;
       <div class="inside">
         <div class="head">
           <h2>{t("embed.codeTitle")}</h2>
-          <Button kind="small" onclick={copy}>{t("orgPrefs.copy")}</Button>
+          <Button kind="small" onclick={() => copyText(code)}>{t("orgPrefs.copy")}</Button>
         </div>
         <pre translate="no">{code}</pre>
         <p>{t("embed.token")}</p>

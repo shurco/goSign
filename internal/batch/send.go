@@ -82,7 +82,7 @@ func (s *Service) sendRow(ctx context.Context, tx pgx.Tx, p jobs.BatchRow) error
 		if err != nil {
 			return err
 		}
-		in, problems := plan{batch: b}.input(row.Cells)
+		in, problems := rowInput(b, row.Cells)
 		if len(problems) > 0 {
 			return fiber.NewError(fiber.StatusUnprocessableEntity, problems[0].Message)
 		}

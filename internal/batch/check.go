@@ -97,15 +97,10 @@ func checkMapping(targets []Target, mapping map[string]int, columns int) map[str
 	return problems
 }
 
-// plan is how every row of a batch becomes a document.
-type plan struct {
-	batch queries.Batch // with Form and Mapping
-}
-
-// input makes the document of a row, or tells what is wrong with the row. The id is not set. What the
-// options leave out, signing takes from the organization when it makes the document.
-func (p plan) input(cells []string) (signing.CreateInput, []queries.RowError) {
-	b := p.batch
+// rowInput makes the document of a row, or tells what is wrong with the row. The id is not set. What the
+// options leave out, signing takes from the organization when it makes the document. The batch has its
+// Form and Mapping.
+func rowInput(b queries.Batch, cells []string) (signing.CreateInput, []queries.RowError) {
 	var problems []queries.RowError
 	add := func(target, code, message string) {
 		problems = append(problems, queries.RowError{Target: target, Code: code, Message: message})
@@ -208,9 +203,9 @@ func fieldValue(field docform.Field, text string) any {
 //
 // ponytail: the rows are checked within the request. A job if 1000 rows of a large form take too long.
 func check(ctx context.Context, service *signing.Service, b queries.Batch, rows []queries.BatchRow) error {
-	p, checker := plan{batch: b}, service.Checker(b.OrganizationID)
+	checker := service.Checker(b.OrganizationID)
 	for i := range rows {
-		in, problems := p.input(rows[i].Cells)
+		in, problems := rowInput(b, rows[i].Cells)
 		if len(problems) == 0 {
 			refusals, err := checker(ctx, in)
 			if err != nil {

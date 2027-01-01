@@ -45,6 +45,11 @@ const (
 	DocumentVoided    = "voided"
 )
 
+// DocumentStates are all the states of a document.
+var DocumentStates = []string{
+	DocumentDraft, DocumentSent, DocumentCompleted, DocumentDeclined, DocumentExpired, DocumentVoided,
+}
+
 // States of a signer. They stay as they are when the document is closed.
 const (
 	SignerWaiting  = "waiting"

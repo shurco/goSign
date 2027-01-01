@@ -11,10 +11,9 @@ import (
 
 // States of a batch as it is stored. A running batch without a ready row has sent all it can.
 const (
-	BatchDraft     = "draft" // the columns are not chosen yet
-	BatchChecked   = "checked"
-	BatchRunning   = "running"
-	BatchCancelled = "cancelled"
+	BatchDraft   = "draft" // the columns are not chosen yet
+	BatchChecked = "checked"
+	BatchRunning = "running"
 )
 
 // States of a row of a batch.

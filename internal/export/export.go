@@ -30,12 +30,6 @@ const MaxReady = 3
 // ErrLimit means that the organization has MaxReady archives already. One has to be deleted, or to expire.
 var ErrLimit = errors.New("export: too many exports are ready")
 
-// States are the states of documents that an export can have.
-var States = []string{
-	signing.DocumentCompleted, signing.DocumentSent, signing.DocumentDeclined, signing.DocumentExpired,
-	signing.DocumentVoided, signing.DocumentDraft,
-}
-
 // Check returns the filter in its stored form, or what is wrong with it by the name of the field.
 func Check(f queries.ExportFilter) (queries.ExportFilter, map[string]string) {
 	problems := map[string]string{}
@@ -48,7 +42,7 @@ func Check(f queries.ExportFilter) (queries.ExportFilter, map[string]string) {
 		problems["to"] = "The last day is before the first one"
 	}
 	states := slices.Compact(slices.Sorted(slices.Values(f.States)))
-	if len(states) == 0 || slices.ContainsFunc(states, func(state string) bool { return !slices.Contains(States, state) }) {
+	if len(states) == 0 || slices.ContainsFunc(states, func(state string) bool { return !slices.Contains(signing.DocumentStates, state) }) {
 		problems["states"] = "Choose at least one of completed, sent, declined, expired, voided, draft"
 	}
 	f.States = states

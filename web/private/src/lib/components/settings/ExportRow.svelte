@@ -3,7 +3,7 @@
   import { d, t } from "@/i18n/index.svelte";
   import Button from "@/ui/Button.svelte";
   import InkLine from "@/ui/InkLine.svelte";
-  import type { InkStep } from "@/ui/ink";
+  import { progressSteps } from "@/ui/ink";
   import { sizeText } from "@/utils/file";
   import { isBuilding, titleOf, type Export } from "./exports";
 
@@ -16,16 +16,12 @@
 
   let { item, ondownload, onrebuild, ondelete }: Props = $props();
 
-  const SEGMENTS = 10;
   const REASONS = ["storage", "file_damaged"];
 
   /** The button whose action runs */
   let running = $state("");
 
-  const line = $derived.by<InkStep[]>(() => {
-    const drawn = item.total ? Math.floor((SEGMENTS * item.done) / item.total) : 0;
-    return Array.from({ length: SEGMENTS }, (_, i) => ({ label: String(i), state: i < drawn ? "open" : "waiting" }));
-  });
+  const line = $derived(progressSteps(item.done, item.total, "open", "waiting"));
 
   const text = $derived.by(() => {
     const date = item.expires_at ? d(item.expires_at) : "";
