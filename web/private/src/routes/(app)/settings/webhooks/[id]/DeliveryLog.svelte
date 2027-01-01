@@ -182,6 +182,8 @@
     font-size: 13px;
     font-weight: 400;
     color: var(--text-2);
+    /* Else a short header breaks inside the word on a phone */
+    white-space: nowrap;
   }
   /* The colour says what the words of the state say */
   .row td:first-child,
