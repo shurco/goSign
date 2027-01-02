@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// CopyTemplate stores a copy of the template with sourceID under a new id, slug and name in the same
+// CopyTemplate stores a copy of the template with sourceID under a new id and name in the same
 // organization and returns its id. The copy has the same pages, which belong to the organization and
 // never change. pgx.ErrNoRows if the source is not there any more: the lock makes a copy wait for a
 // running delete.
@@ -25,12 +25,9 @@ func (q *TemplateQueries) CopyTemplate(ctx context.Context, orgID, sourceID, nam
 		}
 		return tx.QueryRow(ctx, `
 			INSERT INTO "template" (
-				"id", "slug", "name", "content", "organization_id", "folder_id", "source",
-				"category", "tags", "settings", "default_locale", "translations", "field_conditions"
+				"id", "name", "content", "organization_id", "folder_id", "category"
 			)
-			SELECT
-				gen_random_uuid(), gen_random_uuid()::text, $3, "content", "organization_id", "folder_id", "source",
-				"category", "tags", "settings", "default_locale", "translations", "field_conditions"
+			SELECT gen_random_uuid(), $3, "content", "organization_id", "folder_id", "category"
 			FROM "template"
 			WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
 			FOR SHARE

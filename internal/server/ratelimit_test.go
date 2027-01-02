@@ -60,7 +60,7 @@ func TestSignIn_LockAndReset(t *testing.T) {
 	app.failFrom(t, "203.0.113.1", strings.ToUpper(email), 10)
 	signIn("locked client", "203.0.113.1", "user123", http.StatusTooManyRequests, "rate_limited")
 	signIn("another client", newPlace, "user123", http.StatusOK, "")
-	app.exec(t, `UPDATE "user" SET current_sign_in_ip = '198.51.100.1', last_sign_in_ip = NULL WHERE id = $1`, testutil.User1.ID)
+	app.exec(t, `UPDATE "user" SET sign_in_ips = '{198.51.100.1}' WHERE id = $1`, testutil.User1.ID)
 
 	// 50 mistakes from many addresses lock the account, but not where its user works.
 	app.failFrom(t, "203.0.113.2", email, 10)

@@ -76,7 +76,7 @@ func (a accessApp) templateData(t *testing.T) string {
 		SELECT concat_ws(E'\n',
 			(SELECT string_agg(t::text, E'\n' ORDER BY id) FROM template t),
 			(SELECT string_agg(f::text, E'\n' ORDER BY id) FROM template_folder f),
-			(SELECT string_agg(f::text, E'\n' ORDER BY id) FROM template_favorite f),
+			(SELECT string_agg(f::text, E'\n' ORDER BY template_id, user_id) FROM template_favorite f),
 			(SELECT string_agg(s::text, E'\n' ORDER BY id) FROM file s))
 	`).Scan(&data)
 	if err != nil {
@@ -104,7 +104,6 @@ func TestTemplates_ForeignOrg(t *testing.T) {
 			{http.MethodPut, path, contentBody(1)},
 			{http.MethodPost, path + "/from-file", pdf},
 			{http.MethodPost, path + "/pages", pdf},
-			{http.MethodPost, path + "/conditions/validate", `{"fields":[]}`},
 			{http.MethodPut, path, `{"unknown":1}`},
 			{http.MethodPost, path + "/copy", `{"name":"Stolen"}`},
 			{http.MethodDelete, path, ""},

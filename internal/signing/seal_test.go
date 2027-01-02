@@ -248,7 +248,7 @@ func TestFinished_StalledStorage(t *testing.T) {
 
 	d := newDesk(t, "ann")
 	settings := queries.NewSettingQueries(d.pool)
-	_, err := settings.PatchGlobalSetting(t.Context(), "storage", map[string]any{"provider": "s3", "bucket": "acme", "endpoint": s3.URL}, "storage")
+	_, err := settings.PatchGlobalSetting(t.Context(), "storage", map[string]any{"provider": "s3", "bucket": "acme", "endpoint": s3.URL})
 	ok(t, err)
 	doc := d.signed()
 	d.seal(doc.ID)

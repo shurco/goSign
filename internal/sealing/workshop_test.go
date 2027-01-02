@@ -173,7 +173,7 @@ func (w *workshop) waitForLock() {
 func (w *workshop) useTSA(address string) {
 	w.t.Helper()
 
-	_, err := w.settings.PatchGlobalSetting(w.t.Context(), TSASetting, map[string]any{"url": address}, TSASetting)
+	_, err := w.settings.PatchGlobalSetting(w.t.Context(), TSASetting, map[string]any{"url": address})
 	w.ok(err)
 }
 

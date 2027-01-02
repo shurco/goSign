@@ -420,7 +420,7 @@ The tables leave out the routes of [sign-in through OIDC](docs/OIDC.md).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `tags`, `favorites=true`. `limit` (20, at most 100) and `cursor` give the next part |
+| GET | `/v1/templates` | List and search templates. `usage_count` is the number of documents made from each. Filters: `query`, `category`, `favorites=true`. `limit` (20, at most 100) and `cursor` give the next part |
 | POST | `/v1/templates` | Create a template without pages |
 | POST | `/v1/templates/from-file` | Create a template from a PDF: a multipart form with `file` and `name` |
 | POST | `/v1/templates/:id/from-file` | Set the pages of a template from the PDF in the form field `file`, or add them with `append=true` |
@@ -432,7 +432,6 @@ The tables leave out the routes of [sign-in through OIDC](docs/OIDC.md).
 | PUT | `/v1/templates/:id/move` | Move a template to a folder |
 | POST | `/v1/templates/favorites` | Add a template to your favorites |
 | DELETE | `/v1/templates/favorites/:template_id` | Remove it from your favorites |
-| POST | `/v1/templates/:id/conditions/validate` | Check conditional rules |
 | GET, POST | `/v1/templates/folders` | List or create folders |
 | PUT, DELETE | `/v1/templates/folders/:folder_id` | Rename a folder, or delete it and move its templates to the root |
 

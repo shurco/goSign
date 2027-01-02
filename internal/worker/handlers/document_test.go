@@ -23,8 +23,8 @@ func TestDocuments(t *testing.T) {
 	author := authz.Principal{Kind: authz.KindUser, UserID: testutil.User1.ID, OrgID: testutil.User1.OrganizationID, Role: authz.RoleOwner}
 	var template string
 	err := pool.QueryRow(t.Context(), `
-		INSERT INTO template (slug, name, source, organization_id, content)
-		VALUES ('contract', 'Contract', 'web', $1, '{"version":1,"roles":[{"id":"ann","name":"Ann"}],
+		INSERT INTO template (name, organization_id, content)
+		VALUES ('Contract', $1, '{"version":1,"roles":[{"id":"ann","name":"Ann"}],
 			"pages":[{"id":"page","file_id":"page","name":"First page"}],
 			"fields":[{"id":"name","type":"text","name":"Name","role_id":"ann","places":[{"page_id":"page","w":0.1,"h":0.1}]}]}')
 		RETURNING id::text

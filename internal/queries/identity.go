@@ -59,7 +59,7 @@ func (q *UserQueries) LinkIdentity(ctx context.Context, userID, issuer, subject,
 			return nil
 		}
 		_, err := tx.Exec(ctx, `
-			UPDATE "user" SET password = NULL, email_verified = true, email_verified_at = now(), updated_at = now()
+			UPDATE "user" SET password = NULL, email_verified = true, updated_at = now()
 			WHERE id = $1
 		`, userID)
 		if err != nil {
@@ -97,7 +97,7 @@ func (q *UserQueries) CreateIdentityUser(ctx context.Context, n IdentityUser) (*
 				return fmt.Errorf("failed to check the invitation: %w", err)
 			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE "user" SET email_verified = true, email_verified_at = now() WHERE id = $1`, user.ID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE "user" SET email_verified = true WHERE id = $1`, user.ID); err != nil {
 			return fmt.Errorf("failed to confirm the user: %w", err)
 		}
 		if n.Organization != "" {

@@ -46,7 +46,7 @@ func (h *SettingsHandler) UpdateRegistration(c fiber.Ctx) error {
 	if err := webutil.BindJSON(c, &req); err != nil {
 		return err
 	}
-	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), queries.RegistrationSetting, map[string]any{"mode": req.Mode}, queries.RegistrationSetting); err != nil {
+	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), queries.RegistrationSetting, map[string]any{"mode": req.Mode}); err != nil {
 		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 	log.Info().Str("user_id", authz.From(c).UserID).Str("mode", req.Mode).Msg("Registration settings updated")
