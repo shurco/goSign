@@ -204,3 +204,17 @@ func TestVerify_NoOrganization(t *testing.T) {
 		}
 	}
 }
+
+// A server that has no list of authorities and gets none has not looked the issuer up.
+func TestVerify_NoList(t *testing.T) {
+	a := newAuthority(t)
+	file := seal(t, contract(), a.issue("Alice", nil))
+
+	o := a.options(t)
+	o.Roots, o.NoList = nil, true
+	report := mustCheck(t, file, o)
+
+	if got := report.Signatures[0]; got.Trust != CheckUnknown || report.Status != StatusUntrusted {
+		t.Errorf("trust = %s, status = %s, want unknown and untrusted", got.Trust, report.Status)
+	}
+}

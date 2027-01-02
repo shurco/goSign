@@ -94,6 +94,9 @@ func newApp(d deps) *fiber.App {
 	importer := pdfimport.New(d.pool, d.files, d.engine, largeFile)
 	embedHandler := api.NewEmbedHandler(signingService, organizationQueries)
 
+	verifyHandler := public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile)
+	verifyHandler.NoRevocationCheck, verifyHandler.NoListDownload = !d.cfg.RevocationCheck, !d.cfg.TrustListDownload
+
 	// Initialize API handlers
 	apiHandlers := &routes.APIHandlers{
 		Documents:      api.NewDocumentHandler(signingService, documentQueries, d.files, importer),
@@ -119,7 +122,7 @@ func newApp(d deps) *fiber.App {
 		EmailTemplates: api.NewEmailTemplateHandler(emailTemplateQueries),
 		Sign:           signHandler,
 		Embed:          embedHandler,
-		Verify:         public.NewVerifyHandler(documentQueries, &queries.TrustQueries{Pool: d.pool}, signingKeys, d.engine, largeFile),
+		Verify:         verifyHandler,
 		Idempotency:    idempotency.Handler(d.pool),
 	}
 

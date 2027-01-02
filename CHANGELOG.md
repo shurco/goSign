@@ -26,6 +26,7 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 - `scripts/backup` and `scripts/restore`, see [docs/BACKUP.md](docs/BACKUP.md).
 - Fields from PDF forms and from [tags in the text](docs/TEXT_TAGS.md) of a document.
 - Status of the server for its administrator: database, Redis, storage, worker, email, signing key, address and clock.
+- `FIRMISTO_TRUST_LIST_DOWNLOAD=false` and `FIRMISTO_REVOCATION_CHECK=false` turn off the download of the Adobe trust lists and the questions about revoked certificates. The PDF check says what it did not check.
 - [The list of features that stay free](docs/FREE_FEATURES.md) and [what a server sends to other hosts](docs/PRIVACY.md).
 - The license texts of the Go modules and npm packages in the images and the release archives, and [docs/PROVENANCE.md](docs/PROVENANCE.md).
 

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/shurco/firmisto/internal/config"
 	"github.com/shurco/firmisto/internal/models"
 	"github.com/shurco/firmisto/internal/queries"
 	"github.com/shurco/firmisto/pkg/netguard"
@@ -26,7 +27,11 @@ var addresses = map[string]string{
 }
 
 // Update downloads the lists, unless that was done today. A table without rows counts as never.
+// With the download turned off it does nothing, and the lists that are there stay.
 func Update(ctx context.Context) error {
+	if !config.Data().TrustListDownload {
+		return nil
+	}
 	return update(ctx, &queries.DB.TrustQueries, netguard.Client(netguard.Public, downloadTimeout), addresses)
 }
 

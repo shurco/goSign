@@ -50,8 +50,13 @@ type Config struct {
 	// SourceURL is where the source code of this build is. The license (AGPL, section 13) asks to
 	// offer it to everybody who uses a changed version over a network: its author sets their own.
 	SourceURL string
-	Postgres  postgres.Config
-	Redis     redis.Config
+	// The two calls to hosts that nobody has entered, both on unless turned off: the worker
+	// downloads the trust lists of Adobe, and the check of a PDF asks the issuers of its
+	// certificates whether they are revoked.
+	TrustListDownload bool
+	RevocationCheck   bool
+	Postgres          postgres.Config
+	Redis             redis.Config
 }
 
 // AppLink joins the configured app URL with a path.
@@ -62,11 +67,13 @@ func (c *Config) AppLink(path string) string {
 // Default returns config with default values (used when env vars are not set).
 func Default() *Config {
 	return &Config{
-		DevMode:        false,
-		HTTPAddr:       "0.0.0.0:8088",
-		WorkerGRPCAddr: "127.0.0.1:8089",
-		JWTSecret:      "",
-		SourceURL:      defaultSourceURL,
+		TrustListDownload: true,
+		RevocationCheck:   true,
+		DevMode:           false,
+		HTTPAddr:          "0.0.0.0:8088",
+		WorkerGRPCAddr:    "127.0.0.1:8089",
+		JWTSecret:         "",
+		SourceURL:         defaultSourceURL,
 		Postgres: postgres.Config{
 			URL: "postgres://firmisto:postgresPassword@localhost:5432/firmisto?pool_max_conns=10",
 		},
@@ -180,6 +187,8 @@ func Load() error {
 	config.HTTPAddr = getenv("HTTP_ADDR", config.HTTPAddr)
 	config.WorkerGRPCAddr = getenv("WORKER_GRPC_ADDR", config.WorkerGRPCAddr)
 	config.DevMode = getenvBool("DEV_MODE", config.DevMode)
+	config.TrustListDownload = getenvBool("TRUST_LIST_DOWNLOAD", config.TrustListDownload)
+	config.RevocationCheck = getenvBool("REVOCATION_CHECK", config.RevocationCheck)
 	config.Postgres.URL = getenv("POSTGRES_URL", config.Postgres.URL)
 	config.Redis.Address = getenv("REDIS_ADDRESS", config.Redis.Address)
 	config.Redis.Password = getenv("REDIS_PASSWORD", config.Redis.Password)

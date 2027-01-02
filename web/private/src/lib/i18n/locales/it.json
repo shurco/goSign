@@ -960,7 +960,9 @@
     "advice": {
       "revoked": "Chiedi al firmatario perché il certificato è stato revocato e chiedi di firmare di nuovo.",
       "unconfirmed": "Di solito il server dell'emittente non risponde solo per poco. Verifica di nuovo il file più tardi.",
-      "unverified": "Apri il file con il programma che l'ha firmato o chiedi una copia con una firma ordinaria."
+      "unverified": "Apri il file con il programma che l'ha firmato o chiedi una copia con una firma ordinaria.",
+      "revocationOff": "Questo server non chiede agli emittenti se il certificato è revocato. Per saperlo, controlla il file con un programma che lo fa.",
+      "noTrustList": "Questo server non ha un elenco di autorità attendibili e non lo scarica, quindi non ha cercato l'emittente."
     },
     "rows": {
       "content": {

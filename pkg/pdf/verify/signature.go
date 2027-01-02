@@ -97,6 +97,9 @@ func (s *source) verified(v pdf.Value, o Options) (Signature, bool) {
 		return result, true
 	}
 	if len(chain) == 0 {
+		if o.NoList {
+			result.Trust = CheckUnknown
+		}
 		if result.TimestampAt == nil {
 			claimed := result.SignedAt
 			if m, ok := readMessage(contents); ok && claimed == nil {

@@ -40,6 +40,9 @@ x-firmisto: &firmisto
     FIRMISTO_ALLOWED_PRIVATE_NETS: "${FIRMISTO_ALLOWED_PRIVATE_NETS:-}"
     # Where the source code of this build is: the author of a changed version sets their own.
     FIRMISTO_SOURCE_URL: "${FIRMISTO_SOURCE_URL:-}"
+    # "false" turns off a call to other hosts, see docs/PRIVACY.md.
+    FIRMISTO_TRUST_LIST_DOWNLOAD: "${FIRMISTO_TRUST_LIST_DOWNLOAD:-}"
+    FIRMISTO_REVOCATION_CHECK: "${FIRMISTO_REVOCATION_CHECK:-}"
   logging: *default-logging
 
 services:
