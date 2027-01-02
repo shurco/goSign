@@ -33,7 +33,7 @@
     handBackFromProvider(handoff);
     const redirect = takeRedirect();
     const address = redirect ? `/auth/signin?redirect=${encodeURIComponent(redirect)}` : "/auth/signin";
-    await goto(address, { replaceState: true });
+    await goto(address, { replace: true });
   }
 
   async function exchange(): Promise<void> {
@@ -44,7 +44,7 @@
         return;
       }
       startSession(data.access_token);
-      await goto(pageAfterSignIn(takeRedirect()), { replaceState: true });
+      await goto(pageAfterSignIn(takeRedirect()), { replace: true });
     } catch (failure) {
       refused = authErrorText(failure);
       view = "failed";

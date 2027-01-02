@@ -36,7 +36,7 @@
         return;
       }
       if ("sent" in next) {
-        await goto(`/documents/${next.sent}`, { replaceState: true });
+        await goto(`/documents/${next.sent}`, { replace: true });
       } else {
         source = next;
       }

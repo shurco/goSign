@@ -1,9 +1,9 @@
 <!-- The mail server: on the page of the settings and in the step of the first start. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { createDraft } from "@/components/settings/server/draft.svelte";
-  import Result, { type Outcome } from "@/components/settings/server/Result.svelte";
-  import ServerSettings from "@/components/settings/server/ServerSettings.svelte";
+  import { createDraft } from "@/components/settings/server-settings/draft.svelte";
+  import Result, { type Outcome } from "@/components/settings/server-settings/Result.svelte";
+  import ServerSettings from "@/components/settings/server-settings/ServerSettings.svelte";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
   import { ApiError, apiPost, apiPut } from "@/services/api";

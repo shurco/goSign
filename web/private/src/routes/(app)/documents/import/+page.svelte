@@ -93,12 +93,14 @@
 
   async function uploaded(next: Batch): Promise<void> {
     await show(next);
-    await goto(`/documents/import?batch=${next.id}`, { keepFocus: true });
+    await goto(`/documents/import?batch=${next.id}`);
+    // The navigation takes the focus away from the new step
+    body?.focus();
   }
 
   async function chooseFile(): Promise<void> {
     const template = batch?.template_id;
-    await goto(`/documents/import${template ? `?template=${template}` : ""}`, { keepFocus: true });
+    await goto(`/documents/import${template ? `?template=${template}` : ""}`);
     await show(null);
   }
 

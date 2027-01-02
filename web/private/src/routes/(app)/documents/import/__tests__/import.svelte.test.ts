@@ -108,6 +108,7 @@ beforeEach(() => {
   role = "member";
   stored = batch();
   goto.mockImplementation(async (to: string) => {
+    (document.activeElement as HTMLElement | null)?.blur(); // as SvelteKit does on a navigation
     address.url.href = new URL(to, "http://localhost").href;
   });
   apiGet.mockImplementation(async (path: string) => {
@@ -154,7 +155,8 @@ it("goes from a file with two bad rows of ten to sending the other eight", async
   attach(csv());
   await press("Next");
 
-  expect(goto).toHaveBeenCalledWith("/documents/import?batch=b1", expect.anything());
+  expect(goto).toHaveBeenCalledWith("/documents/import?batch=b1");
+  expect(document.activeElement).toBe(document.querySelector("div.body"));
   expect(selects().map((select) => select.value)).toEqual(["0", "1"]);
   expect(text()).toContain("Not used: «Team».");
 
