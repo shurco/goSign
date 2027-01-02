@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/export"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/firmisto/internal/export"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/appdir"
 )
 
 // finished makes a document of the office, which ann signs unless it stays open.

@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // Of requests at once with one recovery code only one gets through.

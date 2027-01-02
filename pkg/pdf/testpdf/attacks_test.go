@@ -8,8 +8,8 @@ import (
 
 	"github.com/digitorus/pdfsign"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/sign"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
 )
 
 // An attack that changes nothing would pass every test of the verification and show nothing.

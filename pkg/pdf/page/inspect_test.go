@@ -7,9 +7,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 const shownValue = "/Tx BMC BT /F1 12 Tf 2 5 Td (JOHN) Tj ET EMC"

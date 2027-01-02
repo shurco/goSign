@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const (

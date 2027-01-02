@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // The page of signatures has the brand of the moment of completion, whatever it is later.
@@ -46,7 +46,7 @@ func TestCertificate_BrandFrozen(t *testing.T) {
 
 	w.seal(doc.id)
 	text := testpdf.Text(t, w.file(doc.id))
-	for _, want := range []string{"Frozen Studio", "Signed via goSign"} {
+	for _, want := range []string{"Frozen Studio", "Signed via Firmisto"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in %s", want, text)
 		}

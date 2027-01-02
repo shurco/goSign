@@ -7,7 +7,7 @@ import (
 
 	"github.com/signintech/gopdf"
 
-	"github.com/shurco/gosign/pkg/pdf/font"
+	"github.com/shurco/firmisto/pkg/pdf/font"
 )
 
 // A4 in points.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // The values that the sender wrote into the form are a part of what the signer agrees to.

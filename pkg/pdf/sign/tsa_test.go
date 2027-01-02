@@ -11,7 +11,7 @@ import (
 
 	"github.com/digitorus/timestamp"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // sealWithTSA expects an error of the time service and no file.
@@ -67,7 +67,7 @@ func TestSeal_TSADown(t *testing.T) {
 	}
 }
 
-// Whoever sits between goSign and the service cannot put the time of another document here.
+// Whoever sits between Firmisto and the service cannot put the time of another document here.
 func TestSeal_TSAOtherDigest(t *testing.T) {
 	for name, edit := range map[string]func(*timestamp.Timestamp){
 		"other digest":   func(ts *timestamp.Timestamp) { ts.HashedMessage = make([]byte, len(ts.HashedMessage)) },

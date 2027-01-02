@@ -8,9 +8,9 @@ import (
 
 	"github.com/digitorus/pdf"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // shapes are pages of every kind with one word, and the size that a person sees.

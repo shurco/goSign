@@ -12,12 +12,12 @@ var (
 )
 
 // Init sets the data directory for lc_files, base, etc.
-// Priority: GOSIGN_DATA_DIR env → dev fallback (cmd/server → repo bin/) → executable directory.
+// Priority: FIRMISTO_DATA_DIR env → dev fallback (cmd/server → repo bin/) → executable directory.
 func Init() {
 	mu.Lock()
 	defer mu.Unlock()
 
-	if dir := os.Getenv("GOSIGN_DATA_DIR"); dir != "" {
+	if dir := os.Getenv("FIRMISTO_DATA_DIR"); dir != "" {
 		dataDir = resolveDataDir(dir)
 		return
 	}

@@ -11,21 +11,21 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/pdf/audit"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/overlay"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/pdf/verify"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/pdf/audit"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/overlay"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/pdf/verify"
 )
 
 const (
-	sealReason = "Sealed by goSign after all signers signed"
+	sealReason = "Sealed by Firmisto after all signers signed"
 	// cleanUpTimeout is for what has to be done also after the time of the job is over.
 	cleanUpTimeout = 5 * time.Second
 )

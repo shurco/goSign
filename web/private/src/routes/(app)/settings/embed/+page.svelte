@@ -23,7 +23,7 @@
   const code = `<div id="signing"></div>
 <script src="${location.origin}/embed.js">${end}
 <script>
-  GoSign.open({
+  Firmisto.open({
     url: "${location.origin}/embed/TOKEN",
     container: document.querySelector("#signing"),
     onEvent: (event) => console.log(event)

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/storage/redis"
 )
 
 // Every limited route, with the counter that it uses: the last request within the limit passes, and

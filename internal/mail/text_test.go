@@ -3,7 +3,7 @@ package mail
 import (
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func TestPlainText(t *testing.T) {
@@ -31,8 +31,8 @@ func TestMailSend_TextPart(t *testing.T) {
 	p := newPost(t, &testutil.SMTPServer{})
 
 	const link = "https://app.example.com/a?token=1&x=2"
-	const want = "goSign\n\nOpen this link to verify your email address:\n\nVerify Email Address\n" + link +
-		"\n\nThe link is valid for 24 hours. If you did not create a goSign account, ignore this email.\n\nThis email was sent by goSign"
+	const want = "Firmisto\n\nOpen this link to verify your email address:\n\nVerify Email Address\n" + link +
+		"\n\nThe link is valid for 24 hours. If you did not create a Firmisto account, ignore this email.\n\nThis email was sent by Firmisto"
 	if got := p.send(t, "verify_email", "en", Vars{Data: map[string]any{"Link": link}}).text; got != want {
 		t.Errorf("text = %q, want %q", got, want)
 	}
@@ -40,8 +40,8 @@ func TestMailSend_TextPart(t *testing.T) {
 	p.replace(t, p.org, "invitation", "en", "", define(`Dear {{.RecipientName}}: <a href="{{.SigningLink}}">here</a>`))
 	p.replace(t, p.org, nameBase, "en", "", `{{template "content" .}}<p>Own frame</p>`)
 	got := p.send(t, "invitation", "en", Vars{OrgID: p.org, Data: map[string]any{"RecipientName": "Ann & Bob", "SigningLink": "https://app.example.com/s/1"}})
-	// The frame of the organization does not have the line of goSign: it is added after it
-	if want := "Dear Ann & Bob: here\nhttps://app.example.com/s/1\n\nOwn frame\n\nSigned via goSign"; got.text != want {
+	// The frame of the organization does not have the line of Firmisto: it is added after it
+	if want := "Dear Ann & Bob: here\nhttps://app.example.com/s/1\n\nOwn frame\n\nSigned via Firmisto"; got.text != want {
 		t.Errorf("own text = %q, want %q", got.text, want)
 	}
 }

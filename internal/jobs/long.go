@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // longKinds take as long as there is data. Each worker runs one of them at a time, beside the others,

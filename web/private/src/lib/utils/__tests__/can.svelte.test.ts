@@ -11,7 +11,7 @@ const signIn = (role: string, serverAdmin = false): void =>
   } as unknown as Profile);
 
 afterEach(() => {
-  window.dispatchEvent(new CustomEvent("gosign:clear-admin-cache"));
+  window.dispatchEvent(new CustomEvent("firmisto:clear-admin-cache"));
 });
 
 it("offers nothing before the profile is here", () => {

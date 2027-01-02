@@ -58,7 +58,7 @@ it("shows the logo, the name and the colour of the organization", async () => {
   expect(portal().style.getPropertyValue("--brand-text")).toBe("#000000");
   // The sender is still named where the page says who asks
   expect(document.querySelector("main")!.textContent).toContain("Ann Lee");
-  expect(document.querySelector("main")!.textContent).toContain("Signed via goSign");
+  expect(document.querySelector("main")!.textContent).toContain("Signed via Firmisto");
 
   await tap("Start");
   expect(button("Next")).toBeDefined();
@@ -66,7 +66,7 @@ it("shows the logo, the name and the colour of the organization", async () => {
   expect(requests.filter((url) => url.endsWith("/logo"))).toEqual(["/v1/sign/secret/logo"]);
 });
 
-it("keeps the colours of goSign without a colour of its own, and asks for no logo without one", async () => {
+it("keeps the colours of Firmisto without a colour of its own, and asks for no logo without one", async () => {
   serve({ name: "Studio" });
   await open();
 

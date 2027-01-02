@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
 )
 
 // stuckWorker holds a Status call open until the server cancels it.

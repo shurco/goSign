@@ -9,9 +9,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/sms"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/sms"
 )
 
 // Messages about a document. The first five are emails with the same name in internal/mail.

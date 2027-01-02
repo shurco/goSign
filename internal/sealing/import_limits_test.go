@@ -12,7 +12,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 var (

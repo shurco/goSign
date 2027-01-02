@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 const (

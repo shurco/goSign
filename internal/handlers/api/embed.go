@@ -10,10 +10,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // The list goes into a header of a page, which a proxy must hold: nginx gives 4 KB to all of them.

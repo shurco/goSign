@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
-	"github.com/shurco/gosign/pkg/pdf/verify"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/verify"
 )
 
 func TestSeal_File(t *testing.T) {

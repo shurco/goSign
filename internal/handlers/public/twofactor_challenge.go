@@ -14,14 +14,14 @@ import (
 	"github.com/jackc/pgx/v5"
 	goredis "github.com/redis/go-redis/v9"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/session"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/storage/redis"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/session"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const (

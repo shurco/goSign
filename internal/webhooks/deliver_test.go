@@ -10,10 +10,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 type roundTripper func(*http.Request) (*http.Response, error)
@@ -122,7 +122,7 @@ func TestDeliver_Schedule(t *testing.T) {
 	b.exec(`
 		WITH gone AS (
 			INSERT INTO "user" (first_name, last_name, email, password, role, archived_at)
-			VALUES ('Old', 'Admin', 'old@gosign.local', 'x', 1, now()) RETURNING id
+			VALUES ('Old', 'Admin', 'old@firmisto.local', 'x', 1, now()) RETURNING id
 		)
 		INSERT INTO organization_member (organization_id, user_id, role) SELECT $1, id, 'admin' FROM gone`, b.org)
 	b.status = http.StatusInternalServerError

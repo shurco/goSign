@@ -65,7 +65,7 @@ it("saves the values and leaves a logo that has not changed", async () => {
 
 it("takes the logo and the colour away", async () => {
   await click("Remove logo");
-  await click("Use the goSign colours");
+  await click("Use the Firmisto colours");
   await submit();
 
   expect(changes).toEqual([

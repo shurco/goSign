@@ -13,10 +13,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const newPassword = "BrandNewP@ss1"
@@ -325,11 +325,11 @@ func TestAuth_ErrorCodes(t *testing.T) {
 		wantStatus int
 		wantCode   string
 	}{
-		{"signin", `{"email":"user1@gosign.local","password":"wrong"}`, http.StatusBadRequest, "invalid_credentials"},
-		{"signin", `{"email":"nobody@gosign.local","password":"wrong"}`, http.StatusBadRequest, "invalid_credentials"},
-		{"signin", `{"email":"user2@gosign.local","password":"user234"}`, http.StatusServiceUnavailable, "email_not_configured"},
+		{"signin", `{"email":"user1@firmisto.local","password":"wrong"}`, http.StatusBadRequest, "invalid_credentials"},
+		{"signin", `{"email":"nobody@firmisto.local","password":"wrong"}`, http.StatusBadRequest, "invalid_credentials"},
+		{"signin", `{"email":"user2@firmisto.local","password":"user234"}`, http.StatusServiceUnavailable, "email_not_configured"},
 		{"signup", `{"email":"new@example.com","password":"SecureP@ss1","first_name":"New","last_name":"User"}`, http.StatusServiceUnavailable, "email_not_configured"},
-		{"password/forgot", `{"email":"user1@gosign.local"}`, http.StatusServiceUnavailable, "email_not_configured"},
+		{"password/forgot", `{"email":"user1@firmisto.local"}`, http.StatusServiceUnavailable, "email_not_configured"},
 		{"password/reset", `{"token":"` + unknown + `","new_password":"SecureP@ss1"}`, http.StatusBadRequest, "token_invalid"},
 		{"refresh", `{}`, http.StatusUnauthorized, "token_invalid"}, // without a cookie
 	} {
@@ -351,7 +351,7 @@ func TestAccount_AddressCase(t *testing.T) {
 	if got := signUp("Ann@Example.com"); got.status != http.StatusOK {
 		t.Fatalf("sign up: %d %s", got.status, got.body)
 	}
-	for _, email := range []string{"ann@example.com", "Ann@Example.com", "USER1@gosign.local"} {
+	for _, email := range []string{"ann@example.com", "Ann@Example.com", "USER1@firmisto.local"} {
 		if got := signUp(email); got.status != http.StatusBadRequest || got.Code != "email_taken" {
 			t.Errorf("sign up as %s: %d %s, want email_taken", email, got.status, got.body)
 		}

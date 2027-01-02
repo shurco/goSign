@@ -86,7 +86,7 @@ it("turns 2FA on with the QR code and shows the recovery codes once", async () =
   expect(document.querySelectorAll("li")).toHaveLength(2);
 
   press("Download");
-  expect(save).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), "gosign-recovery-codes.txt");
+  expect(save).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), "firmisto-recovery-codes.txt");
 
   press("Done");
   expect(document.body.textContent).not.toContain("aaaaa-bbbbb");

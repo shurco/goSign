@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/audit"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/audit"
 )
 
 func (d *desk) evidence(docID string) *Evidence {

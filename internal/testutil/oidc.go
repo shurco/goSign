@@ -20,7 +20,7 @@ import (
 
 // OIDC client of the stub provider.
 const (
-	OIDCClientID     = "gosign"
+	OIDCClientID     = "firmisto"
 	OIDCClientSecret = "client-s3cret"
 )
 
@@ -69,7 +69,7 @@ func NewOIDCProvider(t *testing.T) *OIDCProvider {
 	return p
 }
 
-// Authorize stands for the person who signs in at the address that goSign has sent them to. It
+// Authorize stands for the person who signs in at the address that Firmisto has sent them to. It
 // returns the code and the state of the way back. claims go into the ID token over the usual ones.
 func (p *OIDCProvider) Authorize(t *testing.T, address string, claims map[string]any) (code, state string) {
 	t.Helper()

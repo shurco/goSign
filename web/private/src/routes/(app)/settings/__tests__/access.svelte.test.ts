@@ -71,7 +71,7 @@ it("names the section and lists the others beside it", async () => {
 
 it("lets the user sign out when the profile does not load", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  window.dispatchEvent(new CustomEvent("gosign:clear-admin-cache"));
+  window.dispatchEvent(new CustomEvent("firmisto:clear-admin-cache"));
   me = undefined as unknown as typeof me;
   await useCurrentUser().loadUserData();
   page = mount(Layout, { target: document.body, props: { children } });

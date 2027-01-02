@@ -8,9 +8,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // UpdateGeolocationRequest is the request body for updating geolocation settings.

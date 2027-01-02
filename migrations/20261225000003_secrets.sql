@@ -1,5 +1,5 @@
 -- Links in emails are stored as SHA-256 hashes, and secrets are stored encrypted with
--- GOSIGN_SECRET_KEY. Secrets written before stay as they are: SQL has no key to encrypt them, so
+-- FIRMISTO_SECRET_KEY. Secrets written before stay as they are: SQL has no key to encrypt them, so
 -- the server asks for each one again when it needs it.
 
 -- +goose Up

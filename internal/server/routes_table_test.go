@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/shurco/gosign/internal/authz"
+	"github.com/shurco/firmisto/internal/authz"
 )
 
 // route is one private route of the app. In a path and a body {template} is the id of an object:
@@ -70,7 +70,7 @@ var privateRoutes = []route{
 	{http.MethodPost, "/v1/members/transfer", authz.OrgTransfer, `{"member_id":"{membership}"}`},
 	{http.MethodPost, "/v1/members/leave", authz.ProfileManage, ""},
 	{http.MethodGet, "/v1/members/invitations", authz.MemberManage, ""},
-	{http.MethodPost, "/v1/members/invitations", authz.MemberManage, `{"email":"user2@gosign.local","role":"member"}`},
+	{http.MethodPost, "/v1/members/invitations", authz.MemberManage, `{"email":"user2@firmisto.local","role":"member"}`},
 	{http.MethodDelete, "/v1/members/invitations/{invitation}", authz.MemberManage, ""},
 
 	// Templates.

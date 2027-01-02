@@ -8,11 +8,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/utils"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/utils"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var errTSAPassword = webutil.NewError(fiber.StatusBadRequest, webutil.CodeTSAPasswordRequired,

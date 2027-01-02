@@ -1,4 +1,4 @@
--- goSign no longer downloads the GeoLite2 database from a short link of an unknown owner.
+-- Firmisto no longer downloads the GeoLite2 database from a short link of an unknown owner.
 -- An address that an administrator entered stays.
 
 -- +goose Up

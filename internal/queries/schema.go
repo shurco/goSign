@@ -10,18 +10,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pressly/goose/v3"
 
-	"github.com/shurco/gosign/migrations"
+	"github.com/shurco/firmisto/migrations"
 )
 
 // SchemaTable is the table where goose keeps the versions of the applied migrations.
 const SchemaTable = "migrate_db_version"
 
 // migrateHint is how to apply the migrations with the Docker Compose installation and without it.
-const migrateHint = "run `gosign migrate` (with Docker Compose: docker compose run --rm migrate)"
+const migrateHint = "run `firmisto migrate` (with Docker Compose: docker compose run --rm migrate)"
 
 // CheckSchema verifies that the database has exactly the migrations built into the program.
 // The server and the worker do not apply them themselves: `./scripts/migration up` locally,
-// `gosign migrate` (the `migrate` compose service) with the image.
+// `firmisto migrate` (the `migrate` compose service) with the image.
 func CheckSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	var exists bool
 	err := pool.QueryRow(ctx,
@@ -62,11 +62,11 @@ func CheckSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 	// What is left in applied is unknown to this program.
 	if len(applied) > 0 {
-		return fmt.Errorf("queries: the database has migration %d of a newer goSign: run that version, "+
+		return fmt.Errorf("queries: the database has migration %d of a newer Firmisto: run that version, "+
 			"or restore a backup made with this one (docs/UPGRADE.md)", slices.Max(applied))
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("queries: the database schema is older than this goSign, %d migration(s) are not applied "+
+		return fmt.Errorf("queries: the database schema is older than this Firmisto, %d migration(s) are not applied "+
 			"(the first is %d): %s", len(missing), missing[0], migrateHint)
 	}
 	return nil

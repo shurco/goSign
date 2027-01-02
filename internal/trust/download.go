@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 const maxList = 30 << 20 // the largest one has 5 MB in 2026

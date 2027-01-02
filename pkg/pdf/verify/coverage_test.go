@@ -14,7 +14,7 @@ import (
 
 	"github.com/digitorus/pkcs7"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 var writtenRange = regexp.MustCompile(`/ByteRange \[0 (\d+) (\d+) (\d+)\] *`)

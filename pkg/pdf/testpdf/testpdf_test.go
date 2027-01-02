@@ -3,7 +3,7 @@ package testpdf
 import (
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 func TestBuild_Opens(t *testing.T) {

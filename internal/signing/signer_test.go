@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var agreed = Consent{Version: consents[0].Version, Locale: "en"}

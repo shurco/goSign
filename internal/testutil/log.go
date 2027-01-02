@@ -6,7 +6,7 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // CaptureLog returns what the rest of the test writes to the log.

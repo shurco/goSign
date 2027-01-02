@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/secrets"
+	"github.com/shurco/firmisto/internal/secrets"
 )
 
 // idempotencyKeyLife is how long a key remembers its request.

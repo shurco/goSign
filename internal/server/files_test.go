@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/appdir"
 )
 
 // fileStore is a store over the data of the app, with a clock that is off by the duration.

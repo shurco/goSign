@@ -11,17 +11,17 @@ import (
 	"github.com/jackc/pgx/v5"
 	goredis "github.com/redis/go-redis/v9"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/twofactor"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/security/password"
-	"github.com/shurco/gosign/pkg/storage/redis"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/twofactor"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/security/password"
+	"github.com/shurco/firmisto/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // twoFactorSetupTTL is the time between the QR code and the first code of the app.

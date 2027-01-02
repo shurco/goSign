@@ -16,10 +16,10 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/rs/zerolog"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/idempotency"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/idempotency"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 func requestLogger(logger *zerolog.Logger) fiber.Handler {
@@ -138,7 +138,7 @@ func isDownload(c fiber.Ctx) bool {
 }
 
 // Fiber applies common middleware to the Fiber app.
-// With GOSIGN_CORS_ALLOWED_ORIGINS (or dev defaults when GOSIGN_DEV_MODE), credentialed
+// With FIRMISTO_CORS_ALLOWED_ORIGINS (or dev defaults when FIRMISTO_DEV_MODE), credentialed
 // cross-origin requests are allowed for those origins only. Otherwise credentials are off
 // so Fiber v3 accepts the default wildcard AllowOrigins.
 func Fiber(a *fiber.App, log *logging.Logger, cfg *config.Config) {

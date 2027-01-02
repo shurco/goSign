@@ -7,9 +7,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // An attempt after a crash has the same key: it writes over the bytes that the first one has left, and

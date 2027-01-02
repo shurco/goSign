@@ -14,7 +14,7 @@ export function apiUrl(path: string): string {
 /** API sub-paths that never require authentication. */
 const PUBLIC_PREFIXES = ["/auth/", "/verify/", "/invitations/", "/sign/"];
 
-/** True when the URL points into the protected part of the goSign API. */
+/** True when the URL points into the protected part of the Firmisto API. */
 export function requiresAuth(url: string): boolean {
   if (!url.startsWith(`${API_BASE_URL}/`)) {
     return false;

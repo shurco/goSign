@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
-	"github.com/shurco/gosign/pkg/geolocation"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
+	"github.com/shurco/firmisto/pkg/geolocation"
 )
 
 // lookupTimeout keeps request-path lookups fast even when workers are down.

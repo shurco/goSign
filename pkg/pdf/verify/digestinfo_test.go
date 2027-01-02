@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // bareKey signs with RSA like the software that leaves the NULL parameters out of the DigestInfo

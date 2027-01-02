@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // ErrEmailTaken means that a user, maybe an archived one, has the address, see lowerEmail.
@@ -101,7 +101,7 @@ func (q *UserQueries) createUser(ctx context.Context, role models.UserRole, emai
 	defer tx.Rollback(ctx)
 
 	// Serialize sign-ups until commit so only one of them can see an empty table.
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('gosign_first_user'))`); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('firmisto_first_user'))`); err != nil {
 		return nil, fmt.Errorf("failed to lock user creation: %w", err)
 	}
 	var hasUsers bool

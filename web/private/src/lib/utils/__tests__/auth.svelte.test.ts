@@ -24,7 +24,7 @@ const urls = () => sent.map(({ url }) => url);
 const signIn = (user: string) => auth.startSession(tokenOf(user));
 /** Another tab writes the storage, and has its own token in memory. */
 const otherTab = (identity: string | null) =>
-  identity === null ? store.delete("gosign_session") : store.set("gosign_session", identity);
+  identity === null ? store.delete("firmisto_session") : store.set("firmisto_session", identity);
 
 beforeEach(async () => {
   vi.resetModules();
@@ -63,7 +63,7 @@ afterEach(() => {
 it("keeps no token in the storage", () => {
   signIn("ann");
 
-  expect([...store]).toEqual([["gosign_session", "ann home"]]);
+  expect([...store]).toEqual([["firmisto_session", "ann home"]]);
 });
 
 it("renews the session of the cookie before the first request of a new tab", async () => {
@@ -152,7 +152,7 @@ describe("Bob signs in in another tab while requests of Ann are on their way", (
     expect((await first).status).toBe(401);
     expect(sent.filter(({ url }) => url === "/v1/templates")).toHaveLength(1);
     expect(reload).toHaveBeenCalledOnce();
-    expect(store.get("gosign_session")).toBe("bob home");
+    expect(store.get("firmisto_session")).toBe("bob home");
   });
 
   it("does not sign Bob out when the refresh of Ann is refused", async () => {
@@ -163,7 +163,7 @@ describe("Bob signs in in another tab while requests of Ann are on their way", (
     await answer(401);
 
     expect((await first).status).toBe(401);
-    expect(store.get("gosign_session")).toBe("bob home");
+    expect(store.get("firmisto_session")).toBe("bob home");
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -178,7 +178,7 @@ describe("Bob signs in in another tab while requests of Ann are on their way", (
     expect(sent).toHaveLength(1);
     expect(reload).toHaveBeenCalledOnce();
     // The tab is still the one of Ann, so the late event is noticed too.
-    const event = new StorageEvent("storage", { key: "gosign_session", newValue: "bob home" });
+    const event = new StorageEvent("storage", { key: "firmisto_session", newValue: "bob home" });
     expect(auth.sessionChanged(event)).toBe(true);
   });
 });
@@ -253,7 +253,7 @@ describe("switchOrganization", () => {
     await answer(200, switched);
 
     expect(await result).toBe(false);
-    expect(store.get("gosign_session") ?? null).toBe(identity);
+    expect(store.get("firmisto_session") ?? null).toBe(identity);
     expect(reload).not.toHaveBeenCalled();
   });
 });
@@ -301,10 +301,10 @@ describe("sessionChanged", () => {
   });
 
   it.each([
-    ["another user signs in", "gosign_session", "bob home", true],
-    ["the user signs out", "gosign_session", null, true],
-    ["the user switches the organization", "gosign_session", "ann acme", true],
-    ["the session is renewed", "gosign_session", "ann home", false],
+    ["another user signs in", "firmisto_session", "bob home", true],
+    ["the user signs out", "firmisto_session", null, true],
+    ["the user switches the organization", "firmisto_session", "ann acme", true],
+    ["the session is renewed", "firmisto_session", "ann home", false],
     ["something else changes", "locale", "ru", false]
   ])("%s", (_, key, value, want) => {
     expect(auth.sessionChanged(event(key, value))).toBe(want);
@@ -313,7 +313,7 @@ describe("sessionChanged", () => {
 
 // A signer has no account: their page must not lose what they have typed.
 it("sessionChanged ignores a tab that has sent nothing as a user", () => {
-  const event = new StorageEvent("storage", { key: "gosign_session", newValue: "bob home" });
+  const event = new StorageEvent("storage", { key: "firmisto_session", newValue: "bob home" });
 
   expect(auth.sessionChanged(event)).toBe(false);
 });
@@ -339,5 +339,5 @@ it("renews under a lock that the tabs share", async () => {
   await answer(200);
 
   expect((await first).status).toBe(200);
-  expect(request).toHaveBeenCalledExactlyOnceWith("gosign_refresh", expect.any(Function));
+  expect(request).toHaveBeenCalledExactlyOnceWith("firmisto_refresh", expect.any(Function));
 });

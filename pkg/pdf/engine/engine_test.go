@@ -13,8 +13,8 @@ import (
 
 	pdfium_errors "github.com/klippa-app/go-pdfium/errors"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 const instances = 2

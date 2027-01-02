@@ -7,9 +7,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // Find is Document for an id that may be free: the result is nil then.

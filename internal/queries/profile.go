@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // GetProfile returns the user and the organization as the user sees it, pgx.ErrNoRows if the

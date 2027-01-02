@@ -6,7 +6,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/shurco/gosign/internal/jobs"
+	"github.com/shurco/firmisto/internal/jobs"
 )
 
 // runExpiry moves the clock and runs the jobs for the deadlines that are due.

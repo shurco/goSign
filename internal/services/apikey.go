@@ -6,8 +6,8 @@ import (
 	"encoding/base64"
 	"time"
 
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // APIKeyRepository defines interface for API key storage operations
@@ -40,8 +40,8 @@ func (s *APIKeyService) UpdateLastUsed(ctx context.Context, orgID, keyID string)
 	return s.repo.UpdateLastUsed(ctx, orgID, keyID, time.Now())
 }
 
-// keyPrefix tells an API key of goSign from other secrets, also for a scanner of leaked secrets.
-const keyPrefix = "gs_live_"
+// keyPrefix tells an API key of Firmisto from other secrets, also for a scanner of leaked secrets.
+const keyPrefix = "fm_live_"
 
 // GenerateAPIKey generates new random API key: the prefix and 32 bytes in 43 characters of base64
 func GenerateAPIKey() (string, error) {

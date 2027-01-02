@@ -15,9 +15,9 @@ import (
 
 	"software.sslmate.com/src/go-pkcs12"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // Ten first documents at the same time seal with one key.

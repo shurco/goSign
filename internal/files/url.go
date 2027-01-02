@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/secrets"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/secrets"
 )
 
 // URL is the address of a picture of a page, variant is KindPreview or KindThumb. An <img> tag sends

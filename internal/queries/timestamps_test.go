@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // The times that the database writes are the same instants in any zone of its sessions.

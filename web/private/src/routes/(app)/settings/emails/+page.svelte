@@ -131,7 +131,7 @@
       SignerName: "Mira",
       Reason: t("orgPrefs.sample.reason"),
       // As brandValues of internal/mail does it. What is not here counts as empty in an {{if}}.
-      "Branding.CompanyName": brand.name || organization || "goSign",
+      "Branding.CompanyName": brand.name || organization || "Firmisto",
       "Branding.PrimaryColor": brand.color || "#160a06",
       "Branding.TextColor": brand.color ? inkOn(brand.color) : "#ffffff",
       "Branding.EmailFooterText": brand.email_footer ?? ""

@@ -114,7 +114,7 @@
 </script>
 
 <svelte:head>
-  <title>{t("templates.title")} · goSign</title>
+  <title>{t("templates.title")} · Firmisto</title>
 </svelte:head>
 
 <PdfDrop enabled={canCreate} onfile={take} />

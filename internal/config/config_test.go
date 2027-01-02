@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// secretKey is a valid GOSIGN_SECRET_KEY.
+// secretKey is a valid FIRMISTO_SECRET_KEY.
 var secretKey = base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
 
 func TestSplitCommaNonEmpty(t *testing.T) {
@@ -79,7 +79,7 @@ func TestConfig_SecretKeyRequired(t *testing.T) {
 		} {
 			t.Setenv(envPrefix+"SECRET_KEY", value)
 			err := Load()
-			if err == nil || !strings.Contains(err.Error(), "GOSIGN_SECRET_KEY") || !strings.Contains(err.Error(), "openssl rand -base64 32") {
+			if err == nil || !strings.Contains(err.Error(), "FIRMISTO_SECRET_KEY") || !strings.Contains(err.Error(), "openssl rand -base64 32") {
 				t.Errorf("%s key, dev mode %s: %v, want an error that tells how to make a key", name, devMode, err)
 			} else if value != "" && strings.Contains(err.Error(), value) {
 				t.Errorf("%s key: the error has the key in it", name)
@@ -116,8 +116,8 @@ func TestLoad_AppURL(t *testing.T) {
 
 			err := Load()
 			if tt.want == "" {
-				if err == nil || !strings.Contains(err.Error(), "GOSIGN_APP_URL") {
-					t.Fatalf("Load() = %v, want an error that names GOSIGN_APP_URL", err)
+				if err == nil || !strings.Contains(err.Error(), "FIRMISTO_APP_URL") {
+					t.Fatalf("Load() = %v, want an error that names FIRMISTO_APP_URL", err)
 				}
 				return
 			}
@@ -156,8 +156,8 @@ func TestConfig_BadTrustedProxy(t *testing.T) {
 
 			err := Load()
 			if tt.want == nil {
-				if err == nil || !strings.Contains(err.Error(), "GOSIGN_TRUSTED_PROXIES") {
-					t.Fatalf("Load() = %v, want an error that names GOSIGN_TRUSTED_PROXIES", err)
+				if err == nil || !strings.Contains(err.Error(), "FIRMISTO_TRUSTED_PROXIES") {
+					t.Fatalf("Load() = %v, want an error that names FIRMISTO_TRUSTED_PROXIES", err)
 				}
 				return
 			}
@@ -182,8 +182,8 @@ func TestConfig_AllowedPrivateNets(t *testing.T) {
 
 	for _, value := range []string{"10.0.0.0/33", "intranet", "::ffff:10.0.0.0/112", "0.0.0.0/0", "10.0.0.5, ::/0"} {
 		t.Setenv(envPrefix+"ALLOWED_PRIVATE_NETS", value)
-		if err := Load(); err == nil || !strings.Contains(err.Error(), "GOSIGN_ALLOWED_PRIVATE_NETS") {
-			t.Errorf("%q: Load() = %v, want an error that names GOSIGN_ALLOWED_PRIVATE_NETS", value, err)
+		if err := Load(); err == nil || !strings.Contains(err.Error(), "FIRMISTO_ALLOWED_PRIVATE_NETS") {
+			t.Errorf("%q: Load() = %v, want an error that names FIRMISTO_ALLOWED_PRIVATE_NETS", value, err)
 		}
 	}
 

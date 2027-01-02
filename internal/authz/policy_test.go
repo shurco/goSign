@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // The whole table of rights, written out so that a change of the policy is seen here. key is a

@@ -8,11 +8,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/config"
-	filestore "github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/config"
+	filestore "github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var errNotConfigured = webutil.NewError(fiber.StatusServiceUnavailable, webutil.CodeEmailNotConfigured, "Email is not configured. Contact the administrator.")
@@ -23,7 +23,7 @@ type Vars struct {
 	ID string
 	// OrgID is the organization that sends the email. The emails for signing in need none.
 	OrgID string
-	// Data has texts for the variables of the email. Links start with GOSIGN_APP_URL, never with
+	// Data has texts for the variables of the email. Links start with FIRMISTO_APP_URL, never with
 	// an address from a request.
 	Data map[string]any
 	// ReplyTo is the address of the person who has sent the document. The one of the brand goes

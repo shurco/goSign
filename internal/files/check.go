@@ -11,8 +11,8 @@ import (
 
 	"github.com/minio/minio-go/v7"
 
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 // Check writes a small file with a random name, reads it and deletes it. If only the deletion fails,
@@ -36,7 +36,7 @@ func (s *Store) Check(ctx context.Context) (warning string, err error) {
 }
 
 func check(ctx context.Context, storage backend) (warning string, err error) {
-	key, content := "gosign-check-"+rand.Text()+".txt", []byte(rand.Text())
+	key, content := "firmisto-check-"+rand.Text()+".txt", []byte(rand.Text())
 	if err := storage.put(ctx, key, "text/plain", bytes.NewReader(content), int64(len(content))); err != nil {
 		_ = remove(ctx, storage, key) // the answer can be lost after the file was written
 		return "", errors.New("write: " + reason(err))

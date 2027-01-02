@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // Run it: go test -run '^$' -fuzz '^FuzzVerify$' -fuzztime 60s -fuzzminimizetime 10x ./pkg/pdf/verify
@@ -28,7 +28,7 @@ import (
 func fuzzSigner(t testing.TB) *testutil.Cert {
 	t.Helper()
 
-	scalar := sha256.Sum256([]byte("goSign: the key of FuzzVerify"))
+	scalar := sha256.Sum256([]byte("Firmisto: the key of FuzzVerify"))
 	key, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), scalar[:])
 	if err != nil {
 		t.Fatal(err)

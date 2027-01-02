@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // onePage is a file with a Letter page and more in it.

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
 )
 
 const (
@@ -93,7 +93,7 @@ func inviteStand(t *testing.T) (app accessApp, m *mailbox.Mailbox, org string, o
 
 func TestInvite_AcceptExistingUser(t *testing.T) {
 	app, mail, org, owner := inviteStand(t)
-	token := app.invite(t, mail, owner, " User2@GoSign.local ", "viewer")
+	token := app.invite(t, mail, owner, " User2@Firmisto.local ", "viewer")
 
 	preview := app.send(t, auth{}, http.MethodPost, previewPath, tokenBody(token))
 	for key, want := range map[string]any{
@@ -141,7 +141,7 @@ func TestInvite_AcceptByMember(t *testing.T) {
 	}
 	assertAnswer(t, "second use", app.accept(t, issue(t, ""), token), http.StatusNotFound, "invitation_invalid")
 
-	app.assert(t, owner, http.MethodPost, invitePath, inviteBody("USER2@gosign.local", "admin"), http.StatusConflict, "already_member")
+	app.assert(t, owner, http.MethodPost, invitePath, inviteBody("USER2@firmisto.local", "admin"), http.StatusConflict, "already_member")
 }
 
 func TestInvite_SignUpVerifies(t *testing.T) {
@@ -243,7 +243,7 @@ func TestInvite_Reinvite(t *testing.T) {
 			old := app.invite(t, mail, owner, testutil.User2.Email, "admin")
 			before(t, app, org, old, owner)
 
-			token := app.invite(t, mail, owner, "USER2@gosign.local", "viewer")
+			token := app.invite(t, mail, owner, "USER2@firmisto.local", "viewer")
 			assertAnswer(t, "old link", app.accept(t, issue(t, ""), old), http.StatusNotFound, "invitation_invalid")
 			if list := app.send(t, owner, http.MethodGet, invitePath, ""); strings.Count(list.body, testutil.User2.Email) != 1 {
 				t.Errorf("invitations: %s, want one", list.body)

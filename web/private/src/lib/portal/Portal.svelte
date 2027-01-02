@@ -27,7 +27,7 @@
   const data = $derived(portal.data);
   const color = $derived(data?.brand?.color);
   setLetterhead(() => ({ name: data?.brand?.name, logo: portal.logo }));
-  const sender = $derived(data?.sender.name || data?.sender.organization || "goSign");
+  const sender = $derived(data?.sender.name || data?.sender.organization || "Firmisto");
   const ending = $derived.by(() => {
     if (portal.failure) {
       return codeOf(portal.failure) === "not_found" ? ("not_found" as const) : null;
@@ -64,7 +64,7 @@
 </script>
 
 <svelte:head>
-  <title>{data?.title ?? "goSign"}</title>
+  <title>{data?.title ?? "Firmisto"}</title>
   <meta name="robots" content="noindex" />
 </svelte:head>
 

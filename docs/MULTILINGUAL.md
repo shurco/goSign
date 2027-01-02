@@ -10,7 +10,7 @@ The web app and the signing page come in 7 languages: English (en), Russian (ru)
 
 ## The language of a page
 
-The web app takes the language that the user chose in Settings -> Profile and keeps it in the browser (`locale` in localStorage). Before a choice it takes the language of the browser, or English if goSign does not have that one.
+The web app takes the language that the user chose in Settings -> Profile and keeps it in the browser (`locale` in localStorage). Before a choice it takes the language of the browser, or English if Firmisto does not have that one.
 
 The signing page has a choice of its own (`signing_locale`), so a signing link in German does not turn the web app of the same browser German.
 
@@ -56,7 +56,7 @@ To add a language to the emails, copy `en.json` to a file with the code of the l
 | `completed` | Everybody has signed. The signers and the author get it | Yes |
 | `declined` | A signer has declined. Only the author gets it | Yes |
 | `expired` | The deadline has passed. Only the author gets it | Yes |
-| `verify_email`, `password_reset`, `change_email`, `org_invite` | A person signs up, forgets the password, changes the address or is invited to an organization | No, and they always have the built-in frame and the name goSign |
+| `verify_email`, `password_reset`, `change_email`, `org_invite` | A person signs up, forgets the password, changes the address or is invited to an organization | No, and they always have the built-in frame and the name Firmisto |
 | `email_changed` | The address was changed. The notice goes to the old one, without a link | No, like the four above |
 
 The test email of the settings and the SMS about a finished document are always in English.
@@ -65,7 +65,7 @@ The test email of the settings and the SMS about a finished document are always 
 
 1. The text of the organization in the language of the recipient.
 2. The built-in text in this language.
-3. The text of the organization in its own language, if goSign has no emails in the language of the recipient.
+3. The text of the organization in its own language, if Firmisto has no emails in the language of the recipient.
 4. The built-in English text.
 
 If the language of the recipient is not known, the language of the organization takes its place. Emails about a document have the language of the document: `locale` in `POST /v1/documents`, or else the language of the organization. The web app does not send `locale`. `en-US` counts as `en`. The frame has the language of the text.
@@ -85,12 +85,12 @@ The text of an email is HTML between `{{define "content"}}` and `{{end}}`. The f
 ```
 
 - Variables: `.RecipientName`, `.DocumentName`, `.SigningLink`, `.ExpiresAt`, `.SenderName`, `.CustomMessage`, `.SignerName`, `.Reason`. A variable without a value is an empty text. In `completed`, `.SigningLink` opens the page where the signer downloads the document. The emails to the author have no link. `.SignerName` and `.Reason` have a value only in `declined`.
-- Brand of the organization: `.Branding.CompanyName`, `.Branding.PrimaryColor`, `.Branding.TextColor`, `.Branding.LogoURL`, `.Branding.LogoWidth`, `.Branding.EmailFooterText`. The logo is inside the email, `.Branding.LogoURL` points to it. goSign adds the line "Signed via goSign" below every email of an organization, whatever the frame is.
+- Brand of the organization: `.Branding.CompanyName`, `.Branding.PrimaryColor`, `.Branding.TextColor`, `.Branding.LogoURL`, `.Branding.LogoWidth`, `.Branding.EmailFooterText`. The logo is inside the email, `.Branding.LogoURL` points to it. Firmisto adds the line "Signed via Firmisto" below every email of an organization, whatever the frame is.
 - Conditions: `{{if}}`, `{{else if}}` and `{{else}}` with `and`, `or`, `not`, `eq` and `ne`. Loops, own variables and other functions are refused.
 - A template and the finished email can have up to 256 KB each, a subject 255 characters.
 - A template can have up to 20,000 `<`, up to 1,000 `\` and backticks together (also when written as `&#92;` or `&#96;`), and up to 32 KB without a `<`. Reading more than that would keep the server busy for seconds. Images belong on a web server, because an image inside the HTML (`data:`) soon reaches the last limit.
 
-goSign checks a text before it is saved and answers `email_template_invalid` with the line of the mistake. If a saved text does not work when an email is sent, or an `invitation` or a `reminder` comes out without the signing link, the built-in one goes out and the reason is in the log.
+Firmisto checks a text before it is saved and answers `email_template_invalid` with the line of the mistake. If a saved text does not work when an email is sent, or an `invitation` or a `reminder` comes out without the signing link, the built-in one goes out and the reason is in the log.
 
 ## API Endpoints
 

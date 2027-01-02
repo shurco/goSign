@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
 )
 
 const invitationSubject = "You have been invited to sign a document"

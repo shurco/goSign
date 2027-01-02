@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // confirm goes through the provider as a signed in person and returns the confirmation.

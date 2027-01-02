@@ -7,12 +7,12 @@ import (
 	"os"
 	"slices"
 
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/form"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/preview"
-	"github.com/shurco/gosign/pkg/pdf/verify"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/form"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/preview"
+	"github.com/shurco/firmisto/pkg/pdf/verify"
 )
 
 const (

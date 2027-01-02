@@ -14,11 +14,11 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 func signingKey() []byte {
@@ -37,7 +37,7 @@ const accessTokenTTL = 15 * time.Minute
 const RefreshTokenTTL = 7 * 24 * time.Hour
 
 // RefreshCookie is the cookie that keeps the refresh token in the browser, see internal/session.
-const RefreshCookie = "gosign_refresh"
+const RefreshCookie = "firmisto_refresh"
 
 // Claims are the claims of an access or a refresh token: the subject is the user.
 type Claims struct {

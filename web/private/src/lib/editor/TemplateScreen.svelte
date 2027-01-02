@@ -38,7 +38,7 @@
 </script>
 
 <svelte:head>
-  <title>{template?.name ?? t("templates.title")} · goSign</title>
+  <title>{template?.name ?? t("templates.title")} · Firmisto</title>
 </svelte:head>
 
 {#if currentUser.profile && !allowed}

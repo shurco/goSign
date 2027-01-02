@@ -1,4 +1,4 @@
-// Package web serves the web app of goSign, built into the binary, and sets the headers of its pages.
+// Package web serves the web app of Firmisto, built into the binary, and sets the headers of its pages.
 package web
 
 import (
@@ -9,7 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // The build of web/private, copied here before `go build`. Without it only .gitkeep is embedded.
@@ -29,7 +29,7 @@ const (
 	immutableDir = "_app/immutable/"
 )
 
-const noBuildPage = `<!doctype html><meta charset="utf-8"><title>goSign</title>
+const noBuildPage = `<!doctype html><meta charset="utf-8"><title>Firmisto</title>
 <p>This server was built without the web app. Run <code>bun run build</code> in <code>web/private</code>,
 copy <code>web/private/dist</code> to <code>internal/web/dist</code> and build the server again.
 For development use <code>bun run dev</code>.</p>

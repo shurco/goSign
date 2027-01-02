@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const addSigningKey = `INSERT INTO signing_key (organization_id, kind, cert_der, private_key, fingerprint, not_before, not_after, active)

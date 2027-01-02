@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // brandPage is the brand in the answer of GET /v1/sign/:token.
@@ -56,7 +56,7 @@ func TestSignPage_BrandOfOwnerOrg(t *testing.T) {
 	if first.Name != "Home" || first.Color != "#ffc93d" || first.TextColor != "#000000" || first.Logo != "/v1/sign/"+mine+"/logo" {
 		t.Errorf("brand = %+v", first)
 	}
-	// Without a brand it is the name of the organization and the colours of goSign.
+	// Without a brand it is the name of the organization and the colours of Firmisto.
 	if second.Name == "" || second.Name == "Home" || second.Color != "" || second.TextColor != "" || second.Logo != "/v1/sign/"+theirs+"/logo" {
 		t.Errorf("brand of the other organization = %+v", second)
 	}

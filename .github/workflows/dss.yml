@@ -39,7 +39,7 @@ jobs:
 
       - name: Keep the image of DSS
         if: steps.image.outputs.cache-hit != 'true'
-        run: docker save -o /tmp/dss-image.tar gosign-dss
+        run: docker save -o /tmp/dss-image.tar firmisto-dss
 
   fuzz:
     name: Fuzz (PDF)

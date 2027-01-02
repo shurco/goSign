@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/internal/signing"
 )
 
 const (

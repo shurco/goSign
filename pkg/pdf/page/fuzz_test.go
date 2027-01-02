@@ -6,11 +6,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // Run one of them: go test -run '^$' -fuzz '^FuzzInspect$' -fuzztime 60s -fuzzminimizetime 10x ./pkg/pdf/page

@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/firmisto/internal/docform"
 )
 
 // States of a batch as it is stored. A running batch without a ready row has sent all it can.

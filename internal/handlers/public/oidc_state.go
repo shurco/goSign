@@ -12,11 +12,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 	goredis "github.com/redis/go-redis/v9"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/oidc"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/storage/redis"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/oidc"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const (
@@ -29,7 +29,7 @@ const (
 
 	// oidcCookie binds a way through the provider to the browser that has started it. It is Lax: the
 	// way back comes from the site of the provider.
-	oidcCookie = "gosign_oidc"
+	oidcCookie = "firmisto_oidc"
 )
 
 var errConfirmExpired = webutil.NewError(fiber.StatusBadRequest, webutil.CodeOIDCConfirmExpired, "Confirm again through the sign-in provider")

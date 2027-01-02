@@ -19,12 +19,12 @@ import (
 	"github.com/digitorus/pdfsign/revocation"
 	"golang.org/x/crypto/ocsp"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
-	"github.com/shurco/gosign/pkg/pdf/verify"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/verify"
 )
 
 // checkedFile is the answer of POST /v1/verify/pdf.
@@ -265,7 +265,7 @@ func TestVerifyAPI_PublicNoNames(t *testing.T) {
 	if found := keys(got.Data); !slices.Equal(found, want) {
 		t.Errorf("fields = %v, want %v", found, want)
 	}
-	for _, private := range []string{"Contract", "Signer ann", "@gosign.local", "Acme", "Answer of", "Paris", "192.0.2.7"} {
+	for _, private := range []string{"Contract", "Signer ann", "@firmisto.local", "Acme", "Answer of", "Paris", "192.0.2.7"} {
 		if strings.Contains(got.body, private) {
 			t.Errorf("the answer has %q: %s", private, got.body)
 		}

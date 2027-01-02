@@ -12,7 +12,7 @@ import (
 	pdfsign "github.com/digitorus/pdfsign/verify"
 	"golang.org/x/crypto/ocsp"
 
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 const (

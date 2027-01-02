@@ -166,7 +166,7 @@
 </script>
 
 <svelte:head>
-  <title>{organization?.name ?? t("teams.title")} · goSign</title>
+  <title>{organization?.name ?? t("teams.title")} · Firmisto</title>
 </svelte:head>
 
 <div class="ui">

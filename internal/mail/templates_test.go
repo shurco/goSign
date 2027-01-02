@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/shurco/gosign/internal/brand"
+	"github.com/shurco/firmisto/internal/brand"
 )
 
 func TestTemplates_AllLocales(t *testing.T) {

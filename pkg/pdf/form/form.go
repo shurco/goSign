@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/shurco/gosign/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
 )
 
 // Types of fields. They are the words of internal/docform.

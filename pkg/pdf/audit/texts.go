@@ -38,7 +38,7 @@ const (
 	textVerify      = "Check it here"
 
 	// Community keeps this line, there is no setting for it.
-	textVia = "Signed via goSign"
+	textVia = "Signed via Firmisto"
 )
 
 var eventTexts = map[string]string{

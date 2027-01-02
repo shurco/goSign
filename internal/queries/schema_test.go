@@ -7,8 +7,8 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/migrations"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/migrations"
 )
 
 // CheckSchema compares the migrations of the database with those built into the program.
@@ -38,11 +38,11 @@ func TestCheckSchema_OldAndNew(t *testing.T) {
 		}
 	}
 
-	check("empty database", "run `gosign migrate`")
+	check("empty database", "run `firmisto migrate`")
 	if _, err := provider.UpTo(t.Context(), sources[len(sources)-2].Version); err != nil {
 		t.Fatal(err)
 	}
-	check("one migration behind", "run `gosign migrate`")
+	check("one migration behind", "run `firmisto migrate`")
 	if _, err := provider.Up(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -51,5 +51,5 @@ func TestCheckSchema_OldAndNew(t *testing.T) {
 		`INSERT INTO migrate_db_version (version_id, is_applied) VALUES (99999999999999, true)`); err != nil {
 		t.Fatal(err)
 	}
-	check("made by a newer goSign", "newer goSign")
+	check("made by a newer Firmisto", "newer Firmisto")
 }

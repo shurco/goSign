@@ -15,8 +15,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"software.sslmate.com/src/go-pkcs12"
 
-	"github.com/shurco/gosign/pkg/pdf/sign"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/pkg/pdf/sign"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const (

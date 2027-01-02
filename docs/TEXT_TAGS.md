@@ -1,6 +1,6 @@
 # Text tags
 
-Write a tag in a document where a field should stand, save the document as PDF and upload it. goSign makes the field and takes the tag out of the page.
+Write a tag in a document where a field should stand, save the document as PDF and upload it. Firmisto makes the field and takes the tag out of the page.
 
 ```
 {{signature signer=Client}}
@@ -53,7 +53,7 @@ In a document made with `POST /v1/documents`, the signers are those of the reque
 
 ## When a tag is wrong
 
-A tag that goSign cannot read stays in the text. The upload screens and `/v1/templates/{id}/pages`, `/v1/templates/{id}/from-file` and `/v1/templates/from-file` import the rest and answer with `import.problems`. `POST /v1/documents` and `POST /v1/templates` refuse the request with 422 `tags_invalid` and store nothing. The problems are in `data.problems`.
+A tag that Firmisto cannot read stays in the text. The upload screens and `/v1/templates/{id}/pages`, `/v1/templates/{id}/from-file` and `/v1/templates/from-file` import the rest and answer with `import.problems`. `POST /v1/documents` and `POST /v1/templates` refuse the request with 422 `tags_invalid` and store nothing. The problems are in `data.problems`.
 
 Each problem has `code`, `page` (from 1, over all files of the request), `page_id` if the page was stored, `text` with the tag, and its place as `x`, `y`, `w`, `h` in parts 0..1 of the page. One answer lists at most 100.
 
@@ -75,11 +75,11 @@ Any `{{` in a document counts. If your files have double braces that are not tag
 
 ## Covered tags
 
-goSign removes a tag from the file when the editor wrote it as a separate piece of text. Put it in a paragraph or a table cell of its own to get that. A tag that shares a piece of text with other words is painted over with white, and the answer has the warning `tags_covered`. The same happens when removing the text would change how the rest of the page looks.
+Firmisto removes a tag from the file when the editor wrote it as a separate piece of text. Put it in a paragraph or a table cell of its own to get that. A tag that shares a piece of text with other words is painted over with white, and the answer has the warning `tags_covered`. The same happens when removing the text would change how the rest of the page looks.
 
-Removing a tag means writing its page anew. goSign paints over instead on a page larger than about 2,000 × 2,000 points, on the pages of a long document that it reaches after 20 seconds, and once the tagged pages of a file have more than 200,000 objects and characters of tags together.
+Removing a tag means writing its page anew. Firmisto paints over instead on a page larger than about 2,000 × 2,000 points, on the pages of a long document that it reaches after 20 seconds, and once the tagged pages of a file have more than 200,000 objects and characters of tags together.
 
-goSign cannot rewrite the text of a PDF made by the PDF library of macOS (Quartz, used for example by Print, then Save as PDF) without damaging the page. All tags of such a file are covered.
+Firmisto cannot rewrite the text of a PDF made by the PDF library of macOS (Quartz, used for example by Print, then Save as PDF) without damaging the page. All tags of such a file are covered.
 
 A covered tag does not show on the page, but its text can still be selected and read from the PDF, also after signing. Do not put anything private in a tag.
 

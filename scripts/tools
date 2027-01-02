@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Tools install/update script for goSign project
+# Tools install/update script for Firmisto project
 # Usage: ./scripts/tools
 
 set -euo pipefail

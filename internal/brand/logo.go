@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"image"
 
-	"github.com/shurco/gosign/pkg/pdf/picture"
+	"github.com/shurco/firmisto/pkg/pdf/picture"
 )
 
 const (
