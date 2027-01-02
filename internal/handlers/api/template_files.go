@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -66,9 +65,7 @@ func (h *TemplateHandler) AttachFileToTemplate(c fiber.Ctx) error {
 // @Produce json
 // @Param file formData file true "PDF file, at most 50 MB"
 // @Param name formData string true "Name of the template"
-// @Param description formData string false "Description"
 // @Param category formData string false "Category"
-// @Param settings formData string false "Settings as JSON"
 // @Success 201 {object} answeredTemplate "with warnings: links_removed, fonts_not_embedded, fields_not_imported, tags_covered; import counts the fields and lists the wrong tags"
 // @Failure 400 {object} map[string]any
 // @Failure 422 {object} map[string]any
@@ -177,17 +174,15 @@ func importFailure(c fiber.Ctx, err error) error {
 
 // newTemplate is what the form says about a new template.
 type newTemplate struct {
-	Name        string `validate:"required,max=255"`
-	Description string
-	Category    string `validate:"max=100"`
+	Name     string `validate:"required,max=255"`
+	Category string `validate:"max=100"`
 }
 
 // templateFromForm is the new template of the form, without its pages.
 func templateFromForm(c fiber.Ctx) (*models.Template, error) {
-	form := newTemplate{Name: c.FormValue("name"), Description: c.FormValue("description"), Category: c.FormValue("category")}
-	settings := c.FormValue("settings")
+	form := newTemplate{Name: c.FormValue("name"), Category: c.FormValue("category")}
 	// The middleware does not look into forms.
-	for _, text := range []string{form.Name, form.Description, form.Category, settings} {
+	for _, text := range []string{form.Name, form.Category} {
 		if !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
 			return nil, fiber.NewError(fiber.StatusBadRequest, "The form has a zero byte or broken UTF-8")
 		}
@@ -198,15 +193,7 @@ func templateFromForm(c fiber.Ctx) (*models.Template, error) {
 
 	now := time.Now()
 	template := &models.Template{
-		ID: uuid.NewV4().String(), Slug: uuid.NewV4().String(), Source: "pdf",
-		Name: form.Name, Description: form.Description, Category: form.Category,
-		Settings: &models.TemplateSettings{}, CreatedAt: now, UpdatedAt: now,
-	}
-	if settings != "" {
-		template.Settings.ExpirationDays = 30
-		if err := json.Unmarshal([]byte(settings), template.Settings); err != nil {
-			return nil, fiber.NewError(fiber.StatusBadRequest, "The settings are not JSON")
-		}
+		ID: uuid.NewV4().String(), Name: form.Name, Category: form.Category, CreatedAt: now, UpdatedAt: now,
 	}
 	return template, nil
 }

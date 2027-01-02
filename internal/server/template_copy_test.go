@@ -59,7 +59,7 @@ func (a accessApp) templateRow(t *testing.T, id string) string {
 
 	var row string
 	err := a.pool.QueryRow(t.Context(), `
-		SELECT (to_jsonb(t) - ARRAY['id', 'slug', 'name', 'created_at', 'updated_at'])::text
+		SELECT (to_jsonb(t) - ARRAY['id', 'name', 'created_at', 'updated_at'])::text
 		FROM template t WHERE id = $1
 	`, id).Scan(&row)
 	if err != nil {
@@ -75,9 +75,7 @@ func TestCloneTemplate_SharedPages(t *testing.T) {
 	admin := as(t, testutil.AdminUser, "")
 	// Everything that a template can have.
 	app.exec(t, `
-		UPDATE template SET folder_id = $2, category = 'legal', tags = '{rent,home}', settings = '{"expiration_days": 7}',
-			default_locale = 'de', translations = '{"de": {"name": "Miete"}}', field_conditions = '{"a": 1}'
-		WHERE id = $1
+		UPDATE template SET folder_id = $2, category = 'legal' WHERE id = $1
 	`, fixtureTemplate, fixtureFolder)
 	app.assert(t, admin, http.MethodPost, "/v1/templates/favorites", `{"template_id":"`+fixtureTemplate+`"}`, http.StatusCreated, "")
 	original := app.template(t, admin, fixtureTemplate)
@@ -85,8 +83,8 @@ func TestCloneTemplate_SharedPages(t *testing.T) {
 
 	copied := app.copyTemplate(t, admin, fixtureTemplate)
 
-	if copied.ID == original.ID || copied.Slug == original.Slug || copied.Name != "Copy" {
-		t.Errorf("copy = %s %s %q, want a new id, slug and name", copied.ID, copied.Slug, copied.Name)
+	if copied.ID == original.ID || copied.Name != "Copy" {
+		t.Errorf("copy = %s %q, want a new id and name", copied.ID, copied.Name)
 	}
 	if len(copied.Documents) != 3 || !reflect.DeepEqual(copied.Content.Pages, original.Content.Pages) || !reflect.DeepEqual(copied.Content.Roles, original.Content.Roles) {
 		t.Fatalf("copy = %+v, want the same 3 pages with previews and the same signers", copied)

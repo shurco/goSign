@@ -19,7 +19,7 @@ func TestPatchGlobalSetting_Concurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range changes {
 		wg.Go(func() {
-			if _, err := q.PatchGlobalSetting(t.Context(), "new", map[string]any{fmt.Sprint(i): i}, "test"); err != nil {
+			if _, err := q.PatchGlobalSetting(t.Context(), "new", map[string]any{fmt.Sprint(i): i}); err != nil {
 				t.Errorf("patch %d: %v", i, err)
 			}
 		})
@@ -38,7 +38,7 @@ func TestPatchGlobalSettingIf(t *testing.T) {
 	patch := map[string]any{"smtp_host": "new"}
 	refused := errors.New("refused")
 
-	_, err := q.PatchGlobalSettingIf(t.Context(), "missing", patch, "test", func(saved map[string]any, hasSecret bool) error {
+	_, err := q.PatchGlobalSettingIf(t.Context(), "missing", patch, func(saved map[string]any, hasSecret bool) error {
 		if len(saved) != 0 || hasSecret {
 			t.Errorf("no setting: saved = %v, secret %t", saved, hasSecret)
 		}
@@ -52,7 +52,7 @@ func TestPatchGlobalSettingIf(t *testing.T) {
 	}
 
 	for name, secret := range map[string]string{"readable": "", "not readable": "enc:v1:unreadable"} {
-		if _, err := q.PatchGlobalSetting(t.Context(), "smtp", map[string]any{"smtp_host": "old", "smtp_pass": "p"}, "email"); err != nil {
+		if _, err := q.PatchGlobalSetting(t.Context(), "smtp", map[string]any{"smtp_host": "old", "smtp_pass": "p"}); err != nil {
 			t.Fatalf("save: %v", err)
 		}
 		if secret != "" {
@@ -60,7 +60,7 @@ func TestPatchGlobalSettingIf(t *testing.T) {
 				t.Fatalf("damage the secret: %v", err)
 			}
 		}
-		value, err := q.PatchGlobalSettingIf(t.Context(), "smtp", patch, "email", func(saved map[string]any, hasSecret bool) error {
+		value, err := q.PatchGlobalSettingIf(t.Context(), "smtp", patch, func(saved map[string]any, hasSecret bool) error {
 			if saved["smtp_host"] != "old" || !hasSecret || saved["smtp_pass"] == secret {
 				t.Errorf("%s: saved host %v, secret %t", name, saved["smtp_host"], hasSecret)
 			}

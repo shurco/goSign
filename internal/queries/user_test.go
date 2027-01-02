@@ -53,9 +53,9 @@ func createTestUser(t *testing.T, q *UserQueries, email string) *UserRecord {
 func assertAccess(t *testing.T, user *UserRecord, role models.UserRole, verified bool) {
 	t.Helper()
 
-	if user.Role != int(role) || user.EmailVerified != verified || (user.EmailVerifiedAt != nil) != verified {
-		t.Errorf("%s: role=%d verified=%t verifiedAt=%v, want role=%d verified=%t",
-			user.Email, user.Role, user.EmailVerified, user.EmailVerifiedAt, role, verified)
+	if user.Role != int(role) || user.EmailVerified != verified {
+		t.Errorf("%s: role=%d verified=%t, want role=%d verified=%t",
+			user.Email, user.Role, user.EmailVerified, role, verified)
 	}
 }
 

@@ -34,7 +34,6 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*Stor
 		SELECT
 			"template"."id",
 			"template"."organization_id",
-			"template"."slug",
 			"template"."name",
 			"template"."folder_id",
 			"template"."content",
@@ -48,7 +47,6 @@ func (q *TemplateQueries) Template(ctx context.Context, orgID, id string) (*Stor
 	err := q.QueryRow(ctx, query, id, orgID).Scan(
 		&template.ID,
 		&template.OrganizationID,
-		&template.Slug,
 		&template.Name,
 		&folderID,
 		&stored.Content,
@@ -100,10 +98,8 @@ func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Q
 	template.OrganizationID = orgID
 	query := `
 		INSERT INTO "template" (
-			"id", "slug", "name", "source", "folder_id", "organization_id", "content",
-			"category", "tags", "is_favorite", "preview_image_id", "settings",
-			"created_at", "updated_at"
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			"id", "name", "folder_id", "organization_id", "content", "category", "created_at", "updated_at"
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT ("id") DO NOTHING
 	`
 
@@ -117,17 +113,11 @@ func (q *TemplateQueries) InsertTemplate(ctx context.Context, orgID string, db Q
 
 	_, err := db.Exec(ctx, query,
 		template.ID,
-		template.Slug,
 		template.Name,
-		template.Source,
 		folderID,
 		template.OrganizationID,
 		content,
 		template.Category,
-		template.Tags,
-		template.IsFavorite,
-		template.PreviewImageID,
-		template.Settings,
 		template.CreatedAt,
 		template.UpdatedAt,
 	)

@@ -35,7 +35,7 @@ func CheckSecretKey(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO setting (key, value, category) VALUES ($1, jsonb_build_object('value', $2::text), 'system')
+		INSERT INTO setting (key, value) VALUES ($1, jsonb_build_object('value', $2::text))
 		ON CONFLICT (key) DO NOTHING
 	`, secretKeyCheck, check); err != nil {
 		return fmt.Errorf("queries: store the check of the secret key: %w", err)

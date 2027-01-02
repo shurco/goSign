@@ -1,6 +1,6 @@
 # Conditional Fields
 
-**Last Updated**: 2026-12-31
+**Last Updated**: 2027-01-02
 
 ## Overview
 
@@ -42,20 +42,18 @@ The page of the signer applies the rules while the signer types. The server appl
 
 ## Examples
 
+In the form of a template or a document, each field keeps its rules in `rules`. `match` is `all` (AND) or `any` (OR).
+
 ### Simple Show/Hide
-Show "Company Name" field only when "Account Type" equals "Business":
+Show "Company Name" only when "Account Type" equals "Business":
 
 ```json
 {
-  "field_id": "company_name",
-  "condition_groups": [{
-    "logic": "AND",
-    "conditions": [{
-      "field_id": "account_type",
-      "operator": "equals",
-      "value": "Business"
-    }],
-    "action": "show"
+  "id": "company_name",
+  "rules": [{
+    "action": "show",
+    "match": "all",
+    "when": [{ "field_id": "account_type", "op": "equals", "value": "Business" }]
   }]
 }
 ```
@@ -65,22 +63,14 @@ Require "Tax ID" when account type is "Business" AND country is "US":
 
 ```json
 {
-  "field_id": "tax_id",
-  "condition_groups": [{
-    "logic": "AND",
-    "conditions": [
-      {
-        "field_id": "account_type",
-        "operator": "equals",
-        "value": "Business"
-      },
-      {
-        "field_id": "country",
-        "operator": "equals",
-        "value": "US"
-      }
-    ],
-    "action": "require"
+  "id": "tax_id",
+  "rules": [{
+    "action": "require",
+    "match": "all",
+    "when": [
+      { "field_id": "account_type", "op": "equals", "value": "Business" },
+      { "field_id": "country", "op": "equals", "value": "US" }
+    ]
   }]
 }
 ```
@@ -90,22 +80,14 @@ Show "Discount Code" when total is greater than 1000 OR user type is "Premium":
 
 ```json
 {
-  "field_id": "discount_code",
-  "condition_groups": [{
-    "logic": "OR",
-    "conditions": [
-      {
-        "field_id": "total",
-        "operator": "greater_than",
-        "value": 1000
-      },
-      {
-        "field_id": "user_type",
-        "operator": "equals",
-        "value": "Premium"
-      }
-    ],
-    "action": "show"
+  "id": "discount_code",
+  "rules": [{
+    "action": "show",
+    "match": "any",
+    "when": [
+      { "field_id": "total", "op": "greater_than", "value": 1000 },
+      { "field_id": "user_type", "op": "equals", "value": "Premium" }
+    ]
   }]
 }
 ```
@@ -116,26 +98,6 @@ Show "Discount Code" when total is greater than 1000 OR user type is "Premium":
 2. In the conditions, add a rule. Choose the action and whether all or any of its conditions must hold.
 3. For each condition, choose a field, a comparison and a value. The editor offers only the comparisons that fit the type of the field. It does not offer a field that would make a circle or that is answered by a later signer.
 4. "Try it" lets you make up answers and see what the signer would see. Nothing is saved.
-
-## Validation
-
-The system validates:
-- Referenced fields exist
-- No circular dependencies
-- Operators are valid for field types
-- Conditions are logically sound
-
-## API
-
-### Validate Conditions
-```bash
-POST /v1/templates/:id/conditions/validate
-Content-Type: application/json
-
-{
-  "fields": [...]
-}
-```
 
 ## Best Practices
 

@@ -63,8 +63,8 @@ func newDesk(t *testing.T, roles ...string) *desk {
 		fields = append(fields, fmt.Sprintf(`{"id":"field-%s","type":"text","name":"Name","role_id":%q,"places":[{"page_id":%q,"w":0.1,"h":0.1}]}`, role, role, d.page))
 	}
 	d.template = d.text(`
-		INSERT INTO template (slug, name, source, organization_id, content)
-		VALUES ('contract', 'Contract', 'web', $1, $2) RETURNING id::text
+		INSERT INTO template (name, organization_id, content)
+		VALUES ('Contract', $1, $2) RETURNING id::text
 	`, user1.OrgID, fmt.Sprintf(`{"version":1,"roles":[%s],"pages":[{"id":%q,"file_id":%q,"name":"First page"}],"fields":[%s]}`,
 		strings.Join(signers, ","), d.page, d.page, strings.Join(fields, ",")))
 	return d
@@ -101,7 +101,7 @@ func (d *desk) useMail(port int) {
 	_, err := queries.NewSettingQueries(d.pool).PatchGlobalSetting(d.t.Context(), "smtp", map[string]any{
 		"provider": "smtp", "smtp_host": "127.0.0.1", "smtp_port": strconv.Itoa(port),
 		"smtp_tls": "none", "smtp_auth": "none", "from_email": "from@example.com",
-	}, "email")
+	})
 	if err != nil {
 		d.t.Fatal(err)
 	}
