@@ -40,6 +40,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/firmisto
           tags: type=semver,pattern={{version}}
+          # GitHub reports the license without "-only", and its label would replace that of the Dockerfile.
+          labels: org.opencontainers.image.licenses=AGPL-3.0-only
       - run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
         id: build
       - uses: docker/build-push-action@v7

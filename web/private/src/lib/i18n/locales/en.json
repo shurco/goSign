@@ -2104,5 +2104,8 @@
       "openText": "Anybody who reaches the server can make an account. It needs working mail: the address is confirmed by a link.",
       "closedText": "A new person needs an invitation. Every user can invite people to their own organization."
     }
+  },
+  "source": {
+    "link": "Source code"
   }
 }

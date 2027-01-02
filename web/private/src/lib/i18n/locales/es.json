@@ -2137,5 +2137,8 @@
       "openText": "Quien llegue al servidor puede crear una cuenta. Hace falta que el correo funcione: la dirección se confirma con un enlace.",
       "closedText": "Una persona nueva necesita una invitación. Cada usuario puede invitar a su propia organización."
     }
+  },
+  "source": {
+    "link": "Código fuente"
   }
 }

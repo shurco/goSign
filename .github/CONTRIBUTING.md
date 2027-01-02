@@ -27,7 +27,7 @@ A feature or a fix needs unit tests.
 
 These rules apply to everyone who changes the repository, and to code written with AI tools.
 
-- Write the code yourself, or take it from a project with a license compatible with GPL-3.0, such as MIT, BSD, ISC or Apache-2.0. Name the source and keep its copyright notice. If you copy the code into the repository, add it to [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+- Write the code yourself, or take it from a project with a license compatible with AGPL-3.0, such as MIT, BSD, ISC or Apache-2.0. Name the source and keep its copyright notice. If you copy the code into the repository, add it to [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 - Do not bring in code from DocuSeal or UniDoc products, and do not translate or rewrite their code for Firmisto. Those projects have their own license terms.
 - Do not use decompiled code from any program.
 - Add a font or an image only if its license allows distribution. Put the source and the license into `THIRD_PARTY_NOTICES.md` in the same commit.

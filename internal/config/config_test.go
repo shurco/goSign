@@ -231,3 +231,34 @@ func TestLoadRespectsExplicitCORSOrigins(t *testing.T) {
 		t.Errorf("CORSAllowedOrigins = %v, want %v", Data().CORSAllowedOrigins, want)
 	}
 }
+
+func TestLoad_SourceURL(t *testing.T) {
+	tests := []struct {
+		name, value string
+		want        string // empty: Load must fail and name the variable
+	}{
+		{"default", "", "https://github.com/shurco/firmisto"},
+		{"a changed version", "https://git.example.com/me/firmisto", "https://git.example.com/me/firmisto"},
+		{"not a web address", "javascript:alert(1)", ""},
+		{"without a scheme", "git.example.com/me", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+			t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+			t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+			t.Setenv(envPrefix+"SOURCE_URL", tt.value)
+
+			err := Load()
+			if tt.want == "" {
+				if err == nil || !strings.Contains(err.Error(), "FIRMISTO_SOURCE_URL") {
+					t.Fatalf("Load() = %v, want an error that names FIRMISTO_SOURCE_URL", err)
+				}
+				return
+			}
+			if err != nil || Data().SourceURL != tt.want {
+				t.Errorf("SourceURL = %q, %v, want %q", Data().SourceURL, err, tt.want)
+			}
+		})
+	}
+}

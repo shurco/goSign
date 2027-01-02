@@ -27,6 +27,9 @@ import (
 	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
+// Version is the version of this build. main sets it; a test has "dev".
+var Version = "dev"
+
 // deps is what the app needs from outside. Run fills it from the environment,
 // tests from a test database.
 type deps struct {
@@ -122,7 +125,8 @@ func newApp(d deps) *fiber.App {
 
 	routes.APIRoutes(app, apiHandlers)
 	// The web app takes every GET that no route above has taken, except under /v1.
-	app.Use(web.Handler(web.Dist(), embedHandler.FrameAncestors))
+	source := web.Source{URL: d.cfg.SourceURL, Version: Version}
+	app.Use(web.Handler(web.Dist(), source, embedHandler.FrameAncestors))
 	routes.NotFoundRoute(app)
 
 	return app

@@ -2104,5 +2104,8 @@
       "openText": "Wer den Server erreicht, kann ein Konto anlegen. Dafür muss E-Mail funktionieren: Die Adresse wird per Link bestätigt.",
       "closedText": "Neue Personen brauchen eine Einladung. Jeder Benutzer kann in seine eigene Organisation einladen."
     }
+  },
+  "source": {
+    "link": "Quellcode"
   }
 }

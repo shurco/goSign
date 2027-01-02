@@ -34,6 +34,7 @@ func main() {
 	case "version", "-v", "--version":
 		fmt.Printf("firmisto %s (%s) from %s\n", version, gitCommit, buildDate)
 	case "server":
+		server.Version = version
 		serve(server.Run)
 	case "worker":
 		serve(worker.Run)
