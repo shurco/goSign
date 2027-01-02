@@ -95,7 +95,7 @@ func (h *SettingsHandler) UpdateEmail(c fiber.Ctx) error {
 
 	patch := req.patch()
 	// Save to database
-	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "smtp", patch, "email", func(saved map[string]any, hasPassword bool) error {
+	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "smtp", patch, func(saved map[string]any, hasPassword bool) error {
 		return checkEmailPatch(saved, patch, hasPassword)
 	})
 	if _, refused := errors.AsType[*fiber.Error](err); refused {

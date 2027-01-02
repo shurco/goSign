@@ -189,7 +189,7 @@ func TestRun_Registered(t *testing.T) {
 
 // A database without the table stops the worker at the start.
 func TestRun_NoTable(t *testing.T) {
-	pool := testutil.NewTestDBAt(t, 20261225000001)
+	pool := testutil.NewEmptyTestDB(t)
 	if err := Run(t.Context(), pool); err == nil {
 		t.Error("Run without the table job: no error")
 	}

@@ -128,7 +128,7 @@ func (h *SettingsHandler) UpdateOIDC(c fiber.Ctx) error {
 	if req.ClientSecret != "" {
 		patch["client_secret"] = req.ClientSecret
 	}
-	_, err = h.settingQueries.PatchGlobalSettingIf(c.Context(), oidc.SettingKey, patch, oidc.SettingKey, func(saved map[string]any, hasSecret bool) error {
+	_, err = h.settingQueries.PatchGlobalSettingIf(c.Context(), oidc.SettingKey, patch, func(saved map[string]any, hasSecret bool) error {
 		// The saved secret goes to the token endpoint of the provider: a new address must not get it.
 		if hasSecret && req.ClientSecret == "" && req.Issuer != "" && req.Issuer != utils.GetStringFromMap(saved, "issuer", "") {
 			return errOIDCSecret

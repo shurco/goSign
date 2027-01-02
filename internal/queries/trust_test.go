@@ -5,6 +5,8 @@ import (
 	"crypto/x509"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/shurco/firmisto/internal/models"
 	"github.com/shurco/firmisto/internal/testutil"
 )
@@ -60,28 +62,9 @@ func TestTrust_Roots(t *testing.T) {
 	}
 }
 
-func TestTrust_Migration(t *testing.T) {
-	const (
-		trustDER   = 20261230000006
-		beforeDER  = 20261230000005
-		addOld     = `INSERT INTO trust_list (list, name, aki, ski) VALUES ('tl12', 'Old', 'A', 'B')`
-		countLists = `SELECT count(*)::text FROM trust_list`
-	)
-	pool := testutil.NewTestDBAt(t, beforeDER)
-	migrations := schemaMigrations(t, pool)
-	mustExec(t, pool, addOld)
-	if _, err := migrations.UpTo(t.Context(), trustDER); err != nil {
-		t.Fatalf("up: %v", err)
-	}
-	if got := text(t, pool, countLists); got != "0" {
-		t.Errorf("%s rows after up, want none: the worker downloads the lists only into an empty table", got)
-	}
-	mustExec(t, pool, `INSERT INTO trust_list (list, name, der) VALUES ('tl12', 'New', '\x00')`)
-	if _, err := migrations.DownTo(t.Context(), beforeDER); err != nil {
-		t.Fatalf("down: %v", err)
-	}
-	mustExec(t, pool, addOld)
-	if got := text(t, pool, countLists); got != "1" {
-		t.Errorf("%s rows after down, want only the one of this test", got)
+func mustExec(t *testing.T, pool *pgxpool.Pool, query string, args ...any) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), query, args...); err != nil {
+		t.Fatalf("%s: %v", query, err)
 	}
 }

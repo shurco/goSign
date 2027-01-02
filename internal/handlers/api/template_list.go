@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -18,7 +17,6 @@ import (
 // @Produce json
 // @Param query query string false "Part of the name"
 // @Param category query string false "Category"
-// @Param tags query string false "Tags the template must have, comma-separated"
 // @Param favorites query bool false "Only favorites of the user. An API key has none and gets 400"
 // @Param limit query int false "Number of templates, at most 100" default(20)
 // @Param cursor query string false "next_cursor of the answer before"
@@ -39,11 +37,6 @@ func (h *TemplateHandler) List(c fiber.Ctx) error {
 		Cursor:    c.Query("cursor"),
 		SortBy:    c.Query("sort_by"),
 		SortOrder: c.Query("sort_order"),
-	}
-	for tag := range strings.SplitSeq(c.Query("tags"), ",") {
-		if tag = strings.TrimSpace(tag); tag != "" {
-			req.Tags = append(req.Tags, tag)
-		}
 	}
 	if req.Favorites && principal.UserID == "" {
 		return webutil.Response(c, fiber.StatusBadRequest, "An API key has no favorites", nil)

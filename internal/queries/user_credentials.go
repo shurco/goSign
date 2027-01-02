@@ -83,7 +83,7 @@ func (q *UserQueries) ResetPassword(ctx context.Context, token, hashedPassword s
 				RETURNING user_id, token
 			)
 			UPDATE "user"
-			SET password = $2, updated_at = NOW(), current_sign_in_ip = NULL, last_sign_in_ip = NULL
+			SET password = $2, updated_at = NOW(), sign_in_ips = '{}'
 			WHERE id = (SELECT user_id FROM used WHERE token = $1)
 			RETURNING id
 		`, hashToken(token), hashedPassword, time.Now().UTC()).Scan(&userID)

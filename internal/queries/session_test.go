@@ -46,7 +46,7 @@ func TestCreateSession_StaleProof(t *testing.T) {
 			t.Errorf("%s: err = %v, want pgx.ErrNoRows", name, err)
 		}
 		var known bool // else the limit of failed sign-ins would let this network in
-		if err := pool.QueryRow(t.Context(), `SELECT current_sign_in_ip IS NOT NULL FROM "user" WHERE id = $1`, user.ID).Scan(&known); err != nil || known {
+		if err := pool.QueryRow(t.Context(), `SELECT sign_in_ips <> '{}' FROM "user" WHERE id = $1`, user.ID).Scan(&known); err != nil || known {
 			t.Errorf("%s: the network of the refused sign-in is known: %t, %v", name, known, err)
 		}
 	}

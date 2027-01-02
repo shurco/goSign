@@ -5,10 +5,8 @@ import (
 
 	"github.com/shurco/firmisto/internal/authz"
 	"github.com/shurco/firmisto/internal/files"
-	"github.com/shurco/firmisto/internal/models"
 	"github.com/shurco/firmisto/internal/pdfimport"
 	"github.com/shurco/firmisto/internal/queries"
-	"github.com/shurco/firmisto/internal/services/field"
 	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
@@ -114,44 +112,6 @@ func (h *TemplateHandler) Delete(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Template deleted", map[string]string{"id": id})
 }
 
-// ValidateConditionsRequest request body for validating conditions
-type ValidateConditionsRequest struct {
-	Fields []models.Field `json:"fields" validate:"required"`
-}
-
-// ValidateConditions validates field conditions
-// @Summary Validate conditions
-// @Description Validates field conditions for logical errors
-// @Tags Templates
-// @Accept json
-// @Produce json
-// @Param template_id path string true "Template ID"
-// @Param body body ValidateConditionsRequest true "Fields with conditions"
-// @Success 200 {object} map[string]any
-// @Failure 400 {object} map[string]any
-// @Failure 404 {object} map[string]any
-// @Router /v1/templates/{template_id}/conditions/validate [post]
-func (h *TemplateHandler) ValidateConditions(c fiber.Ctx) error {
-	templateID, err := webutil.UUIDParam(c, "template_id")
-	if err != nil {
-		return err
-	}
-	if _, err := h.templateQueries.Template(c.Context(), authz.From(c).OrgID, templateID); err != nil {
-		return queryFailure(c, err, "Template not found", "Failed to retrieve template")
-	}
-
-	var req ValidateConditionsRequest
-	if err := webutil.BindJSON(c, &req); err != nil {
-		return err
-	}
-
-	if err := field.ValidateConditions(req.Fields); err != nil {
-		return webutil.Response(c, fiber.StatusBadRequest, err.Error(), nil)
-	}
-
-	return webutil.Response(c, fiber.StatusOK, "Conditions valid", nil)
-}
-
 // RegisterRoutes registers all routes for templates
 func (h *TemplateHandler) RegisterRoutes(router fiber.Router, once fiber.Handler) {
 	// IMPORTANT: Register specific routes BEFORE /:id
@@ -173,9 +133,6 @@ func (h *TemplateHandler) RegisterRoutes(router fiber.Router, once fiber.Handler
 	// Specific operations (must be before /:id)
 	router.Post("/from-file", write, h.CreateFromType)
 	router.Post("/:template_id/from-file", write, h.AttachFileToTemplate)
-
-	// Condition validation (must be before /:id)
-	router.Post("/:template_id/conditions/validate", write, h.ValidateConditions)
 
 	// Template movement (specific pattern before /:id)
 	router.Put("/:template_id/move", write, h.MoveTemplate)

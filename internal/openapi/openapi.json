@@ -60,21 +60,6 @@
         ],
         "type": "object"
       },
-      "api.ValidateConditionsRequest": {
-        "properties": {
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/models.Field"
-            },
-            "type": "array",
-            "uniqueItems": false
-          }
-        },
-        "required": [
-          "fields"
-        ],
-        "type": "object"
-      },
       "api.addedPages": {
         "properties": {
           "documents": {
@@ -123,12 +108,6 @@
       },
       "api.answeredTemplate": {
         "properties": {
-          "archived_at": {
-            "type": "string"
-          },
-          "author": {
-            "$ref": "#/components/schemas/models.Author"
-          },
           "category": {
             "type": "string"
           },
@@ -136,12 +115,6 @@
             "$ref": "#/components/schemas/docform.Form"
           },
           "created_at": {
-            "type": "string"
-          },
-          "default_locale": {
-            "type": "string"
-          },
-          "description": {
             "type": "string"
           },
           "documents": {
@@ -161,6 +134,7 @@
             "$ref": "#/components/schemas/pdfimport.Summary"
           },
           "is_favorite": {
+            "description": "of the user who asks",
             "type": "boolean"
           },
           "name": {
@@ -169,38 +143,12 @@
           "organization_id": {
             "type": "string"
           },
-          "preview_image_id": {
-            "type": "string"
-          },
           "revision": {
             "type": "integer"
-          },
-          "settings": {
-            "$ref": "#/components/schemas/models.TemplateSettings"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
           },
           "submitter_count": {
             "description": "SubmitterCount is only in the list of templates.",
             "type": "integer"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "translations": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/models.Translation"
-            },
-            "description": "locale -> Translation",
-            "type": "object"
           },
           "updated_at": {
             "type": "string"
@@ -1331,119 +1279,6 @@
         },
         "type": "object"
       },
-      "models.Annotations": {
-        "properties": {
-          "h": {
-            "type": "number"
-          },
-          "page": {
-            "type": "integer"
-          },
-          "type": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          },
-          "w": {
-            "type": "number"
-          },
-          "x": {
-            "type": "number"
-          },
-          "y": {
-            "type": "number"
-          }
-        },
-        "type": "object"
-      },
-      "models.Areas": {
-        "properties": {
-          "attachment_id": {
-            "type": "string"
-          },
-          "cell_count": {
-            "type": "integer"
-          },
-          "cell_w": {
-            "type": "number"
-          },
-          "h": {
-            "type": "number"
-          },
-          "option_id": {
-            "type": "string"
-          },
-          "page": {
-            "type": "integer"
-          },
-          "w": {
-            "type": "number"
-          },
-          "x": {
-            "type": "number"
-          },
-          "y": {
-            "type": "number"
-          }
-        },
-        "type": "object"
-      },
-      "models.Author": {
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "first_name": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "last_name": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "models.ConditionAction": {
-        "enum": [
-          "show",
-          "hide",
-          "require",
-          "disable"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ActionShow",
-          "ActionHide",
-          "ActionRequire",
-          "ActionDisable"
-        ]
-      },
-      "models.ConditionOperator": {
-        "enum": [
-          "equals",
-          "not_equals",
-          "contains",
-          "not_contains",
-          "greater_than",
-          "less_than",
-          "is_empty",
-          "is_not_empty"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ConditionEquals",
-          "ConditionNotEquals",
-          "ConditionContains",
-          "ConditionNotContains",
-          "ConditionGreaterThan",
-          "ConditionLessThan",
-          "ConditionIsEmpty",
-          "ConditionIsNotEmpty"
-        ]
-      },
       "models.DeliveryAttempt": {
         "properties": {
           "at": {
@@ -1541,231 +1376,6 @@
         },
         "type": "object"
       },
-      "models.Field": {
-        "properties": {
-          "areas": {
-            "items": {
-              "$ref": "#/components/schemas/models.Areas"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "condition_groups": {
-            "items": {
-              "$ref": "#/components/schemas/models.FieldConditionGroup"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "default_value": {},
-          "description": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "options": {
-            "items": {
-              "$ref": "#/components/schemas/models.FieldOption"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "preferences": {
-            "$ref": "#/components/schemas/models.FieldPreferences"
-          },
-          "readonly": {
-            "type": "boolean"
-          },
-          "required": {
-            "type": "boolean"
-          },
-          "submitter_id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "translations": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "type": {
-            "$ref": "#/components/schemas/models.FieldType"
-          },
-          "validation": {
-            "$ref": "#/components/schemas/models.FieldValidation"
-          }
-        },
-        "type": "object"
-      },
-      "models.FieldCondition": {
-        "properties": {
-          "field_id": {
-            "description": "target field to check",
-            "type": "string"
-          },
-          "operator": {
-            "$ref": "#/components/schemas/models.ConditionOperator"
-          },
-          "value": {
-            "description": "value to compare against"
-          }
-        },
-        "type": "object"
-      },
-      "models.FieldConditionGroup": {
-        "properties": {
-          "action": {
-            "$ref": "#/components/schemas/models.ConditionAction"
-          },
-          "conditions": {
-            "items": {
-              "$ref": "#/components/schemas/models.FieldCondition"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "logic": {
-            "$ref": "#/components/schemas/models.LogicOperator",
-            "description": "AND or OR"
-          }
-        },
-        "type": "object"
-      },
-      "models.FieldOption": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "models.FieldPreferences": {
-        "properties": {
-          "align": {
-            "description": "left, center, right",
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "font": {
-            "type": "string"
-          },
-          "font_size": {
-            "type": "integer"
-          },
-          "font_type": {
-            "description": "bold, italic, bold_italic",
-            "type": "string"
-          },
-          "format": {
-            "description": "date/number format",
-            "type": "string"
-          },
-          "method": {
-            "type": "string"
-          },
-          "price": {
-            "type": "number"
-          },
-          "reason_field_uuid": {
-            "type": "string"
-          },
-          "reasons": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "valign": {
-            "description": "top, center, bottom",
-            "type": "string"
-          },
-          "with_logo": {
-            "type": "boolean"
-          },
-          "with_signature_id": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "models.FieldType": {
-        "enum": [
-          "signature",
-          "initials",
-          "date",
-          "text",
-          "number",
-          "checkbox",
-          "radio",
-          "select",
-          "multiple",
-          "multi_select",
-          "file",
-          "image",
-          "cells",
-          "stamp",
-          "payment",
-          "phone"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "FieldTypeSignature",
-          "FieldTypeInitials",
-          "FieldTypeDate",
-          "FieldTypeText",
-          "FieldTypeNumber",
-          "FieldTypeCheckbox",
-          "FieldTypeRadio",
-          "FieldTypeSelect",
-          "FieldTypeMultiple",
-          "FieldTypeMultiSelect",
-          "FieldTypeFile",
-          "FieldTypeImage",
-          "FieldTypeCells",
-          "FieldTypeStamp",
-          "FieldTypePayment",
-          "FieldTypePhone"
-        ]
-      },
-      "models.FieldValidation": {
-        "properties": {
-          "max": {
-            "type": "number"
-          },
-          "message": {
-            "type": "string"
-          },
-          "min": {
-            "type": "number"
-          },
-          "pattern": {
-            "type": "string"
-          },
-          "step": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "models.ImgMetadata": {
         "properties": {
           "height": {
@@ -1777,26 +1387,8 @@
         },
         "type": "object"
       },
-      "models.LogicOperator": {
-        "enum": [
-          "AND",
-          "OR"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "LogicAND",
-          "LogicOR"
-        ]
-      },
       "models.Pdf": {
         "properties": {
-          "annotations": {
-            "items": {
-              "$ref": "#/components/schemas/models.Annotations"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
           "number_of_pages": {
             "type": "integer"
           }
@@ -1827,22 +1419,10 @@
       },
       "models.Template": {
         "properties": {
-          "archived_at": {
-            "type": "string"
-          },
-          "author": {
-            "$ref": "#/components/schemas/models.Author"
-          },
           "category": {
             "type": "string"
           },
           "created_at": {
-            "type": "string"
-          },
-          "default_locale": {
-            "type": "string"
-          },
-          "description": {
             "type": "string"
           },
           "documents": {
@@ -1859,6 +1439,7 @@
             "type": "string"
           },
           "is_favorite": {
+            "description": "of the user who asks",
             "type": "boolean"
           },
           "name": {
@@ -1867,35 +1448,9 @@
           "organization_id": {
             "type": "string"
           },
-          "preview_image_id": {
-            "type": "string"
-          },
-          "settings": {
-            "$ref": "#/components/schemas/models.TemplateSettings"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
           "submitter_count": {
             "description": "SubmitterCount is only in the list of templates.",
             "type": "integer"
-          },
-          "tags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "translations": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/models.Translation"
-            },
-            "description": "locale -> Translation",
-            "type": "object"
           },
           "updated_at": {
             "type": "string"
@@ -1926,52 +1481,6 @@
             "type": "string"
           },
           "updated_at": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "models.TemplateSettings": {
-        "properties": {
-          "company_logo_id": {
-            "type": "string"
-          },
-          "embedding_enabled": {
-            "type": "boolean"
-          },
-          "expiration_days": {
-            "type": "integer"
-          },
-          "reminder_days": {
-            "description": "[1, 3, 7] - reminders after N days",
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": false
-          },
-          "reminder_enabled": {
-            "type": "boolean"
-          },
-          "webhook_enabled": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "models.Translation": {
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "fields": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "field_id -> translated label",
-            "type": "object"
-          },
-          "name": {
             "type": "string"
           }
         },
@@ -5528,14 +5037,6 @@
             }
           },
           {
-            "description": "Tags the template must have, comma-separated",
-            "in": "query",
-            "name": "tags",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "description": "Only favorites of the user. An API key has none and gets 400",
             "in": "query",
             "name": "favorites",
@@ -6067,10 +5568,6 @@
                     "description": "Category",
                     "type": "string"
                   },
-                  "description": {
-                    "description": "Description",
-                    "type": "string"
-                  },
                   "file": {
                     "description": "PDF file, at most 50 MB",
                     "format": "binary",
@@ -6078,10 +5575,6 @@
                   },
                   "name": {
                     "description": "Name of the template",
-                    "type": "string"
-                  },
-                  "settings": {
-                    "description": "Settings as JSON",
                     "type": "string"
                   }
                 },
@@ -6573,87 +6066,6 @@
           }
         },
         "summary": "Upload pages for a template",
-        "tags": [
-          "Templates"
-        ]
-      }
-    },
-    "/v1/templates/{template_id}/conditions/validate": {
-      "post": {
-        "description": "Validates field conditions for logical errors",
-        "parameters": [
-          {
-            "description": "Template ID",
-            "in": "path",
-            "name": "template_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/api.ValidateConditionsRequest",
-                "description": "Fields with conditions",
-                "summary": "body"
-              }
-            }
-          },
-          "description": "Fields with conditions",
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "additionalProperties": {},
-                      "type": "object"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "success": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not Found"
-          }
-        },
-        "summary": "Validate conditions",
         "tags": [
           "Templates"
         ]

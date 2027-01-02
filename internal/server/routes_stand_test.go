@@ -58,11 +58,11 @@ INSERT INTO organization_invitation (organization_id, email, token_hash, expires
 SELECT '{organization}', email, encode(sha256(split_part(email, '@', 1)::bytea), 'hex'), now() + interval '1 day', '{owner}'
 FROM "user" WHERE email LIKE '%-{mark}@example.com';
 INSERT INTO template_folder (id, name, organization_id) VALUES ('{folder}', 'Folder {mark}', '{organization}');
-INSERT INTO template (id, slug, name, content, source, organization_id)
-VALUES ('{template}', '{template}', 'Template {mark}', '{"version": 1,
+INSERT INTO template (id, name, content, organization_id)
+VALUES ('{template}', 'Template {mark}', '{"version": 1,
 	"roles": [{"id": "{signer}", "name": "First"}], "pages": [{"id": "{page}", "file_id": "{page}", "name": "Page"}],
 	"fields": [{"id": "name", "type": "text", "name": "Name", "role_id": "{signer}", "places": [{"page_id": "{page}", "w": 0.1, "h": 0.1}]}]}',
-	'web', '{organization}');
+	'{organization}');
 INSERT INTO template_favorite (template_id, user_id) SELECT '{template}', user_id FROM organization_member WHERE organization_id = '{organization}';
 INSERT INTO file (id, organization_id, kind, backend, storage_key, sha256, size, mime, width, height)
 VALUES ('{page}', '{organization}', 'page', 'local', '{organization}/page', '', 0, 'application/pdf', 612, 792);

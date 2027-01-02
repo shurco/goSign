@@ -16,7 +16,7 @@ import (
 // so no route is open by mistake.
 func TestRoutes_NoUnguardedRoute(t *testing.T) {
 	app, newStand := routeStand(t)
-	app.exec(t, `ALTER TABLE organization_member DROP CONSTRAINT check_member_role`) // only in this database
+	app.exec(t, `ALTER TABLE organization_member DROP CONSTRAINT organization_member_role_check`) // only in this database
 	stands := standPerRow(newStand)
 	for _, s := range stands {
 		app.exec(t, s.fill(t, `UPDATE organization_member SET role = 'nobody' WHERE user_id = '{viewer}'`, ""))

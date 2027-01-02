@@ -139,14 +139,14 @@ jobs:
         run: docker compose logs --tail 200
 
   # docs/UPGRADE.md: an older build, with data in it, upgraded in place in the same folder. Until there
-  # is v1.0.0-rc.1 that is the commit that renamed the product. The blocks of "Upgrade a release" run as
+  # is v1.0.0-rc.1 that is the commit of the baseline migration. The blocks of "Upgrade a release" run as
   # written, but for the version that they get. Their line about .env needs a person, so it is here.
   upgrade:
     name: Upgrade from an older build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PREVIOUS: 757bbbf66de70a11b8c0bcdcd9b17b8e6e0d3029
+      PREVIOUS: b282182bbb4bcabb98313e233d09b024ba8aa3c0
       FIRMISTO: http://localhost:8088
     steps:
       - name: Checkout repository

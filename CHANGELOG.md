@@ -33,6 +33,6 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 ### Removed
 
 - The `nginx` service, the separate migration image and MinIO.
-- The tables `legacy_account`, `legacy_user_account` and `legacy_template_folder`, which an earlier migration kept for its way back.
+- The old database migrations, replaced by one baseline: a database of an earlier build cannot be upgraded. Also removed: `POST /v1/templates/:id/conditions/validate`, the `tags` filter and `slug` of templates, and the `settings` and `description` fields of `POST /v1/templates/from-file`.
 - Custom domains and custom CSS.
 - The download of the GeoLite2 database from an address of your own. The worker downloads it from MaxMind with your license key; without internet access, put `GeoLite2-City.mmdb` into the data folder yourself.

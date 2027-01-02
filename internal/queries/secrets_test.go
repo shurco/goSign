@@ -99,7 +99,7 @@ func TestSecrets_PlaintextRejected(t *testing.T) {
 			if err != nil || all[key][field] != "" {
 				t.Errorf("all settings: %s = %v, %v, want an empty secret", field, all[key][field], err)
 			}
-			value, err := q.PatchGlobalSetting(t.Context(), key, map[string]any{"other": "new"}, "test")
+			value, err := q.PatchGlobalSetting(t.Context(), key, map[string]any{"other": "new"})
 			if err != nil || value[field] != "" || value["other"] != "new" {
 				t.Errorf("another field: %v, %v, want it saved and an empty secret", value, err)
 			}
@@ -108,7 +108,7 @@ func TestSecrets_PlaintextRejected(t *testing.T) {
 			}
 
 			// The next write replaces it.
-			if _, err := q.PatchGlobalSetting(t.Context(), key, map[string]any{field: "new-secret"}, "test"); err != nil {
+			if _, err := q.PatchGlobalSetting(t.Context(), key, map[string]any{field: "new-secret"}); err != nil {
 				t.Fatalf("enter the secret again: %v", err)
 			}
 			if value, err := q.GetGlobalSetting(t.Context(), key); err != nil || value[field] != "new-secret" {
@@ -167,7 +167,7 @@ func TestSecrets_EmptyStaysEmpty(t *testing.T) {
 	pool := testutil.NewTestDB(t)
 	settings, hooks := NewSettingQueries(pool), NewWebhookQueries(pool)
 
-	if _, err := settings.PatchGlobalSetting(t.Context(), "smtp", map[string]any{"smtp_pass": ""}, "email"); err != nil {
+	if _, err := settings.PatchGlobalSetting(t.Context(), "smtp", map[string]any{"smtp_pass": ""}); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}
 	if value, err := settings.GetGlobalSetting(t.Context(), "smtp"); err != nil || value["smtp_pass"] != "" {
@@ -189,7 +189,7 @@ func TestSecrets_EmptyStaysEmpty(t *testing.T) {
 func TestPatchGlobalSetting_SecretNotString(t *testing.T) {
 	q := NewSettingQueries(testutil.NewTestDB(t))
 
-	if _, err := q.PatchGlobalSetting(t.Context(), "smtp", map[string]any{"smtp_pass": 12345678}, "email"); err == nil || strings.Contains(err.Error(), "12345678") {
+	if _, err := q.PatchGlobalSetting(t.Context(), "smtp", map[string]any{"smtp_pass": 12345678}); err == nil || strings.Contains(err.Error(), "12345678") {
 		t.Errorf("err = %v, want one without the value", err)
 	}
 	if value, err := q.GetGlobalSetting(t.Context(), "smtp"); err != nil || value["smtp_pass"] != "" {

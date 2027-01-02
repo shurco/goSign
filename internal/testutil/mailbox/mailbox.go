@@ -77,7 +77,7 @@ func (m *Mailbox) save(t *testing.T, port int) {
 	_, err := queries.NewSettingQueries(m.pool).PatchGlobalSetting(t.Context(), "smtp", map[string]any{
 		"provider": "smtp", "smtp_host": "127.0.0.1", "smtp_port": strconv.Itoa(port),
 		"smtp_tls": "none", "smtp_auth": "none", "from_email": "from@example.com",
-	}, "email")
+	})
 	if err != nil {
 		t.Fatalf("save the mail server: %v", err)
 	}

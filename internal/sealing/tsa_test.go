@@ -14,7 +14,7 @@ func TestLoadTSA(t *testing.T) {
 	settings := queries.NewSettingQueries(pool)
 	save := func(value map[string]any) {
 		t.Helper()
-		if _, err := settings.PatchGlobalSetting(t.Context(), TSASetting, value, TSASetting); err != nil {
+		if _, err := settings.PatchGlobalSetting(t.Context(), TSASetting, value); err != nil {
 			t.Fatal(err)
 		}
 	}
