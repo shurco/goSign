@@ -3,7 +3,7 @@
   import { formatDays, parseDays, type DocumentDefaults } from "@/components/documents/reminders";
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
   import Loaded from "@/components/settings/Loaded.svelte";
-  import { createDraft } from "@/components/settings/server/draft.svelte";
+  import { createDraft } from "@/components/settings/server-settings/draft.svelte";
   import { t } from "@/i18n/index.svelte";
   import { apiGet, apiPut } from "@/services/api";
   import { errorText } from "@/services/api-errors";

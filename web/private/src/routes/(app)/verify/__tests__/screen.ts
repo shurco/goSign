@@ -41,7 +41,7 @@ export const settle = async (): Promise<void> => {
 };
 
 export async function open(query = ""): Promise<void> {
-  (page as { url: URL }).url = new URL(`http://localhost/verify${query}`);
+  (page as unknown as { url: URL }).url = new URL(`http://localhost/verify${query}`);
   mounted = mount(Verify, { target: document.body });
   await settle();
 }

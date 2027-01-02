@@ -36,7 +36,7 @@ export function categoryName(category?: string): string {
 
 export const categoryOptions = () => CATEGORIES.map(({ value }) => ({ value, label: t(`templates.${value}`) }));
 
-export function readView(params: URLSearchParams): View {
+export function readView(params: Pick<URLSearchParams, "get">): View {
   return {
     folder: params.get("folder") ?? "",
     category: known(params.get("category") ?? "")?.value ?? "",
