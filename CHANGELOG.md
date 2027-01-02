@@ -26,6 +26,7 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 - `scripts/backup` and `scripts/restore`, see [docs/BACKUP.md](docs/BACKUP.md).
 - Fields from PDF forms and from [tags in the text](docs/TEXT_TAGS.md) of a document.
 - Status of the server for its administrator: database, Redis, storage, worker, email, signing key, address and clock.
+- [The list of features that stay free](docs/FREE_FEATURES.md) and [what a server sends to other hosts](docs/PRIVACY.md).
 
 ### Removed
 
