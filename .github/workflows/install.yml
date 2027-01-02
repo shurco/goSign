@@ -146,7 +146,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PREVIOUS: b282182bbb4bcabb98313e233d09b024ba8aa3c0
+      PREVIOUS: eebb4dcc41ece59f8ff6fbbcef622f07aba8f52e
       FIRMISTO: http://localhost:8088
     steps:
       - name: Checkout repository
