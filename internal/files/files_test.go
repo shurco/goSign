@@ -35,7 +35,7 @@ func newStore(t *testing.T) (*Store, *pgxpool.Pool, string) {
 func saveSettings(t *testing.T, pool *pgxpool.Pool, patch map[string]any) {
 	t.Helper()
 
-	if _, err := queries.NewSettingQueries(pool).PatchGlobalSetting(t.Context(), "storage", patch, "storage"); err != nil {
+	if _, err := queries.NewSettingQueries(pool).PatchGlobalSetting(t.Context(), "storage", patch); err != nil {
 		t.Fatalf("save the settings: %v", err)
 	}
 }

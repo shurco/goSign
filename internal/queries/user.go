@@ -40,18 +40,17 @@ func NewUserQueries(pool *pgxpool.Pool) *UserQueries {
 
 // UserRecord represents a user record from database
 type UserRecord struct {
-	ID              string
-	FirstName       string
-	LastName        string
-	Email           string
-	Password        string // the hash, empty for an account that only the provider of sign-in opens
-	Locale          string // empty until the user chooses one
-	Role            int
-	EmailVerified   bool
-	EmailVerifiedAt *time.Time
-	OTPEnabled      bool
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID            string
+	FirstName     string
+	LastName      string
+	Email         string
+	Password      string // the hash, empty for an account that only the provider of sign-in opens
+	Locale        string // empty until the user chooses one
+	Role          int
+	EmailVerified bool
+	OTPEnabled    bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // organizationSQL gives the organization with the id in the SQL expression wanted while "user" u
@@ -118,12 +117,11 @@ func (q *UserQueries) createUser(ctx context.Context, role models.UserRole, emai
 	verified := first // the setup link stands for the email: a new server has no mail server
 
 	userID := uuid.New().String()
-	var verifiedAt *time.Time
 	err = tx.QueryRow(ctx, `
-		INSERT INTO "user" (id, first_name, last_name, email, password, role, email_verified, email_verified_at, otp_enabled, created_at, updated_at)
-		VALUES ($1, $2, $3, `+lowerEmail("$4")+`, NULLIF($5, ''), $6, $7, CASE WHEN $7 THEN NOW() END, $8, NOW(), NOW())
-		RETURNING email_verified_at, email
-	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&verifiedAt, &email)
+		INSERT INTO "user" (id, first_name, last_name, email, password, role, email_verified, otp_enabled, created_at, updated_at)
+		VALUES ($1, $2, $3, `+lowerEmail("$4")+`, NULLIF($5, ''), $6, $7, $8, NOW(), NOW())
+		RETURNING email
+	`, userID, firstName, lastName, email, password, role, verified, false).Scan(&email)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return nil, ErrEmailTaken
 	}
@@ -148,24 +146,23 @@ func (q *UserQueries) createUser(ctx context.Context, role models.UserRole, emai
 		_, err := acceptInvitation(ctx, tx, invitationToken, userID)
 		switch {
 		case err == nil:
-			verified, verifiedAt = true, new(time.Now())
+			verified = true
 		case !errors.Is(err, ErrInvitationInvalid) && !errors.Is(err, ErrInvitationEmailMismatch):
 			return nil, fmt.Errorf("failed to accept invitation: %w", err)
 		}
 	}
 
 	user := &UserRecord{
-		ID:              userID,
-		FirstName:       firstName,
-		LastName:        lastName,
-		Email:           email,
-		Password:        password,
-		Role:            int(role),
-		EmailVerified:   verified,
-		EmailVerifiedAt: verifiedAt,
-		OTPEnabled:      false,
-		CreatedAt:       time.Now(),
-		UpdatedAt:       time.Now(),
+		ID:            userID,
+		FirstName:     firstName,
+		LastName:      lastName,
+		Email:         email,
+		Password:      password,
+		Role:          int(role),
+		EmailVerified: verified,
+		OTPEnabled:    false,
+		CreatedAt:     time.Now(),
+		UpdatedAt:     time.Now(),
 	}
 	if inTx != nil {
 		if err := inTx(ctx, tx, user); err != nil {
@@ -183,13 +180,13 @@ func (q *UserQueries) GetUserByEmail(ctx context.Context, email string) (*UserRe
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
 		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, COALESCE(password, ''), COALESCE(preferred_locale, ''), role,
-		       email_verified, email_verified_at,
+		       email_verified,
 		       otp_enabled, created_at, updated_at
 		FROM "user"
 		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.Locale, &user.Role, &user.EmailVerified,
 		&user.OTPEnabled, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
@@ -203,13 +200,13 @@ func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserReco
 	var user UserRecord
 	err := q.pool.QueryRow(ctx, `
 		SELECT id, COALESCE(first_name, ''), COALESCE(last_name, ''), email, COALESCE(password, ''), COALESCE(preferred_locale, ''), role,
-		       email_verified, email_verified_at,
+		       email_verified,
 		       otp_enabled, created_at, updated_at
 		FROM "user"
 		WHERE id = $1 AND archived_at IS NULL
 	`, userID).Scan(
 		&user.ID, &user.FirstName, &user.LastName, &user.Email, &user.Password,
-		&user.Locale, &user.Role, &user.EmailVerified, &user.EmailVerifiedAt,
+		&user.Locale, &user.Role, &user.EmailVerified,
 		&user.OTPEnabled, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
@@ -222,7 +219,7 @@ func (q *UserQueries) GetUserByID(ctx context.Context, userID string) (*UserReco
 func (q *UserQueries) MarkEmailAsVerified(ctx context.Context, userID string) error {
 	_, err := q.pool.Exec(ctx, `
 		UPDATE "user"
-		SET email_verified = true, email_verified_at = NOW(), updated_at = NOW()
+		SET email_verified = true, updated_at = NOW()
 		WHERE id = $1
 	`, userID)
 	if err != nil {
@@ -236,7 +233,7 @@ func (q *UserQueries) MarkEmailAsVerified(ctx context.Context, userID string) er
 func (q *UserQueries) PromoteToAdmin(ctx context.Context, email string) error {
 	tag, err := q.pool.Exec(ctx, `
 		UPDATE "user"
-		SET role = $2, email_verified = true, email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
+		SET role = $2, email_verified = true, updated_at = NOW()
 		WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND archived_at IS NULL
 	`, email, models.UserRoleAdmin)
 	if err != nil {
@@ -308,7 +305,7 @@ func (q *UserQueries) MarkEmailVerificationTokenAsUsed(ctx context.Context, toke
 func (q *UserQueries) HasSignedInFrom(ctx context.Context, email, network string) (bool, error) {
 	var found bool
 	err := q.pool.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM "user" WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND (current_sign_in_ip <<= $2::inet OR last_sign_in_ip <<= $2::inet))
+		SELECT EXISTS (SELECT 1 FROM "user" WHERE `+lowerEmail("email")+` = `+lowerEmail("$1")+` AND EXISTS (SELECT 1 FROM unnest(sign_in_ips) ip WHERE ip <<= $2::inet))
 	`, email, network).Scan(&found)
 	return found, err
 }

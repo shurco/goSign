@@ -19,7 +19,6 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/peterldowns/pgtestdb"
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
-	"github.com/pressly/goose/v3"
 
 	"github.com/shurco/firmisto/pkg/storage/redis"
 )
@@ -62,29 +61,12 @@ func (m chainedMigrator) Migrate(ctx context.Context, db *sql.DB, conf pgtestdb.
 	return nil
 }
 
-// upToMigrator applies the schema migrations up to a version and nothing after it.
-type upToMigrator struct {
-	*goosemigrator.GooseMigrator
-	version int64
-}
+// emptyMigrator leaves the database without a schema.
+type emptyMigrator struct{}
 
-func (m upToMigrator) Hash() (string, error) {
-	hash, err := m.GooseMigrator.Hash()
-	return fmt.Sprintf("%s-up-to-%d", hash, m.version), err
-}
+func (emptyMigrator) Hash() (string, error) { return "empty", nil }
 
-func (m upToMigrator) Migrate(ctx context.Context, db *sql.DB, _ pgtestdb.Config) error {
-	migrations, err := fs.Sub(m.FS, m.MigrationsDir)
-	if err != nil {
-		return err
-	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations, goose.WithDisableGlobalRegistry(true))
-	if err != nil {
-		return err
-	}
-	_, err = provider.UpTo(ctx, m.version)
-	return err
-}
+func (emptyMigrator) Migrate(context.Context, *sql.DB, pgtestdb.Config) error { return nil }
 
 // NewTestDB creates isolated pgxpool backed by pgtestdb clone DB.
 // It skips tests gracefully when test postgres is unavailable.
@@ -115,15 +97,11 @@ func NewTestDB(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// NewTestDBAt is NewTestDB with the schema of the given migration version and without
-// fixtures, for tests that load old data and then migrate it.
-func NewTestDBAt(t *testing.T, version int64) *pgxpool.Pool {
+// NewEmptyTestDB is NewTestDB without the schema and the fixtures, for tests of the migrations.
+func NewEmptyTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	return newPool(t, upToMigrator{
-		GooseMigrator: goosemigrator.New("migrations", goosemigrator.WithFS(os.DirFS(mustRepoRoot(t)))),
-		version:       version,
-	})
+	return newPool(t, emptyMigrator{})
 }
 
 // OpenRegistration lets anybody sign up, which a server does not do by default.
@@ -131,7 +109,7 @@ func OpenRegistration(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 
 	_, err := pool.Exec(t.Context(), `
-		INSERT INTO setting (key, value, category) VALUES ('registration', '{"mode":"open"}', 'registration')`)
+		INSERT INTO setting (key, value) VALUES ('registration', '{"mode":"open"}')`)
 	if err != nil {
 		t.Fatalf("open the registration: %v", err)
 	}

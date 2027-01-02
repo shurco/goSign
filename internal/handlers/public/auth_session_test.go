@@ -116,7 +116,7 @@ func TestSignIn_PasswordResetMeanwhile(t *testing.T) {
 	prev := comparePasswords
 	comparePasswords = func(hash, pwd string) bool {
 		ok := prev(hash, pwd)
-		if _, err := pool.Exec(t.Context(), `UPDATE "user" SET password = 'changed', current_sign_in_ip = NULL WHERE id = $1`, testutil.User1.ID); err != nil {
+		if _, err := pool.Exec(t.Context(), `UPDATE "user" SET password = 'changed', sign_in_ips = '{}' WHERE id = $1`, testutil.User1.ID); err != nil {
 			t.Errorf("end sessions: %v", err)
 		}
 		return ok
@@ -127,7 +127,7 @@ func TestSignIn_PasswordResetMeanwhile(t *testing.T) {
 
 	assertResponse(t, status, body, http.StatusBadRequest, "Invalid email or password")
 	var known bool // else the limit of failed sign-ins would let this network in
-	if err := pool.QueryRow(t.Context(), `SELECT current_sign_in_ip IS NOT NULL FROM "user" WHERE id = $1`, testutil.User1.ID).Scan(&known); err != nil || known {
+	if err := pool.QueryRow(t.Context(), `SELECT sign_in_ips <> '{}' FROM "user" WHERE id = $1`, testutil.User1.ID).Scan(&known); err != nil || known {
 		t.Errorf("the network of the failed sign-in is known: %t, %v", known, err)
 	}
 }

@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	// SettingKey is the key of the settings in the setting table, and their category.
+	// SettingKey is the key of the settings in the setting table.
 	SettingKey = "oidc"
 	// timeout is how long the provider has for one answer.
 	timeout = 10 * time.Second

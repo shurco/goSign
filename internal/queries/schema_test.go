@@ -13,11 +13,7 @@ import (
 
 // CheckSchema compares the migrations of the database with those built into the program.
 func TestCheckSchema_OldAndNew(t *testing.T) {
-	pool := testutil.NewTestDBAt(t, 20240108201452)
-	// The test database keeps its versions in the table of the test library, so it starts again.
-	if _, err := pool.Exec(t.Context(), `DROP SCHEMA public CASCADE; CREATE SCHEMA public`); err != nil {
-		t.Fatalf("empty the database: %v", err)
-	}
+	pool := testutil.NewEmptyTestDB(t)
 	db := stdlib.OpenDBFromPool(pool)
 	defer func() { _ = db.Close() }()
 	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS,
@@ -25,7 +21,6 @@ func TestCheckSchema_OldAndNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources := provider.ListSources()
 
 	check := func(state, want string) {
 		t.Helper()
@@ -39,14 +34,20 @@ func TestCheckSchema_OldAndNew(t *testing.T) {
 	}
 
 	check("empty database", "run `firmisto migrate`")
-	if _, err := provider.UpTo(t.Context(), sources[len(sources)-2].Version); err != nil {
-		t.Fatal(err)
-	}
-	check("one migration behind", "run `firmisto migrate`")
 	if _, err := provider.Up(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	check("up to date", "")
+	if _, err := pool.Exec(t.Context(), `CREATE TABLE applied AS SELECT * FROM migrate_db_version;
+		DELETE FROM migrate_db_version WHERE version_id > 0`); err != nil {
+		t.Fatal(err)
+	}
+	check("one migration behind", "run `firmisto migrate`")
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO migrate_db_version (version_id, is_applied) SELECT version_id, is_applied FROM applied WHERE version_id > 0`); err != nil {
+		t.Fatal(err)
+	}
+	check("applied again", "")
 	if _, err := pool.Exec(t.Context(),
 		`INSERT INTO migrate_db_version (version_id, is_applied) VALUES (99999999999999, true)`); err != nil {
 		t.Fatal(err)
