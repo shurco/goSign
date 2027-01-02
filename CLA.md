@@ -22,6 +22,8 @@ You grant the Owner and everyone who receives software from the Owner a perpetua
 
 This includes the right of the Owner to license your Contributions and derived works under `AGPL-3.0-only`, and under any other terms, including commercial and proprietary ones, and to charge for that.
 
+In return the Owner promises that every Contribution that the project includes stays available under `AGPL-3.0-only`. The Owner may license it commercially as well, but not instead of that.
+
 ## 3. Patent license
 
 You grant the Owner and everyone who receives software from the Owner a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import and otherwise transfer your Contributions and the software that includes them. The license covers only the patent claims that you can license and that are necessarily infringed by your Contribution alone or by its combination with the project to which you submitted it.
