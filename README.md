@@ -514,7 +514,7 @@ The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.j
 Firmisto is one program, `firmisto`.
 
 - `firmisto server` is the HTTP API (Fiber v3) with the web app. By default it keeps files on its own disk. Run one instance.
-- `firmisto worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, Firmisto works but does not show where signers are.
+- `firmisto worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 from MaxMind, only after an administrator has entered their own MaxMind license key under `/settings/geolocation`. Without one, Firmisto works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Vite), built to static files.
 - PostgreSQL holds the data and the sessions, Redis the counters of the request limits and short-lived secrets such as the one of a 2FA setup. While Redis is down, the limits do not work.
 

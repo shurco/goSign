@@ -864,18 +864,15 @@
     },
     "geolocation": {
       "database": "Database",
-      "about": "With this database the signing history finds the city by the IP address.",
-      "updated": "Updated: {date}. Source: {source}.",
+      "about": "With this database the signing history finds the city by the IP address. This product includes GeoLite2 data created by MaxMind, available from https://www.maxmind.com.",
+      "updated": "Updated: {date}.",
       "never": "The database has not been updated yet.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "your link",
-      "sourceUnknown": "unknown",
       "update": "Update now",
       "downloading": "Downloading…",
       "takesMinutes": "A download can take several minutes. You can keep using the page.",
-      "noMethod": "Save a license key or a link first.",
+      "noMethod": "Save a license key first.",
       "done": "The database is updated.",
-      "failed": "The database was not downloaded. Check the license key or the link and try again.",
+      "failed": "The database was not downloaded. Check the license key and try again.",
       "running": "Another update is running. Try again in a few minutes.",
       "noWorker": "The background service does not answer. Try again later.",
       "keyHeading": "MaxMind key",
@@ -883,11 +880,7 @@
       "deleteKey": "Delete key",
       "keyDeleted": "Key deleted",
       "newKey": "New license key",
-      "getKey": "Get a license key on maxmind.com",
-      "urlHeading": "Download from a link",
-      "url": "Link to the database file",
-      "urlHint": "A tar.gz archive with the file GeoLite2-City.mmdb.",
-      "download": "Download"
+      "getKey": "Get a license key on maxmind.com"
     }
   },
   "verify": {

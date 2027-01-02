@@ -2,8 +2,11 @@
 
 Firmisto is distributed under the license in [LICENSE](LICENSE). It also comes with the
 third-party material listed below, under its own licenses: files in this repository, and
-the PDF libraries that are built into the programs. Other Go and npm dependencies that are
-downloaded at build time are not listed here.
+the libraries that are built into the programs and into the web app.
+
+The images carry this file and the license texts in `/usr/share/licenses/firmisto/`, the folder
+`licenses/` there under the name `third-party/`. The release archives carry both under the names
+of the repository.
 
 ## Liberation Sans
 
@@ -65,21 +68,58 @@ image carries these texts in `/usr/share/licenses/firmisto/`.
 - SHA-256 of `sofia-sans-extra-condensed-6.0.1.tgz`: `8e595db0cfb4de34b75a8714cd9fc800686d4036700a6f7a12ac41c72b26c1cd`
 - SHA-256 of `MarckScript-Regular.ttf`: `504de8cc6f919163bc9afb67b9bc208d258230c5e8d00cb82ec52474f9fafc3b`
 
+## Go modules in the programs
+
+[`licenses/go.csv`](licenses/go.csv) lists every Go package that brings its own license into the
+server and the worker, with that license. The texts, and the NOTICE files where a module has one,
+are in [`licenses/go/`](licenses/go/) under the same paths. Both are written by
+`./scripts/licenses --write`, and CI fails when they differ from what the programs are built from.
+The Go runtime and standard library are in the programs too, under BSD-3-Clause:
+`licenses/go-runtime.txt`.
+
+## npm packages in the web app
+
+[`licenses/npm.csv`](licenses/npm.csv) lists the npm packages whose code is in the built web app,
+and [`licenses/npm/`](licenses/npm/) has their license texts. The same script writes both.
+
+The app also has a few lines that Vite adds to load its parts (MIT):
+
+```text
+Copyright (c) 2019-present, VoidZero Inc. and Vite contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## PDF libraries in the programs
 
-The server and the worker have these libraries compiled into them. The license texts are in
-`licenses/`, copied unchanged from the modules and from the PDFium release. Both images carry
-them in `/usr/share/licenses/firmisto/third-party/`.
+The libraries that work with PDF files, signatures and certificates, with their versions. Their
+texts are the ones of `licenses/go/`.
 
 | Library | Version | License | Text |
 | --- | --- | --- | --- |
-| [go-pdfium](https://github.com/klippa-app/go-pdfium) | 1.22.0 | MIT | `licenses/go-pdfium.txt` |
+| [go-pdfium](https://github.com/klippa-app/go-pdfium) | 1.22.0 | MIT | `licenses/go/github.com/klippa-app/go-pdfium/LICENSE` |
 | [PDFium](https://pdfium.googlesource.com/pdfium/) | chromium/8111 | BSD-3-Clause and Apache-2.0 | `licenses/pdfium/pdfium.txt` |
-| [wazero](https://github.com/tetratelabs/wazero) | 1.12.0 | Apache-2.0 | `licenses/wazero.txt`, `licenses/wazero-NOTICE.txt` |
-| [pdfsign](https://github.com/digitorus/pdfsign) | 1.0.1 | BSD-2-Clause | `licenses/pdfsign.txt` |
-| [go-pkcs12](https://github.com/SSLMate/go-pkcs12) | 0.8.0, changed | BSD-3-Clause | `licenses/go-pkcs12.txt` |
-| [pkcs7](https://github.com/digitorus/pkcs7) | d678ea5ea03f, changed | MIT | `licenses/pkcs7.txt` |
-| [go-crypto](https://github.com/ProtonMail/go-crypto), its `brainpool` package | 1.5.2 | BSD-3-Clause | `licenses/go-crypto.txt` |
+| [wazero](https://github.com/tetratelabs/wazero) | 1.12.0 | Apache-2.0 | `licenses/go/github.com/tetratelabs/wazero/` |
+| [pdfsign](https://github.com/digitorus/pdfsign) | 1.0.1 | BSD-2-Clause | `licenses/go/github.com/digitorus/pdfsign/LICENSE` |
+| [go-pkcs12](https://github.com/SSLMate/go-pkcs12) | 0.8.0, changed | BSD-3-Clause | `licenses/go/software.sslmate.com/src/go-pkcs12/LICENSE` |
+| [pkcs7](https://github.com/digitorus/pkcs7) | d678ea5ea03f, changed | MIT | `licenses/go/github.com/digitorus/pkcs7/LICENSE` |
+| [go-crypto](https://github.com/ProtonMail/go-crypto), its `brainpool` package | 1.5.2 | BSD-3-Clause | `licenses/go/github.com/ProtonMail/go-crypto/brainpool/LICENSE` |
 
 PDFium is a WebAssembly file that comes with go-pdfium, built from
 https://github.com/jerbob92/pdfium-binaries (branch `wasm-standalone`). It contains further
@@ -93,20 +133,17 @@ This software is based in part on the work of the Independent JPEG Group.
 Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All
 rights reserved.
 
-## Files from pdfsign
+## File from pdfsign
 
 Source: https://github.com/digitorus/pdfsign, BSD-2-Clause, the text is in
-`licenses/pdfsign.txt`.
+`licenses/go/github.com/digitorus/pdfsign/LICENSE`.
 
-Files derived from it or copied from it:
-
-- `fixtures/testfiles/testfile12.pdf` and `testfile14.pdf`
-- `scripts/dss/Dockerfile`, after `testfiles/dss/Dockerfile.dss`
+`scripts/dss/Dockerfile` is derived from `testfiles/dss/Dockerfile.dss` of it.
 
 ## go-pkcs12, changed copy
 
 Source: https://github.com/SSLMate/go-pkcs12, version 0.8.0, BSD-3-Clause, the text is in
-`third_party/go-pkcs12/LICENSE` and in `licenses/go-pkcs12.txt`.
+`third_party/go-pkcs12/LICENSE` and in `licenses/go/software.sslmate.com/src/go-pkcs12/LICENSE`.
 
 The copy is in `third_party/go-pkcs12/`. It differs from the original in two limits for files
 that it reads: `limits.go` for the iterations of the key derivation and `rsa.go` for the size
@@ -115,7 +152,7 @@ of an RSA key, with the calls and tests that belong to them.
 ## pkcs7, changed copy
 
 Source: https://github.com/digitorus/pkcs7, version v0.0.0-20260914070511-d678ea5ea03f, MIT, the
-text is in `third_party/pkcs7/LICENSE` and in `licenses/pkcs7.txt`.
+text is in `third_party/pkcs7/LICENSE` and in `licenses/go/github.com/digitorus/pkcs7/LICENSE`.
 
 The copy is in `third_party/pkcs7/`, without the `.github` directory. It differs from the
 original in five points: `check.go` also accepts an RSA signature whose DigestInfo has no NULL
@@ -131,8 +168,10 @@ only, and the tests of those parts and against other programs.
 
 Source: https://github.com/tabler/tabler-icons
 
-Files: the SVG icons marked with an `icon-tabler` class in
-`web/private/src/lib/ui/icons/`.
+Files: the SVG icons in `web/private/src/lib/ui/icons/`, except `folder.svg`, which is our own.
+Their paths are the ones of the npm package `@tabler/icons` 3.65.0 or, for `circle-dot`,
+`columns-3`, `copy`, `photo`, `rubber-stamp`, `select`, `settings`, `writing-sign` and `calendar`,
+2.47.0.
 
 ```text
 MIT License
@@ -187,3 +226,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## GeoLite2
+
+Firmisto does not ship a database of places. If an administrator enters their own MaxMind license
+key, the worker downloads GeoLite2 City with it, under the
+[GeoLite End User License Agreement](https://www.maxmind.com/en/geolite/eula) that the holder of
+the key has accepted. This product includes GeoLite2 data created by MaxMind, available from
+https://www.maxmind.com.
+
+## The base of the images
+
+The images are built on [Alpine Linux](https://alpinelinux.org). Its packages keep their own
+licenses.

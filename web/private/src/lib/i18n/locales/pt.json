@@ -878,18 +878,15 @@
     },
     "geolocation": {
       "database": "Base de dados",
-      "about": "Com esta base de dados, o histórico de assinaturas obtém a cidade a partir do endereço IP.",
-      "updated": "Atualizada: {date}. Origem: {source}.",
+      "about": "Com esta base de dados, o histórico de assinaturas obtém a cidade a partir do endereço IP. Este produto inclui dados GeoLite2 criados pela MaxMind, disponíveis em https://www.maxmind.com.",
+      "updated": "Atualizada: {date}.",
       "never": "A base de dados ainda não foi atualizada.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "seu link",
-      "sourceUnknown": "desconhecida",
       "update": "Atualizar agora",
       "downloading": "Baixando…",
       "takesMinutes": "O download pode demorar vários minutos. Você pode continuar usando a página.",
-      "noMethod": "Salve primeiro uma chave ou um link.",
+      "noMethod": "Salve primeiro uma chave de licença.",
       "done": "A base de dados foi atualizada.",
-      "failed": "A base de dados não foi baixada. Verifique a chave ou o link e tente novamente.",
+      "failed": "A base de dados não foi baixada. Verifique a chave e tente novamente.",
       "running": "Outra atualização está em andamento. Tente novamente em alguns minutos.",
       "noWorker": "O serviço em segundo plano não responde. Tente mais tarde.",
       "keyHeading": "Chave MaxMind",
@@ -897,11 +894,7 @@
       "deleteKey": "Excluir chave",
       "keyDeleted": "Chave excluída",
       "newKey": "Nova chave de licença",
-      "getKey": "Obter uma chave em maxmind.com",
-      "urlHeading": "Baixar de um link",
-      "url": "Link para o arquivo da base de dados",
-      "urlHint": "Um arquivo tar.gz com o arquivo GeoLite2-City.mmdb.",
-      "download": "Baixar"
+      "getKey": "Obter uma chave em maxmind.com"
     }
   },
   "verify": {

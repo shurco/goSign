@@ -26,7 +26,8 @@ import (
 
 // SyncGeoLite2 downloads or refreshes the GeoLite2 database when needed:
 // immediately when the file is missing, otherwise on Wednesday and Saturday
-// (once per day). Download method and credentials are read from the database.
+// (once per day). It downloads from MaxMind with the license key of the
+// operator, which is read from the database. Without a key it does nothing.
 func SyncGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) {
 	dbPath := appdir.GeoLite2()
 
@@ -39,7 +40,7 @@ func SyncGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) 
 		log.Warn().Err(err).Msg("GeoLite2 settings cannot be read")
 		return
 	}
-	if settings.method == "" {
+	if settings.licenseKey == "" {
 		// Not configured; nothing to do.
 		return
 	}
@@ -48,7 +49,7 @@ func SyncGeoLite2(ctx context.Context, pool *pgxpool.Pool, log *logging.Logger) 
 		return
 	}
 
-	if err := downloadGeoLite2(ctx, pool, settings.licenseKey, settings.downloadURL, settings.method); err != nil {
+	if err := downloadGeoLite2(ctx, pool, settings.licenseKey); err != nil {
 		log.Warn().Err(err).Msg("GeoLite2 update failed")
 	}
 }
@@ -86,8 +87,6 @@ const (
 // Zero values fall back to the settings saved in the database.
 type SyncParams struct {
 	Force      bool
-	Method     string // "", "url" or "maxmind"
-	URL        string
 	LicenseKey string
 }
 
@@ -101,64 +100,43 @@ func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, p SyncParams)
 		return SyncOutcomeSkipped, nil
 	}
 
-	method := p.Method
 	licenseKey := p.LicenseKey
-	downloadURL := p.URL
-
-	switch method {
-	case "url":
-		if downloadURL == "" {
-			return 0, fmt.Errorf("download method url selected but url is empty")
-		}
-	case "maxmind":
-		if licenseKey == "" {
-			settings, err := pickGeoLite2Settings(ctx, pool)
-			if err != nil {
-				return 0, err
-			}
-			licenseKey = settings.licenseKey
-		}
-		if licenseKey == "" {
-			return 0, fmt.Errorf("maxmind license key is not provided and not configured")
-		}
-	case "":
+	if licenseKey == "" {
 		settings, err := pickGeoLite2Settings(ctx, pool)
 		if err != nil {
 			return 0, err
 		}
-		if settings.method == "" {
-			return 0, fmt.Errorf("geolocation download is not configured")
-		}
-		method, licenseKey, downloadURL = settings.method, settings.licenseKey, settings.downloadURL
-	default:
-		return 0, fmt.Errorf("unknown geolocation download method: %s", method)
+		licenseKey = settings.licenseKey
+	}
+	if licenseKey == "" {
+		return 0, fmt.Errorf("maxmind license key is not provided and not configured")
 	}
 
-	if err := downloadGeoLite2(ctx, pool, licenseKey, downloadURL, method); err != nil {
+	if err := downloadGeoLite2(ctx, pool, licenseKey); err != nil {
 		return 0, err
 	}
 	return SyncOutcomeSuccess, nil
 }
 
-// updateGlobalGeolocationLastUpdate stores last download time and source in global setting table (key geolocation).
-func updateGlobalGeolocationLastUpdate(ctx context.Context, pool *pgxpool.Pool, updatedAt time.Time, source string) {
+// updateGlobalGeolocationLastUpdate stores the last download time in the global setting table (key geolocation).
+func updateGlobalGeolocationLastUpdate(ctx context.Context, pool *pgxpool.Pool, updatedAt time.Time) {
 	_, err := pool.Exec(ctx, `
 		UPDATE setting
-		SET value = value || jsonb_build_object('last_updated_at', $1::text, 'last_updated_source', $2::text)
+		SET value = value || jsonb_build_object('last_updated_at', $1::text)
 		WHERE key = 'geolocation'
-	`, updatedAt.UTC().Format(time.RFC3339), source)
+	`, updatedAt.UTC().Format(time.RFC3339))
 	if err != nil {
 		// Best-effort; do not fail the download
 		return
 	}
 }
 
-// geoLite2Settings say where the database comes from. An empty method means that nothing is configured.
+// geoLite2Settings are the license key of the operator. An empty key means that nothing is configured.
 type geoLite2Settings struct {
-	method, licenseKey, downloadURL, lastUpdatedAt string
+	licenseKey, lastUpdatedAt string
 }
 
-// pickGeoLite2Settings reads the global geolocation settings. A MaxMind key wins over a URL.
+// pickGeoLite2Settings reads the global geolocation settings.
 func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (geoLite2Settings, error) {
 	value, err := queries.NewSettingQueries(pool).GetGlobalSetting(ctx, "geolocation")
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -168,20 +146,13 @@ func pickGeoLite2Settings(ctx context.Context, pool *pgxpool.Pool) (geoLite2Sett
 		return geoLite2Settings{}, err
 	}
 
-	licenseKey := strings.TrimSpace(utils.GetStringFromMap(value, "maxmind_license_key", ""))
-	downloadURL := strings.TrimSpace(utils.GetStringFromMap(value, "download_url", ""))
-	lastUpdatedAt := utils.GetStringFromMap(value, "last_updated_at", "")
-	switch {
-	case licenseKey != "":
-		return geoLite2Settings{method: "maxmind", licenseKey: licenseKey, lastUpdatedAt: lastUpdatedAt}, nil
-	case downloadURL != "":
-		return geoLite2Settings{method: "url", downloadURL: downloadURL, lastUpdatedAt: lastUpdatedAt}, nil
-	default:
-		return geoLite2Settings{}, nil
-	}
+	return geoLite2Settings{
+		licenseKey:    strings.TrimSpace(utils.GetStringFromMap(value, "maxmind_license_key", "")),
+		lastUpdatedAt: utils.GetStringFromMap(value, "last_updated_at", ""),
+	}, nil
 }
 
-func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, licenseKey, downloadURL, method string) error {
+func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, licenseKey string) error {
 	baseDir := appdir.Base()
 	dbPath := appdir.GeoLite2()
 
@@ -189,31 +160,19 @@ func downloadGeoLite2(ctx context.Context, pool *pgxpool.Pool, licenseKey, downl
 		return fmt.Errorf("failed to create base directory: %w", err)
 	}
 
-	switch method {
-	case "url":
-		if downloadURL == "" {
-			return fmt.Errorf("download method url selected but download_url is empty")
-		}
-	case "maxmind":
-		if licenseKey == "" {
-			return fmt.Errorf("download method maxmind selected but license key is empty")
-		}
-		downloadURL = fmt.Sprintf("https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City&license_key=%s&suffix=tar.gz", url.QueryEscape(licenseKey))
-	default:
-		return fmt.Errorf("unknown geolocation download method: %s", method)
-	}
+	downloadURL := fmt.Sprintf("https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City&license_key=%s&suffix=tar.gz", url.QueryEscape(licenseKey))
 
-	fmt.Printf("├─[🌍] Updating GeoLite2 database (%s)\n", method)
+	fmt.Println("├─[🌍] Updating GeoLite2 database")
 
 	if err := newGeoLite2Client(netguard.Public).fetch(ctx, downloadURL, dbPath); err != nil {
 		return err
 	}
 
-	updateGlobalGeolocationLastUpdate(ctx, pool, time.Now(), method)
+	updateGlobalGeolocationLastUpdate(ctx, pool, time.Now())
 	return nil
 }
 
-// geoLite2Client downloads the database from an address that an administrator chose.
+// geoLite2Client downloads the database. MaxMind redirects to its storage, which is checked like any address.
 type geoLite2Client struct {
 	http                     *http.Client
 	maxDownload, maxUnpacked int64 // bytes

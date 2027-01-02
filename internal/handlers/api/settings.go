@@ -106,10 +106,7 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 					"base_dir":                appdir.Base(),
 					"db_path":                 appdir.GeoLite2(),
 					"maxmind_license_key_set": utils.GetStringFromMap(geolocMap, "maxmind_license_key", "") != "",
-					"download_url":            utils.GetStringFromMap(geolocMap, "download_url", ""),
-					"download_method":         utils.GetStringFromMap(geolocMap, "download_method", ""),
 					"last_updated_at":         utils.GetStringFromMap(geolocMap, "last_updated_at", ""),
-					"last_updated_source":     utils.GetStringFromMap(geolocMap, "last_updated_source", ""),
 				}
 			}
 
@@ -135,9 +132,8 @@ func (h *SettingsHandler) Get(c fiber.Ctx) error {
 		}
 		if _, ok := safSettings["geolocation"]; !ok {
 			safSettings["geolocation"] = map[string]any{
-				"base_dir":     appdir.Base(),
-				"db_path":      appdir.GeoLite2(),
-				"download_url": "", "download_method": "",
+				"base_dir": appdir.Base(),
+				"db_path":  appdir.GeoLite2(),
 			}
 		}
 	}

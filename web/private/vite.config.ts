@@ -2,6 +2,7 @@ import "vitest/config";
 import type { UserConfig } from "vite";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { bundledLicenses } from "./licenses.plugin.ts";
 
 type AppConfig = UserConfig & {
   test?: unknown;
@@ -18,6 +19,8 @@ const config: AppConfig = {
     }
   },
   plugins: [
+    // Only scripts/licenses sets it
+    ...(process.env.LICENSES_DIR ? [bundledLicenses(process.env.LICENSES_DIR)] : []),
     sveltekit({
       compilerOptions: {
         // Force runes mode for the project, except for libraries. Can be removed in svelte 6.

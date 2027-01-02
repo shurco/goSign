@@ -175,7 +175,7 @@ var privateRoutes = []route{
 	{http.MethodPut, "/v1/server/settings/email", authz.ServerManage, `{"smtp_host":"127.0.0.1","smtp_port":"1"}`},
 	{http.MethodPut, "/v1/server/settings/sms", authz.ServerManage, `{"twilio_enabled":false}`},
 	{http.MethodPut, "/v1/server/settings/storage", authz.ServerManage, `{"provider":"local"}`},
-	{http.MethodPut, "/v1/server/settings/geolocation", authz.ServerManage, `{"download_method":"url"}`},
+	{http.MethodPut, "/v1/server/settings/geolocation", authz.ServerManage, `{"maxmind_license_key":"route-key"}`},
 	{http.MethodGet, "/v1/server/settings/tsa", authz.ServerManage, ""},
 	{http.MethodPut, "/v1/server/settings/tsa", authz.ServerManage, `{"url":"http://127.0.0.1:1"}`},
 	{http.MethodDelete, "/v1/server/settings/geolocation/maxmind-key", authz.ServerManage, ""},

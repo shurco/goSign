@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Checks the licenses of what Firmisto is made of, and the license texts that go with it.
+#
+# Usage: ./scripts/licenses           fail on a license that is not allowed, or if licenses/ is out of date
+#        ./scripts/licenses --write   write licenses/ again; read the diff before the commit
+#
+# Needs: go, bun (the web app is built to see which npm packages are in it) and jq. The Go modules
+# and the installed npm packages are read from this machine, so run `bun install` first.
+set -euo pipefail
+
+# A new name here is a decision about Firmisto's license, not a way to make the check pass.
+# MPL-2.0 is for npm only: a build tool has it, and no file of it is in the app.
+GO_ALLOWED=(Apache-2.0 BSD-2-Clause BSD-3-Clause ISC MIT)
+NPM_ALLOWED=("${GO_ALLOWED[@]}" BlueOak-1.0.0 CC0-1.0 MIT-0 MPL-2.0)
+
+GO_LICENSES=github.com/google/go-licenses/v2@v2.0.1
+MODULE=github.com/shurco/firmisto
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# The same modules are linked into the programs of every platform that is released.
+export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
+GOBIN="$work/bin" GOOS='' GOARCH='' go install "$GO_LICENSES"
+go_licenses="$work/bin/go-licenses"
+
+echo "licenses: Go modules"
+"$go_licenses" check ./... --include_tests --ignore "$MODULE" \
+  --allowed_licenses="$(IFS=,; echo "${GO_ALLOWED[*]}")" 2>"$work/go.log" || { grep -vE '^(W|/)' "$work/go.log" >&2; exit 1; }
+
+echo "licenses: npm packages"
+# Every installed package, also the ones that only build or test the app.
+unknown=$(find web/private/node_modules -name package.json |
+  grep -E '/node_modules/(@[^/]+/)?[^/]+/package\.json$' |
+  xargs jq -r --argjson allowed "$(printf '%s\n' "${NPM_ALLOWED[@]}" | jq -Rnc '[inputs]')" '
+    select(.name and .version)
+    | (.license // .licenses // "UNKNOWN"
+        | if type == "object" then .type
+          elif type == "array" then map(if type == "object" then .type else . end) | join(" AND ")
+          else . end) as $license
+    | select(any($allowed[]; . == $license) | not)
+    | "  \(.name)@\(.version): \($license)"' | sort -u)
+if [ -n "$unknown" ]; then
+  printf 'npm packages with a license that is not allowed:\n%s\n' "$unknown" >&2
+  exit 1
+fi
+
+echo "licenses: texts"
+out="$work/licenses"
+"$go_licenses" save ./cmd/server --ignore "$MODULE" --save_path="$out/go" 2>"$work/go.log" || { grep -vE '^(W|/)' "$work/go.log" >&2; exit 1; }
+# Without the addresses: they have the version, and an update that keeps the text changes nothing.
+"$go_licenses" report ./cmd/server --ignore "$MODULE" 2>/dev/null | awk -F, '{ print $1 "," $3 }' | LC_ALL=C sort >"$out/go.csv"
+(cd web/private && LICENSES_DIR="$out" bun run build >"$work/build.log" 2>&1) || { cat "$work/build.log" >&2; exit 1; }
+
+parts=(go go.csv npm npm.csv)
+if [ "${1:-}" = "--write" ]; then
+  for part in "${parts[@]}"; do
+    rm -rf "licenses/$part"
+    cp -R "$out/$part" "licenses/$part"
+  done
+  chmod -R u+w licenses
+  echo "licenses: licenses/ is written"
+  exit
+fi
+for part in "${parts[@]}"; do
+  if ! diff -r "licenses/$part" "$out/$part"; then
+    echo "licenses/$part is out of date: run ./scripts/licenses --write, check THIRD_PARTY_NOTICES.md and commit both" >&2
+    exit 1
+  fi
+done
+echo "licenses: ok"

@@ -19,38 +19,23 @@
   const SETTINGS = "/server/settings/geolocation";
 
   /** The part of the page an action belongs to: its result is shown there */
-  type Part = "update" | "key" | "url";
+  type Part = "update" | "key";
 
   let loader = $state<ServerSettings>();
   let onServer = $state(false);
   const keySaved = $derived(onServer && !deleted.key);
-  let savedUrl = $state("");
   let updatedAt = $state("");
-  let source = $state("");
 
   let key = $state("");
-  let url = $state("");
   let saving = $state(false);
-  /** A download takes minutes, so it blocks only the other download */
-  let downloading = $state<"" | Part>("");
+  /** A download takes minutes */
+  let downloading = $state(false);
   let results = $state<Partial<Record<Part, Outcome>>>({});
-
-  const sourceName = $derived(
-    t(
-      `serverPrefs.geolocation.${source === "maxmind" ? "sourceMaxmind" : source === "url" ? "sourceUrl" : "sourceUnknown"}`
-    )
-  );
 
   function apply(saved: any): void {
     onServer = !!saved.maxmind_license_key_set;
     deleted.key &&= onServer;
-    // A link that is being typed stays
-    if (url.trim() === savedUrl) {
-      url = saved.download_url ?? "";
-    }
-    savedUrl = saved.download_url ?? "";
     updatedAt = saved.last_updated_at ?? "";
-    source = saved.last_updated_source ?? "";
   }
 
   /** A status of its own tells more than the text of api.ts: the server has no codes for these */
@@ -67,38 +52,39 @@
     }
   }
 
-  async function download(part: Part, from: { method: "maxmind" } | { method: "url"; url: string }): Promise<void> {
+  async function download(): Promise<void> {
     if (downloading) {
       return;
     }
-    downloading = part;
-    delete results[part];
+    downloading = true;
+    delete results.update;
     try {
       await flush(); // a key whose deletion still waits must not be used
-      await apiPost(`${SETTINGS}/download`, { ...from, force: true });
-      results[part] = { ok: true, text: t("serverPrefs.geolocation.done") };
+      await apiPost(`${SETTINGS}/download`, { force: true });
+      results.update = { ok: true, text: t("serverPrefs.geolocation.done") };
       await loader!.load();
     } catch (error) {
-      results[part] = { ok: false, text: downloadFailure(error) };
+      results.update = { ok: false, text: downloadFailure(error) };
     } finally {
-      downloading = "";
+      downloading = false;
     }
   }
 
-  async function save(part: "key" | "url", body: Record<string, string>, done: () => void): Promise<void> {
+  async function save(licenseKey: string): Promise<void> {
     if (saving) {
       return;
     }
     saving = true;
-    delete results[part];
+    delete results.key;
     try {
       await flush(); // else the waiting deletion would take the new key with it
-      await apiPut(SETTINGS, body);
-      done();
+      await apiPut(SETTINGS, { maxmind_license_key: licenseKey });
+      key = "";
+      deleted.key = false;
       toast(t("common.saved"));
       await loader!.load();
     } catch (error) {
-      results[part] = { ok: false, text: errorText(error) };
+      results.key = { ok: false, text: errorText(error) };
     } finally {
       saving = false;
     }
@@ -106,18 +92,11 @@
 
   function saveKey(event: SubmitEvent): void {
     event.preventDefault();
+    // An empty field keeps the saved key
     const typed = key.trim();
-    void save("key", { download_method: "maxmind", ...(typed && { maxmind_license_key: typed }) }, () => {
-      key = "";
-      deleted.key &&= !typed;
-    });
-  }
-
-  function saveUrl(event: SubmitEvent): void {
-    event.preventDefault();
-    const link = url.trim();
-    // An empty link removes the saved one, and leaves the way of downloading alone
-    void save("url", { download_url: link, ...(link && { download_method: "url" }) }, () => (url = link));
+    if (typed) {
+      void save(typed);
+    }
   }
 
   function deleteKey(): void {
@@ -131,7 +110,7 @@
   }
 </script>
 
-<LeaveGuard dirty={key !== "" || url.trim() !== savedUrl} />
+<LeaveGuard dirty={key !== ""} />
 
 <ServerSettings bind:this={loader} group="geolocation" {apply}>
   <section>
@@ -140,21 +119,17 @@
       <Band tone={updatedAt ? "mint" : "yellow"}>
         <p class="state">
           {updatedAt
-            ? t("serverPrefs.geolocation.updated", { date: d(updatedAt, "long"), source: sourceName })
+            ? t("serverPrefs.geolocation.updated", { date: d(updatedAt, "long") })
             : t("serverPrefs.geolocation.never")}
         </p>
       </Band>
       <p class="note">{t("serverPrefs.geolocation.about")}</p>
       <p class="note">
-        {keySaved || savedUrl ? t("serverPrefs.geolocation.takesMinutes") : t("serverPrefs.geolocation.noMethod")}
+        {keySaved ? t("serverPrefs.geolocation.takesMinutes") : t("serverPrefs.geolocation.noMethod")}
       </p>
       <div class="actions">
-        <Button
-          busy={downloading === "update"}
-          disabled={(!keySaved && !savedUrl) || downloading === "url"}
-          onclick={() => download("update", keySaved ? { method: "maxmind" } : { method: "url", url: savedUrl })}
-        >
-          {downloading === "update" ? t("serverPrefs.geolocation.downloading") : t("serverPrefs.geolocation.update")}
+        <Button busy={downloading} disabled={!keySaved} onclick={download}>
+          {downloading ? t("serverPrefs.geolocation.downloading") : t("serverPrefs.geolocation.update")}
         </Button>
       </div>
       <Result result={results.update} />
@@ -188,32 +163,6 @@
         <Button type="submit" busy={saving}>{t("common.save")}</Button>
       </div>
       <Result result={results.key} />
-    </form>
-  </section>
-
-  <section>
-    <h2>{t("serverPrefs.geolocation.urlHeading")}</h2>
-    <form class="fields" onsubmit={saveUrl}>
-      <Field
-        label={t("serverPrefs.geolocation.url")}
-        type="url"
-        name="url"
-        placeholder="https://example.com/GeoLite2-City.tar.gz"
-        hint={t("serverPrefs.geolocation.urlHint")}
-        bind:value={url}
-      />
-      <div class="actions">
-        <Button type="submit" busy={saving}>{t("common.save")}</Button>
-        <Button
-          kind="small"
-          busy={downloading === "url"}
-          disabled={!url.trim() || downloading === "update"}
-          onclick={() => download("url", { method: "url", url: url.trim() })}
-        >
-          {downloading === "url" ? t("serverPrefs.geolocation.downloading") : t("serverPrefs.geolocation.download")}
-        </Button>
-      </div>
-      <Result result={results.url} />
     </form>
   </section>
 </ServerSettings>

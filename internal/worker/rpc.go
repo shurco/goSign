@@ -145,8 +145,6 @@ func (s *rpcService) SyncGeoLite2(ctx context.Context, req *workerv1.SyncGeoLite
 		var syncErr error
 		outcome, syncErr = tasks.SyncGeoLite2OnDemand(ctx, s.pool, tasks.SyncParams{
 			Force:      req.GetForce(),
-			Method:     req.GetMethod(),
-			URL:        req.GetUrl(),
 			LicenseKey: req.GetLicenseKey(),
 		})
 		return syncErr
