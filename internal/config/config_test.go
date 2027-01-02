@@ -262,3 +262,21 @@ func TestLoad_SourceURL(t *testing.T) {
 		})
 	}
 }
+
+// Both calls to other hosts are made unless the operator turns them off.
+func TestLoad_OutgoingChecks(t *testing.T) {
+	for value, want := range map[string]bool{"": true, "true": true, "false": false, "0": false} {
+		t.Setenv(envPrefix+"JWT_SECRET", "test-secret")
+		t.Setenv(envPrefix+"SECRET_KEY", secretKey)
+		t.Setenv(envPrefix+"APP_URL", "https://app.example.com")
+		t.Setenv(envPrefix+"TRUST_LIST_DOWNLOAD", value)
+		t.Setenv(envPrefix+"REVOCATION_CHECK", value)
+
+		if err := Load(); err != nil {
+			t.Fatalf("Load() = %v", err)
+		}
+		if cfg := Data(); cfg.TrustListDownload != want || cfg.RevocationCheck != want {
+			t.Errorf("%q: TrustListDownload = %v, RevocationCheck = %v, want %v", value, cfg.TrustListDownload, cfg.RevocationCheck, want)
+		}
+	}
+}

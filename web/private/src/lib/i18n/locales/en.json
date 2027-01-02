@@ -946,7 +946,9 @@
     "advice": {
       "revoked": "Ask the signer why the certificate was revoked, and ask them to sign again.",
       "unconfirmed": "Usually the issuer's server is only away for a short while. Check the file again later.",
-      "unverified": "Open the file in the program that signed it, or ask for a copy with an ordinary signature."
+      "unverified": "Open the file in the program that signed it, or ask for a copy with an ordinary signature.",
+      "revocationOff": "This server does not ask issuers about revocation. To learn it, check the file in a program that does.",
+      "noTrustList": "This server has no list of trusted authorities and does not download one, so it has not looked the issuer up."
     },
     "rows": {
       "content": {

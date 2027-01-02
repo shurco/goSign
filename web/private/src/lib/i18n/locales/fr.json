@@ -960,7 +960,9 @@
     "advice": {
       "revoked": "Demandez au signataire pourquoi le certificat a été révoqué et faites signer à nouveau.",
       "unconfirmed": "Le plus souvent, le serveur de l'émetteur ne répond pas pendant un moment. Revérifiez le fichier plus tard.",
-      "unverified": "Ouvrez le fichier avec le programme qui l'a signé, ou demandez une copie avec une signature ordinaire."
+      "unverified": "Ouvrez le fichier avec le programme qui l'a signé, ou demandez une copie avec une signature ordinaire.",
+      "revocationOff": "Ce serveur n'interroge pas les émetteurs sur la révocation. Pour le savoir, vérifiez le fichier avec un programme qui le fait.",
+      "noTrustList": "Ce serveur n'a pas de liste d'autorités de confiance et n'en télécharge pas : l'émetteur n'a donc pas été recherché."
     },
     "rows": {
       "content": {

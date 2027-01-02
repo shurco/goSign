@@ -946,7 +946,9 @@
     "advice": {
       "revoked": "Fragen Sie die unterzeichnende Person, warum das Zertifikat gesperrt ist, und bitten Sie um eine neue Signatur.",
       "unconfirmed": "Meist ist der Server des Ausstellers nur kurz nicht erreichbar. Prüfen Sie die Datei später erneut.",
-      "unverified": "Öffnen Sie die Datei mit dem Programm, mit dem sie signiert wurde, oder bitten Sie um eine Kopie mit gewöhnlicher Signatur."
+      "unverified": "Öffnen Sie die Datei mit dem Programm, mit dem sie signiert wurde, oder bitten Sie um eine Kopie mit gewöhnlicher Signatur.",
+      "revocationOff": "Dieser Server fragt Aussteller nicht nach einem Widerruf. Prüfen Sie die Datei dafür mit einem Programm, das das tut.",
+      "noTrustList": "Dieser Server hat keine Liste vertrauenswürdiger Stellen und lädt keine herunter. Der Aussteller wurde daher nicht nachgeschlagen."
     },
     "rows": {
       "content": {

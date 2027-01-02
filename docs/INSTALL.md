@@ -76,6 +76,17 @@ Then run `docker compose up -d --wait`.
 
 Point the proxy at `127.0.0.1:8088`, set `FIRMISTO_APP_URL` to the public address and read [A proxy in front of Firmisto](../README.md#a-proxy-in-front-of-firmisto). A proxy on another machine also needs `FIRMISTO_LISTEN` with an address of this one, for example `FIRMISTO_LISTEN=192.0.2.10:8088`.
 
+## Calls to other hosts
+
+Two calls are on from the start. To turn one off, set it in `.env` and run `docker compose up -d`:
+
+```sh
+FIRMISTO_TRUST_LIST_DOWNLOAD=false
+FIRMISTO_REVOCATION_CHECK=false
+```
+
+The first stops the daily download of the Adobe trust lists, the second the questions about revoked certificates when somebody checks a PDF. [Privacy](PRIVACY.md) says what the PDF check then answers, and lists every other connection.
+
 ## Commands
 
 Run them in the folder of Firmisto.

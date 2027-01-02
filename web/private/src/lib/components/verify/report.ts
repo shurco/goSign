@@ -31,6 +31,8 @@ export interface FileReport {
   status: FileStatus;
   sha256: string;
   signatures: FileSignature[];
+  revocation_check_off?: boolean; // the server asks no issuer about revocation
+  no_trust_list?: boolean; // the server has no trust list and gets none: issuers were not looked up
   document: VerifiedDocument | null; // whose finished file it is, if it is one of this server
 }
 

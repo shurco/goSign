@@ -109,3 +109,23 @@ describe("the QR code of a document", () => {
     expect(text()).not.toContain(t("verify.document"));
   });
 });
+
+it("does not offer to try again where the server asks nobody about revocation", async () => {
+  const report = { status: "unconfirmed", sha256: "", signatures: [{ ...signature, revocation: "unknown" }] };
+  answers(() => json({ data: { ...report, document: null, revocation_check_off: true } }));
+  await open();
+  await upload();
+
+  expect(text()).toContain(t("verify.advice.revocationOff"));
+  expect(text()).not.toContain(t("verify.again"));
+});
+
+it("says that the issuer was not looked up without a trust list", async () => {
+  const report = { status: "untrusted", sha256: "", signatures: [{ ...signature, trust: "unknown" }] };
+  answers(() => json({ data: { ...report, document: null, no_trust_list: true } }));
+  await open();
+  await upload();
+
+  expect(text()).toContain(t("verify.advice.noTrustList"));
+  expect(text()).toContain(t("verify.rows.issuer.unknown"));
+});

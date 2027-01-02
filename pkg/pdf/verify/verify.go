@@ -43,6 +43,7 @@ var (
 // Options are what a file is checked against.
 type Options struct {
 	Roots  *x509.CertPool // nil counts as empty, never as the roots of the system
+	NoList bool           // there is no list to look in and none will come: Trust is then unknown, not failed
 	HTTP   *http.Client   // nil: no request about revocation
 	Now    time.Time
 	Own    func(fingerprint string) bool // whether nobody but this server has the key of the certificate. nil: never

@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"errors"
 	"io"
+	"net/http"
 	"sync"
 	"time"
 
@@ -41,6 +43,10 @@ type VerifyHandler struct {
 	turn      chan struct{} // taken by the one that is in memory, or by an import
 	timeLimit time.Duration
 	clients   sync.Map // the networks that have a file here: each only once, so that nobody takes all places
+
+	// What the operator has turned off, see config.Config.
+	NoRevocationCheck bool // ask no issuer whether a certificate is revoked
+	NoListDownload    bool // the worker downloads no trust lists
 }
 
 // NewVerifyHandler creates a handler of the verification. turn has room for one: whoever has it may have a large
@@ -56,6 +62,10 @@ func NewVerifyHandler(documents *queries.DocumentQueries, trust *queries.TrustQu
 type verifiedPDF struct {
 	*verify.Report
 	Document *queries.VerifiedDocument `json:"document"` // null if the file is not one of ours
+	// This server asks no issuer: revocation is known only from an answer that the file carries.
+	RevocationCheckOff bool `json:"revocation_check_off"`
+	// This server has no trust list and downloads none: the issuer was not looked up.
+	NoTrustList bool `json:"no_trust_list"`
 }
 
 // PDF checks a file
@@ -109,7 +119,7 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 	if _, err := io.ReadFull(file, data); err != nil {
 		return err
 	}
-	report, err := h.check(ctx, data)
+	report, noList, err := h.check(ctx, data)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return busy(c)
@@ -121,7 +131,7 @@ func (h *VerifyHandler) PDF(c fiber.Ctx) error {
 		return err
 	}
 
-	answer := verifiedPDF{Report: report}
+	answer := verifiedPDF{Report: report, RevocationCheckOff: h.NoRevocationCheck, NoTrustList: noList}
 	hash := sha256.Sum256(data)
 	switch document, err := h.documents.BySHA256(ctx, hash[:]); {
 	case err == nil:
@@ -147,15 +157,21 @@ func busy(c fiber.Ctx) error {
 	return webutil.NewError(fiber.StatusTooManyRequests, webutil.CodeRateLimited, "The server is busy with other files. Try again in a minute")
 }
 
-// check verifies the file against the trust lists and the keys of this server.
-func (h *VerifyHandler) check(ctx context.Context, data []byte) (*verify.Report, error) {
+// check verifies the file against the trust lists and the keys of this server. noList tells that
+// there was no list to look the issuers up in, and that none will come.
+func (h *VerifyHandler) check(ctx context.Context, data []byte) (report *verify.Report, noList bool, err error) {
 	roots, err := h.trust.Roots(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	noList = h.NoListDownload && roots.Equal(x509.NewCertPool())
+	var asks *http.Client // nil: no request about revocation
+	if !h.NoRevocationCheck {
+		asks = netguard.Client(netguard.Public, revocationTimeout)
 	}
 	var ownErr error // the function of the options has no way to return one
-	report, err := verify.Document(ctx, data, verify.Options{
-		Roots: roots, HTTP: netguard.Client(netguard.Public, revocationTimeout), Now: time.Now(), Engine: h.engine,
+	report, err = verify.Document(ctx, data, verify.Options{
+		Roots: roots, NoList: noList, HTTP: asks, Now: time.Now(), Engine: h.engine,
 		Own: func(fingerprint string) bool {
 			ours, err := h.keys.IssuedHere(ctx, fingerprint)
 			ownErr = cmp.Or(ownErr, err)
@@ -163,9 +179,9 @@ func (h *VerifyHandler) check(ctx context.Context, data []byte) (*verify.Report,
 		},
 	})
 	if ownErr != nil {
-		return nil, ownErr
+		return nil, false, ownErr
 	}
-	return report, err
+	return report, noList, err
 }
 
 // Document tells the state of a document of this server, for the QR code on its paper
