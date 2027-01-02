@@ -3,6 +3,8 @@ package queries
 import (
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -191,30 +193,39 @@ func TestCreateUser_ConcurrentFirst(t *testing.T) {
 
 // A local time must not shift the expiry by the UTC offset.
 func TestTokensValidOutsideUTC(t *testing.T) {
+	const marker = "FIRMISTO_TEST_ZONE"
+	if os.Getenv(marker) == "" {
+		// Goroutines of the pool read time.Local, so a test cannot change it: each zone gets a process.
+		for _, zone := range []string{"Etc/GMT+5", "Etc/GMT-5"} {
+			cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestTokensValidOutsideUTC$")
+			cmd.Env = append(os.Environ(), "TZ="+zone, marker+"=1")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%s: %v\n%s", zone, err, out)
+			}
+		}
+		return
+	}
+	if _, offset := time.Now().Zone(); offset == 0 {
+		t.Fatalf("TZ=%s did not move the local time from UTC", os.Getenv("TZ"))
+	}
+
 	q, _ := emptyUserQueries(t)
 	user := createTestUser(t, q, "first@example.com")
 
-	prev := time.Local
-	t.Cleanup(func() { time.Local = prev })
+	live, err := q.CreatePasswordResetToken(t.Context(), user.ID, time.Hour)
+	if err != nil {
+		t.Fatalf("create reset token: %v", err)
+	}
+	if _, err := q.ValidatePasswordResetToken(t.Context(), live); err != nil {
+		t.Errorf("live reset token rejected: %v", err)
+	}
 
-	for _, offset := range []int{-5, 5} {
-		time.Local = time.FixedZone("test", offset*3600)
-
-		live, err := q.CreatePasswordResetToken(t.Context(), user.ID, time.Hour)
-		if err != nil {
-			t.Fatalf("create reset token: %v", err)
-		}
-		if _, err := q.ValidatePasswordResetToken(t.Context(), live); err != nil {
-			t.Errorf("UTC%+d: live reset token rejected: %v", offset, err)
-		}
-
-		expired, err := q.CreateEmailVerificationToken(t.Context(), user.ID, -time.Hour)
-		if err != nil {
-			t.Fatalf("create verification token: %v", err)
-		}
-		if _, err := q.ValidateEmailVerificationToken(t.Context(), expired); err == nil {
-			t.Errorf("UTC%+d: expired verification token accepted", offset)
-		}
+	expired, err := q.CreateEmailVerificationToken(t.Context(), user.ID, -time.Hour)
+	if err != nil {
+		t.Fatalf("create verification token: %v", err)
+	}
+	if _, err := q.ValidateEmailVerificationToken(t.Context(), expired); err == nil {
+		t.Error("expired verification token accepted")
 	}
 }
 
