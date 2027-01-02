@@ -2137,5 +2137,8 @@
       "openText": "Chiunque raggiunga il server può creare un account. Serve la posta funzionante: l’indirizzo si conferma con un link.",
       "closedText": "Una persona nuova deve essere invitata. Ogni utente può invitare nella propria organizzazione."
     }
+  },
+  "source": {
+    "link": "Codice sorgente"
   }
 }

@@ -2137,5 +2137,8 @@
       "openText": "Quem acessar o servidor pode criar uma conta. É preciso que o e-mail funcione: o endereço é confirmado por um link.",
       "closedText": "Uma pessoa nova precisa de convite. Cada usuário pode convidar para a própria organização."
     }
+  },
+  "source": {
+    "link": "Código-fonte"
   }
 }

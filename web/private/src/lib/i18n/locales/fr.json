@@ -2137,5 +2137,8 @@
       "openText": "Toute personne qui accède au serveur peut créer un compte. L’e-mail doit fonctionner : l’adresse est confirmée par un lien.",
       "closedText": "Une nouvelle personne doit être invitée. Chaque utilisateur peut inviter dans sa propre organisation."
     }
+  },
+  "source": {
+    "link": "Code source"
   }
 }

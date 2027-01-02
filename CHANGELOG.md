@@ -10,6 +10,7 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 
 ### Changed
 
+- The license is now the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). Versions that were already given out under GPLv3 stay under GPLv3. Under the new license, whoever changes Firmisto and lets others use it over a network offers them the source code. Every page has a "Source code" link with the version; `FIRMISTO_SOURCE_URL` sets its address.
 - goSign is now Firmisto, and no old name works any more: the image, the command, the `FIRMISTO_` variables, the database and its user, the cookies and the prefix of API keys (`fm_live_`).
 - One image, `ghcr.io/shurco/firmisto`, with the commands `server`, `worker`, `migrate`, `make-admin`, `reset-2fa`, `unlink-oidc` and `version`. The server has the web app and answers on `127.0.0.1:8088`.
 - `.env` needs `FIRMISTO_VERSION` and `FIRMISTO_APP_URL`, and the passwords of PostgreSQL and Redis have no defaults. `APP_DOMAIN`, `PUBLIC_SCHEME` and `API_DOMAIN` are gone.
