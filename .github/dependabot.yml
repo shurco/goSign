@@ -20,8 +20,8 @@ updates:
   commit-message:
     prefix: "🔧 build"
     include: "scope"
-- package-ecosystem: "npm"
-  directory: "/web"
+- package-ecosystem: "bun"
+  directory: "/web/private"
   schedule:
     interval: daily
   open-pull-requests-limit: 10
