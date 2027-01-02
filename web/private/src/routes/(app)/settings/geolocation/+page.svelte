@@ -6,8 +6,8 @@
 
 <script lang="ts">
   import LeaveGuard from "@/components/settings/LeaveGuard.svelte";
-  import Result, { type Outcome } from "@/components/settings/server/Result.svelte";
-  import ServerSettings from "@/components/settings/server/ServerSettings.svelte";
+  import Result, { type Outcome } from "@/components/settings/server-settings/Result.svelte";
+  import ServerSettings from "@/components/settings/server-settings/ServerSettings.svelte";
   import { d, t } from "@/i18n/index.svelte";
   import { ApiError, apiDelete, apiPost, apiPut } from "@/services/api";
   import { errorText } from "@/services/api-errors";

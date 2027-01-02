@@ -1,5 +1,5 @@
 import { flushSync, mount, unmount } from "svelte";
-import type { AfterNavigate } from "@sveltejs/kit";
+import type { AfterNavigate } from "$app/navigation";
 import { afterEach, expect, it, vi } from "vitest";
 import Shell from "../Shell.svelte";
 

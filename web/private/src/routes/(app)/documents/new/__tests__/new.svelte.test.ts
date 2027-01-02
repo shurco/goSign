@@ -230,7 +230,7 @@ it("opens the page of a document that is not a draft any more", async () => {
   server.document = { id: "a", status: "sent", signers: [], form: signed(["Tenant"]) };
   await open("?draft=a");
 
-  expect(goto).toHaveBeenCalledExactlyOnceWith("/documents/a", { replaceState: true });
+  expect(goto).toHaveBeenCalledExactlyOnceWith("/documents/a", { replace: true });
 });
 
 it("says that there is no such draft", async () => {
