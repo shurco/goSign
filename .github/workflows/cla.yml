@@ -1,0 +1,32 @@
+name: "cla"
+
+# A pull request is merged only if its author is in .github/cla-signatures.json of the base branch.
+# pull_request_target runs this file as the repository has it, not as the pull request changes it,
+# and nothing of the pull request is checked out or run: an author cannot add themselves.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read # to read the list of signatures
+
+jobs:
+  cla:
+    name: CLA signed
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look for the author in the signatures of the base branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          gh api -X GET "repos/$REPO/contents/.github/cla-signatures.json" -f ref="$BASE" \
+            -H "Accept: application/vnd.github.raw+json" >signatures.json
+          if jq -e --arg login "$AUTHOR" 'any(.signatures[].github; ascii_downcase == ($login | ascii_downcase))' signatures.json >/dev/null; then
+            echo "$AUTHOR has signed the CLA."
+          else
+            echo "::error::$AUTHOR has not signed CLA.md. CONTRIBUTING.md says how to sign it."
+            exit 1
+          fi
