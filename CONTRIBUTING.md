@@ -6,7 +6,7 @@ Please follow the [code of conduct](.github/CODE_OF_CONDUCT.md) in everything yo
 
 ## Contributor license agreement
 
-A pull request is merged only if its author has signed [CLA.md](CLA.md). You keep the copyright in your code. The agreement lets the owner of the project publish it under `AGPL-3.0-only` and also under commercial terms.
+A pull request is merged only if its author has signed [CLA.md](CLA.md). You keep the copyright in your code. The agreement lets the owner of the project publish it under `AGPL-3.0-only` and also under commercial terms, and the owner promises that it stays available under `AGPL-3.0-only`.
 
 To sign, open your pull request and add this comment to it, with your own full name:
 
