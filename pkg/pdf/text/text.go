@@ -1,7 +1,7 @@
 // Package text puts the characters of a PDF page into lines.
 package text
 
-import "github.com/shurco/gosign/pkg/pdf/engine"
+import "github.com/shurco/firmisto/pkg/pdf/engine"
 
 // Line is a line of a page as PDFium reads it.
 type Line struct {

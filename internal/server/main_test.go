@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // Tests save webhooks with invented names, and no test may ask a real DNS server.

@@ -69,7 +69,7 @@
     "verifyEmailAction": "Verify the address",
     "verifyEmailDone": "Your email address is verified. You can sign in now.",
     "changeEmailTitle": "New email address",
-    "changeEmailText": "From now on you will sign in to goSign with this address. All your open sessions will end.",
+    "changeEmailText": "From now on you will sign in to Firmisto with this address. All your open sessions will end.",
     "changeEmailAction": "Use this address",
     "changeEmailDone": "Your email address has changed. Sign in with the new one.",
     "changeEmailTaken": "Another account uses this address by now. Your address has not changed."
@@ -488,9 +488,9 @@
     "copyName": "{name} (copy)",
     "uploading": "Uploading…",
     "pdfErrors": {
-      "pdf_encrypted": "This file has a password or restrictions. goSign does not remove the protection of a file.",
+      "pdf_encrypted": "This file has a password or restrictions. Firmisto does not remove the protection of a file.",
       "pdf_signed": "This file is already signed. Splitting it into pages would destroy the signature.",
-      "pdf_xfa": "This file has an XFA form, which goSign cannot read. Print it to a new PDF and upload that one.",
+      "pdf_xfa": "This file has an XFA form, which Firmisto cannot read. Print it to a new PDF and upload that one.",
       "pdf_damaged": "This file is damaged, too complex or takes too long to read.",
       "pdf_too_large": "This file is too large. A file can have at most 50 MB, the pages of a template 40 MB together, and the pictures of the pages of one file 1 GB together.",
       "pdf_too_many_pages": "A template can have at most 500 pages.",
@@ -596,14 +596,14 @@
     "mismatch": "You are signed in as {email}. Sign out and sign in with the address that the invitation was sent to.",
     "alreadyMember": "You are already a member of {organization}. Your role stays the same.",
     "signInAgain": "You are a member of {organization} now. Sign in again to open it.",
-    "openApp": "Open goSign",
+    "openApp": "Open Firmisto",
     "signUpAccepted": "You are in the organization now. Sign in to open it.",
     "signUpMismatch": "The invitation is for {email} and stays open. To accept it, sign in with that address."
   },
   "webhookLog": {
     "journal": "Log",
-    "offGone": "goSign switched it off: the address answered 410.",
-    "offFailing": "goSign switched it off: no delivery went through.",
+    "offGone": "Firmisto switched it off: the address answered 410.",
+    "offFailing": "Firmisto switched it off: no delivery went through.",
     "lastDeliveries": "Last deliveries: {total}. Waiting for a retry: {waiting}. Not delivered: {failed}.",
     "disabledTitle": "Address switched off",
     "lastDelivery": "last delivery {when}",
@@ -616,9 +616,9 @@
     "rotate": "Change the secret",
     "enable": "Switch on again",
     "goneText": "The address answered 410. With this code a receiver asks for nothing more.",
-    "failingText": "Nothing got through in 75 hours. goSign switched the address off and wrote to the owner and the administrators.",
+    "failingText": "Nothing got through in 75 hours. Firmisto switched the address off and wrote to the owner and the administrators.",
     "rotateTitle": "Change the secret?",
-    "rotateText": "goSign makes a new secret and shows it once. For a day every request is signed with both: the old one and the new one.",
+    "rotateText": "Firmisto makes a new secret and shows it once. For a day every request is signed with both: the old one and the new one.",
     "bothSign": "Until {until} every request has two signatures: the old one and the new one.",
     "testOk": "Test delivered: answer {code}.",
     "testFailed": "The test did not get through: answer {code}.",
@@ -654,7 +654,7 @@
     "answer": "Answer of the address",
     "firstKB": "The first 1 KB is shown.",
     "emptyAnswer": "The address answered with no text.",
-    "notKept": "goSign does not keep the answers: the server administrator has allowed webhooks into the internal network.",
+    "notKept": "Firmisto does not keep the answers: the server administrator has allowed webhooks into the internal network.",
     "sent": "What was sent",
     "replayNow": "Send again now",
     "replayNote": "The receiver sees the same webhook-id and knows it is a repeat.",
@@ -687,7 +687,7 @@
     "urlRequired": "Enter the address.",
     "urlForbidden": "This address is not allowed. Enter an http or https address on the internet, without a user name or password. The administrator of the server can allow internal addresses.",
     "secret": "Secret for checking the signature",
-    "secretHint": "Empty: goSign makes one.",
+    "secretHint": "Empty: Firmisto makes one.",
     "secretStored": "secret saved",
     "secretTitle": "Copy the secret now",
     "secretText": "Your server checks the signature of every request with it. We will not show it again.",
@@ -840,7 +840,7 @@
       "testHeading": "Test",
       "testTo": "Phone number",
       "message": "Message",
-      "messagePlaceholder": "goSign test SMS",
+      "messagePlaceholder": "Firmisto test SMS",
       "testNote": "The test uses the saved settings and saves nothing. Save your changes first.",
       "test": "Send a test SMS",
       "sent": "An SMS has gone to {to}.",
@@ -857,7 +857,7 @@
       "testNote": "The check writes, reads and deletes a small file and saves nothing.",
       "test": "Check the access",
       "passed": "The storage works: a test file was written, read and deleted.",
-      "notDeleted": "The storage works, but goSign could not delete the test file ({reason}). Check the permission to delete.",
+      "notDeleted": "The storage works, but Firmisto could not delete the test file ({reason}). Check the permission to delete.",
       "moveTitle": "Change the storage?",
       "moveText": "Files that are stored already do not move by themselves. If you change the bucket or the address of S3, copy the old files to the new place, or they will not open.",
       "moveConfirm": "Change"
@@ -911,7 +911,7 @@
     "expired": "A certificate of this signature expired on {date}, and no time stamp proves when it was signed.",
     "addedToPage": "This signature adds something to page {page}. Earlier signers have not seen it, and it can cover what they signed.",
     "addedLater": "A later signature adds something to a page. The warning is below, with that signature.",
-    "otherPrograms": "PDF programs may show a file that was not made by goSign in different ways, even if nobody has changed it since it was signed.",
+    "otherPrograms": "PDF programs may show a file that was not made by Firmisto in different ways, even if nobody has changed it since it was signed.",
     "document": "Document of this server",
     "documentMissing": "This server has no such document.",
     "completedAt": "Completed",
@@ -1752,7 +1752,7 @@
     }
   },
   "exports": {
-    "intro": "All documents in one ZIP file. It stays with you also if you leave goSign.",
+    "intro": "All documents in one ZIP file. It stays with you also if you leave Firmisto.",
     "from": "From date",
     "to": "To date",
     "datesHint": "By the day a document was created. An empty date is no limit.",
@@ -1796,7 +1796,7 @@
     "deleteText": "The documents stay, and the archive can be built again.",
     "insideTitle": "What is inside",
     "insideText": "A document that not everybody has signed has its pages in place of signed.pdf.",
-    "check": "You can check the archive without goSign: README.txt has the commands for sha256sum and pdfsig.",
+    "check": "You can check the archive without Firmisto: README.txt has the commands for sha256sum and pdfsig.",
     "status": {
       "one": "{count} archive ready",
       "other": "{count} archives ready"
@@ -1857,7 +1857,7 @@
   "brand": {
     "nameHint": "Empty: the name of the organization.",
     "logoHint": "PNG or JPEG, up to 1 MB and 2000 × 2000 pixels.",
-    "defaultColor": "Use the goSign colours",
+    "defaultColor": "Use the Firmisto colours",
     "senderName": "Sender name",
     "senderHint": "The name that the emails come from.",
     "replyTo": "Reply-to address",
@@ -1899,7 +1899,7 @@
     "recoveryInvalid": "A recovery code has ten characters"
   },
   "brandMark": {
-    "via": "Signed via goSign"
+    "via": "Signed via Firmisto"
   },
   "security": {
     "on": "On",
@@ -2031,7 +2031,7 @@
     "address": {
       "text": "This address is in the links of the emails.",
       "insecure": "The address has no https: sign-in works, but the connection is not encrypted.",
-      "how": "GOSIGN_APP_URL in the file .env sets the address. To change it, edit the file and restart the server.",
+      "how": "FIRMISTO_APP_URL in the file .env sets the address. To change it, edit the file and restart the server.",
       "right": "The address is right"
     },
     "team": {

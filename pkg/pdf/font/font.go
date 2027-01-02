@@ -8,7 +8,7 @@ import (
 
 	"github.com/signintech/gopdf"
 
-	"github.com/shurco/gosign/internal/assets"
+	"github.com/shurco/firmisto/internal/assets"
 )
 
 // Family is the name of the font in a file.

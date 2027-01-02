@@ -1,4 +1,4 @@
-module github.com/shurco/gosign
+module github.com/shurco/firmisto
 
 go 1.27.0
 

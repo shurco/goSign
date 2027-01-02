@@ -18,7 +18,7 @@ var options = totp.ValidateOpts{Period: period, Digits: otp.DigitsSix, Algorithm
 // NewSecret makes a secret for the account and the picture of its QR code, a PNG.
 func NewSecret(account string) (secret string, qrPNG []byte, err error) {
 	key, err := totp.Generate(totp.GenerateOpts{
-		Issuer: "goSign", AccountName: account,
+		Issuer: "Firmisto", AccountName: account,
 		Period: options.Period, Digits: options.Digits, Algorithm: options.Algorithm,
 	})
 	if err != nil {

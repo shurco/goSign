@@ -7,14 +7,14 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
-// EmailTemplateHandler shows the emails of goSign and lets an organization write some of them itself
+// EmailTemplateHandler shows the emails of Firmisto and lets an organization write some of them itself
 type EmailTemplateHandler struct {
 	emailTemplateQueries *queries.EmailTemplateQueries
 }

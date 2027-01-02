@@ -6,10 +6,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // exportReady tells who has asked for an export that it can be downloaded. An export that is gone or too

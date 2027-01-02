@@ -8,14 +8,14 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/storage/redis"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 // The values of the status of a check.
 const (
 	checkOK      = "ok"
-	checkWarning = "warning" // goSign works, but not all of it, or not safely
+	checkWarning = "warning" // Firmisto works, but not all of it, or not safely
 	checkError   = "error"
 )
 
@@ -73,7 +73,7 @@ func (h *StatusHandler) RegisterRoutes(router fiber.Router) {
 
 // Get checks the parts of the server
 // @Summary Get the status of the server
-// @Description Checks the database, Redis, the file storage (by writing a small file), the worker, the mail server, the signing key of the current organization, GOSIGN_APP_URL and the clocks. Each check is ok, warning or error with a code
+// @Description Checks the database, Redis, the file storage (by writing a small file), the worker, the mail server, the signing key of the current organization, FIRMISTO_APP_URL and the clocks. Each check is ok, warning or error with a code
 // @Tags settings
 // @Produce json
 // @Success 200 {object} map[string]any

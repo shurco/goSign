@@ -3,9 +3,9 @@ package overlay
 import (
 	"fmt"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/pdf/font"
-	"github.com/shurco/gosign/pkg/pdf/picture"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/pdf/font"
+	"github.com/shurco/firmisto/pkg/pdf/picture"
 )
 
 const (

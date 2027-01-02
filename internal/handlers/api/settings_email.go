@@ -8,8 +8,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog/log"
 
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // UpdateEmailRequest request body for updating email settings

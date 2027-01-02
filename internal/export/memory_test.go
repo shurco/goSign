@@ -8,12 +8,12 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/shurco/gosign/internal/export"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/export"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // The archive of 2,000 documents is far larger than what the build may hold in memory.

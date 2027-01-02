@@ -10,8 +10,8 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func totpCode(t *testing.T, secret string) string {
@@ -64,7 +64,7 @@ func TestTwoFactor_EnableRoundTrip(t *testing.T) {
 	if len(codes) != 10 {
 		t.Fatalf("%d recovery codes, want 10", len(codes))
 	}
-	if got := mail.One(t, testutil.User1.Email); got.Subject != "A code from an app is now asked at sign-in to goSign" {
+	if got := mail.One(t, testutil.User1.Email); got.Subject != "A code from an app is now asked at sign-in to Firmisto" {
 		t.Errorf("email = %q", got.Subject)
 	}
 	if got := app.send(t, s.auth(), http.MethodGet, "/v1/users/me", ""); !strings.Contains(got.body, `"two_factor":true`) {
@@ -76,7 +76,7 @@ func TestTwoFactor_EnableRoundTrip(t *testing.T) {
 
 	app.assertAlive(t, "code of the app", sessionFrom(t, app.answerChallenge(t, app.challenge(t), totpCodeAt(t, secret, 1))))
 	app.assertAlive(t, "recovery code", sessionFrom(t, app.answerChallenge(t, app.challenge(t), strings.ToUpper(codes[0]))))
-	if got := mail.One(t, testutil.User1.Email); got.Subject != "A recovery code of your goSign account was used" {
+	if got := mail.One(t, testutil.User1.Email); got.Subject != "A recovery code of your Firmisto account was used" {
 		t.Errorf("email = %q", got.Subject)
 	}
 	assertAnswer(t, "used recovery code", app.answerChallenge(t, app.challenge(t), codes[0]), http.StatusBadRequest, "invalid_2fa_code")
@@ -183,7 +183,7 @@ func TestRecovery_Replaced(t *testing.T) {
 	for _, sent := range mail.Run(t) {
 		subjects[sent.Subject] = true
 	}
-	if !subjects["Your goSign account has new recovery codes"] {
+	if !subjects["Your Firmisto account has new recovery codes"] {
 		t.Errorf("emails = %v, want the one about new codes", subjects)
 	}
 	assertAnswer(t, "old code", app.answerChallenge(t, app.challenge(t), codes[1]), http.StatusBadRequest, "invalid_2fa_code")

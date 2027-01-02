@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/batch"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/batch"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func (a accessApp) startBulk(t *testing.T, sender auth, id string) bulkSend {

@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/config"
+	"github.com/shurco/firmisto/internal/config"
 )
 
 // SameOrigin refuses a request that a browser sends for a page of another site. A browser names that
@@ -22,8 +22,8 @@ func SameOrigin(c fiber.Ctx) error {
 	return fiber.NewError(fiber.StatusForbidden, "The request comes from another site")
 }
 
-// ownOrigin is true for the address the request was sent to, for GOSIGN_APP_URL, which a proxy may
-// hide from the server, and for the origins that may send credentials, see GOSIGN_CORS_ALLOWED_ORIGINS.
+// ownOrigin is true for the address the request was sent to, for FIRMISTO_APP_URL, which a proxy may
+// hide from the server, and for the origins that may send credentials, see FIRMISTO_CORS_ALLOWED_ORIGINS.
 func ownOrigin(origin, host string) bool {
 	from, err := url.Parse(origin)
 	if err != nil || from.Host == "" {

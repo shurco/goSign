@@ -48,7 +48,7 @@ type Template struct {
 //go:embed templates
 var files embed.FS
 
-// builtIn has the emails that come with goSign by language and name. A mistake in the files stops
+// builtIn has the emails that come with Firmisto by language and name. A mistake in the files stops
 // the program at the start.
 var builtIn = func() map[string]map[string]Template {
 	templates, err := assemble(files)
@@ -142,7 +142,7 @@ func split(source string) Template {
 	return Template{Content: source}
 }
 
-// BuiltIn returns the text that comes with goSign, for one of Names in one of Locales.
+// BuiltIn returns the text that comes with Firmisto, for one of Names in one of Locales.
 func BuiltIn(name, locale string) Template { return builtIn[locale][name] }
 
 // Editable tells whether an organization can write the email itself.

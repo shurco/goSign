@@ -12,13 +12,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/pkg/netguard"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/pdf/verify"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/pdf/verify"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const (

@@ -3,7 +3,7 @@
 import { newField } from "./commands/factory";
 import { FIELD_TYPES, type Field } from "./form";
 
-const MARK = "gosign-fields";
+const MARK = "firmisto-fields";
 
 export function writeFields(organization: string, fields: readonly Field[]): string {
   return JSON.stringify({ [MARK]: organization, fields });

@@ -38,24 +38,24 @@ afterEach(() => {
 it("shows a guest a bar without the sections of the cabinet", async () => {
   await open();
 
-  expect(document.querySelector("header")?.textContent).toContain("goSign");
+  expect(document.querySelector("header")?.textContent).toContain("Firmisto");
   expect(document.querySelectorAll("nav, a")).toHaveLength(0);
   expect(asked).toEqual([]);
 });
 
 it("shows the cabinet to who is signed in", async () => {
-  localStorage.setItem("gosign_session", "u1 o1");
+  localStorage.setItem("firmisto_session", "u1 o1");
   await open();
 
   expect(document.querySelector('a[href="/documents"]')).not.toBeNull();
 });
 
 it("turns into the guest bar when the session ends", async () => {
-  localStorage.setItem("gosign_session", "u1 o1");
+  localStorage.setItem("firmisto_session", "u1 o1");
   await open();
 
-  localStorage.removeItem("gosign_session");
-  window.dispatchEvent(new CustomEvent("gosign:clear-admin-cache"));
+  localStorage.removeItem("firmisto_session");
+  window.dispatchEvent(new CustomEvent("firmisto:clear-admin-cache"));
   flushSync();
 
   expect(document.querySelectorAll("nav")).toHaveLength(0);

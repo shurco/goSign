@@ -7,7 +7,7 @@ let profile = $state<Profile | null>(null);
 let loadFailed = $state(false);
 
 if (typeof window !== "undefined") {
-  window.addEventListener("gosign:clear-admin-cache", () => {
+  window.addEventListener("firmisto:clear-admin-cache", () => {
     profile = null;
   });
 }

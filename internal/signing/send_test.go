@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 func TestSend_FreezesTemplate(t *testing.T) {

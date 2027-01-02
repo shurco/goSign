@@ -8,8 +8,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var errAlreadyIdentified = webutil.NewError(fiber.StatusConflict, webutil.CodeAlreadyIdentified, "Only the sender can change your name and email address now")

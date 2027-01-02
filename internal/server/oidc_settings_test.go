@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const oidcSettingsPath = "/v1/server/settings/oidc"
 
 func oidcBody(issuer, extra string) string {
-	body := fmt.Sprintf(`{"issuer":%q,"client_id":"gosign","button_label":"Acme ID","default_role":"member","password_login":true`, issuer)
+	body := fmt.Sprintf(`{"issuer":%q,"client_id":"firmisto","button_label":"Acme ID","default_role":"member","password_login":true`, issuer)
 	return body + extra + "}"
 }
 
@@ -52,7 +52,7 @@ func TestSettings_OIDCRefused(t *testing.T) {
 	off := `,"password_login":false`
 	for step, body := range map[string]string{
 		"an address without https":    oidcBody("http://id.acme.test", ""),
-		"no label":                    `{"issuer":"https://id.acme.test","client_id":"gosign","default_role":"member","password_login":true}`,
+		"no label":                    `{"issuer":"https://id.acme.test","client_id":"firmisto","default_role":"member","password_login":true}`,
 		"no password_login":           `{"default_role":"member"}`,
 		"an owner by default":         strings.Replace(oidcBody("https://id.acme.test", ""), "member", "owner", 1),
 		"auto_create without an org":  oidcBody("https://id.acme.test", `,"auto_create":true`),
@@ -87,7 +87,7 @@ func TestSettings_OIDCEntryOfForeignOrganization(t *testing.T) {
 	admin := as(t, testutil.AdminUser, "")
 	org := app.organization(t, models.OrganizationRoleViewer) // of user1
 	app.setOIDC(t, map[string]any{
-		"issuer": "https://id.acme.test", "client_id": "gosign", "button_label": "Acme ID", "password_login": true,
+		"issuer": "https://id.acme.test", "client_id": "firmisto", "button_label": "Acme ID", "password_login": true,
 		"default_role": "member", "organization_id": org, "auto_create": true, "allowed_domains": []string{"acme.test"},
 	})
 	body := func(role, domain string) string {

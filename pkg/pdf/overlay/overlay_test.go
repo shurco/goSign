@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 func TestOverlay_AllTypes(t *testing.T) {
@@ -229,7 +229,7 @@ func TestOverlay_SystemFontsIgnored(t *testing.T) {
 	in := on(map[string]any{"f": "Ann Lee"}, docform.Field{ID: "f", Type: docform.TypeText, Places: []docform.Place{at(100, 100, 200, 40)}})
 	usual, _ := render(t, in)
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("GOSIGN_DATA_DIR", t.TempDir())
+	t.Setenv("FIRMISTO_DATA_DIR", t.TempDir())
 	bare, _ := render(t, in)
 
 	if a, b := testpdf.Words(t, usual), testpdf.Words(t, bare); !slices.Equal(a, b) {

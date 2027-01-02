@@ -14,7 +14,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 // transport is one for all clients, which are made for every file, so that connections are used again.

@@ -21,7 +21,7 @@ fi
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 cd "$(dirname "$0")/.."
 
-work=$(mktemp -d "$(dirname "$archive")/.gosign-restore.XXXXXX")
+work=$(mktemp -d "$(dirname "$archive")/.firmisto-restore.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 tar -xf "$archive" -C "$work" version database.dump files.tar.gz SHA256SUMS
 (cd "$work" && sha256sum -c SHA256SUMS >/dev/null) || die "the archive is damaged, nothing was changed"
@@ -32,8 +32,8 @@ if grep -qvE '^lc_files(/|$)' <<<"$names" || grep -qE '(^|/)\.\.(/|$)' <<<"$name
 fi
 
 want=$(cat "$work/version")
-have=$(docker compose run -T --rm --no-deps server version | awk '$1 == "gosign" { print $2 }')
-[ "$want" = "$have" ] || die "the backup is of goSign $want and this is ${have:-unknown}. Set GOSIGN_VERSION in .env to that of the backup, get that image and run again. Nothing was changed"
+have=$(docker compose run -T --rm --no-deps server version | awk '$1 == "firmisto" { print $2 }')
+[ "$want" = "$have" ] || die "the backup is of Firmisto $want and this is ${have:-unknown}. Set FIRMISTO_VERSION in .env to that of the backup, get that image and run again. Nothing was changed"
 
 docker compose up -d --wait --no-recreate postgres
 db=$(docker compose exec -T postgres sh -c 'printf %s "$POSTGRES_DB"')
@@ -78,6 +78,6 @@ fi
 
 if ! docker compose up -d --wait --wait-timeout 120; then
   docker compose logs --tail 20 server >&2
-  die "goSign did not start, the log above says why. The backup is in place: after you fix .env, run docker compose up -d"
+  die "Firmisto did not start, the log above says why. The backup is in place: after you fix .env, run docker compose up -d"
 fi
-echo "Restored goSign $want from $archive"
+echo "Restored Firmisto $want from $archive"

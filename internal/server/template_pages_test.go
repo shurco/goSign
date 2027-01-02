@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // Pages that the template has no room for are refused before anybody saves them.

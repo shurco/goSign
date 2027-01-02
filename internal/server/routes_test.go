@@ -10,8 +10,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // routeStand is an app and a function that creates organizations in it.

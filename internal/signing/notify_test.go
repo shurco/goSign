@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 func TestNotify_RetryAfterSMTPError(t *testing.T) {

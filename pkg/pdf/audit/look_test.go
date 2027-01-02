@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // word is the first word with this text.

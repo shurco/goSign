@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/appdir"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 func useDataDir(t *testing.T) {
 	t.Helper()
 
-	t.Setenv("GOSIGN_DATA_DIR", t.TempDir())
+	t.Setenv("FIRMISTO_DATA_DIR", t.TempDir())
 	appdir.Init()
 }
 

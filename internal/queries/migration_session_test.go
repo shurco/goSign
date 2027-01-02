@@ -3,7 +3,7 @@ package queries
 import (
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A change of email that a change of the password had ended stays ended without the counters.

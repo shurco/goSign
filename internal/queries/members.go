@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // HasMember reports whether a member of the organization has the address, see lowerEmail

@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // Querier is where Enqueue writes: a pool or a transaction.

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 const sessionsPath = "/v1/users/me/sessions"

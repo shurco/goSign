@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/appdir"
 )
 
 func TestPickGeoLite2Settings(t *testing.T) {
@@ -44,7 +44,7 @@ func TestPickGeoLite2Settings(t *testing.T) {
 // Who starts the download learns which record is bad, and not its value.
 func TestSyncGeoLite2OnDemand_PlaintextKey(t *testing.T) {
 	pool := testutil.NewTestDB(t)
-	t.Setenv("GOSIGN_DATA_DIR", t.TempDir())
+	t.Setenv("FIRMISTO_DATA_DIR", t.TempDir())
 	appdir.Init()
 	if _, err := pool.Exec(t.Context(), `UPDATE setting SET value = value || '{"maxmind_license_key":"old-plain-text"}' WHERE key = 'geolocation'`); err != nil {
 		t.Fatalf("store plain text: %v", err)

@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/middleware"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/middleware"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 const testAppURL = mailbox.AppURL

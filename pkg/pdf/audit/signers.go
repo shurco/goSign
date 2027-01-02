@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"image"
 
-	"github.com/shurco/gosign/pkg/pdf/picture"
+	"github.com/shurco/firmisto/pkg/pdf/picture"
 )
 
 // The signers stand on lines of ink across the page, two on a line. Somebody whose facts do not fit into half of the

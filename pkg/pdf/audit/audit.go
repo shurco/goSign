@@ -8,7 +8,7 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
-	"github.com/shurco/gosign/pkg/pdf/picture"
+	"github.com/shurco/firmisto/pkg/pdf/picture"
 )
 
 // Brand is how the organization shows itself at the top of the page and on the lines of ink.

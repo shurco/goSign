@@ -14,11 +14,11 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/resolver"
 
-	workerv1 "github.com/shurco/gosign/internal/rpc/workerv1"
+	workerv1 "github.com/shurco/firmisto/internal/rpc/workerv1"
 )
 
 // staticScheme resolves comma-separated address lists for round robin.
-const staticScheme = "gosign-workers"
+const staticScheme = "firmisto-workers"
 
 func init() {
 	resolver.Register(staticResolverBuilder{})
@@ -74,7 +74,7 @@ func (t tokenCreds) GetRequestMetadata(context.Context, ...string) (map[string]s
 // isolation (localhost / private network), authentication from the token.
 func (t tokenCreds) RequireTransportSecurity() bool { return false }
 
-// staticResolverBuilder resolves "gosign-workers:///a:1,b:2" to a fixed
+// staticResolverBuilder resolves "firmisto-workers:///a:1,b:2" to a fixed
 // address set for client-side round robin.
 type staticResolverBuilder struct{}
 

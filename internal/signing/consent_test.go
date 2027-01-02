@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/mail"
+	"github.com/shurco/firmisto/internal/mail"
 )
 
 // People have agreed to these texts, and their documents keep only the version and the hash. So a text

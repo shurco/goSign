@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Writes .env with the address of goSign and new random secrets, see docs/INSTALL.md.
+# Writes .env with the address of Firmisto and new random secrets, see docs/INSTALL.md.
 #
 #   ./scripts/setup                              asks for the address
 #   ./scripts/setup https://sign.example.com     asks nothing
 #
-# A .env that is there already stays as it is. GOSIGN_VERSION is "dev" unless it is set.
+# A .env that is there already stays as it is. FIRMISTO_VERSION is "dev" unless it is set.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -39,15 +39,15 @@ redis_password=$(openssl rand -hex 24)
 umask 077
 set -C # a .env that appears meanwhile is not overwritten either
 cat >.env <<END
-GOSIGN_VERSION=${GOSIGN_VERSION:-dev}
-GOSIGN_APP_URL=$url
-GOSIGN_JWT_SECRET=$jwt_secret
-GOSIGN_SECRET_KEY=$secret_key
+FIRMISTO_VERSION=${FIRMISTO_VERSION:-dev}
+FIRMISTO_APP_URL=$url
+FIRMISTO_JWT_SECRET=$jwt_secret
+FIRMISTO_SECRET_KEY=$secret_key
 POSTGRES_PASSWORD=$postgres_password
 REDIS_PASSWORD=$redis_password
 END
 
-echo "Wrote .env. Keep a copy of GOSIGN_SECRET_KEY apart from the database backups."
+echo "Wrote .env. Keep a copy of FIRMISTO_SECRET_KEY apart from the database backups."
 if [[ $url == https://* ]]; then
   echo "For the built-in proxy with a certificate, add COMPOSE_PROFILES=tls to .env."
 fi

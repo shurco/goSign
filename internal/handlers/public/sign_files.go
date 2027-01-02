@@ -5,8 +5,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var errFileTooLarge = fiber.NewError(fiber.StatusRequestEntityTooLarge, "The file is larger than 10 MB")

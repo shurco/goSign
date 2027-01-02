@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // secretParameter tells whether the value of a path parameter lets people in. Any new name counts

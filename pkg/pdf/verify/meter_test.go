@@ -8,7 +8,7 @@ import (
 
 	"github.com/digitorus/pdf"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 // Pieces of PDF, right and wrong. Mixed, they show where the library reads on although an object ends.

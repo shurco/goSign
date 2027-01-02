@@ -9,9 +9,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
 )
 
 const (
@@ -208,7 +208,7 @@ func TestForgotPassword_OncePerMinute(t *testing.T) {
 	}
 
 	for i := range 8 {
-		wg.Go(func() { forgot([]string{testutil.User1.Email, "User1@GoSign.local"}[i%2]) })
+		wg.Go(func() { forgot([]string{testutil.User1.Email, "User1@Firmisto.local"}[i%2]) })
 	}
 	wg.Wait()
 	assertSent(t, mail, 1)

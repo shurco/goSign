@@ -11,15 +11,15 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/export"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/internal/sms"
-	"github.com/shurco/gosign/internal/webhooks"
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/export"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/internal/sms"
+	"github.com/shurco/firmisto/internal/webhooks"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 // Deps are what the handlers cannot make for each job.

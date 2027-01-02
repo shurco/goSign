@@ -14,9 +14,9 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/storage/redis"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/storage/redis"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 const testKey = "rate:test:key"

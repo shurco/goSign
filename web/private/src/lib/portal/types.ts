@@ -36,7 +36,7 @@ export interface ConsentOffer {
 /** How the organization of the document shows itself */
 export interface Brand {
   name: string;
-  /** Of the main button and the line of signatures, with the text on it. Missing for the colours of goSign */
+  /** Of the main button and the line of signatures, with the text on it. Missing for the colours of Firmisto */
   color?: string;
   text_color?: string;
   /** The address of the picture, missing without a logo */

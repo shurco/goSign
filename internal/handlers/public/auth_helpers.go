@@ -3,7 +3,7 @@ package handlers
 import (
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // respondWithToken answers with the access token of a session. The refresh token is only in the

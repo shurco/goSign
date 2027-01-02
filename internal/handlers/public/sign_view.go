@@ -7,11 +7,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/brand"
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/brand"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var errNoLogo = webutil.NewError(fiber.StatusNotFound, webutil.CodeNotFound, "The organization has no logo")

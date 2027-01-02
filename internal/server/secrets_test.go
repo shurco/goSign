@@ -10,9 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/mail"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/mail"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // databaseDump is every row of the tables that hold secrets and tokens, as a backup has them.
@@ -117,7 +117,7 @@ func TestTwoFactor_UnreadableSecret(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read README: %v", err)
 	}
-	if !strings.Contains(string(readme), "gosign reset-2fa ") || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
+	if !strings.Contains(string(readme), "firmisto reset-2fa ") || !strings.Contains(string(readme), "\n### Secrets that cannot be read\n") {
 		t.Error("README has no section with the command for the operator")
 	}
 	if err := queries.NewUserQueries(app.pool).ResetTwoFactor(t.Context(), testutil.User1.Email, func(queries.Querier, string) error { return nil }); err != nil {
@@ -143,12 +143,12 @@ func TestSecrets_WrongKeyAtStart(t *testing.T) {
 		t.Fatalf("first start: %v", err)
 	}
 	testutil.SetServerEnv(t, pool)
-	t.Setenv("GOSIGN_HTTP_ADDR", "no address") // a server that takes the wrong key stops here
-	t.Setenv("GOSIGN_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("w", 32))))
+	t.Setenv("FIRMISTO_HTTP_ADDR", "no address") // a server that takes the wrong key stops here
+	t.Setenv("FIRMISTO_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("w", 32))))
 
 	before := databaseDump(t, pool)
-	if err := Run(); err == nil || !strings.Contains(err.Error(), "GOSIGN_SECRET_KEY") {
-		t.Errorf("Run() = %v, want an error that names GOSIGN_SECRET_KEY", err)
+	if err := Run(); err == nil || !strings.Contains(err.Error(), "FIRMISTO_SECRET_KEY") {
+		t.Errorf("Run() = %v, want an error that names FIRMISTO_SECRET_KEY", err)
 	}
 	if databaseDump(t, pool) != before {
 		t.Error("the server changed the database")

@@ -3,7 +3,7 @@ package queries
 import (
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // The version before would take the link of a change for one that verifies the present address.

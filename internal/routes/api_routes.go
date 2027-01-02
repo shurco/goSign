@@ -5,10 +5,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/handlers/api"
-	public "github.com/shurco/gosign/internal/handlers/public"
-	"github.com/shurco/gosign/internal/middleware"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/handlers/api"
+	public "github.com/shurco/firmisto/internal/handlers/public"
+	"github.com/shurco/firmisto/internal/middleware"
 )
 
 // APIHandlers contains all API handlers

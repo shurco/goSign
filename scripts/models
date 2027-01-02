@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Models generation script for goSign project
+# Models generation script for Firmisto project
 # Usage: ./scripts/models
 
 set -euo pipefail
@@ -11,7 +11,7 @@ source "${ROOT_PATH}/scripts/_helper"
 
 cat <<EOF >"${ROOT_PATH}/tygo.yaml"
 packages:
-  - path: "github.com/shurco/gosign/internal/models"
+  - path: "github.com/shurco/firmisto/internal/models"
     output_path: "web/private/src/lib/models/index.ts"
 EOF
 

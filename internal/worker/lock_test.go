@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/logging"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/geolocation"
+	"github.com/shurco/firmisto/pkg/logging"
 )
 
 // TestMaintenanceLockExcludesConcurrentRuns proves that two callers (e.g.

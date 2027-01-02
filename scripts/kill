@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Process kill script for goSign project
+# Process kill script for Firmisto project
 # Usage: ./scripts/kill [backend|frontend|all]
 
 set -euo pipefail
@@ -46,7 +46,7 @@ kill_backend() {
   }
 
   # First, try to find processes by name patterns
-  arr_backend=("__debug_bin" "cmd/server/main.go" "go run ./cmd/server" "bin/gosign")
+  arr_backend=("__debug_bin" "cmd/server/main.go" "go run ./cmd/server" "bin/firmisto")
   for process_name in "${arr_backend[@]}"; do
     pids="$(pgrep -f "$process_name" 2>/dev/null || true)"
     for pid in $pids; do

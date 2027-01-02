@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/brand"
+	"github.com/shurco/firmisto/internal/brand"
 )
 
 func define(content string) string { return `{{define "content"}}` + content + `{{end}}` }
@@ -95,12 +95,12 @@ func TestBrandValues(t *testing.T) {
 		logo          *brand.Picture
 		want, without string
 	}{
-		"no brand":        {want: "<h1>goSign</h1>", without: "<img"},
-		"name":            {brand: brand.Brand{Name: "Acme"}, want: "<h1>Acme</h1>", without: "goSign"},
+		"no brand":        {want: "<h1>Firmisto</h1>", without: "<img"},
+		"name":            {brand: brand.Brand{Name: "Acme"}, want: "<h1>Acme</h1>", without: "Firmisto"},
 		"color":           {brand: brand.Brand{Color: "#123456", TextColor: "#ffffff"}, want: "background-color: #123456;", without: "#160a06"},
 		"text color":      {brand: brand.Brand{Color: "#ffc93d", TextColor: "#000000"}, want: "color: #000000;", without: "ZgotmplZ"},
 		"broken color":    {brand: brand.Brand{Color: "red;} </style>"}, want: "background-color: ", without: "</style>\n;"},
-		"wide logo":       {logo: &brand.Picture{Width: 2000, Height: 200}, want: `src="cid:logo@gosign" width="300"`, without: "<h1>"},
+		"wide logo":       {logo: &brand.Picture{Width: 2000, Height: 200}, want: `src="cid:logo@firmisto" width="300"`, without: "<h1>"},
 		"high logo":       {logo: &brand.Picture{Width: 400, Height: 400}, want: `width="60"`, without: "<h1>"},
 		"footer":          {brand: brand.Brand{Footer: "See you"}, want: "See you", without: "This email was sent by"},
 		"footer with tag": {brand: brand.Brand{Footer: "<script>"}, want: "&lt;script&gt;", without: "<script>"},

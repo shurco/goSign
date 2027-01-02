@@ -62,7 +62,7 @@
 </script>
 
 <svelte:head>
-  <title>{t("shell.verify")} · goSign</title>
+  <title>{t("shell.verify")} · Firmisto</title>
 </svelte:head>
 
 <div class="ui verify">

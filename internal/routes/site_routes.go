@@ -3,8 +3,8 @@ package routes
 import (
 	"github.com/gofiber/fiber/v3"
 
-	handlers "github.com/shurco/gosign/internal/handlers/public"
-	"github.com/shurco/gosign/internal/openapi"
+	handlers "github.com/shurco/firmisto/internal/handlers/public"
+	"github.com/shurco/firmisto/internal/openapi"
 )
 
 // SiteRoutes wires public site endpoints.

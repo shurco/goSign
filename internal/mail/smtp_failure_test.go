@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/netguard"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/netguard"
 )
 
 func TestSMTP_Failures(t *testing.T) {

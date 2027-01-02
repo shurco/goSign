@@ -16,7 +16,7 @@
   let { brand, organization, logo }: Props = $props();
 
   const name = $derived(brand.name.trim() || organization);
-  // Without a colour of its own the brand keeps those of goSign
+  // Without a colour of its own the brand keeps those of Firmisto
   const button = $derived(brand.color || "var(--ink)");
   const buttonText = $derived(brand.color ? inkOn(brand.color) : "var(--paper)");
 </script>

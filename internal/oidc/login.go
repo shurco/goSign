@@ -11,7 +11,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // freshLogin is how old the sign-in at the provider may be when a person confirms who they are.

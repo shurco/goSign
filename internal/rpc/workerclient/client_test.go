@@ -8,7 +8,7 @@ func TestTarget(t *testing.T) {
 		want string
 	}{
 		{"127.0.0.1:8089", "127.0.0.1:8089"},
-		{"worker-a:8089,worker-b:8089", "gosign-workers:///worker-a:8089,worker-b:8089"},
+		{"worker-a:8089,worker-b:8089", "firmisto-workers:///worker-a:8089,worker-b:8089"},
 		{"dns:///worker:8089", "dns:///worker:8089"},
 	}
 	for _, tt := range tests {

@@ -1,5 +1,5 @@
-# goSign for one machine. How to install it: docs/INSTALL.md. Settings come from .env.
-name: gosign
+# Firmisto for one machine. How to install it: docs/INSTALL.md. Settings come from .env.
+name: firmisto
 
 x-logging: &default-logging
   driver: json-file
@@ -8,36 +8,36 @@ x-logging: &default-logging
     max-file: "10"
     tag: "{{.ImageName}}|{{.Name}}"
 
-# The one image of goSign, for the server, the worker and the migrations.
-x-gosign: &gosign
-  image: ghcr.io/shurco/gosign:${GOSIGN_VERSION:?set GOSIGN_VERSION in .env, see docs/INSTALL.md}
+# The one image of Firmisto, for the server, the worker and the migrations.
+x-firmisto: &firmisto
+  image: ghcr.io/shurco/firmisto:${FIRMISTO_VERSION:?set FIRMISTO_VERSION in .env, see docs/INSTALL.md}
   build: # until there is a release: `docker compose build`
     context: .
     dockerfile: docker/Dockerfile
     args:
-      VERSION: ${GOSIGN_VERSION}
-      GIT_COMMIT: ${GIT_COMMIT:-unknown} # for `gosign version`, see docs/INSTALL.md
-  read_only: true # goSign writes to the volume and to /tmp only
+      VERSION: ${FIRMISTO_VERSION}
+      GIT_COMMIT: ${GIT_COMMIT:-unknown} # for `firmisto version`, see docs/INSTALL.md
+  read_only: true # Firmisto writes to the volume and to /tmp only
   tmpfs:
     - /tmp
-  environment: &gosign-env
+  environment: &firmisto-env
     TZ: ${TZ:-UTC}
-    GOSIGN_JWT_SECRET: "${GOSIGN_JWT_SECRET:?set GOSIGN_JWT_SECRET in .env, see docs/INSTALL.md}"
+    FIRMISTO_JWT_SECRET: "${FIRMISTO_JWT_SECRET:?set FIRMISTO_JWT_SECRET in .env, see docs/INSTALL.md}"
     # The same key for the server and the worker: it encrypts the secrets in the database.
-    GOSIGN_SECRET_KEY: "${GOSIGN_SECRET_KEY:?set GOSIGN_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
-    GOSIGN_POSTGRES_URL: "postgres://${POSTGRES_USER:-goSign}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-goSign}?pool_max_conns=10"
-    GOSIGN_REDIS_ADDRESS: "redis:6379"
-    GOSIGN_REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+    FIRMISTO_SECRET_KEY: "${FIRMISTO_SECRET_KEY:?set FIRMISTO_SECRET_KEY in .env, make a key with: openssl rand -base64 32}"
+    FIRMISTO_POSTGRES_URL: "postgres://${POSTGRES_USER:-firmisto}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-firmisto}?pool_max_conns=10"
+    FIRMISTO_REDIS_ADDRESS: "redis:6379"
+    FIRMISTO_REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
     # Public URL of the server: used in signing links, the sign-in provider, /embed iframe.
-    GOSIGN_APP_URL: "${GOSIGN_APP_URL:?set GOSIGN_APP_URL in .env, for example https://sign.example.com}"
-    GOSIGN_CORS_ALLOWED_ORIGINS: "${GOSIGN_APP_URL}"
+    FIRMISTO_APP_URL: "${FIRMISTO_APP_URL:?set FIRMISTO_APP_URL in .env, for example https://sign.example.com}"
+    FIRMISTO_CORS_ALLOWED_ORIGINS: "${FIRMISTO_APP_URL}"
     # Bearer token for server->worker gRPC calls (defaults to the JWT secret).
-    GOSIGN_WORKER_GRPC_TOKEN: "${GOSIGN_WORKER_GRPC_TOKEN:-}"
+    FIRMISTO_WORKER_GRPC_TOKEN: "${FIRMISTO_WORKER_GRPC_TOKEN:-}"
     # Caddy, and what .env adds. Not the whole network: Docker shows some visitors (over IPv6, for
     # example) as its gateway 10.21.0.1, and they could forge their address.
-    GOSIGN_TRUSTED_PROXIES: "10.21.255.254,${GOSIGN_TRUSTED_PROXIES:-}"
+    FIRMISTO_TRUSTED_PROXIES: "10.21.255.254,${FIRMISTO_TRUSTED_PROXIES:-}"
     # Internal networks where webhooks may go.
-    GOSIGN_ALLOWED_PRIVATE_NETS: "${GOSIGN_ALLOWED_PRIVATE_NETS:-}"
+    FIRMISTO_ALLOWED_PRIVATE_NETS: "${FIRMISTO_ALLOWED_PRIVATE_NETS:-}"
   logging: *default-logging
 
 services:
@@ -46,14 +46,14 @@ services:
     restart: always
     environment:
       TZ: ${TZ:-UTC}
-      POSTGRES_USER: ${POSTGRES_USER:-goSign}
-      POSTGRES_DB: ${POSTGRES_DB:-goSign}
+      POSTGRES_USER: ${POSTGRES_USER:-firmisto}
+      POSTGRES_DB: ${POSTGRES_DB:-firmisto}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
       # TCP, because the temporary server of the first start listens on the socket only.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-goSign}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-firmisto}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -87,7 +87,7 @@ services:
   #   docker compose run --rm migrate
   #   docker compose run --rm migrate migrate status
   migrate:
-    <<: *gosign
+    <<: *firmisto
     command: ["migrate"]
     restart: "no"
     depends_on:
@@ -100,7 +100,7 @@ services:
 
   # The web app and the API, on one address.
   server:
-    <<: *gosign
+    <<: *firmisto
     command: ["server"]
     restart: always
     depends_on:
@@ -111,12 +111,12 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      <<: *gosign-env
+      <<: *firmisto-env
       # dns:/// and round robin spread the calls across replicas of the worker.
-      GOSIGN_WORKER_GRPC_ADDR: "dns:///worker:8089"
+      FIRMISTO_WORKER_GRPC_ADDR: "dns:///worker:8089"
     ports:
       # Only this machine by default: your own proxy is in front, or Caddy of the `tls` profile.
-      - "${GOSIGN_LISTEN:-127.0.0.1:8088}:8088"
+      - "${FIRMISTO_LISTEN:-127.0.0.1:8088}:8088"
     volumes:
       - data:/data
     healthcheck:
@@ -133,15 +133,15 @@ services:
   # The job queue (finished PDFs, emails, webhooks) and the scheduled tasks. It has no port outside:
   # the server calls it over gRPC inside the network. More of them: docker compose up -d --scale worker=3
   worker:
-    <<: *gosign
+    <<: *firmisto
     command: ["worker"]
     restart: always
     depends_on:
       migrate:
         condition: service_completed_successfully
     environment:
-      <<: *gosign-env
-      GOSIGN_WORKER_GRPC_ADDR: "0.0.0.0:8089"
+      <<: *firmisto-env
+      FIRMISTO_WORKER_GRPC_ADDR: "0.0.0.0:8089"
     volumes:
       - data:/data
     deploy:
@@ -149,7 +149,7 @@ services:
         limits:
           memory: 1G
 
-  # TLS with a certificate from Let's Encrypt for the name in GOSIGN_APP_URL. Only with the profile:
+  # TLS with a certificate from Let's Encrypt for the name in FIRMISTO_APP_URL. Only with the profile:
   # set COMPOSE_PROFILES=tls in .env. Without it put your own proxy in front.
   caddy:
     image: caddy:2-alpine
@@ -160,7 +160,7 @@ services:
         condition: service_healthy
     environment:
       TZ: ${TZ:-UTC}
-      GOSIGN_APP_URL: ${GOSIGN_APP_URL}
+      FIRMISTO_APP_URL: ${FIRMISTO_APP_URL}
     ports:
       - "80:80"
       - "443:443"
@@ -171,7 +171,7 @@ services:
       - caddy_config:/config
     networks:
       default:
-        ipv4_address: 10.21.255.254 # in GOSIGN_TRUSTED_PROXIES of the server
+        ipv4_address: 10.21.255.254 # in FIRMISTO_TRUSTED_PROXIES of the server
     deploy:
       resources:
         limits:

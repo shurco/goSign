@@ -16,10 +16,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/appdir"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/appdir"
 )
 
 // stand is an organization with a user of every role and one object of every kind. All its ids,
@@ -44,7 +44,7 @@ INSERT INTO "user" (id, first_name, last_name, email, role, email_verified, pass
 SELECT v.id::uuid, v.name, '{mark}', v.name || '-{mark}@example.com', v.role, true, u.password, '{totp}'
 FROM "user" u, (VALUES ('{viewer}', 'viewer', 1), ('{member}', 'member', 1), ('{admin}', 'admin', 1),
 	('{owner}', 'owner', 1), ('{server}', 'server', 3), ('{guest}', 'guest', 1)) v (id, name, role)
-WHERE u.email = 'user1@gosign.local';
+WHERE u.email = 'user1@firmisto.local';
 INSERT INTO session (id, user_id, refresh_hash, method, expires_at)
 SELECT id, id, '', 'password', now() + interval '1 day' FROM "user" WHERE email LIKE '%-{mark}@example.com';
 INSERT INTO organization (id, name, settings) VALUES ('{organization}', 'Organization {mark}', '{"embed_origins": ["https://{mark}.example"]}');

@@ -11,8 +11,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/docform"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/docform"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 var errNameRequired = webutil.NewError(fiber.StatusUnprocessableEntity, webutil.CodeNameRequired, "Enter your name before you sign the document")

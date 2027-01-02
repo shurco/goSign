@@ -1,6 +1,6 @@
 # Third-party notices
 
-goSign is distributed under the license in [LICENSE](LICENSE). It also comes with the
+Firmisto is distributed under the license in [LICENSE](LICENSE). It also comes with the
 third-party material listed below, under its own licenses: files in this repository, and
 the PDF libraries that are built into the programs. Other Go and npm dependencies that are
 downloaded at build time are not listed here.
@@ -21,7 +21,7 @@ Files: `LiberationSans-Regular.ttf`, `LiberationSans-Bold.ttf`,
 
 License: SIL Open Font License 1.1. The full text is in `LICENSE-LiberationSans.txt`
 next to the font files. The fonts are built into the server and the worker, and both images
-carry this text in `/usr/share/licenses/gosign/`.
+carry this text in `/usr/share/licenses/firmisto/`.
 
 ## Golos Text and Sofia Sans Extra Condensed in the page of signatures
 
@@ -45,13 +45,13 @@ python3 -I scripts/pdf_fonts.py web/private/src/lib/assets/fonts internal/assets
 
 License: SIL Open Font License 1.1, no Reserved Font Names. The texts are
 `OFL-GolosText.txt` and `OFL-SofiaSansExtraCondensed.txt` next to the font files, and the server
-and worker images carry them in `/usr/share/licenses/gosign/`.
+and worker images carry them in `/usr/share/licenses/firmisto/`.
 
 ## Fonts of the web app
 
 Files: `web/private/src/lib/assets/fonts/`. License of all three: SIL Open Font License 1.1, the
 texts are the `OFL-*.txt` files next to the fonts. The web app serves the fonts itself, and its
-image carries these texts in `/usr/share/licenses/gosign/`.
+image carries these texts in `/usr/share/licenses/firmisto/`.
 
 | Font | Files | Source |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ image carries these texts in `/usr/share/licenses/gosign/`.
 
 The server and the worker have these libraries compiled into them. The license texts are in
 `licenses/`, copied unchanged from the modules and from the PDFium release. Both images carry
-them in `/usr/share/licenses/gosign/third-party/`.
+them in `/usr/share/licenses/firmisto/third-party/`.
 
 | Library | Version | License | Text |
 | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ check; `pss.go` checks RSASSA-PSS signatures; `brainpool.go` reads certificates 
 keys, for `pkcs7.go` and for others with `ParseCertificate`, and reads no more than 64
 certificates of a message, where the original reads any number; `ber.go` exports `BER2DER`; and
 `ber.go` reads no more than 32 levels of nesting, where the original reads 500. It also leaves out
-what goSign does not use: encryption and decryption of CMS (with DES), so `Parse` reads signed data
+what Firmisto does not use: encryption and decryption of CMS (with DES), so `Parse` reads signed data
 only, and the tests of those parts and against other programs.
 
 ## Tabler Icons

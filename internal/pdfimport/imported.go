@@ -6,7 +6,7 @@ import (
 	"strings"
 	"uuid"
 
-	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/firmisto/internal/docform"
 )
 
 // Options say what of the files becomes fields of the template.

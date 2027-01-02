@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/secrets"
+	"github.com/shurco/firmisto/internal/secrets"
 )
 
 // secretFields are the fields of global settings that the database keeps encrypted.
@@ -46,7 +46,7 @@ func CheckSecretKey(ctx context.Context, pool *pgxpool.Pool) error {
 		return fmt.Errorf("queries: read the check of the secret key: %w", err)
 	}
 	if _, err := secrets.Decrypt(stored); err != nil {
-		return fmt.Errorf("GOSIGN_SECRET_KEY is not the key that this database was first started with. Set that key. If it is lost, %s", unreadableHelp)
+		return fmt.Errorf("FIRMISTO_SECRET_KEY is not the key that this database was first started with. Set that key. If it is lost, %s", unreadableHelp)
 	}
 	return nil
 }

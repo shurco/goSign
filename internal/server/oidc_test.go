@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // A new person of an allowed domain gets an account without a password, in the organization of the
@@ -148,7 +148,7 @@ func TestOIDC_SecondSubjectNotLinked(t *testing.T) {
 	app, idp := oidcApp(t, nil)
 	mail := app.useMail(t)
 	sessionFrom(t, app.oidcSignIn(t, idp, person("s-1", testutil.User1.Email)))
-	if got := mail.One(t, testutil.User1.Email); got.Subject != "Your goSign account was linked to a sign-in provider" {
+	if got := mail.One(t, testutil.User1.Email); got.Subject != "Your Firmisto account was linked to a sign-in provider" {
 		t.Errorf("email = %q", got.Subject)
 	}
 

@@ -39,14 +39,14 @@ services:
     ports:
       - 127.0.0.1:5452:5432
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-goSign}
-      POSTGRES_DB: ${POSTGRES_DB:-goSign}
+      POSTGRES_USER: ${POSTGRES_USER:-firmisto}
+      POSTGRES_DB: ${POSTGRES_DB:-firmisto}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgresPassword}
       TZ: ${TZ:-UTC}
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-goSign}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-firmisto}"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -89,7 +89,7 @@ services:
   # Stop:  docker compose -f compose.dev.yaml rm -sfv pgtestdb testredis
   pgtestdb:
     image: postgres:18-alpine
-    container_name: gosign-test-db
+    container_name: firmisto-test-db
     profiles: ["test"]
     restart: "no"
     ports:
@@ -117,7 +117,7 @@ services:
 
   testredis:
     image: redis:7-alpine
-    container_name: gosign-test-redis
+    container_name: firmisto-test-redis
     profiles: ["test"]
     restart: "no"
     ports:

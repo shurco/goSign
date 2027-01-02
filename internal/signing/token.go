@@ -11,9 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/secrets"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/secrets"
 )
 
 // signerToken is the secret part of the link of a signer. It is calculated from the key of the

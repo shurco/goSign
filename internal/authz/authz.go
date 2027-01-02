@@ -4,7 +4,7 @@ package authz
 import (
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/shurco/gosign/internal/models"
+	"github.com/shurco/firmisto/internal/models"
 )
 
 // Kind tells a person from an API key.

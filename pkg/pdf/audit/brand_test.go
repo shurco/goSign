@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 func TestAudit_Brand(t *testing.T) {
@@ -22,7 +22,7 @@ func TestAudit_Brand(t *testing.T) {
 	}
 	// The line stays without a brand.
 	if text := unspaced(testpdf.Text(t, render(t, sample(1)))); !strings.Contains(text, unspaced(textVia)) {
-		t.Errorf("no line of goSign in %s", text)
+		t.Errorf("no line of Firmisto in %s", text)
 	}
 }
 

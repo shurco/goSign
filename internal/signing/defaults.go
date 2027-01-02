@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/shurco/gosign/internal/queries"
+	"github.com/shurco/firmisto/internal/queries"
 )
 
 // Defaults are the deadline and the reminders of a new document, as an organization has set them.

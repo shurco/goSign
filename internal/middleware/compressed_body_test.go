@@ -11,9 +11,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog"
 
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // Nothing may unpack a request: the check holds for every route, also for one added later.

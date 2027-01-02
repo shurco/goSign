@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/pkg/pdf/page"
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/page"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 var noon = time.Date(2026, 12, 30, 15, 5, 9, 0, time.FixedZone("UTC+3", 3*60*60))

@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/docform"
+	"github.com/shurco/firmisto/internal/docform"
 )
 
 var (

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/shurco/gosign/pkg/pdf/picture"
+	"github.com/shurco/firmisto/pkg/pdf/picture"
 )
 
 // The largest logo at the top of the page, in points.

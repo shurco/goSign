@@ -6,10 +6,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/session"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/session"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // The sessions are the sign-ins of the person: API keys are not sessions and are not among them.

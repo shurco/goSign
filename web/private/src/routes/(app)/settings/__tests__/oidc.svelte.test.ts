@@ -8,7 +8,7 @@ import { input, press, shown, submit, type } from "./forms";
 
 const saved = {
   issuer: "https://id.example.com",
-  client_id: "gosign",
+  client_id: "firmisto",
   client_secret_set: true,
   button_label: "Acme ID",
   allowed_domains: ["example.com"],
@@ -62,7 +62,7 @@ it("keeps the saved secret while the field is empty", async () => {
 
   expect(apiPut).toHaveBeenCalledExactlyOnceWith("/server/settings/oidc", {
     issuer: "https://id.example.com",
-    client_id: "gosign",
+    client_id: "firmisto",
     client_secret: "",
     button_label: "Acme ID",
     allowed_domains: ["example.com", "studio.example"],

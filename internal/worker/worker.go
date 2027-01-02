@@ -12,23 +12,23 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shurco/gosign/internal/batch"
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/export"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/sealing"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/signing"
-	"github.com/shurco/gosign/internal/webhooks"
-	"github.com/shurco/gosign/internal/worker/handlers"
-	"github.com/shurco/gosign/pkg/appdir"
-	"github.com/shurco/gosign/pkg/geolocation"
-	"github.com/shurco/gosign/pkg/logging"
-	"github.com/shurco/gosign/pkg/pdf/engine"
-	"github.com/shurco/gosign/pkg/storage/postgres"
-	"github.com/shurco/gosign/pkg/utils"
+	"github.com/shurco/firmisto/internal/batch"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/export"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/sealing"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/signing"
+	"github.com/shurco/firmisto/internal/webhooks"
+	"github.com/shurco/firmisto/internal/worker/handlers"
+	"github.com/shurco/firmisto/pkg/appdir"
+	"github.com/shurco/firmisto/pkg/geolocation"
+	"github.com/shurco/firmisto/pkg/logging"
+	"github.com/shurco/firmisto/pkg/pdf/engine"
+	"github.com/shurco/firmisto/pkg/storage/postgres"
+	"github.com/shurco/firmisto/pkg/utils"
 )
 
 // checkInterval is how often tasks are polled. Each task decides internally
@@ -46,7 +46,7 @@ const purgeSessionsInterval = 24 * time.Hour
 
 // Run starts the background worker and blocks until Ctrl+C or SIGTERM.
 func Run() error {
-	fmt.Print("✍️ goSign worker\n")
+	fmt.Print("✍️ Firmisto worker\n")
 
 	appdir.Init()
 

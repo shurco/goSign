@@ -109,7 +109,7 @@
 </script>
 
 <svelte:head>
-  <title>{t("batches.title")} · goSign</title>
+  <title>{t("batches.title")} · Firmisto</title>
 </svelte:head>
 
 <div class="ui import">

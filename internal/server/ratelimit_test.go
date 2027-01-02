@@ -11,10 +11,10 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/secrets"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/pkg/storage/redis"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/secrets"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/pkg/storage/redis"
 )
 
 // limitApp counts in the test Redis. The tests choose the address of the client, see from.
@@ -222,7 +222,7 @@ func TestRateLimit_Mails(t *testing.T) {
 		body       string // %d is the number of the request
 		wantStatus int
 	}{
-		{"password reset of one account", 5, "/v1/auth/password/forgot", `{"email":"user1@gosign.local"}`, http.StatusOK},
+		{"password reset of one account", 5, "/v1/auth/password/forgot", `{"email":"user1@firmisto.local"}`, http.StatusOK},
 		{"password reset of many accounts from one client", 30, "/v1/auth/password/forgot", `{"email":"somebody%d@example.com"}`, http.StatusOK},
 		{"change of the email of one user", 5, emailPath, `{"password":"user123","new_email":"new%d@example.com"}`, http.StatusOK},
 		{"guesses of the own password", 10, emailPath, `{"password":"Wrong-Passw0rd%d","new_email":"new@example.com"}`, http.StatusBadRequest},

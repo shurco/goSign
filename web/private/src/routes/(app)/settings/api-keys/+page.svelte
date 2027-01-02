@@ -132,7 +132,7 @@
     <ul>
       {#each shown as key (key.id)}
         <ToggleRow name={key.name} status={status(key)} bind:enabled={() => key.enabled, (on) => toggle(key, on)}>
-          {#if key.hint}<code>gs_live_…{key.hint}</code> ·{/if}
+          {#if key.hint}<code>fm_live_…{key.hint}</code> ·{/if}
           {t(`organizationMembers.${key.role}`)} ·
           {key.last_used_at ? t("orgPrefs.lastUsed", { date: d(key.last_used_at) }) : t("orgPrefs.neverUsed")} ·
           {key.expires_at ? t("orgPrefs.validUntil", { date: d(key.expires_at) }) : t("orgPrefs.noExpiry")}

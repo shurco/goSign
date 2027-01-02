@@ -48,7 +48,7 @@
   );
 </script>
 
-<svelte:head><title>{t("shell.settings")} · goSign</title></svelte:head>
+<svelte:head><title>{t("shell.settings")} · Firmisto</title></svelte:head>
 
 <NextStep items={shown.flatMap((group) => group.items)} />
 

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // The subjects of the English emails, after the address in post.want.

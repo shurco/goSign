@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>goSign embedded signing: example</title>
+    <title>Firmisto embedded signing: example</title>
     <style>
       body {
         max-width: 60rem;
@@ -34,14 +34,14 @@
     <h2>Events</h2>
     <ol id="events"></ol>
 
-    <!-- The script comes from your goSign server. Change the address if yours is not this one. -->
+    <!-- The script comes from your Firmisto server. Change the address if yours is not this one. -->
     <script src="http://localhost:8088/embed.js"></script>
     <script>
       let signing;
       document.querySelector("#start").addEventListener("submit", (submit) => {
         submit.preventDefault();
         signing?.close();
-        signing = GoSign.open({
+        signing = Firmisto.open({
           url: document.querySelector("#url").value,
           container: document.querySelector("#signing"),
           onEvent: (event) => {

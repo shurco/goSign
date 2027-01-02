@@ -3,12 +3,12 @@ package handlers
 import (
 	"context"
 
-	"github.com/shurco/gosign/internal/batch"
-	"github.com/shurco/gosign/internal/config"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/jobs"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/internal/signing"
+	"github.com/shurco/firmisto/internal/batch"
+	"github.com/shurco/firmisto/internal/config"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/jobs"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/internal/signing"
 )
 
 // documents is made for each job: Register can run before the database and the settings are there.

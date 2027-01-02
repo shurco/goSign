@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/models"
-	"github.com/shurco/gosign/internal/testutil"
-	"github.com/shurco/gosign/internal/testutil/mailbox"
+	"github.com/shurco/firmisto/internal/models"
+	"github.com/shurco/firmisto/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil/mailbox"
 )
 
 const (
@@ -187,7 +187,7 @@ func TestForgot_SameResponse(t *testing.T) {
 	}
 
 	app.exec(t, `UPDATE job SET created_at = created_at - interval '61 seconds'`)
-	app.assert(t, auth{}, http.MethodPost, forgotPath, forgotBody("USER1@gosign.local"), http.StatusOK, "")
+	app.assert(t, auth{}, http.MethodPost, forgotPath, forgotBody("USER1@firmisto.local"), http.StatusOK, "")
 	mail.One(t, testutil.User1.Email)
 }
 

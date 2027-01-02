@@ -14,7 +14,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/shurco/gosign/pkg/pdf/testpdf"
+	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
 func encoded(t *testing.T, format string, width, height int) []byte {

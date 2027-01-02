@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes one archive with the database and the files of goSign. How to use it: docs/BACKUP.md.
+# Writes one archive with the database and the files of Firmisto. How to use it: docs/BACKUP.md.
 set -euo pipefail
 umask 077 # the archive holds documents and personal data
 
@@ -8,16 +8,16 @@ if [ $# -gt 1 ]; then
   exit 2
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
-folder=${1:-$root/../gosign-backups}
+folder=${1:-$root/../firmisto-backups}
 mkdir -p "$folder"
 folder=$(cd "$folder" && pwd)
 cd "$root"
 
-work=$(mktemp -d "$folder/.gosign-backup.XXXXXX")
+work=$(mktemp -d "$folder/.firmisto-backup.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 docker compose up -d --wait --no-recreate postgres
-version=$(docker compose run -T --rm --no-deps server version | awk '$1 == "gosign" { print $2 }')
+version=$(docker compose run -T --rm --no-deps server version | awk '$1 == "firmisto" { print $2 }')
 [ -n "$version" ]
 echo "$version" >"$work/version"
 
@@ -29,8 +29,8 @@ docker compose run -T --rm --no-deps --entrypoint tar server \
 
 (cd "$work" && sha256sum version database.dump files.tar.gz >SHA256SUMS)
 tar -cf "$work/archive.tar" -C "$work" version database.dump files.tar.gz SHA256SUMS
-archive="$folder/gosign-$(date -u +%Y%m%dT%H%M%SZ).tar"
+archive="$folder/firmisto-$(date -u +%Y%m%dT%H%M%SZ).tar"
 mv "$work/archive.tar" "$archive" # the archive is there as a whole or not at all
 
-echo "Backup of goSign $version: $archive"
-echo "GOSIGN_SECRET_KEY is not in it. Keep the key apart from the backups: a restore needs it."
+echo "Backup of Firmisto $version: $archive"
+echo "FIRMISTO_SECRET_KEY is not in it. Keep the key apart from the backups: a restore needs it."

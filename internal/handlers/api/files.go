@@ -9,10 +9,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/shurco/gosign/internal/authz"
-	"github.com/shurco/gosign/internal/files"
-	"github.com/shurco/gosign/internal/queries"
-	"github.com/shurco/gosign/pkg/utils/webutil"
+	"github.com/shurco/firmisto/internal/authz"
+	"github.com/shurco/firmisto/internal/files"
+	"github.com/shurco/firmisto/internal/queries"
+	"github.com/shurco/firmisto/pkg/utils/webutil"
 )
 
 // FileHandler serves the pictures of pages, the files that signers have attached and the archives of exports.
@@ -136,7 +136,7 @@ func (h *FileHandler) stream(c fiber.Ctx, f files.File, asked time.Time) error {
 		return queryFailure(c, err, "File not found", "Failed to read the file")
 	}
 	c.Set(fiber.HeaderCacheControl, "private, no-store")
-	return files.Download(c, r, f, "gosign-export-"+asked.UTC().Format(time.DateOnly)+".zip")
+	return files.Download(c, r, f, "firmisto-export-"+asked.UTC().Format(time.DateOnly)+".zip")
 }
 
 func isPicture(variant string) bool {

@@ -5,16 +5,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shurco/gosign/internal/testutil"
+	"github.com/shurco/firmisto/internal/testutil"
 )
 
 // TestDocuments_Speed measures the lists with 50 000 documents and 250 000 events. It takes long, so
 // it runs only on request:
 //
-//	GOSIGN_MEASURE=1 go test -run TestDocuments_Speed -v ./internal/queries
+//	FIRMISTO_MEASURE=1 go test -run TestDocuments_Speed -v ./internal/queries
 func TestDocuments_Speed(t *testing.T) {
-	if os.Getenv("GOSIGN_MEASURE") == "" {
-		t.Skip("set GOSIGN_MEASURE=1 to measure")
+	if os.Getenv("FIRMISTO_MEASURE") == "" {
+		t.Skip("set FIRMISTO_MEASURE=1 to measure")
 	}
 	pool := testutil.NewTestDB(t)
 	org, user := testutil.User1.OrganizationID, testutil.User1.ID
