@@ -14,15 +14,14 @@ import (
 
 // TemplateSearchRequest represents search and filter parameters
 type TemplateSearchRequest struct {
-	Query     string   `json:"query,omitempty"`
-	Category  string   `json:"category,omitempty"`
-	Tags      []string `json:"tags,omitempty"`
-	Favorites bool     `json:"favorites,omitempty"`
-	UserID    string   `json:"user_id,omitempty"`
-	Limit     int      `json:"limit,omitempty"`
-	Cursor    string   `json:"cursor,omitempty"`     // next_cursor of the part before, with the same order
-	SortBy    string   `json:"sort_by,omitempty"`    // name, created_at, updated_at
-	SortOrder string   `json:"sort_order,omitempty"` // asc, desc
+	Query     string `json:"query,omitempty"`
+	Category  string `json:"category,omitempty"`
+	Favorites bool   `json:"favorites,omitempty"`
+	UserID    string `json:"user_id,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Cursor    string `json:"cursor,omitempty"`     // next_cursor of the part before, with the same order
+	SortBy    string `json:"sort_by,omitempty"`    // name, created_at, updated_at
+	SortOrder string `json:"sort_order,omitempty"` // asc, desc
 }
 
 // SearchTemplates returns a part of the templates of the organization that match the filters, and
@@ -44,26 +43,17 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	// Build WHERE conditions
 	whereConditions := []string{`"template"."organization_id" = $1`, `"template"."archived_at" IS NULL`}
 	args := []any{orgID}
-	argIndex := 2
 
 	// Part of the name. Not LIKE, where %, _ and \ of the user have a meaning of their own.
 	if req.Query != "" {
-		whereConditions = append(whereConditions, `strpos(LOWER("template"."name"), LOWER($`+fmt.Sprintf("%d", argIndex)+`)) > 0`)
 		args = append(args, req.Query)
-		argIndex++
+		whereConditions = append(whereConditions, `strpos(LOWER("template"."name"), LOWER($`+fmt.Sprintf("%d", len(args))+`)) > 0`)
 	}
 
 	// Category filter
 	if req.Category != "" {
-		whereConditions = append(whereConditions, `"template"."category" = $`+fmt.Sprintf("%d", argIndex))
 		args = append(args, req.Category)
-		argIndex++
-	}
-
-	// Tags filter (array contains)
-	if len(req.Tags) > 0 {
-		whereConditions = append(whereConditions, `"template"."tags" @> $`+fmt.Sprintf("%d", argIndex))
-		args = append(args, req.Tags)
+		whereConditions = append(whereConditions, `"template"."category" = $`+fmt.Sprintf("%d", len(args)))
 	}
 
 	// Validate user ID format if provided
@@ -133,14 +123,9 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	dataQuery := `
 		SELECT
 			"template"."id",
-			"template"."slug",
 			"template"."name",
-			NULL as description,
 			"template"."folder_id",
 			"template"."category",
-			"template"."tags",
-			"template"."is_favorite",
-			"template"."preview_image_id",
 			"template"."created_at",
 			"template"."updated_at",
 			CASE
@@ -165,28 +150,19 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 	sortValues := []string{}
 	for rows.Next() {
 		var template models.Template
-		var isUserFavorite bool
-		var description sql.NullString
 		var folderID sql.NullString
 		var category sql.NullString
-		var previewImageID sql.NullString
-		var tags []string
 		var value string
 		err := rows.Scan(
 			&template.ID,
-			&template.Slug,
 			&template.Name,
-			&description,
 			&folderID,
 			&category,
-			&tags,
-			&template.IsFavorite,
-			&previewImageID,
 			&template.CreatedAt,
 			&template.UpdatedAt,
 			&template.SubmitterCount,
 			&template.UsageCount,
-			&isUserFavorite,
+			&template.IsFavorite,
 			&value,
 		)
 		if err != nil {
@@ -194,9 +170,6 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		}
 
 		// Set nullable fields
-		if description.Valid {
-			template.Description = description.String
-		}
 		if folderID.Valid {
 			template.FolderID = folderID.String
 		} else {
@@ -205,13 +178,6 @@ func (q *TemplateQueries) SearchTemplates(ctx context.Context, orgID string, req
 		if category.Valid {
 			template.Category = category.String
 		}
-		if previewImageID.Valid {
-			template.PreviewImageID = previewImageID.String
-		}
-		template.Tags = tags
-
-		// Override is_favorite with user-specific favorite status
-		template.IsFavorite = isUserFavorite
 
 		templates = append(templates, template)
 		sortValues = append(sortValues, value)

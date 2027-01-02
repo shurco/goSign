@@ -42,7 +42,7 @@ func (p post) settings(t *testing.T, patch map[string]any) {
 		port, _ := json.Marshal(p.server.Port)
 		patch["smtp_port"] = string(port)
 	}
-	if _, err := queries.NewSettingQueries(p.pool).PatchGlobalSetting(t.Context(), "smtp", patch, "email"); err != nil {
+	if _, err := queries.NewSettingQueries(p.pool).PatchGlobalSetting(t.Context(), "smtp", patch); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}
 }

@@ -44,10 +44,7 @@ func TestMigrate_EmbeddedMatchesFolder(t *testing.T) {
 
 // The built-in migrations must fill an empty database, and a second run must find nothing to do.
 func TestMigrate_EmptyDatabase(t *testing.T) {
-	pool := testutil.NewTestDBAt(t, 20240108201452)
-	if _, err := pool.Exec(t.Context(), `DROP SCHEMA public CASCADE; CREATE SCHEMA public`); err != nil {
-		t.Fatalf("empty the database: %v", err)
-	}
+	pool := testutil.NewEmptyTestDB(t)
 	run := func(command string) string {
 		t.Helper()
 		var out bytes.Buffer

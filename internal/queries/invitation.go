@@ -223,7 +223,7 @@ func acceptInvitation(ctx context.Context, tx pgx.Tx, token, userID string) (Acc
 
 	_, err = tx.Exec(ctx, `
 		UPDATE "user"
-		SET last_organization_id = $1, email_verified = true, email_verified_at = COALESCE(email_verified_at, now())
+		SET last_organization_id = $1, email_verified = true
 		WHERE id = $2
 	`, accepted.OrganizationID, userID)
 	return accepted, err

@@ -277,36 +277,13 @@ export interface EmailTemplateRequest {
 // source: template.go
 
 /**
- * TemplateSettings contains template settings
- */
-export interface TemplateSettings {
-  embedding_enabled: boolean;
-  webhook_enabled: boolean;
-  expiration_days?: number /* int */;
-  company_logo_id?: string;
-  reminder_enabled: boolean;
-  reminder_days?: number /* int */[]; // [1, 3, 7] - reminders after N days
-}
-/**
- * Translation represents template translations for different locales
- */
-export interface Translation {
-  name: string;
-  description?: string;
-  fields?: { [key: string]: string }; // field_id -> translated label
-}
-/**
  * Template is ...
  */
 export interface Template {
   id: string;
   folder_id: string;
   organization_id?: string;
-  slug: string;
   name: string;
-  description?: string;
-  source?: string;
-  author?: Author;
   /**
    * SubmitterCount is only in the list of templates.
    */
@@ -316,212 +293,10 @@ export interface Template {
    */
   usage_count?: number /* int */;
   documents: Document[];
-  settings?: TemplateSettings;
   category?: string;
-  tags?: string[];
-  is_favorite: boolean;
-  preview_image_id?: string;
-  default_locale?: string;
-  translations?: { [key: string]: Translation }; // locale -> Translation
+  is_favorite: boolean; // of the user who asks
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
-  archived_at?: any /* time.Time */;
-}
-/**
- * Author is ...
- */
-export interface Author {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-}
-/**
- * FieldType represents field type in template
- */
-export type FieldType = string;
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeSignature: FieldType = "signature";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeInitials: FieldType = "initials";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeDate: FieldType = "date";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeText: FieldType = "text";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeNumber: FieldType = "number";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeCheckbox: FieldType = "checkbox";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeRadio: FieldType = "radio";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeSelect: FieldType = "select";
-/**
- * FieldTypeMultiple is the editor's multi-choice type ("multiple");
- * FieldTypeMultiSelect is kept for backward compatibility with older templates.
- */
-export const FieldTypeMultiple: FieldType = "multiple";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeMultiSelect: FieldType = "multi_select";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeFile: FieldType = "file";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeImage: FieldType = "image";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeCells: FieldType = "cells";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypeStamp: FieldType = "stamp";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypePayment: FieldType = "payment";
-/**
- * Field types for document templates (DocuSeal-compatible set).
- */
-export const FieldTypePhone: FieldType = "phone";
-/**
- * ConditionOperator represents comparison operator
- */
-export type ConditionOperator = string;
-export const ConditionEquals: ConditionOperator = "equals";
-export const ConditionNotEquals: ConditionOperator = "not_equals";
-export const ConditionContains: ConditionOperator = "contains";
-export const ConditionNotContains: ConditionOperator = "not_contains";
-export const ConditionGreaterThan: ConditionOperator = "greater_than";
-export const ConditionLessThan: ConditionOperator = "less_than";
-export const ConditionIsEmpty: ConditionOperator = "is_empty";
-export const ConditionIsNotEmpty: ConditionOperator = "is_not_empty";
-/**
- * ConditionAction represents action to take when condition is met
- */
-export type ConditionAction = string;
-export const ActionShow: ConditionAction = "show";
-export const ActionHide: ConditionAction = "hide";
-export const ActionRequire: ConditionAction = "require";
-export const ActionDisable: ConditionAction = "disable";
-/**
- * LogicOperator for combining multiple conditions
- */
-export type LogicOperator = string;
-export const LogicAND: LogicOperator = "AND";
-export const LogicOR: LogicOperator = "OR";
-/**
- * FieldCondition single condition rule
- */
-export interface FieldCondition {
-  field_id: string; // target field to check
-  operator: ConditionOperator;
-  value: any; // value to compare against
-}
-/**
- * FieldConditionGroup allows AND/OR logic
- */
-export interface FieldConditionGroup {
-  logic: LogicOperator; // AND or OR
-  conditions: FieldCondition[];
-  action: ConditionAction;
-}
-/**
- * FieldPreferences holds field display/format preferences (DocuSeal-aligned).
- */
-export interface FieldPreferences {
-  format?: string; // date/number format
-  align?: string; // left, center, right
-  font?: string;
-  font_type?: string; // bold, italic, bold_italic
-  font_size?: number /* int */;
-  valign?: string; // top, center, bottom
-  color?: string;
-  price?: number /* float64 */;
-  currency?: string;
-  with_logo?: boolean;
-  with_signature_id?: boolean;
-  reasons?: string[];
-  reason_field_uuid?: string;
-  method?: string;
-}
-/**
- * FieldValidation holds structured validation rules.
- */
-export interface FieldValidation {
-  pattern?: string;
-  message?: string;
-  min?: number /* float64 */;
-  max?: number /* float64 */;
-  step?: string;
-}
-/**
- * Field is ...
- */
-export interface Field {
-  id: string;
-  submitter_id: string;
-  name: string;
-  label?: string;
-  title?: string;
-  description?: string;
-  type: FieldType;
-  required: boolean;
-  readonly?: boolean;
-  default_value?: any;
-  options?: FieldOptions;
-  validation?: FieldValidation;
-  preferences?: FieldPreferences;
-  translations?: { [key: string]: string };
-  condition_groups?: FieldConditionGroup[];
-  areas?: (Areas | undefined)[];
-}
-/**
- * FieldOption represents a selectable option for select/radio/multiple fields.
- */
-export interface FieldOption {
-  id: string;
-  value: string;
-}
-/**
- * FieldOptions is a slice with backward-compatible JSON parsing.
- * Historically, options were stored as []string. The editor uses []{id,value}.
- */
-export type FieldOptions = FieldOption[];
-/**
- * Areas is ...
- */
-export interface Areas {
-  attachment_id: string;
-  page: number /* int */;
-  x: number /* float64 */;
-  y: number /* float64 */;
-  w: number /* float64 */;
-  h: number /* float64 */;
-  cell_w?: number /* float64 */;
-  cell_count?: number /* int */;
-  option_id?: string;
 }
 /**
  * Document is ...
@@ -539,23 +314,10 @@ export interface DocMetadata {
   pdf: Pdf;
 }
 /**
- * Pdf os ...
+ * Pdf is ...
  */
 export interface Pdf {
-  annotations?: (Annotations | undefined)[];
   number_of_pages: number /* int */;
-}
-/**
- * Annotations is ...
- */
-export interface Annotations {
-  type: string;
-  value: string;
-  page: number /* int */;
-  x: number /* float64 */;
-  y: number /* float64 */;
-  w: number /* float64 */;
-  h: number /* float64 */;
 }
 /**
  * PreviewImages is ...
@@ -573,15 +335,6 @@ export interface PreviewImages {
 export interface ImgMetadata {
   width: number /* int */;
   height: number /* int */;
-}
-/**
- * TemplateFavorite represents a user's favorite template
- */
-export interface TemplateFavorite {
-  id: string;
-  template_id: string;
-  user_id: string;
-  created_at: any /* time.Time */;
 }
 /**
  * TemplateFolder represents a folder for organizing templates

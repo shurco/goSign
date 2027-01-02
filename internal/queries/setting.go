@@ -49,13 +49,13 @@ func (q *SettingQueries) GetGlobalSettingFrom(ctx context.Context, db Querier, k
 	return value, openSetting(key, value)
 }
 
-// GetAllGlobalSettings retrieves all global settings grouped by category. A secret that cannot be
+// GetAllGlobalSettings retrieves all global settings by their key. A secret that cannot be
 // read is empty, so that the administrator can open the page and enter it again.
 func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]map[string]any, error) {
 	rows, err := q.pool.Query(ctx, `
-		SELECT key, value, category
+		SELECT key, value
 		FROM setting
-		ORDER BY category, key
+		ORDER BY key
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get global settings: %w", err)
@@ -64,10 +64,10 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 
 	result := make(map[string]map[string]any)
 	for rows.Next() {
-		var key, category string
+		var key string
 		var valueJSON []byte
 
-		if err := rows.Scan(&key, &valueJSON, &category); err != nil {
+		if err := rows.Scan(&key, &valueJSON); err != nil {
 			return nil, fmt.Errorf("failed to scan setting: %w", err)
 		}
 
@@ -88,24 +88,24 @@ func (q *SettingQueries) GetAllGlobalSettings(ctx context.Context) (map[string]m
 // PatchGlobalSetting writes the given fields over a global setting and returns the stored value.
 // One statement keeps the other fields, also when two changes come at the same time. A stored
 // secret that cannot be read stays in the database and is empty in the returned value.
-func (q *SettingQueries) PatchGlobalSetting(ctx context.Context, key string, patch map[string]any, category string) (map[string]any, error) {
-	return patchGlobalSetting(ctx, q.pool, key, patch, category)
+func (q *SettingQueries) PatchGlobalSetting(ctx context.Context, key string, patch map[string]any) (map[string]any, error) {
+	return patchGlobalSetting(ctx, q.pool, key, patch)
 }
 
 // PatchGlobalSettingIf is PatchGlobalSetting with a check of the saved value, which nobody can
 // change until the patch is written. An error of the check is returned as it is, and nothing is
 // written. hasSecret is also true for a stored secret that cannot be read, which is empty in saved.
-func (q *SettingQueries) PatchGlobalSettingIf(ctx context.Context, key string, patch map[string]any, category string, check func(saved map[string]any, hasSecret bool) error) (map[string]any, error) {
+func (q *SettingQueries) PatchGlobalSettingIf(ctx context.Context, key string, patch map[string]any, check func(saved map[string]any, hasSecret bool) error) (map[string]any, error) {
 	var value map[string]any
 	err := pgx.BeginFunc(ctx, q.pool, func(tx pgx.Tx) error {
-		saved, hasSecret, err := lockGlobalSetting(ctx, tx, key, category)
+		saved, hasSecret, err := lockGlobalSetting(ctx, tx, key)
 		if err != nil {
 			return err
 		}
 		if err := check(saved, hasSecret); err != nil {
 			return err
 		}
-		value, err = patchGlobalSetting(ctx, tx, key, patch, category)
+		value, err = patchGlobalSetting(ctx, tx, key, patch)
 		return err
 	})
 	if err != nil {
@@ -116,11 +116,11 @@ func (q *SettingQueries) PatchGlobalSettingIf(ctx context.Context, key string, p
 
 // lockGlobalSetting reads a global setting for a change in the same transaction. A missing one
 // is created empty, because there is no other row to lock.
-func lockGlobalSetting(ctx context.Context, tx pgx.Tx, key, category string) (value map[string]any, hasSecret bool, err error) {
+func lockGlobalSetting(ctx context.Context, tx pgx.Tx, key string) (value map[string]any, hasSecret bool, err error) {
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO setting (key, value, category) VALUES ($1, '{}', $2)
+		INSERT INTO setting (key, value) VALUES ($1, '{}')
 		ON CONFLICT (key) DO NOTHING
-	`, key, category); err != nil {
+	`, key); err != nil {
 		return nil, false, fmt.Errorf("failed to create global setting %s: %w", key, err)
 	}
 	if err := tx.QueryRow(ctx, `SELECT value FROM setting WHERE key = $1 FOR UPDATE`, key).Scan(&value); err != nil {
@@ -133,7 +133,7 @@ func lockGlobalSetting(ctx context.Context, tx pgx.Tx, key, category string) (va
 	return value, hasSecret, nil
 }
 
-func patchGlobalSetting(ctx context.Context, db Querier, key string, patch map[string]any, category string) (map[string]any, error) {
+func patchGlobalSetting(ctx context.Context, db Querier, key string, patch map[string]any) (map[string]any, error) {
 	sealed, err := sealSetting(key, patch)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encrypt setting value: %w", err)
@@ -145,15 +145,14 @@ func patchGlobalSetting(ctx context.Context, db Querier, key string, patch map[s
 
 	var value map[string]any
 	err = db.QueryRow(ctx, `
-		INSERT INTO setting (key, value, category, updated_at)
-		VALUES ($1, $2::jsonb, $3, NOW())
+		INSERT INTO setting (key, value, updated_at)
+		VALUES ($1, $2::jsonb, NOW())
 		ON CONFLICT (key) DO UPDATE SET
 			value = setting.value || EXCLUDED.value,
-			category = EXCLUDED.category,
 			updated_at = NOW()
 		WHERE jsonb_typeof(setting.value) = 'object'
 		RETURNING value
-	`, key, patchJSON, category).Scan(&value)
+	`, key, patchJSON).Scan(&value)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("global setting %s is not a JSON object", key)
 	}

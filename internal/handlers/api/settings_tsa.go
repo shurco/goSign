@@ -73,7 +73,7 @@ func (h *SettingsHandler) UpdateTSA(c fiber.Ctx) error {
 	if !keepsPassword {
 		patch["tsa_password"] = req.Password
 	}
-	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), sealing.TSASetting, patch, sealing.TSASetting, func(saved map[string]any, hasSecret bool) error {
+	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), sealing.TSASetting, patch, func(saved map[string]any, hasSecret bool) error {
 		same := req.URL == utils.GetStringFromMap(saved, "url", "") && req.Username == utils.GetStringFromMap(saved, "username", "")
 		if hasSecret && keepsPassword && !same {
 			return errTSAPassword

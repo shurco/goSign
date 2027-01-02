@@ -38,8 +38,8 @@ func TestList_CursorStableOnInsert(t *testing.T) {
 
 	for path, insert := range map[string]string{
 		"/v1/documents":                    `INSERT INTO document (organization_id, title, locale, snapshot) VALUES ($1, 'Lease', 'en', '{"version":1}')`,
-		"/v1/templates":                    `INSERT INTO template (slug, name, source, organization_id) VALUES (gen_random_uuid(), 'Lease', 'web', $1)`,
-		"/v1/templates?sort_by=created_at": `INSERT INTO template (slug, name, source, organization_id) VALUES (gen_random_uuid(), 'Lease', 'web', $1)`,
+		"/v1/templates":                    `INSERT INTO template (name, organization_id) VALUES ('Lease', $1)`,
+		"/v1/templates?sort_by=created_at": `INSERT INTO template (name, organization_id) VALUES ('Lease', $1)`,
 		"/v1/settings/webhooks":            `INSERT INTO webhook (organization_id, url, secret, enabled) VALUES ($1, 'https://a.example', 's', false)`,
 		"/v1/settings/api":                 `INSERT INTO api_key (organization_id, name, key_hash) VALUES ($1, 'k', gen_random_uuid()::text)`,
 	} {
@@ -70,7 +70,7 @@ func TestList_TemplateOrders(t *testing.T) {
 	app := newAccessApp(t)
 	user := as(t, testutil.User1, "")
 	for range 3 {
-		app.exec(t, `INSERT INTO template (slug, name, source, organization_id) VALUES (gen_random_uuid(), 'Lease', 'web', $1)`,
+		app.exec(t, `INSERT INTO template (name, organization_id) VALUES ('Lease', $1)`,
 			testutil.User1.OrganizationID)
 	}
 
@@ -98,7 +98,7 @@ func TestList_ForeignCursor(t *testing.T) {
 
 	for path, insert := range map[string]string{
 		"/v1/documents": `INSERT INTO document (organization_id, title, locale, snapshot) VALUES ($1, 'Lease', 'en', '{"version":1}')`,
-		"/v1/templates": `INSERT INTO template (slug, name, source, organization_id) VALUES (gen_random_uuid(), 'Lease', 'web', $1)`,
+		"/v1/templates": `INSERT INTO template (name, organization_id) VALUES ('Lease', $1)`,
 	} {
 		for range 2 {
 			app.exec(t, insert, testutil.User2.OrganizationID)

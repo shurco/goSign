@@ -24,7 +24,7 @@ func save(t *testing.T, change map[string]any) {
 		"twilio_enabled": true, "twilio_account_sid": "AC/1", "twilio_auth_token": "hidden", "twilio_from_number": "+15550000",
 	}
 	maps.Copy(settings, change)
-	if _, err := queries.DB.PatchGlobalSetting(t.Context(), "sms", settings, "sms"); err != nil {
+	if _, err := queries.DB.PatchGlobalSetting(t.Context(), "sms", settings); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}
 }

@@ -65,13 +65,9 @@ func (h *TemplateHandler) Create(c fiber.Ctx) error {
 		return err
 	}
 
-	// Create empty template with all required fields
 	template := &models.Template{
 		ID:        cmp.Or(idempotency.ResourceID(c), uuid.New().String()),
-		Slug:      uuid.New().String(),
 		Name:      req.Name,
-		Source:    "web",                      // Required field - source of template creation
-		Settings:  &models.TemplateSettings{}, // Required field - initialize with default settings
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}
@@ -98,7 +94,6 @@ func (h *TemplateHandler) Create(c fiber.Ctx) error {
 // follow from the id of the template, so a retry after a crash writes no second set of them.
 func (h *TemplateHandler) createFromFiles(c fiber.Ctx, req CreateTemplateRequest, template *models.Template, uploads []pdfimport.Upload) error {
 	orgID := authz.From(c).OrgID
-	template.Source = "pdf"
 
 	ctx, cancel := context.WithTimeout(c.Context(), importTimeLimit)
 	defer cancel()

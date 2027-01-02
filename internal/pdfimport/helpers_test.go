@@ -47,7 +47,7 @@ func newBench(t *testing.T) bench {
 func newTemplate() *models.Template {
 	id := uuid.NewV4().String()
 	return &models.Template{
-		ID: id, Slug: id, Name: "Contract", Source: "pdf", Settings: &models.TemplateSettings{},
+		ID: id, Name: "Contract",
 		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}
 }
