@@ -35,7 +35,7 @@ jobs:
         run: |
           awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
                on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
-          export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          export PDF=$PWD/web/private/static/sample.pdf
           # In the folder of Firmisto: the first block reads the setup token with docker compose.
           bash -euo pipefail "$RUNNER_TEMP/sign.sh"
           report=$(pdfsig signed.pdf)
@@ -83,7 +83,7 @@ jobs:
         run: |
           awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
                on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
-          export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          export PDF=$PWD/web/private/static/sample.pdf
           SETUP_TOKEN=$(docker compose logs server | sed -n 's/.*setup#token=\([0-9a-f]*\).*/\1/p' | tail -n 1)
           export SETUP_TOKEN
           cd "$RUNNER_TEMP"
@@ -183,7 +183,7 @@ jobs:
         run: |
           awk '/^## /{ on = ($0 == "## From a PDF to a signed document") }
                on && $0 == "```bash" { code = 1; next } $0 == "```" { code = 0 } on && code' docs/API.md > "$RUNNER_TEMP/sign.sh"
-          export PDF=$PWD/fixtures/testfiles/testfile14.pdf
+          export PDF=$PWD/web/private/static/sample.pdf
           # The first block reads the setup token with docker compose, and the files are written elsewhere.
           export COMPOSE_FILE=$PWD/compose.yaml
           cd "$RUNNER_TEMP"

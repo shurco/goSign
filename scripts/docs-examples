@@ -9,7 +9,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-export PDF=${PDF:-$root/fixtures/testfiles/testfile14.pdf}
+export PDF=${PDF:-$root/web/private/static/sample.pdf}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

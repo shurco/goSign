@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"slices"
 	"testing"
 
@@ -13,15 +12,12 @@ import (
 	"github.com/shurco/firmisto/pkg/pdf/testpdf"
 )
 
-// pdfFile is the content of a PDF.
-func pdfFile(t *testing.T) string {
-	t.Helper()
-
-	file, err := os.ReadFile("../../fixtures/testfiles/testfile12.pdf")
-	if err != nil {
-		t.Fatalf("read pdf: %v", err)
-	}
-	return string(file)
+// pdfFile is the content of a PDF of two pages.
+func pdfFile(*testing.T) string {
+	return string(testpdf.Build(
+		testpdf.Page{W: 612, H: 792, Content: testpdf.Line(72, 700, "FIRST PAGE")},
+		testpdf.Page{W: 612, H: 792, Content: testpdf.Line(72, 700, "SECOND PAGE")},
+	))
 }
 
 // pdfBody is a request that adds the pages of a PDF to a template.

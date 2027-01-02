@@ -62,7 +62,7 @@ type Author struct {
 // FieldType represents field type in template
 type FieldType string
 
-// Field types for document templates (DocuSeal-compatible set).
+// Field types of a document template.
 const (
 	FieldTypeSignature FieldType = "signature"
 	FieldTypeInitials  FieldType = "initials"
@@ -130,7 +130,7 @@ type FieldConditionGroup struct {
 	Action     ConditionAction  `json:"action"`
 }
 
-// FieldPreferences holds field display/format preferences (DocuSeal-aligned).
+// FieldPreferences holds field display/format preferences.
 type FieldPreferences struct {
 	Format          string   `json:"format,omitempty"` // date/number format
 	Align           string   `json:"align,omitempty"`  // left, center, right

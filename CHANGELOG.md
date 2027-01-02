@@ -27,9 +27,11 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 - Fields from PDF forms and from [tags in the text](docs/TEXT_TAGS.md) of a document.
 - Status of the server for its administrator: database, Redis, storage, worker, email, signing key, address and clock.
 - [The list of features that stay free](docs/FREE_FEATURES.md) and [what a server sends to other hosts](docs/PRIVACY.md).
+- The license texts of the Go modules and npm packages in the images and the release archives, and [docs/PROVENANCE.md](docs/PROVENANCE.md).
 
 ### Removed
 
 - The `nginx` service, the separate migration image and MinIO.
 - The tables `legacy_account`, `legacy_user_account` and `legacy_template_folder`, which an earlier migration kept for its way back.
 - Custom domains and custom CSS.
+- The download of the GeoLite2 database from an address of your own. The worker downloads it from MaxMind with your license key; without internet access, put `GeoLite2-City.mmdb` into the data folder yourself.

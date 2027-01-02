@@ -341,35 +341,35 @@ export interface Author {
  */
 export type FieldType = string;
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeSignature: FieldType = "signature";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeInitials: FieldType = "initials";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeDate: FieldType = "date";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeText: FieldType = "text";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeNumber: FieldType = "number";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeCheckbox: FieldType = "checkbox";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeRadio: FieldType = "radio";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeSelect: FieldType = "select";
 /**
@@ -378,31 +378,31 @@ export const FieldTypeSelect: FieldType = "select";
  */
 export const FieldTypeMultiple: FieldType = "multiple";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeMultiSelect: FieldType = "multi_select";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeFile: FieldType = "file";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeImage: FieldType = "image";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeCells: FieldType = "cells";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypeStamp: FieldType = "stamp";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypePayment: FieldType = "payment";
 /**
- * Field types for document templates (DocuSeal-compatible set).
+ * Field types of a document template.
  */
 export const FieldTypePhone: FieldType = "phone";
 /**
@@ -448,7 +448,7 @@ export interface FieldConditionGroup {
   action: ConditionAction;
 }
 /**
- * FieldPreferences holds field display/format preferences (DocuSeal-aligned).
+ * FieldPreferences holds field display/format preferences.
  */
 export interface FieldPreferences {
   format?: string; // date/number format

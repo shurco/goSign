@@ -304,11 +304,7 @@ type SyncGeoLite2Request struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Download even when the database file already exists.
 	Force bool `protobuf:"varint,1,opt,name=force,proto3" json:"force,omitempty"`
-	// Download method: "url" or "maxmind". Empty = use saved settings.
-	Method string `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
-	// Direct download URL (method "url").
-	Url string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
-	// MaxMind license key (method "maxmind"). Empty = key from saved settings.
+	// MaxMind license key. Empty = key from saved settings.
 	LicenseKey    string `protobuf:"bytes,4,opt,name=license_key,json=licenseKey,proto3" json:"license_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -349,20 +345,6 @@ func (x *SyncGeoLite2Request) GetForce() bool {
 		return x.Force
 	}
 	return false
-}
-
-func (x *SyncGeoLite2Request) GetMethod() string {
-	if x != nil {
-		return x.Method
-	}
-	return ""
-}
-
-func (x *SyncGeoLite2Request) GetUrl() string {
-	if x != nil {
-		return x.Url
-	}
-	return ""
 }
 
 func (x *SyncGeoLite2Request) GetLicenseKey() string {
@@ -514,13 +496,11 @@ const file_internal_rpc_workerv1_worker_proto_rawDesc = "" +
 	"\x05found\x18\x01 \x01(\bR\x05found\x12\x12\n" +
 	"\x04city\x18\x02 \x01(\tR\x04city\x12\x18\n" +
 	"\acountry\x18\x03 \x01(\tR\acountry\x12\x12\n" +
-	"\x04full\x18\x04 \x01(\tR\x04full\"|\n" +
+	"\x04full\x18\x04 \x01(\tR\x04full\"^\n" +
 	"\x13SyncGeoLite2Request\x12\x14\n" +
-	"\x05force\x18\x01 \x01(\bR\x05force\x12\x16\n" +
-	"\x06method\x18\x02 \x01(\tR\x06method\x12\x10\n" +
-	"\x03url\x18\x03 \x01(\tR\x03url\x12\x1f\n" +
+	"\x05force\x18\x01 \x01(\bR\x05force\x12\x1f\n" +
 	"\vlicense_key\x18\x04 \x01(\tR\n" +
-	"licenseKeyJ\x04\b\x05\x10\x06\"N\n" +
+	"licenseKeyJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\x05\x10\x06\"N\n" +
 	"\x14SyncGeoLite2Response\x126\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1e.firmisto.worker.v1.SyncStatusR\x06status\"\x19\n" +
 	"\x17UpdateTrustListsRequest\"R\n" +
