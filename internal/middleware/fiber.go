@@ -58,11 +58,12 @@ var errCompressedBody = fiber.NewError(fiber.StatusUnsupportedMediaType, "Send t
 // refuseCompressedBody answers 415 before anything unpacks a request. c.Body(), c.FormFile and
 // c.Bind() unpack by this header, each up to BodyLimit: a few KB on the wire would take 51 MB and
 // more of memory, also without a sign-in. No client of this server compresses its requests. The
-// library reads only the first Content-Encoding header, with the same function as here.
+// library joins all Content-Encoding headers into one list, so every one of them is read.
 func refuseCompressedBody(c fiber.Ctx) error {
-	encoding := c.Request().Header.ContentEncoding()
-	if len(encoding) > 0 && !bytes.EqualFold(encoding, []byte("identity")) {
-		return errCompressedBody
+	for _, encoding := range c.Request().Header.PeekAll(fiber.HeaderContentEncoding) {
+		if len(encoding) > 0 && !bytes.EqualFold(encoding, []byte("identity")) {
+			return errCompressedBody
+		}
 	}
 	return c.Next()
 }

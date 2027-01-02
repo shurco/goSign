@@ -107,7 +107,7 @@
 
   function choose(name: Group): void {
     const address = name === "all" ? "/documents" : `/documents?group=${name}`;
-    void goto(address, { replaceState: true, keepFocus: true, noScroll: true });
+    void goto(address, { replace: true, reset: false });
   }
 
   const withTop = $derived(group === "all" && !query);

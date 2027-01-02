@@ -13,8 +13,8 @@ import (
 
 // clientIP makes c.IP() the address of the client: the nearest sender that is not a trusted proxy.
 // Every proxy adds its sender at the end of X-Forwarded-For, so what stands before the client is
-// written by the client. Fiber alone reads the first line of the header and skips what it cannot
-// parse, and both let a client choose its address. So a trusted header is replaced with the result.
+// written by the client. So the client is found here, from all lines of the header, with a warning
+// about what a proxy has wrong, and a trusted header is replaced with the result.
 func clientIP(log *zerolog.Logger, trusted []netip.Prefix) fiber.Handler {
 	isTrusted := func(addr netip.Addr) bool {
 		return slices.ContainsFunc(trusted, func(proxy netip.Prefix) bool { return proxy.Contains(addr) })

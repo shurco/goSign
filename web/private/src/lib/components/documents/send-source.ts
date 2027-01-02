@@ -96,7 +96,10 @@ async function template(id: string): Promise<{ name: string; content: Form } | n
  * Reads the address of the page. `sent` names a draft that is not a draft any more.
  * A missing draft or document is an ApiError with 404.
  */
-export async function loadSource(params: URLSearchParams, zone: string): Promise<Source | { sent: string }> {
+export async function loadSource(
+  params: Pick<URLSearchParams, "get">,
+  zone: string
+): Promise<Source | { sent: string }> {
   const chosen = params.get("template") ?? "";
   const kept = chosen ? take(chosen) : null;
   const draftId = kept?.id || params.get("draft") || "";

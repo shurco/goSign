@@ -68,15 +68,14 @@ func TestFiber_CompressedBody(t *testing.T) {
 	}
 }
 
-// The library unpacks by the first Content-Encoding header only, so the check may read that one only. A new
-// version of it must not change this unnoticed.
+// The library joins all Content-Encoding headers into one list, so the check has to read every one of them.
 func TestFiber_CompressedBody_RepeatedHeader(t *testing.T) {
 	logger := zerolog.Nop()
 	app := fiber.New(fiber.Config{ErrorHandler: webutil.ErrorHandler})
 	Fiber(app, &logging.Logger{Logger: &logger}, &config.Config{})
-	var read []byte
+	reached := false
 	app.Post("/any", func(c fiber.Ctx) error {
-		read = bytes.Clone(c.Body())
+		reached = true
 		return nil
 	})
 
@@ -85,14 +84,18 @@ func TestFiber_CompressedBody_RepeatedHeader(t *testing.T) {
 	_, _ = w.Write([]byte(`{}`))
 	_ = w.Close()
 
-	req := httptest.NewRequest(http.MethodPost, "/any", bytes.NewReader(zipped.Bytes()))
-	req.Header.Add("content-encoding", "identity")
-	req.Header.Add("content-encoding", "gzip")
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.StatusCode != http.StatusOK || !bytes.Equal(read, zipped.Bytes()) {
-		t.Errorf("status = %d, body = %q, want the packed bytes as they came", resp.StatusCode, read)
+	for _, encodings := range [][]string{{"identity", "gzip"}, {"gzip", "identity"}, {"", "gzip"}} {
+		reached = false
+		req := httptest.NewRequest(http.MethodPost, "/any", bytes.NewReader(zipped.Bytes()))
+		for _, encoding := range encodings {
+			req.Header.Add("content-encoding", encoding)
+		}
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("%q: %v", encodings, err)
+		}
+		if resp.StatusCode != http.StatusUnsupportedMediaType || reached {
+			t.Errorf("%q: %d, handler reached = %t, want 415", encodings, resp.StatusCode, reached)
+		}
 	}
 }

@@ -65,7 +65,7 @@
 
   /** Changes the address, which keeps what the screen shows. `replace` leaves no step for "Back". */
   function go(patch: Partial<View>, replace = false): Promise<void> {
-    return goto(viewHref({ ...view, ...patch }), { replaceState: replace, keepFocus: true, noScroll: true });
+    return goto(viewHref({ ...view, ...patch }), { replace, reset: false });
   }
 
   function startTemplate(): void {
