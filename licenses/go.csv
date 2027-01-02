@@ -1,5 +1,4 @@
 github.com/ProtonMail/go-crypto/brainpool,BSD-3-Clause
-github.com/andybalholm/brotli,MIT
 github.com/boombuler/barcode,MIT
 github.com/cespare/xxhash/v2,MIT
 github.com/coreos/go-oidc/v3/oidc,Apache-2.0
@@ -42,6 +41,7 @@ github.com/mfridman/interpolate,MIT
 github.com/minio/crc64nvme,Apache-2.0
 github.com/minio/md5-simd,Apache-2.0
 github.com/minio/minio-go/v7,Apache-2.0
+github.com/molecule-man/go-brrr,MIT
 github.com/oschwald/geoip2-golang/v2,ISC
 github.com/oschwald/maxminddb-golang/v2,ISC
 github.com/philhofer/fwd,MIT
@@ -52,7 +52,6 @@ github.com/pressly/goose/v3,MIT
 github.com/redis/go-redis/v9,BSD-2-Clause
 github.com/rs/xid,MIT
 github.com/rs/zerolog,MIT
-github.com/sethvargo/go-retry,Apache-2.0
 github.com/signintech/gopdf,MIT
 github.com/skip2/go-qrcode,MIT
 github.com/tetratelabs/wazero,Apache-2.0
