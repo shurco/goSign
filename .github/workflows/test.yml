@@ -132,6 +132,30 @@ jobs:
         if: failure()
         run: tail -n 200 server.log worker.log
 
+  licenses:
+    name: Licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install the npm packages
+        working-directory: web/private
+        run: bun install --frozen-lockfile
+
+      # Fails on a license that is not allowed, and if licenses/ differs from what is built.
+      - name: Check
+        run: ./scripts/licenses
+
   fuzz:
     name: Fuzz (PDF)
     uses: ./.github/workflows/fuzz.yml

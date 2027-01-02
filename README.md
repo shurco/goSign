@@ -16,7 +16,7 @@ Other limits you will meet:
 - The PDF verification trusts more than Adobe Acrobat: Adobe limits some certificate authorities to certain certificate policies, and Firmisto does not apply these limits. It also does not check whether the certificate of the time service of a signature was revoked.
 - The PDF verification compares what programs find in a file, and does not read the drawing commands of its pages. A PDF that Firmisto did not make can look different in two programs although its signature is good. The page with the result says so.
 
-The [roadmap](#roadmap) lists what is planned.
+The [roadmap](#roadmap) lists what is planned. [Free features](docs/FREE_FEATURES.md) lists what stays free, and [Privacy](docs/PRIVACY.md) every connection that a server makes to other hosts.
 
 ## What works
 
@@ -359,6 +359,9 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `FIRMISTO_SECRET_KEY` | none, required | Key that encrypts the secrets in the database, 32 bytes in base64. Make one with `openssl rand -base64 32`. The server and the worker need the same key and do not start with another one |
 | `FIRMISTO_HTTP_ADDR` | `0.0.0.0:8088` | Address where the server listens, for the web app and the API |
 | `FIRMISTO_APP_URL` | none, required | Public address of the web app and the API with `http://` or `https://`. Signing links, the links in emails and the QR code of finished PDFs start with it. |
+| `FIRMISTO_SOURCE_URL` | `https://github.com/shurco/firmisto` | Where the source code of this build is, with `http://` or `https://`. It is the "Source code" link of the web app and of the signing page. If you change Firmisto and let others use it over a network, put the address of your source here: the license asks for it. |
+| `FIRMISTO_TRUST_LIST_DOWNLOAD` | `true` | The worker downloads the Adobe trust lists once a day. `false` stops that. Lists that are already there stay in use; without any, the PDF check does not look the issuer up and says so. |
+| `FIRMISTO_REVOCATION_CHECK` | `true` | The PDF check asks the issuers of the certificates in a file whether they are revoked. `false` stops that. The check then answers `unconfirmed` for a trusted certificate, unless the file carries a signed answer of the issuer. |
 | `FIRMISTO_CORS_ALLOWED_ORIGINS` | empty | Allowed origins, separated by commas. Empty allows any origin, but without credentials. |
 | `FIRMISTO_TRUSTED_PROXIES` | empty | Addresses and subnets of proxies, separated by commas. Firmisto takes the address of a visitor from `X-Forwarded-For` only if the request comes from one of them. Empty trusts nobody. A wrong value stops the start. `compose.yaml` adds its own Caddy, see [A proxy in front of Firmisto](#a-proxy-in-front-of-firmisto) |
 | `FIRMISTO_ALLOWED_PRIVATE_NETS` | empty | Internal addresses and subnets where webhooks may go, separated by commas, for example `10.0.5.0/24`. By default a webhook cannot go to a private or local address, so it does not reach the server itself or its network. Everyone who manages webhooks can reach what you add. The metadata services of clouds stay closed. The server and the worker need the same value, and a wrong one stops the start |
@@ -370,7 +373,7 @@ The server and the worker read environment variables at startup. SMTP, SMS and g
 | `FIRMISTO_WORKER_GRPC_TOKEN` | value of `FIRMISTO_JWT_SECRET` | Token for calls from the server to the worker |
 | `FIRMISTO_DATA_DIR` | folder of the binary, `/data` in the image | Where `lc_files` and the GeoLite2 database are |
 
-`compose.yaml` sets most of these itself. In `.env` it reads `FIRMISTO_APP_URL`, `FIRMISTO_JWT_SECRET`, `FIRMISTO_SECRET_KEY`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`, which must be set, and `FIRMISTO_WORKER_GRPC_TOKEN`, `FIRMISTO_TRUSTED_PROXIES`, `FIRMISTO_ALLOWED_PRIVATE_NETS`, `POSTGRES_USER`, `POSTGRES_DB` and `TZ`. It also reads three settings of its own: `FIRMISTO_VERSION` (required, the tag of the image), `FIRMISTO_LISTEN` (`127.0.0.1:8088` by default) and `COMPOSE_PROFILES=tls`.
+`compose.yaml` sets most of these itself. In `.env` it reads `FIRMISTO_APP_URL`, `FIRMISTO_JWT_SECRET`, `FIRMISTO_SECRET_KEY`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`, which must be set, and `FIRMISTO_WORKER_GRPC_TOKEN`, `FIRMISTO_TRUSTED_PROXIES`, `FIRMISTO_ALLOWED_PRIVATE_NETS`, `FIRMISTO_SOURCE_URL`, `FIRMISTO_TRUST_LIST_DOWNLOAD`, `FIRMISTO_REVOCATION_CHECK`, `POSTGRES_USER`, `POSTGRES_DB` and `TZ`. It also reads three settings of its own: `FIRMISTO_VERSION` (required, the tag of the image), `FIRMISTO_LISTEN` (`127.0.0.1:8088` by default) and `COMPOSE_PROFILES=tls`.
 
 ## API
 
@@ -512,7 +515,7 @@ The server gives the OpenAPI 3.1 description of the public API at `/v1/openapi.j
 Firmisto is one program, `firmisto`.
 
 - `firmisto server` is the HTTP API (Fiber v3) with the web app. By default it keeps files on its own disk. Run one instance.
-- `firmisto worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 only after an administrator has entered a MaxMind license key or the URL of a copy under `/settings/geolocation`. The URL must lead to a public address. Without either, Firmisto works but does not show where signers are.
+- `firmisto worker` [makes the finished PDFs and sends the emails, SMS and webhooks](#what-needs-the-worker) from a queue in PostgreSQL. It also updates the Adobe trust lists once a day and the GeoLite2 database twice a week, and looks up signer locations for the server over gRPC. It downloads GeoLite2 from MaxMind, only after an administrator has entered their own MaxMind license key under `/settings/geolocation`. Without one, Firmisto works but does not show where signers are.
 - `web/private` is the web app (Svelte 5, SvelteKit 2, Vite), built to static files.
 - PostgreSQL holds the data and the sessions, Redis the counters of the request limits and short-lived secrets such as the one of a 2FA setup. While Redis is down, the limits do not work.
 
@@ -584,8 +587,8 @@ None of this works from end to end yet. Some items already have code or endpoint
 
 ## Contributing
 
-Bug reports and ideas are welcome in [issues](https://github.com/shurco/firmisto/issues). Outside code is not accepted until there is a contributor license agreement. See [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+Bug reports, ideas and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how; code needs a signed [contributor license agreement](CLA.md). Report security problems privately, as [SECURITY.md](.github/SECURITY.md) says. The name "Firmisto" has its own [rules](TRADEMARK.md).
 
 ## License
 
-[GNU General Public License v3.0](LICENSE). Third-party material and its licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[GNU Affero General Public License v3.0](LICENSE), only this version (`AGPL-3.0-only`). Versions that were given out under the GNU General Public License v3.0 stay under it. If you change Firmisto and let others use it over a network, section 13 of the license asks you to offer them your source code; `FIRMISTO_SOURCE_URL` sets the link. Third-party material and its licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

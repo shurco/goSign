@@ -60,14 +60,11 @@ message LookupIPResponse {
 message SyncGeoLite2Request {
   // Download even when the database file already exists.
   bool force = 1;
-  // Download method: "url" or "maxmind". Empty = use saved settings.
-  string method = 2;
-  // Direct download URL (method "url").
-  string url = 3;
-  // MaxMind license key (method "maxmind"). Empty = key from saved settings.
+  // MaxMind license key. Empty = key from saved settings.
   string license_key = 4;
-  // Was account_id: the settings are global.
-  reserved 5;
+  // Were the download method, a direct address and account_id: the database comes from MaxMind only,
+  // and the settings are global.
+  reserved 2, 3, 5;
 }
 
 message SyncGeoLite2Response {

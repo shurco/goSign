@@ -878,18 +878,15 @@
     },
     "geolocation": {
       "database": "Database",
-      "about": "Con questo database la cronologia delle firme ricava la città dall’indirizzo IP.",
-      "updated": "Aggiornato: {date}. Origine: {source}.",
+      "about": "Con questo database la cronologia delle firme ricava la città dall’indirizzo IP. Questo prodotto include dati GeoLite2 creati da MaxMind, disponibili su https://www.maxmind.com.",
+      "updated": "Aggiornato: {date}.",
       "never": "Il database non è ancora stato aggiornato.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "il tuo link",
-      "sourceUnknown": "sconosciuta",
       "update": "Aggiorna ora",
       "downloading": "Download in corso…",
       "takesMinutes": "Il download può richiedere alcuni minuti. Puoi continuare a usare la pagina.",
-      "noMethod": "Salva prima una chiave o un link.",
+      "noMethod": "Salva prima una chiave di licenza.",
       "done": "Il database è stato aggiornato.",
-      "failed": "Il database non è stato scaricato. Controlla la chiave o il link e riprova.",
+      "failed": "Il database non è stato scaricato. Controlla la chiave e riprova.",
       "running": "È in corso un altro aggiornamento. Riprova tra qualche minuto.",
       "noWorker": "Il servizio in background non risponde. Riprova più tardi.",
       "keyHeading": "Chiave MaxMind",
@@ -897,11 +894,7 @@
       "deleteKey": "Elimina chiave",
       "keyDeleted": "Chiave eliminata",
       "newKey": "Nuova chiave di licenza",
-      "getKey": "Ottieni una chiave su maxmind.com",
-      "urlHeading": "Scarica da un link",
-      "url": "Link al file del database",
-      "urlHint": "Un archivio tar.gz con il file GeoLite2-City.mmdb.",
-      "download": "Scarica"
+      "getKey": "Ottieni una chiave su maxmind.com"
     }
   },
   "verify": {
@@ -967,7 +960,9 @@
     "advice": {
       "revoked": "Chiedi al firmatario perché il certificato è stato revocato e chiedi di firmare di nuovo.",
       "unconfirmed": "Di solito il server dell'emittente non risponde solo per poco. Verifica di nuovo il file più tardi.",
-      "unverified": "Apri il file con il programma che l'ha firmato o chiedi una copia con una firma ordinaria."
+      "unverified": "Apri il file con il programma che l'ha firmato o chiedi una copia con una firma ordinaria.",
+      "revocationOff": "Questo server non chiede agli emittenti se il certificato è revocato. Per saperlo, controlla il file con un programma che lo fa.",
+      "noTrustList": "Questo server non ha un elenco di autorità attendibili e non lo scarica, quindi non ha cercato l'emittente."
     },
     "rows": {
       "content": {
@@ -2137,5 +2132,8 @@
       "openText": "Chiunque raggiunga il server può creare un account. Serve la posta funzionante: l’indirizzo si conferma con un link.",
       "closedText": "Una persona nuova deve essere invitata. Ogni utente può invitare nella propria organizzazione."
     }
+  },
+  "source": {
+    "link": "Codice sorgente"
   }
 }

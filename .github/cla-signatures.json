@@ -1,0 +1,6 @@
+{
+  "signatures": [
+    { "github": "shurco", "record": "owner of the project" },
+    { "github": "dependabot[bot]", "record": "bot that updates dependencies" }
+  ]
+}

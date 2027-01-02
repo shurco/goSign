@@ -878,18 +878,15 @@
     },
     "geolocation": {
       "database": "Base de données",
-      "about": "Grâce à cette base, l’historique de signature trouve la ville à partir de l’adresse IP.",
-      "updated": "Mise à jour : {date}. Source : {source}.",
+      "about": "Grâce à cette base, l’historique de signature trouve la ville à partir de l’adresse IP. Ce produit contient des données GeoLite2 créées par MaxMind, disponibles sur https://www.maxmind.com.",
+      "updated": "Mise à jour : {date}.",
       "never": "La base n’a pas encore été mise à jour.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "votre lien",
-      "sourceUnknown": "inconnue",
       "update": "Mettre à jour",
       "downloading": "Téléchargement…",
       "takesMinutes": "Le téléchargement peut durer plusieurs minutes. Vous pouvez continuer à utiliser la page.",
-      "noMethod": "Enregistrez d’abord une clé ou un lien.",
+      "noMethod": "Enregistrez d’abord une clé de licence.",
       "done": "La base de données est à jour.",
-      "failed": "La base n’a pas été téléchargée. Vérifiez la clé ou le lien et réessayez.",
+      "failed": "La base n’a pas été téléchargée. Vérifiez la clé et réessayez.",
       "running": "Une autre mise à jour est en cours. Réessayez dans quelques minutes.",
       "noWorker": "Le service en arrière-plan ne répond pas. Réessayez plus tard.",
       "keyHeading": "Clé MaxMind",
@@ -897,11 +894,7 @@
       "deleteKey": "Supprimer la clé",
       "keyDeleted": "Clé supprimée",
       "newKey": "Nouvelle clé de licence",
-      "getKey": "Obtenir une clé sur maxmind.com",
-      "urlHeading": "Télécharger depuis un lien",
-      "url": "Lien vers le fichier de la base",
-      "urlHint": "Une archive tar.gz avec le fichier GeoLite2-City.mmdb.",
-      "download": "Télécharger"
+      "getKey": "Obtenir une clé sur maxmind.com"
     }
   },
   "verify": {
@@ -967,7 +960,9 @@
     "advice": {
       "revoked": "Demandez au signataire pourquoi le certificat a été révoqué et faites signer à nouveau.",
       "unconfirmed": "Le plus souvent, le serveur de l'émetteur ne répond pas pendant un moment. Revérifiez le fichier plus tard.",
-      "unverified": "Ouvrez le fichier avec le programme qui l'a signé, ou demandez une copie avec une signature ordinaire."
+      "unverified": "Ouvrez le fichier avec le programme qui l'a signé, ou demandez une copie avec une signature ordinaire.",
+      "revocationOff": "Ce serveur n'interroge pas les émetteurs sur la révocation. Pour le savoir, vérifiez le fichier avec un programme qui le fait.",
+      "noTrustList": "Ce serveur n'a pas de liste d'autorités de confiance et n'en télécharge pas : l'émetteur n'a donc pas été recherché."
     },
     "rows": {
       "content": {
@@ -2137,5 +2132,8 @@
       "openText": "Toute personne qui accède au serveur peut créer un compte. L’e-mail doit fonctionner : l’adresse est confirmée par un lien.",
       "closedText": "Une nouvelle personne doit être invitée. Chaque utilisateur peut inviter dans sa propre organisation."
     }
+  },
+  "source": {
+    "link": "Code source"
   }
 }

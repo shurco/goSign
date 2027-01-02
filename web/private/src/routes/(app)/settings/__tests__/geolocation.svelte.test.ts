@@ -9,9 +9,7 @@ import { input, press, shown, submit, type } from "./forms";
 
 const geolocation = {
   maxmind_license_key_set: true,
-  download_url: "https://example.com/db.tar.gz",
-  last_updated_at: "2026-12-02T04:10:00Z",
-  last_updated_source: "maxmind"
+  last_updated_at: "2026-12-02T04:10:00Z"
 };
 
 const calls: string[] = [];
@@ -45,25 +43,29 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-it("shows that a key is saved, never the key, and the last update", () => {
+it("shows that a key is saved, never the key, the last update and who made the database", () => {
   expect(shown()).toContain("A key is saved");
-  expect(shown()).toContain("Source: MaxMind.");
+  expect(shown()).toContain("Updated:");
+  expect(shown()).toContain("GeoLite2");
+  expect(shown()).toContain("MaxMind");
   expect(input("key").value).toBe("");
-  expect(input("url").value).toBe(geolocation.download_url);
 });
 
-it("keeps the saved key while the field is empty", async () => {
+it("has no way to download the database from another address", () => {
+  expect(document.querySelector('input[type="url"]')).toBeNull();
+});
+
+it("sends nothing while the key field is empty", async () => {
   await submit(input("key").form!);
 
-  expect(apiPut).toHaveBeenCalledExactlyOnceWith("/server/settings/geolocation", { download_method: "maxmind" });
+  expect(apiPut).not.toHaveBeenCalled();
 });
 
-it("removes the saved link and keeps the way of downloading", async () => {
-  type("url", "");
+it("saves a new key", async () => {
+  type("key", "new-key");
+  await submit(input("key").form!);
 
-  await submit(input("url").form!);
-
-  expect(apiPut).toHaveBeenCalledExactlyOnceWith("/server/settings/geolocation", { download_url: "" });
+  expect(apiPut).toHaveBeenCalledExactlyOnceWith("/server/settings/geolocation", { maxmind_license_key: "new-key" });
 });
 
 it("deletes the key later, and before anything else is saved", async () => {
@@ -107,14 +109,13 @@ it("deletes the key as soon as the tab is hidden, and shows the next one", async
   expect(shown()).toContain("A key is saved");
 });
 
-it("updates from MaxMind and tells a failure in plain words", async () => {
+it("updates now and tells a failure in plain words", async () => {
   const raw = "rpc error: code = Internal desc = 401 Unauthorized";
   apiPost.mockRejectedValue(new ApiError(400, raw, "validation_failed", { error: raw }));
 
   await press("Update now");
 
   expect(apiPost).toHaveBeenCalledExactlyOnceWith("/server/settings/geolocation/download", {
-    method: "maxmind",
     force: true
   });
   expect(shown()).toContain("The database was not downloaded.");

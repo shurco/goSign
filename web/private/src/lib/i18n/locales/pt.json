@@ -878,18 +878,15 @@
     },
     "geolocation": {
       "database": "Base de dados",
-      "about": "Com esta base de dados, o histórico de assinaturas obtém a cidade a partir do endereço IP.",
-      "updated": "Atualizada: {date}. Origem: {source}.",
+      "about": "Com esta base de dados, o histórico de assinaturas obtém a cidade a partir do endereço IP. Este produto inclui dados GeoLite2 criados pela MaxMind, disponíveis em https://www.maxmind.com.",
+      "updated": "Atualizada: {date}.",
       "never": "A base de dados ainda não foi atualizada.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "seu link",
-      "sourceUnknown": "desconhecida",
       "update": "Atualizar agora",
       "downloading": "Baixando…",
       "takesMinutes": "O download pode demorar vários minutos. Você pode continuar usando a página.",
-      "noMethod": "Salve primeiro uma chave ou um link.",
+      "noMethod": "Salve primeiro uma chave de licença.",
       "done": "A base de dados foi atualizada.",
-      "failed": "A base de dados não foi baixada. Verifique a chave ou o link e tente novamente.",
+      "failed": "A base de dados não foi baixada. Verifique a chave e tente novamente.",
       "running": "Outra atualização está em andamento. Tente novamente em alguns minutos.",
       "noWorker": "O serviço em segundo plano não responde. Tente mais tarde.",
       "keyHeading": "Chave MaxMind",
@@ -897,11 +894,7 @@
       "deleteKey": "Excluir chave",
       "keyDeleted": "Chave excluída",
       "newKey": "Nova chave de licença",
-      "getKey": "Obter uma chave em maxmind.com",
-      "urlHeading": "Baixar de um link",
-      "url": "Link para o arquivo da base de dados",
-      "urlHint": "Um arquivo tar.gz com o arquivo GeoLite2-City.mmdb.",
-      "download": "Baixar"
+      "getKey": "Obter uma chave em maxmind.com"
     }
   },
   "verify": {
@@ -967,7 +960,9 @@
     "advice": {
       "revoked": "Pergunte ao signatário por que o certificado foi revogado e peça que assine de novo.",
       "unconfirmed": "Em geral o servidor do emissor fica fora do ar por pouco tempo. Verifique o arquivo mais tarde.",
-      "unverified": "Abra o arquivo no programa que o assinou ou peça uma cópia com uma assinatura comum."
+      "unverified": "Abra o arquivo no programa que o assinou ou peça uma cópia com uma assinatura comum.",
+      "revocationOff": "Este servidor não pergunta aos emissores sobre a revogação. Para saber, verifique o arquivo em um programa que o faça.",
+      "noTrustList": "Este servidor não tem uma lista de autoridades de confiança e não a descarrega, por isso não procurou o emissor."
     },
     "rows": {
       "content": {
@@ -2137,5 +2132,8 @@
       "openText": "Quem acessar o servidor pode criar uma conta. É preciso que o e-mail funcione: o endereço é confirmado por um link.",
       "closedText": "Uma pessoa nova precisa de convite. Cada usuário pode convidar para a própria organização."
     }
+  },
+  "source": {
+    "link": "Código-fonte"
   }
 }

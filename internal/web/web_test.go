@@ -33,7 +33,7 @@ func get(t *testing.T, dist fs.FS, frame func(fiber.Ctx) []string, method, path 
 		c.Set(fiber.HeaderReferrerPolicy, "no-referrer")
 		return c.Next()
 	})
-	app.Use(Handler(dist, frame))
+	app.Use(Handler(dist, Source{}, frame))
 	app.Use(func(c fiber.Ctx) error { return c.Status(fiber.StatusNotFound).SendString("the API answers") })
 
 	resp, err := app.Test(httptest.NewRequest(method, path, nil))

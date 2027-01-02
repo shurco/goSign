@@ -878,18 +878,15 @@
     },
     "geolocation": {
       "database": "Base de datos",
-      "about": "Con esta base de datos, el historial de firma obtiene la ciudad a partir de la dirección IP.",
-      "updated": "Actualizada: {date}. Origen: {source}.",
+      "about": "Con esta base de datos, el historial de firma obtiene la ciudad a partir de la dirección IP. Este producto incluye datos GeoLite2 creados por MaxMind, disponibles en https://www.maxmind.com.",
+      "updated": "Actualizada: {date}.",
       "never": "La base de datos aún no se ha actualizado.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "su enlace",
-      "sourceUnknown": "desconocido",
       "update": "Actualizar ahora",
       "downloading": "Descargando…",
       "takesMinutes": "La descarga puede tardar varios minutos. Puede seguir usando la página.",
-      "noMethod": "Guarde primero una clave o un enlace.",
+      "noMethod": "Guarde primero una clave de licencia.",
       "done": "La base de datos se ha actualizado.",
-      "failed": "No se pudo descargar la base de datos. Revise la clave o el enlace e inténtelo de nuevo.",
+      "failed": "No se pudo descargar la base de datos. Revise la clave e inténtelo de nuevo.",
       "running": "Hay otra actualización en curso. Inténtelo de nuevo en unos minutos.",
       "noWorker": "El servicio en segundo plano no responde. Inténtelo más tarde.",
       "keyHeading": "Clave de MaxMind",
@@ -897,11 +894,7 @@
       "deleteKey": "Eliminar clave",
       "keyDeleted": "Clave eliminada",
       "newKey": "Nueva clave de licencia",
-      "getKey": "Obtener una clave en maxmind.com",
-      "urlHeading": "Descargar desde un enlace",
-      "url": "Enlace al archivo de la base de datos",
-      "urlHint": "Un archivo tar.gz con el fichero GeoLite2-City.mmdb.",
-      "download": "Descargar"
+      "getKey": "Obtener una clave en maxmind.com"
     }
   },
   "verify": {
@@ -967,7 +960,9 @@
     "advice": {
       "revoked": "Pregunte al firmante por qué se revocó el certificado y pídale que firme de nuevo.",
       "unconfirmed": "Normalmente el servidor del emisor solo falla un rato. Compruebe el archivo más tarde.",
-      "unverified": "Abra el archivo en el programa con el que se firmó o pida una copia con una firma corriente."
+      "unverified": "Abra el archivo en el programa con el que se firmó o pida una copia con una firma corriente.",
+      "revocationOff": "Este servidor no pregunta a los emisores por la revocación. Para saberlo, compruebe el archivo con un programa que lo haga.",
+      "noTrustList": "Este servidor no tiene una lista de autoridades de confianza y no la descarga, así que no ha buscado al emisor."
     },
     "rows": {
       "content": {
@@ -2137,5 +2132,8 @@
       "openText": "Quien llegue al servidor puede crear una cuenta. Hace falta que el correo funcione: la dirección se confirma con un enlace.",
       "closedText": "Una persona nueva necesita una invitación. Cada usuario puede invitar a su propia organización."
     }
+  },
+  "source": {
+    "link": "Código fuente"
   }
 }
