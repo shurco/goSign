@@ -32,6 +32,7 @@ echo "licenses: Go modules"
 
 echo "licenses: npm packages"
 # Every installed package, also the ones that only build or test the app.
+# shellcheck disable=SC2016 # $allowed is a variable of jq
 unknown=$(find web/private/node_modules -name package.json |
   grep -E '/node_modules/(@[^/]+/)?[^/]+/package\.json$' |
   xargs jq -r --argjson allowed "$(printf '%s\n' "${NPM_ALLOWED[@]}" | jq -Rnc '[inputs]')" '
