@@ -36,8 +36,8 @@ func newTemplate(t *testing.T, q *TemplateQueries, orgID, folderID string) strin
 
 	id := uuid.NewString()
 	err := q.CreateTemplate(t.Context(), orgID, &models.Template{
-		ID: id, Slug: id, Name: "Contract", Source: "web", FolderID: folderID,
-		Settings: &models.TemplateSettings{}, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+		ID: id, Name: "Contract", FolderID: folderID,
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}, docform.Form{Version: docform.Version})
 	if err != nil {
 		t.Fatalf("create template: %v", err)

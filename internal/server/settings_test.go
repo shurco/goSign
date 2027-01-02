@@ -24,7 +24,7 @@ func (a accessApp) settingsData(t *testing.T) string {
 		SELECT concat_ws(E'\n',
 			(SELECT string_agg(s::text, E'\n' ORDER BY key) FROM setting s),
 			(SELECT string_agg(w::text, E'\n' ORDER BY id) FROM webhook w),
-			(SELECT string_agg(e::text, E'\n' ORDER BY id) FROM email_template e),
+			(SELECT string_agg(e::text, E'\n' ORDER BY organization_id, name, locale) FROM email_template e),
 			(SELECT string_agg(b::text, E'\n' ORDER BY organization_id) FROM brand b))
 	`).Scan(&data)
 	if err != nil {

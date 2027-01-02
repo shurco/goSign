@@ -23,7 +23,7 @@ func TestPickGeoLite2Settings(t *testing.T) {
 	}
 	save := func(value map[string]any) {
 		t.Helper()
-		if _, err := settings.PatchGlobalSetting(t.Context(), "geolocation", value, "geolocation"); err != nil {
+		if _, err := settings.PatchGlobalSetting(t.Context(), "geolocation", value); err != nil {
 			t.Fatalf("save settings: %v", err)
 		}
 	}

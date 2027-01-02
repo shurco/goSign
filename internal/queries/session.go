@@ -31,7 +31,7 @@ type NewSession struct {
 	TTL          time.Duration
 }
 
-// CreateSession stores the session, keeps when and from where the user has signed in, and returns the
+// CreateSession stores the session, keeps from where the user has signed in, and returns the
 // organization the session opens: the last one of the user while they are in it, else the personal one.
 //
 // The error wraps pgx.ErrNoRows if the user is archived, or if the password or 2FA has changed since
@@ -41,9 +41,7 @@ func (q *SessionQueries) CreateSession(ctx context.Context, n NewSession) (orgID
 	err = q.QueryRow(ctx, `
 		WITH signed_in AS (
 			UPDATE "user" u
-			SET last_sign_in_at = current_sign_in_at, last_sign_in_ip = current_sign_in_ip,
-			    current_sign_in_at = now(), current_sign_in_ip = NULLIF($5, '')::inet,
-			    sign_in_count = NOT sign_in_count, updated_at = now()
+			SET sign_in_ips = (ARRAY[NULLIF($5, '')::inet] || u.sign_in_ips)[1:2], updated_at = now()
 			WHERE u.id = $2 AND COALESCE(u.password, '') = $3 AND u.otp_enabled = $4 AND u.archived_at IS NULL
 			RETURNING u.id, `+organizationSQL(`u.last_organization_id`)+` AS organization_id
 		)

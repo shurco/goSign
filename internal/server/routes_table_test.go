@@ -83,7 +83,6 @@ var privateRoutes = []route{
 	{http.MethodPut, "/v1/templates/{template}/move", authz.TemplateWrite, `{"folder_id":"{folder}"}`},
 	{http.MethodPost, "/v1/templates/{template}/from-file", authz.TemplateWrite, "{pdfform}"},
 	{http.MethodPost, "/v1/templates/{template}/pages", authz.TemplateWrite, "{pdfform}"},
-	{http.MethodPost, "/v1/templates/{template}/conditions/validate", authz.TemplateWrite, `{"fields":[]}`},
 	{http.MethodPost, "/v1/templates/from-file", authz.TemplateWrite, "{pdfform}"},
 	{http.MethodGet, "/v1/templates/folders", authz.TemplateRead, ""},
 	{http.MethodPost, "/v1/templates/folders", authz.TemplateWrite, `{"name":"New"}`},

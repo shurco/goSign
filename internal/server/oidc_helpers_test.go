@@ -34,7 +34,7 @@ func oidcApp(t *testing.T, change map[string]any) (accessApp, *testutil.OIDCProv
 func (a accessApp) setOIDC(t *testing.T, settings map[string]any) {
 	t.Helper()
 
-	if _, err := queries.NewSettingQueries(a.pool).PatchGlobalSetting(t.Context(), oidc.SettingKey, settings, oidc.SettingKey); err != nil {
+	if _, err := queries.NewSettingQueries(a.pool).PatchGlobalSetting(t.Context(), oidc.SettingKey, settings); err != nil {
 		t.Fatalf("save the settings: %v", err)
 	}
 }

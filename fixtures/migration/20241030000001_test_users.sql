@@ -3,15 +3,15 @@
 
 -- Create test users with hashed passwords
 -- Roles: 1 = User, 2 = Moderator, 3 = Admin
-INSERT INTO "public"."user" ("id", "first_name", "last_name", "email", "role", "password", "email_verified", "email_verified_at", "otp_enabled", "current_sign_in_at", "last_sign_in_at", "current_sign_in_ip", "last_sign_in_ip", "created_at", "updated_at") VALUES 
+INSERT INTO "public"."user" ("id", "first_name", "last_name", "email", "role", "password", "email_verified", "otp_enabled", "sign_in_ips", "created_at", "updated_at") VALUES 
 -- Administrator (role 3)
-('ebf1ee29-ef5a-4aa9-8e7a-121fbcfc90bc', 'Admin', 'User', 'admin@firmisto.local', 3, '$2a$04$OMbrej2usZtu4/XD1sCIg.JlctLQN54LzYBEW9sk72Hw75ikEOf2W', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
+('ebf1ee29-ef5a-4aa9-8e7a-121fbcfc90bc', 'Admin', 'User', 'admin@firmisto.local', 3, '$2a$04$OMbrej2usZtu4/XD1sCIg.JlctLQN54LzYBEW9sk72Hw75ikEOf2W', true, false, '{127.0.0.1,127.0.0.1}', NOW(), NOW()),
 -- Regular User 1 (role 1)
-('ef3a3b04-4d81-40a7-a387-cc572f68e23d', 'User', 'One', 'user1@firmisto.local', 1, '$2a$04$OBX2Zs7g3N4Xk4RpHkgJEuYXhUg08UfwphA3SmUgqqxKB0UDEyLZi', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
+('ef3a3b04-4d81-40a7-a387-cc572f68e23d', 'User', 'One', 'user1@firmisto.local', 1, '$2a$04$OBX2Zs7g3N4Xk4RpHkgJEuYXhUg08UfwphA3SmUgqqxKB0UDEyLZi', true, false, '{127.0.0.1,127.0.0.1}', NOW(), NOW()),
 -- Regular User 2 (role 1)
-('b57349ba-8ce0-4606-a87b-c20a2848a0b2', 'User', 'Two', 'user2@firmisto.local', 1, '$2a$04$IDL5W8KYQJjpx/XAAvWw7.Rc0ZFPNl8wonpJQ.5xKL6ViPERs0g12', true, NOW(), false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW()),
+('b57349ba-8ce0-4606-a87b-c20a2848a0b2', 'User', 'Two', 'user2@firmisto.local', 1, '$2a$04$IDL5W8KYQJjpx/XAAvWw7.Rc0ZFPNl8wonpJQ.5xKL6ViPERs0g12', true, false, '{127.0.0.1,127.0.0.1}', NOW(), NOW()),
 -- Company user (role 3)
-('3a3a7b08-61de-4448-8440-35dc589c51db', 'Firsname', 'Lastname', 'company@firmisto.local', 3, 'password', false, NULL, false, NOW(), NOW(), '127.0.0.1', '127.0.0.1', NOW(), NOW());
+('3a3a7b08-61de-4448-8440-35dc589c51db', 'Firsname', 'Lastname', 'company@firmisto.local', 3, 'password', false, false, '{127.0.0.1,127.0.0.1}', NOW(), NOW());
 
 -- Create the personal organizations of the test users
 INSERT INTO "public"."organization" ("id", "name", "timezone", "locale", "personal_user_id") VALUES 
@@ -31,10 +31,10 @@ INSERT INTO "public"."template_folder" ("id", "name", "organization_id", "create
 ('2ab2d0fd-f331-4e12-a837-0c4cb3376fe7', 'Default', '12a57fea-3870-4ea5-bfe6-76f0741da2b3', NOW(), NOW());
 
 -- Create example template
-INSERT INTO "public"."template" ("id", "organization_id", "folder_id", "slug", "name", "content", "source", "created_at", "updated_at") VALUES 
-('00c95859-98ef-42cd-a801-2023b75a9431', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', NULL, 'YhWszuL56FohQt', 'Example Template', 
-'{"version":1,"roles":[{"id":"218c9a2e-be00-491d-bac6-056274eacc72","name":"First Party"},{"id":"ed038c87-efac-44ac-983f-3472c3960026","name":"Second Party"},{"id":"46e3fc52-77bd-4794-92eb-7b515881a146","name":"Third Party"}],"pages":[{"id":"5a18b85d-e581-462c-903d-8ed00432fd39","file_id":"5a18b85d-e581-462c-903d-8ed00432fd39","name":"test1"},{"id":"62ce3aa9-145e-4d56-a58e-b0b0e1afa589","file_id":"62ce3aa9-145e-4d56-a58e-b0b0e1afa589","name":"test2"},{"id":"82255e6c-36f2-4518-b5e6-ed398180842f","file_id":"82255e6c-36f2-4518-b5e6-ed398180842f","name":"test3"}],"fields":[{"id":"4a3955e5-72bc-4f54-8670-7f1b751c7faa","type":"text","role_id":"218c9a2e-be00-491d-bac6-056274eacc72","name":"Text field","required":true,"places":[{"page_id":"62ce3aa9-145e-4d56-a58e-b0b0e1afa589","x":0.06818181818181818,"y":0.4016252642706131,"w":0.2522727272727273,"h":0.1564482029598309}]},{"id":"34874b46-5b2d-443a-a917-47277b2ccaf8","type":"signature","role_id":"218c9a2e-be00-491d-bac6-056274eacc72","name":"First signer","required":true,"look":{"methods":["drawn","typed","upload"]},"places":[{"page_id":"5a18b85d-e581-462c-903d-8ed00432fd39","x":0.07272727272727272,"y":0.1352404862579281,"w":0.2,"h":0.186046511627907}]},{"id":"b5167ed9-bbf5-4756-bd30-0f9b823ed592","type":"signature","role_id":"ed038c87-efac-44ac-983f-3472c3960026","name":"Second signer","required":true,"look":{"methods":["drawn","typed","upload"]},"places":[{"page_id":"5a18b85d-e581-462c-903d-8ed00432fd39","x":0.3931818181818182,"y":0.1204743657505285,"w":0.2,"h":0.186046511627907}]},{"id":"d4036f37-0ed9-426f-ae87-21f9409ca92a","type":"signature","role_id":"46e3fc52-77bd-4794-92eb-7b515881a146","name":"Third signer","required":true,"look":{"methods":["drawn","typed","upload"]},"places":[{"page_id":"5a18b85d-e581-462c-903d-8ed00432fd39","x":0.6818181818181818,"y":0.1141318710359408,"w":0.2,"h":0.186046511627907}]}]}', 
-'native', NOW(), NOW());
+INSERT INTO "public"."template" ("id", "organization_id", "folder_id", "name", "content", "created_at", "updated_at") VALUES 
+('00c95859-98ef-42cd-a801-2023b75a9431', '19ecfd4a-caf1-4ac9-91d7-21973fc9de31', NULL, 'Example Template', 
+'{"version":1,"roles":[{"id":"218c9a2e-be00-491d-bac6-056274eacc72","name":"Client"},{"id":"ed038c87-efac-44ac-983f-3472c3960026","name":"Contractor"},{"id":"46e3fc52-77bd-4794-92eb-7b515881a146","name":"Witness"}],"pages":[{"id":"5a18b85d-e581-462c-903d-8ed00432fd39","file_id":"5a18b85d-e581-462c-903d-8ed00432fd39","name":"test1"},{"id":"62ce3aa9-145e-4d56-a58e-b0b0e1afa589","file_id":"62ce3aa9-145e-4d56-a58e-b0b0e1afa589","name":"test2"},{"id":"82255e6c-36f2-4518-b5e6-ed398180842f","file_id":"82255e6c-36f2-4518-b5e6-ed398180842f","name":"test3"}],"fields":[{"id":"4a3955e5-72bc-4f54-8670-7f1b751c7faa","type":"text","role_id":"218c9a2e-be00-491d-bac6-056274eacc72","name":"Text field","required":true,"places":[{"page_id":"62ce3aa9-145e-4d56-a58e-b0b0e1afa589","x":0.06818181818181818,"y":0.4016252642706131,"w":0.2522727272727273,"h":0.1564482029598309}]},{"id":"34874b46-5b2d-443a-a917-47277b2ccaf8","type":"signature","role_id":"218c9a2e-be00-491d-bac6-056274eacc72","name":"First signer","required":true,"look":{"methods":["drawn","typed","upload"]},"places":[{"page_id":"5a18b85d-e581-462c-903d-8ed00432fd39","x":0.07272727272727272,"y":0.1352404862579281,"w":0.2,"h":0.186046511627907}]},{"id":"b5167ed9-bbf5-4756-bd30-0f9b823ed592","type":"signature","role_id":"ed038c87-efac-44ac-983f-3472c3960026","name":"Second signer","required":true,"look":{"methods":["drawn","typed","upload"]},"places":[{"page_id":"5a18b85d-e581-462c-903d-8ed00432fd39","x":0.3931818181818182,"y":0.1204743657505285,"w":0.2,"h":0.186046511627907}]},{"id":"d4036f37-0ed9-426f-ae87-21f9409ca92a","type":"signature","role_id":"46e3fc52-77bd-4794-92eb-7b515881a146","name":"Third signer","required":true,"look":{"methods":["drawn","typed","upload"]},"places":[{"page_id":"5a18b85d-e581-462c-903d-8ed00432fd39","x":0.6818181818181818,"y":0.1141318710359408,"w":0.2,"h":0.186046511627907}]}]}', 
+NOW(), NOW());
 
 -- The pages of the template, each with its preview and its thumbnail. The bytes are in fixtures/files,
 -- in the layout of the file store.

@@ -77,7 +77,7 @@ func (h *SettingsHandler) UpdateStorage(c fiber.Ctx) error {
 	}
 
 	// Save to database
-	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "storage", patch, "storage", func(saved map[string]any, hasSecret bool) error {
+	_, err := h.settingQueries.PatchGlobalSettingIf(c.Context(), "storage", patch, func(saved map[string]any, hasSecret bool) error {
 		_, newSecret := patch["secret_access_key"]
 		if hasSecret && !newSecret && !sameStorage(saved, utils.GetStringFromMap(patch, "endpoint", savedAddress(saved)), req.AccessKeyID) {
 			return errStorageSecret

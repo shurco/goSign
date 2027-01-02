@@ -44,7 +44,7 @@ func (h *SettingsHandler) UpdateGeolocation(c fiber.Ctx) error {
 
 	// Save to database
 	patch := map[string]any{"maxmind_license_key": licenseKey}
-	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), "geolocation", patch, "geolocation"); err != nil {
+	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), "geolocation", patch); err != nil {
 		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 

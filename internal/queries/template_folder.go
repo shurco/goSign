@@ -27,7 +27,7 @@ func (q *TemplateQueries) GetTemplateFolders(ctx context.Context, orgID string) 
 			tf."created_at", 
 			tf."updated_at"
 		FROM "template_folder" tf
-		WHERE tf."organization_id" = $1 AND tf."archived_at" IS NULL
+		WHERE tf."organization_id" = $1
 		ORDER BY tf."name" ASC
 	`
 
@@ -70,7 +70,7 @@ func (q *TemplateQueries) UpdateTemplateFolder(ctx context.Context, orgID, folde
 	return changeOne(ctx, q.Pool, `
 		UPDATE "template_folder"
 		SET "name" = $3, "updated_at" = NOW()
-		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
+		WHERE "id" = $1 AND "organization_id" = $2
 	`, folderID, orgID, name)
 }
 
@@ -91,7 +91,7 @@ func (q *TemplateQueries) MoveTemplateToFolder(ctx context.Context, orgID, templ
 		WHERE "id" = $1 AND "organization_id" = $2 AND "archived_at" IS NULL
 		AND ($3 = '' OR EXISTS (
 			SELECT 1 FROM "template_folder" tf
-			WHERE tf."id" = NULLIF($3, '')::uuid AND tf."organization_id" = $2 AND tf."archived_at" IS NULL
+			WHERE tf."id" = NULLIF($3, '')::uuid AND tf."organization_id" = $2
 		))
 	`, templateID, orgID, folderID)
 }
