@@ -586,7 +586,7 @@ None of this works from end to end yet. Some items already have code or endpoint
 
 ## Contributing
 
-Bug reports and ideas are welcome in [issues](https://github.com/shurco/firmisto/issues). Outside code is not accepted until there is a contributor license agreement. See [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+Bug reports, ideas and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how; code needs a signed [contributor license agreement](CLA.md). Report security problems privately, as [SECURITY.md](.github/SECURITY.md) says. The name "Firmisto" has its own [rules](TRADEMARK.md).
 
 ## License
 

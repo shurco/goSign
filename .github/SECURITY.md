@@ -1,14 +1,17 @@
-# Security Policy
+# Security policy
 
-## Reporting Security Issues
+## Report a vulnerability
 
-We take the security of Firmisto code, software, and cloud platform very seriously. If you believe you have found a security vulnerability in Firmisto, we encourage you to let us know right away. We will investigate all legitimate reports and do our best to quickly fix the problem.
+Report it privately through GitHub: [open a private vulnerability report](https://github.com/shurco/firmisto/security/advisories/new) (the "Report a vulnerability" button on the Security tab). Do not open a public issue or pull request about it.
 
-Please report any issues, instead of posting a public issue in GitHub. Please include as much information as possible in your report to better help us understand and resolve the issue:
+If the form is not there, open an [issue](https://github.com/shurco/firmisto/issues) that only asks for a private channel, with no details of the problem.
 
-- Where the security issue exists (ie. Firmisto, infrastructure, etc.)
-- The type of issue (ex. SQL injection, cross-site scripting, missing authorization, etc.)
-- Full paths or links to the source files where the security issue exists, if possible
-- Any special configuration required to reproduce the issue
-- Step-by-step instructions to reproduce the issue
-- Proof of concept or exploit code, if available
+The owner of the project, Dmitry Shurco, reads and answers the reports. You get a first answer within 5 working days.
+
+## What to put in the report
+
+- the version (`firmisto version`) and how it is installed;
+- the kind of problem, for example SQL injection, cross-site scripting or missing authorization;
+- the steps to reproduce it, and a proof of concept if you have one;
+- the files or routes involved, if you know them, and any configuration that matters;
+- what an attacker gains.
