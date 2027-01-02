@@ -23,7 +23,7 @@ A Firmisto server talks to its own PostgreSQL, Redis and worker, and to the addr
 | Your time service (TSA) | After its address is set: when a finished PDF is sealed | A hash of the signature. Not the document | Send an empty `url` with `PUT /v1/server/settings/tsa` |
 | Your OpenID Connect provider | After it is set up: at sign-in and its test | What OpenID Connect sends to sign a user in | Clear the provider address at `/settings/oidc` |
 | Your S3 storage | After S3 is chosen: new files go there and are read from there | The files of organizations | Choose the disk of the server at `/settings/storage`. Files already in S3 stay there, and are still read from there |
-| `download.maxmind.com` and the storage it redirects to, or your own link | After a MaxMind license key or a link is saved: the worker, twice a week | Your license key, to MaxMind only. No address of a signer | Delete the key and the link at `/settings/geolocation` |
+| `download.maxmind.com` and the storage it redirects to | After a MaxMind license key is saved: the worker, twice a week | Your license key, to MaxMind only. No address of a signer | Delete the key at `/settings/geolocation` |
 | Addresses of webhooks | After an organization adds a webhook: on its events | Data of documents and signers | Delete the webhook at `/settings/webhooks`. Private network addresses are closed unless `FIRMISTO_ALLOWED_PRIVATE_NETS` opens them |
 | Let's Encrypt or another certificate authority | Only with the `tls` profile of `compose.yaml`: Caddy gets the certificate of your server | The host name of your server | Do not use the profile and put your own proxy in front |
 
