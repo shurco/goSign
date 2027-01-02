@@ -120,15 +120,12 @@ func SyncGeoLite2OnDemand(ctx context.Context, pool *pgxpool.Pool, p SyncParams)
 
 // updateGlobalGeolocationLastUpdate stores the last download time in the global setting table (key geolocation).
 func updateGlobalGeolocationLastUpdate(ctx context.Context, pool *pgxpool.Pool, updatedAt time.Time) {
-	_, err := pool.Exec(ctx, `
+	// Best effort: the database is downloaded, a date that is not written does not undo that.
+	_, _ = pool.Exec(ctx, `
 		UPDATE setting
 		SET value = value || jsonb_build_object('last_updated_at', $1::text)
 		WHERE key = 'geolocation'
 	`, updatedAt.UTC().Format(time.RFC3339))
-	if err != nil {
-		// Best-effort; do not fail the download
-		return
-	}
 }
 
 // geoLite2Settings are the license key of the operator. An empty key means that nothing is configured.
