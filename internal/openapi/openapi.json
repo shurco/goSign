@@ -2062,8 +2062,8 @@
     },
     "description": "API for Firmisto digital document signing platform\n\nEvery route needs an API key in X-API-Key or an access token in \"Authorization: Bearer\".\nAn answer in JSON is {\"success\", \"message\", \"data\"}. An error has success false and a code, and can be\n401, 403 or 429 on every route. A 429 has Retry-After. An API key has a role, viewer, member or admin.\nA list has data {\"items\", \"next_cursor\"} and takes limit (at most 100) and cursor.",
     "license": {
-      "name": "GPL-3.0",
-      "url": "https://www.gnu.org/licenses/gpl-3.0.html"
+      "name": "AGPL-3.0-only",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
     },
     "title": "Firmisto API",
     "version": "1.0"

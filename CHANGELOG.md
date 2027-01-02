@@ -10,6 +10,7 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 
 ### Changed
 
+- The license is now the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). Versions that were already given out under GPLv3 stay under GPLv3. Under the new license, whoever changes Firmisto and lets others use it over a network offers them the source code. Every page has a "Source code" link with the version; `FIRMISTO_SOURCE_URL` sets its address.
 - goSign is now Firmisto, and no old name works any more: the image, the command, the `FIRMISTO_` variables, the database and its user, the cookies and the prefix of API keys (`fm_live_`).
 - One image, `ghcr.io/shurco/firmisto`, with the commands `server`, `worker`, `migrate`, `make-admin`, `reset-2fa`, `unlink-oidc` and `version`. The server has the web app and answers on `127.0.0.1:8088`.
 - `.env` needs `FIRMISTO_VERSION` and `FIRMISTO_APP_URL`, and the passwords of PostgreSQL and Redis have no defaults. `APP_DOMAIN`, `PUBLIC_SCHEME` and `API_DOMAIN` are gone.
@@ -25,9 +26,13 @@ Compared with the builds that had an `nginx` service and three images. Nothing c
 - `scripts/backup` and `scripts/restore`, see [docs/BACKUP.md](docs/BACKUP.md).
 - Fields from PDF forms and from [tags in the text](docs/TEXT_TAGS.md) of a document.
 - Status of the server for its administrator: database, Redis, storage, worker, email, signing key, address and clock.
+- `FIRMISTO_TRUST_LIST_DOWNLOAD=false` and `FIRMISTO_REVOCATION_CHECK=false` turn off the download of the Adobe trust lists and the questions about revoked certificates. The PDF check says what it did not check.
+- [The list of features that stay free](docs/FREE_FEATURES.md) and [what a server sends to other hosts](docs/PRIVACY.md).
+- The license texts of the Go modules and npm packages in the images and the release archives, and [docs/PROVENANCE.md](docs/PROVENANCE.md).
 
 ### Removed
 
 - The `nginx` service, the separate migration image and MinIO.
 - The old database migrations, replaced by one baseline: a database of an earlier build cannot be upgraded. Also removed: `POST /v1/templates/:id/conditions/validate`, the `tags` filter and `slug` of templates, and the `settings` and `description` fields of `POST /v1/templates/from-file`.
 - Custom domains and custom CSS.
+- The download of the GeoLite2 database from an address of your own. The worker downloads it from MaxMind with your license key; without internet access, put `GeoLite2-City.mmdb` into the data folder yourself.

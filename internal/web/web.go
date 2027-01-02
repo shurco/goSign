@@ -2,7 +2,10 @@
 package web
 
 import (
+	"bytes"
 	"embed"
+	"fmt"
+	"html"
 	"io/fs"
 	"path"
 	"strings"
@@ -29,22 +32,35 @@ const (
 	immutableDir = "_app/immutable/"
 )
 
-const noBuildPage = `<!doctype html><meta charset="utf-8"><title>Firmisto</title>
+const noBuildPage = `<!doctype html><meta charset="utf-8"><title>Firmisto</title></head>
 <p>This server was built without the web app. Run <code>bun run build</code> in <code>web/private</code>,
 copy <code>web/private/dist</code> to <code>internal/web/dist</code> and build the server again.
 For development use <code>bun run dev</code>.</p>
 `
+
+// Source is the source code of this build: where it is and which version it is.
+type Source struct{ URL, Version string }
+
+// mark puts the source into the head of a page, where the web app reads it for its link.
+func (s Source) mark(page []byte) []byte {
+	meta := fmt.Sprintf(`<meta name="firmisto-source" content="%s" data-version="%s"></head>`,
+		html.EscapeString(s.URL), html.EscapeString(s.Version))
+	return bytes.Replace(page, []byte("</head>"), []byte(meta), 1)
+}
 
 // Handler answers GET and HEAD with the files of the web app in dist, and with its index.html for
 // every other path, which the router of the app handles. /v1 is left to the API.
 //
 // frame names the sites that may show a path in a frame, as sources of frame-ancestors. Without a
 // function or a source, no site may.
-func Handler(dist fs.FS, frame func(c fiber.Ctx) []string) fiber.Handler {
+//
+// source is offered to everybody who opens a page.
+func Handler(dist fs.FS, source Source, frame func(c fiber.Ctx) []string) fiber.Handler {
 	index, err := fs.ReadFile(dist, indexFile)
 	if err != nil {
 		index = []byte(noBuildPage)
 	}
+	index = source.mark(index)
 
 	return func(c fiber.Ctx) error {
 		name := strings.TrimPrefix(path.Clean("/"+c.Path()), "/")

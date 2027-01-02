@@ -46,9 +46,17 @@ type Config struct {
 	// Used for links that leave the API origin: signing links in emails and in the QR code,
 	// the way back from the sign-in provider, the /embed iframe. Never taken from a request:
 	// anybody can choose its Host.
-	AppURL   string
-	Postgres postgres.Config
-	Redis    redis.Config
+	AppURL string
+	// SourceURL is where the source code of this build is. The license (AGPL, section 13) asks to
+	// offer it to everybody who uses a changed version over a network: its author sets their own.
+	SourceURL string
+	// The two calls to hosts that nobody has entered, both on unless turned off: the worker
+	// downloads the trust lists of Adobe, and the check of a PDF asks the issuers of its
+	// certificates whether they are revoked.
+	TrustListDownload bool
+	RevocationCheck   bool
+	Postgres          postgres.Config
+	Redis             redis.Config
 }
 
 // AppLink joins the configured app URL with a path.
@@ -59,10 +67,13 @@ func (c *Config) AppLink(path string) string {
 // Default returns config with default values (used when env vars are not set).
 func Default() *Config {
 	return &Config{
-		DevMode:        false,
-		HTTPAddr:       "0.0.0.0:8088",
-		WorkerGRPCAddr: "127.0.0.1:8089",
-		JWTSecret:      "",
+		TrustListDownload: true,
+		RevocationCheck:   true,
+		DevMode:           false,
+		HTTPAddr:          "0.0.0.0:8088",
+		WorkerGRPCAddr:    "127.0.0.1:8089",
+		JWTSecret:         "",
+		SourceURL:         defaultSourceURL,
 		Postgres: postgres.Config{
 			URL: "postgres://firmisto:postgresPassword@localhost:5432/firmisto?pool_max_conns=10",
 		},
@@ -112,8 +123,16 @@ var defaultDevCORSOrigins = []string{
 	"http://127.0.0.1:8080",
 }
 
+// defaultSourceURL is the source code of Firmisto itself.
+const defaultSourceURL = "https://github.com/shurco/firmisto"
+
 // defaultDevAppURL is the Vite dev server (bun run dev).
 const defaultDevAppURL = "http://localhost:5173"
+
+func isWebAddress(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != ""
+}
 
 // loadAppURL reads the public address of the web app.
 func loadAppURL(devMode bool) (string, error) {
@@ -125,7 +144,7 @@ func loadAppURL(devMode bool) (string, error) {
 	if appURL == "" {
 		return "", fmt.Errorf("FIRMISTO_APP_URL environment variable is required, for example https://app.example.com")
 	}
-	if u, err := url.Parse(appURL); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" {
+	if !isWebAddress(appURL) {
 		return "", fmt.Errorf("FIRMISTO_APP_URL must be an http or https address like https://app.example.com, got %q", appURL)
 	}
 	return appURL, nil
@@ -168,6 +187,8 @@ func Load() error {
 	config.HTTPAddr = getenv("HTTP_ADDR", config.HTTPAddr)
 	config.WorkerGRPCAddr = getenv("WORKER_GRPC_ADDR", config.WorkerGRPCAddr)
 	config.DevMode = getenvBool("DEV_MODE", config.DevMode)
+	config.TrustListDownload = getenvBool("TRUST_LIST_DOWNLOAD", config.TrustListDownload)
+	config.RevocationCheck = getenvBool("REVOCATION_CHECK", config.RevocationCheck)
 	config.Postgres.URL = getenv("POSTGRES_URL", config.Postgres.URL)
 	config.Redis.Address = getenv("REDIS_ADDRESS", config.Redis.Address)
 	config.Redis.Password = getenv("REDIS_PASSWORD", config.Redis.Password)
@@ -186,6 +207,10 @@ func Load() error {
 		return err
 	}
 	config.AppURL = appURL
+	config.SourceURL = getenv("SOURCE_URL", config.SourceURL)
+	if !isWebAddress(config.SourceURL) { // it becomes a link on every page
+		return fmt.Errorf("FIRMISTO_SOURCE_URL must be an http or https address like %s, got %q", defaultSourceURL, config.SourceURL)
+	}
 	config.TrustedProxies, err = loadNets("TRUSTED_PROXIES", "it trusts everybody, and every client could forge its address")
 	if err != nil {
 		return err

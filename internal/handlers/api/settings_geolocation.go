@@ -15,14 +15,12 @@ import (
 
 // UpdateGeolocationRequest is the request body for updating geolocation settings.
 type UpdateGeolocationRequest struct {
-	MaxMindLicenseKey string  `json:"maxmind_license_key,omitempty"` // Optional: MaxMind license key
-	DownloadURL       *string `json:"download_url,omitempty"`        // Optional: Download URL, empty: none
-	DownloadMethod    string  `json:"download_method,omitempty"`     // Optional: "maxmind" or "url"
+	MaxMindLicenseKey string `json:"maxmind_license_key"` // MaxMind license key of the operator
 }
 
 // UpdateGeolocation updates geolocation settings (global settings in DB)
 // @Summary Update geolocation settings
-// @Description Updates geolocation download method and credentials - global settings
+// @Description Saves the MaxMind license key with which the GeoLite2 database is downloaded - global settings
 // @Tags settings
 // @Accept json
 // @Produce json
@@ -39,47 +37,27 @@ func (h *SettingsHandler) UpdateGeolocation(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusInternalServerError, "Settings queries not initialized", nil)
 	}
 
-	// Update only provided fields
 	licenseKey := strings.TrimSpace(req.MaxMindLicenseKey)
-	downloadMethod := strings.TrimSpace(req.DownloadMethod)
-
-	patch := map[string]any{}
-	if licenseKey != "" {
-		patch["maxmind_license_key"] = licenseKey
-	}
-	putGiven(patch, map[string]*string{"download_url": req.DownloadURL})
-	if downloadMethod != "" {
-		patch["download_method"] = downloadMethod
-	}
-
-	// Check if at least one field is provided
-	if len(patch) == 0 {
-		return webutil.Response(c, fiber.StatusBadRequest, "At least one field must be provided", nil)
+	if licenseKey == "" {
+		return webutil.Response(c, fiber.StatusBadRequest, "Field 'maxmind_license_key' is required", nil)
 	}
 
 	// Save to database
+	patch := map[string]any{"maxmind_license_key": licenseKey}
 	if _, err := h.settingQueries.PatchGlobalSetting(c.Context(), "geolocation", patch); err != nil {
 		return queryFailure(c, err, "Settings not found", "Failed to save settings")
 	}
 
-	log.Info().
-		Str("method", downloadMethod).
-		Bool("has_license_key", licenseKey != "").
-		Bool("has_download_url", patch["download_url"] != nil && patch["download_url"] != "").
-		Msg("Geolocation settings updated in database")
+	log.Info().Msg("Geolocation settings updated in database")
 
 	return webutil.Response(c, fiber.StatusOK, "geolocation_settings", map[string]any{
 		"status": "updated",
 	})
 }
 
-// DownloadGeoLite2Request request body for downloading the GeoLite2 database.
-// Method selects the source: "url" (direct or archive URL) or "maxmind"
-// (official MaxMind API, license key from request or saved settings).
-// When omitted, "url" is assumed if url is set, otherwise "maxmind".
+// DownloadGeoLite2Request request body for downloading the GeoLite2 database from MaxMind.
+// Without a license key the saved one is used.
 type DownloadGeoLite2Request struct {
-	Method     string `json:"method,omitempty" validate:"omitempty,oneof=url maxmind"`
-	URL        string `json:"url,omitempty" validate:"omitempty,url"`
 	LicenseKey string `json:"license_key,omitempty"`
 	Force      bool   `json:"force,omitempty"`
 }
@@ -88,11 +66,11 @@ type DownloadGeoLite2Request struct {
 // itself can take minutes).
 const geoLite2SyncTimeout = 6 * time.Minute
 
-// DownloadGeoLite2 downloads the GeoLite2 database from a URL or MaxMind.
+// DownloadGeoLite2 downloads the GeoLite2 database from MaxMind.
 // The download is performed by the worker (gRPC); across worker replicas
 // only one download runs at a time.
 // @Summary Download GeoLite2 database
-// @Description Downloads GeoLite2-City.mmdb via the worker from a URL (method=url) or from MaxMind (method=maxmind)
+// @Description Downloads GeoLite2-City.mmdb from MaxMind via the worker
 // @Tags settings
 // @Accept json
 // @Produce json
@@ -109,29 +87,15 @@ func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 		return webutil.Response(c, fiber.StatusServiceUnavailable, "Worker is not available", nil)
 	}
 
-	method := req.Method
-	if method == "" {
-		if req.URL != "" {
-			method = "url"
-		} else {
-			method = "maxmind"
-		}
-	}
-	if method == "url" && req.URL == "" {
-		return webutil.Response(c, fiber.StatusBadRequest, "Field 'url' is required for method 'url'", nil)
-	}
-
 	ctx, cancel := context.WithTimeout(c.Context(), geoLite2SyncTimeout)
 	defer cancel()
 
 	resp, err := h.worker.SyncGeoLite2(ctx, &workerv1.SyncGeoLite2Request{
 		Force:      req.Force,
-		Method:     method,
-		Url:        req.URL,
 		LicenseKey: strings.TrimSpace(req.LicenseKey), // empty: the worker takes the saved one
 	})
 	if err != nil {
-		log.Error().Err(err).Str("method", method).Msg("GeoLite2 download via worker failed")
+		log.Error().Err(err).Msg("GeoLite2 download via worker failed")
 		return webutil.Response(c, fiber.StatusBadRequest, "Failed to download GeoLite2 database", map[string]any{"error": err.Error()})
 	}
 
@@ -148,7 +112,7 @@ func (h *SettingsHandler) DownloadGeoLite2(c fiber.Ctx) error {
 			"message": "Another worker replica is updating the database right now",
 		})
 	default:
-		log.Info().Str("method", method).Msg("GeoLite2 database downloaded via worker")
+		log.Info().Msg("GeoLite2 database downloaded via worker")
 		return webutil.Response(c, fiber.StatusOK, "database_downloaded", map[string]any{
 			"status": "success",
 			"path":   appdir.GeoLite2(),

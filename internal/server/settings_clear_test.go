@@ -31,13 +31,6 @@ func TestServerSettings_ClearFields(t *testing.T) {
 			cleared: []string{"twilio_from_number"},
 			kept:    []string{"twilio_account_sid"},
 		},
-		{
-			path: "/geolocation", key: "geolocation", secret: "maxmind_license_key",
-			set:     `{"download_url":"https://db.example","download_method":"url","maxmind_license_key":"hidden-secret"}`,
-			clear:   `{"download_url":""}`,
-			cleared: []string{"download_url"},
-			kept:    []string{"download_method"},
-		},
 	} {
 		for _, body := range []string{s.set, s.clear} {
 			app.assert(t, admin, http.MethodPut, "/v1/server/settings"+s.path, body, http.StatusOK, "")

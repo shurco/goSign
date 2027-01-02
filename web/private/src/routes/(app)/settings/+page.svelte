@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import NextStep from "@/components/settings/NextStep.svelte";
   import { sections } from "@/components/settings/sections";
+  import SourceLink from "@/components/shell/SourceLink.svelte";
   import { STATUSES, type SectionState } from "@/components/settings/status";
   import { useCurrentUser } from "@/composables/useCurrentUser.svelte";
   import { t } from "@/i18n/index.svelte";
@@ -82,8 +83,14 @@
     </section>
   {/each}
 </div>
+<footer><SourceLink /></footer>
 
 <style>
+  footer {
+    padding: 12px var(--gutter) 20px;
+    font-size: 14px;
+    color: var(--text-2);
+  }
   .groups {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

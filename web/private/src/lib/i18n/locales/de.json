@@ -864,18 +864,15 @@
     },
     "geolocation": {
       "database": "Datenbank",
-      "about": "Mit dieser Datenbank ermittelt der Signaturverlauf die Stadt anhand der IP-Adresse.",
-      "updated": "Aktualisiert: {date}. Quelle: {source}.",
+      "about": "Mit dieser Datenbank ermittelt der Signaturverlauf die Stadt anhand der IP-Adresse. Dieses Produkt enthält GeoLite2-Daten von MaxMind, erhältlich unter https://www.maxmind.com.",
+      "updated": "Aktualisiert: {date}.",
       "never": "Die Datenbank wurde noch nicht aktualisiert.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "eigener Link",
-      "sourceUnknown": "unbekannt",
       "update": "Jetzt aktualisieren",
       "downloading": "Wird geladen…",
       "takesMinutes": "Der Download kann mehrere Minuten dauern. Sie können die Seite weiter nutzen.",
-      "noMethod": "Speichern Sie zuerst einen Schlüssel oder einen Link.",
+      "noMethod": "Speichern Sie zuerst einen Lizenzschlüssel.",
       "done": "Die Datenbank wurde aktualisiert.",
-      "failed": "Die Datenbank wurde nicht geladen. Prüfen Sie den Schlüssel oder den Link und versuchen Sie es erneut.",
+      "failed": "Die Datenbank wurde nicht geladen. Prüfen Sie den Schlüssel und versuchen Sie es erneut.",
       "running": "Eine andere Aktualisierung läuft. Versuchen Sie es in einigen Minuten erneut.",
       "noWorker": "Der Hintergrunddienst antwortet nicht. Versuchen Sie es später erneut.",
       "keyHeading": "MaxMind-Schlüssel",
@@ -883,11 +880,7 @@
       "deleteKey": "Schlüssel löschen",
       "keyDeleted": "Schlüssel gelöscht",
       "newKey": "Neuer Lizenzschlüssel",
-      "getKey": "Schlüssel auf maxmind.com holen",
-      "urlHeading": "Von einem Link laden",
-      "url": "Link zur Datenbankdatei",
-      "urlHint": "Ein tar.gz-Archiv mit der Datei GeoLite2-City.mmdb.",
-      "download": "Herunterladen"
+      "getKey": "Schlüssel auf maxmind.com holen"
     }
   },
   "verify": {
@@ -953,7 +946,9 @@
     "advice": {
       "revoked": "Fragen Sie die unterzeichnende Person, warum das Zertifikat gesperrt ist, und bitten Sie um eine neue Signatur.",
       "unconfirmed": "Meist ist der Server des Ausstellers nur kurz nicht erreichbar. Prüfen Sie die Datei später erneut.",
-      "unverified": "Öffnen Sie die Datei mit dem Programm, mit dem sie signiert wurde, oder bitten Sie um eine Kopie mit gewöhnlicher Signatur."
+      "unverified": "Öffnen Sie die Datei mit dem Programm, mit dem sie signiert wurde, oder bitten Sie um eine Kopie mit gewöhnlicher Signatur.",
+      "revocationOff": "Dieser Server fragt Aussteller nicht nach einem Widerruf. Prüfen Sie die Datei dafür mit einem Programm, das das tut.",
+      "noTrustList": "Dieser Server hat keine Liste vertrauenswürdiger Stellen und lädt keine herunter. Der Aussteller wurde daher nicht nachgeschlagen."
     },
     "rows": {
       "content": {
@@ -2104,5 +2099,8 @@
       "openText": "Wer den Server erreicht, kann ein Konto anlegen. Dafür muss E-Mail funktionieren: Die Adresse wird per Link bestätigt.",
       "closedText": "Neue Personen brauchen eine Einladung. Jeder Benutzer kann in seine eigene Organisation einladen."
     }
+  },
+  "source": {
+    "link": "Quellcode"
   }
 }

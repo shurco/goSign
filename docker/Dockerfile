@@ -54,6 +54,9 @@ RUN apk add --no-cache ca-certificates tzdata && \
     mkdir -p /data/base && mkdir -m 700 /data/lc_files && \
     chown -R firmisto:firmisto /data
 
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
+    org.opencontainers.image.source="https://github.com/shurco/firmisto"
+
 COPY --from=builder /out/firmisto /usr/local/bin/firmisto
 COPY LICENSE THIRD_PARTY_NOTICES.md internal/assets/fonts/LICENSE-LiberationSans.txt internal/assets/fonts/OFL-*.txt web/private/src/lib/assets/fonts/OFL-MarckScript.txt /usr/share/licenses/firmisto/
 COPY licenses /usr/share/licenses/firmisto/third-party

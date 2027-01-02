@@ -78,7 +78,6 @@ var secretSettings = []struct{ path, key, secret, set, change string }{
 	{"/email", "smtp", "smtp_pass", `{"smtp_pass":"hidden-secret"}`, `{"from_name":"new","smtp_pass":""}`},
 	{"/sms", "sms", "twilio_auth_token", `{"twilio_auth_token":"hidden-secret"}`, `{"twilio_account_sid":"new","twilio_auth_token":""}`},
 	{"/storage", "storage", "secret_access_key", `{"provider":"s3","secret_access_key":"hidden-secret"}`, `{"provider":"local","region":"new"}`},
-	{"/geolocation", "geolocation", "maxmind_license_key", `{"maxmind_license_key":"hidden-secret"}`, `{"download_url":"new"}`},
 }
 
 func TestServerSettings_KeepSecrets(t *testing.T) {
@@ -96,6 +95,24 @@ func TestServerSettings_KeepSecrets(t *testing.T) {
 		if value[s.secret] != "hidden-secret" || !slices.Contains(slices.Collect(maps.Values(value)), any("new")) {
 			t.Errorf("%s = %v, want the change and the old secret", s.key, value)
 		}
+	}
+}
+
+// The database comes from MaxMind with the key of the operator, and from no other address.
+func TestGeolocationSettings_KeyOnly(t *testing.T) {
+	app := newAccessApp(t)
+	admin := as(t, testutil.AdminUser, "")
+	const path = "/v1/server/settings/geolocation"
+
+	app.assert(t, admin, http.MethodPut, path, `{"maxmind_license_key":"hidden-secret"}`, http.StatusOK, "")
+	app.assert(t, admin, http.MethodPut, path, `{"download_url":"https://db.example","download_method":"url"}`, http.StatusBadRequest, "validation_failed")
+
+	value, err := queries.NewSettingQueries(app.pool).GetGlobalSetting(t.Context(), "geolocation")
+	if err != nil || value["maxmind_license_key"] != "hidden-secret" || value["download_url"] != nil {
+		t.Errorf("geolocation = %v, %v, want the key and no address", value, err)
+	}
+	if got := app.send(t, admin, http.MethodGet, "/v1/server/settings", ""); strings.Contains(got.body, "download_") || !strings.Contains(got.body, `"maxmind_license_key_set":true`) {
+		t.Errorf("settings: %s, want the key marked as set and no fields of another source", got.body)
 	}
 }
 

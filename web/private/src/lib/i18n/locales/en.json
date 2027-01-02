@@ -864,18 +864,15 @@
     },
     "geolocation": {
       "database": "Database",
-      "about": "With this database the signing history finds the city by the IP address.",
-      "updated": "Updated: {date}. Source: {source}.",
+      "about": "With this database the signing history finds the city by the IP address. This product includes GeoLite2 data created by MaxMind, available from https://www.maxmind.com.",
+      "updated": "Updated: {date}.",
       "never": "The database has not been updated yet.",
-      "sourceMaxmind": "MaxMind",
-      "sourceUrl": "your link",
-      "sourceUnknown": "unknown",
       "update": "Update now",
       "downloading": "Downloading…",
       "takesMinutes": "A download can take several minutes. You can keep using the page.",
-      "noMethod": "Save a license key or a link first.",
+      "noMethod": "Save a license key first.",
       "done": "The database is updated.",
-      "failed": "The database was not downloaded. Check the license key or the link and try again.",
+      "failed": "The database was not downloaded. Check the license key and try again.",
       "running": "Another update is running. Try again in a few minutes.",
       "noWorker": "The background service does not answer. Try again later.",
       "keyHeading": "MaxMind key",
@@ -883,11 +880,7 @@
       "deleteKey": "Delete key",
       "keyDeleted": "Key deleted",
       "newKey": "New license key",
-      "getKey": "Get a license key on maxmind.com",
-      "urlHeading": "Download from a link",
-      "url": "Link to the database file",
-      "urlHint": "A tar.gz archive with the file GeoLite2-City.mmdb.",
-      "download": "Download"
+      "getKey": "Get a license key on maxmind.com"
     }
   },
   "verify": {
@@ -953,7 +946,9 @@
     "advice": {
       "revoked": "Ask the signer why the certificate was revoked, and ask them to sign again.",
       "unconfirmed": "Usually the issuer's server is only away for a short while. Check the file again later.",
-      "unverified": "Open the file in the program that signed it, or ask for a copy with an ordinary signature."
+      "unverified": "Open the file in the program that signed it, or ask for a copy with an ordinary signature.",
+      "revocationOff": "This server does not ask issuers about revocation. To learn it, check the file in a program that does.",
+      "noTrustList": "This server has no list of trusted authorities and does not download one, so it has not looked the issuer up."
     },
     "rows": {
       "content": {
@@ -2104,5 +2099,8 @@
       "openText": "Anybody who reaches the server can make an account. It needs working mail: the address is confirmed by a link.",
       "closedText": "A new person needs an invitation. Every user can invite people to their own organization."
     }
+  },
+  "source": {
+    "link": "Source code"
   }
 }

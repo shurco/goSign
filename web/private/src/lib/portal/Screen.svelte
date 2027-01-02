@@ -1,6 +1,7 @@
 <!-- One screen of the signing page: who sends, the content, and the buttons below. -->
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
+  import SourceLink from "@/components/shell/SourceLink.svelte";
   import { t } from "@/i18n/index.svelte";
   import Band, { type Tone } from "@/ui/Band.svelte";
   import Letterhead from "./Letterhead.svelte";
@@ -53,7 +54,7 @@
   </header>
   <main bind:this={main}>
     {@render children()}
-    <p class="via">{t("brandMark.via")}</p>
+    <p class="via">{t("brandMark.via")} <SourceLink /></p>
   </main>
   {#if footer}
     <footer>{@render footer()}</footer>

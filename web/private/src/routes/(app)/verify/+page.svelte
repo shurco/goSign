@@ -22,11 +22,17 @@
   const result = $derived(report && verdict(report));
   const color = $derived(report ? tone(report) : "plain");
   // What to do next, for the outcomes where there is something to do
-  const advice = $derived(
-    report && ["revoked", "unconfirmed", "unverified"].includes(report.status)
+  const advice = $derived.by(() => {
+    if (report?.status === "unconfirmed" && report.revocation_check_off) {
+      return t("verify.advice.revocationOff");
+    }
+    if (report?.status === "untrusted" && report.no_trust_list) {
+      return t("verify.advice.noTrustList");
+    }
+    return report && ["revoked", "unconfirmed", "unverified"].includes(report.status)
       ? t(`verify.advice.${report.status}`)
-      : ""
-  );
+      : "";
+  });
   // The check knows the bytes. That all programs draw the same from them is only sure for our own files.
   const mayDiffer = $derived(
     report !== null && !report.document && !["unsigned", "modified", "unverified"].includes(report.status)
@@ -104,7 +110,7 @@
       {#if advice}
         <p class="strong">{advice}</p>
       {/if}
-      {#if report?.status === "unconfirmed" && file}
+      {#if report?.status === "unconfirmed" && !report.revocation_check_off && file}
         <Button onclick={() => check(file!)}>{t("verify.again")}</Button>
       {/if}
       <FileDrop

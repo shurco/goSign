@@ -12,8 +12,8 @@ package main
 // @contact.name Firmisto Support
 // @contact.email support@firmisto.local
 
-// @license.name GPL-3.0
-// @license.url https://www.gnu.org/licenses/gpl-3.0.html
+// @license.name AGPL-3.0-only
+// @license.url https://www.gnu.org/licenses/agpl-3.0.html
 
 // @securityDefinitions.apikey BearerAuth
 // @in header
